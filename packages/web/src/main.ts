@@ -45,7 +45,10 @@ import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, 
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
-import { ALLOWANCE_RULE, allowanceCaption, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
+import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
+import { talentHelp, type HelpSection } from './help-copy';
+import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
+import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -144,6 +147,8 @@ const tvRun = (): boolean => game?.scenario.id === CHANNEL_SIX.id;
 const tvMarketRun = (): boolean => !!game?.world.tvMarket;
 /** The sandbox station's offer, waiting on next week's Office for an answer (D174). */
 const tvOfferDue = (world: World): boolean => !!world.tvMarket && world.tv?.status === 'offered' && world.tv.offered === world.week + 1;
+/** The station's offer is due and the week's Office hasn't answered it: nothing goes on until the owner does (D208). */
+const tvOfferWaiting = (): boolean => !!game && tvOfferDue(game.world) && !game.answers.owner?.television;
 /** The Vacant Belt (D177): a run that starts with the belt vacant, its champion gone to another office. */
 const beltRun = (): boolean => game?.scenario.id === VACANT_BELT.id;
 /** The Vacant Belt's next Saturday: April's, then May's. */
@@ -1057,6 +1062,18 @@ const bookerName = () => game!.world.characters[game!.world.promotion?.staff.boo
 function raw(markup: string, cls: string): HTMLElement { const s = document.createElement('span'); s.className = cls; s.innerHTML = markup; return s; }
 /** An icon beside its words; decorative. */
 const ic = (name: string, size = 15) => raw(iconSvg(name, size), 'icw');
+/**
+ * The help layer (D208): a marked "?" button that opens a card saying how a screen works. It is drawn as help (its own
+ * colour, a Help kicker, a dashed button) so it never reads as part of the game, and the screen keeps to the game's facts.
+ */
+function helpCard(id: string, label: string, sections: readonly HelpSection[]): HTMLElement {
+  const mark = () => h('span', { class: 'help-mark', 'aria-hidden': 'true' }, '?');
+  const card = h('div', { class: 'help-card', id, popover: 'auto', role: 'dialog', 'aria-labelledby': `${id}-title` },
+    h('div', { class: 'help-head' }, h('span', { class: 'help-kicker' }, mark(), 'Help'), h('button', { class: 'help-close', id: `${id}-close`, popovertarget: id, popovertargetaction: 'hide', 'aria-label': 'Close help' }, ic('close', 14))),
+    h('h3', { id: `${id}-title` }, label),
+    ...sections.map((x) => h('section', {}, h('h4', {}, x.title), h('p', {}, x.text))));
+  return h('span', { class: 'help' }, h('button', { class: 'help-btn', id: `${id}-open`, popovertarget: id, 'aria-haspopup': 'dialog' }, mark(), label), card);
+}
 /** What a wrestler's portrait is drawn from: his side, whether his billed name is a masked identity, his age on file. */
 function portraitOpts(id: string): PortraitOptions {
   const w = game?.world.wrestlers[id];
@@ -5049,19 +5066,19 @@ const officeSatPrice = (v: OwnerView, road: number): number | null | undefined =
 function talentTurn(id: string): void {
   const d = officeStep();
   if (!d) return;
-  const o = draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal));
+  const o = weekOfficeDraft(d);
   const turns = o.turns ?? [];
   if (o.release === id && !turns.includes(id)) return; // he's being released: no turn
   setDraft('owner', { ...o, turns: turns.includes(id) ? turns.filter((x) => x !== id) : [...turns, id] });
 }
 const otherSide = (a: string | undefined) => (a === 'face' ? 'heel' : 'face');
 /** What the Office's draft does this week, in words: signing, release and turns. */
-const talentMoves = (o: OwnerDraft) => [`sign ${o.hire ? nameOf(o.hire) : 'nobody'}`, `release ${o.release ? nameOf(o.release) : 'nobody'}`, ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : []), ...(o.raises?.length ? [`raise ${o.raises.map((id) => nameOf(id)).join(', ')}`] : []), ...(Object.keys(o.moves ?? {}).length ? [`switch ${Object.entries(o.moves!).map(([id, mv]) => `${nameOf(id)} to the ${moveName(mv)}`).join(', ')}`] : [])].join(' · ');
+const talentMoves = (o: OwnerDraft) => [...(o.hire ? [`sign ${nameOf(o.hire)}`] : []), ...(o.release ? [`release ${nameOf(o.release)}`] : []), ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : []), ...(o.raises?.length ? [`raise ${o.raises.map((id) => nameOf(id)).join(', ')}`] : []), ...(Object.keys(o.moves ?? {}).length ? [`switch ${Object.entries(o.moves!).map(([id, mv]) => `${nameOf(id)} to the ${moveName(mv)}`).join(', ')}`] : [])].join(' · ');
 /** Raise him to his worth this week, or take it back, in the Office's draft (D163). */
 function talentRaise(id: string): void {
   const d = officeStep();
   if (!d) return;
-  const o = draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal));
+  const o = weekOfficeDraft(d);
   const raises = o.raises ?? [];
   if (o.release === id && !raises.includes(id)) return; // he's being released: no raise
   const next = raises.includes(id) ? raises.filter((x) => x !== id) : [...raises, id].sort();
@@ -5071,7 +5088,7 @@ function talentRaise(id: string): void {
 function talentPick(kind: 'hire' | 'release', id: string | null): void {
   const d = officeStep();
   if (!d) return;
-  const o = draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal));
+  const o = weekOfficeDraft(d);
   if (kind === 'release' && id && o.turns?.includes(id)) return; // he's being turned: no release
   setDraft('owner', { ...o, [kind]: id });
 }
@@ -5083,7 +5100,7 @@ function talentPick(kind: 'hire' | 'release', id: string | null): void {
  */
 function talentScreen(): HTMLElement {
   const rows = rosterRows();
-  const d = officeStep(), o = d ? draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal)) : null;
+  const d = officeStep(), o = d ? weekOfficeDraft(d) : null;
   const pool = (d?.view ?? lastOwnerView)?.pool ?? [];
   const tab = (id: typeof talentTab, label: string, n: number | null, locked = false) => h('button', { class: talentTab === id ? 'tab on' : 'tab', id: `talent-tab-${id}`, role: 'tab', 'aria-selected': String(talentTab === id), 'aria-pressed': String(talentTab === id), onclick: () => { talentTab = id; render(); } },
     locked ? ic('lock', 13) : null, label, n !== null ? h('span', { class: 'count' }, ` ${n}`) : null);
@@ -5095,20 +5112,22 @@ function talentScreen(): HTMLElement {
     { key: 'ring', label: [ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
     { key: 'talk', label: [ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
     { key: 'look', label: [ic('eye', 14), h('span', { class: 'th-word' }, 'Look')], name: 'Look', title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
-    { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note' }, 'Not yet scouted'); } },
+    { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note', title: 'Not yet scouted' }, '?'); } },
     { key: 'prog', label: 'Progress', title: 'Progress toward the wrestler\'s potential', cls: 'r wide-only', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? potentialText(p, level(), divOfId(x.r.id)).progress : '—'; } },
     { key: 'star', label: [ic('spark', 14), h('span', { class: 'th-word' }, 'Star Power')], name: 'Star Power', title: 'Star Power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
-    { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
+    { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? RECORD_SHORT[x.r.record] ?? x.r.record : '—') },
   ];
   // While the sandbox's opening allowance lasts (D135), a signing draws its charge from it and can't overdraw it.
   // Open or closed by the world, not by the step: off the Office step the tab still says what's left (the review of 70).
   const wal = game?.world.promotion?.allowance;
   const al = shownAllowance(d?.view.allowance, wal, pool.map((r) => r.id), (id) => (wal && game?.world.wrestlers[id] ? chargeFor(game.world.wrestlers[id]!, wal) : 0));
   const cantAfford = (id: string) => !!al && (al.charges[id] ?? Infinity) > al.left;
+  const allowanceUntil = al ? `week ${wkNo(game!.world.promotion?.allowance?.until ?? DRAFT.EARLY_WEEKS)}` : null;
+  const room = al ? null : roomToHire((d?.view ?? lastOwnerView)?.history ?? []);
   const action = (kind: 'hire' | 'release', id: string) => {
     const on = o?.[kind] === id, turning = kind === 'release' && o?.turns?.includes(id) === true;
-    // The reason is said beside the button, not only in a tooltip a phone can't reach (Parking lot 70).
-    if (kind === 'hire' && !on && cantAfford(id)) return h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, h('button', { class: 'chip', id: `sign-${id}`, disabled: true, 'aria-describedby': `sign-why-${id}` }, 'Sign'), h('span', { class: 'note bad', id: `sign-why-${id}` }, 'more than is left'));
+    // Off when the charge is over what's left: the allowance line above the table says it once, beside the Charge column (D208).
+    if (kind === 'hire' && !on && cantAfford(id)) return h('button', { class: 'chip', id: `sign-${id}`, disabled: true, 'aria-describedby': 'allowance-left', title: `${dollars(al!.charges[id] ?? 0)} is more than the ${dollars(al!.left)} left` }, 'Sign');
     return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), disabled: turning && !on, title: turning ? `${pro(id).He}'s being turned this week: take the turn back to release ${pro(id).him} instead.` : undefined, onclick: () => talentPick(kind, on ? null : id) },
       on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
   };
@@ -5129,7 +5148,7 @@ function talentScreen(): HTMLElement {
       { key: 'face', label: 'Face', title: 'Work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.face) : -99) - (y.r.sides ? gv(y.r.sides.face) : -99), cell: (x) => sideGrade(x.r, 'face') },
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
-      { key: 'slot', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'not booked')) },
+      { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
       ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r) }] : []),
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
         if (x.pay === null) return '—';
@@ -5137,7 +5156,7 @@ function talentScreen(): HTMLElement {
         const wk = lastOwnerView?.history.at(-1)?.week, c = wk !== undefined ? checkFor(game?.pay, x.r.id, wk) : null;
         return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, title: 'Open last week\'s check and pay envelope', onclick: () => openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
       } },
-      ...(d ? [{ key: 'act', label: '', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, turnButton(x.r, d.view.calendar.week, o!), raiseButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
+      ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, turnButton(x.r, d.view.calendar.week, o!), raiseButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
     ], {
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
@@ -5156,29 +5175,29 @@ function talentScreen(): HTMLElement {
     const free: FreeRow[] = pool.map((r) => ({ r, name: r.name ?? nameOf(r.id) }));
     body = simTable<FreeRow>('free-agents', free, [
       { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
-      { key: 'side', label: 'Side', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, 'to be decided') },
+      { key: 'side', label: 'Side', title: 'Face or heel; a newcomer\'s side is settled at the debut', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, '—') },
       styleCol<FreeRow>(),
       ...divCols<FreeRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<FreeRow>(),
       ...(free.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
-      ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => h('span', { class: cantAfford(x.r.id) ? 'bad' : '' }, dollars(al.charges[x.r.id] ?? 0)) }] : []),
-      ...(d ? [{ key: 'act', label: '', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
-    ], { sort: 'ring', caption: al ? allowanceCaption(al.left, `week ${wkNo(game!.world.promotion?.allowance?.until ?? DRAFT.EARLY_WEEKS)}`) : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
-    // The rule while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
-    const room = al ? null : roomToHire((d?.view ?? lastOwnerView)?.history ?? []);
-    const said = al ? h('p', { class: 'note', id: 'free-rule' }, ALLOWANCE_RULE) : room ? h('p', { class: 'note', id: 'room-to-hire' }, roomLine(room)) : null;
+      ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
+      ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
+    ], { sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
+    // What's left while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
+    // Said once above the table as a figure; how it works is in the help card (D208).
+    const said = al ? h('p', { class: 'ledger-line', id: 'allowance-left' }, allowanceLine(al.left, allowanceUntil!)) : room ? h('p', { class: 'ledger-line', id: 'room-to-hire' }, roomLine(room)) : null;
     if (said) body = h('div', { class: 'stack' }, said, body);
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
   return h('div', { class: 'stack talent' },
-    h('h2', { id: 'talent-title' }, 'Talent'),
+    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', talentHelp({ allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }))),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
-    d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o)}. `, h('span', { class: 'note' }, 'One signing and one release a week; they take effect when you confirm the office. A turn counts on this week\'s cards. A wrestler can\'t be turned and released in the same week.'))
+    d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
+      ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
       : h('p', { class: 'note', id: 'talent-week' }, 'Signing and releasing happen at the Office step at the start of each week.'),
-    body,
-    talentTab !== 'other' ? h('p', { class: 'note' }, `Ring work, talk and look are your office's estimates, not the truth; Face and Heel are the booker's read of each side, with the side each works now in bold. A turned wrestler starts the new side at ${Math.round(100 * C.TURN_START_SHARE)}% of it and comes round over ${C.TURN_RAMP_WEEKS} weeks, and can't turn again for ${C.TURN_COOLDOWN_WEEKS} weeks. The record is a wrestler's reputation for doing business as booked.`) : null);
+    body);
 }
 
 /** His side, with a turn this week or one still coming round (D128 H4). */
@@ -7443,8 +7462,8 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
   const d = s.decision, v = game.draft.value;
   switch (d.kind) {
     case 'owner': {
-      const o = v as OwnerDraft, init = ownerInit(d.proposal), budget = isEventBudgetWeek(d.view.calendar, C);
-      if (!o.turns?.length && !o.raises?.length && !(o.prodChange ?? 0) && !(o.promoChange ?? 0) && o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
+      const o = weekOfficeDraft(d), init = ownerInit(d.proposal), budget = isEventBudgetWeek(d.view.calendar, C);
+      if (!o.turns?.length && !o.raises?.length && !o.television && !(o.prodChange ?? 0) && !(o.promoChange ?? 0) && o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
       return { valid: !ownerOver(d, o), apply: (a) => ({ ...a, owner: ownerDecisionOf(d, o) }) };
     }
     case 'cards': {
@@ -7490,6 +7509,16 @@ function delegationBox(): HTMLElement {
       playAheadBox(null, { finish, discard }));
   }
   const edit = pendingEdit();
+  // The office never answers the station's offer (D174, D208): until the owner has, only an edit that answers it is kept.
+  if (tvOfferWaiting()) {
+    const own = step?.kind === 'decision' && step.decision.kind === 'owner' && edit?.valid && !!(game!.draft?.value as OwnerDraft | undefined)?.television;
+    return h('div', { class: 'delegate', id: 'delegate-row' },
+      h('span', { class: 'label' }, 'Hand the rest of this week to your office'),
+      own ? h('div', { class: 'row' }, h('button', { id: 'keep-delegate', onclick: () => delegate(edit!.apply, false) }, 'Keep my edits and delegate the rest')) : null,
+      own ? null : h('p', { class: 'note', id: 'delegate-tv' }, `${game!.world.tv!.station.name}'s offer needs your answer at the Office first.`),
+      // Play ahead stops for the offer and asks for the answer itself (D174).
+      playAheadBox(edit));
+  }
   return h('div', { class: 'delegate', id: 'delegate-row' },
     h('span', { class: 'label' }, 'Hand the rest of this week to your office'),
     edit
@@ -7821,18 +7850,29 @@ function decisionPanel(d: Decision): Child {
 
 // ---- the office ---------------------------------------------------------------------
 
-interface OwnerDraft { /** Saturday's price is the office's own call, taken as proposed (the 0.54.0 review). */ satOffice?: boolean; /** The Office's plan last set into this draft and the moves it made (the 0.58.0 review). */ fromPlan?: PlanApplied; /** The First Champion's belt, announced this week (D168), or null. */ commission?: { name: string; crowning: number } | null; /** The sandbox's station (D174): the answer to its offer, or taking the show off the air. */ television?: 'accept' | 'decline' | 'off' | null; price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number; /** Wrestlers to turn this week (D128 H4). */ turns?: string[]; /** Wrestlers to raise to their worth this week (D163). */ raises?: string[]; /** Three Saturdays (D192): the owner's word on the visiting star. */ visitor?: VisitorDraft; /** The Television Bids (D197): the owner's word on the networks' letters. */ bids?: BidsDraft; /** Signature moves (D196): wrestlers switched to Stan's other suggestion this week, by ID. */ moves?: Record<string, string>; /** Saturday's own price (D199), in cents; null follows the road; absent keeps what it was. */ sat?: number | null }
+interface OwnerDraft { /** Made under D208's rule: nobody signed or released unless the owner chose it. */ own?: boolean; /** Saturday's price is the office's own call, taken as proposed (the 0.54.0 review). */ satOffice?: boolean; /** The Office's plan last set into this draft and the moves it made (the 0.58.0 review). */ fromPlan?: PlanApplied; /** The First Champion's belt, announced this week (D168), or null. */ commission?: { name: string; crowning: number } | null; /** The sandbox's station (D174): the answer to its offer, or taking the show off the air. */ television?: 'accept' | 'decline' | 'off' | null; price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number; /** Wrestlers to turn this week (D128 H4). */ turns?: string[]; /** Wrestlers to raise to their worth this week (D163). */ raises?: string[]; /** Three Saturdays (D192): the owner's word on the visiting star. */ visitor?: VisitorDraft; /** The Television Bids (D197): the owner's word on the networks' letters. */ bids?: BidsDraft; /** Signature moves (D196): wrestlers switched to Stan's other suggestion this week, by ID. */ moves?: Record<string, string>; /** Saturday's own price (D199), in cents; null follows the road; absent keeps what it was. */ sat?: number | null }
 
-const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ ...(p.commission ? { commission: { name: p.commission.name, crowning: p.commission.crowning } } : {}), ...(p.saturdayPrice !== undefined ? { sat: p.saturdayPrice, ...(p.saturdayBy === 'office' ? { satOffice: true } : {}) } : {}), price: p.ticketPrice, hire: p.hire, release: p.release, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
+const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ ...(p.commission ? { commission: { name: p.commission.name, crowning: p.commission.crowning } } : {}), ...(p.saturdayPrice !== undefined ? { sat: p.saturdayPrice, ...(p.saturdayBy === 'office' ? { satOffice: true } : {}) } : {}), price: p.ticketPrice, hire: null, release: null, own: true, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
 /** The Office's draft from a decision already made (D180), so Change reopens it as it was set. */
 const ownerDraftOf = (o: OwnerDecisions): OwnerDraft => ({
-  ...ownerInit(o),
+  ...ownerInit(o), hire: o.hire, release: o.release,
   ...(o.eventBudgetChange ? { prodChange: Math.round(o.eventBudgetChange.production / 100), promoChange: Math.round(o.eventBudgetChange.promotion / 100) } : {}),
   ...(o.turns?.length ? { turns: [...o.turns] } : {}), ...(o.raises?.length ? { raises: [...o.raises] } : {}),
   ...(o.television ? { television: o.television } : {}),
   ...(o.visitor ? { visitor: visitorDraftOf(o.visitor) } : {}),
   ...(o.bids ? { bids: bidsDraftOf(o.bids) } : {}),
 });
+/**
+ * This week's Office draft. The office's own signing and release are advice, not choices (D208): a draft saved before
+ * that rule loses the picks that only echoed the office's.
+ */
+function weekOfficeDraft(d: Extract<Decision, { kind: 'owner' }>): OwnerDraft {
+  const o = draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal));
+  if (o.own) return o;
+  const fixed = clearEchoedPicks(o, d.proposal);
+  game!.draft!.value = fixed;
+  return fixed;
+}
 const ownerTotal = (o: OwnerDraft) => Math.max(0, Math.round(o.production)) + Math.max(0, Math.round(o.promotion));
 /** The committed event budget for this year, in cents (from the promotion's record), or zeros. */
 const committedBudget = (cal: OwnerView['calendar']) => { const eb = game?.world.promotion?.eventBudget; return eb && eb.year === cal.year ? { production: eb.production as number, promotion: eb.promotion as number } : { production: 0, promotion: 0 }; };
@@ -7883,7 +7923,7 @@ function tvOfficeSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerend
       h('fieldset', { class: 'stack', id: 'tv-answer' }, h('legend', { class: 'label' }, 'Your answer'),
         choice('accept', `Accept: the first broadcast goes out live in week ${wkNo(tv.from)}`),
         choice('decline', `Decline: the station won't ask again for a year`)),
-      h('p', { class: 'help', id: 'tv-offer-help' }, o.television ? 'You can take the show off the air at any week\'s Office, with no fee; the station then stays away a year.' : 'No answer this week is a no.'));
+      h('p', { class: 'help', id: 'tv-offer-help' }, o.television ? 'You can take the show off the air at any week\'s Office, with no fee; the station then stays away a year.' : 'Accept or decline to go on to the cards.'));
   }
   if (!onAir(tv, now)) return null;
   return h('div', { class: 'form-sub', id: 'tv-air' }, h('h3', {}, `On ${tv.station.name}`),
@@ -7978,7 +8018,7 @@ function visitorSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerende
       h('p', { class: 'help' }, 'You can ask once. His answer comes before the cards.')) : null,
     satPlans(o, set));
 }
-const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
+const RECORD_SHORT: Record<string, string> = { reliable: 'Reliable', doubts: 'Mixed', trouble: 'Trouble' };
 /** One line of the office's file on a wrestler: estimates, star power, record (the owner's information, never the truth). */
 
 /**
@@ -8022,7 +8062,7 @@ function officeStatus(v: OwnerView, gate4: number): HTMLElement[] {
 
 function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const v = d.view, p = d.proposal;
-  const o = draftFor<OwnerDraft>('owner', () => ownerInit(p));
+  const o = weekOfficeDraft(d);
   const budgetWeek = isEventBudgetWeek(v.calendar, C);
   const stepC = Math.round(C.PRICE_STEP * 100);
   // Four steps either way. Three Saturdays (D192, I270) offers every price up to his cash-in prices ($4.00), so his
@@ -8057,13 +8097,14 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const active = v.roster.filter((r) => r.status === 'active');
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
   const over = () => ownerOver(d, o);
+  const unanswered = () => tvOfferDue(game!.world) && !o.television;
   const totalLine = () => over() ? `${dollars(ownerTotal(o) * 100)}: more than the ${dollars(v.cash)} you have` : `${dollars(ownerTotal(o) * 100)} · leaves ${dollars(v.cash - ownerTotal(o) * 100)}`;
   /** Typing in a budget field updates the figures in place, so the Confirm button stays put for the next click. */
   const refreshBudget = () => {
     const lift = document.getElementById('lift'), sum = document.getElementById('budget-total'), btn = document.getElementById('confirm-owner') as HTMLButtonElement | null;
     if (lift) lift.textContent = liftText(o.production);
     if (sum) { sum.textContent = totalLine(); sum.title = totalLine(); sum.className = `form-total form-value num ${over() ? 'error' : ''}`; }
-    if (btn) btn.disabled = over();
+    if (btn) btn.disabled = over() || unanswered();
     // Reset is there only while there's something to reset (D180): it comes and goes in place.
     const ro = document.getElementById('reset-owner');
     if (!!ro !== !!pendingEdit()) { if (ro) ro.remove(); else document.getElementById('confirm-owner')?.parentElement?.prepend(resetButton()); }
@@ -8090,7 +8131,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     !budgetWeek && budgetDelta < 0 ? `${dollars(-budgetDelta * 100)} less for December` : null,
     // Answers that commit something whether or not they were changed: a championship announced, the station's offer.
     o.commission ? `announce the ${o.commission.name}, crowned in week ${wkNo(o.commission.crowning)}` : null,
-    tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s pilot` : `decline ${game!.world.tv!.station.name}'s pilot`) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
+    tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s pilot` : o.television === 'decline' ? `decline ${game!.world.tv!.station.name}'s pilot` : null) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
     visitorWords(visitorAsk(o.visitor)),
     bidsWords(bidsAsk(o.bids)),
   ].filter(Boolean).join(' · '));
@@ -8106,12 +8147,13 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     o.raises?.filter((id) => id !== o.release).length ? `raise ${listNames(o.raises.filter((id) => id !== o.release).map((id) => nameOf(id)))}` : null,
     budgetWeek ? `December budget ${dollars(ownerTotal(o) * 100)}` : (o.prodChange ?? 0) || (o.promoChange ?? 0) ? 'a change to the December budget' : null,
     o.commission ? `announce the ${o.commission.name}, crowned in week ${wkNo(o.commission.crowning)}` : null,
-    tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s pilot` : `decline ${game!.world.tv!.station.name}'s pilot`) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
+    tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s pilot` : o.television === 'decline' ? `decline ${game!.world.tv!.station.name}'s pilot` : null) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
     visitorWords(visitorAsk(o.visitor)),
     bidsWords(bidsAsk(o.bids)),
   ].filter(Boolean).join(' · ');
   const commitLine = () => h('p', { class: 'ab-next', id: 'owner-commit-line' }, over()
     ? h('span', { class: 'error' }, `The budget is more than the ${dollars(v.cash)} you have.`)
+    : unanswered() ? `Answer ${game!.world.tv!.station.name}'s offer first.`
     : changeText() || null);
   const lastGate = v.history.slice(-4);
   const gate4 = lastGate.reduce((a, wk) => a + wk.shows.reduce((x, s) => x + s.gate, 0), 0) / Math.max(1, lastGate.length);
@@ -8120,7 +8162,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // Review cards commits nothing (D180): the Office stays open to change until the week runs.
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
-      h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
+      h('button', { class: 'primary', id: 'confirm-owner', disabled: over() || unanswered(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },
@@ -8175,9 +8217,10 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       ((changes) => h('div', { class: 'form-row', id: 'talent-row' },
         h('span', { class: 'label' }, h('button', { class: 'secondary tap44', id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Talent')),
         h('span', { class: 'help', id: 'talent-summary' }, changes.length ? changes.join(' · ') : 'No roster changes',
-          h('span', { class: 'note' }, ` · ${active.length} on the roster, ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`))))([
+          h('span', { class: 'note' }, ` · ${active.length} on the roster, ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`)),
+        ((advice) => advice ? h('span', { class: 'note office-advice', id: 'talent-advice' }, advice) : null)(officeTalentAdvice(p, o, nameOf))))([
         o.hire ? `Signing ${nameOf(o.hire)}${o.hire === p.hire ? ' (the office\'s pick)' : ''}` : null,
-        o.release ? `Releasing ${nameOf(o.release)}` : null,
+        o.release ? `Releasing ${nameOf(o.release)}${o.release === p.release ? ' (the office\'s pick)' : ''}` : null,
         ...(o.turns ?? []).map((id) => `Turning ${nameOf(id)}`)].filter((x): x is string => !!x)),
       champRun() && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       tvOfficeSection(o, set),
@@ -8534,9 +8577,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
               // The feud and the promos on one line under the pairing (D191).
               h('div', { class: 'meta' }, h('span', { id: id('story') }, boutStory(which, i)),
                 (segAt.get(m.id) ?? []).map((sg) => h('span', { class: 'bout-promo', id: id(`promo-${sg.id}`) }, promoWords(sg)))),
-              crowds && crowds.at === m.id ? h('p', { class: 'bout-says', id: 'booker-crowds' }, h('b', {}, `${Cap(bookerName())}: `), `"${crowds.say}"`) : null,
-              // On a loop week the main event's row is the way to rebook it (D191); a big night keeps it in the bar.
-              slot === 'main' && which === 'loop' && !latest().big && !inBuild ? h('button', { class: 'link book-main-row', id: 'book-main', 'data-row': 'true', onclick: () => startBuild('loop') }, 'Book a different main event') : null),
+              crowds && crowds.at === m.id ? h('p', { class: 'bout-says', id: 'booker-crowds' }, h('b', {}, `${Cap(bookerName())}: `), `"${crowds.say}"`) : null),
             h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
               h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
                 [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
@@ -9398,12 +9439,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     // The week's choices (D131 J1, D146): run the cards, or book the main event; on a big night booking it is the primary.
     const big = latest().big, bigNight = !!big;
     const focusCard: 'loop' | 'big' = bigNight ? 'big' : 'loop';
-    const bookLabel = bigNight ? (big!.kind === 'tentpole' ? `Book ${classicShort().replace(/^the /, 'the ')}'s main event` : 'Book Saturday\'s main event') : 'Book the main event';
+    const bookLabel = bigNight ? (big!.kind === 'tentpole' ? `Book ${classicShort().replace(/^the /, 'the ')}'s main event` : 'Book Saturday\'s main event') : 'Book a different main event';
     const rule = weekBarRule(unchanged, bigNight);
     deskBar = { where: 'cards', status: [cardStatus(), cardsNotice ? h('p', { class: 'ab-next', id: 'cards-notice' }, cardsNotice) : null], actions: [
       moreMenu(h('button', { id: 'approve-cards', disabled: approvalBlocked(), onclick: approve(false) }, 'Review changes')),
-      // A big night's main event is the week's own decision, so it stays in the bar; a loop week's is on its row (D191).
-      bigNight ? h('button', { class: rule.book, id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel) : null,
+      // Booking the main event is the week's other choice, so it is in the bar every week (D208, after D191 put a loop
+      // week's on its row, where it read as a footnote).
+      h('button', { class: rule.book, id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel),
       rule.runBooker !== null ? runBookerButton(bigNight, rule.runBooker) : null,
       approveRun(true, rule.approve === null)] };
   }
@@ -10402,7 +10444,6 @@ function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null 
 /** Points, his share weight in each night's payoff (D156), to two places. */
 const pointsText = (p: number) => offerablePoints(p).toFixed(2);
 const MOOD_WORDS: Record<Mood, string> = { content: 'content here', steady: 'steady, neither happy nor sour', sour: 'sour on the promotion' };
-const signed = (cents: number) => `${cents >= 0 ? '+' : '−'}${dollars(Math.abs(cents))}`;
 type DealView = NonNullable<OwnerRosterEntry['deal']>;
 /** His worth, by level (D157): Easy a figure, Normal a range to the nearest $5, Hard the booker's word. */
 function worthText(dl: DealView, id: string): string {
@@ -10458,7 +10499,7 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
   const title = game!.world.promotion?.title?.name ?? 'championship';
   const gone = `${x.He} works this week as advertised, on ${x.his} old deal, and leaves at the end of it.${s.holdsTitle ? ` The ${title} is vacated when ${x.he} goes.` : ''}`;
   const change = s.ask.guarantee - s.deal.guarantee;
-  const advice = p0.kind === 'accept' ? `Sign ${x.him}. We can carry it.` : p0.kind === 'let_go' ? `Let ${x.him} go. We can't carry what ${x.he}'s asking, and the card can spare ${x.him}.` : `Offer ${x.him} less: ${dollars(p0.guarantee)} a week and ${pointsText(p0.points)} points.`;
+  const advice = renewalAdvice(p0, x, dollars, pointsText);
   // Typing keeps the draft and patches the read and the offer button in place, with no re-render: the next tap lands
   // on the same button, so one tap sends the offer (salary review P2; a re-render on blur used to eat the first tap).
   const set = (patch: Partial<Counter>) => {
@@ -10473,12 +10514,12 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
   const choose = (r: RenewalAnswer) => () => answer((a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
   return h('div', { class: 'stack', id: 'renewal' },
     h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(id, 48), who(id))),
-    h('p', { class: 'lead' }, `${nameOf(id)}'s deal ends this week. ${x.He} seems ${MOOD_WORDS[s.mood]}.`),
+    h('div', { class: 'screen-head' }, h('p', { class: 'lead' }, `${nameOf(id)}'s deal ends this week. ${x.He} seems ${MOOD_WORDS[s.mood]}.`), helpCard('renewal-help', 'How renewals work', renewalHelp({ term: t.TERM }))),
     h('table', { class: 'deal-terms', id: 'deal-terms' },
       h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, 'A week'), h('th', { class: 'r' }, 'Points')),
       h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
       h('tr', {}, h('td', {}, h('b', {}, `${x.His} ask, for ${t.TERM} weeks`)), h('td', { class: 'r num' }, h('b', {}, dollars(s.ask.guarantee))), h('td', { class: 'r num' }, h('b', {}, pointsText(s.ask.points))))),
-    h('p', { class: 'note', id: 'deal-change' }, `Signing ${x.him} at ${x.his} ask changes the weekly payroll by ${signed(change)}${s.committed ? ` (${signed(s.committed)} already from this week's other renewals)` : ''}. Points are ${x.his} share of each night's payoff, beside ${x.his} place on the card.`),
+    h('p', { class: 'ledger-line', id: 'deal-change' }, payrollLine(change, s.committed ?? 0, dollars)),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' },
       h('button', { id: 'renewal-accept', class: `choice${p0.kind === 'accept' ? ' suggested' : ''}`, onclick: choose({ kind: 'accept' }) },
@@ -10490,7 +10531,6 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
         h('label', { for: 'counter-guarantee' }, 'A week $', h('input', { type: 'number', id: 'counter-guarantee', min: 1, step: 1, max: s.ask.guarantee / 100, value: String(draft.guarantee), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ guarantee: Number((e.target as HTMLInputElement).value) }) })),
         h('label', { for: 'counter-points' }, 'Points ', h('input', { type: 'number', id: 'counter-points', min: 0.01, step: 0.01, max: offerablePoints(s.ask.points), value: String(draft.points), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ points: Number((e.target as HTMLInputElement).value) }) }))),
       h('div', { id: 'counter-line', 'aria-live': 'polite' }, lineOf(now)),
-      h('p', { class: 'note' }, `If ${x.he} turns it down: ${gone.charAt(0).toLowerCase()}${gone.slice(1)}`),
       h('button', { class: 'primary', id: 'renewal-counter', disabled: now.problem !== null, onclick: sendCounter }, offerLabel(now))),
     h('details', { class: 'files' }, h('summary', {}, `Your file on ${x.him}`), fileOn(d.view, id)));
 }
@@ -11763,10 +11803,12 @@ try {
   });
 } catch { /* no document */ }
 
-/** Escape on another view goes back to This week (D134 M1), unless a dialog is open or a field has focus. */
+/** An open help card (D208): Escape closes it and nothing else. Older browsers without popovers have none open. */
+const helpOpen = (): boolean => { try { return !!document.querySelector('.help-card:popover-open'); } catch { return false; } };
+/** Escape on another view goes back to This week (D134 M1), unless a dialog or a help card is open or a field has focus. */
 try {
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || screen !== 'play' || view === 'week' || dialogFor) return;
+    if (e.key !== 'Escape' || screen !== 'play' || view === 'week' || dialogFor || helpOpen()) return;
     const t = e.target as HTMLElement | null;
     if (t && t.closest('input, select, textarea, dialog')) return;
     openFile('week');

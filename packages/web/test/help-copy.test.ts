@@ -1,0 +1,33 @@
+/**
+ * The help layer's words (D208): the rules of a screen live in its help card, apart from the game's own words, so the
+ * screen shows facts and the card says how they work. Pure, so each section's wording is pinned.
+ */
+import { describe, expect, it } from 'vitest';
+import { talentHelp } from '../src/help-copy';
+import { ALLOWANCE_RULE } from '../src/allowance-copy';
+
+const turn = { start: 0.5, ramp: 4, cooldown: 8 };
+const titles = (s: ReadonlyArray<{ title: string }>) => s.map((x) => x.title);
+
+describe('the Talent help card', () => {
+  it('while the allowance is open, explains signing, the allowance and its departures rule, the grades, turns and the record', () => {
+    const s = talentHelp({ allowanceUntil: 'week 8', room: false, turn });
+    expect(titles(s)).toEqual(['Signing and releasing', 'The hiring allowance', 'The grades', 'Turns', 'Record']);
+    expect(s[0]!.text).toBe('One signing and one release a week. They take effect when you confirm the office. A wrestler can\'t be turned and released in the same week.');
+    expect(s[1]!.text).toBe(`Through week 8 a signing's charge comes out of the opening allowance, not the bank, and nobody can be signed for more than is left. ${ALLOWANCE_RULE}`);
+    expect(s[3]!.text).toBe('A turn counts on this week\'s cards. A turned wrestler starts the new side at 50% of it, comes round over 4 weeks, and can\'t turn again for 8 weeks.');
+  });
+  it('after the allowance, explains the room to hire instead', () => {
+    const s = talentHelp({ allowanceUntil: null, room: true, turn });
+    expect(titles(s)).toEqual(['Signing and releasing', 'Room to hire', 'The grades', 'Turns', 'Record']);
+    expect(s[1]!.text).toBe('The weekly gate less the weekly payroll, averaged over the last 4 weeks. Rent and the other costs still come out of it.');
+  });
+  it('with neither, says nothing about money', () => {
+    expect(titles(talentHelp({ allowanceUntil: null, room: false, turn }))).toEqual(['Signing and releasing', 'The grades', 'Turns', 'Record']);
+  });
+  it('says what a ? and the bold side mean, and what the record words are', () => {
+    const s = talentHelp({ allowanceUntil: null, room: false, turn });
+    expect(s[1]!.text).toBe('Ring work, talk and look are your office\'s estimates, not the truth. Face and Heel are the booker\'s read of each side; the side a wrestler works now is in bold. A ? is a grade nobody has read yet.');
+    expect(s[3]!.text).toBe('A wrestler\'s reputation for doing business as booked: Reliable, Mixed or Trouble.');
+  });
+});
