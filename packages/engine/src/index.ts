@@ -61,6 +61,7 @@ export * from './score/method-b';
 export * from './sim/phases';
 export * from './rel/relationships';
 export * from './rel/premise';
+export * from './rel/feuds';
 export * from './rel/towns';
 export * from './rel/settled';
 export * from './match/fit';
