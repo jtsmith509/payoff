@@ -5,6 +5,7 @@ import { assertFinite, clamp } from '../core/numeric';
 import type { Character, FinishType, PairValues, PhaseChoices, Relationship, TraitName, WrestlerState } from '../model/types';
 import { PHASE_WEIGHTS } from '../sim/phases';
 import { DRAW_HEAT_BUILD, stipReset, type StipulationKind } from '../sim/stipulation';
+import type { FallScore } from '../model/types';
 import { PREMISE_OPEN, premiseFactor, premisePaidOff, premiseWeek, type PremiseKind, type PremiseVerdict, type ProgramPremise } from './premise';
 
 /**
@@ -334,6 +335,8 @@ export interface PairWeekMatch {
   readonly townId: string;
   /** The stipulation it ran under (D150). */
   readonly stip?: StipulationKind;
+  /** A falls match's score as it went (D207). */
+  readonly falls?: FallScore;
   /** Under the town rules (D182 release 2): the card's main event or semi-main, the bouts a town remembers. */
   readonly featured?: boolean;
 }

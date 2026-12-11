@@ -727,6 +727,7 @@ ALIGN_MULT = 0.70 + 0.60 × sqrt(Heel_h/100 × Face_f/100);  same-alignment matc
 HEAT_MULT = Heat ^ HEAT_MULT_EXP
 f_time = min(1, t/t_opt)^0.5 × (t > t_stamina ? exp(−(t − t_stamina)/10) : 1);  t_opt opener 8 → main 20 min;  t_stamina = 10 + 25 × mean(Phys)/100
 LENGTH_RULE 1 (D165, the default): f_time's first factor = (t/low)^0.5 below the pair's range, 1 within it, exp(−(t − high)/12) above;  range = ideal ± 4, ideal = 0.7 × (6 + 18 × pair_Story − 6 × max(0, pair_Persona − pair_Story)) + 0.3 × t_opt, top ≤ 10 + 25 × min(Phys)/100
+paced (D207: a falls match or a draw under the finishes rules): t_stamina × PACED_STAMINA (2), and no penalty past the range's top
 position: opener 0.95 · lower (5th, 4th) 0.98 · middle (3rd) 1.00 · semi 1.05 · main 1.10  [t_opt and slot mapping: override O36]
 f_prod = (1 + 0.08 × (p_m × N − 1)) × dial (0.95/1.00/1.05), clamp [0.9, 1.25]  [override O37]
 f_hype = 1 + 0.06 × (h_m × N − 1) (+0.05 in a story angle), clamp [0.95, 1.25];  BUILD = f_time × f_position × f_prod × f_hype
@@ -1838,7 +1839,7 @@ segments: one per building program on the loop card; the better talker by estima
 building to December: on the build months' big shows, save at most TENTPOLE_SAVED_FEUDS of the hottest feuds due a blowoff whose program weeks at the tentpole stay ≤ MAX_RUN (built like any program, the turn by DQ; they keep their promos); the rest blow off  [overrides O98, O100]
 minutes = min(planned, ⌊10 + 25 × mean estimated Physicality/100⌋): never past the pair's estimated stamina  [override O100]
 minutes: t_opt of the slot (loop), +5 on big cards
-running time (D116, I233): while Σ minutes + PROMO_MINUTES × promos > the show's, −1 min from the longest bout below the main event (the lower on a tie), then from the main event; never below MATCH_MINUTES_MIN (a draw DRAW_MIN_MINUTES)
+running time (D116, I233): while Σ minutes + PROMO_MINUTES × promos > the show's, −1 min from the longest bout below the main event (the lower on a tie), then from the main event; never below MATCH_MINUTES_MIN or a stipulation's shortest; a draw keeps its time limit (D207)
 ```
 
 | Constant | Current value |

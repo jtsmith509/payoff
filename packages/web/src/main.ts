@@ -35,9 +35,9 @@ import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim,
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
-import { asMail, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, ownsMail, townIn, weekLabel, weekReport, type MailItem, type WeekForecast, type WeekReport, type WeekTv } from './report';
+import { asMail, backWeek, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, ownsMail, townIn, weekLabel, weekReport, type MailItem, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
-import { chargeFor, signatureMoveId } from '@payoff/engine';
+import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type FallScore, type StipulationKind } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
@@ -46,6 +46,8 @@ import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, c
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
+import { keptFalls, lineWords } from './finish-words';
+import { asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
@@ -302,7 +304,8 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
       if (k < 0) continue;
       const f = forecastBout(d, base.kind, script.who, k, n, 20);
       const ends = blowoff && built(script.who[0], script.who[1]) >= C.BLOWOFF_MIN_WEEKS;
-      slots[k] = { wrestlers: script.who, plannedWinner: beat.winner, finish: beat.finish, minutes: f?.recommended ?? 12, minutesBy: 'booker', blowoff: ends, blowoffBy: 'owner', locked: true };
+      const minutes = Math.max(f?.recommended ?? 12, beat.finish === 'draw' ? DRAW_MIN_MINUTES : 0);
+      slots[k] = { wrestlers: script.who, plannedWinner: beat.winner, finish: beat.finish, minutes, minutesBy: 'booker', blowoff: ends && beat.finish !== 'draw', blowoffBy: 'owner', locked: true };
     }
     const res = completeCard(assistOf(d, which), slots, C);
     if (res.problems.length) continue;
@@ -442,11 +445,17 @@ function bookerWords(f: BoutForecast): string {
  * The booker's forecast for the bout in top-down slot `t` of a card of `size` (D125 E2, D126 F4): this week's production
  * dial, the card's production and hype shares, and the tentpole's occasion lift, as the match will have them.
  */
-function forecastBout(d: { view: BookerView }, kind: Card['kind'], pair: readonly [string, string], t: number, size: number, minutes: number, shares?: { production: number; hype: number }): BoutForecast | null {
+function forecastBout(d: { view: BookerView }, kind: Card['kind'], pair: readonly [string, string], t: number, size: number, minutes: number, shares?: { production: number; hype: number }, paced = false): BoutForecast | null {
   const eb = game?.world.promotion?.eventBudget;
   const occasion = kind === 'tentpole' && eb && eb.year === d.view.calendar.year ? occasionLift(eb.production / 100, C) : 1;
-  return boutForecast(d.view, { kind, wrestlers: pair, label: positionLabel(size - 1 - t, size), minutes, matchCount: size, ...(shares ? { shares } : {}), productionDial: game?.world.promotion?.dials.production ?? 'normal', occasion }, C);
+  return boutForecast(d.view, { kind, wrestlers: pair, label: positionLabel(size - 1 - t, size), minutes, matchCount: size, ...(shares ? { shares } : {}), productionDial: game?.world.promotion?.dials.production ?? 'normal', occasion, ...(paced ? { paced } : {}) }, C);
 }
+/**
+ * A bout worked as a paced match under the finishes rules (D207): falls or a draw, forecast at the paced stamina, so
+ * a time limit or a falls match isn't read as a tired single fall (the final review).
+ */
+const pacedOf = (m: { stip?: StipulationKind | null; finish?: FinishType }, view: BookerView): boolean =>
+  pacedMatch({ ...(m.stip ? { stip: m.stip } : {}), finish: m.finish ?? 'clean' }, view.finishes);
 /** A built tentpole splits its production and hype between the main event and the semi-main (as `builtCardOf`). */
 const builtShares = (base: Card, t: number, size: number) => (base.allocation ? { production: size >= 2 ? (t <= 1 ? 0.5 : 0) : 1, hype: size >= 2 ? (t <= 1 ? 0.5 : 0) : 1 } : undefined);
 /** One of a pair's bookings this week: on the loop card (every loop night) or on Saturday's. */
@@ -514,7 +523,7 @@ function planHandoff(d: CardsDecision, base: WeekCards): HandoffPlan {
   // Keep it going holds for the whole week (Codex, I141): an untouched card's booker blowoffs of those feuds become continuations too.
   const keep = new Set(builds.keep ?? []);
   if (keep.size) {
-    const off = (cd: Card): Card => ({ ...cd, matches: cd.matches.map((m) => (m.blowoff && keep.has(pairKeyOf(m.wrestlers[0], m.wrestlers[1])) ? { ...m, blowoff: false } : m)) });
+    const off = (cd: Card): Card => ({ ...cd, matches: cd.matches.map((m) => (m.blowoff && keep.has(pairKeyOf(m.wrestlers[0], m.wrestlers[1])) ? notBlowoff(m, false) : m)) });
     for (const which of ['loop', 'big'] as const) {
       if (touched(builds[which])) continue;
       if (which === 'loop') cards = { ...cards, loop: off(cards.loop) };
@@ -529,7 +538,7 @@ function planHandoff(d: CardsDecision, base: WeekCards): HandoffPlan {
 /** The booker's blowoffs the owner told him to skip become continuations (D131 J1); the owner's own calls stand. */
 function keepGoing(slots: readonly BoutPlan[]): BoutPlan[] {
   const keep = new Set(builds.keep ?? []);
-  return slots.map((x) => (x.wrestlers && x.blowoff && x.blowoffBy !== 'owner' && keep.has(pairKeyOf(x.wrestlers[0], x.wrestlers[1])) ? { ...x, blowoff: false } : x));
+  return slots.map((x) => (x.wrestlers && x.blowoff && x.blowoffBy !== 'owner' && keep.has(pairKeyOf(x.wrestlers[0], x.wrestlers[1])) ? notBlowoff(x, false) : x));
 }
 function completeBuilds(d: CardsDecision, base: WeekCards): WeekCards | null {
   cardsAlert = '';
@@ -1044,7 +1053,34 @@ const potCell = (p: Potential | null, d: Difficulty = level(), division?: Divisi
 /** Star power as the level shows it: tenths on Easy, whole points otherwise. */
 const spAmount = (x: number) => (level() === 'easy' ? x.toFixed(1) : String(Math.round(x)));
 const starText = (s: number | null) => (s === null ? 'unrated' : `${s.toFixed(2).replace(/\.?0+$/, '')}★`);
-const FINISH_WORDS: Record<string, string> = { clean: 'clean', dirty: 'dirty', dq: 'DQ', no_contest: 'no contest' };
+const FINISH_WORDS: Record<string, string> = { clean: 'clean', dirty: 'dirty', dq: 'DQ', draw: 'draw', no_contest: 'no contest' };
+/** An edited match's finish (D207): a draw runs at least DRAW_MIN_MINUTES, and a falls match's score follows the finish. */
+const editFinish = (x: MatchBooking, finish: FinishType): MatchBooking => ({
+  ...x, finish, ...(finish === 'draw' && x.minutes < DRAW_MIN_MINUTES ? { minutes: DRAW_MIN_MINUTES } : {}),
+  ...(x.stip === 'falls' ? { falls: finish === 'draw' ? '1-1' as const : x.falls === '2-0' ? '2-0' as const : '2-1' as const } : {}),
+});
+/** The owner's December headliner plan, for the warning that loser leaves town would take it away (D207). */
+const headlinerWarn = () => {
+  const p = (game?.plans ?? []).find((x) => x.headliner && !x.result && x.who.length === 2);
+  return p ? { headliner: { who: p.who, week: p.until } } : {};
+};
+/**
+ * A result's words when it has something the old words can't say (D207): a stipulation or a time-limit draw. A plain bout
+ * keeps each surface's own words.
+ */
+const worded = (m: Pick<MatchLine, 'a' | 'b' | 'winner' | 'finish' | 'minutes' | 'stip' | 'falls' | 'firstFall' | 'broken'>) =>
+  !m.broken && (m.stip !== undefined || m.finish === 'draw') ? lineWords(m) : null;
+/**
+ * A booked bout's result when the old words can't say it (D207): a draw with its time limit, a falls match with its score,
+ * or the finish beside its stipulation. Null for a plain bout, which keeps each surface's own words.
+ */
+function plannedWords(m: Pick<MatchBooking, 'plannedWinner' | 'finish' | 'minutes' | 'stip' | 'falls'>): string | null {
+  const score = fallScoreOf(m);
+  if (m.finish === 'draw') return `a ${m.minutes}-minute draw${score === '1-1' ? ', a fall apiece' : ''}`;
+  if (score) return `${nameOf(m.plannedWinner)} wins ${score === '2-0' ? 'in straight falls' : 'two falls to one'}${m.finish === 'clean' ? '' : ` (${FINISH_WORDS[m.finish]})`}`;
+  return m.stip ? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish} · ${STIPULATION_RULES[m.stip].name.toLowerCase()}` : null;
+}
+const FALL_WORDS: Record<FallScore, string> = { '2-1': '2–1', '2-0': '2–0 · straight falls', '1-1': '1–1 · on time' };
 const pairKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 /** The promotion's identity (D128 H1); older saves get the standard loop's profile. */
 const profile = () => promotionProfile(game?.world.promotion);
@@ -1249,10 +1285,12 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const halls = hallRateOf((raw.world as { halls?: unknown }).halls);
     // Its admission rules (D199), likewise.
     const admission = !!(raw.world as { admission?: unknown }).admission;
+    // Its finishes rules (D207), likewise.
+    const finishes = !!(raw.world as { finishes?: unknown }).finishes;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -1465,8 +1503,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: false | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: HallRate | null; /** The admission rules (D199). */ admission: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: false | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes });
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
@@ -1497,7 +1535,9 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       const halls = inherit === undefined ? STYLE_ON : inherit.halls;
       // And the admission rules (D199): Saturday's own price, every scenario, its goals set for them.
       const admission = inherit === undefined ? STYLE_ON : inherit.admission;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}) });
+      // And the finishes rules (D207): draws, stipulations and falls, every scenario, its goals set for them.
+      const finishes = inherit === undefined ? STYLE_ON : inherit.finishes;
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -1831,6 +1871,11 @@ function boutOutcome(rep: WeekReport, id: string, nm: (id: string) => string = n
   const all = ms.length > 1 ? ` on all ${words[ms.length] ?? ms.length} nights` : '';
   if (by.size === 1) {
     const w = m0.winner;
+    const wd = worded(m0);
+    // The nights count goes with the result; the rest (who took the first fall, the deciding finish) only when every
+    // night says the same (D207). The first fall is drawn once per bout and week, so it repeats; a night that ran
+    // differently (a refusal, a substitute) is what makes the nights disagree.
+    if (wd) return `${w ?? `${m0.a} and ${m0.b}`} ${wd.short}${all}${new Set(ms.map((m) => worded(m)?.long)).size === 1 ? wd.long.slice(wd.short.length) : ''}${stars}`;
     if (!w) return `${m0.a} and ${m0.b} went to a no contest${all}${stars}`;
     const fin = m0.finish === 'clean' ? 'clean' : m0.finish === 'dq' ? 'by DQ' : m0.finish === 'dirty' ? 'with a dirty finish' : m0.finish;
     return `${w} beat ${w === m0.a ? m0.b : m0.a} ${fin}${all}${stars}`;
@@ -1869,7 +1914,9 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
     if (sat && sat.m.id) {
       // "As booked" only when it went the way the approved card had it: no refusal of its own, no broken finish (Codex R8).
       const bk = used.cards?.big?.matches.find((m) => m.id === sat.m.id);
-      const asBooked = !!bk && !sat.m.broken && sat.m.winner === name(bk.plannedWinner) && sat.m.finish === bk.finish
+      // A booked draw has no winner to match (D207); a booked falls match went as booked only with its score.
+      const asBooked = !!bk && !sat.m.broken && (bk.finish === 'draw' ? sat.m.winner === null : sat.m.winner === name(bk.plannedWinner)) && sat.m.finish === bk.finish
+        && (!bk.falls || !sat.m.falls || sat.m.falls === bk.falls)
         && !result.events.some((x) => x.type === 'refusal' && (x.payload as { matchId?: string }).matchId === sat.m.id);
       out[out.length - 1]!.text += ` ${sat.n.kind === 'tentpole' ? 'At the Classic' : 'On Saturday'}${asBooked ? ', as booked' : ''}: ${boutOutcome(rep, sat.m.id, name) ?? ''}.`;
       told.add(sat.m.id);
@@ -1948,7 +1995,7 @@ function forecastFor(g: Save, answers: WeekAnswers): WeekForecast {
     for (const cd of [cards.loop, cards.big]) {
       if (!cd) continue;
       cd.matches.forEach((m, i) => {
-        const f = forecastBout({ view: lastBookerView!.view }, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i]);
+        const f = forecastBout({ view: lastBookerView!.view }, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i], pacedOf(m, lastBookerView!.view));
         if (f) bouts[m.id] = { low: f.stars.low, mid: f.stars.mid, high: f.stars.high, recommended: f.recommended, pair: [nameIn(g.world, m.wrestlers[0]), nameIn(g.world, m.wrestlers[1])] };
       });
     }
@@ -3817,7 +3864,7 @@ function planStripStatic(sc: FeudScript, pv: BookerView, id: string): HTMLElemen
     return h('li', { class: `plan-wk${x.blowoff ? ' end' : ''}${c.isBigShowWeek ? ' big' : ''}` },
       h('div', { class: 'pw-card' },
         h('span', { class: 'pw-date' }, weekWords(x.wk), x.wk === now ? h('b', {}, ' · now') : null),
-        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, `${nameOf(x.beat.winner)} wins, ${x.beat.finish === 'dq' ? 'DQ' : x.beat.finish}`),
+        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, x.beat.finish === 'draw' ? 'A time-limit draw' : `${nameOf(x.beat.winner)} wins, ${x.beat.finish === 'dq' ? 'DQ' : x.beat.finish}`),
         q ? h('span', { class: 'pw-heat num' }, x.blowoff ? `heat ${heatWord(q.heatIn)} paid off` : `heat ${heatWord(q.heatIn)} → ${heatWord(q.heat)}`) : null,
         !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null, pwTowns(x, `${id}-towns-${x.wk}`)));
   }));
@@ -4057,7 +4104,7 @@ function feudBooker(): HTMLElement {
       { key: 'style', label: 'Style', sort: (x, y) => (styleShort(x.r.id) < styleShort(y.r.id) ? -1 : 1), cell: (x) => h('span', { class: 'style-cell' }, styleShort(x.r.id)) },
       ...(mixedGame() ? [{ key: 'division', label: 'Division', cell: (x: RosterRow) => h('span', { class: `badge div-${divOfId(x.r.id)}` }, divOfId(x.r.id) === 'women' ? 'Women' : 'Men') }] : []),
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
-      { key: 'week', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status === 'active' ? 'out' : x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'free')) },
+      { key: 'week', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status === 'active' ? 'out' : statusWord(x.r.id, x.r.status)) : x.slot ? x.slot : h('span', { class: 'note' }, 'free')) },
       { key: 'card', label: '', cell: (x) => profileLink(x.r.id, 'roster') },
     ], {
       sort: 'name', caption: 'Pick a wrestler', empty: 'Nobody matches.',
@@ -4191,7 +4238,7 @@ function scriptView(s: FeudScript, pv: BookerView | null): HTMLElement {
     return h('li', { class: `plan-wk${x.wk === open?.wk ? ' open' : ''}${x.blowoff ? ' end' : ''}${c.isBigShowWeek ? ' big' : ''}` },
       h('button', { id: `plan-wk-${x.wk}`, 'aria-pressed': String(x.wk === open?.wk), onclick: () => { plannerWeek = x.wk; focusAfter = `plan-wk-${x.wk}`; render(); } },
         h('span', { class: 'pw-date' }, weekWords(x.wk), x.wk === now ? h('b', {}, ' · now') : null),
-        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, `${nameOf(x.beat.winner)} wins, ${finishWord(x.beat.finish)}`),
+        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, x.beat.finish === 'draw' ? 'A time-limit draw' : `${nameOf(x.beat.winner)} wins, ${finishWord(x.beat.finish)}`),
         p ? h('span', { class: 'pw-heat num' }, x.blowoff ? `heat ${heatWord(p.heatIn)} paid off` : `heat ${heatWord(p.heatIn)} → ${heatWord(p.heat)}`) : null,
         !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null, pwTowns(x, `plan-wk-towns-${x.wk}`)));
   }));
@@ -4252,7 +4299,8 @@ function weekDetail(s: FeudScript, x: PlannedWeek, p: HeatPathWeek | undefined, 
   const winnerSel = h('select', { id: 'beat-winner', onchange: (e: Event) => setBeat(s.id, x.wk, { ...x.beat, winner: (e.target as HTMLSelectElement).value }) },
     s.who.map((id) => h('option', { value: id, selected: id === x.beat.winner }, nameOf(id))));
   const finishSel = h('select', { id: 'beat-finish', onchange: (e: Event) => setBeat(s.id, x.wk, { ...x.beat, finish: (e.target as HTMLSelectElement).value as ScriptBeat['finish'] }) },
-    (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: f === x.beat.finish }, f === 'clean' ? 'Clean' : f === 'dirty' ? 'Dirty' : 'Disqualification')));
+    // Under the finishes rules (D207) a week may be a time-limit draw; the blowoff needs a winner.
+    (g.world.finishes && !x.blowoff ? ['clean', 'dirty', 'dq', 'draw'] as const : ['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: f === x.beat.finish }, f === 'clean' ? 'Clean' : f === 'dirty' ? 'Dirty' : f === 'draw' ? 'Time-limit draw' : 'Disqualification')));
   const rows = nights.map((n, k) => {
     const town = townAtIndex(g.world, n.townIndex)!;
     const t = pf?.towns.find((y) => y.townId === town.id);
@@ -4450,9 +4498,13 @@ function ringScene(r: WeekReport): HTMLElement | null {
         line = b.broken ? `The finish broke down${b.winner ? `; ${b.winner} got the decision` : ''}, ${min}`
           : b.finish === 'dq' ? `${b.winner ? `${b.winner} won by disqualification` : 'A disqualification'}, ${min}`
           : `${Cap(FINISH_WORDS[b.finish] ?? b.finish.replace(/_/g, ' '))}, ${min}`;
-        said = `the referee steps between ${na} and ${nb} and waves it off; no one's hand is raised`;
+        said = b.finish === 'draw' && !b.broken ? `the bell rings at the time limit with ${na} and ${nb} still on their feet; no one's hand is raised`
+          : `the referee steps between ${na} and ${nb} and waves it off; no one's hand is raised`;
     }
   }
+  // A stipulation or a draw says what happened (D207): the fall score, the time limit, the cage.
+  const wd = worded(b);
+  if (wd) line = `${Cap(wd.long)}${b.finish === 'draw' ? '.' : `, ${min}`}`;
   const look = (id: string) => lookOf(id, portraitOpts(id));
   const [wid, lid] = m.winner ? [m.winner, m.loser] : [m.ids[0], m.ids[1]];
   const svg = ringShotSvg({ key: m.key, kind: m.kind, winner: look(wid), ...(lid ? { loser: look(lid) } : {}), house: m.house, fill: m.fill, reaction: m.reaction, label: `In the ring: ${said}; ${houseWords}${crowdWords}.` });
@@ -4846,7 +4898,8 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     let last: FeudRow['last'] = null;
     const na = nameOf(r.a), nb = nameOf(r.b);
     outer: for (const rep of [...game!.reports].reverse()) for (const n of [...rep.nights].reverse()) for (const m of n.matches) if ((m.a === na && m.b === nb) || (m.a === nb && m.b === na)) {
-      last = { stars: m.critic, text: `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${weekLabel(rep.week, false)})`, short: `${m.winner ?? 'no winner'}, ${FINISH_WORDS[m.finish] ?? m.finish}`, week: rep.week, ...(m.id ? { id: m.id } : {}) };
+      const wd = worded(m), who = m.winner ?? `${m.a} and ${m.b}`;
+      last = { stars: m.critic, text: wd ? `${who} ${wd.long} (${weekLabel(rep.week, false)})` : `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${weekLabel(rep.week, false)})`, short: wd ? `${who} ${wd.short}` : `${m.winner ?? 'no winner'}, ${FINISH_WORDS[m.finish] ?? m.finish}`, week: rep.week, ...(m.id ? { id: m.id } : {}) };
       break outer;
     }
     const pm = r.program!.premise;
@@ -5051,7 +5104,9 @@ function rosterRows(): RosterRow[] | null {
   for (const r of w.relationships) if (r.program && here.has(r.a) && here.has(r.b)) { feudOf.set(r.a, `vs ${nameOf(r.b)} (${r.program.weeks} wk)`); feudOf.set(r.b, `vs ${nameOf(r.a)} (${r.program.weeks} wk)`); }
   const slots = slotsThisWeek();
   const pay = lastOwnerView?.history.at(-1)?.pay ?? {};
-  return desk.entries.map((r) => ({ r, name: nameOf(r.id), feud: feudOf.get(r.id) ?? null, slot: slots.get(r.id)?.join(', ') ?? null, pay: pay[r.id] ?? null, out: !desk.available.has(r.id) }));
+  // A wrestler away after loser leaves town (D207) stays on the roster, out until the week he's back.
+  const away = (lastOwnerView?.roster ?? []).filter((r) => r.status === 'away' && !here.has(r.id));
+  return [...desk.entries, ...away].map((r) => ({ r, name: nameOf(r.id), feud: feudOf.get(r.id) ?? null, slot: slots.get(r.id)?.join(', ') ?? null, pay: pay[r.id] ?? null, out: !desk.available.has(r.id) }));
 }
 /** The Talent screen's open tab (D128 H2). */
 let talentTab: 'roster' | 'free' | 'other' = 'roster';
@@ -5148,7 +5203,7 @@ function talentScreen(): HTMLElement {
       { key: 'face', label: 'Face', title: 'Work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.face) : -99) - (y.r.sides ? gv(y.r.sides.face) : -99), cell: (x) => sideGrade(x.r, 'face') },
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
-      { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
+      { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, statusWord(x.r.id, x.r.status)) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
       ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r) }] : []),
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
         if (x.pay === null) return '—';
@@ -5156,7 +5211,7 @@ function talentScreen(): HTMLElement {
         const wk = lastOwnerView?.history.at(-1)?.week, c = wk !== undefined ? checkFor(game?.pay, x.r.id, wk) : null;
         return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, title: 'Open last week\'s check and pay envelope', onclick: () => openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
       } },
-      ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, turnButton(x.r, d.view.calendar.week, o!), raiseButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
+      ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, x.r.status === 'away' ? null : turnButton(x.r, d.view.calendar.week, o!), x.r.status === 'away' ? null : raiseButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
     ], {
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
@@ -5681,7 +5736,7 @@ function recordsSection(): HTMLElement | null {
       board('rec-matches', 'Best Matches', 'By the official rating. The same pairing on two nights is two performances.', matches.map((m, k) => h('li', { class: 'rec-row', id: `rec-match-${k}` },
         rank(m.rank, matches), h('b', { class: 'rec-value stars' }, starText(m.official)),
         h('span', { class: 'rec-what' }, billedName(m.ids?.[0], m.a, `rec-match-${k}-a`), ' vs ', billedName(m.ids?.[1], m.b, `rec-match-${k}-b`),
-          h('small', {}, `${m.winner === null ? 'No result' : `${m.winner} won`}, ${FINISH_WORDS[m.finish] ?? m.finish} · ${showWord(m.kind)}`)),
+          h('small', {}, `${((wd) => wd ? `${m.winner ?? `${m.a} and ${m.b}`} ${wd.short}` : `${m.winner === null ? 'No result' : `${m.winner} won`}, ${FINISH_WORDS[m.finish] ?? m.finish}`)(m.minutes !== undefined ? worded({ ...m, minutes: m.minutes, broken: false }) : null)} · ${showWord(m.kind)}`)),
         h('span', { class: 'rec-when' }, recordShow(m.week, m.day, m.town, `rec-match-${k}-show`)))), 'No rated matches yet.'),
       board('rec-crowds', 'Biggest Crowds', 'Paid attendance, with the building\'s capacity beside it.', crowds.map((c, k) => h('li', { class: 'rec-row', id: `rec-crowd-${k}` },
         rank(c.rank, crowds), h('b', { class: 'rec-value num' }, c.attendance.toLocaleString('en-US')),
@@ -5906,6 +5961,7 @@ function unavailableWhy(id: string, available: ReadonlySet<string>): string | nu
   if (ov && !ov.roster.some((r) => r.id === id)) return 'is leaving the promotion this week';
   if (game!.answers.owner?.release === id) return 'is being released this week';
   if (x.status === 'suspended' || ov?.roster.find((r) => r.id === id)?.status === 'suspended') return 'is suspended';
+  if (x.status === 'away') return `is out of town, ${statusWord(id, 'away').replace(/^away, /, '')}`;
   if (!available.has(id)) return 'isn\'t fit to work this week';
   return null;
 }
@@ -7562,7 +7618,7 @@ function handoffPreview(d: CardsDecision): HTMLElement {
           const own = ownerSlot(b, k);
           const whose = sl?.locked === true || (details && own) ? 'yours' : pairing && own ? 'your pairing · booker\'s details' : 'booker';
           return h('li', {}, h('span', { class: 'note' }, `${slotTitle(k, bouts.length)} · `), `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`,
-            h('span', { class: 'note num' }, ` · ${nameOf(m.plannedWinner)} wins, ${FINISH_WORDS[m.finish] ?? m.finish} · ${m.minutes} min${m.blowoff ? ' · ends the feud' : ''}${m.title ? ' · title match' : ''} · `), h('span', { class: `whose${whose === 'booker' ? '' : ' mine'}` }, whose));
+            h('span', { class: 'note num' }, ` · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins, ${FINISH_WORDS[m.finish] ?? m.finish}`} · ${m.minutes} min${m.blowoff ? ' · ends the feud' : ''}${m.title ? ' · title match' : ''} · `), h('span', { class: `whose${whose === 'booker' ? '' : ' mine'}` }, whose));
         })),
         card.matches.some((m) => m.title) ? h('p', { class: 'note', id: `handoff-title-${which}` }, 'The title match is the booker\'s choice for a card he completes: the champion\'s bout, or the highest eligible bout while it\'s vacant. Change it on the lineup after.') : null,
         dropped.length ? h('p', { class: 'note' }, `Promo${dropped.length === 1 ? '' : 's'} dropped: ${dropped.map((x) => (x.targetId ? `${nameOf(x.wrestlerId)} on ${nameOf(x.targetId)}` : nameOf(x.wrestlerId))).join('; ')} (not on the card).`) : null);
@@ -7813,7 +7869,7 @@ function receipt(): ReceiptRow[] {
   }
   // Whose each main event is (D166 polish 2): the owner's when he booked it, the booker's when he approved it as it stood.
   const ownIds = g.mine?.week === g.world.week + 1 ? g.mine.ids : null;
-  if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: ownIds ? ownIds.length > 0 : mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top${ownIds ? (ownIds.includes(cd.matches.at(-1)!.id) ? ' (you booked it)' : ' (the booker\'s, approved)') : ''}, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`).join(' · ') });
+  if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: ownIds ? ownIds.length > 0 : mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top${ownIds ? (ownIds.includes(cd.matches.at(-1)!.id) ? ' (you booked it)' : ' (the booker\'s, approved)') : ''}${((p) => (p ? `, ${p}` : ''))(plannedWords(cd.matches.at(-1)!))}, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`).join(' · ') });
   if (a.broadcast && g.world.tv) {
     const b = a.broadcast, m = a.cards?.loop.matches.find((x) => x.id === b.matchId);
     rows.push({ what: `${g.world.tv.station.name}`, key: 'broadcast', mine: mine('broadcast', b), detail: [m ? `air ${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}` : 'no bout', b.interview ? `${nameOf(b.interview)} talks` : 'no interview'].join(' · ') });
@@ -8329,7 +8385,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       if (!cd) continue;
       cd.matches.forEach((m, i) => {
         if (pairKeyOf(m.wrestlers[0], m.wrestlers[1]) !== pairKeyOf(a, b)) return;
-        const f = forecastBout(d, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i]);
+        const f = forecastBout(d, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i], pacedOf(m, d.view));
         if (f) out.push({ card: which, stars: f.stars.mid, finish: m.finish, blowoff: m.blowoff === true });
       });
     }
@@ -8338,7 +8394,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const promoFor = (a: string, b: string) => promoSpeaker([latest().loop, latest().big].flatMap((cd) => cd?.segments ?? []), a, b);
   const boutForecastOf = (which: 'loop' | 'big', i: number): BoutForecast | null => {
     const cd = cardOf(which), m = cd.matches[i]!;
-    return forecastBout(d, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i]);
+    return forecastBout(d, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i], pacedOf(m, d.view));
   };
   /** A bout's forecast line in the lineup: stars, heat now → after, and a note when its length works against it. */
   const boutMeta = (which: 'loop' | 'big', i: number): string => {
@@ -8368,7 +8424,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   /** The booker's warnings for a card as it stands, by engine index (opener first). */
   const cardWarnings = (which: 'loop' | 'big'): Map<number, BookingWarning[]> => {
     const cd = cardOf(which), n = cd.matches.length;
-    const ws = bookingWarnings(d.view, cd.kind, [...cd.matches].reverse(), C);
+    const ws = bookingWarnings(d.view, cd.kind, [...cd.matches].reverse(), C, headlinerWarn());
     const out = new Map<number, BookingWarning[]>();
     for (const w of ws) if (w.index !== null) out.set(n - 1 - w.index, [...(out.get(n - 1 - w.index) ?? []), w]);
     return out;
@@ -8459,7 +8515,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   /** A minutes field: whole minutes from 1 to 60 (D117). Anything else stays on screen, flagged, and holds approval. */
   const onMinutes = (which: 'loop' | 'big', matchId: string, fieldId: string) => (e: Event) => {
     const el = e.target as HTMLInputElement, raw = el.value.trim(), v = Number(raw);
-    const ok = /^\d+$/.test(raw) && v >= 1 && v <= 60;
+    const bout = latest()[which]?.matches.find((x) => x.id === matchId);
+    const ok = /^\d+$/.test(raw) && v >= (bout ? minutesFloor(bout) : 1) && v <= 60;
     const err = document.getElementById(`${fieldId}-error`);
     if (ok) { badMinutes.delete(fieldId); if (!badMinutes.size) cardsAlert = ''; byId(which, matchId, (x) => ({ ...x, minutes: v }), false); }
     else badMinutes.set(fieldId, el.value);
@@ -8480,12 +8537,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const ok = other.wrestlers[0] === id ? 0 : 1;
       other.wrestlers[ok] = old;
       if (other.plannedWinner === id) other.plannedWinner = old;
-      delete other.blowoff;
     }
     m.wrestlers[k] = id;
     if (m.plannedWinner === old) m.plannedWinner = id;
-    delete m.blowoff;
-    return out;
+    // A loser-leaves-town match goes with its blowoff (the engine's rule for a substitute).
+    return out.map((x) => (x === m || x === other ? notBlowoff(x) : x));
   });
   const active: 'loop' | 'big' = latest().big && cardTab === 'big' ? 'big' : 'loop';
   const SLOT_NAMES: Record<string, string> = { main: 'Main event', semi: 'Semi', opener: 'Opener', third: 'Third', fourth: 'Fourth', fifth: 'Fifth', sixth: 'Sixth' };
@@ -8573,6 +8629,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             h('div', { class: 'c-match' }, h('div', { class: 'versus' }, who(a), h('em', {}, 'vs'), who(b)),
               belt && carriesTitle(m, belt) ? h('span', { class: 'badge title-badge', id: id('title-badge') }, ic('trophy', 12), belt.holder === null ? `For the vacant ${belt.name}` : `${nameOf(belt.holder)} defends the ${belt.name}`) : null,
               belt && carriesTitle(m, belt) && m.finish === 'dq' ? h('span', { class: 'note', id: id('title-dq') }, belt.holder === null ? ' A DQ leaves the title vacant.' : ' A DQ keeps the title with the champion.') : null,
+              // The stipulation on the row, so a card the owner edits here shows what it's booked as (final review).
+              m.stip ? h('span', { class: 'badge stip-badge', id: id('stip') }, STIPULATION_RULES[m.stip].name, m.falls ? ` · ${m.falls === '1-1' ? 'a fall apiece' : m.falls === '2-0' ? 'straight falls' : 'two falls to one'}` : '') : null,
               boutAttraction(m, game!.world.week + 1) ? h('span', { class: 'badge attraction-badge', id: id('attraction'), title: attractionOf(boutAttraction(m, game!.world.week + 1)!)!.hook }, ic('star', 12), 'Special attraction') : null,
               // The feud and the promos on one line under the pairing (D191).
               h('div', { class: 'meta' }, h('span', { id: id('story') }, boutStory(which, i)),
@@ -8582,10 +8640,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
               h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
                 [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
             h('div', { class: 'c-fin' }, h('label', { class: 'cell-label', for: id('finish') }, 'Finish'),
-              h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, finish: (e.target as HTMLSelectElement).value as FinishType })) },
-                (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: m.finish === f }, FINISH_WORDS[f])))),
+              h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => editFinish(x, (e.target as HTMLSelectElement).value as FinishType)) },
+                // Under the finishes rules (D207) a time-limit draw too, never on a blowoff; a stipulation keeps its finishes.
+                (game!.world.finishes && !m.blowoff ? ['clean', 'dirty', 'dq', 'draw'] as const : ['clean', 'dirty', 'dq'] as const)
+                  .map((f) => h('option', { value: f, selected: m.finish === f, disabled: !!m.stip && !STIPULATION_RULES[m.stip].finishes.includes(f) }, f === 'draw' ? 'time-limit draw' : FINISH_WORDS[f])))),
             h('div', { class: 'c-min' }, h('label', { class: 'cell-label', for: id('minutes') }, 'Minutes'),
-              h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: 1, max: 60, step: 1, inputmode: 'numeric',
+              h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: minutesFloor(m), max: 60, step: 1, inputmode: 'numeric',
                 value: badMinutes.get(id('minutes')) ?? m.minutes, 'aria-invalid': String(badMinutes.has(id('minutes'))), 'aria-describedby': id('minutes-error'), oninput: onMinutes(which, m.id, id('minutes')) }),
               h('span', { class: 'unit', 'aria-hidden': 'true' }, 'min')),
             big ? h('div', { class: 'c-blow' },
@@ -8598,7 +8658,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
                 h('input', { type: 'checkbox', id: id('title'), 'aria-label': `${label}: title match`, disabled: !canBeTitleBout(belt, card.kind, m) && !carriesTitle(m, belt), checked: carriesTitle(m, belt), onchange: (e: Event) => edit(which, (list) => setTitleBout(list, m.id, (e.target as HTMLInputElement).checked, belt)) }),
                 h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Title')) : null) : null,
             h('div', { class: 'c-edit' }, h('button', { class: 'ghost more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), 'aria-label': `${label}: ${open ? 'close' : 'swap or move'}`, onclick: () => { openBout = open ? null : id(''); render(); } }, ic(open ? 'back' : 'edit', 13), open ? 'Close' : 'Change')),
-            h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, 'Whole minutes, 1 to 60.'),
+            h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, minutesWords(m)),
             h('div', { class: 'warns', id: id('warn'), 'aria-live': 'polite' }, warnNodes(warns.get(i))),
             h('div', { class: 'extra', id: id('extra'), hidden: !open },
               boutJob(card, m, slot),
@@ -8642,6 +8702,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   };
   /** The builder's bar (D146), set while the card on screen is being built. */
   let builderBar: Pick<BarSpec, 'status' | 'actions'> | null = null;
+  /** What a stipulation, finish or length pick changed besides itself (D207), for the bout it was made on. */
+  let pickNote: { which: string; slot: number; text: string } | null = null;
   const builderView = (which: 'loop' | 'big') => {
     const b = builds[which]!;
     const assist = assistOf(d, which);
@@ -8668,7 +8730,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const readyLine = () => otherMin + minNow() > room ? 'Locks in, but the card fits only if some promos drop. To make room, the booker will leave out promos no one has booked yet.' : tight() ? 'Locks in. The booker will have little time left for the open bouts.' : 'Ready to lock.';
     /** The slot as it stands now: a length typed since the last render lives here, not in `cur`. */
     const live = (): BoutPlan => b.slots[b.active] ?? cur;
-    const set = (patch: BoutPlan | null, rerender = true) => { b.slots[b.active] = patch; if (b.suggested?.includes(b.active)) b.suggested = b.suggested.filter((k) => k !== b.active); b.problems = []; b.fixes = []; b.choose = false; cardsAlert = ''; save(); if (rerender) render(); };
+    const set = (patch: BoutPlan | null, rerender = true, note?: string) => { pickNote = note ? { which, slot: b.active, text: note } : null; b.slots[b.active] = patch; if (b.suggested?.includes(b.active)) b.suggested = b.suggested.filter((k) => k !== b.active); b.problems = []; b.fixes = []; b.choose = false; cardsAlert = ''; save(); if (rerender) render(); };
     /** Picking a pairing fills the booker's details for it (his length, his blowoff call), which the owner then edits. */
     const pickPair = (a: string, bb: string) => {
       const with_ = [...b.slots];
@@ -8717,6 +8779,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       if (!s.finish) return 'Choose the finish.';
       if (s.minutes === undefined && b.typed?.slot !== b.active) return 'Choose the length.';
       if (!validMin(s.minutes)) return 'Book it in whole minutes, 1 to 60.';
+      if (s.stip && s.minutes! < STIPULATION_RULES[s.stip].minMinutes) return `${STIPULATION_RULES[s.stip].name} needs ${STIPULATION_RULES[s.stip].minMinutes} minutes.`;
+      if (s.finish === 'draw' && s.minutes! < DRAW_MIN_MINUTES) return `A time-limit draw needs ${DRAW_MIN_MINUTES} minutes.`;
       if (eligibleOf(s) && s.blowoffBy !== 'owner') return 'Choose whether the feud continues or ends tonight.';
       if (otherMin + s.minutes! > hardRoom) return `That puts ${otherMin + s.minutes!} minutes in the ring; the show has ${hardRoom}${sure ? ` after the ${sure} promo${sure === 1 ? '' : 's'} already set` : ''}. Shorten this bout or an earlier one.`;
       return null;
@@ -8729,7 +8793,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const nextLink = (w: string | null): HTMLElement[] | null => {
       if (!w || !live().wrestlers) return null;
       const to = /^Choose the winner/.test(w) ? 'step-winner' : /^Choose the finish/.test(w) ? 'step-finish' : /^Choose whether the feud/.test(w) ? 'feud-call'
-        : /^(Choose the length|Book it in whole minutes|That puts)/.test(w) ? 'length' : null;
+        : /^(Choose the length|Book it in whole minutes|That puts)/.test(w) || / needs \d+ minutes\.$/.test(w) ? 'length' : null;
       if (!to) return null;
       return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = to === 'length' ? (document.getElementById('bout-minutes') ? 'bout-minutes' : 'step-minutes') : to; render(); } }, `Next: ${w.replace(/\.$/, '')}`)];
     };
@@ -8762,10 +8826,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const s = b.slots[b.active];
       if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return null;
       const typed = validMin(s.minutes) ? s.minutes! : undefined;
-      const f0 = forecastBout(d, base.kind, s.wrestlers, b.active, size, typed ?? 20, builtShares(base, b.active, size));
+      const f0 = forecastBout(d, base.kind, s.wrestlers, b.active, size, typed ?? 20, builtShares(base, b.active, size), pacedOf(s, d.view));
       if (!f0) return null;
       if (typed !== undefined) return { f: f0, minutes: typed };
-      const f = forecastBout(d, base.kind, s.wrestlers, b.active, size, f0.recommended, builtShares(base, b.active, size));
+      const f = forecastBout(d, base.kind, s.wrestlers, b.active, size, f0.recommended, builtShares(base, b.active, size), pacedOf(s, d.view));
       return f ? { f, minutes: f0.recommended } : null;
     };
     /**
@@ -8786,8 +8850,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         ob.slots.forEach((x, k) => {
           if (!x?.wrestlers || pairKeyOf(x.wrestlers[0], x.wrestlers[1]) !== key) return;
           const shares = builtShares(otherBase, k, ob.slots.length);
-          const mins = validMin(x.minutes) ? x.minutes! : (forecastBout(d, otherBase.kind, x.wrestlers, k, ob.slots.length, 20, shares)?.recommended ?? 15);
-          const g = forecastBout(d, otherBase.kind, x.wrestlers, k, ob.slots.length, mins, shares);
+          const mins = validMin(x.minutes) ? x.minutes! : (forecastBout(d, otherBase.kind, x.wrestlers, k, ob.slots.length, 20, shares, pacedOf(x, d.view))?.recommended ?? 15);
+          const g = forecastBout(d, otherBase.kind, x.wrestlers, k, ob.slots.length, mins, shares, pacedOf(x, d.view));
           if (g) others.push({ card: otherWhich, stars: g.stars.mid, finish: x.finish ?? 'clean', blowoff: x.blowoff === true });
         });
         otherSegments = keptSegments(otherBase.segments, ob.slots);
@@ -8795,7 +8859,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const other = otherWhich === 'big' ? latest().big : latest().loop;
         other?.matches.forEach((m, i) => {
           if (pairKeyOf(m.wrestlers[0], m.wrestlers[1]) !== key) return;
-          const g = forecastBout(d, other.kind, m.wrestlers, other.matches.length - 1 - i, other.matches.length, m.minutes, other.allocation?.[i]);
+          const g = forecastBout(d, other.kind, m.wrestlers, other.matches.length - 1 - i, other.matches.length, m.minutes, other.allocation?.[i], pacedOf(m, d.view));
           if (g) others.push({ card: otherWhich, stars: g.stars.mid, finish: m.finish, blowoff: m.blowoff === true });
         });
         otherSegments = other?.segments ?? [];
@@ -8910,6 +8974,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
      */
     const boutSteps = (minutesBox: HTMLElement): Array<HTMLElement | null> => {
       const s = live(), pair = s.wrestlers!;
+      const rules = game!.world.finishes;
       const call = ((x) => x ?? null)(suggestBout(assist, b.slots.map((y, k) => (k === b.active ? { wrestlers: pair } : y)), b.active, C));
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
       const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
@@ -8937,7 +9002,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const winnerOpts = pair.map((w) => {
         const loser = pair[0] === w ? pair[1] : pair[0];
         const t = swing(w, s.finish ?? 'clean');
-        const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C).find((x) => x.index === b.active && x.kind === 'refusal-risk');
+        const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C, headlinerWarn()).find((x) => x.index === b.active && x.kind === 'refusal-risk');
         const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
           : `${t >= 0.05 ? `takes about ${spText(t)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
         const mark = premMark(w, s.finish ?? 'clean');
@@ -8950,25 +9015,40 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the same labelled lines on every option, in the same places (D159): the heat it leaves, the star power
       // it moves, and the crowd's view; Hard in words. Options within 0.05 of each other's heat say so.
-      const FINS = ['clean', 'dirty', 'dq'] as const;
+      // Under the finishes rules (D207) the table gains a time-limit draw, a falls bout's rows carry its score, and a
+      // finish the stipulation turns away is closed with the reason.
+      const fopts = finishOptions(s, rules);
+      const FINS = fopts.map((o) => o.finish);
       const heats = new Map(FINS.map((f) => [f, blind() ? null : pairHeat(s.blowoff === true, f)] as const));
-      const CROWD: Record<(typeof FINS)[number], string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more' };
-      const finishOpts = FINS.map((f) => {
+      const CROWD: Record<string, string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more', draw: 'wants the rematch' };
+      const finishOpts = fopts.map(({ finish: f, falls, enabled, why: off }) => {
         const hf = heats.get(f) ?? null;
-        const share = f === 'clean' ? 'the full swing' : f === 'dirty' ? 'half the swing' : 'a fifth of the swing';
+        const share = f === 'clean' ? 'the full swing' : f === 'dirty' ? 'half the swing' : f === 'draw' ? 'none: nobody wins' : 'a fifth of the swing';
         const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
         const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${d0 >= 0 ? '+' : '−'}${Math.abs(d0).toFixed(2)})`;
         const rows: Array<[string, string]> = blind()
-          ? [['Feud', f === 'clean' ? 'settles it' : 'leaves it unresolved'], ['Crowd', CROWD[f]]]
-          : [['Heat', heat], ['Star Power', s.plannedWinner ? spText(swing(s.plannedWinner, f)) : share], ['Crowd', CROWD[f]]];
+          ? [['Feud', f === 'clean' ? 'settles it' : f === 'draw' ? 'keeps them even' : 'leaves it unresolved'], ['Crowd', CROWD[f]!]]
+          : [['Heat', heat], ['Star Power', f === 'draw' ? '0' : s.plannedWinner ? spText(swing(s.plannedWinner, f)) : share], ['Crowd', CROWD[f]!]];
         const detail = rows.map(([k, v]) => `${k} ${v}`).join(' · ');
+        const label = f === 'draw' ? 'Time-limit draw' : FINISH_WORDS[f]!;
         // A row of the comparison table (the desk review): the finish, then one cell per column; each cell keeps its
         // label for a screen reader, and the table's head shows it once.
-        return h('button', { class: `step-opt ft-row${s.finish === f ? ' on' : ''}`, id: `finish-${f}`, 'aria-pressed': String(s.finish === f), title: `${FINISH_WORDS[f]}: ${detail}`,
-          onclick: () => { focusAfter = Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); } },
-          h('span', { class: 'so-top ft-name' }, h('b', {}, FINISH_WORDS[f]!), call?.finish === f ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null, premMark(s.plannedWinner, f)),
+        return h('button', { class: `step-opt ft-row${s.finish === f ? ' on' : ''}`, id: `finish-${f}`, 'aria-pressed': String(s.finish === f), disabled: !enabled, title: `${label}: ${off ?? detail}`,
+          onclick: () => {
+            const next = pickFinish(live(), f);
+            focusAfter = f === 'draw' ? `minutes-${next.minutes}` : Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`;
+            set(next);
+          } },
+          h('span', { class: 'so-top ft-name' }, h('b', {}, label), falls ? h('span', { class: 'note ft-falls num' }, ` ${FALL_WORDS[falls]}`) : null,
+            call?.finish === f ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null, premMark(s.plannedWinner, f === 'draw' ? undefined : f),
+            off ? h('span', { class: 'note ft-off' }, off) : null),
           rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `), h('span', { class: 'so-v num' }, v))));
       });
+      // A falls bout won: 2–1, or 2–0 in straight falls (a sweep moves more Star Power and rates a little lower).
+      const fallsPick = rules && s.stip === 'falls' && s.finish && s.finish !== 'draw'
+        ? h('div', { class: 'row falls-score', id: 'falls-score', role: 'group', 'aria-label': 'The falls' }, h('span', { class: 'note' }, 'The falls: '),
+          (['2-1', '2-0'] as const).map((x) => h('button', { class: `chip${(s.falls ?? '2-1') === x ? ' on' : ''}`, id: `falls-${x}`, 'aria-pressed': String((s.falls ?? '2-1') === x), onclick: () => { focusAfter = `falls-${x}`; set(pickFalls(live(), x)); } }, FALL_WORDS[x])))
+        : null;
       // One line under the table when finishes leave about the same heat (within 0.05), instead of a note on each.
       const level0 = FINS.map((f) => heats.get(f)).filter((x): x is HeatForecast => !!x && !x.ends);
       const sameHeat = level0.length === FINS.length && Math.max(...level0.map((x) => x.after)) - Math.min(...level0.map((x) => x.after)) < 0.05;
@@ -8977,31 +9057,55 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const finishTable = h('div', { class: 'finish-table', role: 'group', 'aria-label': 'Finishes compared', style: `--ft-cols: ${blind() ? 2 : 3}` },
         h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', 'Star Power', 'Crowd']).map((k) => h('span', {}, k))),
         finishOpts,
-        tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null);
+        tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null, fallsPick);
       const finWhy = `He'd go ${FINISH_WORDS[recIdea.finish] === 'DQ' ? 'with a DQ' : FINISH_WORDS[recIdea.finish]}: ${jobTitle(recIdea.job, name(recIdea.winner)).toLowerCase()}.`;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
-      const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size));
+      const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size), pacedOf(s, d.view));
       const rec = f0?.recommended ?? 12, stamina = Math.floor(f0?.stamina ?? rec);
       // His own call has a tile of its own when it isn't one of the steps around the ideal (the desk review).
-      const lengths = [...new Set([rec - 6, rec - 3, rec, rec + 3, stamina + 3, ...(call?.minutes ? [call.minutes] : [])].map((x) => Math.max(MATCH_MINUTES_MIN, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
+      // A draw runs to a time limit (D207): only the card's limits are offered.
+      const lengths = s.finish === 'draw' ? drawMinutes(base.kind)
+        : [...new Set([rec - 6, rec - 3, rec, rec + 3, stamina + 3, ...(call?.minutes ? [call.minutes] : [])].map((x) => Math.max(MATCH_MINUTES_MIN, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
       const minOpts = lengths.map((m) => {
-        const f = forecastBout(d, base.kind, pair, b.active, size, m, builtShares(base, b.active, size));
+        const f = forecastBout(d, base.kind, pair, b.active, size, m, builtShares(base, b.active, size), pacedOf(s, d.view));
         const mark = m === rec ? 'ideal' : f?.length === 'long' ? 'tired' : f?.length === 'short' ? 'rushed' : null;
         const detail = [blind() || !f ? null : starRange(f), mark].filter(Boolean).join(' · ') || null;
-        return opt(`minutes-${m}`, s.minutes === m, call?.minutes === m, `${m} min`, detail, () => { delete b.typed; set({ ...live(), minutes: m, minutesBy: 'owner' }); });
+        return opt(`minutes-${m}`, s.minutes === m, call?.minutes === m, `${m} min`, detail, () => { delete b.typed; const r = pickMinutes(live(), m); set(r.slot, true, r.note); });
       });
-      const minWhy = `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
+      const minWhy = s.finish === 'draw' ? `A draw goes to the time limit: ${drawMinutes(base.kind).join(', ')} minutes on this card.` : `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
+      // The Stipulation step (D207), after the winner: folded, showing the booker's pick, opened by the owner's own.
+      const sopts = stipOptions(base.kind, s, rules);
+      const stipName = (k: StipulationKind | null | undefined) => (k ? STIPULATION_RULES[k].name : 'None');
+      const fresh = (k: StipulationKind) => d.view.stipFresh?.[k] ?? 1;
+      const stipDetail = (k: StipulationKind | null): string | null => {
+        if (k === null) return blind() ? null : 'a straight match';
+        const r = STIPULATION_RULES[k];
+        if (blind()) return k === 'falls' ? 'a longer, paced match' : k === 'llt' ? 'the loser is gone for months' : 'a wilder fight; more risk of injury';
+        const f = k === 'falls' && rules ? 1 : fresh(k), pct = (x: number) => `${Math.round(100 * x)}%`;
+        const pays = [r.stars > 1 ? `stars +${pct((r.stars - 1) * f)}` : null, r.appeal > 0 ? `house +${pct(r.appeal * (k === 'falls' && base.kind === 'loop' ? 0 : fresh(k)))}` : null].filter(Boolean).join(', ');
+        const costs = [r.injury > 1 ? 'more injuries' : null, k === 'llt' ? 'the loser leaves for 12 weeks' : r.reset > 1 ? 'spends more of the feud' : null, r.minMinutes > 1 ? `${r.minMinutes} min or more` : null, fresh(k) < 1 && !(k === 'falls' && base.kind === 'loop') ? 'ran recently' : null].filter(Boolean).join(', ');
+        return [pays, costs].filter(Boolean).join('; ');
+      };
+      const stipOpts = sopts.map(({ kind: k, enabled, why: off }) =>
+        opt(`stip-${k ?? 'none'}`, (s.stip ?? null) === k && s.stip !== undefined, (call?.stip ?? null) === k, stipName(k), off ?? stipDetail(k),
+          () => { const r = pickStip(live(), k); focusAfter = `stip-${k ?? 'none'}`; set(r.slot, true, r.note); }, enabled));
+      const note = pickNote && pickNote.which === which && pickNote.slot === b.active ? pickNote.text : null;
+      const stipStep = sopts.length ? h('details', { class: 'bout-step stip-step', id: 'step-stip', open: s.stip !== undefined || !!note },
+        h('summary', {}, h('span', { class: 'step-n' }, '2'), 'Stipulation ', h('span', { class: 'note' }, s.stip !== undefined ? `· ${stipName(s.stip)}` : `· the booker's call: ${stipName(call?.stip)}`)),
+        h('div', { class: 'step-options', style: `--cols: ${stipOpts.length}` }, stipOpts)) : null;
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
         prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, `Sold as ${PREMISE_TITLE[prem.premise.kind]}. `), premLine!.replace(/^Sold as [^:]+: /, '').replace(/^./, (c) => c.toUpperCase())) : null,
         guideCoach('bout'),
         step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
-        h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, '2'), 'Finish'),
+        stipStep,
+        note ? h('p', { class: 'note pick-note', id: 'pick-note', role: 'status' }, note) : null,
+        h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, stipStep ? '3' : '2'), 'Finish'),
           // The guide's finish lesson sits beside the comparison it's about (D180).
           guideStep() === 'details' && game?.guide ? h('p', { class: 'coach-note', id: 'guide-finish' }, h('b', {}, 'Finish: '), 'a dirty finish or a DQ protects the loser. Keep the booker\'s time, then press Lock & next in the bar below.') : null,
           finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
           ((f) => (f ? h('p', { class: 'note', id: 'fit-finish' }, `${fitWords(f, name)}, whichever finish you choose, if they both work it together.`) : null))(pairFit(d.view, pair))),
-        step(3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
+        step(stipStep ? 4 : 3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
         which === 'loop' ? tvConsider(pair, s.finish, call?.finish ?? recIdea.finish, d.view.calendar.week) : null,
       ];
     };
@@ -9052,7 +9156,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const { f, minutes } = x;
       const hf = pairHeat(s.blowoff === true);
       const advice = lengthAdvice(f, minutes);
-      const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
+      const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C, headlinerWarn()).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
       // The towns' memory (D182 release 2): a featured bout that shows its towns the beat they saw last time.
       const towns = ((): HTMLElement | null => {
         const g = game!;
@@ -9101,13 +9205,17 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         : `${heatMove(hf) || 'Heat builds'}; by December it will be ${byDec} weeks old${byDec > C.MAX_RUN ? `, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud` : ''}.`;
       return { end, cont };
     };
+    /** A draw or a stipulation says what's booked in words (D207): "a 30-minute draw", "X wins in straight falls". */
+    const saidOf = (s: BoutPlan): string | null => (s.finish === 'draw' ? (validMin(s.minutes) ? plannedWords({ plannedWinner: '', finish: 'draw', minutes: s.minutes!, stip: s.stip ?? undefined, falls: s.falls }) : null)
+      : s.finish && s.plannedWinner ? plannedWords({ plannedWinner: s.plannedWinner, finish: s.finish, minutes: s.minutes ?? 0, stip: s.stip ?? undefined, falls: s.falls }) : null);
     const summaryText = (): string => {
       const s = b.slots[b.active];
       if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return '';
       const minutes = validMin(s.minutes) ? `${s.minutes} min` : 'length to choose';
       const call = eligibleOf(s) ? (s.blowoffBy === 'owner' ? (s.blowoff ? 'ends the feud' : 'the feud continues') : 'feud call to make') : programOf(s.wrestlers[0], s.wrestlers[1]) ? 'the feud continues' : null;
       // D131 J2: only what's chosen; the steps above show what isn't.
-      const parts = [s.plannedWinner ? `${name(s.plannedWinner)} wins` : null, s.finish ? FINISH_WORDS[s.finish] : null, validMin(s.minutes) ? minutes : null, call === 'feud call to make' ? null : call].filter(Boolean);
+      const said = saidOf(s);
+      const parts = [...(said ? [said] : [s.plannedWinner ? `${name(s.plannedWinner)} wins` : null, s.finish ? FINISH_WORDS[s.finish] : null]), validMin(s.minutes) && s.finish !== 'draw' ? minutes : null, call === 'feud call to make' ? null : call].filter(Boolean);
       return parts.length ? parts.join(' · ') : `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`;
     };
     const lockedCount = b.slots.filter((s) => s?.locked).length;
@@ -9170,7 +9278,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     } }, h('option', { value: '', selected: !chosenAt(k) }, 'Choose…'), [...roster].sort((x, y) => x.name.localeCompare(y.name)).map((r) => option(r.id, k)));
     /** A slot in the running order (D146): the pairing, then what was booked in it, on its own line. */
     const slotLine = (s: BoutPlan) => s.wrestlers
-      ? [h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'slot-detail note' }, `${s.plannedWinner ? `${name(s.plannedWinner)} wins` : 'winner open'} · ${s.finish ? FINISH_WORDS[s.finish] : 'finish open'} · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`, s.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null)]
+      ? [h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'slot-detail note' }, ((said) => (said ? `${said}${s.finish === 'draw' ? '' : ` · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`}` : `${s.plannedWinner ? `${name(s.plannedWinner)} wins` : 'winner open'} · ${s.finish ? FINISH_WORDS[s.finish] : 'finish open'} · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`))(saidOf(s)), s.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null)]
       : s.one ? [h('b', { class: 'slot-pair' }, name(s.one)), h('span', { class: 'slot-detail note' }, 'opponent open')] : [h('span', { class: 'note' }, 'Open')];
     /** A running-order line is clipped to its row (D147); its full text is the tooltip. */
     const titled = (el: HTMLElement): HTMLElement => { const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim(); if (t) el.title = t; return el; };
@@ -9285,10 +9393,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           program?.canBlowoff ? ((adv) => h('fieldset', { class: 'feud-call', id: 'feud-call' }, h('legend', {}, 'This feud'),
             flag(BLOWOFF_KEY) ? null : h('p', { class: 'note glossary', id: 'blowoff-explain' }, h('b', {}, 'Blowoff: '), 'the match that ends a feud. The heat the two have built pays off in the crowd and the rating, and the feud is over. Continue it, and the heat keeps building toward a bigger night. ',
               h('button', { class: 'link', id: 'blowoff-got-it', onclick: () => { setFlag(BLOWOFF_KEY); render(); } }, 'Got it')),
-            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-continue', checked: cur.blowoffBy === 'owner' && cur.blowoff !== true, onchange: () => set({ ...live(), blowoff: false, blowoffBy: 'owner' }) }), ' Continue the feud',
+            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-continue', checked: cur.blowoffBy === 'owner' && cur.blowoff !== true, onchange: () => { const x = live(), llt = x.stip === 'llt'; set({ ...(llt ? pickStip(x, null).slot : x), blowoff: false, blowoffBy: 'owner' }, true, llt ? 'Loser leaves town is a feud\'s blowoff, so it\'s off.' : undefined); } }), ' Continue the feud',
               adv && !adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null,
               h('span', { class: 'note call-cost', id: 'feud-cost-continue' }, feudCost()?.cont ?? '')),
-            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-end', checked: cur.blowoffBy === 'owner' && cur.blowoff === true, onchange: () => set({ ...live(), blowoff: true, blowoffBy: 'owner' }) }), ' End it tonight',
+            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-end', checked: cur.blowoffBy === 'owner' && cur.blowoff === true, onchange: () => { const x = live(), drawn = x.finish === 'draw'; set({ ...(drawn ? pickFinish(x, 'clean') : x), blowoff: true, blowoffBy: 'owner' }, true, drawn ? 'A blowoff needs a winner: the draw is now a clean finish.' : undefined); } }), ' End it tonight',
               adv && adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null,
               h('span', { class: 'note call-cost', id: 'feud-cost-end' }, feudCost()?.end ?? ''))))(callAdvice()) : null,
           h('div', { class: 'forecast', id: 'bout-forecast', 'aria-live': 'polite' }, forecastNodes())) : null,
@@ -9328,7 +9436,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const keepIt = (x: (typeof ends)[number]) => () => {
       if (anyBuild) { builds.keep = [...new Set([...(builds.keep ?? []), x.key])]; save(); render(); return; }
       const all = latest();
-      const off = (cd: Card | undefined) => cd && { ...cd, matches: cd.matches.map((mm) => (pairKeyOf(mm.wrestlers[0], mm.wrestlers[1]) === x.key ? { ...mm, blowoff: false } : mm)) };
+      const off = (cd: Card | undefined) => cd && { ...cd, matches: cd.matches.map((mm) => (pairKeyOf(mm.wrestlers[0], mm.wrestlers[1]) === x.key ? notBlowoff(mm, false) : mm)) };
       setDraft('cards', { ...all, loop: off(all.loop)!, ...(all.big ? { big: off(all.big)! } : {}) });
     };
     const kept = (builds.keep ?? []).filter((k) => !ends.some((x) => x.key === k));
@@ -9496,7 +9604,7 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 const LETTER_RANK = (l: string) => 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' || l[1] === '−' ? -1 : 0);
 
 /** One row of a wrestler's results ledger: a week's loop bouts with one opponent, or one bout on a big night. */
-interface LedgerRow { key: string; week: number; kind: string; opp: string; bouts: Array<{ day: string; town: string; result: 'won' | 'lost' | 'none'; finish: string; minutes: number; critic: number | null; blowoff: boolean; title: boolean }> }
+interface LedgerRow { key: string; week: number; kind: string; opp: string; bouts: Array<{ day: string; town: string; result: 'won' | 'lost' | 'none'; finish: string; minutes: number; critic: number | null; blowoff: boolean; title: boolean; stip?: MatchLine['stip']; falls?: MatchLine['falls'] }> }
 /**
  * The results ledger on a wrestler's file (newest first): a week's loop nights against the same opponent fold into one
  * row; a big night's bout keeps its own. Each night's show type is read from that night, not the week's label.
@@ -9510,7 +9618,7 @@ function ledgerOf(id: string): LedgerRow[] {
         if (k < 0) continue;
         const me = k === 0 ? m.a : m.b, opp = k === 0 ? m.b : m.a;
         const title = n.kind !== 'loop' && !!rep.title?.some((t) => t.includes(me) && t.includes(opp) && t.includes(n.town));
-        const bout = { day: n.day, town: n.town, result: m.winner === null ? 'none' as const : m.winner === me ? 'won' as const : 'lost' as const, finish: m.finish, minutes: m.minutes, critic: m.critic, blowoff: m.blowoff, title };
+        const bout = { day: n.day, town: n.town, result: m.winner === null ? 'none' as const : m.winner === me ? 'won' as const : 'lost' as const, finish: m.finish, minutes: m.minutes, critic: m.critic, blowoff: m.blowoff, title, ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}) };
         const key = n.kind === 'loop' ? `${rep.week}|loop|${opp}` : `${rep.week}|${n.day}|${opp}`;
         const row = byKey.get(key);
         if (row) row.bouts.push(bout);
@@ -9521,6 +9629,20 @@ function ledgerOf(id: string): LedgerRow[] {
   for (const r of rows) r.bouts.reverse();
   return rows;
 }
+/** A ledger bout's finish (D207): the fall score as the result kept it, or the finish beside its stipulation. */
+function ledgerFinish(x: LedgerRow['bouts'][number]): string {
+  const score = keptFalls({ winner: x.result === 'none' ? null : 'x', finish: x.finish as FinishType, ...(x.falls ? { falls: x.falls } : {}) });
+  if (score) return `${STIPULATION_RULES.falls.name.toLowerCase()}, ${score.replace('-', '–')}`;
+  const f = FINISH_WORDS[x.finish] ?? x.finish;
+  return x.stip ? `${f}, ${STIPULATION_RULES[x.stip].name.toLowerCase()}` : f;
+}
+/** A results table's finish cell (D207): the fall score as the result kept it, or the finish and its stipulation. */
+function finishCell(m: Pick<MatchLine, 'winner' | 'finish' | 'stip' | 'falls' | 'broken'>): string {
+  const score = m.broken ? null : keptFalls({ winner: m.winner, finish: m.finish as FinishType, ...(m.falls ? { falls: m.falls } : {}) });
+  if (score) return FALL_WORDS[score];
+  const f = FINISH_WORDS[m.finish] ?? m.finish;
+  return m.stip && !m.broken ? `${f} · ${STIPULATION_RULES[m.stip].name.toLowerCase()}` : f;
+}
 const showWord = (kind: string) => (kind === 'loop' ? 'Loop' : kind === 'tentpole' ? classic() : 'Big show');
 function ledgerRow(r: LedgerRow, k: number): HTMLElement {
   const g = game!, cal = calendarWeek(r.week), nowYear = calendarWeek(Math.max(1, g.world.week)).year;
@@ -9529,8 +9651,8 @@ function ledgerRow(r: LedgerRow, k: number): HTMLElement {
   const won = b.filter((x) => x.result === 'won').length, lost = b.filter((x) => x.result === 'lost').length, none = b.length - won - lost;
   const record = one ? (one.result === 'won' ? 'Won' : one.result === 'lost' ? 'Lost' : 'No result')
     : [won ? counted(won, 'win', 'wins') : '', lost ? counted(lost, 'loss', 'losses') : '', none ? counted(none, 'no result', 'no results') : ''].filter(Boolean).join(', ');
-  const fins = [...new Set(b.map((x) => x.finish))];
-  const finish = one ? FINISH_WORDS[one.finish] ?? one.finish : fins.length === 1 ? `all ${FINISH_WORDS[fins[0]!] ?? fins[0]}` : fins.map((f) => `${b.filter((x) => x.finish === f).length} ${FINISH_WORDS[f] ?? f}`).join(', ');
+  const fins = [...new Set(b.map(ledgerFinish))];
+  const finish = one ? ledgerFinish(one) : fins.length === 1 ? `all ${fins[0]}` : fins.map((f) => `${b.filter((x) => ledgerFinish(x) === f).length} ${f}`).join(b.some((x) => x.stip) ? '; ' : ', ');
   const where = one ? `${showWord(r.kind)} · ${one.town}` : `${showWord(r.kind)} · ${b.length} nights, ${weekSpan(r.week).replace(/, \d{4}$/, '')}`;
   const marks = [b.some((x) => x.title) ? h('span', { class: 'tf-mark' }, 'Title') : null, b.some((x) => x.blowoff) ? h('span', { class: 'tf-mark' }, 'Blowoff') : null].filter(Boolean);
   const line = [
@@ -9543,7 +9665,7 @@ function ledgerRow(r: LedgerRow, k: number): HTMLElement {
   if (one) return h('li', { class: cls, id: `card-res-${k}` }, h('div', { class: 'tf-line' }, line));
   return h('li', { class: cls, id: `card-res-${k}` }, h('details', {}, h('summary', { class: 'tf-line' }, line),
     h('ol', { class: 'tf-nights' }, b.map((x) => h('li', {}, h('span', {}, `${nightLabel(r.week, x.day as Weekday)}, ${x.town}`),
-      h('span', {}, `${x.result === 'won' ? 'won' : x.result === 'lost' ? 'lost' : 'no result'} · ${FINISH_WORDS[x.finish] ?? x.finish} · ${x.minutes} min`),
+      h('span', {}, `${x.result === 'won' ? 'won' : x.result === 'lost' ? 'lost' : 'no result'} · ${ledgerFinish(x)} · ${x.minutes} min`),
       h('span', { class: 'num' }, x.critic === null ? 'unrated' : `${quarterStars(x.critic)}★`))))));
 }
 
@@ -9604,7 +9726,7 @@ function wrestlerFile(id: string): HTMLElement {
     r ? sec('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
       field('Legal name', r.legalName ?? name, 'card-legal'), field('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
       field('Alignment', r.alignment ? Cap(r.alignment) : 'Unsigned', 'card-alignment'), field('Record', r.record ? Cap(r.record === 'doubts' ? 'mixed' : r.record) : '—', 'card-record'),
-      r.status !== 'active' ? field('Status', Cap(r.status), 'card-status') : null))
+      r.status !== 'active' ? field('Status', Cap(statusWord(id, r.status)), 'card-status') : null))
       : sec('card-file', 'Office record', h('p', { class: 'tf-note' }, `${he.He} isn't on your books.`)),
     r ? sec('card-scouting', 'Scouting estimates',
       h('div', { class: 'tf-scout' },
@@ -10419,9 +10541,15 @@ function showFile(week: number): HTMLElement {
 const countWord = (n: number): string => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n);
 const listNames = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
+/** The blowoff box: ticked, a draw becomes a clean win; cleared, loser leaves town goes with it. */
 function withBlowoff(m: MatchBooking, on: boolean): MatchBooking {
-  const { blowoff: _b, ...rest } = m;
-  return on ? { ...rest, blowoff: true } : rest;
+  return on ? asBlowoff(m) : notBlowoff(m);
+}
+/** A minutes field's error: whole minutes from the bout's floor (a falls match or a draw runs 20) to 60. */
+function minutesWords(m: MatchBooking): string {
+  const f = minutesFloor(m);
+  if (f <= 1) return 'Whole minutes, 1 to 60.';
+  return `Whole minutes, ${f} to 60: ${m.finish === 'draw' ? 'a time-limit draw' : `a ${STIPULATION_RULES[m.stip!].name.toLowerCase()} match`} runs at least ${f}.`;
 }
 function swap<T>(list: T[], i: number, j: number): T[] {
   const out = [...list]; [out[i], out[j]] = [out[j]!, out[i]!]; return out;
@@ -10814,7 +10942,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const boutPresence = (m: MatchBooking) => { const a = reads.get(m.wrestlers[0]), b = reads.get(m.wrestlers[1]); return a && b ? ` · TV Presence ${presenceLine(a, pro(m.wrestlers[0])).grade} and ${presenceLine(b, pro(m.wrestlers[1])).grade}` : ''; };
   const boutLine = (p: BroadcastPick) => {
     const m = p.matchId === null ? undefined : ms.find((x) => x.id === p.matchId);
-    return m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}` : 'No bout';
+    return m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`}` : 'No bout';
   };
   const line = (p: BroadcastPick) => [boutLine(p), p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
   return h('div', { class: 'stack', id: 'broadcast' },
@@ -10857,7 +10985,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       ms.filter((m) => m.id !== pick.matchId).map((m) => h('label', { class: 'bc-row', for: `bc-second-${m.id}` },
         h('input', { type: 'radio', name: 'bc-second', id: `bc-second-${m.id}`, checked: pick.second === m.id, onchange: () => set({ second: m.id }) }),
         h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`),
-          h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`),
+          h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`}`),
           m.id === d.proposal.second ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null, planBadge(!!planRow && planRow.pick.second === m.id, 'bc-plan-second-badge')),
           h('span', { class: 'bc-effect' }, airedFinish(m.finish))))),
       h('label', { class: 'bc-row', for: 'bc-second-none' },
@@ -10871,7 +10999,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
           return h('label', { class: 'bc-row', for: `bc-bout-${m.id}` },
             h('input', { type: 'radio', name: 'bc-bout', id: `bc-bout-${m.id}`, checked: on, onchange: () => set({ matchId: m.id }) }),
             h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`),
-              h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}${boutPresence(m)}`),
+              h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`}${boutPresence(m)}`),
               m.id === d.proposal.matchId ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null, planBadge(!!planRow && planRow.pick.matchId === m.id, 'bc-plan-bout-more-badge')),
               h('span', { class: 'bc-effect' }, airedFinish(m.finish))));
         }),
@@ -11123,6 +11251,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     opts.headline === false ? null : titleLines(r, 'title-lines'),
     opts.headline === false ? null : visitorLines(r, 'visitor-lines'),
     opts.headline === false ? null : bidsLines(r, 'bids-lines'),
+    opts.headline === false ? null : townLines(r, 'town-lines'),
     Array.isArray(r.plans) && r.plans.length ? h('p', { class: 'plan-results', id: 'plan-results' }, h('b', {}, 'Your plans: '), r.plans.map((p, k) => [k ? ' ' : '', h('span', { class: p.met ? 'good' : 'bad' }, p.met ? '✓ ' : '✗ '), `${p.text}. ${p.why}`])) : null,
     // The hint in a line, the lever beside it, and what its words mean folded under it (the text pilot).
     takeaways[0] ? h('div', { class: 'note lead-take', id: 'lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].line ?? takeaways[0].text, takeLinks(takeaways[0].links, 'lead'),
@@ -11177,7 +11306,8 @@ function weekHeadline(r: WeekReport, misses: number | null): string {
     const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
     if (main) {
       const loser = main.winner === main.a ? main.b : main.a;
-      const how = main.winner === null ? `${main.a} and ${main.b} went to no contest` : `${main.winner} beat ${loser}${main.finish === 'clean' ? '' : main.finish === 'dq' ? ' by DQ' : ', dirty'}`;
+      const wd = worded(main);
+      const how = wd ? `${main.winner ?? `${main.a} and ${main.b}`} ${wd.long}` : main.winner === null ? `${main.a} and ${main.b} went to no contest` : `${main.winner} beat ${loser}${main.finish === 'clean' ? '' : main.finish === 'dq' ? ' by DQ' : ', dirty'}`;
       say.push(`${title}: ${how} in the main event${main.critic !== null ? ` (${starText(main.critic)} critic)` : ''}${main.blowoff ? ', ending their feud' : ''}, before ${house}.`);
     }
   }
@@ -11208,7 +11338,7 @@ function frontHeadline(r: WeekReport): string {
   const satOff = r.cancelled.find((c) => c.startsWith('Sat'));
   if (satOff) return `Saturday show off in ${satOff.replace(/^Sat · /, '')}`;
   const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
-  if (main) return main.winner === null ? `No decision at ${big!.town}` : bigLead(r, big!, main);
+  if (main) return main.winner === null ? (main.finish === 'draw' && !main.broken ? `${main.minutes}-minute draw at ${big!.town}` : `No decision at ${big!.town}`) : bigLead(r, big!, main);
   const mains = r.nights.filter((n) => n.kind === 'loop').map((n) => n.matches.at(-1)).filter((m): m is NonNullable<typeof m> => !!m);
   const wins = new Map<string, number>();
   for (const m of mains) if (m.winner) wins.set(m.winner, (wins.get(m.winner) ?? 0) + 1);
@@ -11240,7 +11370,7 @@ type Night = WeekReport['nights'][number];
  */
 function nightLines(r: WeekReport): string[] {
   const house = (att: number, cap: number) => (att >= cap ? 'a full house' : `${att.toLocaleString('en-US')} of ${cap.toLocaleString('en-US')}`);
-  const how = (m: NonNullable<Night['matches'][number]>) => (m.winner === null ? `${m.a} and ${m.b} went to no contest`
+  const how = (m: NonNullable<Night['matches'][number]>) => ((wd) => wd ? `${m.winner ?? `${m.a} and ${m.b}`} ${wd.short}` : null)(worded(m)) ?? (m.winner === null ? `${m.a} and ${m.b} went to no contest`
     : `${m.winner} beat ${m.winner === m.a ? m.b : m.a}, ${FINISH_WORDS[m.finish] ?? m.finish}`); // no move named (D203)
   const key = (n: Night) => { const m = n.matches.at(-1); return n.kind === 'loop' && m ? [m.a, m.b, m.winner, m.finish].join('|') : null; };
   const groups: Night[][] = [];
@@ -11293,7 +11423,9 @@ function boutFile(week: number, id: string): HTMLElement {
   const same = new Set(runs.map((x) => `${x.m.winner}|${x.m.finish}`)).size === 1;
   const fin = (f: string) => FINISH_WORDS[f] ?? f;
   const nights = runs.length === 1 ? '' : runs.length < COUNT_WORDS.length ? ` on all ${COUNT_WORDS[runs.length]} nights` : ` on all ${runs.length} nights`;
-  const summary = same ? (first.winner ? `${first.winner} won ${fin(first.finish)}${nights}.` : `No winner: ${fin(first.finish)}${nights}.`)
+  const wd = same ? worded(first) : null;
+  const summary = wd ? `${first.winner ?? `${first.a} and ${first.b}`} ${wd.long}${nights}.`
+    : same ? (first.winner ? `${first.winner} won ${fin(first.finish)}${nights}.` : `No winner: ${fin(first.finish)}${nights}.`)
     : `${runs.length} nights: ${runs.map((x) => (x.m.winner ? `${x.m.winner} ${fin(x.m.finish)}` : fin(x.m.finish))).join(', ')}.`;
   const crit = runs.map((x) => x.m.critic).filter((v): v is number => typeof v === 'number');
   const paid = runs.reduce((s, x) => s + x.n.attendance, 0);
@@ -11340,6 +11472,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
     titleLines(r, 'title-lines'),
     visitorLines(r, 'visitor-lines'),
     bidsLines(r, 'bids-lines'),
+    townLines(r, 'town-lines'),
     h('div', { class: `fp-cols${papers.length ? ' two' : ''}` },
       h('section', { class: 'fp-col', 'aria-label': 'Around the territory' }, h('h3', { class: 'fp-kicker' }, 'Around the territory'),
         h('ul', { class: 'plain fp-nights', id: 'fp-nights' }, nightLines(r).map((x) => h('li', {}, x))),
@@ -11426,6 +11559,15 @@ function visitorLines(r: WeekReport, id: string): HTMLElement | null {
 function bidsLines(r: WeekReport, id: string): HTMLElement | null {
   return Array.isArray(r.bids) && r.bids.length ? h('p', { class: 'title-line', id }, ic('tv', 14), ' ', r.bids.join(' ')) : null;
 }
+/** A wrestler's status in a word, with the week of the return for one away after loser leaves town (D207). */
+function statusWord(id: string, status: string): string {
+  const x = game?.world.wrestlers[id], wk = x ? backWeek(x, game!.world.week) : null;
+  return wk === null ? status : `away, back week ${calendarWeek(wk).weekOfYear}`;
+}
+/** Loser leaves town's lines in the week's results (D207): who left and when they're back, and who came back. */
+function townLines(r: WeekReport, id: string): HTMLElement | null {
+  return Array.isArray(r.town) && r.town.length ? h('p', { class: 'title-line', id }, ic('calendar', 14), ' ', r.town.join(' ')) : null;
+}
 /** `paperAbove`: the results screen, where the front page already gives the week's title, visitor and bids lines. */
 function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperAbove = false): HTMLElement {
   const heading = final ? (r.folded ? 'The week it ended' : noClassic() ? 'The last week, with the official ratings' : `${Cap(classicShort())} week, with the official ratings`) : prefix === 'night' ? 'Last week, night by night' : 'Night by night';
@@ -11440,6 +11582,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     paperAbove ? null : titleLines(r, `${prefix}-title-lines`),
     paperAbove ? null : visitorLines(r, `${prefix}-visitor-lines`),
     paperAbove ? null : bidsLines(r, `${prefix}-bids-lines`),
+    paperAbove ? null : townLines(r, `${prefix}-town-lines`),
     tvRundown(r.tv, `${prefix}-tv-line`),
     r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
     h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
@@ -11463,7 +11606,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
               m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null,
               m.tiredAfter !== undefined ? h('div', { class: 'note warn ran-long' }, 'Ran long: this pair tired before the end, and the match paid for the extra minutes.') : null,
               estimateLine(r, m)),
-            h('td', { class: 'note' }, FINISH_WORDS[m.finish] ?? m.finish),
+            h('td', { class: 'note' }, finishCell(m)),
             h('td', { class: 'r' }, m.minutes),
             final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
             h('td', { class: 'r stars' }, starText(m.critic)))))));
@@ -11507,7 +11650,7 @@ function endScreen(): HTMLElement[] {
     !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()}${big.town && !classic().startsWith(big.town) ? ` · ${big.town}` : ''} · ${g.world.promotion?.name ?? ''}`) : null,
     folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
     // The poster bills the night's actual main event and its real result (D133 L3); the judged blowoff stands beside the goals.
-    !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }, billOfWeek(last!.week)), 'tall'), 'event-poster tall') : null,
+    !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: worded(billed) ? `${billed.winner ?? `${billed.a} and ${billed.b}`} ${worded(billed)!.short}` : billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }, billOfWeek(last!.week)), 'tall'), 'event-poster tall') : null,
     !folded && big ? h('div', { class: 'headline-stats' },
       deciding ? h('div', { id: 'judged-match' }, h('span', { class: 'label' }, judged ? (blowoffs.length > 1 ? 'The best blowoff, as judged' : 'The blowoff, as judged') : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
         h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)),

@@ -4,11 +4,12 @@
  * read only what the booker knows (public records, sides, his estimates) and change nothing.
  */
 import type { Constants } from '@payoff/constants';
-import { pronouns, type CardKind, type FinishType } from '../model/types';
+import { pronouns, type CardKind, type FallScore, type FinishType, type StipulationKind } from '../model/types';
 import { lengthRange, tOpt } from '../match/quality';
 import { positionLabel } from '../sim/card';
 import { finishFactor } from '../rel/relationships';
 import { reliabilityBand } from './backstage';
+import { LLT_AWAY_WEEKS, STIPULATION_RULES } from '../sim/stipulation';
 import type { BookerView } from './view';
 
 /** A bout on a card being checked, top-down (index 0 is the main event). */
@@ -18,18 +19,26 @@ export interface CheckedBout {
   readonly finish?: FinishType;
   readonly minutes?: number;
   readonly blowoff?: boolean;
+  /** The stipulation (D207); null or absent: none. */
+  readonly stip?: StipulationKind | null;
+  readonly falls?: FallScore;
+}
+
+/** What else the warnings weigh: the owner's planned December headliner (its pair and the tentpole's week). */
+export interface WarningOptions {
+  readonly headliner?: { readonly who: readonly string[]; readonly week: number } | null;
 }
 
 export interface BookingWarning {
   /** The bout, top-down; null for the card as a whole. */
   readonly index: number | null;
-  readonly kind: 'same-side' | 'main-short' | 'refusal-risk' | 'soft-blowoff';
+  readonly kind: 'same-side' | 'main-short' | 'refusal-risk' | 'soft-blowoff' | 'stale-stip' | 'llt-headliner';
   readonly text: string;
 }
 
 
 /** Warnings for one card. */
-export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonly (CheckedBout | null)[], c: Constants): BookingWarning[] {
+export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonly (CheckedBout | null)[], c: Constants, opts: WarningOptions = {}): BookingWarning[] {
   const byId = new Map(view.roster.map((r) => [r.id, r] as const));
   const n = bouts.length;
   const out: BookingWarning[] = [];
@@ -49,6 +58,17 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
       const dq = (b.finish ?? 'clean') === 'dq';
       const p = pronouns(loser.division); // the loser's words (backlog 34)
       out.push({ index: k, kind: 'refusal-risk', text: `${loser.name}'s record says trouble about doing business. Booked to lose ${kind === 'loop' ? 'the main event' : 'on a big show'}, ${p.he} may refuse${dq ? ' even on a DQ, though it lowers the stakes' : `; a DQ lowers the stakes, or have ${p.him} win`}.` });
+    }
+    // A stale stipulation (D150): it ran recently, so its lift has faded. Falls on the loop doesn't fade (D207).
+    const fresh = b.stip ? view.stipFresh?.[b.stip] ?? 1 : 1;
+    if (b.stip && fresh < 1 && !(b.stip === 'falls' && kind === 'loop')) {
+      out.push({ index: k, kind: 'stale-stip', text: `${STIPULATION_RULES[b.stip].name} ran recently: the crowd has seen it, and its lift is down to ${Math.round(100 * fresh)}%. A fresher stipulation draws more.` });
+    }
+    // Loser leaves town on the owner's December headliner: away LLT_AWAY_WEEKS, he'd miss the night.
+    const h = opts.headliner;
+    const lltLoser = b.stip === 'llt' ? (b.plannedWinner === a ? y : b.plannedWinner === bb ? x : undefined) : undefined;
+    if (h && lltLoser && h.who.includes(lltLoser.id) && view.calendar.week < h.week && view.calendar.week + LLT_AWAY_WEEKS >= h.week) {
+      out.push({ index: k, kind: 'llt-headliner', text: `Loser leaves town would send ${lltLoser.name} away for ${LLT_AWAY_WEEKS} weeks, past your December headliner. Have ${pronouns(lltLoser.division).him} win, or choose another stipulation.` });
     }
     if (b.blowoff && (b.finish ?? 'clean') !== 'clean') {
       out.push({ index: k, kind: 'soft-blowoff', text: `Ending the feud on a ${b.finish === 'dq' ? 'DQ' : 'dirty finish'} pays off only ${Math.round(100 * finishFactor(b.finish!))}% of what a clean one would: the feud still ends.` });

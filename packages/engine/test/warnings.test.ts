@@ -62,4 +62,28 @@ describe('the booker\'s booking warnings', () => {
     expect(bookingWarnings(view, 'big', [{ ...bout, finish: 'dq' }], C).find((w) => w.kind === 'refusal-risk')!.text).toMatch(/even on a DQ/);
     expect(bookingWarnings(view, 'big', [{ ...bout, plannedWinner: risky.id }], C).map((w) => w.kind)).not.toContain('refusal-risk');
   });
+  describe('under the finishes rules (D207)', () => {
+    const rules = { ...view, finishes: { version: 1 as const }, stipFresh: { falls: 1, nodq: 1, cage: 0.4, llt: 1 } };
+    const bout = (x: Partial<CheckedBout>): CheckedBout => ({ wrestlers: fh(0), plannedWinner: fh(0)[0], finish: 'clean', minutes: 20, blowoff: true, ...x });
+    it('warns on a stale stipulation, and not on a fresh one', () => {
+      const w = bookingWarnings(rules, 'big', [bout({ stip: 'cage' })], C).find((x) => x.kind === 'stale-stip')!;
+      expect(w.index).toBe(0);
+      expect(w.text).toMatch(/steel cage ran recently/i);
+      expect(bookingWarnings(rules, 'big', [bout({ stip: 'nodq' })], C).map((x) => x.kind)).not.toContain('stale-stip');
+      expect(bookingWarnings({ ...rules, stipFresh: { ...rules.stipFresh, falls: 0.2 } }, 'loop', [bout({ stip: 'falls', blowoff: false })], C).map((x) => x.kind)).not.toContain('stale-stip');
+      expect(bookingWarnings({ ...rules, stipFresh: { ...rules.stipFresh, falls: 0.2 } }, 'big', [bout({ stip: 'falls', blowoff: false })], C).map((x) => x.kind)).toContain('stale-stip');
+    });
+    it('warns when loser leaves town would take the planned December headliner away', () => {
+      const [w, l] = fh(0);
+      const week = rules.calendar.week;
+      const llt = bout({ stip: 'llt', plannedWinner: w });
+      const near = { headliner: { who: [l, fh(1)[0]] as const, week: week + 6 } };
+      const warn = bookingWarnings(rules, 'big', [llt], C, near).find((x) => x.kind === 'llt-headliner')!;
+      expect(warn.text).toMatch(/December/);
+      // Back in time for it, or not in the headliner's pair, or winning: no warning.
+      expect(bookingWarnings(rules, 'big', [llt], C, { headliner: { who: near.headliner.who, week: week + 20 } }).map((x) => x.kind)).not.toContain('llt-headliner');
+      expect(bookingWarnings(rules, 'big', [{ ...llt, plannedWinner: l }], C, near).map((x) => x.kind)).not.toContain('llt-headliner');
+      expect(bookingWarnings(rules, 'big', [llt], C).map((x) => x.kind)).not.toContain('llt-headliner');
+    });
+  });
 });

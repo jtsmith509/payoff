@@ -253,7 +253,7 @@ export function validPlans(raw: unknown): raw is Plan[] {
 // ---- feud scripts (D134 M2) ----------------------------------------------------------------------------------------
 
 /** One week of a feud script: who wins the pair's bout and how. The script's last week is the blowoff. */
-export interface ScriptBeat { winner: string; finish: 'clean' | 'dirty' | 'dq' }
+export interface ScriptBeat { winner: string; finish: 'clean' | 'dirty' | 'dq' | 'draw' }
 /**
  * A feud laid out week by week (D134 M2): the pairing, the first week it's booked, the show it ends at (a big show or the
  * Classic), and a beat for every week from `start` to `end`. The booker books each week's beat; the show is the blowoff.
@@ -281,7 +281,7 @@ export interface FeudScript {
   /** The week it was missed or completed, and why. */
   settled?: { week: number; why: string };
 }
-const FINISHES = ['clean', 'dirty', 'dq'] as const;
+const FINISHES = ['clean', 'dirty', 'dq', 'draw'] as const;
 const ROUTES: readonly unknown[] = ['escape', 'trade', 'hold'];
 /** A script still booking weeks. */
 export const scriptActive = (s: FeudScript): boolean => s.state === undefined;
@@ -314,7 +314,7 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
       continue;
     }
     const w = ctx.name(beat.winner), l = ctx.name(beat.winner === script.who[0] ? script.who[1] : script.who[0]);
-    const said = `this week's script has ${w} beat ${l}${beat.finish === 'clean' ? ' clean' : beat.finish === 'dq' ? ' by DQ' : ', dirty'}`;
+    const said = beat.finish === 'draw' ? `this week's script has ${w} and ${l} go to a draw` : `this week's script has ${w} beat ${l}${beat.finish === 'clean' ? ' clean' : beat.finish === 'dq' ? ' by DQ' : ', dirty'}`;
     const bouts = all.filter((m) => isPair(m, script.who));
     if (!bouts.length) {
       out.push({ plan, text: `${x} and ${y} aren't booked: ${said}.`, ...(script.who.every(available) ? { fix: { label: 'Book this pairing', book: [script.who[0], script.who[1]] as [string, string], start: true } } : {}) });

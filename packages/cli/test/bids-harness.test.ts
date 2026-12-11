@@ -14,6 +14,10 @@ describe('the Television Bids harness', () => {
   const prospect = bidsProspect(start.world);
   const run = (p: (typeof BIDS_POLICIES)[number]) => playBids(start, p, C, prospect);
   const local = run('local'), station = run('hour-station'), market = run('late-market');
+  it('starts under a new game\'s rules, the finishes rules among them', () => {
+    expect(start.world.finishes).toBeTruthy();
+    expect(start.world.moves).toBeFalsy();
+  });
   it('plays a policy the same way every time', () => {
     expect(run('hour-station')).toEqual(station);
   });
@@ -43,7 +47,7 @@ describe('the Television Bids harness', () => {
     expect(start.world).toMatchObject({ admission: { version: 1 } });
     expect(start.world.moves).toBeUndefined();
     expect(start.world.halls).toBeDefined();
-    expect(rulesProfile()).toBe('moves off, halls on, admission on (the page\'s New Game)');
+    expect(rulesProfile()).toBe('moves off, halls on, admission on, finishes on (the page\'s New Game)');
     let w: World = start.world;
     while (w.week < start.scenario.endWeek - 1) w = tick(w, { constants: C, hooks: DEFAULT_HOOKS }).world;
     const plain = tick(w, { constants: C, hooks: DEFAULT_HOOKS }), best = bestClassic(w, C, DEFAULT_HOOKS);
@@ -58,7 +62,7 @@ describe('the Television Bids harness', () => {
   });
   it('reports every policy', () => {
     const report = renderBidsReport([local, station, market], [2]);
-    expect(report).toContain('Rules: moves off, halls on, admission on (the page\'s New Game).');
+    expect(report).toContain('Rules: moves off, halls on, admission on, finishes on (the page\'s New Game).');
     expect(report).toContain('upper bound');
     for (const p of BIDS_POLICIES) expect(report).toContain(`| ${p} |`);
   });

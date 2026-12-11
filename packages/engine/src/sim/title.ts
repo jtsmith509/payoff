@@ -161,3 +161,9 @@ export function titleProblems(card: Card, title: Championship | undefined, eligi
 
 /** The finish a booker gives a vacant title's match: a crowning needs a decisive finish, so a DQ or a draw becomes a dirty win. */
 export const crowningFinish = (finish: FinishType): FinishType => (finish === 'dq' || finish === 'draw' ? 'dirty' : finish);
+
+/** A booking given a crowning's finish: a fall apiece becomes 2–1 for the booked winner (D207). */
+export function crowningBooking(m: MatchBooking): MatchBooking {
+  const finish = crowningFinish(m.finish);
+  return { ...m, finish, ...(m.falls === '1-1' ? { falls: '2-1' as const } : {}) };
+}

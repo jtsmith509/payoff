@@ -143,6 +143,12 @@ export interface World {
    */
   readonly admission?: AdmissionRules;
   /**
+   * The finishes rules (D207): absent keeps every older world's hashes, falls on big shows only and every lift fading;
+   * version 1 books two-out-of-three falls on any card with a fall score, paces falls matches and draws, and keeps falls
+   * fresh on the loop.
+   */
+  readonly finishes?: FinishRules;
+  /**
    * Saturdays a scenario added to the calendar (D192), oldest first: each a big card in its town that week. Absent: the
    * monthly calendar only.
    */
@@ -172,6 +178,11 @@ export interface HallRules {
 }
 
 /** The admission rules' version (D199). */
+/** The finishes rules (D207). */
+export interface FinishRules {
+  readonly version: 1;
+}
+
 export interface AdmissionRules {
   readonly version: 1;
 }

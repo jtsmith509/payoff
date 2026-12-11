@@ -62,7 +62,7 @@ describe('the scenario registry and the calendar dates', () => {
     expect([CHANNEL6.over(a.scenario, a.world), CHANNEL6.over(a.scenario, { ...a.world, week: 38 } as World), CHANNEL6.over(a.scenario, { ...a.world, status: 'folded' } as World)]).toEqual([false, true, true]);
     expect(CHANNEL6.victory.join(' ')).toMatch(/\$9,500/);
     // A new game's Road without the move rules (I302): the Classic draws 85% of the house.
-    expect(ROAD.victory).toContain('Draw 85% of the house at the tentpole.');
+    expect(ROAD.victory).toContain('Sell out the tentpole.');
     expect(scenarioDef(CHANNEL6.id)).toBe(CHANNEL6);
   });
   it('gives a new sandbox run Channel 6 as its station (D174); a rebuild keeps what its save had', () => {

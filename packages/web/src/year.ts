@@ -4,7 +4,7 @@
  * player later replaced. After week 52 the year closes into a review the save keeps; the page shows it until the player
  * has seen it (`lastReviewedYear`). Pure: no DOM or storage, tested directly.
  */
-import { calendarWeek, type World } from '@payoff/engine';
+import { calendarWeek, type FallScore, type StipulationKind, type World } from '@payoff/engine';
 import { nameIn, type MatchLine, type WeekPayroll, type WeekReport, type WeekTv } from './report';
 
 /** A match worth remembering: who, the result and its official rating. */
@@ -216,7 +216,9 @@ export interface PackedWeek {
   nights: Array<[string, string, string, number, number, number, Array<PackedBout>, string?, PackedMoney?]>;
 }
 type PackedMoney = [number, number, number, number, number, number, number];
-type PackedBout = [string, number, number, number, string, number, 0 | 1, number, number | null, number | null, number?, number?];
+/** After the wrestler IDs, a stipulation's bout (D207): [stipulation, fall score or '', first fall's name index or -1]. */
+type PackedStip = [string, string, number];
+type PackedBout = [string, number, number, number, string, number, 0 | 1, number, number | null, number | null, number?, number?, PackedStip?];
 export function packWeek(r: WeekReport): PackedWeek {
   const names: string[] = [], at = new Map<string, number>(), ids: string[] = [], idAt = new Map<string, number>();
   const ix = (n: string) => { let k = at.get(n); if (k === undefined) { k = names.length; names.push(n); at.set(n, k); } return k; };
@@ -225,7 +227,10 @@ export function packWeek(r: WeekReport): PackedWeek {
     const bouts = n.matches.map((m): PackedBout => {
       const won = m.winnerId !== undefined && m.ids ? (m.winnerId === m.ids[0] ? 4 : m.winnerId === m.ids[1] ? 8 : 0) : 0;
       const b: PackedBout = [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, (m.broken ? 1 : 0) | (m.upset ? 2 : 0) | won, m.critic, m.official];
-      if (m.ids) b.push(iy(m.ids[0]), iy(m.ids[1]));
+      if (m.ids) {
+        b.push(iy(m.ids[0]), iy(m.ids[1]));
+        if (m.stip) b.push([m.stip, m.falls ?? '', m.firstFall !== undefined ? ix(m.firstFall) : -1]);
+      }
       return b;
     });
     const night: PackedWeek['nights'][number] = [n.day, n.town, n.kind, n.attendance, n.capacity, n.gate, bouts];
@@ -249,10 +254,11 @@ export function unpackWeek(p: PackedWeek): ArchivedWeek {
     nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts, townId, money]) => ({
       day, town, ...(townId !== undefined ? { townId } : {}), kind, attendance, capacity, gate,
       ...(money ? { money: { concessions: money[0], payoffs: money[1], rent: money[2], travel: money[3], production: money[4], fee: money[5], net: money[6] } } : {}),
-      matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib]) => ({
+      matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib, st]) => ({
         slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: (broken & 1) === 1, critic, official,
         ...((broken & 2) !== 0 ? { upset: true as const } : {}),
         ...(ia !== undefined && ib !== undefined ? { ids: [id(ia), id(ib)] as [string, string], ...((broken & 4) !== 0 ? { winnerId: id(ia) } : (broken & 8) !== 0 ? { winnerId: id(ib) } : {}) } : {}),
+        ...(st ? { stip: st[0] as StipulationKind, ...(st[1] ? { falls: st[1] as FallScore } : {}), ...(st[2] >= 0 ? { firstFall: nm(st[2]) } : {}) } : {}),
       })),
     })),
   };

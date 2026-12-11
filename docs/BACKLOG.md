@@ -171,11 +171,14 @@ Era-agnostic traits (athleticism, the grades) appear as letter grades. Measures 
 
 ## 14. Falls and time-limit draws (D104, G3)
 
-**Status:** partly built — the engine's rules are in (I176, engine 0.22.0); the AI booker, the warnings, the harness calibration and the page (D150's steps 2–4) have no entry in the decisions log · D150
+**Status:** partly built — falls, draws and the four stipulations are on the card for every new game (D207, I306, engine 0.63.0); tag teams, mask and hair matches, and the crowd's memory of predictable finishes remain · D150, D207
 
 Best-of-three falls and time-limit draws come before tag teams: simple multipliers on quality and draw that also absorb card time (with item 2, show time).
 - *Planned (D150, 2026-12-03):* time-limit draws, two out of three falls, no DQ / Texas death, the steel cage and loser leaves town, at big shows only (draws on any card), with a fading lift for overuse. Mask and hair matches follow once a mask is part of the wrestler.
-- *Step 1, the engine, done (I176, engine 0.22.0):* the rules, lifts, freshness, draws and loser leaves town with the return. Next: the AI booker, the two warnings and the harness calibration (step 2), the page (step 3), the Codex packet (step 4).
+- *Step 1, the engine, done (I176, engine 0.22.0):* the rules, lifts, freshness, draws and loser leaves town with the return.
+- *Steps 2–3, done (D207, I306, engine 0.63.0):* the finishes rules on every new game; the booker books draws (8.8% of bouts), falls (47.9% of main events, scored 2–1, 2–0 or 1–1) and the other three stipulations on big-show blowoffs, with Iowa 1950–58's habits; the builder's Stipulation step, the draw and the fall score; every result surface words them; the two warnings; the storylines' goals retuned. Falls doesn't fade on the loop under the rules.
+- *Next (with item 71's project 4, crowd taste and freshness):* the crowd remembers predictable finishes: a town that sees the same finish or format week after week tires of it, and a fresh one lifts. D207 left it out; falls' freshness counts big shows only until then.
+- *Next:* a Codex packet for 0.63.0 (D150's step 4); tag teams (with item 6's tag format); mask and hair matches once a mask is part of the wrestler.
 
 ## 15. Learn from organizational sims (D106, I3)
 
@@ -613,7 +616,7 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 - **Moments arise from the state of the world,** not from a menu (Channel 6's sandbox offer, D174, is the model).
 - **A long run is about change:** television grows and then oversaturates, what the fans want shifts, and the work after a few years is keeping the shows fresh.
 - **History's calendar plus the player's choices:** national events happen on schedule in every run (the TV boom, the networks dropping wrestling, the 1956 antitrust decree, the mid-50s slump); the player's choices decide how the territory rides them. Names stay invented; the broad history is real.
-- **The order, approved:** (1) history's calendar, in four phases (Expansion to 1952, Consolidation 1953–55, Disruption 1956–57, Restructuring 1958–59), with homes with a set, stations on the air, the networks' appetite and each town's own path; (2) television's life cycle in the sandbox (Channel 6, more stations, the networks, overexposure); (3) a national promoters' alliance that develops over the run, and a storyline of its own: joining, its politics, the player's rising role, control of talent, its touring champion against a regional one, the decree; (4) crowd taste and freshness (tag teams, juniors, masked men and other attractions); (5) founding a championship as a sandbox moment.
+- **The order, approved:** (1) history's calendar, in four phases (Expansion to 1952, Consolidation 1953–55, Disruption 1956–57, Restructuring 1958–59), with homes with a set, stations on the air, the networks' appetite and each town's own path; (2) television's life cycle in the sandbox (Channel 6, more stations, the networks, overexposure); (3) a national promoters' alliance that develops over the run, and a storyline of its own: joining, its politics, the player's rising role, control of talent, its touring champion against a regional one, the decree; (4) crowd taste and freshness (tag teams, juniors, masked men and other attractions; the crowd's memory of predictable finishes, item 14); (5) founding a championship as a sandbox moment.
 - **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed) and when a sandbox starts (January 1952, 1950, or a choice of start year).
 
 ## 72. Easy's Three Saturdays advice without the move rules (raised 2026-12-10)

@@ -1,0 +1,72 @@
+/**
+ * What happened in a bout, in words (D207): the fall score, a draw and its time limit, and the stipulation. The words are
+ * a predicate ("won two falls to one"); each surface puts its own subject and sentence around them. A fall score is worded
+ * only when the result keeps it: a 2–1 or 2–0 needs a winner, a 1–1 needs a draw, so a score left behind by a substitute,
+ * a refusal, a broken finish or a crowning never reaches the page.
+ */
+import type { FallScore, FinishType, StipulationKind } from '@payoff/engine';
+import type { MatchLine } from './report';
+
+export interface ResultFacts {
+  /** Null: no winner (a draw or a no contest). */
+  readonly winner: string | null;
+  readonly loser?: string;
+  readonly finish: FinishType | 'no_contest';
+  readonly minutes: number;
+  readonly stip?: StipulationKind;
+  readonly falls?: FallScore;
+  /** Who took the first fall, by id (falls matches only). */
+  readonly firstFall?: string | null;
+}
+
+export interface ResultWords {
+  /** For a line or a table cell. */
+  readonly short: string;
+  /** For a sentence: adds the deciding fall's finish, the first fall and the stipulation. */
+  readonly long: string;
+}
+
+/** The fall score the result kept, or null. */
+export function keptFalls(r: Pick<ResultFacts, 'winner' | 'finish' | 'falls'>): FallScore | null {
+  if (r.falls === undefined) return null;
+  if (r.falls === '1-1') return r.winner === null && r.finish === 'draw' ? '1-1' : null;
+  return r.winner !== null && r.finish !== 'draw' && r.finish !== 'no_contest' ? r.falls : null;
+}
+
+const DECIDER: Partial<Record<FinishType | 'no_contest', string>> = { dirty: 'a dirty finish', dq: 'by disqualification' };
+const SINGLE: Record<FinishType | 'no_contest', (m: number) => string> = {
+  clean: () => 'won clean',
+  dirty: () => 'won dirty',
+  dq: () => 'won by disqualification',
+  draw: (m) => `went the ${m}-minute limit`,
+  no_contest: () => 'ended in a no contest',
+};
+
+export function resultWords(r: ResultFacts, names: (id: string) => string): ResultWords {
+  const score = keptFalls(r);
+  if (score !== null) {
+    const short = score === '2-1' ? 'won two falls to one' : score === '2-0' ? 'won in straight falls' : `fought to a ${r.minutes}-minute draw, a fall apiece`;
+    let long = short;
+    const decider = DECIDER[r.finish];
+    if (decider && score !== '1-1') long += `, the ${score === '2-1' ? 'third' : 'second'} ${decider}`;
+    if (score !== '2-0' && r.firstFall) long += `; ${names(r.firstFall)} took the first fall`;
+    return { short, long };
+  }
+  const short = SINGLE[r.finish](r.minutes);
+  let long = short;
+  if (r.finish !== 'no_contest') {
+    if (r.stip === 'cage') long += ' in the steel cage';
+    else if (r.stip === 'nodq') long += ' with no disqualification';
+    else if (r.stip === 'llt' && r.winner !== null && r.loser) long += `, and ${names(r.loser)} leaves town`;
+  }
+  return { short, long };
+}
+
+/** A report's line in words: its names are the billed names, so they stand for themselves. */
+export function lineWords(m: Pick<MatchLine, 'a' | 'b' | 'winner' | 'finish' | 'minutes' | 'stip' | 'falls' | 'firstFall'>): ResultWords {
+  const loser = m.winner === null ? undefined : m.winner === m.a ? m.b : m.a;
+  return resultWords({
+    winner: m.winner, ...(loser !== undefined ? { loser } : {}), finish: m.finish as FinishType | 'no_contest', minutes: m.minutes,
+    ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}), ...(m.firstFall ? { firstFall: m.firstFall } : {}),
+  }, (x) => x);
+}

@@ -1,6 +1,6 @@
 import type { Constants } from '@payoff/constants';
 import { letterBand, type LetterBand } from '../core/grades';
-import type { CardKind, FinishType, MatchBooking, SegmentBooking } from '../model/types';
+import type { CardKind, FallScore, FinishType, MatchBooking, SegmentBooking, StipulationKind } from '../model/types';
 import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, divisionProblems, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { matchValue, runningPrograms } from './booker';
@@ -9,6 +9,8 @@ import { premiseIdea, type ProgramPremise } from '../rel/premise';
 import { closeCall, credibleNewcomer, featuredSlots, newcomerBout, rosterLift } from './style';
 import type { BookerView } from './view';
 import type { MoveCall } from '../sim/moves';
+import { DRAW_MIN_MINUTES, STIPULATION_RULES, isFallScore, isStipulation, stipulationProblems } from '../sim/stipulation';
+import { finishBout } from './finishes';
 
 /**
  * The booker's help for an owner who builds a card himself (D122, I120), from the main event down. Pure and
@@ -44,6 +46,19 @@ export interface BoutPlan {
   readonly locked?: boolean;
   /** The owner's call on a man's signature move in this bout (D196), by wrestler ID; a man without one gets the booker's routine. */
   readonly moves?: Readonly<Record<string, MoveCall>>;
+  /**
+   * The stipulation (D207), under the finishes rules only: null when the owner chose none; unset, the booker's to call
+   * (with the finish).
+   */
+  readonly stip?: StipulationKind | null;
+  /** A two-out-of-three-falls bout's score (D207): 1–1 if and only if it's a draw. */
+  readonly falls?: FallScore;
+}
+
+/** The fewest minutes a bout can run (D207): a draw's time limit, a stipulation's floor, else MATCH_MINUTES_MIN. */
+export function boutFloor(s: Pick<BoutPlan, 'finish' | 'minutes' | 'stip'>): number {
+  const draw = s.finish === 'draw' && s.minutes !== undefined ? s.minutes : MATCH_MINUTES_MIN;
+  return Math.max(draw, s.stip ? STIPULATION_RULES[s.stip].minMinutes : MATCH_MINUTES_MIN);
 }
 
 export interface AssistCard {
@@ -181,7 +196,7 @@ function autoBlowoffs(card: AssistCard, slots: readonly (BoutPlan | null)[], c: 
 }
 
 /** The booker's details for a pairing in a slot: winner, finish, blowoff and his ideal length (before fitting the time). */
-function details(card: AssistCard, pair: readonly [string, string], index: number, size: number, given: BoutPlan, auto: ReadonlySet<string>, c: Constants): BoutPlan {
+function details(card: AssistCard, pair: readonly [string, string], index: number, size: number, given: BoutPlan, auto: ReadonlySet<string>, c: Constants, calls = true): BoutPlan {
   const view = card.view;
   const [a, b] = pair;
   const label = labelAt(index, size);
@@ -189,7 +204,8 @@ function details(card: AssistCard, pair: readonly [string, string], index: numbe
   const eligible = card.kind !== 'loop' && program !== null && program.weeks >= c.BLOWOFF_MIN_WEEKS;
   // Only the owner's call sticks (I121): a booker's earlier blowoff on a draft is recomputed against today's allowance.
   const ownerCall = given.blowoffBy === 'owner' && given.blowoff !== undefined;
-  const blowoff = eligible && (ownerCall ? given.blowoff === true : auto.has(pairKey(a, b)));
+  // The owner's draw is no blowoff of the booker's (D207): the feud needs a winner.
+  const blowoff = eligible && (ownerCall ? given.blowoff === true : given.finish !== 'draw' && auto.has(pairKey(a, b)));
   // The booker's judgment (D165): the same job, winner, finish and length the greedy booker books.
   const ideas = boutIdeas(view, a, b, { label, kind: card.kind, program: program !== null, blowoff }, c);
   // A premise feud (D178): of his two ideas, the one that keeps it on its route, as the booker books his own cards.
@@ -199,10 +215,31 @@ function details(card: AssistCard, pair: readonly [string, string], index: numbe
   let winner = idea.winner, finish: FinishType = idea.finish;
   if (given.plannedWinner && pair.includes(given.plannedWinner)) winner = given.plannedWinner;
   if (given.finish) finish = given.finish;
+  // The owner's stipulation (D207) narrows the booker's finish: a DQ goes dirty, a draw clean.
+  else if (given.stip && !STIPULATION_RULES[given.stip].finishes.includes(finish)) finish = finish === 'dq' ? 'dirty' : 'clean';
   const owner = given.minutesBy === 'owner' && given.minutes !== undefined;
+  // The booker's length is never under a stipulation's floor or a draw's time limit.
+  let minutes = owner ? given.minutes! : Math.max(idea.minutes, given.stip ? STIPULATION_RULES[given.stip].minMinutes : 0, finish === 'draw' ? DRAW_MIN_MINUTES : 0);
+  let stip: Pick<BoutPlan, 'stip' | 'falls'> = {};
+  // Under the finishes rules (D207) the booker makes his finishes call on a bout whose finish and stipulation the owner
+  // left open, as on his own cards: never past a length or a winner the owner set.
+  const rules = view.finishes;
+  if (calls && rules && given.finish === undefined && given.stip === undefined) {
+    // His call is keyed by the week as on his own cards (C<week>-…), so a pairing kept in a slot isn't called the same way
+    // all year; and the main event goes in as the title bout when the belt can be on the line, as the page will bill it
+    // (`withTitleMatch`), so a vacant belt's crowning is never called a fall apiece (the final review).
+    const t = view.title;
+    const titled = card.kind !== 'loop' && index === 0 && !!t && (t.holder === null ? t.crowning === undefined || view.calendar.week >= t.crowning : pair.includes(t.holder));
+    const m: MatchBooking = { id: `${card.kind}-${view.calendar.week}-${index}`, wrestlers: [a, b], plannedWinner: winner, finish, minutes, ...(blowoff ? { blowoff: true } : {}), ...(titled ? { title: t!.id } : {}) };
+    const r = finishBout(view, card.kind, m, idea, index === 0, rules).match;
+    if (r !== m && (!owner || r.minutes === minutes) && !(given.plannedWinner && r.finish === 'draw')) {
+      finish = r.finish; minutes = r.minutes;
+      stip = { ...(r.stip ? { stip: r.stip } : {}), ...(r.falls ? { falls: r.falls } : {}) };
+    }
+  }
   return {
     ...given, wrestlers: pair, plannedWinner: winner, finish, blowoff, blowoffBy: ownerCall ? 'owner' : 'booker',
-    minutes: owner ? given.minutes : idea.minutes, minutesBy: owner ? 'owner' : 'booker',
+    minutes, minutesBy: owner ? 'owner' : 'booker', ...stip,
   };
 }
 
@@ -243,7 +280,11 @@ export function suggestBout(card: AssistCard, slots: readonly (BoutPlan | null)[
   const others = slots.reduce((a, s, k) => a + (k !== index && s?.minutes !== undefined && Number.isFinite(s.minutes) ? s.minutes : 0), 0);
   const open = slots.filter((s, k) => k !== index && (s?.minutes === undefined || !Number.isFinite(s.minutes))).length;
   const room = ringMinutes(card, c, promoCount(card, slots)) - others - open * SQUEEZE_MINUTES;
-  return { ...d, one: undefined, minutes: Math.max(MATCH_MINUTES_MIN, Math.min(d.minutes!, room)) };
+  // A draw keeps its time limit and falls its 20 minutes (D207): short of room for that, the booker drops his finishes call.
+  const fit = room < boutFloor(d) && (given.finish === undefined && given.stip === undefined)
+    ? details(card, pair, index, slots.length, { ...given, one: undefined }, autoBlowoffs(card, slots.map((s, k) => (k === index ? null : s)), c), c, false)
+    : d;
+  return { ...fit, one: undefined, minutes: Math.max(MATCH_MINUTES_MIN, boutFloor(fit), Math.min(fit.minutes!, room)) };
 }
 
 export type CardFix =
@@ -278,7 +319,7 @@ export function cardSizes(card: AssistCard, c: Constants): number[] {
   return Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
 }
 
-const FINISHES: readonly FinishType[] = ['clean', 'dirty', 'dq'];
+const FINISHES: readonly FinishType[] = ['clean', 'dirty', 'dq', 'draw'];
 /**
  * Why these slots aren't a build the booker can work from, or null (I121): a size outside the card's limits, a lock
  * without a pairing, a wrestler who isn't on this card's roster or is booked twice, a winner outside the pairing, or an
@@ -304,8 +345,21 @@ export function buildProblem(card: AssistCard, slots: readonly (BoutPlan | null)
     if (s.plannedWinner !== undefined && !((s.wrestlers ?? []) as readonly string[]).includes(s.plannedWinner)) return `${at} has a winner who isn't in the match.`;
     if (s.wrestlers && !sameDivision(division.get(s.wrestlers[0]), division.get(s.wrestlers[1]))) return `${at} pairs wrestlers from different divisions.`;
     if (s.finish !== undefined && !(FINISHES as readonly string[]).includes(s.finish)) return `${at} has an unknown finish.`;
+    if (s.stip !== undefined && s.stip !== null && !isStipulation(s.stip)) return `${at} has an unknown stipulation.`;
+    if (s.falls !== undefined && (!isFallScore(s.falls) || s.stip !== 'falls')) return `${at} has a fall score without two out of three falls.`;
   }
   return null;
+}
+
+/** A bout whose falls or draw the booker chose (the owner's slot left them open), holding it above SQUEEZE_MINUTES. */
+const plainable = (s: BoutPlan, mine: BoutPlan): boolean =>
+  (s.stip === 'falls' && mine.stip === undefined) || (s.finish === 'draw' && mine.finish === undefined);
+/** The booker's bout without the falls or draw he chose: no stipulation, a clean finish (falls the owner chose go 2–1). */
+function unpaced(s: BoutPlan, mine: BoutPlan): BoutPlan {
+  const { falls: _falls, ...rest } = s;
+  const stip = s.stip === 'falls' && mine.stip === undefined ? null : s.stip;
+  const finish = s.finish === 'draw' && mine.finish === undefined ? 'clean' as const : s.finish;
+  return { ...rest, stip, ...(finish !== undefined ? { finish } : {}), ...(stip === 'falls' ? { falls: finish === 'draw' ? '1-1' as const : '2-1' as const } : {}) };
 }
 
 const slotName = (index: number, size: number) => ({ main: 'main event', semi: 'semi-main', third: 'third bout', fourth: 'fourth bout', fifth: 'fifth bout', opener: 'opener' } as Record<string, string>)[labelAt(index, size)] ?? `bout ${index + 1}`;
@@ -347,8 +401,15 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
     const flexible = new Set(out.map((s, i) => (isOwnerMinutes(s) ? -1 : i)).filter((i) => i >= 0));
     let total = out.reduce((a, s) => a + (s.minutes ?? 0), 0);
     while (total > room) {
-      const i = [...flexible].filter((k) => (out[k]!.minutes ?? 0) > SQUEEZE_MINUTES).sort((p, q) => (out[q]!.minutes ?? 0) - (out[p]!.minutes ?? 0) || q - p)[0];
-      if (i === undefined) break;
+      const i = [...flexible].filter((k) => (out[k]!.minutes ?? 0) > Math.max(SQUEEZE_MINUTES, boutFloor(out[k]!))).sort((p, q) => (out[q]!.minutes ?? 0) - (out[p]!.minutes ?? 0) || q - p)[0];
+      if (i === undefined) {
+        // Still over, his own falls or draw gives way (0.63.0 final review): the lowest such bout of his goes plain and
+        // can then be cut. A stipulation or finish the owner chose is never touched.
+        const j = [...flexible].filter((k) => plainable(out[k]!, filled[k]!.s)).sort((p, q) => q - p)[0];
+        if (j === undefined) break;
+        out[j] = unpaced(out[j]!, filled[j]!.s);
+        continue;
+      }
       out[i] = { ...out[i]!, minutes: (out[i]!.minutes ?? 0) - 1 };
       total--;
     }
@@ -398,6 +459,11 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
     const matches = boutsToMatches('check', out);
     const check = checkCard(matches, c);
     if (check.problems.length) problems.push(...check.problems);
+    // Stipulations, fall scores and draws (D207), as the tick will check them, named by slot.
+    matches.forEach((m, k) => {
+      const at = `The ${slotName(n - 1 - k, n)}`;
+      for (const p of stipulationProblems(m, card.kind, card.view.title?.holder ?? null, card.view.finishes)) problems.push(`${at}: ${p.slice(m.id.length + 2)}.`);
+    });
     const division = new Map(card.view.roster.map((r) => [r.id, r.division] as const));
     problems.push(...divisionProblems({ matches, segments: keptSegments(card.segments, out) }, (id) => division.get(id)));
     if (check.emergency && !shortage) problems.push(`A card needs at least ${c.MIN_CARD_MATCHES} bouts.`);
@@ -421,6 +487,8 @@ export function boutsToMatches(cardId: string, slots: readonly BoutPlan[]): Matc
   return [...slots].reverse().map((s, k) => ({
     id: `${cardId}-${k + 1}`, wrestlers: [s.wrestlers![0], s.wrestlers![1]] as [string, string], plannedWinner: s.plannedWinner ?? s.wrestlers![0],
     finish: s.finish ?? 'clean', minutes: s.minutes ?? SQUEEZE_MINUTES, ...(s.blowoff ? { blowoff: true } : {}),
+    // The stipulation and fall score (D207); the owner's "none" (null) carries nothing.
+    ...(s.stip ? { stip: s.stip } : {}), ...(s.stip === 'falls' && s.falls ? { falls: s.falls } : {}),
     // The owner's move calls (D196), for the two men in the bout only: a call left from another pairing is dropped.
     ...((m) => (m.length ? { moves: Object.fromEntries(m) } : {}))(Object.entries(s.moves ?? {}).filter(([id]) => s.wrestlers!.includes(id))),
   }));

@@ -55,8 +55,8 @@ describe('the booker fits a card that would run past its show (I233)', () => {
     expect(out).toEqual(fits);
     expect(out.every((m, k) => m === fits[k])).toBe(true);
     expect(lengths(fitToShow(bouts([1, 1, 1, 1, 1, 99]), 3, 'loop', C))).toEqual([1, 1, 1, 1, 1, 86]);
-    // A draw keeps its twenty minutes (D150).
-    expect(lengths(fitToShow([...bouts([30], 'draw'), ...bouts([75])], 0, 'loop', C))).toEqual([25, 75]);
+    // A draw keeps its time limit (D207; D150 kept twenty minutes): the minutes come off the main event instead.
+    expect(lengths(fitToShow([...bouts([30], 'draw'), ...bouts([75])], 0, 'loop', C))).toEqual([30, 70]);
   });
   it.each([975, 1406])('seed %i sets up Road to December under the legacy economy and personal deals', (seed) => {
     for (const economy of [undefined, { version: 1 } as const]) {

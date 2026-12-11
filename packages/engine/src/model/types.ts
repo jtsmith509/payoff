@@ -368,6 +368,9 @@ export interface EventBudget {
 export type FinishType = 'clean' | 'dirty' | 'dq' | 'draw';
 /** A stipulation (D150): two out of three falls, no disqualification, the steel cage, loser leaves town. */
 export type StipulationKind = 'falls' | 'nodq' | 'cage' | 'llt';
+
+/** A two-out-of-three-falls match's score (D207): the winner's falls to the loser's, or a fall apiece on time. */
+export type FallScore = '2-1' | '2-0' | '1-1';
 export type CardKind = 'loop' | 'big' | 'tentpole';
 
 /** A booked match. Card matches are listed in running order: index 0 is the opener, the last is the main event. */
@@ -387,6 +390,11 @@ export interface MatchBooking {
   readonly title?: string | true;
   /** The stipulation (D150). Only on big-show and tentpole cards; a substitute drops it. */
   readonly stip?: StipulationKind;
+  /**
+   * The fall score (D207), only on a two-out-of-three-falls match: 1–1 if and only if it's booked a draw. Absent on a falls
+   * match reads as 2–1, or 1–1 for a draw.
+   */
+  readonly falls?: FallScore;
   /**
    * The owner's call on each wrestler's signature move in this bout (D196), by wrestler id: go for it, or save it. A
    * wrestler without a call gets the booker's routine. Read only under the move rules.
@@ -464,6 +472,8 @@ export interface MatchOutcome {
   readonly offenders?: readonly string[];
   /** Under the style rules (D182 release 3): the phase their styles fit in, and the factor it took (1: it didn't land). */
   readonly fit?: { readonly phase: 'heat' | 'comeback' | 'finish'; readonly factor: number };
+  /** A falls match's score as it went (D207): the booked one, unless the finish broke. */
+  readonly falls?: FallScore;
 }
 
 /** A prospect in the talent pool and the week he arrived (spec §9). */
@@ -609,6 +619,8 @@ export interface Meeting {
   /** A big-show or tentpole night. */
   readonly big: boolean;
   readonly blowoff: boolean;
+  /** A falls match's score (D207). */
+  readonly falls?: FallScore;
 }
 
 /** How many meetings a pair keeps (D165). */

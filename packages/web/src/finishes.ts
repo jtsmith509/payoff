@@ -1,0 +1,155 @@
+/**
+ * The card builder's finishes (D207): the Stipulation step's options, the finish table's draw row and fall score, a
+ * draw's time limits, and how the owner's choices keep each other legal. Pure: each pick returns the slot as it now
+ * stands and, when another choice had to give way, a note saying which. Without the rules nothing new is offered.
+ */
+import {
+  DRAW_MIN_MINUTES, STIPULATION_RULES, STIPULATIONS, drawLimits,
+  type BoutPlan, type CardKind, type FallScore, type FinishRules, type FinishType, type StipulationKind,
+} from '@payoff/engine';
+
+export interface StipOption {
+  /** null: no stipulation. */
+  readonly kind: StipulationKind | null;
+  readonly enabled: boolean;
+  /** Why it can't be picked, in a few words. */
+  readonly why?: string;
+}
+
+export interface FinishOption {
+  readonly finish: FinishType;
+  /** A falls bout's score with this finish. */
+  readonly falls?: FallScore;
+  readonly enabled: boolean;
+  readonly why?: string;
+}
+
+/** A pick and, when it changed another choice, the note that says so. */
+export interface Picked {
+  readonly slot: BoutPlan;
+  readonly note?: string;
+}
+
+const BASE_FINISHES: readonly FinishType[] = ['clean', 'dirty', 'dq'];
+
+/** A draw's time limits on this card (D207): 20 or 30 minutes, 45 or 60 more on a big show or the Classic. */
+export const drawMinutes = (kind: CardKind): number[] => [...drawLimits(kind)];
+
+/** A falls bout's score for a finish: 1–1 for a draw; a winner keeps a 2–0 already chosen, else 2–1. */
+const scoreFor = (finish: FinishType, current: FallScore | undefined): FallScore => (finish === 'draw' ? '1-1' : current === '2-0' ? '2-0' : '2-1');
+
+/** Why a stipulation turns a finish away, or null. */
+function finishBar(stip: StipulationKind | null | undefined, finish: FinishType): string | null {
+  if (!stip || STIPULATION_RULES[stip].finishes.includes(finish)) return null;
+  if (finish === 'dq') return stip === 'cage' ? 'no disqualification in a cage' : stip === 'nodq' ? 'no disqualification in this match' : 'loser leaves town needs a winner';
+  return 'loser leaves town needs a winner';
+}
+
+/** The Stipulation step's options: none first, then each stipulation, closed (with why) where it can't go. */
+export function stipOptions(kind: CardKind, slot: BoutPlan, rules: FinishRules | undefined): StipOption[] {
+  if (!rules) return [];
+  const owned = slot.minutesBy === 'owner' && slot.minutes !== undefined && Number.isFinite(slot.minutes);
+  return [{ kind: null, enabled: true }, ...STIPULATIONS.map((k): StipOption => {
+    const r = STIPULATION_RULES[k];
+    if (k !== 'falls' && kind === 'loop') return { kind: k, enabled: false, why: 'big shows only' };
+    if (r.blowoffOnly && !slot.blowoff) return { kind: k, enabled: false, why: 'a feud\'s blowoff only' };
+    if (owned && slot.minutes! < r.minMinutes) return { kind: k, enabled: false, why: `needs ${r.minMinutes} minutes` };
+    if (k === 'llt' && slot.finish === 'draw' && slot.blowoff) return { kind: k, enabled: false, why: 'a blowoff needs a winner' };
+    return { kind: k, enabled: true };
+  })];
+}
+
+/** The finish table's rows: clean, dirty, DQ, and under the rules a time-limit draw; a falls bout's rows carry its score. */
+export function finishOptions(slot: BoutPlan, rules: FinishRules | undefined): FinishOption[] {
+  const finishes: readonly FinishType[] = rules ? [...BASE_FINISHES, 'draw'] : BASE_FINISHES;
+  return finishes.map((f): FinishOption => {
+    const falls = rules && slot.stip === 'falls' ? { falls: scoreFor(f, slot.falls) } : {};
+    const bar = rules ? finishBar(slot.stip, f) : null;
+    if (bar) return { finish: f, ...falls, enabled: false, why: bar };
+    if (f === 'draw' && slot.blowoff) return { finish: f, ...falls, enabled: false, why: 'a blowoff needs a winner' };
+    return { finish: f, ...falls, enabled: true };
+  });
+}
+
+/** Without its stipulation and score: the owner's "none". */
+const noStip = (s: BoutPlan): BoutPlan => {
+  const { falls: _f, ...rest } = s;
+  return { ...rest, stip: null };
+};
+
+/**
+ * The owner's length. Below a stipulation's floor the stipulation goes; below a draw's time limit the draw goes (the
+ * booker's call again); each with a note.
+ */
+export function pickMinutes(slot: BoutPlan, minutes: number): Picked {
+  let s: BoutPlan = { ...slot, minutes, minutesBy: 'owner' };
+  const notes: string[] = [];
+  if (s.stip && Number.isFinite(minutes) && minutes < STIPULATION_RULES[s.stip].minMinutes) {
+    notes.push(`${STIPULATION_RULES[s.stip].name} needs ${STIPULATION_RULES[s.stip].minMinutes} minutes, so it's off.`);
+    s = noStip(s);
+  }
+  if (s.finish === 'draw' && Number.isFinite(minutes) && minutes < DRAW_MIN_MINUTES) {
+    notes.push(`A time-limit draw needs ${DRAW_MIN_MINUTES} minutes, so the finish is open again.`);
+    const { finish: _f, falls: _s, ...rest } = s;
+    s = rest;
+  }
+  return notes.length ? { slot: s, note: notes.join(' ') } : { slot: s };
+}
+
+/** The owner's finish: a draw runs to its time limit (at least DRAW_MIN_MINUTES); a falls bout's score follows the finish. */
+export function pickFinish(slot: BoutPlan, finish: FinishType): BoutPlan {
+  let s: BoutPlan = { ...slot, finish };
+  if (finish === 'draw' && !(Number.isFinite(s.minutes) && s.minutes! >= DRAW_MIN_MINUTES)) s = { ...s, minutes: DRAW_MIN_MINUTES, minutesBy: 'owner' };
+  if (s.stip === 'falls') s = { ...s, falls: scoreFor(finish, slot.falls === '1-1' ? undefined : slot.falls) };
+  return s;
+}
+
+/** A falls bout won: 2–1, or 2–0 in straight falls. */
+export function pickFalls(slot: BoutPlan, falls: '2-1' | '2-0'): BoutPlan {
+  return slot.stip === 'falls' && slot.finish !== 'draw' ? { ...slot, falls } : slot;
+}
+
+/**
+ * The owner's stipulation (null: none). Falls lengthens a shorter bout to its 20 minutes and scores it; a finish the
+ * stipulation turns away becomes one it allows (a DQ goes dirty, a draw goes clean), with a note.
+ */
+export function pickStip(slot: BoutPlan, stip: StipulationKind | null): Picked {
+  if (stip === null) return { slot: noStip(slot) };
+  const r = STIPULATION_RULES[stip];
+  const { falls: _f, ...rest } = slot;
+  let s: BoutPlan = { ...rest, stip };
+  let note: string | undefined;
+  if (s.finish && !r.finishes.includes(s.finish)) {
+    const to: FinishType = s.finish === 'dq' ? 'dirty' : 'clean';
+    note = s.finish === 'dq'
+      ? `There's no disqualification in ${stip === 'cage' ? 'a steel cage' : stip === 'nodq' ? 'a no-DQ match' : 'loser leaves town'}: the finish is now dirty.`
+      : `${r.name} needs a winner: the finish is now clean.`;
+    s = { ...s, finish: to };
+  }
+  if (!(Number.isFinite(s.minutes) && s.minutes! >= r.minMinutes) && r.minMinutes > 1) s = { ...s, minutes: Math.max(r.minMinutes, s.minutes ?? 0), minutesBy: slot.minutesBy ?? 'booker' };
+  if (stip === 'falls') s = { ...s, falls: scoreFor(s.finish ?? 'clean', slot.falls === '1-1' ? undefined : slot.falls) };
+  return note ? { slot: s, note } : { slot: s };
+}
+
+type Bout = { readonly blowoff?: boolean; readonly stip?: StipulationKind | null; readonly falls?: FallScore; readonly finish?: FinishType; readonly minutes?: number };
+
+/**
+ * A bout that no longer ends its feud (kept going, or a wrestler swapped out): the blowoff is off, `false` when the
+ * owner said so, and a stipulation only a blowoff carries (loser leaves town) goes with it, as the engine does.
+ */
+export function notBlowoff<T extends Bout>(m: T, mark?: false): T {
+  const { blowoff: _b, ...rest } = m;
+  let out = rest as T;
+  if (out.stip && STIPULATION_RULES[out.stip].blowoffOnly) { const { stip: _s, falls: _f, ...plain } = out; out = plain as T; }
+  return mark === false ? { ...out, blowoff: false } : out;
+}
+
+/** The fewest minutes a bout can be booked for: a stipulation's floor, and a draw's time limit. */
+export const minutesFloor = (m: Bout): number =>
+  Math.max(1, m.stip ? STIPULATION_RULES[m.stip].minMinutes : 1, m.finish === 'draw' ? DRAW_MIN_MINUTES : 1);
+
+/** A bout marked the blowoff: a feud needs a winner, so a draw becomes a clean win (a falls bout's score 2–1). */
+export function asBlowoff<T extends Bout>(m: T): T {
+  const won = m.finish === 'draw' ? { ...m, finish: 'clean' as const, ...(m.stip === 'falls' ? { falls: '2-1' as const } : {}) } : m;
+  return { ...won, blowoff: true };
+}

@@ -45,16 +45,21 @@ export interface ChampionRun {
   fallbacks: number;
 }
 
-/** The title bout moved to the main event's slot: the two bookings swap who's in them; the slots keep their IDs and lengths. */
+/**
+ * The title bout moved to the main event's slot: the two bookings swap who's in them; the slots keep their IDs and lengths,
+ * but a draw or a stipulation (and its fall score, D207) keeps its own length, and so the other bout keeps its own.
+ */
 function titleOnTop(matches: readonly MatchBooking[]): MatchBooking[] {
   const k = matches.findIndex((m) => m.title), n = matches.length - 1;
   if (k < 0 || k === n) return [...matches];
   const t = matches[k]!, top = matches[n]!;
-  const who = (m: MatchBooking) => ({ wrestlers: m.wrestlers, plannedWinner: m.plannedWinner, finish: m.finish, ...(m.blowoff ? { blowoff: m.blowoff } : {}), ...(m.stip ? { stip: m.stip } : {}), ...(m.title ? { title: m.title } : {}) });
-  const slot = (m: MatchBooking) => { const { wrestlers: _w, plannedWinner: _p, finish: _f, blowoff: _b, stip: _s, title: _t, ...rest } = m; return rest; };
+  const who = (m: MatchBooking) => ({ wrestlers: m.wrestlers, plannedWinner: m.plannedWinner, finish: m.finish, ...(m.blowoff ? { blowoff: m.blowoff } : {}), ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}), ...(m.title ? { title: m.title } : {}) });
+  const slot = (m: MatchBooking) => { const { wrestlers: _w, plannedWinner: _p, finish: _f, blowoff: _b, stip: _s, falls: _fs, title: _t, ...rest } = m; return rest; };
   const out = [...matches];
-  out[n] = { ...slot(top), ...who(t) } as MatchBooking;
-  out[k] = { ...slot(t), ...who(top) } as MatchBooking;
+  // A draw or a stipulation needs its length (D207): then the two bouts take their lengths with them, the card's total kept.
+  const own = [t, top].some((m) => m.finish === 'draw' || !!m.stip);
+  out[n] = { ...slot(top), ...who(t), minutes: own ? t.minutes : top.minutes } as MatchBooking;
+  out[k] = { ...slot(t), ...who(top), minutes: own ? top.minutes : t.minutes } as MatchBooking;
   return out;
 }
 

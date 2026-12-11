@@ -5,7 +5,7 @@
  * them (part 2, below): Best Matches, Biggest Crowds and Peak Star Power. Pure: no DOM or storage, tested directly.
  */
 import { calendarWeek, type PremiseKind, type World } from '@payoff/engine';
-import { nameIn, type WeekReport } from './report';
+import { nameIn, type MatchLine, type WeekReport } from './report';
 
 /** The record rules' version: what counts and how it's keyed. A change to either is a new version. */
 export const RECORD_RULES = 1;
@@ -159,6 +159,8 @@ export interface Ranked { rank: number }
 export interface MatchRecord extends Ranked {
   key: string; week: number; day: string; town: string; townId?: string; kind: string;
   official: number; a: string; b: string; ids?: [string, string]; winner: string | null; finish: string;
+  /** The bout as it went (D207; absent in records made before): its length, stipulation, fall score and first fall. */
+  minutes?: number; stip?: MatchLine['stip']; falls?: MatchLine['falls']; firstFall?: string;
 }
 /** A show on Biggest Crowds: the paid house beside the building's capacity. */
 export interface CrowdRecord extends Ranked { key: string; week: number; day: string; town: string; townId?: string; kind: string; attendance: number; capacity: number }
@@ -182,7 +184,8 @@ function allBouts(reports: readonly WeekReport[], scope: RecordScope): Array<Omi
     for (const n of rep.nights) n.matches.forEach((m, place) => {
       if (m.official === null) return;
       out.push({ key: boutKey(rep.week, n.day, place), week: rep.week, day: n.day, town: n.town, ...(n.townId ? { townId: n.townId } : {}), kind: n.kind,
-        official: m.official, a: m.a, b: m.b, ...(m.ids ? { ids: m.ids } : {}), winner: m.winner, finish: m.finish });
+        official: m.official, a: m.a, b: m.b, ...(m.ids ? { ids: m.ids } : {}), winner: m.winner, finish: m.finish, minutes: m.minutes,
+        ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}), ...(m.firstFall ? { firstFall: m.firstFall } : {}) });
     });
   }
   return out;

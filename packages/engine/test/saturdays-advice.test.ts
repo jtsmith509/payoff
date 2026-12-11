@@ -175,6 +175,11 @@ describe('what each plan does in a week', () => {
     expect(saturdaysAdvice(figures(26, { moves: true, datesNet: [1] })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
   });
 
+  it('Millbrook under the finishes rules (D207): his second date while it can move, the route that wins there', () => {
+    expect(saturdaysAdvice(figures(24, { finishes: true })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 26, townIndex: MB }, { week: END, townIndex: MB }] });
+    expect(saturdaysAdvice(figures(26, { finishes: true, datesNet: [1] })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
+  });
+
   it('Millbrook still moves a visiting date when a past one booked there went by without him (the 0.58.0 review)', () => {
     const f = figures(26, { worked: [], saturdays: [25, 26, 27, END].map((w) => ({ week: w, townIndex: w === 25 ? MB : 0 })) });
     expect(saturdaysAdvice(f).plans.town).toMatchObject({ checkpoint: { state: 'behind' }, ask: { id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] } });

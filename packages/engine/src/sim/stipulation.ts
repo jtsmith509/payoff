@@ -12,9 +12,18 @@
  *  - a substitute drops the stipulation, as he drops the blowoff (D114).
  * Its numbers live here, not in the constants, so runs without stipulations or draws keep their constants hash, as the
  * title's do (D138). Every number is a starting point for the season harness (D150).
+ *
+ * The finishes rules (D207), when a world has them:
+ *  - two out of three falls is booked on any card, with a fall score: 2–1, 2–0 (straight falls) or 1–1 (a draw on time);
+ *  - a straight-falls sweep rates lower (SWEEP_STARS) and transfers more Star Power (SWEEP_TRANSFER);
+ *  - falls doesn't fade: its stars lift is whole every time, its lift to the draw is a big show's only, faded by the
+ *    big-show uses alone;
+ *  - a falls match or a draw is paced: the stamina it needs is PACED_STAMINA times a single fall's, and minutes past
+ *    the pair's range don't count against it.
  */
 import { clamp } from '../core/numeric';
-import type { CardKind, FinishType, MatchBooking, StipulationKind } from '../model/types';
+import type { CardKind, FallScore, FinishType, MatchBooking, StipulationKind } from '../model/types';
+import type { FinishRules, World } from '../model/world';
 
 export type { StipulationKind } from '../model/types';
 
@@ -22,6 +31,60 @@ export type { StipulationKind } from '../model/types';
 export const DRAW_MIN_MINUTES = 20;
 /** In a running feud a draw builds heat faster than any other finish: the crowd wants the rematch. */
 export const DRAW_HEAT_BUILD = 1.25;
+
+/** A draw's time limits (D207): 20 or 30 minutes on any card, 45 or 60 on a big show or the tentpole. */
+const DRAW_LIMITS_ANY: readonly number[] = Object.freeze([20, 30]);
+const DRAW_LIMITS_BIG: readonly number[] = Object.freeze([20, 30, 45, 60]);
+export const drawLimits = (kind: CardKind): readonly number[] => (kind === 'loop' ? DRAW_LIMITS_ANY : DRAW_LIMITS_BIG);
+
+/** A straight-falls sweep (D207): the winner takes this many times the Star Power of a 2–1 win. */
+export const SWEEP_TRANSFER = 1.25;
+/** A straight-falls sweep's stars multiplier, in place of the falls lift: a one-sided match. */
+export const SWEEP_STARS = 0.97;
+/** A paced match (a falls match or a draw under the finishes rules) needs this many times a single fall's stamina. */
+export const PACED_STAMINA = 2;
+
+export const FALL_SCORES: readonly FallScore[] = Object.freeze(['2-1', '2-0', '1-1'] as const);
+export const isFallScore = (x: unknown): x is FallScore => typeof x === 'string' && (FALL_SCORES as readonly string[]).includes(x);
+
+/** A falls match's score: the booked one, else 2–1, or 1–1 for a draw; null when it isn't a falls match. */
+export function fallScoreOf(m: Pick<MatchBooking, 'stip' | 'finish' | 'falls'>): FallScore | null {
+  if (m.stip !== 'falls') return null;
+  return m.falls ?? (m.finish === 'draw' ? '1-1' : '2-1');
+}
+
+/** A paced match (D207): a falls match or a time-limit draw, under the finishes rules only. */
+export const pacedMatch = (m: Pick<MatchBooking, 'stip' | 'finish'>, rules: FinishRules | undefined): boolean => rules !== undefined && (m.stip === 'falls' || m.finish === 'draw');
+
+/** The Star Power transfer multiplier of a falls score: a sweep takes more. */
+export const fallsTransfer = (falls: FallScore | undefined): number => (falls === '2-0' ? SWEEP_TRANSFER : 1);
+
+/** FNV-1a over a string, to 0–1: the first fall and the booker's finishes habits (D207) are keyed by text, so they draw from no stream. */
+export function unitHash(key: string): number {
+  let h = 0x811c9dc5;
+  for (let k = 0; k < key.length; k++) {
+    h ^= key.charCodeAt(k);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h / 0x100000000;
+}
+
+/**
+ * Who took the first fall (D207), for the words only: the winner in straight falls; in a 2–1 or a fall apiece, either
+ * man, keyed by the bout and the week. Null without a fall score.
+ */
+export function firstFallOf(boutId: string, week: number, m: Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'stip' | 'finish' | 'falls'>): string | null {
+  const score = fallScoreOf(m);
+  if (score === null) return null;
+  if (score === '2-0') return m.plannedWinner;
+  const loser = m.wrestlers[0] === m.plannedWinner ? m.wrestlers[1] : m.wrestlers[0];
+  return unitHash(`${boutId}/${week}`) < 0.5 ? m.plannedWinner : loser;
+}
+
+/** A world under the finishes rules (D207). */
+export function withFinishes<T extends Pick<World, 'finishes'>>(world: T): T {
+  return Object.freeze({ ...world, finishes: Object.freeze({ version: 1 as const }) });
+}
 
 /** Weeks away after losing a loser-leaves-town match. */
 export const LLT_AWAY_WEEKS = 12;
@@ -90,16 +153,26 @@ export function freshnessTable(week: number, lastRun: StipulationLastRun | undef
 
 const freshOf = (kind: StipulationKind, fresh: Readonly<Partial<Record<StipulationKind, number>>> | undefined): number => fresh?.[kind] ?? 1;
 
-/** The stars multiplier of a booking, scaled by freshness: 1 without a stipulation. */
-export function stipStarsMult(m: Pick<MatchBooking, 'stip'>, fresh?: Readonly<Partial<Record<StipulationKind, number>>>): number {
+/**
+ * The stars multiplier of a booking, scaled by freshness: 1 without a stipulation. A straight-falls sweep is
+ * SWEEP_STARS; under the finishes rules falls doesn't fade (D207).
+ */
+export function stipStarsMult(m: Pick<MatchBooking, 'stip'> & Partial<Pick<MatchBooking, 'falls'>>, fresh?: Readonly<Partial<Record<StipulationKind, number>>>, rules?: FinishRules): number {
   const r = stipOf(m);
-  return r ? 1 + (r.stars - 1) * freshOf(r.kind, fresh) : 1;
+  if (!r) return 1;
+  if (r.kind === 'falls' && m.falls === '2-0') return SWEEP_STARS;
+  return 1 + (r.stars - 1) * (r.kind === 'falls' && rules ? 1 : freshOf(r.kind, fresh));
 }
 
-/** The appeal multiplier of a booking, scaled by freshness: 1 without a stipulation. */
-export function stipAppealMult(m: Pick<MatchBooking, 'stip'>, fresh?: Readonly<Partial<Record<StipulationKind, number>>>): number {
+/**
+ * The appeal multiplier of a booking, scaled by freshness: 1 without a stipulation. Under the finishes rules falls lifts
+ * a big show's draw only (D207): on the loop it's the ordinary format.
+ */
+export function stipAppealMult(m: Pick<MatchBooking, 'stip'>, fresh?: Readonly<Partial<Record<StipulationKind, number>>>, rules?: FinishRules, kind?: CardKind): number {
   const r = stipOf(m);
-  return r ? 1 + r.appeal * freshOf(r.kind, fresh) : 1;
+  if (!r) return 1;
+  if (r.kind === 'falls' && rules && kind === 'loop') return 1;
+  return 1 + r.appeal * freshOf(r.kind, fresh);
 }
 
 /** The injury chance multiplier of a booking (not faded: the cage hurts however often it runs). */
@@ -118,18 +191,24 @@ export function returnFade(returnedWeek: number | undefined, week: number): numb
 export const stipStakes = (stakes: number, m: Pick<MatchBooking, 'stip'>): number => (m.stip === 'llt' ? stakes * LLT_STAKES_MULT : stakes);
 
 /**
- * What's wrong with a booking's stipulation and draw finish (empty: nothing). `champion` is the title's holder, so a
- * champion can't lose town without the title on the line.
+ * What's wrong with a booking's stipulation, fall score and draw finish (empty: nothing). `champion` is the title's
+ * holder, so a champion can't lose town without the title on the line. Under the finishes rules (D207) falls is booked
+ * on any card.
  */
-export function stipulationProblems(m: MatchBooking, kind: CardKind, champion: string | null = null): string[] {
+export function stipulationProblems(m: MatchBooking, kind: CardKind, champion: string | null = null, rules?: FinishRules): string[] {
   const p: string[] = [];
   if (m.finish === 'draw') {
     if (m.minutes < DRAW_MIN_MINUTES) p.push(`${m.id}: a time-limit draw needs at least ${DRAW_MIN_MINUTES} minutes, not ${m.minutes}`);
     if (m.blowoff) p.push(`${m.id}: a draw can't blow off a feud; the feud needs a winner`);
   }
+  if (m.falls !== undefined) {
+    if (m.stip !== 'falls') p.push(`${m.id}: a fall score needs a two-out-of-three-falls match`);
+    else if (m.falls === '1-1' && m.finish !== 'draw') p.push(`${m.id}: a fall apiece is a draw; book it a draw or give the winner two falls`);
+    else if (m.falls !== '1-1' && m.finish === 'draw') p.push(`${m.id}: a draw is a fall apiece, not ${m.falls}`);
+  }
   const r = stipOf(m);
   if (!r) return p;
-  if (kind === 'loop') p.push(`${m.id}: a ${r.name.toLowerCase()} match belongs on a big show, not the loop`);
+  if (kind === 'loop' && !(r.kind === 'falls' && rules)) p.push(`${m.id}: a ${r.name.toLowerCase()} match belongs on a big show, not the loop`);
   if (!r.finishes.includes(m.finish)) p.push(`${m.id}: a ${r.name.toLowerCase()} match can't end ${finishWords(m.finish)}`);
   if (m.minutes < r.minMinutes) p.push(`${m.id}: a ${r.name.toLowerCase()} match needs at least ${r.minMinutes} minutes, not ${m.minutes}`);
   if (r.blowoffOnly && !m.blowoff) p.push(`${m.id}: ${r.name.toLowerCase()} is a feud's blowoff; mark it the blowoff`);
@@ -141,7 +220,7 @@ const finishWords = (f: FinishType): string => (f === 'dq' ? 'in a disqualificat
 
 /** A booking without its stipulation (a substitute, or a changed finish it doesn't allow). */
 export function withoutStip(m: MatchBooking): MatchBooking {
-  if (m.stip === undefined) return m;
-  const { stip: _s, ...rest } = m;
+  if (m.stip === undefined && m.falls === undefined) return m;
+  const { stip: _s, falls: _f, ...rest } = m;
   return rest;
 }

@@ -9,6 +9,8 @@ export interface HarnessJob {
   readonly variant: Variant;
   readonly label: string;
   readonly overrides: Readonly<Record<string, number>>;
+  /** The stock world under the finishes rules (D207). */
+  readonly finishes?: boolean;
 }
 
 const base = loadPinnedConstants();
@@ -16,6 +18,6 @@ parentPort!.on('message', (job: HarnessJob | null) => {
   if (job === null) { parentPort!.close(); return; }
   const c = Object.keys(job.overrides).length ? validateConstants({ ...base, ...job.overrides }) : base;
   const t0 = performance.now();
-  const obs = runSeed(job.seed, job.years, job.variant, c, job.label);
+  const obs = runSeed(job.seed, job.years, job.variant, c, job.label, job.finishes === true);
   parentPort!.postMessage({ job, obs, ms: performance.now() - t0 });
 });

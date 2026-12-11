@@ -48,6 +48,18 @@ describe('occurrence keys', () => {
     expect(back.map((r) => boutsOf(r).map((b) => b.key))).toEqual(reports.map((r) => boutsOf(r).map((b) => b.key)));
     expect(back[0]).toEqual(reports[0]);
   });
+  it('keep a falls bout\'s stipulation, score and first fall through packing, and the records board carries them (D207)', () => {
+    const n0 = rep.nights[0]!, m0 = n0.matches[0]!;
+    const falls = { ...m0, official: 4.5, stip: 'falls' as const, falls: '2-1' as const, firstFall: m0.b };
+    const r = { ...rep, nights: [{ ...n0, matches: [falls, ...n0.matches.slice(1)] }, ...rep.nights.slice(1)] };
+    const back = unpackWeek(JSON.parse(JSON.stringify(packWeek(archiveWeek(r)))));
+    const b = back.nights[0]!.matches[0]!;
+    expect([b.stip, b.falls, b.firstFall]).toEqual(['falls', '2-1', m0.b]);
+    // a plain bout packs as before
+    expect(back.nights[0]!.matches[1]!.stip).toBeUndefined();
+    const top = bestMatches([back], 'all', 1)[0]!;
+    expect([top.stip, top.falls, top.firstFall, top.minutes]).toEqual(['falls', '2-1', m0.b, m0.minutes]);
+  });
   it('keep each bout\'s wrestler IDs and each night\'s town ID in an archived week; a week packed before them still reads', () => {
     expect(rep.nights.every((n) => typeof n.townId === 'string' && n.matches.every((m) => m.ids?.length === 2))).toBe(true);
     const a = archiveWeek(rep);

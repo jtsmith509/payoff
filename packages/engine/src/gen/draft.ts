@@ -1,4 +1,5 @@
 import { withEconomy } from '../econ/payroll';
+import { withFinishes } from '../sim/stipulation';
 import { withStyle, type StyleChoice } from '../ai/style';
 import { withPresence } from '../sim/presence';
 import { withPremises } from '../rel/premise';
@@ -491,7 +492,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
@@ -509,7 +510,9 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   // The hall rules (D198), with them (a rate: the harness's), and the smaller bank a year from scratch opens with.
   const premised5 = opts.halls ? withHalls(withOpening(premised4, HALL_OPENING_CASH), opts.halls === true ? undefined : opts.halls) : premised4;
   // The admission rules (D199), with them.
-  const premised = opts.admission ? withAdmission(premised5) : premised5;
+  const premised6 = opts.admission ? withAdmission(premised5) : premised5;
+  // The finishes rules (D207), with them.
+  const premised = opts.finishes ? withFinishes(premised6) : premised6;
   return opts.presence ? withPresence(premised) : premised;
 }
 

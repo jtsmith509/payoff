@@ -83,7 +83,8 @@ export function runTv(seed: number, c: Constants, policy: TvPolicy): TvRun {
       const cards = DEFAULT_HOOKS.bookCards(input);
       if (!onAirNow() || !cards.loop.matches.length) return cards;
       const ms = [...cards.loop.matches], top = ms.at(-1)!;
-      ms[ms.length - 1] = { ...top, finish: policy === 'gives' ? 'clean' : 'dq' };
+      // A fall apiece is a draw (D207): settled on the air, the winner takes two falls.
+      ms[ms.length - 1] = { ...top, finish: policy === 'gives' ? 'clean' : 'dq', ...(top.falls === '1-1' ? { falls: '2-1' as const } : {}) };
       return { ...cards, loop: { ...cards.loop, matches: ms } };
     } } : {}),
   };
