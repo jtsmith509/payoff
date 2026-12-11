@@ -130,3 +130,26 @@ export function pickStip(slot: BoutPlan, stip: StipulationKind | null): Picked {
   if (stip === 'falls') s = { ...s, falls: scoreFor(s.finish ?? 'clean', slot.falls === '1-1' ? undefined : slot.falls) };
   return note ? { slot: s, note } : { slot: s };
 }
+
+type Bout = { readonly blowoff?: boolean; readonly stip?: StipulationKind | null; readonly falls?: FallScore; readonly finish?: FinishType; readonly minutes?: number };
+
+/**
+ * A bout that no longer ends its feud (kept going, or a wrestler swapped out): the blowoff is off, `false` when the
+ * owner said so, and a stipulation only a blowoff carries (loser leaves town) goes with it, as the engine does.
+ */
+export function notBlowoff<T extends Bout>(m: T, mark?: false): T {
+  const { blowoff: _b, ...rest } = m;
+  let out = rest as T;
+  if (out.stip && STIPULATION_RULES[out.stip].blowoffOnly) { const { stip: _s, falls: _f, ...plain } = out; out = plain as T; }
+  return mark === false ? { ...out, blowoff: false } : out;
+}
+
+/** The fewest minutes a bout can be booked for: a stipulation's floor, and a draw's time limit. */
+export const minutesFloor = (m: Bout): number =>
+  Math.max(1, m.stip ? STIPULATION_RULES[m.stip].minMinutes : 1, m.finish === 'draw' ? DRAW_MIN_MINUTES : 1);
+
+/** A bout marked the blowoff: a feud needs a winner, so a draw becomes a clean win (a falls bout's score 2–1). */
+export function asBlowoff<T extends Bout>(m: T): T {
+  const won = m.finish === 'draw' ? { ...m, finish: 'clean' as const, ...(m.stip === 'falls' ? { falls: '2-1' as const } : {}) } : m;
+  return { ...won, blowoff: true };
+}

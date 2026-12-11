@@ -116,4 +116,36 @@ describe('the builder under the finishes rules (D207)', () => {
     expect(buildProblem(card, at({ finish: 'draw', minutes: 20, minutesBy: 'owner' }), C)).toBeNull();
     expect(completeCard(card, at({ stip: 'cage' }), C).problems.join(' ')).toMatch(/^The main event: a steel cage match belongs on a big show/);
   });
+
+  it('makes the booker\'s call afresh each week: the same pairing in the same slot is not called the same way all year', () => {
+    let differ = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const at = (week: number) => completeCard(loop({ ...ruled(seed), calendar: { ...plain.calendar, week } }), empty(proposal.loop.matches.length), C).slots;
+      const pairsAt = (slots: readonly BoutPlan[]) => slots.map((s) => s.wrestlers!.join('|')).join(',');
+      const a = at(40), b = at(41);
+      if (pairsAt(a) !== pairsAt(b)) continue;
+      if (a.some((s, k) => s.finish !== b[k]!.finish || s.stip !== b[k]!.stip || s.minutes !== b[k]!.minutes)) differ++;
+    }
+    expect(differ).toBeGreaterThan(0);
+  });
+
+  it('never calls a vacant belt\'s main event a draw: the crowning needs a winner', () => {
+    // A feud kept going in the main (a build), as a fall apiece needs, at a big show with the belt vacant.
+    const feuds = [...plain.pairs.entries()].filter(([, p]) => p.program).map(([k]) => k.split('|') as [string, string]);
+    let draws = 0, tried = 0;
+    for (const [x, y] of feuds) {
+      for (let seed = 1; seed <= 80; seed++) {
+        // Even on Star Power, as a fall apiece needs.
+        const roster = plain.roster.map((r) => (r.id === x || r.id === y ? { ...r, starPower: 50 } : r));
+        const view: BookerView = { ...ruled(seed), roster, title: { id: 'belt', holder: null } };
+        const slots = empty(); slots[0] = { wrestlers: [x, y], blowoff: false, blowoffBy: 'owner' };
+        const r = completeCard({ view, kind: 'big', segments: proposal.big!.segments }, slots, C);
+        tried++;
+        if (r.slots[0]!.finish === 'draw') draws++;
+      }
+    }
+    expect(tried).toBeGreaterThan(100);
+    expect(draws).toBe(0);
+  });
 });
+

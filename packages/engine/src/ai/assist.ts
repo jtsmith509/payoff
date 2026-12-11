@@ -225,7 +225,12 @@ function details(card: AssistCard, pair: readonly [string, string], index: numbe
   // left open, as on his own cards: never past a length or a winner the owner set.
   const rules = view.finishes;
   if (calls && rules && given.finish === undefined && given.stip === undefined) {
-    const m: MatchBooking = { id: `${card.kind}-${index}`, wrestlers: [a, b], plannedWinner: winner, finish, minutes, ...(blowoff ? { blowoff: true } : {}) };
+    // His call is keyed by the week as on his own cards (C<week>-…), so a pairing kept in a slot isn't called the same way
+    // all year; and the main event goes in as the title bout when the belt can be on the line, as the page will bill it
+    // (`withTitleMatch`), so a vacant belt's crowning is never called a fall apiece (the final review).
+    const t = view.title;
+    const titled = card.kind !== 'loop' && index === 0 && !!t && (t.holder === null ? t.crowning === undefined || view.calendar.week >= t.crowning : pair.includes(t.holder));
+    const m: MatchBooking = { id: `${card.kind}-${view.calendar.week}-${index}`, wrestlers: [a, b], plannedWinner: winner, finish, minutes, ...(blowoff ? { blowoff: true } : {}), ...(titled ? { title: t!.id } : {}) };
     const r = finishBout(view, card.kind, m, idea, index === 0, rules).match;
     if (r !== m && (!owner || r.minutes === minutes) && !(given.plannedWinner && r.finish === 'draw')) {
       finish = r.finish; minutes = r.minutes;

@@ -9715,7 +9715,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#change-finish')) await page.click('#change-finish');
     const drawRow = await page.textContent('#finish-draw');
     await page.click('#finish-draw');
-    const draw = await page.evaluate(() => ({ lengths: [...document.querySelectorAll('#step-minutes .step-opt')].map((o) => o.id).join() }));
+    // A draw is worked at a paced match's stamina (D207): its time limits are not forecast as a tired single fall.
+    const draw = await page.evaluate(() => ({ lengths: [...document.querySelectorAll('#step-minutes .step-opt')].map((o) => o.id).join(), tired: [...document.querySelectorAll('#step-minutes .step-opt')].some((o) => /tired/.test(o.textContent)) }));
     await page.click('#minutes-30');
     const summary = await page.textContent('#bout-summary').catch(() => '');
     await page.click('#lock-bout');
@@ -9723,7 +9724,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(stips.join() === 'stip-none+,stip-falls+,stip-nodq- big shows only,stip-cage- big shows only,stip-llt- big shows only' && folded
       && phone.fits && phone.folded && phone.inside && /Stipulation/.test(phone.summary)
-      && /Time-limit draw/.test(drawRow) && draw.lengths === 'minutes-20,minutes-30'
+      && /Time-limit draw/.test(drawRow) && draw.lengths === 'minutes-20,minutes-30' && !draw.tired
       && /^a 30-minute draw · the feud continues/.test(summary.trim()) && !/wins/.test(summary) && /a 30-minute draw/.test(card) && errors.length === 0,
       `a loop card's Stipulation step: falls open, the rest big shows only; folded at a phone's width; a draw at the loop's limits, booked at 30 minutes (${JSON.stringify({ stips, folded, phone, drawRow: drawRow.replace(/\s+/g, ' ').slice(0, 80), draw, summary: summary.replace(/\s+/g, ' ').slice(0, 120), errors })})`);
   }
@@ -9781,6 +9782,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#lock-bout');
     await page.click('#complete-card');
     await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+    // The running order names the stipulation on its row (final review).
+    const row = await page.$$eval('#big-card .stip-badge', (xs) => xs.map((x) => x.textContent.trim()));
     await untilResults(page);
     const town = await page.evaluate(() => document.querySelector('#town-lines')?.textContent?.replace(/\s+/g, ' ') ?? '');
     const s = await saved(page);
@@ -9801,9 +9804,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const back = await page.evaluate(() => document.querySelector('#town-lines')?.textContent?.replace(/\s+/g, ' ') ?? '');
     const s3 = await saved(page);
     await ctx.close();
-    check(pair && away.length === 1 && /leaves town after the loss to .+, back week \d+\./.test(town) && /away, back week \d+/.test(roster)
+    check(pair && row.filter((x) => /Loser leaves town/.test(x)).length === 1 && away.length === 1 && /leaves town after the loss to .+, back week \d+\./.test(town) && /away, back week \d+/.test(roster)
       && /is back in town\./.test(back) && s3.world.wrestlers[away[0]].status !== 'away' && errors.length === 0,
-      `loser leaves town: the loser's away line and the Roster's "away, back week N", then back in town (${JSON.stringify({ pair, away, town: town.slice(0, 200), roster: roster.match(/away[^.·]{0,30}/)?.[0] ?? null, back: back.slice(0, 200), errors })})`);
+      `loser leaves town: the loser's away line and the Roster's "away, back week N", then back in town (${JSON.stringify({ pair, row, away, town: town.slice(0, 200), roster: roster.match(/away[^.·]{0,30}/)?.[0] ?? null, back: back.slice(0, 200), errors })})`);
   }
   // 158. A save from before the rules (D207): the genuine 0.61.0 save of check 153, a Road run without the finishes
   // rules. Its loop main event's builder has no Stipulation step and no draw among the finishes.

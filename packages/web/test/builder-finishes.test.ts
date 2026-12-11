@@ -3,8 +3,8 @@
  * draw's time limits, and how the choices keep each other legal. Without the rules nothing new is offered.
  */
 import { describe, expect, it } from 'vitest';
-import { boutsToMatches, type BoutPlan, type FinishRules } from '@payoff/engine';
-import { drawMinutes, finishOptions, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
+import { boutsToMatches, stipulationProblems, type BoutPlan, type FinishRules, type MatchBooking } from '@payoff/engine';
+import { asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
 import { checkBuild } from '../src/save';
 
 const RULES: FinishRules = { version: 1 };
@@ -93,5 +93,26 @@ describe('a saved build', () => {
     expect(checkBuild({ week: 5, loop: card({ wrestlers: pair, stip: null }) }, 5).damaged).toBe(false);
     expect(checkBuild({ week: 5, loop: card({ wrestlers: pair, finish: 'draw', stip: 'falls', falls: '2-0', minutes: 30 }) }, 5).damaged).toBe(true);
     expect(checkBuild({ week: 5, loop: card({ wrestlers: pair, stip: 'ladder' }) }, 5).damaged).toBe(true);
+  });
+});
+
+describe('the running order keeps a card the engine takes (final review)', () => {
+  const bout = (x: Partial<MatchBooking> = {}): MatchBooking => ({ id: 'big-1', wrestlers: pair, plannedWinner: 'C0001', finish: 'clean', minutes: 12, ...x });
+  it('a loser-leaves-town blowoff that is kept going loses the stipulation with the blowoff', () => {
+    const llt = bout({ blowoff: true, stip: 'llt' });
+    expect(stipulationProblems(notBlowoff(llt), 'big')).toEqual([]);
+    expect(notBlowoff(llt, false)).toEqual(bout({ blowoff: false }));
+    const cage = bout({ blowoff: true, stip: 'cage' });
+    expect(notBlowoff(cage)).toEqual(bout({ stip: 'cage' }));
+  });
+  it('minutes under a falls bout or a draw are under its floor', () => {
+    expect(minutesFloor(bout())).toBe(1);
+    expect(minutesFloor(bout({ stip: 'falls', falls: '2-1' }))).toBe(20);
+    expect(minutesFloor(bout({ finish: 'draw' }))).toBe(20);
+  });
+  it('a draw marked the blowoff becomes a clean win', () => {
+    expect(stipulationProblems(asBlowoff(bout({ finish: 'draw', minutes: 20 })), 'big')).toEqual([]);
+    expect(asBlowoff(bout({ finish: 'draw', minutes: 20, stip: 'falls', falls: '1-1' }))).toEqual(bout({ finish: 'clean', minutes: 20, stip: 'falls', falls: '2-1', blowoff: true }));
+    expect(asBlowoff(bout({ finish: 'dirty' }))).toEqual(bout({ finish: 'dirty', blowoff: true }));
   });
 });
