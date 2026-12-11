@@ -175,6 +175,7 @@ td:first-child, th:first-child { padding-left: 0; } td:last-child, th:last-child
 .field select, .field input[type="number"], .field input[type="search"] { width: 100%; min-width: 0; }
 .fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 ul.plain { padding-left: 18px; display: grid; gap: 3px; }
+ul.plain.underpaid { list-style: none; padding-left: 0; gap: 6px; }
 
 /* ---- the in-game header: territory, week, next show, cash ---- */
 .masthead { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line-2); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; padding: 9px 0; }
@@ -455,6 +456,7 @@ button.primary { box-shadow: 0 1px 0 rgba(0,0,0,.12), 0 6px 14px -10px var(--acc
 .short-mark summary::after { content: ' ▸'; }
 .short-mark[open] summary::after { content: ' ▾'; }
 .short-mark p { margin: 4px 0 0; max-width: 28ch; white-space: normal; text-align: left; }
+.short-mark .raise-fix { margin-top: 6px; max-width: 28ch; white-space: normal; text-align: left; align-items: flex-start; } .short-mark .raise-fold { flex-wrap: wrap; } .short-mark .raise-fix button { white-space: normal; text-align: left; }
 /* ---- three questions about a feud (D131 J3) ---- */
 .three-questions { margin: 0; font-size: 12.5px; line-height: 1.45; }
 .fp-tags { gap: 4px; flex-wrap: wrap; }

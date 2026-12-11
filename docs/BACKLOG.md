@@ -631,6 +631,17 @@ Without the move rules the advice ties or beats every fixed policy (67% against 
 
 A run that crosses into the 1960s, and the decade as a setting of its own: different graphics and paper, different characters and gimmicks, different audiences, and a different scope and context for wrestling (regional promoters breaking from the national alliance, new national promotions, closed-circuit shows, studio television). The 1950s calendar (item 71, project 1) should be built so a later decade can follow it as data.
 
+## 75. The promo editor, with managers and valets (raised 2026-12-11)
+
+**Status:** raised — fourth in the agreed order (the booking desk, then Office/Roster/Feuds, then this, then the universe, item 71); nothing designed
+
+Today the booker decides every promo on the cards: one per building feud on the loop card, cut by the better talker of the pair, 3 minutes of the show and the week's heat. The owner sees them but can't add, drop or change one; only the TV interview (Channel 6, D166) is the owner's choice. Interviews are also one of the segments a show's minutes go to (item 2).
+
+- **The promo editor:** the owner chooses who talks, at whom, or no promo, with the booker's pick ready, as the TV interview works today.
+- **Managers:** a manager talks for a wrestler who can't, so the speaker's-promo rule (the better talker cuts it) can take the manager's Talk; at ringside a manager brings heel heat and a distraction finish, at the risk of a DQ (the cane in item 20). Managers as regional attractions (item 6) and stables in later eras (item 19).
+- **Valets:** period-true from the late 1940s (a showman's valet in the ring before the bout); a valet lifts the entrance and the wrestler's Look-led draw, and can be part of a premise.
+- **Ties:** item 2 (segments and minutes), item 6 (managers as attractions), item 19 (gimmicks by era), item 20 (the manager's cane), the speaker's promo (D164), the TV interview (D166). The only manager in the game today is the visiting star's business manager in Three Saturdays (D192), who negotiates terms and isn't a ringside character.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`

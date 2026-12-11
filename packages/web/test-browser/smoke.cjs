@@ -5138,12 +5138,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const bar0 = await page.textContent('#owner-commit-line');
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
-    const buttons = await page.$$eval('#view-roster [id^="raise-"]', (bs) => bs.map((b) => ({ id: b.id.replace(/^raise-/, ''), title: b.title, pressed: b.getAttribute('aria-pressed') })));
+    const buttons = await page.$$eval('#view-roster [id^="raise-"]:not([id^="raise-fold-"]):not([id^="raise-undo-"])', (bs) => bs.map((b) => ({ id: b.id.replace(/^raise-/, ''), title: b.title, pressed: b.getAttribute('aria-pressed') })));
     const who = buttons[0]?.id;
-    const before = who ? await page.$eval(`#short-${who}`, (d) => ({ badge: d.querySelector('summary').textContent, why: d.querySelector('p').textContent, deal: d.parentElement.querySelector('.num').textContent })) : null;
-    if (who) await page.click(`#raise-${who}`);
+    if (who) await page.click(`#short-${who} summary`);
+    const before = who ? await page.$eval(`#short-${who}`, (d) => ({ badge: d.querySelector('summary').textContent, why: d.querySelector('p').textContent, deal: d.parentElement.querySelector('.num').textContent,
+      fold: d.querySelector('[id^="raise-fold-"]')?.textContent ?? null, cost: d.querySelector('.raise-cost')?.textContent ?? null })) : null;
+    // Settled from the mark (2026-12-11): the fold's own Raise, not the row's chip.
+    if (who) await page.click(`#raise-fold-${who}`);
     const pressed = who ? await page.getAttribute(`#raise-${who}`, 'aria-pressed') : null;
     await toWeek(page);
+    const office = who ? await page.getAttribute(`#raise-office-${who}`, 'aria-pressed').catch(() => null) : null;
     const bar1 = await page.textContent('#owner-commit-line');
     await page.click('#confirm-owner');
     await lineup(page);
@@ -5154,11 +5158,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#talent-tab-roster');
     const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), deal: await page.$eval(`#raise-${who}, #release-${who}`, (b) => b.closest('tr').querySelector('.deal-cell .num').textContent) } : null;
     const money = (t) => Number((/\$([\d,]+)/.exec(t ?? '') ?? [])[1]?.replace(/,/g, ''));
-    check(buttons.length === 1 && buttons[0].pressed === 'false' && /Re-sign/.test(buttons[0].title) && /^Underpaid/.test(before?.badge ?? '') && /Raise .* at the Office/.test(before?.why ?? '')
+    check(buttons.length === 1 && buttons[0].pressed === 'false' && /Re-sign/.test(buttons[0].title) && /^Underpaid/.test(before?.badge ?? '') && !/at the Office to settle/.test(before?.why ?? '')
+      && /^Raise to /.test(before?.fold ?? '') && /a week on the payroll, for a year/.test(before?.cost ?? '') && office === 'true'
       && !/raise/i.test(bar0) && pressed === 'true' && /^Raise /.test(bar1)
       && /has a new contract: \$[\d,]+ a week .* up from \$[\d,]+\. That settles/.test(inbox)
       && after && !after.mark && !after.button && money(after.deal) > money(before.deal),
-      `Raise re-signs the stale star at his worth (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new contract[^.]*\./.exec(inbox)?.[0]})`);
+      `Raise re-signs the stale star at his worth, from the mark's fold (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; office ${office}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new contract[^.]*\./.exec(inbox)?.[0]})`);
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }
@@ -9863,6 +9868,44 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(!got.stip && !got.draw && got.finishes === 'finish-clean,finish-dirty,finish-dq' && errors.length === 0,
       `a 0.61.0 save keeps the old builder: no Stipulation step, no draw (${JSON.stringify({ got, errors })})`);
+  }
+  // 159. Underpaid settles from the mark (2026-12-11): at the Office the Underpaid list names the stale star with a Raise;
+  // raised there and undone from the mark's fold, all three controls agree and the bar has no raise; raised again from
+  // the fold and the Office confirmed, a mark seen during the cards step offers no button: his says he's being raised,
+  // any other says how it can be settled.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const listed = await page.$$eval('#underpaid-list [id^="raise-office-"]', (bs) => bs.map((b) => b.id.replace(/^raise-office-/, '')));
+    const who = listed[0];
+    if (who) await page.click(`#raise-office-${who}`);
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    if (who && !(await page.$(`#short-${who}[open]`))) await page.click(`#short-${who} summary`);
+    const raised = who ? await page.$eval(`#short-${who}`, (d) => d.textContent) : '';
+    if (who) await page.click(`#raise-undo-${who}`);
+    const states = who ? await page.$$eval(`#raise-${who}, #raise-fold-${who}`, (bs) => bs.map((b) => b.getAttribute('aria-pressed'))) : [];
+    await toWeek(page);
+    const officeState = who ? await page.getAttribute(`#raise-office-${who}`, 'aria-pressed') : null;
+    const bar = await page.textContent('#owner-commit-line');
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    if (who && !(await page.$(`#short-${who}[open]`))) await page.click(`#short-${who} summary`);
+    if (who) await page.click(`#raise-fold-${who}`);
+    await toWeek(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    const marks = await page.$$eval('#view-roster details.short-mark', (ds) => ds.map((d) => { d.open = true; return { id: d.id.replace(/^short-/, ''), button: !!d.querySelector('[id^="raise-fold-"]'), text: d.textContent }; }));
+    check(!!who && /Raising/.test(raised) && states.length === 2 && states.every((s) => s === 'false') && officeState === 'false' && !/raise/i.test(bar)
+      && marks.every((m) => !m.button && (m.id === who ? /Raising him this week: the new deal starts when the week runs/ : /at the start of next week|settle it at the renewal/).test(m.text)),
+      `Underpaid settles from the mark (listed ${JSON.stringify(listed)}; raised "${raised.slice(0, 80)}"; after undo ${JSON.stringify(states)} / office ${officeState}; bar "${bar}"; cards-step marks ${JSON.stringify(marks).slice(0, 300)})`);
+    check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
+    await ctx.close();
   }
   await browser.close();
   server.close();
