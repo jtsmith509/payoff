@@ -38,6 +38,11 @@ export default tseslint.config(
     rules: purity,
   },
   {
+    // The civil calendar does fixed date arithmetic on UTC dates (1952 on); it never reads the clock (Date.now stays banned).
+    files: ['packages/media/src/civil.ts'],
+    rules: { 'no-restricted-globals': ['error', ...purity['no-restricted-globals'].slice(1).filter((r) => typeof r === 'object' && r.name !== 'Date')] },
+  },
+  {
     // The browser regression script runs under Node with the preinstalled Playwright (CommonJS).
     files: ['packages/web/test-browser/**/*.cjs', 'packages/web/scripts/**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { require: 'readonly', __dirname: 'readonly', console: 'readonly', process: 'readonly', Storage: 'readonly', localStorage: 'readonly', window: 'readonly', document: 'readonly' } },

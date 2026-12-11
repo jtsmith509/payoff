@@ -105,14 +105,14 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   tv_bid_answer: NONE,
   tv_bid_choice: NONE,
   tv_bid_market: NONE,
-  retirement: (e) => [{ claim: 'retirement', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
+  retirement: (e, p) => [{ claim: 'retirement', audience: 'public', inCharacter: true, subjects: e.participants, content: pick(p, ['age']) }],
   // The opening allowance's charge, back (Parking lot 70): the office's own books, in a memo.
-  allowance_refund: (e, p) => [{ claim: 'allowance_refund', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['wrestlerId', 'charge', 'left', 'until', 'why']) }],
+  allowance_refund: (e, p) => [{ claim: 'allowance_refund', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['wrestlerId', 'charge', 'left', 'until', 'why', 'age']) }],
   // The office knows he left and how long he had gone unbooked; his Promoter Loyalty is hidden.
   departure: (e, p) => [
     { claim: 'departure', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['weeksUnbooked', 'reason', 'office', 'promoter']) },
     // A jump for money (D157) is news the booker brings the office: who, and where he went.
-    ...(p.reason === 'jumped' ? [{ claim: 'jumped' as const, audience: 'office' as const, inCharacter: false, subjects: e.participants, content: { wrestlerId: e.participants[0], ...pick(p, ['office', 'promoter', 'officeId']) } }] : []),
+    ...(p.reason === 'jumped' ? [{ claim: 'jumped' as const, audience: 'office' as const, inCharacter: false, subjects: e.participants, content: { wrestlerId: e.participants[0], ...pick(p, ['office', 'promoter', 'officeId', 'age']) } }] : []),
   ],
   arrival: (e, p) => [{ claim: 'prospect_available', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['name', 'source', 'alignment']), age: typeof p.age === 'number' ? Math.floor(p.age) : null } }],
   unsigned_expiry: (e) => [{ claim: 'prospect_gone', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
@@ -172,14 +172,14 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   // The championship (D138): the crowd sees it change hands or stay; the promotion announces a vacancy. Prestige is a game measure.
   title_change: (e, p) => [{ claim: 'title_change', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'titleId', 'title', 'from', 'to', 'winnerId', 'finish']) }],
   title_defense: (e, p) => [{ claim: 'title_defense', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'titleId', 'title', 'holder', 'challenger', 'winnerId', 'finish']) }],
-  title_vacated: (e, p) => [{ claim: 'title_vacated', audience: 'public', inCharacter: false, subjects: e.participants, content: pick(p, ['titleId', 'title', 'holder', 'reason']) }],
+  title_vacated: (e, p) => [{ claim: 'title_vacated', audience: 'public', inCharacter: false, subjects: e.participants, content: pick(p, ['titleId', 'title', 'holder', 'reason', 'age']) }],
   // The promotion announces its new belt and the night it will be won (D168).
   title_commissioned: (_e, p) => [{ claim: 'title_commissioned', audience: 'public', inCharacter: false, basis: 'announced', content: pick(p, ['titleId', 'title', 'crowning']) }],
   // Leaving town is the angle itself: the crowd saw him lose, and everyone knows when he's due back (D150).
   left_town: (e, p) => [{ claim: 'left_town', audience: 'public', inCharacter: true, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['matchId', 'winnerId', 'weeks', 'returnWeek']) }],
   returned: (e) => [{ claim: 'returned', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
   // A deal is the office's own record (D156): its terms are known to the office, not the crowd.
-  deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['kind', 'how', 'key', 'newKey', 'guarantee', 'points', 'endsWeek', 'from', 'fromPoints', 'ask', 'askPoints', 'offer', 'holdsTitle', 'trend']), wrestlerId: e.participants.at(-1) } }],
+  deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['kind', 'how', 'key', 'signedWeek', 'newKey', 'guarantee', 'points', 'endsWeek', 'from', 'fromPoints', 'ask', 'askPoints', 'offer', 'holdsTitle', 'trend']), wrestlerId: e.participants.at(-1) } }],
   // A visiting star's terms and his manager's answers are the office's (D192); a date moved is advertised with the next poster.
   visitor: (e, p) => [{ claim: 'visitor', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['wrestlerId', 'towns', 'counter', 'deal', 'local', 'agreed', 'reason', 'fee']) }],
   // Signature moves (D196): a switch is the office's word to the man; a town catching on is what the road reports back.

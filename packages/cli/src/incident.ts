@@ -12,7 +12,7 @@
  */
 import type { Constants } from '@payoff/constants';
 import { DEFAULT_HOOKS, byDelivery, checkRecoveryPlan, generateWorld, reliabilityBand, tick, tieOf, troubleScore, trulyReliable, type Fact, type Incident, type InboxItem, type MatchOutcome, type RecoveryPlan, type SimEvent, type SimHooks, type TickResult, type World } from '@payoff/engine';
-import { renderItem, type Directory } from '@payoff/media';
+import { paperText, renderItem, type Directory } from '@payoff/media';
 import { runIdentity } from './run';
 
 /** A decision: a plan, or "the AI owner decides". */
@@ -79,12 +79,16 @@ export async function runIncident(o: IncidentOptions): Promise<IncidentResult> {
   let w: World = generateWorld(runIdentity(o.seed, c), c);
   const step = (world: World, extra: Partial<SimHooks> = {}): TickResult => tick(world, { constants: c, hooks: { ...DEFAULT_HOOKS, ...extra } });
   while (w.week < o.week && w.status === 'running') w = step(w).world;
-  const dir: Directory = { townName: (id) => w.towns.find((t) => t.id === id)?.name ?? id, officeOf: (id) => w.contacts.find((x) => x.id === id)?.office };
+  const dir: Directory = {
+    townName: (id) => w.towns.find((t) => t.id === id)?.name ?? id, officeOf: (id) => w.contacts.find((x) => x.id === id)?.office,
+    office: { name: w.promotion?.name ?? 'Harbor City Wrestling', town: w.towns[0]?.name ?? '', building: '' },
+    taken: new Set([...Object.values(w.characters).map((x) => x.name), ...w.contacts.map((x) => x.name ?? '').filter(Boolean)]),
+  };
   const nameNow = (id: string) => w.characters[id]?.name ?? id;
   const show = (items: readonly InboxItem[]) => {
     for (const it of [...items].sort(byDelivery)) {
-      const r = renderItem(it, dir);
-      say('', `  ┌ ${r.masthead}`, `  │ ${r.headline}`, ...wrap(r.body, 66).map((l) => `  │ ${l}`), '  └');
+      const r = paperText(renderItem(it, dir));
+      say('', `  ┌ ${r.masthead}`, `  │ ${r.headline}`, ...r.body.split('\n\n').flatMap((para, i) => [...(i ? [''] : []), ...wrap(para, 66)]).map((l) => `  │ ${l}`.trimEnd()), '  └');
     }
   };
 

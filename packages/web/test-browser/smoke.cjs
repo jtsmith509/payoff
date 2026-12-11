@@ -2901,7 +2901,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const licences = await page.$eval('#font-licences', (e) => e.textContent).catch(() => '');
     check(/default-src 'none'/.test(csp) && /font-src data:/.test(csp) && resp.headers()['x-robots-tag'] === 'noindex, nofollow', `the site is served with its content policy and no indexing (${csp.slice(0, 60)}…)`);
     check(outside.length === 0 && fonts.display && fonts.body && fonts.loaded.includes('Big Shoulders Display') && fonts.loaded.includes('Public Sans')
-      && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20feedback$/.test(mail) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 3 && errors.length === 0,
+      && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20feedback$/.test(mail) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 10 && errors.length === 0,
       `the fonts load from the page itself with nothing fetched outside it (${outside.length} outside requests; loaded ${[...new Set(fonts.loaded)].join(', ')}); the title shows the copyright, privacy note and credits`);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -3884,10 +3884,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const front = await page.textContent('#front-page');
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const inbox = await viewText(page, 'inbox');
-    const times = (inbox.match(/NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/g) ?? []).length;
-    check(/NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/.test(front) && times === 1 && errors.length === 0,
-      `a Saturday crowning's clipping is in that week's paper and in the Inbox the next morning, once (${times} in the Inbox)`);
+    await page.click('#tab-inbox');
+    // Once in the pile (a row), on the town paper's clipping (Parking lot 73): its paper's name, headline and civil date.
+    const inbox = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#inbox-rows button.mail-row')].filter((b) => /NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/i.test(b.textContent));
+      const a = rows[0] && document.getElementById(rows[0].getAttribute('aria-controls'));
+      return { times: rows.length, kind: a ? a.className : '', name: a?.querySelector('.paper-name')?.textContent ?? '', head: a?.querySelector('.headline')?.textContent ?? '', date: a?.querySelector('.paper-date')?.textContent ?? '' };
+    });
+    const times = inbox.times;
+    check(/NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/.test(front) && times === 1 && /\bpaper-clipping\b/.test(inbox.kind) && inbox.name.length > 0 && /NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/i.test(inbox.head)
+      && /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 19\d\d$/.test(inbox.date) && errors.length === 0,
+      `a Saturday crowning's clipping is in that week's paper and in the Inbox the next morning, once, on the town paper's clipping (${JSON.stringify(inbox)})`);
     await ctx.close();
   }
 
@@ -3960,7 +3967,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const front = await page.textContent('#front-page');
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const count = async () => ((await viewText(page, 'inbox')).match(/NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/g) ?? []).length;
+    // A piece in the pile is counted by its row (the headline is on the row and on the paper) (Parking lot 73).
+    const count = async () => { await page.click('#tab-inbox'); return page.$$eval('#inbox-rows button.mail-row', (bs) => bs.filter((b) => /NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/i.test(b.textContent)).length); };
     const first = await count();
     await toWeek(page);
     await page.click('#delegate-run');
@@ -4723,11 +4731,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await legacy.page.click('#tab-books');
     const legacyBooks = !!(await legacy.page.$('#books-payroll'));
     await legacy.ctx.close();
-    check(head.includes('Deal') && deals.length >= 8 && worth.length === deals.length && overlap === 0 && /deal runs out in week \d+/.test(inbox) && /You'll have to decide that week/.test(inbox)
+    check(head.includes('Deal') && deals.length >= 8 && worth.length === deals.length && overlap === 0 && /contract runs out the week of \S+ \d+/.test(inbox) && /You'll have to decide that week/.test(inbox)
       && fileName !== null && file.title.includes(fileName) && file.back === fileLink.id
       && /Guarantees\$[\d,]+/.test(books) && /Payoffs\$[\d,]+/.test(books) && /Renewals/.test(books)
       && !legacyHead.includes('Deal') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
-      `pay pressure: the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it on ?legacy (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*deal runs out[^.]*\./g) ?? []).slice(0, 2), fileLink, file: { ...file, title: file.title.slice(0, 60) }, overlap, books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
+      `pay pressure: the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it on ?legacy (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*contract runs out[^.]*\./g) ?? []).slice(0, 2), fileLink, file: { ...file, title: file.title.slice(0, 60) }, overlap, books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
   }
   // 76. From the choice to the paper (D159, flow pass 1), Road on Normal: the owner's loop main event is on the paper's
   // first screen as Your calls, before the nights, with the critic and the booker named apart and Open bout landing on
@@ -5038,9 +5046,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const money = (t) => Number((/\$([\d,]+)/.exec(t ?? '') ?? [])[1]?.replace(/,/g, ''));
     check(buttons.length === 1 && buttons[0].pressed === 'false' && /Re-sign/.test(buttons[0].title) && /^Underpaid/.test(before?.badge ?? '') && /Raise .* at the Office/.test(before?.why ?? '')
       && !/raise/i.test(bar0) && pressed === 'true' && /^Raise /.test(bar1)
-      && /has a new deal: \$[\d,]+ a week .* up from \$[\d,]+\. That settles/.test(inbox)
+      && /has a new contract: \$[\d,]+ a week .* up from \$[\d,]+\. That settles/.test(inbox)
       && after && !after.mark && !after.button && money(after.deal) > money(before.deal),
-      `Raise re-signs the stale star at his worth (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new deal[^.]*\./.exec(inbox)?.[0]})`);
+      `Raise re-signs the stale star at his worth (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new contract[^.]*\./.exec(inbox)?.[0]})`);
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }
@@ -6219,7 +6227,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       station: document.querySelector('#end-station')?.textContent ?? '', house: document.querySelector('#end-house')?.textContent ?? '' }));
     await ctx.close();
     check(/Channel 6 is watching/.test(start.intro) && start.goals.length === 3 && /renewal at week 26/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /To the station's offer/.test(start.mast)
-      && /letter is in the Inbox/.test(stop1) && /offers a weekly pilot/.test(letter) && /pilot starts in week 14/.test(station)
+      && /letter is in the Inbox/.test(stop1) && /we would carry one bout and one interview each week/.test(letter) && /pilot starts in week 14/.test(station)
       && /tapes its first episode this week/.test(stop2) && prio === 'tv'
       && desk.title === 'Channel 6\'s broadcast' && /tapes .+ for pilot episode 1/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
       && desk.phase.startsWith('Early pilot · Pilot auditions') && desk.renewal === 1 && desk.stakesOpen === true && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
@@ -6235,7 +6243,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && kept.flagDesk.speakers >= 2
       && kept.tags.length >= 1 && kept.tags.every(([pair, tag]) => / vs /.test(pair) && /^ (Settled|Built) on Channel 6 (last week|two weeks ago)$/.test(tag))
       && /^Channel 6 aired .+\. Audience \d+\.\d, (over|under) the 20\.50 the station wants: .+Taped Mon in /.test(rundown.trim())
-      && /After episode \d+ of the pilot/.test(review) && /your auditions have averaged an audience of \d+\.\d\d.*we judge the six episodes from week 21 .* through week 26 .*average 20\.50 or better/.test(review)
+      && /With \w+ programs on the air/.test(review) && /your trial programs have averaged an audience of \d+\.\d\d.*we judge the six programs from the week of .+ through the week of .+, and renew if they average 20\.50 or better/.test(review)
       && judged.length > 0 && judged.every((j) => (!j.mean || /^\d+\.\d\d$/.test(j.mean)) && /need to average|averag/.test(j.need))
       // One renewal count (D184): the Office's goal and the Books say the same "N of 6 counted", and the earlier episodes are auditions.
       && judged.every((j) => { const m = j.need.match(/^\d of 6 counted(?: · \d+\.\d\d average)?/); return m ? j.goal.includes(m[0]) && j.auditions > 1 : /^Auditions/.test(j.need); }) && /an audience of \d+\.\d\d over weeks 21–26 against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
@@ -6378,10 +6386,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(/Stopped at .*offer is in the Inbox\./.test(stop1) && /needs your answer first/.test(again)
       && answers.every(Boolean) && /First taping .*week 14 of \d{4}/.test(office.dates) && /The whole pilot \d+ episodes\. Pilot (?:(?:costs|pays) us \$[\d,]+ a week · \$[\d,]+ over \d+ weeks|breaks even)/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
       && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /No answer this week is a no/.test(office.help) && office.checked === 0 && /decline Channel 6's pilot/i.test(office.line)
-      && /caught our eye/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/i.test(accepted)
+      && /caught our attention/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/i.test(accepted)
       && /tapes its first episode this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
       && /No fee to leave/.test(off.help) && /won't write again before week \d+ of \d{4}/.test(off.help) && /still airs and/.test(off.cost) && /take the show off the air after this week/i.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
-      && /welcomes you aboard/.test(letters) && /takes the show off the air/.test(letters) && /1 episode/.test(books.money) && /you took it off the air/.test(books.money) && /may write again from week \d+/.test(books.status)
+      && /glad to have you with us/.test(letters) && /this week's broadcast was the last/.test(letters) && /1 episode/.test(books.money) && /you took it off the air/.test(books.money) && /may write again from week \d+/.test(books.status)
       && errors.length === 0,
       `the sandbox's station: the offer stops Play ahead and is answered at the Office, the pilot airs, and the show comes off the air with no fee (${JSON.stringify({ stop1, again, answers, office, offerLetter: offerLetter.slice(0, 200), accepted, stop2, air, off, rundown, nextOffice, letters: letters.slice(0, 300), books, errors })})`);
   }
@@ -6507,7 +6515,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const answered = await page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).log ?? []).some((e) => e.answers?.owner?.television === 'accept'));
     await ctx.close();
     check(/offer is in the Inbox/.test(stop1) && /weekly pilot from week 14 of \d{4}, and its decision at the end of .+\. Pilot costs us \$200 a week · \$2,600 over 13 weeks\./.test(offer) && /tapes its first episode this week/.test(stop2)
-      && air.box && !air.offer && /still airs and/.test(air.cost) && /welcomes you aboard/.test(letters) && answered && errors.length === 0,
+      && air.box && !air.offer && /still airs and/.test(air.cost) && /glad to have you with us/.test(letters) && answered && errors.length === 0,
       `Play ahead's stop accepts the pilot and plays on to the first episode (${JSON.stringify({ stop1: stop1.slice(-200), offer, stop2: stop2.slice(-200), air, letters: letters.slice(0, 200), answered, errors })})`);
   }
   // 106. The Show File after a big show (I225): a big-show week the player runs opens on its Show File, over the results,
@@ -8035,10 +8043,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         house: document.querySelector('#bids-goal-house')?.textContent ?? '',
         // The new market apart from the circuit's reach (backlog 67).
         market: ['challenger', 'network', 'local'].map((k) => document.querySelector(`#bid-${k}-market`)?.textContent ?? '') }));
-      // The paper (step 4): the Office's letter opens the letter itself in the Inbox.
+      // The paper (step 4): the Office's letter opens the letter itself in the Inbox, on its letterhead (Parking lot 73).
       await page.click('#bid-challenger-read');
-      const read = await page.evaluate(() => ({ focused: document.activeElement?.id ?? '', head: document.querySelector('#inbox-bids-offer-challenger b')?.textContent ?? '',
-        body: document.querySelector('#inbox-bids-offer-challenger .note')?.textContent ?? '', n: document.querySelectorAll('[id^="inbox-bids-offer-"]').length }));
+      const read = await page.evaluate(() => ({ focused: document.activeElement?.id ?? '', head: document.querySelector('#inbox-bids-offer-challenger .lh-name')?.textContent ?? '',
+        body: document.querySelector('#inbox-bids-offer-challenger .body')?.textContent ?? '', n: document.querySelectorAll('[id^="inbox-bids-offer-"]').length }));
       await toWeek(page);
       await page.click('#bids-counter');
       const opts = await page.$$eval('#bids-counter-term option', (os) => os.map((o) => o.value));
@@ -8074,7 +8082,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && /^Nobody there knows the faces before the first broadcast: about [\d,]+ of 3,000 at \$\d\.\d\d \(15% of the hall at \$1\.50\), a gate of about \$[\d,]+ against the hall's \$810: a loss before anyone is paid\. A later date gives the broadcasts time: week \d+ comes after [3-9] broadcasts\.$/.test(mfloor) && mfloorWarn === true && /took the Meridian Broadcasting Company's offer/.test(w41.lines) && /booked a Saturday in Port Adair/.test(w41.lines)
         && (Number(weeks[0]) > 42 || (prio42.kind === 'bids-market' && /Port Adair/.test(prio42.text)))
         && s.world.bids?.chosen?.offer === 'network' && s.world.bids?.market?.week === Number(weeks[0])
-        && read.focused === 'inbox-bids-offer-challenger' && /Keystone Television Network offers/.test(read.head) && /26 weeks at \$1,100 a week/.test(read.body) && read.n === 2
+        && read.focused === 'inbox-bids-offer-challenger' && /Keystone Television Network/.test(read.head) && /26 weeks at \$1,100 a week/.test(read.body) && read.n === 2
         && ['inbox-bids-welcome-network', 'inbox-bids-regret-challenger', 'inbox-bids-local', 'inbox-bids-counter'].every((x) => mail42.includes(x)) && errors.length === 0,
         `Television Bids, run A: the entry, the letter, the Office's three letters and the letters themselves in the Inbox; a counter goes out alone and its answer comes back; the network is taken at the deadline with Port Adair's Saturday (each week naming the broadcasts before it, the first week's warning what it draws), and its welcome and the others' letters follow (${JSON.stringify({ entry, intro, office, read, mail42, opts, help, w40: w40.lines, answer, radios41, deadline, weeks, mhelp, mlabels, mfloor, mfloorWarn, w41: w41.lines, prio42, bids: s.world.bids, errors })})`);
       await ctx.close();
@@ -8117,7 +8125,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(/Keystone/.test(commit) && /took the Keystone Television Network's offer/.test(w40.lines) && gone
         && w41.desk && /^The Keystone Television Network tapes .*episode 1 of the network deal.*two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
         && /Keystone/.test(panel.status) && /\$[\d,]+/.test(panel.classic) && panel.given.length > 0 && panel.face.length > 0
-        && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WKHC'
+        && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
         && /Keystone/.test(books) && /guaranteed/.test(books)
@@ -9398,7 +9406,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const room = await page.$eval('#room-to-hire', (e) => e.textContent).catch(() => null);
     const rule = !!(await page.$('#free-rule'));
     await toWeek(page);
-    const memo = `retired, so the \\${money(pick.charge)} [a-z]+ was charged comes back to the hiring allowance`;
+    const memo = `has retired, so the \\${money(pick.charge)} we put against the signing money for [a-z]+ comes back to us`;
     check(/A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge\./.test(lead)
       && /Free agents · \$0 of the hiring allowance left, for signings through week 8/.test(open)
       && /A release gives nothing back\. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open\./.test(open)
@@ -9413,6 +9421,168 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 152. The Inbox on 1952 paper (Parking lot 73): a sandbox run played to Channel 6's offer. The mail is a pile: one row
+  // per piece, newest first by its date (no row dated after the one above it), and the open paper on the desk. Each paper is drawn as its kind with that kind's parts (the
+  // station's letter on its letterhead, signed by hand; the booker's memo; a clipping, when one is in, dated; check 60 has
+  // the crowning's clipping in every run); the rows
+  // open their papers by click and by keyboard; no modern words; a phone's width holds the rows above the paper; in the
+  // dark theme the paper stays light with dark ink.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const ahead = async () => {
+      await page.click('#tab-week');
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 240000 });
+      return page.textContent('#recap');
+    };
+    let stop = '';
+    for (let k = 0; k < 8 && !/offer|Stopped at/.test(stop); k++) stop = await ahead();
+    await page.click('#tab-inbox');
+    const read = () => page.evaluate(() => {
+      const arts = [...document.querySelectorAll('#inbox-desk article.paper')];
+      const rows = [...document.querySelectorAll('#inbox-rows li > button.mail-row')];
+      const cs = (el) => (el ? window.getComputedStyle(el) : null);
+      const one = (k) => arts.find((a) => a.classList.contains(`paper-${k}`));
+      const letter = one('letter'), memo = one('memo'), clip = one('clipping');
+      const sig = letter?.querySelector('.signature');
+      return {
+        rows: rows.length, arts: arts.length, dates: rows.map((r) => Date.parse(`${r.querySelector('.d')?.textContent ?? ''}, 1952`)), kinds: [...new Set(arts.map((a) => [...a.classList].find((c) => /^paper-/.test(c))))],
+        current: rows.map((r) => r.getAttribute('aria-current')), open: arts.filter((a) => !a.hidden).map((a) => a.id),
+        controls: rows.map((r) => r.getAttribute('aria-controls')), ids: arts.map((a) => a.id), labels: arts.map((a) => a.getAttribute('aria-label')),
+        letter: letter ? { parts: ['.letterhead', '.inside', '.salutation', '.signature', '.initials'].filter((s) => !letter.querySelector(s)), font: cs(sig)?.fontFamily ?? '', size: parseFloat(cs(sig)?.fontSize ?? '0'), item: letter.classList.contains('item') } : null,
+        memo: memo ? { dts: [...memo.querySelectorAll('dt')].map((d) => d.textContent.trim()) } : null,
+        clip: clip ? { name: !!clip.querySelector('.paper-name'), head: clip.querySelector('.headline')?.textContent ?? '', text: clip.textContent } : null,
+        text: document.querySelector('#view-inbox').textContent,
+      };
+    });
+    const a = await read();
+    // the keyboard: the first row, ArrowDown, Enter opens the second; a click opens the last
+    await page.focus('#inbox-rows li:first-child > button');
+    await page.keyboard.press('ArrowDown');
+    const moved = await page.evaluate(() => document.activeElement?.id ?? '');
+    await page.keyboard.press('Enter');
+    const b = await read();
+    await page.click('#inbox-rows li:last-child > button');
+    const c = await read();
+    // a phone's width: no sideways scroll, the rows above the paper
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, rows: document.querySelector('#inbox-rows').getBoundingClientRect().bottom, desk: document.querySelector('#inbox-desk').getBoundingClientRect().top }));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const dark = await page.evaluate(() => {
+      const lum = (s) => { const [r, g, b] = s.match(/[\d.]+/g).slice(0, 3).map((v) => { const x = Number(v) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const p = document.querySelector('#inbox-desk article.paper:not([hidden])');
+      const s = window.getComputedStyle(p);
+      return { bg: lum(s.backgroundColor), ink: lum(s.color), raw: [s.backgroundColor, s.color] };
+    });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await ctx.close();
+    const civil = /\b(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 19\d\d\b/;
+    check(/offer|Stopped at/.test(stop) && a.rows >= 3 && a.rows === a.arts && a.dates.every((d, k) => !Number.isNaN(d) && (k === 0 || d <= a.dates[k - 1])) && a.kinds.includes('paper-letter') && a.kinds.includes('paper-memo')
+      && a.current[0] === 'true' && a.current.slice(1).every((x) => x !== 'true') && a.open.length === 1 && a.open[0] === a.ids[0] && a.controls.every((x, k) => x === a.ids[k])
+      && a.labels.every((l) => /^(Letter|Memo|Phone message|Telegram|Clipping) from \S/.test(l ?? ''))
+      && a.letter && a.letter.parts.length === 0 && /Mrs Saint Delafield/.test(a.letter.font) && a.letter.size >= 22 && a.letter.item
+      && a.memo && ['TO:', 'FROM:', 'DATE:', 'RE:'].every((x) => a.memo.dts.includes(x))
+      && (!a.clip || (a.clip.name && a.clip.head.length > 0 && civil.test(a.clip.text)))
+      && !/year \d+, week \d+|\btape\b|pilot fee|audition|loop card/i.test(a.text)
+      && moved === a.ids[1].replace(/^inbox-/, 'inbox-row-') && b.current[1] === 'true' && b.open.length === 1 && b.open[0] === a.ids[1]
+      && c.current.at(-1) === 'true' && c.open.length === 1 && c.open[0] === a.ids.at(-1)
+      && phone.sw <= 390 && phone.rows <= phone.desk && dark.bg > 0.7 && dark.ink < 0.2 && errors.length === 0,
+      `the Inbox on 1952 paper: a pile of letters, memos and clippings, each drawn as its kind, opened by click and keyboard, with no modern words; at a phone's width and in the dark (${JSON.stringify({ stop: stop.slice(0, 80), a: { ...a, text: undefined }, moved, b: { current: b.current, open: b.open }, c: { current: c.current, open: c.open }, phone, dark, banned: a.text.match(/year \d+, week \d+|\btape\b|pilot fee|audition|loop card/i)?.[0], errors })})`);
+  }
+  // 153. The Inbox's edges (Parking lot 73): a new game's Inbox before any week has the empty note and no pile. A genuine
+  // 0.61.0 save (packages/web/test/fixtures/inbox-0.61.0.json, a Road run's first two weeks recorded on the 0.61.0 page)
+  // draws its old memo on the booker's memo paper with its old words. A phone message a report keeps is drawn as the
+  // switchboard's slip: its four boxes and the girl's hand at 22px or more.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#tab-inbox');
+    const empty = await page.evaluate(() => ({ pile: !!document.querySelector('#inbox-pile'), text: document.querySelector('#view-inbox').textContent }));
+    await toWeek(page);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'inbox-0.61.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#tab-inbox');
+    const old = await page.evaluate(() => ({ rows: document.querySelectorAll('#inbox-rows button.mail-row').length, arts: [...document.querySelectorAll('#inbox-desk > *')].map((a) => `${a.tagName}.${[...a.classList].join('.')}`),
+      memo: document.querySelector('#inbox-desk article.paper-memo')?.textContent ?? '' }));
+    // a phone message on the last report, as a report on this version keeps it
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const paper = { kind: 'slip', date: 'October 15, 1952', subject: 'Called about the Baron', from: 'Gene Vronsky, the High Desert office', for: 'The Boss', time: '2:15 P.M.', caller: 'Gene Vronsky', of: 'the High Desert office', phone: 'Garfield 3-1180', boxes: ['telephoned', 'please_call'], message: 'Heard about the trouble. Says the Baron is a reliable hand.', takenBy: 'Dot' };
+      s.reports.at(-1).items.push({ id: 'slip-check', channel: 'phone_call', subjects: [], paper, masthead: 'While you were out · October 15, 1952', headline: 'Gene Vronsky, the High Desert office, called', body: paper.message });
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#tab-inbox');
+    await page.click('#inbox-row-slip-check');
+    const slip = await page.evaluate(() => {
+      const p = document.querySelector('#inbox-slip-check');
+      const hand = p?.querySelector('.slip-msg');
+      return p ? { open: !p.hidden, kind: p.classList.contains('paper-slip') && p.classList.contains('phone_call'), boxes: [...p.querySelectorAll('.boxes > li')].map((b) => `${b.querySelector('.slip-box')?.textContent ?? ''}${b.classList.contains('x') ? '+' : ''}`),
+        hand: hand?.textContent ?? '', size: parseFloat(hand ? window.getComputedStyle(hand).fontSize : '0'), font: hand ? window.getComputedStyle(hand).fontFamily : '', focused: document.activeElement?.id ?? '' } : null;
+    });
+    await ctx.close();
+    check(!empty.pile && /Nothing on your desk yet/.test(empty.text)
+      && old.rows === 1 && old.arts.length === 1 && /^ARTICLE\.paper\.paper-memo\.item\.office_memo$/.test(old.arts[0]) && /Baron Ernst von Kranzler's deal runs out in week 45/.test(old.memo) && /Tex Marsh/.test(old.memo)
+      && slip && slip.open && slip.kind && slip.boxes.join() === 'Telephoned+,Please call+,Called to see you,Will call again' && /reliable hand/.test(slip.hand) && slip.size >= 22 && /Reenie Beanie/.test(slip.font)
+      && errors.length === 0,
+      `the Inbox's edges: empty before any week; a 0.61.0 save's memo on memo paper with its old words; a phone message on the switchboard's slip (${JSON.stringify({ empty: { ...empty, text: empty.text.slice(0, 120) }, old: { ...old, memo: old.memo.slice(0, 160) }, slip, errors })})`);
+  }
+  // 154. The wire (D205): a man who has decided to jump to a named office goes at the next week's start, and that
+  // office's promoter wires the news: a telegram from him, in capitals with STOP, naming the man. The genuine 0.61.0
+  // save of check 153 (a Road run's first two weeks) with one of its men set to leave for the first outside office, as
+  // the engine sets him when he takes its money, played one week on this page; the save's old memo stays a memo.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    const s = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'inbox-0.61.0.json'), 'utf8'));
+    const w = s.world, office = w.contacts[0];
+    const man = w.promotion.roster.find((id) => w.promotion.title?.holder !== id && w.wrestlers[id].status === 'active');
+    Object.assign(w.wrestlers[man], { pendingDeparture: true, leaving: 'jumped', jumpedTo: office.id });
+    const billed = w.wrestlers[man].ringName ?? w.characters[man].name;
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), JSON.stringify(s));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await toWeek(page);
+    await playOfficeWeek(page);
+    await page.click('#tab-inbox');
+    const got = await page.evaluate(() => {
+      const wire = document.querySelector('#inbox-desk article.paper-wire');
+      return {
+        wire: wire ? { label: wire.getAttribute('aria-label'), channel: wire.classList.contains('telegram'), strips: [...wire.querySelectorAll('.strip')].map((x) => x.textContent), meta: wire.querySelector('.wire-meta')?.textContent ?? '' } : null,
+        memos: [...document.querySelectorAll('#inbox-desk article.paper-memo')].map((m) => m.textContent),
+        jumpMemo: [...document.querySelectorAll('#inbox-desk article.paper-memo')].some((m) => /has gone to/.test(m.textContent)),
+      };
+    });
+    await ctx.close();
+    const strips = got.wire?.strips ?? [];
+    check(got.wire && got.wire.label === `Telegram from ${office.name}` && got.wire.channel
+      && strips.some((x) => x.includes(billed.toUpperCase())) && strips.filter((x) => / STOP$/.test(x)).length >= 2 && strips.every((x) => x === x.toUpperCase())
+      && strips.includes(`=${`${office.name} ${office.office.replace(/^the /, '')}`.toUpperCase()}=`) && /1952/.test(got.wire.meta)
+      && !got.jumpMemo && got.memos.some((m) => /Baron Ernst von Kranzler's deal runs out in week 45/.test(m)) && errors.length === 0,
+      `the wire: a jump to a named office comes as that promoter's telegram, in capitals with STOP; the old save's memo stays a memo (${JSON.stringify({ man, billed, office, got: { ...got, memos: got.memos.map((m) => m.slice(0, 100)) }, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -111,10 +111,11 @@ export const MARKET_TOWN = { id: 'T-M', name: 'Port Adair', population: 120_000,
 const station = (name: string, callSign: string, reach: Record<string, number>): Station =>
   Object.freeze({ name, callSign, reach: Object.freeze(Object.fromEntries(Object.entries(reach).filter(([, v]) => v > 0).sort(([a], [b]) => (a < b ? -1 : 1)))) });
 
-/** The network's affiliates outside the territory: they carry the show where the office never runs. */
+/** The network's affiliates outside the territory: they carry the show where the office never runs. Every station's letters
+ * belong to no real station, then or now (D205). */
 const FAR_AFFILIATES: ReadonlyArray<readonly [string, string]> = [
-  ['WRVL', 'Riverlee'], ['WGRT', 'Grantham'], ['KSPN', 'Spencer'], ['WNHV', 'New Haverly'], ['KMLD', 'Marlowe'],
-  ['WTRB', 'Thornbury'], ['KCDR', 'Cedarton'], ['WELM', 'Elmhurst'], ['KWLO', 'Willow Bend'], ['WBRK', 'Brookfield'],
+  ['WRLQ', 'Riverlee'], ['WGJT', 'Grantham'], ['KSZP', 'Spencer'], ['WNHQ', 'New Haverly'], ['KMJW', 'Marlowe'],
+  ['WTQB', 'Thornbury'], ['KCDR', 'Cedarton'], ['WEZM', 'Elmhurst'], ['KWQB', 'Willow Bend'], ['WBQZ', 'Brookfield'],
 ];
 
 /**
@@ -129,18 +130,18 @@ export function bidOffers(townIds: readonly string[], marketId: string): Network
   const challenger: NetworkOffer = {
     id: 'challenger', name: ch.name, slot: SLOTS.hour, weeks: ch.weeks, fee: ch.fee, production: ch.production,
     stations: [
-      station('Harbor City', 'WKHC', at([[a, 0.9], [b, 0.4], [cc, 0.2]])),
+      station('Harbor City', 'WHQZ', at([[a, 0.9], [b, 0.4], [cc, 0.2]])),
       station('Millbrook', 'WMBK', at([[b, 0.85], [cc, 0.4], [d, 0.25]])),
       station('Fairview', 'WFVT', at([[cc, 0.85], [d, 0.45], [e, 0.3]])),
     ],
     counters: [],
   };
-  const fourth = station('Cedar Falls', 'WCFL', at([[d, 0.85], [e, 0.6]]));
+  const fourth = station('Cedar Falls', 'WCFZ', at([[d, 0.85], [e, 0.6]]));
   const network: NetworkOffer = {
     id: 'network', name: nw.name, slot: SLOTS.late, weeks: nw.weeks, fee: nw.fee, production: nw.production,
     stations: [
-      station('Harbor City', 'WMRH', at([[a, 0.85], [b, 0.45], [cc, 0.3], [d, 0.2], [e, 0.15]])),
-      station(MARKET_TOWN.name, 'WPAD', { [marketId]: 0.95 }),
+      station('Harbor City', 'WZHC', at([[a, 0.85], [b, 0.45], [cc, 0.3], [d, 0.2], [e, 0.15]])),
+      station(MARKET_TOWN.name, 'WPAJ', { [marketId]: 0.95 }),
       ...FAR_AFFILIATES.map(([call, city]) => station(city, call, {})),
     ],
     counters: [],

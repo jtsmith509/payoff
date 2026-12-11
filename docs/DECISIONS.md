@@ -442,6 +442,36 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D205. The Inbox on 1952 paper: real documents, the wire, and call letters no real station held** (the owner, 2026-12-11: approach 3, arrangement A, "1, and change the call letters"; Parking lot 73; `docs/superpowers/specs/2026-12-10-inbox-paper-design.md`).
+- *The papers:* every piece of mail is a document of one of five kinds: a business letter on letterhead, signed (the stations, the networks); the booker's inter-office memo; the switchboard's "While You Were Out" slip; a telegram, in capitals with STOP; a clipping from the town paper. Each says only what the game knows, in the words of 1952, dated on the 1952 calendar.
+- *The pile:* the Inbox is one row per piece, newest first, and the open paper on the desk; the rows open their papers by click and keyboard.
+- *The wire:* a jump to a named office comes as that office's promoter's telegram (a new channel, `telegram`); a jump with no named office stays the booker's memo. A saved run keeps its past memos.
+- *Richer facts:* the mail about a man carries his age (a retirement, a jump, a vacated belt, a returned charge) and a deal the week it was signed, so a paper can say "At 41, he has retired" without making anything up.
+- *Call letters:* every call sign the game gives a station was searched against real US stations, then and now; each one a real station held is replaced, and a saved game keeps the letters it has:
+
+| Station (town) | Was | Found | Now |
+|---|---|---|---|
+| Channel 6 (Harbor City) | WHCT | real: Hartford's channel 18 from 1956, now WHCT-LD | WHCV |
+| Challenger's Harbor City station | WKHC | real: 97.1 FM Hatteras, N.C. | WHQZ |
+| Challenger's Millbrook station | WMBK | none found | WMBK (kept) |
+| Challenger's Fairview station | WFVT | none found | WFVT (kept) |
+| Challenger's Cedar Falls station | WCFL | real: Chicago Federation of Labor, 1000 AM, 1926–87 | WCFZ |
+| Network flagship (Harbor City) | WMRH | real: WMRH-LP 101.7 Linwood, N.J. | WZHC |
+| Network affiliate (Port Adair) | WPAD | real: 1560 AM Paducah, Ky., since 1930 | WPAJ |
+| Affiliate (Riverlee) | WRVL | real: 88.3 FM Lynchburg, Va. | WRLQ |
+| Affiliate (Grantham) | WGRT | real: 102.3 FM Port Huron, Mich. | WGJT |
+| Affiliate (Spencer) | KSPN | real: 710 AM Los Angeles; 103.1 FM Aspen | KSZP |
+| Affiliate (New Haverly) | WNHV | real: 910 AM White River Junction, Vt., 1966–2010 | WNHQ |
+| Affiliate (Marlowe) | KMLD | real: 94.5 FM Casper, Wyo. | KMJW |
+| Affiliate (Thornbury) | WTRB | real: 1570 AM Ripley, Tenn., since 1954 | WTQB |
+| Affiliate (Cedarton) | KCDR | none found | KCDR (kept) |
+| Affiliate (Elmhurst) | WELM | real: 1410 AM Elmira, N.Y., since 1947 | WEZM |
+| Affiliate (Willow Bend) | KWLO | real: 1580 AM Springville, Utah | KWQB |
+| Affiliate (Brookfield) | WBRK | real: 1340 AM Pittsfield, Mass., since 1938 | WBQZ |
+
+Candidates searched and rejected as real: WKHB, WHRX, WPDQ, WGTQ, WKHZ, WMHQ, WGHQ, KSPJ, WHBJ, WHZR, KSQN, WTJB, WEJM, KWJB, WBJF, WKJH, KQSP, WEQM, WBQK, WXHC, WBZF, WQHC, WBXF.
+Method: one web search per sign, "<letters>" radio OR television station, 2026-12-11; "none found" means no station by those letters in the results (not proof that none ever held them).
+
 **D204. The hiring allowance gives back what a man the office didn't let go was charged** (the designer, 2026-12-10: option (a) and the wording; Parking lot 70).
 - *The rule:* while the allowance is open (weeks 1–8), a retirement, or a man leaving without the player's say (off the map, or a jump), returns exactly the charge recorded when he was drafted or signed. A release, a firing, a contract not renewed (let go, or a counter refused) and a tour ending return nothing; so does a departure at the top of week 9, and a save made before the charges were recorded.
 - *On screen:* a results line and an office memo when a charge comes back; the Free agents caption says what is left and the last week for signings; the rule is written under the table while the allowance is open; a Sign button the allowance can't cover says why. From week 9 the page shows the room to hire: weekly payroll against the weekly gate over the last four weeks, before rent and costs.
@@ -5039,3 +5069,10 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Engine:* `Allowance.charged` holds each drafted or signed man's charge; the weekly tick returns it on a retirement or an unchosen departure while the allowance is open and emits `allowance_refund` (an office memo, "Re: his charge"). A man let go who also retires returns nothing.
 - *The page:* `packages/web/src/allowance-copy.ts` writes the results line, the caption, the rule and the room to hire (`roomToHire`: the last four weeks' gate less payroll, a week). The room shows in any game without an open allowance, written scenarios too. A Sign button the allowance can't cover carries a visible "more than is left".
 - *Checks:* engine tests for each departure kind, the top-of-week-9 case and an old save; media tests for the memo; browser check 50 reads the new caption and check 151 forces a retirement in week 1 (by editing the save) and reads the line, the memo, the caption after the refund and, at week 10, the room to hire.
+
+**I304 (2026-12-11). The Inbox on 1952 paper (D205; docs/superpowers/specs/2026-12-10-inbox-paper-design.md, docs/superpowers/plans/2026-12-11-inbox-paper.md).** Engine 0.62.0; 0.61.0's saves load as they are and keep their stations' letters and their past memos.
+- *Media:* `renderItem` returns a `Paper` (`packages/media/src/paper.ts`: letter, memo, slip, wire, clipping); `stationery.ts` makes up, from stable ids, the names, addresses, exchanges, clock times, routing codes and a rival office's home town no item stores (never a game town, never a world name). The station and network letters (`report.ts`, `bidspaper.ts`) and the clippings are papers too; a saved report's old text is drawn through `legacyPaper`.
+- *The page:* the Inbox is the pile (`#inbox-rows`, `#inbox-desk`); each kind is drawn in its own face (Google Fonts, OFL, bundled: typewriter, Courier, letterpress, condensed sans, two hands), light on the desk in both themes; the broken-finish dialog's evidence and the results' papers draw the same components.
+- *Engine:* `ChannelId` gains `telegram` (outside office, office audience, `jumped` only, exact, immediate); a `jumped` fact with a named office goes by wire from that office's promoter (its contact id), else by the booker's memo. `age` on the retirement, jump, vacated belt and refund facts; `signedWeek` on deals. New call letters in `sim/tv.ts` and `sim/bids.ts`.
+- *Harness:* the paired runs (seeds 1–8, 6 years) on 0.61.0 and 0.62.0 are identical apart from the version.
+- *Checks:* engine tests for the wire's routing, the added facts and the call letters against every real sign found; media tests for each paper; browser checks 152 (the pile), 153 (an empty Inbox, a 0.61.0 save's memo, a slip) and 154 (a jump to a named office arrives as the promoter's telegram).

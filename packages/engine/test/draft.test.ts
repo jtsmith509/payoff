@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, RULESET_VERSION, draftFingerprint, STANDARD_SCENARIO, bookerViewOf, cardRankScore, chargeFor, createDraftWorld, draftProblem,
+  DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, ageAt, RULESET_VERSION, draftFingerprint, STANDARD_SCENARIO, bookerViewOf, cardRankScore, chargeFor, createDraftWorld, draftProblem,
   draftSpend, generateDraftPool, officeDraft, ownerPolicy, syntheticWeek, tick, tierOf, type DraftPool, type OwnerView, type World,
 } from '../src/index';
 
@@ -191,7 +191,7 @@ describe('a departure the office didn\'t choose gives the charge back (Parking l
     expect(r.world.promotion!.allowance!.left).toBe(al.left + charge);
     expect(r.world.promotion!.allowance!.charged![man]).toBeUndefined();
     const e = r.events.find((x) => x.type === 'allowance_refund')!;
-    expect(e.payload).toEqual({ wrestlerId: man, charge, left: al.left + charge, until: al.until, why: 'retired' });
+    expect(e.payload).toEqual({ wrestlerId: man, charge, left: al.left + charge, until: al.until, why: 'retired', age: Math.floor(ageAt(world.characters[man]!, e.week)) });
     expect(r.events.findIndex((x) => x.type === 'retirement')).toBeLessThan(r.events.indexOf(e));
   });
   it('a jump returns it as a jump, and a plain departure as a departure', () => {
