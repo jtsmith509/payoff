@@ -351,6 +351,17 @@ export function buildProblem(card: AssistCard, slots: readonly (BoutPlan | null)
   return null;
 }
 
+/** A bout whose falls or draw the booker chose (the owner's slot left them open), holding it above SQUEEZE_MINUTES. */
+const plainable = (s: BoutPlan, mine: BoutPlan): boolean =>
+  (s.stip === 'falls' && mine.stip === undefined) || (s.finish === 'draw' && mine.finish === undefined);
+/** The booker's bout without the falls or draw he chose: no stipulation, a clean finish (falls the owner chose go 2–1). */
+function unpaced(s: BoutPlan, mine: BoutPlan): BoutPlan {
+  const { falls: _falls, ...rest } = s;
+  const stip = s.stip === 'falls' && mine.stip === undefined ? null : s.stip;
+  const finish = s.finish === 'draw' && mine.finish === undefined ? 'clean' as const : s.finish;
+  return { ...rest, stip, ...(finish !== undefined ? { finish } : {}), ...(stip === 'falls' ? { falls: finish === 'draw' ? '1-1' as const : '2-1' as const } : {}) };
+}
+
 const slotName = (index: number, size: number) => ({ main: 'main event', semi: 'semi-main', third: 'third bout', fourth: 'fourth bout', fifth: 'fifth bout', opener: 'opener' } as Record<string, string>)[labelAt(index, size)] ?? `bout ${index + 1}`;
 
 /**
@@ -391,7 +402,14 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
     let total = out.reduce((a, s) => a + (s.minutes ?? 0), 0);
     while (total > room) {
       const i = [...flexible].filter((k) => (out[k]!.minutes ?? 0) > Math.max(SQUEEZE_MINUTES, boutFloor(out[k]!))).sort((p, q) => (out[q]!.minutes ?? 0) - (out[p]!.minutes ?? 0) || q - p)[0];
-      if (i === undefined) break;
+      if (i === undefined) {
+        // Still over, his own falls or draw gives way (0.63.0 final review): the lowest such bout of his goes plain and
+        // can then be cut. A stipulation or finish the owner chose is never touched.
+        const j = [...flexible].filter((k) => plainable(out[k]!, filled[k]!.s)).sort((p, q) => q - p)[0];
+        if (j === undefined) break;
+        out[j] = unpaced(out[j]!, filled[j]!.s);
+        continue;
+      }
       out[i] = { ...out[i]!, minutes: (out[i]!.minutes ?? 0) - 1 };
       total--;
     }

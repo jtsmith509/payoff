@@ -51,6 +51,19 @@ describe('the ringside critic', () => {
     expect(matchLine(start, e, 2).winnerId).toBe('B');
   });
 
+  it('names a paced bout as running long only past its paced stamina (final review, D207)', () => {
+    const [x, y] = Object.keys(start.wrestlers) as [string, string];
+    const phys = (start.wrestlers[x]!.grades.physicality.value + start.wrestlers[y]!.grades.physicality.value) / 2;
+    const minutes = Math.ceil(10 + (25 * phys) / 100) + 4; // past one fall's stamina, inside a paced match's (×2)
+    const ruled = { ...start, finishes: { version: 1 as const } };
+    const e = (extra: Record<string, unknown>) => ({ id: 'E4', week: 40, day: 'Sat', townId: 'T', showId: 'S', phase: 'night', type: 'match_result', participants: [x, y], payload: { matchId: 'M', position: 'main', minutes, starsRaw: 3, starsDisplay: 3, offenders: [], winnerId: x, ...extra } }) as never;
+    expect(matchLine(ruled, e({ finish: 'clean' }), 2).tiredAfter).toBeDefined();
+    expect(matchLine(ruled, e({ finish: 'clean', stip: 'falls', falls: '2-1' }), 2).tiredAfter).toBeUndefined();
+    expect(matchLine(ruled, e({ finish: 'draw', winnerId: null }), 2).tiredAfter).toBeUndefined();
+    // Without the rules nothing is paced.
+    expect(matchLine(start, e({ finish: 'draw', winnerId: null }), 2).tiredAfter).toBeDefined();
+  });
+
   it('keeps a falls match\'s stipulation, score and first fall, and words it (D207)', () => {
     const [x, y] = Object.keys(start.wrestlers) as [string, string];
     const e = (payload: Record<string, unknown>) => ({ id: 'E3', week: 40, day: 'Sat', townId: 'T', showId: 'S', phase: 'night', type: 'match_result', participants: [x, y], payload: { matchId: 'M', position: 'main', minutes: 31, starsRaw: 3, starsDisplay: 3, offenders: [], ...payload } } as unknown as SimEvent);

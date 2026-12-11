@@ -84,12 +84,17 @@ function shimResults(page) {
   const pastFile = async (sel) => { if (typeof sel === 'string' && !inFile(sel) && (await $('#sf-continue'))) { await click('#sf-continue'); await wfs('#file-dialog', { state: 'detached' }); } };
   // On personal deals (D175) any week can open on a contract renewal before the Office: a check waiting for or clicking
   // the Office takes each at the ask (the renewal checks wait for #renewal itself).
+  // A broken finish (the owner's incident) can open a week the same way: it is answered with the booker's plan, as the
+  // harness's owner does, unless the check is about the incident (#decide-recovery in what it waits for).
   const renewalsFirst = async (sel, opts = {}) => {
-    if (typeof sel !== 'string' || !/#confirm-owner/.test(sel) || /#renewal/.test(sel)) return;
-    for (let k = 0; k < 6; k++) {
-      await wfs(`${sel}, #results-continue, #renewal-accept`, opts);
-      if ((await $(sel)) || !(await $('#renewal-accept'))) break;
-      await click('#renewal-accept');
+    if (typeof sel !== 'string' || !/#confirm-owner/.test(sel) || /#renewal|#decide-recovery/.test(sel)) return;
+    for (let k = 0; k < 8; k++) {
+      await wfs(`${sel}, #results-continue, #renewal-accept, #decide-recovery`, opts);
+      if (await $(sel)) break;
+      if (await $('#renewal-accept')) { await click('#renewal-accept'); continue; }
+      if (!(await $('#decide-recovery'))) break;
+      if (await $('#take-advice')) await click('#take-advice');
+      await click('#decide-recovery');
     }
   };
   // Continue past the results, closing a Show File that opened over them first (I225).
@@ -450,7 +455,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await lineup(page);
     await page.waitForSelector('[id$="-minutes"]');
-    const minutesId = await page.$eval('[id^="loop-"][id$="-minutes"]', (el) => el.id);
+    // A plain bout: a falls bout or a draw runs at least 20, and 11 would be refused (D207).
+    const minutesId = `loop-${(await plainBouts(page))[0]}-minutes`;
     await page.fill(`#${minutesId}`, '11');
     await page.reload(); // the title screen opens; Continue resumes the saved game (D120)
     await continueRun(page);
@@ -957,7 +963,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const note = await page.textContent('#bout-count-why').catch(() => '');
     check(opts.filter((o) => o.v !== '6').every((o) => o.d) && /would drop or move/.test(note), `with locked bouts at the bottom, smaller cards are held back until they're cleared (${note.trim()})`);
     // The build survives a reload and Continue; handing off completes it.
-    const mine = Number(await page.inputValue('#bout-minutes')) - 1;
+    // One minute off, or on where a falls bout or a draw sits at its 20-minute floor (D207).
+    const cur = Number(await page.inputValue('#bout-minutes')), floor = /falls|draw/i.test(await page.textContent('#bout-summary').catch(() => '')) ? 20 : 1;
+    const mine = cur - 1 >= floor ? cur - 1 : cur + 1;
     await page.fill('#bout-minutes', String(mine));
     await page.click('#lock-bout');
     await page.reload();
@@ -1017,7 +1025,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#card-tab-big');
     const week = await page.textContent('.ticker b');
     await page.click('#card-tab-loop');
-    const [opener] = await loopBouts(page);
+    const [opener] = await plainBouts(page); // 8 minutes later on: not a falls bout or a draw (D207)
     await page.fill(`#loop-${opener}-minutes`, '61');
     await openBig(page);
     await page.click('#suggest-bout');
@@ -1136,17 +1144,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toCards(page);
     const label = await page.textContent('#run-booker');
     const bouts = await loopBouts(page);
-    const main = bouts.at(-1);
+    // The highest plain bout: a falls bout or a draw is paced and has twice the stamina (D207).
+    const main = (await plainBouts(page)).at(-1);
     const meta = await page.textContent(`#loop-${main}-fc`);
     const cardFc = await page.textContent('#loop-forecast');
     const [, usedMin, limitMin] = (await page.textContent('#loop-time')).match(/(\d+) (?:\/|of) (\d+) min/) ?? [0, 0, 0];
     let spare = Number(limitMin) - Number(usedMin);
-    // The booker's card can fill the night to the minute (D207's draws run 20 or 30); a 30-minute draw cut to 20 makes room.
-    for (const b of bouts.slice(0, -1)) {
-      if (spare >= 10) break;
-      if (await page.inputValue(`#loop-${b}-finish`) === 'draw' && await page.inputValue(`#loop-${b}-minutes`) === '30') { await page.fill(`#loop-${b}-minutes`, '20'); spare += 10; }
+    // The booker's card can fill the night to the minute (D207); every other bout cut to its floor makes room, a
+    // time-limit draw made a clean finish first so it can go under its 20 minutes.
+    for (const b of bouts.filter((x) => x !== main)) {
+      if ((await page.inputValue(`#loop-${b}-finish`).catch(() => '')) === 'draw') await page.selectOption(`#loop-${b}-finish`, 'clean');
+      const cur = Number(await page.inputValue(`#loop-${b}-minutes`)), floor = Math.max(5, Number(await page.getAttribute(`#loop-${b}-minutes`, 'min')));
+      if (cur > floor) { await page.fill(`#loop-${b}-minutes`, String(floor)); spare += cur - floor; }
     }
-    await page.fill(`#loop-${main}-minutes`, String(Number(await page.inputValue(`#loop-${main}-minutes`)) + spare));
+    const now = Number(await page.inputValue(`#loop-${main}-minutes`));
+    await page.fill(`#loop-${main}-minutes`, String(Math.min(60, now + spare)));
     const flagged = await page.textContent(`#loop-${main}-fc`);
     await runCards(page);
     // The results screen (D140) carries the week in review and the night-by-night report.
@@ -2514,7 +2526,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#card-tab-loop');
     await lineup(page);
     // an edit saves the draft; then take Tully vs Condor off both cards (the editor can't unbook a pair; the draft can)
-    const mm = await page.$eval('[id^="loop-"][id$="-minutes"]', (e) => e.id);
+    const mm = `loop-${(await plainBouts(page))[0]}-minutes`; // a falls bout or a draw has a floor of 20 (D207)
     await page.fill('#' + mm, String(Number(await page.inputValue('#' + mm)) - 1));
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
@@ -2710,7 +2722,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await lineup(page);
     const stock = await page.textContent('#loop-crowd');
     const mm = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
-    await page.fill('#' + mm[0], String(Number(await page.inputValue('#' + mm[0])) - 3));
+    // The length changed on a bout with no floor (a falls bout or a draw runs at least 20, D207).
+    const plain = (await plainBouts(page)).map((b) => `loop-${b}-minutes`).find((x) => mm.includes(x)) ?? mm[0];
+    await page.fill('#' + plain, String(Number(await page.inputValue('#' + plain)) - 3));
     const lengthOnly = await page.textContent('#loop-crowd');
     await page.click('#' + mm[0].replace(/-minutes$/, '-more'));
     await page.click('#' + mm[0].replace(/-minutes$/, '-down'));
@@ -2942,7 +2956,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const mm = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
     const main = mm[0];
     const was = Number(await page.inputValue('#' + main));
-    await page.fill('#' + main, String(was - 1));
+    // A minute off, unless that takes it under its floor (a falls main event's 20, D207): then a minute on, taken from
+    // another bout above its own floor so the card still fits its night.
+    const floor = Number((await page.getAttribute('#' + main, 'min')) ?? 1);
+    if (was - 1 < floor) {
+      for (const id of mm.slice(1)) {
+        const v = Number(await page.inputValue('#' + id)), f = Number((await page.getAttribute('#' + id, 'min')) ?? 1);
+        if (v - 1 >= Math.max(5, f)) { await page.fill('#' + id, String(v - 1)); await page.press('#' + id, 'Tab'); break; }
+      }
+    }
+    await page.fill('#' + main, String(was - 1 >= floor ? was - 1 : was + 1));
     await page.press('#' + main, 'Tab');
     // Rourke loses week 40's loop main event (D165)
     await page.click('[data-wrestler="C0012"]');
@@ -3764,7 +3787,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const bigText = await page.textContent('#big-card');
     const enabled = await page.$$eval('#big-card input[id$="-title"]', (xs) => xs.filter((x) => !x.disabled).length);
     const titled = await page.$('#big-card input[id$="-title"]:checked');
-    const bout = await titled.evaluate((x) => x.closest('.bout').querySelector('select[id$="-finish"]').id);
+    let bout = await titled.evaluate((x) => x.closest('.bout').querySelector('select[id$="-finish"]').id);
+    // A steel cage or no-DQ main event (D207) can't end in a DQ: the owner puts the title on another eligible bout that can.
+    if (await page.$(`#${bout} option[value="dq"][disabled]`)) {
+      const other = await page.$$eval('#big-card input[id$="-title"]:not(:disabled):not(:checked)', (xs) => xs.map((x) => ({ t: x.id, f: x.closest('.bout').querySelector('select[id$="-finish"]')?.id }))
+        .filter((o) => o.f && document.querySelector(`#${o.f} option[value="dq"]:not([disabled])`)));
+      await page.check(`#${other[0].t}`);
+      bout = other[0].f;
+    }
     await page.selectOption(`#${bout}`, 'dq');
     const stillTitled = !!(await page.$('#big-card input[id$="-title"]:checked'));
     const dqNote = await page.textContent('#big-card [id$="-title-dq"]');
@@ -4313,11 +4343,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const rows = (els) => { const by = new Map(); for (const e of els) { const k = Math.round(r(e).top); by.set(k, [...(by.get(k) ?? []), e]); } return [...by.values()]; };
       const steps = ['winner', 'finish', 'minutes'].map((st) => {
         const opts = [...document.querySelectorAll(`#step-${st} .step-opt`)];
-        // The finishes are a table's rows (the desk review): one width and height, each column's cells right-aligned in line.
+        // The finishes are a table's rows (the desk review): one width and height, each column's cells right-aligned in line;
+        // three of them, or four with the time-limit draw under the finishes rules (D207).
         if (st === 'finish') {
           const cols = [0, 1, 2].map((i) => new Set(opts.map((e) => Math.round(r(e.querySelectorAll('.ft-cell')[i]).right))).size);
           const spill = opts.filter((e) => [...e.querySelectorAll('*')].some((c) => { const a = r(c), b = r(e); return a.width > 1 && (a.right > b.right + 1 || a.left < b.left - 1); })).length;
-          return { st, ok: opts.length === 3 && new Set(opts.map((e) => Math.round(r(e).width))).size === 1 && new Set(opts.map((e) => Math.round(r(e).height))).size === 1 && cols.every((n) => n === 1), spill, rows: opts.length, dims: opts.map((e) => `${Math.round(r(e).width)}x${Math.round(r(e).height)}`).join(' '), cols };
+          return { st, ok: opts.length >= 3 && new Set(opts.map((e) => Math.round(r(e).width))).size === 1 && new Set(opts.map((e) => Math.round(r(e).height))).size === 1 && cols.every((n) => n === 1), spill, rows: opts.length, dims: opts.map((e) => `${Math.round(r(e).width)}x${Math.round(r(e).height)}`).join(' '), cols };
         }
         const rs = rows(opts).map((row) => ({
           widths: new Set(row.map((e) => Math.round(r(e).width))).size,
@@ -4335,7 +4366,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#suggest-bout');
     await page.click('#lock-bout');
     const shown = await page.$eval('#slot-0 .slot-detail', (e) => (e.getBoundingClientRect().height > 0 && e.scrollWidth <= e.clientWidth + 1 ? e.textContent : ''));
-    check(m.steps.every((s) => s.ok && s.spill === 0) && m.slotHeights.length === 1 && m.width <= vp.width && / wins · .+ · \d+ min/.test(shown) && errors.length === 0,
+    check(m.steps.every((s) => s.ok && s.spill === 0) && m.slotHeights.length === 1 && m.width <= vp.width && / (wins|draw)\b.* · \d+ min/.test(shown) && errors.length === 0,
       `${tag}: each row of options shares one width and height with titles and details aligned, nothing spills, the running order's rows are one height, and a locked slot shows its details in full (${shown} | ${JSON.stringify(m)})`);
     await ctx.close();
   }
@@ -4874,8 +4905,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // The finishes are a comparison table (the desk review): every row's cells line up under the same columns.
     const fin = await b.page.$$eval('#step-finish .step-opt', (els) => els.map((e) => ({ keys: [...e.querySelectorAll('.so-k')].map((k) => k.textContent.trim()), tops: [...e.querySelectorAll('.ft-cell')].map((k) => Math.round(k.getBoundingClientRect().right)) })));
     await b.ctx.close();
-    const sameRows = fin.length === 3 && fin.every((x) => x.keys.join('|') === 'Heat|Star Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
-    check(/Your calls/.test(first.text) && /Your loop main event: .+ beat .+ on all \w+ nights\. Critic [\d.]+★ average( · (Below|Above) the booker's [\d.–]+★ estimate for the \w+-night average)?/.test(first.text) && !/allowing for|critic's stars vary/.test(first.text)
+    const sameRows = fin.length >= 3 && fin.every((x) => x.keys.join('|') === 'Heat|Star Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
+    check(/Your calls/.test(first.text) && /Your loop main event: .+ (beat|won) .+ on all \w+ nights[^.]*\. Critic [\d.]+★ average( · (Below|Above) the booker's [\d.–]+★ estimate for the \w+-night average)?/.test(first.text) && !/allowing for|critic's stars vary/.test(first.text)
       && /^Critic [\d.]+★ · booker's estimate ([\d.]+–[\d.]+★|about [\d.]+★) for one night$/.test(estimate) && first.before && first.lists === 1 && landed
       && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
       && sameRows && errors.length === 0 && b.errors.length === 0,
@@ -5835,7 +5866,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /on top \(you booked it\)/.test(lock.receipt) && /^Your loop main event: /.test(lock.calls[0] ?? '')
       && /on top \(the booker's, approved\)/.test(took.receipt) && took.calls.length === 0 && /^You approved the booker's loop main event: /.test(took.approved[0] ?? '')
       && booker.calls.length === 0 && /^You approved the booker's loop main event: /.test(booker.approved[0] ?? '')
-      && [took, booker].every((x) => { const m = /main event: (.+?) beat (.+?)(,| with | by | on all | in )/.exec(x.approved[0] ?? ''); return !!m && x.nights.split(`${m[1]} beat ${m[2]}`).length === 2; })
+      // The nights line names the same result: "A beat B", or a falls bout's "A won two falls to one" (D207).
+      && [took, booker].every((x) => { const m = /main event: (.+?) (beat (.+?)(,| with | by | on all | in )|won )/.exec(x.approved[0] ?? ''); return !!m && x.nights.split(m[3] ? `${m[1]} beat ${m[3]}` : `${m[1]} won `).length === 2; })
       && lock.errors + took.errors + booker.errors === 0,
       `the hand-off is the routine week's default; the paper's Your calls are the owner's alone, the approval kept on the bout (${JSON.stringify({ lock, took: { receipt: took.receipt, calls: took.calls, approved: took.approved, nights: took.nights }, booker: { calls: booker.calls, approved: booker.approved, nights: booker.nights } })})`);
   }
@@ -9136,9 +9168,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
   // 146. Changing plans in Three Saturdays (the 0.58.0 review): on territory 16 on Easy, week 23, the owner sets
-  // Millbrook's plan (his last date, week 27, and week 28 moved there: I302, a new game has no move rules), with the
-  // Office's recommendation named apart from his plan; then A local star's, which withdraws Millbrook's week-27 and
-  // week-28 moves and keeps its own week-26 hedge. Changing a
+  // Millbrook's plan (his second date, week 26, and week 28 moved there: a new game takes the finishes rules, D207),
+  // with the Office's recommendation named apart from his plan; then A local star's, which withdraws Millbrook's week-28
+  // move and keeps its own week-26 hedge. Changing a
   // date the plan set marks it Edited, naming the change; putting it back clears the mark. The week played under it
   // remembers the plan and logs the pick; a plan picked the next week, not yet played, and the plan before it both
   // survive a rebuild by replaying the log.
@@ -9178,7 +9210,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     seen.rebuilt = { from: r.rebuilt?.from ?? null, week: r.world.week, mem: r.satAdvice ?? null, pick: r.planPick ?? null, log: r.log?.map((e) => e.pick?.plan ?? null) ?? [],
       chosen: await page.evaluate(() => [...document.querySelectorAll('#sat-plans .bid-plan')].filter((e) => [...e.querySelectorAll('.badge')].some((x) => x.textContent === 'Chosen')).map((e) => e.id)) };
     await ctx.close();
-    check(seen.town.towns['27'] === '1' && seen.town.towns['28'] === '1' && seen.town.towns['26'] === seen.start['26'] && /^Your plan · Millbrook\./.test(seen.town.mine) && /^Office recommendation · A local star: /.test(seen.town.rec)
+    check(seen.town.towns['26'] === '1' && seen.town.towns['28'] === '1' && seen.town.towns['27'] === seen.start['27'] && /^Your plan · Millbrook\./.test(seen.town.mine) && /^Office recommendation · A local star: /.test(seen.town.rec)
       && seen.star.towns['26'] === '1' && seen.star.towns['27'] === seen.start['27'] && seen.star.towns['28'] === seen.start['28'] && seen.star.towns['28'] !== '1' && /^Following the Office's plan: A local star\./.test(seen.star.lead) && !seen.star.edited
       && /Edited/.test(seen.edit) && /You changed .+'s town since the plan set it\./.test(seen.edit) && !seen.back
       && seen.w23.mem?.plan === 'star' && seen.w23.pick.includes('star') && seen.pending?.week === 24 && seen.pending?.plan === 'town'

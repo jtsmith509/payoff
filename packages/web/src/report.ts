@@ -2,7 +2,7 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { JUDGED_EPISODES, PREMISE_KINDS, calendarWeek, firstFallOf, type FallScore, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { JUDGED_EPISODES, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { titleLine } from './title';
@@ -202,11 +202,14 @@ export function criticStars(seed: number, occurrence: string, raw: number): numb
   return Math.max(0, Math.min(5, Math.round((raw + 0.35 * z) * 4) / 4));
 }
 
-/** f_time's stamina (§4.6): past it, a bout loses quality by e^(−overrun/10). Named when the bout ran 2+ minutes past it. */
-function ranLong(w: World, a: string | undefined, b: string | undefined, minutes: number): { tiredAfter?: number } {
+/**
+ * f_time's stamina (§4.6): past it, a bout loses quality by e^(−overrun/10). Named when the bout ran 2+ minutes past it.
+ * A paced bout (D207: falls or a draw under the finishes rules) has PACED_STAMINA times it, as the sim gives it.
+ */
+function ranLong(w: World, a: string | undefined, b: string | undefined, minutes: number, paced: boolean): { tiredAfter?: number } {
   const x = a ? w.wrestlers[a] : undefined, y = b ? w.wrestlers[b] : undefined;
   if (!x || !y) return {};
-  const stamina = 10 + (25 * ((x.grades.physicality.value + y.grades.physicality.value) / 2)) / 100;
+  const stamina = (10 + (25 * ((x.grades.physicality.value + y.grades.physicality.value) / 2)) / 100) * (paced ? PACED_STAMINA : 1);
   return minutes >= stamina + 2 ? { tiredAfter: Math.floor(stamina) } : {};
 }
 
@@ -223,7 +226,7 @@ export function matchLine(w: World, e: SimEvent, seed: number, before?: World): 
     official: (p.starsDisplay as number | null) ?? null, broken: ((p.offenders as string[] | undefined) ?? []).length > 0,
     ...(a && b ? { ids: [a, b] as [string, string] } : {}),
     ...(typeof p.winnerId === 'string' ? { winnerId: p.winnerId } : {}),
-    ...ranLong(w, a, b, Number(p.minutes)),
+    ...ranLong(w, a, b, Number(p.minutes), pacedMatch({ ...(typeof p.stip === 'string' ? { stip: p.stip as StipulationKind } : {}), finish: String(p.finish) as FinishType }, w.finishes)),
     ...(upsetIn(before, p.winnerId, p.winnerId === a ? b : a) ? { upset: true as const } : {}),
     ...((f) => (f ? { fall: f.move } : {}))((p.moves as Array<{ move: string; deciding: boolean }> | undefined)?.find((x) => x.deciding)),
     ...fallsOf(w, e, p),

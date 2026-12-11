@@ -13,8 +13,8 @@ import {
 
 const C = loadPinnedConstants();
 
-function cardsAt(seed: number, week: number): { view: BookerView; proposal: WeekCards } {
-  let w = startRoadToDecember({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C, { opening: 2 }).world;
+function cardsAt(seed: number, week: number, finishes = false): { view: BookerView; proposal: WeekCards } {
+  let w = startRoadToDecember({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C, { opening: 2, finishes }).world;
   while (w.week < week - 1) w = autoWeek(w, C).world;
   let a: WeekAnswers = {};
   for (let g = 0; g < 10; g++) {
@@ -91,6 +91,25 @@ describe('the builder under the finishes rules (D207)', () => {
     const r = completeCard(card, slots, C);
     expect(r.problems).toEqual([]);
     expect(r.slots.slice(1, 4).map((s) => s.minutes)).toEqual([20, 20, 5]);
+  });
+
+  it('gives up his own falls or draw when the owner\'s lengths leave no room, so his bout can be cut to fit (final review)', () => {
+    // A card where the booker calls falls or a draw on a bout below the main event; the owner books every other bout
+    // (plain, his own lengths) so that the booker's bout has 5 minutes left.
+    // Seed 7's week 50 under the rules: the booker calls a 20-minute draw in the fifth bout.
+    const at = cardsAt(7, 50, true), card = loop(at.view), n = at.proposal.loop.matches.length;
+    const done = completeCard(card, empty(n), C).slots, p = done.findIndex((s, k) => k > 0 && (s.stip === 'falls' || s.finish === 'draw'));
+    expect(p).toBeGreaterThan(0);
+    const room = ringMinutes(card, C, keptSegments(card.segments, done).length), share = room - 5, each = Math.floor(share / (n - 1));
+    const others = done.map((_, k) => k).filter((k) => k !== p);
+    const slots = done.map((s, k): BoutPlan => (k === p ? { wrestlers: s.wrestlers! }
+      : { wrestlers: s.wrestlers!, finish: 'clean', stip: null, minutes: each + (others.indexOf(k) < share - each * (n - 1) ? 1 : 0), minutesBy: 'owner' }));
+    expect(completeCard(card, slots.map((s, k) => (k === p ? s : { ...s, minutes: 5 })), C).slots[p]).toMatchObject(done[p]!.stip === 'falls' ? { stip: 'falls' } : { finish: 'draw' });
+    const r = completeCard(card, slots, C);
+    expect(r.problems).toEqual([]);
+    expect(r.slots[p]!.minutes).toBe(5);
+    expect(r.slots[p]!.stip === 'falls' || r.slots[p]!.finish === 'draw').toBe(false);
+    expect(legal(card, r.slots)).toEqual([]);
   });
 
   it('suggests a bout no shorter than its finish and stipulation allow', () => {
