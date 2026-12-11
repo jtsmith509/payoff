@@ -1058,7 +1058,6 @@ const headlinerWarn = () => {
   const p = (game?.plans ?? []).find((x) => x.headliner && !x.result && x.who.length === 2);
   return p ? { headliner: { who: p.who, week: p.until } } : {};
 };
-/** A falls bout's score as the builder shows it with the finish (D207). */
 /**
  * A result's words when it has something the old words can't say (D207): a stipulation or a time-limit draw. A plain bout
  * keeps each surface's own words.
@@ -1867,7 +1866,9 @@ function boutOutcome(rep: WeekReport, id: string, nm: (id: string) => string = n
   if (by.size === 1) {
     const w = m0.winner;
     const wd = worded(m0);
-    if (wd) return `${w ?? `${m0.a} and ${m0.b}`} ${wd.long}${all}${stars}`;
+    // The nights count goes with the result; the rest (who took the first fall, the deciding finish) only when every
+    // night says the same, since the first fall can go either way from night to night (D207).
+    if (wd) return `${w ?? `${m0.a} and ${m0.b}`} ${wd.short}${all}${new Set(ms.map((m) => worded(m)?.long)).size === 1 ? wd.long.slice(wd.short.length) : ''}${stars}`;
     if (!w) return `${m0.a} and ${m0.b} went to a no contest${all}${stars}`;
     const fin = m0.finish === 'clean' ? 'clean' : m0.finish === 'dq' ? 'by DQ' : m0.finish === 'dirty' ? 'with a dirty finish' : m0.finish;
     return `${w} beat ${w === m0.a ? m0.b : m0.a} ${fin}${all}${stars}`;
@@ -1906,7 +1907,9 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
     if (sat && sat.m.id) {
       // "As booked" only when it went the way the approved card had it: no refusal of its own, no broken finish (Codex R8).
       const bk = used.cards?.big?.matches.find((m) => m.id === sat.m.id);
-      const asBooked = !!bk && !sat.m.broken && sat.m.winner === name(bk.plannedWinner) && sat.m.finish === bk.finish
+      // A booked draw has no winner to match (D207); a booked falls match went as booked only with its score.
+      const asBooked = !!bk && !sat.m.broken && (bk.finish === 'draw' ? sat.m.winner === null : sat.m.winner === name(bk.plannedWinner)) && sat.m.finish === bk.finish
+        && (!bk.falls || !sat.m.falls || sat.m.falls === bk.falls)
         && !result.events.some((x) => x.type === 'refusal' && (x.payload as { matchId?: string }).matchId === sat.m.id);
       out[out.length - 1]!.text += ` ${sat.n.kind === 'tentpole' ? 'At the Classic' : 'On Saturday'}${asBooked ? ', as booked' : ''}: ${boutOutcome(rep, sat.m.id, name) ?? ''}.`;
       told.add(sat.m.id);

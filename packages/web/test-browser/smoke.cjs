@@ -351,6 +351,15 @@ async function bookLoopMain(page, winner, loser, finish) {
   await page.click('#complete-card');
   await page.waitForSelector('#loop-card:not(.builder)', { timeout: 60000 });
 }
+/** The loop's bouts with no draw or stipulation (D207), in running order: a length under 20 minutes is theirs to take. */
+async function plainBouts(page) {
+  const ids = await loopBouts(page), out = [];
+  for (const id of ids) {
+    const row = await page.$eval(`#loop-${id}-minutes`, (e) => ({ fin: document.getElementById(e.id.replace(/-minutes$/, '-finish'))?.value ?? '', text: e.closest('li, tr, .bout')?.textContent ?? '' }));
+    if (row.fin !== 'draw' && !/falls|cage|disqualification|leaves town/i.test(row.text)) out.push(id);
+  }
+  return out;
+}
 const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))).reverse().map((id) => id.replace(/^loop-/, '').replace(/-minutes$/, ''));
 
 (async () => {
@@ -464,9 +473,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    const [opener, second] = await loopBouts(page);
-    await page.fill(`#loop-${opener}-minutes`, '11');
-    await page.fill(`#loop-${second}-minutes`, '13');
+    // Two bouts with no draw or stipulation: under the finishes rules (D207) those run 20 minutes or more. The booker's
+    // card can fill the night to the minute, so both edits shorten a bout.
+    const [opener, second] = await plainBouts(page);
+    await page.fill(`#loop-${opener}-minutes`, '5');
+    await page.fill(`#loop-${second}-minutes`, '6');
     await page.selectOption(`#loop-${second}-finish`, 'dq');
     await page.reload();
     await continueRun(page);
@@ -475,7 +486,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await more(page); await page.click('#approve-cards');
     const ms = (await saved(page)).answers.cards.loop.matches;
     const a = ms.find((m) => m.id === opener), b = ms.find((m) => m.id === second);
-    check(v1 === '11' && v2 === '13' && a.minutes === 11 && b.minutes === 13 && b.finish === 'dq', `two lengths and a finish survive a refresh and are approved (${v1}, ${v2}; approved ${a.minutes}, ${b.minutes}, ${b.finish})`);
+    check(v1 === '5' && v2 === '6' && a.minutes === 5 && b.minutes === 6 && b.finish === 'dq', `two lengths and a finish survive a refresh and are approved (${v1}, ${v2}; approved ${a.minutes}, ${b.minutes}, ${b.finish})`);
     await ctx.close();
   }
 
@@ -512,11 +523,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const [opener] = await loopBouts(page);
     const field = `#loop-${opener}-minutes`;
     const results = [];
+    const booked = await page.inputValue(field);
     for (const bad of ['61', '12.5', '']) {
       await page.fill(field, bad);
       results.push({ bad, shown: await page.inputValue(field), disabled: await page.$eval('#approve-cards', (b) => b.disabled), flagged: await page.$eval(`#loop-${opener}-minutes-error`, (e) => !e.hidden) });
     }
-    await page.fill(field, '12');
+    await page.fill(field, booked);
     const okAgain = !(await page.$eval('#approve-cards', (b) => b.disabled));
     check(results.every((r) => r.shown === r.bad && r.disabled && r.flagged) && okAgain, `an invalid length is shown as typed, flagged, and blocks approval until fixed (${JSON.stringify(results)})`);
     // "Back to the booker's version" clears flagged text too, and approval comes back with the running time (I116).
@@ -590,7 +602,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds');
     const items = await page.$$eval('#view-feuds .item', (els) => els.map((e) => e.textContent));
     const row = items.find((t) => /Grim Spectre vs \S+ Mike Zeller|Mike Zeller vs The Grim Spectre/.test(t)) ?? '';
-    check(/1\d wk built/.test(row) && /Booker: Eligible for a payoff tonight at the Lamplight Classic/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.replace(/^.*?heat/, 'heat').slice(0, 140)})`);
+    check(/\d+ wk built/.test(row) && /Booker: Eligible for a payoff tonight at the Lamplight Classic/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.replace(/^.*?heat/, 'heat').slice(0, 140)})`);
     await page.click('#tab-roster');
     const roster = (await page.$$eval('#roster-board tbody tr', (els) => els.map((e) => e.textContent))).find((t) => /^The Grim Spectre/.test(t.trim())) ?? '';
     check(/Otis Jansen/.test(roster), `week 51, territory 24: the Roster bills The Grim Spectre and gives his real name (${roster.slice(0, 120)})`);
@@ -1128,7 +1140,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const meta = await page.textContent(`#loop-${main}-fc`);
     const cardFc = await page.textContent('#loop-forecast');
     const [, usedMin, limitMin] = (await page.textContent('#loop-time')).match(/(\d+) (?:\/|of) (\d+) min/) ?? [0, 0, 0];
-    const spare = Number(limitMin) - Number(usedMin);
+    let spare = Number(limitMin) - Number(usedMin);
+    // The booker's card can fill the night to the minute (D207's draws run 20 or 30); a 30-minute draw cut to 20 makes room.
+    for (const b of bouts.slice(0, -1)) {
+      if (spare >= 10) break;
+      if (await page.inputValue(`#loop-${b}-finish`) === 'draw' && await page.inputValue(`#loop-${b}-minutes`) === '30') { await page.fill(`#loop-${b}-minutes`, '20'); spare += 10; }
+    }
     await page.fill(`#loop-${main}-minutes`, String(Number(await page.inputValue(`#loop-${main}-minutes`)) + spare));
     const flagged = await page.textContent(`#loop-${main}-fc`);
     await runCards(page);
@@ -1451,7 +1468,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
     await page.click('#matchups-chip-new');
     await page.click('#matchups tbody tr button[id^="match-"]');
-    const start = { pressed: (await page.$$('.bout-step .step-opt[aria-pressed="true"]')).length, finishOpen: (await page.$$('#step-finish .step-opt:not([disabled])')).length === 3, why: await page.textContent('#lock-why') };
+    // Under the finishes rules (D207) a new game's finish step also offers the time-limit draw, and an optional
+    // Stipulation step sits between the winner and the finish.
+    const steps = await page.$$eval('.bout-step', (els) => els.map((e) => e.id).join(','));
+    const start = { pressed: (await page.$$('.bout-step .step-opt[aria-pressed="true"]')).length, finishOpen: (await page.$$('#step-finish .step-opt:not([disabled])')).length === 4, why: await page.textContent('#lock-why') };
     const whys = [];
     const why = async () => whys.push(...(await page.$$eval('.booker-why', (els) => els.map((e) => e.textContent))));
     const winners = await page.$$eval('#step-winner .step-opt', (els) => els.map((e) => e.textContent));
@@ -1468,7 +1488,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#' + pick);
     const ready = !(await page.$eval('#lock-bout', (b) => b.disabled));
     const calls = (await page.$$('.bout-step .booker-call')).length;
-    const base = start.pressed === 0 && start.finishOpen && /Choose the winner/.test(start.why) && winners.length === 2 && finishes.length === 3 && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
+    const base = start.pressed === 0 && start.finishOpen && /Choose the winner/.test(start.why) && winners.length === 2 && finishes.length === 4 && /Time-limit draw/.test(finishes[3]) && steps === 'step-winner,step-stip,step-finish,step-minutes' && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
     if (lvl === 'hard') {
       check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && new Set(whys).size === 3,
         `Hard: the three steps show no projections, only the booker's call and his reasons (${[...new Set(whys)].join(' | ').slice(0, 120)})`);
@@ -1574,6 +1594,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
     await page.click('#play-go');
     await page.waitForSelector('#recap');
+    // Under the finishes rules (D207) this year's Spectre feud is a fresh one by the Classic; aged past MAX_RUN in the
+    // save, it is the stale feud the strip must name.
+    const s0 = await saved(page);
+    const ids = Object.entries(s0.world.wrestlers).filter(([id, x]) => /Grim Spectre|Mike Zeller/.test(`${x.ringName ?? ''} ${s0.world.characters?.[id]?.name ?? ''}`)).map(([id]) => id);
+    const rel = s0.world.relationships.find((r) => r.program && ids.includes(r.a) && ids.includes(r.b));
+    rel.program.weeks = 14;
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), JSON.stringify(s0));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     await page.click('#tab-feuds');
     const strip = (await page.textContent('#classic-strip')).replace(/\s+/g, ' ');
     const spectre = (await page.$$eval('.feud-plan', (els) => els.map((e) => e.textContent))).find((t) => /Grim Spectre/.test(t)) ?? '';
@@ -2625,8 +2655,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#run-week');
     await page.waitForSelector('#week-headline', { timeout: 60000 });
     const refusal = await page.textContent('#decision-lines').catch(() => '');
-    check(/Your loop main event: .+ beat .+ on all \w+ nights/.test(mine) && /refused his loss: you changed the finish\. .+ beat .+/.test(refusal) && /(On Saturday|At the Classic), as booked: /.test(refusal) && errors.length === 0,
-      `the week's lines say what the owner's decisions changed (${refusal.trim().slice(0, 150)})`);
+    // Under the finishes rules (D207) the booker's main event can be a falls match: the nights count goes with the
+    // result, never after who took the first fall, which can differ from night to night.
+    check(/Your loop main event: .+ (beat .+|won [^;]+|went [^;]+|fought [^;]+) on all \w+ nights/.test(mine) && !/took the first fall on all/.test(mine) && /refused his loss: you changed the finish\. .+ beat .+/.test(refusal) && /(On Saturday|At the Classic), as booked: /.test(refusal) && errors.length === 0,
+      `the week's lines say what the owner's decisions changed (${mine.trim().slice(0, 150)} | ${refusal.trim().slice(0, 400)} | errors ${errors.length})`);
     await ctx.close();
   }
   // L4: in the question before a run, Change the cards sits beside Run anyway; a save's name survives export and import,
