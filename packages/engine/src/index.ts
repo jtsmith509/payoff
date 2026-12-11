@@ -45,6 +45,7 @@ export * from './ai/owner';
 export * from './ai/booker';
 export * from './ai/style';
 export * from './ai/judgment';
+export * from './ai/finishes';
 export * from './ai/route';
 export * from './ai/backstage';
 export * from './sim/refusal';

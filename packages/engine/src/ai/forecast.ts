@@ -16,6 +16,7 @@ import { defaultAllocation } from '../match/allocation';
 import { positionLabel } from '../sim/card';
 import { PHASE_WEIGHTS } from '../sim/phases';
 import { calendarWeek } from '../sim/calendar';
+import { PACED_STAMINA } from '../sim/stipulation';
 import { heatValue, heatWeek, pairKey } from '../rel/relationships';
 import type { BookerRosterEntry, BookerView } from './view';
 import { FIT_PHASE_INDEX, fitFactor, styleFit } from '../match/fit';
@@ -48,6 +49,8 @@ export interface BoutForecastInput {
   readonly productionDial?: DialLevel;
   /** The tentpole's occasion lift from the event budget (1 if none). */
   readonly occasion?: number;
+  /** A paced match under the finishes rules (D207): falls or a draw, worked at PACED_STAMINA times the stamina. */
+  readonly paced?: boolean;
 }
 
 export interface BoutForecast {
@@ -96,7 +99,7 @@ function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry,
   const b = build({
     minutes, label: i.label, meanPhysicality: (x.est.physicality + y.est.physicality) / 2,
     production: i.shares?.production ?? share.production, hype: i.shares?.hype ?? share.hype, matchCount: i.matchCount,
-    dial: i.productionDial ?? 'normal', storyAngle: false,
+    dial: i.productionDial ?? 'normal', storyAngle: false, ...(i.paced ? { paced: true } : {}),
     ...(c.LENGTH_RULE === 1 ? { range: lengthRange(workOf(x), workOf(y), i.label) } : {}),
   });
   return raw * heatMult(heat, c) * alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same) * b * (i.occasion ?? 1);
@@ -113,7 +116,9 @@ export function boutForecast(view: BookerView, i: BoutForecastInput, c: Constant
   const s = clamp(0.8 * ((x.est.storytelling + y.est.storytelling) / 2 / 100) + 0.2 * (view.booker.matchMaking / 100), 0, 1);
   const up = c.SIGMA_BASE * (1 - 0.6 * s), down = up * (1 + c.KAPPA * (1 - s));
   const estimate = 0.06 * (1.1 - clamp(view.booker.talentEvaluation, 0, 100) / 100);
-  const overrun = Math.max(0, i.minutes - estimatedStamina(x, y));
+  // A paced match (D207) is worked at PACED_STAMINA times the stamina.
+  const stamina = estimatedStamina(x, y) * (i.paced ? PACED_STAMINA : 1);
+  const overrun = Math.max(0, i.minutes - stamina);
   const work = (i.kind === 'loop' ? WORK_SPREAD : WORK_SPREAD_BIG) + OVERRUN_SPREAD * overrun;
   // His heat estimate is B̂^E, and B̂'s error (§1.6: 0.08 × (1.1 − MatchMaking/100)) grows with the feud's exponent E,
   // so a built-up feud (usually the main event) is the one he's least sure of; through HEAT_MULT it moves the match.
@@ -121,7 +126,7 @@ export function boutForecast(view: BookerView, i: BoutForecastInput, c: Constant
   const heatErr = pair ? (c.HEAT_MULT_EXP * pair.exponent * 0.08 * (1.1 - clamp(view.booker.matchMaking, 0, 100) / 100)) / pair.estBase : 0;
   const low = starsFrom(M * (1 - Z80 * Math.hypot(down, estimate, work, heatErr)), c), high = starsFrom(M * (1 + Z80 * Math.hypot(up, estimate, work, heatErr)), c);
   const recommended = recommendedMinutes(x, y, i.label, c);
-  const stamina = estimatedStamina(x, y), ideal = tOpt(i.label);
+  const ideal = tOpt(i.label);
   const length = i.minutes > stamina + 2 ? 'long' : i.minutes < ideal * 0.6 ? 'short' : 'ok';
   return { stars: { low, mid: starsFrom(M, c), high }, recommended, stamina, ideal, atRecommended: starsFrom(expectedM(view, x, y, i, recommended, c), c), length };
 }

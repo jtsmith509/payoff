@@ -1839,7 +1839,7 @@ segments: one per building program on the loop card; the better talker by estima
 building to December: on the build months' big shows, save at most TENTPOLE_SAVED_FEUDS of the hottest feuds due a blowoff whose program weeks at the tentpole stay ≤ MAX_RUN (built like any program, the turn by DQ; they keep their promos); the rest blow off  [overrides O98, O100]
 minutes = min(planned, ⌊10 + 25 × mean estimated Physicality/100⌋): never past the pair's estimated stamina  [override O100]
 minutes: t_opt of the slot (loop), +5 on big cards
-running time (D116, I233): while Σ minutes + PROMO_MINUTES × promos > the show's, −1 min from the longest bout below the main event (the lower on a tie), then from the main event; never below MATCH_MINUTES_MIN (a draw DRAW_MIN_MINUTES)
+running time (D116, I233): while Σ minutes + PROMO_MINUTES × promos > the show's, −1 min from the longest bout below the main event (the lower on a tie), then from the main event; never below MATCH_MINUTES_MIN or a stipulation's shortest; a draw keeps its time limit (D207)
 ```
 
 | Constant | Current value |

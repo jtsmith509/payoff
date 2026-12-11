@@ -35,7 +35,14 @@ export type IdeaWhyCode =
   | 'over_protected' // a top-three Star Power doesn't lose clean
   | 'over_rematch' // last week's loser gets it back
   | 'over_again' // he beat him last week, and beats him again
-  | 'over_upset'; // the alternative: the other one wins
+  | 'over_upset' // the alternative: the other one wins
+  // The finishes pass (D207), over the idea a bout was booked from:
+  | 'draw_even' // a time-limit draw keeps two evenly matched men even
+  | 'draw_equal' // the challenger goes the distance with the champion: it makes him his equal
+  | 'draw_rematch' // a time-limit draw sells the rematch
+  | 'falls_main' // two out of three falls as the main event's format
+  | 'falls_sweep' // he goes over in straight falls
+  | 'stip_blowoff'; // a stipulation to end the feud
 
 export interface IdeaWhy {
   readonly code: IdeaWhyCode;

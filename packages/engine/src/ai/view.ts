@@ -1,15 +1,16 @@
 import { estimateIndex, estimateKey, estimateValue, type EstimateBook } from '../core/belief';
-import type { World } from '../model/world';
+import type { FinishRules, World } from '../model/world';
 import { calendarOf } from '../sim/calendar';
 import type { Constants } from '@payoff/constants';
 import { turnShare } from '../rel/turn';
 import { clamp } from '../core/numeric';
-import { divisionOf, type Alignment, type BookerGrades, type Division, type FeatureStyle, type Meeting, type RosterStyle, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState, type SaturdayHouse } from '../model/types';
+import { divisionOf, type Alignment, type BookerGrades, type Division, type FeatureStyle, type Meeting, type RosterStyle, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState, type SaturdayHouse, type StipulationKind } from '../model/types';
 import type { Cents } from '../core/money';
 import type { AddedSaturday, CalendarWeek } from '../sim/calendar';
 import { attractionDatesLeft, attractionOpen, type Attraction } from '../sim/attraction';
 import { billedWeight, ringStyleOf, type RingStyle } from '../gen/profile';
 import { settledCost } from '../rel/settled';
+import { freshnessTable } from '../sim/stipulation';
 
 /**
  * AI views (brief §3.9): what each AI may see. Its own estimates (spec §1.6),
@@ -119,6 +120,13 @@ export interface BookerView {
   readonly styleFit?: true;
   /** The Saturdays a scenario added to the calendar (D192): the booker plans around them. */
   readonly saturdays?: readonly AddedSaturday[];
+  /**
+   * The finishes rules (D207): the booker books draws, falls and stipulations by habit (`finishesPass`), keyed by the
+   * world's `seed`, and prefers the freshest stipulation (`stipFresh`). All three are absent without the rules.
+   */
+  readonly finishes?: FinishRules;
+  readonly seed?: number;
+  readonly stipFresh?: Readonly<Partial<Record<StipulationKind, number>>>;
   /** The promotion's championship, when it has one (D138): its ID, who holds it (null: vacant), and who may compete for it. */
   readonly title?: { readonly id: string; readonly holder: string | null; readonly eligible?: readonly string[]; /** Its advertised crowning week (D168): not on the line before it. */ readonly crowning?: number };
 }
@@ -247,7 +255,13 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settledOf(world, r, cal.week)) });
   }
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
+}
+
+/** The finishes rules' part of the booker's view (D207): empty without them. */
+export function finishesView(world: Pick<World, 'finishes' | 'identity' | 'promotion'>, week: number): Pick<BookerView, 'finishes' | 'seed' | 'stipFresh'> {
+  if (!world.finishes) return {};
+  return { finishes: world.finishes, seed: world.identity.seed, stipFresh: freshnessTable(week, world.promotion?.stipLastRun) };
 }
 
 /** The pair's settled cost in `week` under the settled rules (D187), as a BookerPair field: empty when there is none. */

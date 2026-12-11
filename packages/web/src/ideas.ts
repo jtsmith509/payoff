@@ -77,6 +77,13 @@ export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: 
     case 'over_rematch': text = `${w} lost last week: ${wp.he} gets it back.`; break;
     case 'over_again': text = `${w} beat ${lp.him} last week and does it again.`; break;
     case 'over_upset': text = `The other way: ${w} wins ${how}.`; break;
+    // The finishes pass's reasons (D207): a bout's own idea never carries them, but the type is shared.
+    case 'draw_even': text = `${w} and ${l} are too even to split: the time limit runs out.`; break;
+    case 'draw_equal': text = `${w} goes the distance with the champion: it makes ${wp.him} ${lp.his} equal.`; break;
+    case 'draw_rematch': text = `A draw sells the rematch.`; break;
+    case 'falls_main': text = `Two out of three falls for the main event.`; break;
+    case 'falls_sweep': text = `${w} goes over in straight falls.`; break;
+    case 'stip_blowoff': text = `A stipulation to end the feud.`; break;
   }
   return why.business ? `${text} (${l} won't agree to lose here, so the booking changed.)` : text;
 }

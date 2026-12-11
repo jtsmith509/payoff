@@ -59,8 +59,8 @@ export const pacedMatch = (m: Pick<MatchBooking, 'stip' | 'finish'>, rules: Fini
 /** The Star Power transfer multiplier of a falls score: a sweep takes more. */
 export const fallsTransfer = (falls: FallScore | undefined): number => (falls === '2-0' ? SWEEP_TRANSFER : 1);
 
-/** FNV-1a over a string, to 0–1: the first fall is text, so it draws from no stream. */
-function unitHash(key: string): number {
+/** FNV-1a over a string, to 0–1: the first fall and the booker's finishes habits (D207) are keyed by text, so they draw from no stream. */
+export function unitHash(key: string): number {
   let h = 0x811c9dc5;
   for (let k = 0; k < key.length; k++) {
     h ^= key.charCodeAt(k);

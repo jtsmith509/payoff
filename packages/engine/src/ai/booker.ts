@@ -8,11 +8,12 @@ import { calendarWeek } from '../sim/calendar';
 import { ATTRACTION_APPEAL } from '../sim/attraction';
 import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MIN, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
-import { DRAW_MIN_MINUTES } from '../sim/stipulation';
+import { DRAW_MIN_MINUTES, STIPULATION_RULES } from '../sim/stipulation';
 import { crowningBooking } from '../sim/title';
 import { alignMult, heatMult, qbasePair } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
-import { boutIdeas, protectedStarsOf } from './judgment';
+import { boutIdeas, protectedStarsOf, type BoutIdea } from './judgment';
+import { finishLine, finishesPass, fitFinishes } from './finishes';
 import { PREMISE_TITLE, bookerPremise, openPremise, premiseIdea, type PremiseChoice, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { FEUD_SPEAKER_MARGIN, credibleNewcomer, featuredSlots, feudRunsOn, newcomerBout, promoSpeaker, rosterLift, styleNote, styledOrder } from './style';
 
@@ -233,7 +234,8 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     const speakers: Array<readonly [string, string]> = [];
     // Each bout's job, winner, finish and length: the booker's judgment (D165), shared with the booking assistant.
     const onTrack: Array<readonly [string, string]> = [];
-    const matches: MatchBooking[] = order.map((p, k) => {
+    const chosen: BoutIdea[] = [];
+    let matches: MatchBooking[] = order.map((p, k) => {
       const blowoff = kind !== 'loop' && p.blowoff;
       const ideas = boutIdeas(view, p.a, p.b, { label: positionLabel(k, n), kind, program: p.program, blowoff }, c, protectedStars);
       // A premise feud is booked to its route where his rules allow (D178); a program's loop week carries its promo.
@@ -241,6 +243,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       const pick = prem ? premiseIdea(prem, ideas, blowoff, kind === 'loop') : 0;
       if (pick) onTrack.push([p.a, p.b]);
       const idea = ideas[pick];
+      chosen.push(idea);
       return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: idea.winner, finish: idea.finish, minutes: idea.minutes, ...(blowoff ? { blowoff: true } : {}) };
     });
     const segments: SegmentBooking[] = kind === 'loop'
@@ -262,6 +265,9 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       const k = holder === null ? (matches.map((m, j) => (ok(m) ? j : -1)).filter((j) => j >= 0).at(-1) ?? -1) : matches.findIndex((m) => m.wrestlers.includes(holder) && ok(m));
       if (k >= 0) matches[k] = holder === null ? crowningBooking({ ...matches[k]!, title: titleId }) : { ...matches[k]!, title: titleId };
     }
+    // His finishes habits (D207): draws, falls on the main event, a blowoff's stipulation; a draw the show can't fit goes back.
+    const fin = finishesPass(view, kind, matches, chosen, c, view.finishes);
+    if (fin.matches !== matches) matches = fitFinishes(fin.matches, matches, segments.length, kind, c);
     const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
     // The booker's one line for what his philosophy decided here (D158). A feud run on keeps its promo on the loop too.
     const styled = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))] });
@@ -270,6 +276,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     const lines = [
       ...(kind === 'loop' ? picked.map((q) => `I'd sell ${name(q.a)} and ${name(q.b)} as ${PREMISE_TITLE[q.kind]}.`) : []),
       ...onTrack.map(([a, b]) => `I booked ${name(a)} and ${name(b)} to keep ${PREMISE_TITLE[premiseOn.get(pairKey(a, b))!.kind]} on track.`),
+      ...matches.filter((m) => fin.why[m.id]).map((m) => finishLine(fin.why[m.id]!, m, name)),
     ];
     const note = lines.length ? [styled, ...lines].filter(Boolean).join(' ') : styled;
     return { card: kind === 'tentpole' ? { ...card, ...concentrate(n) } : card, note };
@@ -292,11 +299,13 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
  * The card's bouts fitted to its show's running time (D116, I233): each bout's length is judged on its own (D165), so
  * six long bouts and three promos can run a minute or two past the show. While they do, a minute comes off the longest
  * bout below the main event (the lower one on a tie), and only when every one of those is down to its shortest, off the
- * main event. A bout keeps MATCH_MINUTES_MIN, a draw DRAW_MIN_MINUTES. Bouts that already fit come back unchanged.
+ * main event. A bout keeps MATCH_MINUTES_MIN and its stipulation's shortest; a draw keeps its time limit (D207). Bouts that
+ * already fit come back unchanged.
  */
 export function fitToShow(matches: readonly MatchBooking[], promos: number, kind: CardKind, c: Constants): MatchBooking[] {
   const minutes = matches.map((m) => m.minutes);
-  const floor = (k: number) => (matches[k]!.finish === 'draw' ? DRAW_MIN_MINUTES : MATCH_MINUTES_MIN);
+  // A draw keeps its time limit (D207), a stipulation its shortest; an old world's draw (none booked by him) DRAW_MIN_MINUTES.
+  const floor = (k: number) => { const m = matches[k]!; return m.finish === 'draw' ? Math.max(DRAW_MIN_MINUTES, m.stip ? STIPULATION_RULES[m.stip].minMinutes : 0, m.minutes) : m.stip ? Math.max(MATCH_MINUTES_MIN, STIPULATION_RULES[m.stip].minMinutes) : MATCH_MINUTES_MIN; };
   let over = minutes.reduce((a, b) => a + b, 0) + c.PROMO_MINUTES * promos - showMinutes(kind, c);
   const main = matches.length - 1;
   while (over > 0) {
@@ -426,7 +435,7 @@ export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
     'building to December: on the build months\' big shows, save at most TENTPOLE_SAVED_FEUDS of the hottest feuds due a blowoff whose program weeks at the tentpole stay ≤ MAX_RUN (built like any program, the turn by DQ; they keep their promos); the rest blow off  [overrides O98, O100]',
     'minutes = min(planned, ⌊10 + 25 × mean estimated Physicality/100⌋): never past the pair\'s estimated stamina  [override O100]',
     'minutes: t_opt of the slot (loop), +5 on big cards',
-    'running time (D116, I233): while Σ minutes + PROMO_MINUTES × promos > the show\'s, −1 min from the longest bout below the main event (the lower on a tie), then from the main event; never below MATCH_MINUTES_MIN (a draw DRAW_MIN_MINUTES)',
+    'running time (D116, I233): while Σ minutes + PROMO_MINUTES × promos > the show\'s, −1 min from the longest bout below the main event (the lower on a tie), then from the main event; never below MATCH_MINUTES_MIN or a stipulation\'s shortest; a draw keeps its time limit (D207)',
   ].join('\n'),
   constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'TENTPOLE_BUILD_MONTHS', 'TENTPOLE_SAVED_FEUDS', 'MAX_RUN', 'MAX_CARD_MATCHES', 'SHOW_MINUTES_LOOP', 'SHOW_MINUTES_BIG', 'PROMO_MINUTES'],
   compute: (i: BookerCaseInput, c: Constants, rng?: RngSource) => {
