@@ -9,16 +9,15 @@
  * Voices (1950s): the town paper reports the work as sport (in character); the booker writes the owner a plain memo
  * in the business's own terms; a phone message slip records what an outside promoter said, attributed to him.
  */
-import { calendarWeek, pronouns, type Division, type FactClaim, type InboxItem } from '@payoff/engine';
+import { pronouns, type Division, type FactClaim, type InboxItem } from '@payoff/engine';
+import { dateShort, deliveredDate, nightDate } from './civil';
+import type { ClippingPaper, MemoPaper, Paper, SlipPaper } from './paper';
+import { clockTime, exchange, madeUpName, madeUpWomanName } from './stationery';
 
-export interface Rendered {
-  /** e.g. "The Millbrook Courier · Thursday, year 3, week 1 (Jan)" */
-  readonly masthead: string;
-  readonly headline: string;
-  readonly body: string;
-}
+export * from './paper';
+export * from './stationery';
 
-/** What the renderer needs besides the item: town names and an office's label (the item carries people's names). */
+/** What the renderer needs besides the item: town names, an office's label, the promotion (the item carries people's names). */
 export interface Directory {
   readonly townName: (townId: string) => string;
   readonly officeOf: (contactId: string) => string | undefined;
@@ -27,11 +26,18 @@ export interface Directory {
    * function) is an undivided world: every word reads as it always has.
    */
   readonly divisionOf?: (id: string) => Division | undefined;
+  /** The promotion as the memo's header and a letter's inside address give it (Parking lot 73). */
+  readonly office: { readonly name: string; readonly town: string; readonly building: string };
+  /** A town's building, for the paper's story; absent, "the <town> arena". */
+  readonly buildingOf?: (townId: string) => string;
+  /** Every name in the world, so a made-up name (a switchboard operator, a typist) never matches one. */
+  readonly taken: ReadonlySet<string>;
 }
 
 const DAY_NAMES: Readonly<Record<string, string>> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
 const PAPERS = ['Courier', 'Gazette', 'Ledger', 'Herald', 'Sentinel', 'Evening Star', 'Register', 'Daily News'];
 const POSITION_WORDS: Readonly<Record<string, string>> = { main: 'main event', semi: 'semi-final', third: 'third bout', fourth: 'fourth bout', fifth: 'fifth bout', opener: 'opening bout' };
+/** How the booker names a finish. */
 const FINISH_WORDS: Readonly<Record<string, string>> = { clean: 'clean', dirty: 'with a dirty finish', dq: 'by disqualification', count_out: 'by count-out', no_contest: 'in a no contest' };
 
 /** A stable small number from a string, to pick a paper's name. */
@@ -39,13 +45,6 @@ const pickIndex = (s: string, n: number) => [...s].reduce((a, ch) => (a * 31 + c
 
 export function paperName(townName: string): string {
   return `The ${townName} ${PAPERS[pickIndex(townName, PAPERS.length)]}`;
-}
-
-/** When the item was delivered, in words: "Thursday, year 3, week 1 (Jan)", "Monday morning, …" or "End of the week, …". */
-export function deliveredWhen(it: InboxItem): string {
-  const cal = calendarWeek(it.deliveredWeek);
-  const when = it.deliveredPhase === 'night' && it.deliveredDay ? DAY_NAMES[it.deliveredDay] : it.deliveredPhase === 'end_of_week' ? 'End of the week' : 'Monday morning';
-  return `${when}, year ${cal.year}, week ${cal.weekOfYear} (${cal.monthName})`;
 }
 
 /** The night of an incident, from its key `W<week>-<day>/<match>`: "Monday night" (or "that night"). */
@@ -59,97 +58,120 @@ export const RENDERED_CLAIMS: readonly FactClaim[] = ['match_result', 'title_cha
 
 /** Cents in dollars, as the office writes them. */
 const usd = (c: unknown) => `$${Math.round(Number(c) / 100).toLocaleString('en-US')}`;
-const pts = (p: unknown) => Number(p).toFixed(2);
+/** Points of the house as the office writes them: "2 points", "1.5 points". */
+const pts = (p: unknown) => `${Number(Number(p).toFixed(2))} point${Number(p) === 1 ? '' : 's'}`;
+/** A game week as a date: "the week of March 10". */
+const weekOf = (w: unknown, otherwise: string) => (typeof w === 'number' ? `the week of ${dateShort(nightDate(w, 'Mon'))}` : otherwise);
+const Cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const list = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
-export function renderItem(it: InboxItem, dir: Directory): Rendered {
+/**
+ * An item as the paper it came on (Parking lot 73): the town paper's clipping, the booker's memo, the switchboard's
+ * slip. Each says only what the item holds, in the words of 1952; the date is the civil date it arrived.
+ */
+export function renderItem(it: InboxItem, dir: Directory): Paper {
   const name = (id: unknown): string => (typeof id === 'string' ? it.names[id] ?? 'someone' : 'nobody');
   const pro = (id: unknown) => pronouns(typeof id === 'string' ? dir.divisionOf?.(id) : undefined);
-  const memo = (headline: string, body: string): Rendered => ({ masthead: `Office memo · from ${name(it.sender)} · ${deliveredWhen(it)}`, headline, body });
+  const date = deliveredDate(it);
   const c = it.content;
+  const memo = (re: string, ...paragraphs: string[]): MemoPaper => {
+    const fromName = name(it.sender);
+    return { kind: 'memo', date, subject: re, from: fromName, office: dir.office.name, to: 'The Boss', fromName, re, paragraphs, initial: fromName.charAt(0).toUpperCase() };
+  };
+  const townOf = () => (it.sender.startsWith('press:') ? it.sender.slice(6) : undefined);
+  const clipping = (headline: string, story: string[], deck?: string): ClippingPaper => {
+    const t = townOf();
+    const paper = t ? paperName(dir.townName(t)) : 'The Sports Wire';
+    return { kind: 'clipping', date, subject: headline, from: paper, paper, headline, ...(deck ? { deck } : {}), story };
+  };
+  const building = () => { const t = townOf(); return t ? dir.buildingOf?.(t) ?? `the ${dir.townName(t)} arena` : 'the arena'; };
+  const night = () => (it.occurredDay ? `${DAY_NAMES[it.occurredDay]} night` : 'last night');
   switch (it.claim) {
     case 'match_result': {
-      const town = it.sender.startsWith('press:') ? dir.townName(it.sender.slice(6)) : 'town';
       const [a, b] = it.subjects.map(name);
       const what = POSITION_WORDS[String(c.position)] ?? 'bout';
-      const night = it.occurredDay ? `${DAY_NAMES[it.occurredDay]} night` : 'last night';
-      const masthead = `${paperName(town)} · ${deliveredWhen(it)}`;
+      const mins = typeof c.minutes === 'number' ? c.minutes : null;
       if (c.finish === 'no_contest') {
-        return { masthead, headline: 'NO DECISION IN MAT FEATURE', body: `The ${what} at the ${town} arena ${night} between ${a} and ${b} ended without a decision after ${c.minutes} minutes, when the referee stopped the contest.` };
+        return clipping('NO DECISION IN MAT FEATURE', [`The ${what} at ${building()} ${night()} between ${a} and ${b} ended without a decision${mins ? ` after ${mins} minutes` : ''}, when the referee stopped the contest.`]);
       }
-      return { masthead, headline: `${name(c.winnerId).toUpperCase()} WINS`, body: `${name(c.winnerId)} won the ${what} at the ${town} arena ${night} in ${c.minutes} minutes, ${FINISH_WORDS[String(c.finish)] ?? ''}.`.replace(' ,', ',').replace(', .', '.') };
+      const W = name(c.winnerId), L = c.winnerId === it.subjects[0] ? b : a;
+      const how = c.finish === 'dirty' ? ', with help the referee never saw' : c.finish === 'dq' ? ` when the referee disqualified ${L}` : c.finish === 'count_out' ? `, ${L} counted out on the floor` : '';
+      return clipping(`${W.toUpperCase()} WINS`, [`${W} won the ${what} at ${building()} ${night()} over ${L}${mins ? ` in ${mins} minutes` : ''}${how}.`], mins ? `${Cap(what)} Goes ${mins} Minutes` : undefined);
     }
     // The championship on the sports page (D138; Codex R11): a new champion the morning after, a vacancy when it's announced.
     case 'title_change': {
-      const town = it.sender.startsWith('press:') ? dir.townName(it.sender.slice(6)) : 'town';
-      const night = it.occurredDay ? `${DAY_NAMES[it.occurredDay]} night` : 'last night';
       const belt = String(c.title ?? 'championship');
       const how = c.finish === 'dirty' ? ', with help the referee never saw' : '';
-      return {
-        masthead: `${paperName(town)} · ${deliveredWhen(it)}`, headline: `${name(c.to).toUpperCase()} NEW ${belt.toUpperCase()} HOLDER`,
-        body: c.from ? `${name(c.to)} took the ${belt} from ${name(c.from)} at the ${town} arena ${night}${how}.` : `${name(c.to)} won the vacant ${belt} at the ${town} arena ${night}${how}.`,
-      };
+      return clipping(`${name(c.to).toUpperCase()} NEW ${belt.toUpperCase()} HOLDER`,
+        [c.from ? `${name(c.to)} took the ${belt} from ${name(c.from)} at ${building()} ${night()}${how}.` : `${name(c.to)} won the vacant ${belt} at ${building()} ${night()}${how}.`]);
     }
     case 'title_vacated': {
       const belt = String(c.title ?? 'championship');
-      const why = c.reason === 'retired' ? 'has retired' : c.reason === 'released' ? 'is no longer with the promotion' : 'has left the territory';
-      return { masthead: `Sports wire · ${deliveredWhen(it)}`, headline: `${belt.toUpperCase()} VACANT`, body: `${name(c.holder)} ${why}, and the ${belt} ${pro(c.holder).he} held is vacant until it's won at a big show.` };
+      const why = c.reason === 'retired' ? 'has retired from the ring' : c.reason === 'released' ? 'is no longer with the promotion' : 'has left the territory';
+      return clipping(`${belt.toUpperCase()} VACANT`, [`${name(c.holder)} ${why}, and the ${belt} ${pro(c.holder).he} held is vacant until it is won at a big show.`]);
     }
     case 'finish_deviation': {
-      const booked = c.booked as { winner: string | null; finish: string };
-      const offenders = (c.offenders as string[]).map(name).join(' and ');
-      return memo('Re: tonight\'s finish', `It was booked for ${name(booked.winner)} to go over, ${FINISH_WORDS[booked.finish] ?? booked.finish}. ${offenders} wouldn't do business: fought it at the finish, and the referee threw it out. Your call on what we do about it. I'll need to know before I book next week.`);
+      const booked = (c.booked ?? {}) as { winner?: string | null; finish?: string };
+      const offenders = list(((c.offenders as string[] | undefined) ?? []).map(name)) || 'Somebody';
+      const plan = booked.winner ? `It was booked for ${name(booked.winner)} to go over, ${FINISH_WORDS[booked.finish ?? ''] ?? 'clean'}.` : 'It was booked to end without a winner.';
+      return memo(`${Cap(night())}'s finish`, `${plan} ${offenders} wouldn't do business: fought it at the finish, and the referee threw it out.`, 'Your call on what we do about it. I need to know before I book next week.');
     }
     case 'outside_account': {
       const who = name(c.about);
+      const caller = name(c.contactId);
       const office = typeof c.contactId === 'string' ? dir.officeOf(c.contactId) : undefined;
-      const caller = `${name(c.contactId)}${office ? `, ${office}` : ''}`;
-      return {
-        masthead: `While you were out · ${deliveredWhen(it)}`,
-        headline: `${caller} called re: ${who}`,
-        body: `Heard about the trouble in your town. ${c.account === 'unreliable' ? `Says ${who} is trouble and you shouldn't trust ${pro(c.about).him} with a finish.` : `Says ${who} is a reliable hand.`} Wants you to call him back.`,
+      const said = c.account === 'unreliable' ? `Says ${who} is trouble, wouldn't trust ${pro(c.about).him} with a finish.` : `Says ${who} is a reliable hand.`;
+      const slip: SlipPaper = {
+        kind: 'slip', date, subject: `Re: ${who}`, from: caller, for: 'The Boss', time: clockTime(it.id, 9 * 60, 17 * 60), caller, of: office ?? '',
+        phone: typeof c.contactId === 'string' ? exchange(`contact:${c.contactId}`) : '', boxes: ['telephoned', 'please_call'],
+        message: `Heard about the trouble in your town. ${said} Wants you to call back.`, takenBy: madeUpWomanName(`switchboard:${dir.office.name}`, dir.taken),
       };
+      return slip;
     }
-    case 'recovery_deferred':
-      return memo('Re: looking into it', `I'll ask around about ${(c.offenders as string[]).map(name).join(' and ')} and have something for you next week. ${pro((c.offenders as string[])[0]).He} keeps working in the meantime.`);
+    case 'recovery_deferred': {
+      const offs = (c.offenders as string[] | undefined) ?? [];
+      return memo(list(offs.map(name)) || 'Looking into it', `I'll ask around about ${list(offs.map(name)) || 'it'} and have something for you next week. ${pro(offs[0]).He} keeps working in the meantime.`);
+    }
     case 'booker_finding':
-      return memo(`Re: ${name(c.about)}`, c.account === 'unreliable' ? `I asked around. My read: ${pro(c.about).he}'s trouble.` : `I asked around. My read: ${pro(c.about).he}'s reliable. Whatever happened ${incidentNight(c.incident)} isn't ${pro(c.about).his} habit.`);
+      return memo(name(c.about), c.account === 'unreliable' ? `I asked around. My read: ${pro(c.about).he}'s trouble.` : `I asked around. My read: ${pro(c.about).he}'s reliable. Whatever happened ${incidentNight(c.incident)} isn't ${pro(c.about).his} habit.`);
     case 'locker_room_reaction':
       // A mixed dressing room isn't "the boys" (backlog 34); an undivided one reads as it always has.
-      return memo('Re: the dressing room', `${typeof c.wrestlerId === 'string' && dir.divisionOf?.(c.wrestlerId) !== undefined ? 'Plenty in the dressing room think' : 'A lot of the boys think'} ${name(c.wrestlerId)} got a raw deal.`);
+      return memo('The dressing room', `${typeof c.wrestlerId === 'string' && dir.divisionOf?.(c.wrestlerId) !== undefined ? 'Plenty in the dressing room think' : 'A lot of the boys think'} ${name(c.wrestlerId)} got a raw deal.`);
     // Deals (D157): the booker's heads-up that one ends in four weeks, how a renewal went, and a jump for money.
     case 'deal': {
       const who = name(c.wrestlerId), x = pro(c.wrestlerId);
-      const wk = typeof c.endsWeek === 'number' ? `week ${calendarWeek(c.endsWeek).weekOfYear}` : 'a few weeks';
+      const re = `${who}'s contract`;
       if (c.kind === 'ending') {
         const want = c.trend === 'more' ? `${x.He}'ll want more than ${x.he}'s on.` : c.trend === 'less' ? `${x.He} may take less than ${x.he}'s on.` : `${x.He}'ll likely ask about what ${x.he}'s on.`;
-        return memo(`Re: ${who}'s deal`, `${who}'s deal runs out in ${wk}. ${x.He}'s on ${usd(c.guarantee)} a week and ${pts(c.points)} points. ${want} You'll have to decide that week, before I book.`);
+        return memo(re, `${who}'s contract runs out ${weekOf(c.endsWeek, 'in a few weeks')}. ${x.He}'s on ${usd(c.guarantee)} a week and ${pts(c.points)}. ${want}`, `You'll have to decide that week, before I book.`);
       }
       if (c.kind === 'renewed') {
-        return memo(`Re: ${who}'s deal`, c.how === 'countered'
-          ? `${who} took your offer: ${usd(c.guarantee)} a week and ${pts(c.points)} points for another year. ${x.He} wanted ${usd(c.ask)}.`
+        return memo(re, c.how === 'countered'
+          ? `${who} took your offer: ${usd(c.guarantee)} a week and ${pts(c.points)} for another year. ${x.He} wanted ${usd(c.ask)}.`
           : c.how === 'raised'
-          ? `${who} has a new deal: ${usd(c.guarantee)} a week and ${pts(c.points)} points for a year, up from ${usd(c.from)}. That settles what ${x.he}'s owed.`
-          : `${who} is signed for another year at ${usd(c.guarantee)} a week and ${pts(c.points)} points.`);
+          ? `${who} has a new contract: ${usd(c.guarantee)} a week and ${pts(c.points)} for a year, up from ${usd(c.from)}. That settles what ${x.he}'s owed.`
+          : `${who} is signed for another year at ${usd(c.guarantee)} a week and ${pts(c.points)}.`);
       }
       const belt = c.holdsTitle ? ` ${x.He} takes the belt with ${x.him}: it's vacant when ${x.he} goes.` : '';
       const offer = c.offer && typeof c.offer === 'object' ? (c.offer as { guarantee?: unknown }).guarantee : undefined;
-      return memo(`Re: ${who}'s deal`, c.how === 'refused'
+      return memo(re, c.how === 'refused' && offer !== undefined
         ? `${who} turned down ${usd(offer)} a week. ${x.He} works this week as advertised and leaves at the end of it.${belt}`
+        : c.how === 'refused' ? `${who} turned down our offer. ${x.He} works this week as advertised and leaves at the end of it.${belt}`
         : `You let ${who} go. ${x.He} works this week as advertised and leaves at the end of it.${belt}`);
     }
     case 'jumped': {
       const who = name(c.wrestlerId), x = pro(c.wrestlerId);
-      const where = typeof c.office === 'string' ? `${c.office}${typeof c.promoter === 'string' ? ` (${c.promoter})` : ''}` : 'another territory';
-      return memo(`Re: ${who}`, `${who} has gone to ${where}. Word is the money's better there. ${x.He} hadn't been happy with what ${x.he} was getting here for a while.`);
+      const where = typeof c.office === 'string' ? `${c.office}${typeof c.promoter === 'string' ? ` (${c.promoter}'s outfit)` : ''}` : 'another territory';
+      return memo(who, `${who} has gone to ${where}. Word is the money's better there. ${x.He} hadn't been happy with what ${x.he} was getting here for a while.`);
     }
     case 'allowance_refund': {
       // The opening allowance (Parking lot 70): a man who went without the office choosing it returns his charge.
       const who = name(c.wrestlerId), x = pro(c.wrestlerId);
       const how = c.why === 'retired' ? `${who} has retired` : c.why === 'jumped' ? `${who} has jumped to another office` : `${who} has left the promotion`;
-      return memo(`Re: ${who}'s charge`, `${how}, so the ${usd(c.charge)} ${x.he} was charged comes back to the hiring allowance: ${usd(c.left)} left for signings through week ${c.until}.`);
+      return memo(`${who}'s signing`, `${how}, so the ${usd(c.charge)} we put against the signing money for ${x.him} comes back to us: ${usd(c.left)} left to sign with, through ${weekOf(c.until, 'the end of the signing weeks')}.`);
     }
     case 'case_closed':
-      return memo(`Re: ${incidentNight(c.incident)}`, c.reason === 'fold' ? 'With the doors closing, that matter goes no further.' : 'That matter is closed.');
+      return memo(Cap(incidentNight(c.incident)), c.reason === 'fold' ? 'With the doors closing, that matter goes no further.' : 'That matter is closed.');
     default:
       throw new Error(`renderItem: no renderer for the claim "${it.claim}"`);
   }

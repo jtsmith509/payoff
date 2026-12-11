@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { bookerRecoveryAdvice, bookerRefusalAdvice, divisionOf, pronouns, type Character, type Incident, type InboxItem, type RefusalSituation } from '@payoff/engine';
-import { renderItem, type Directory } from '@payoff/media';
+import { paperText, renderItem as renderPaper, type Directory } from '@payoff/media';
 import { potentialText, type Potential } from '../src/potential';
 import { settlePlans, type Plan } from '../src/plans';
 
@@ -47,7 +47,8 @@ describe('where a wrestler is described', () => {
   });
 
   it('the booker\'s memos and the dressing room, in a mixed world only', () => {
-    const base: Directory = { townName: (id) => id, officeOf: () => undefined };
+    const base: Directory = { townName: (id) => id, officeOf: () => undefined, office: { name: 'Harbor City Wrestling', town: 'Harbor City', building: 'the Armory' }, taken: new Set() };
+    const renderItem = (it: Parameters<typeof renderPaper>[0], d: Directory) => paperText(renderPaper(it, d));
     const mixed: Directory = { ...base, divisionOf: (id) => divisionOf(characters[id]) };
     const item = (o: Partial<InboxItem>): InboxItem => ({
       id: 'I', seq: 1, channel: 'office_memo', recipient: 'O', sender: 'B', factRef: 'F', eventRef: 'E', correctsRef: null, claim: 'booker_finding', subjects: [], incident: 'W3-Mon/M1',

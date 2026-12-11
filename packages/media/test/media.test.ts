@@ -4,9 +4,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CHANNELS, type InboxItem } from '@payoff/engine';
-import { RENDERED_CLAIMS, paperLead, paperName, renderItem, type Directory } from '../src';
+import { RENDERED_CLAIMS, paperLead, paperName, paperText, renderItem as renderPaper, type Directory } from '../src';
+import { dateFull, dateShort, nightDate } from '../src/civil';
+/** The old assertions read a paper as text. */
+const renderItem = (it: InboxItem, d: Directory) => paperText(renderPaper(it, d));
 
-const dir: Directory = { townName: (id) => ({ 'T-A': 'Millbrook' } as Record<string, string>)[id] ?? id, officeOf: (id) => (id === 'X1' ? 'the Lakeshore office' : undefined) };
+const dir: Directory = { townName: (id) => ({ 'T-A': 'Millbrook' } as Record<string, string>)[id] ?? id, officeOf: (id) => (id === 'X1' ? 'the Lakeshore office' : undefined), office: { name: 'Harbor City Wrestling', town: 'Harbor City', building: 'the Armory' }, taken: new Set() };
 const item = (o: Partial<InboxItem>): InboxItem => ({
   id: 'IE1.0@O', seq: 10, channel: 'office_memo', recipient: 'O', sender: 'B', factRef: 'E1.0', eventRef: 'E1', correctsRef: null, claim: 'finish_deviation', subjects: [], incident: 'W23-Wed/C23-L-6',
   occurredWeek: 23, occurredDay: 'Wed', publishedWeek: 23, publishedDay: 'Wed', deliveredWeek: 23, deliveredDay: 'Wed', deliveredPhase: 'night',
@@ -18,14 +21,14 @@ const INVENTED = /packed|rematch|matched again|every job|stunt|two of them|won't
 describe('each voice renders only its claim', () => {
   it('the sports page: the result as the crowd saw it, in character', () => {
     const r = renderItem(item({ channel: 'sports_page', claim: 'match_result', sender: 'press:T-A', subjects: ['A', 'S'], deliveredDay: 'Thu', content: { matchId: 'C23-L-6', position: 'main', winnerId: null, finish: 'no_contest', minutes: 18 } }), dir);
-    expect(r.masthead).toBe(`${paperName('Millbrook')} · Thursday, year 1, week 23 (Jun)`);
+    expect(r.masthead).toBe(`${paperName('Millbrook')} · ${dateFull(nightDate(23, 'Thu'))}`);
     expect(r.body).toBe('The main event at the Millbrook arena Wednesday night between Al Dolan and Sid Sabre ended without a decision after 18 minutes, when the referee stopped the contest.');
     expect(r.body).not.toMatch(INVENTED);
   });
 
   it('the booker\'s memo: the booked finish and who broke it', () => {
     const r = renderItem(item({ content: { matchId: 'M', booked: { winner: 'A', finish: 'clean' }, actual: { winner: null, finish: 'no_contest' }, offenders: ['S'] } }), dir);
-    expect(r.masthead).toMatch(/^Office memo · from Bob Booker · /);
+    expect(r.masthead).toMatch(/^Memo · from Bob Booker · /);
     expect(r.body).toMatch(/^It was booked for Al Dolan to go over, clean\. Sid Sabre wouldn't do business/);
     expect(r.body).not.toMatch(INVENTED);
   });
@@ -33,8 +36,8 @@ describe('each voice renders only its claim', () => {
   it('the phone slip: the caller\'s binary claim, attributed to him, nothing about what he asked of the man', () => {
     for (const account of ['reliable', 'unreliable'] as const) {
       const r = renderItem(item({ channel: 'phone_call', claim: 'outside_account', sender: 'X1', deliveredDay: null, deliveredPhase: 'end_of_week', content: { about: 'S', account, contactId: 'X1', incident: 'W23-Wed/M' } }), dir);
-      expect(r.masthead).toMatch(/^While you were out · End of the week, /);
-      expect(r.headline).toBe('Walt Draper, the Lakeshore office called re: Sid Sabre');
+      expect(r.masthead).toBe(`While you were out · ${dateFull(nightDate(23, 'Sat'))}`);
+      expect(r.headline).toBe('Walt Draper, the Lakeshore office, called');
       expect(r.body).toContain(account === 'reliable' ? 'Says Sid Sabre is a reliable hand.' : 'Says Sid Sabre is trouble');
       expect(r.body).not.toMatch(INVENTED);
       expect(r.body).not.toMatch(/honest|stake|friend|grudge/i);
@@ -55,8 +58,8 @@ describe('each voice renders only its claim', () => {
     expect(renderItem(item({ claim: 'case_closed', content: { reason: 'fold' } }), dir).body).toMatch(/doors closing/);
     // Parking lot 70: a man who went without the office choosing it returns his charge to the opening allowance.
     const back = renderItem(item({ claim: 'allowance_refund', content: { wrestlerId: 'S', charge: 250_000, left: 600_000, until: 8, why: 'retired' } }), dir);
-    expect(back.headline).toBe('Re: Sid Sabre\'s charge');
-    expect(back.body).toBe('Sid Sabre has retired, so the $2,500 he was charged comes back to the hiring allowance: $6,000 left for signings through week 8.');
+    expect(back.headline).toBe('Re: Sid Sabre\'s signing');
+    expect(back.body).toBe(`Sid Sabre has retired, so the $2,500 we put against the signing money for him comes back to us: $6,000 left to sign with, through the week of ${dateShort(nightDate(8, 'Mon'))}.`);
     expect(renderItem(item({ claim: 'allowance_refund', content: { wrestlerId: 'S', charge: 100_000, left: 100_000, until: 8, why: 'jumped' } }), dir).body).toMatch(/^Sid Sabre has jumped to another office, so the \$1,000/);
   });
 
