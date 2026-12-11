@@ -158,7 +158,7 @@ export function bidsEventLine(type: string, p: Record<string, unknown>, offerNam
       : `${Name(String(p.offer))} turned the counter down: Channel 6's audience since the letters averaged ${Number(p.score).toFixed(2)}, under the ${Number(p.bar).toFixed(1)} it wanted. Its letter's terms still stand.`;
     case 'tv_bid_choice': return p.offer === 'local'
       ? (p.answered ? 'The office stayed with Channel 6.' : 'The deadline passed without an answer: the office stays with Channel 6.')
-      : `The office took ${offerName(String(p.offer))}'s offer: its first broadcast is ${weekLabel(Number(p.from))}, and Channel 6's episode this week was the last.`;
+      : `The office took ${offerName(String(p.offer))}'s offer: its first broadcast is ${weekLabel(Number(p.from))}, and Channel 6's broadcast this week was the last.`;
     case 'tv_bid_market': return `The office booked a Saturday in ${marketName}, ${weekLabel(Number(p.week))}.`;
     default: return null;
   }

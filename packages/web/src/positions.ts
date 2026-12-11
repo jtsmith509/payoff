@@ -33,8 +33,8 @@ export const POSITIONS: readonly Position[] = [
     question: 'Before you confirm: would you air the decisive semi-main or the unresolved main event, and why?',
   },
   {
-    id: 'c6-w26', title: 'Channel 6, week 26: the renewal episode', scenarioId: CHANNEL_SIX.id, seed: 2, difficulty: 'standard', week: CHANNEL_SIX.decideWeek, stop: 'broadcast',
-    question: 'Before you confirm: what does tonight\'s episode need to score, and what would you air?',
+    id: 'c6-w26', title: 'Channel 6, week 26: the renewal broadcast', scenarioId: CHANNEL_SIX.id, seed: 2, difficulty: 'standard', week: CHANNEL_SIX.decideWeek, stop: 'broadcast',
+    question: 'Before you confirm: what does tonight\'s broadcast need to score, and what would you air?',
   },
   {
     id: 'c6-w38', title: 'Channel 6, week 38: September\'s big show', scenarioId: CHANNEL_SIX.id, seed: 2, difficulty: 'standard', week: CHANNEL_SIX.endWeek, stop: 'owner',

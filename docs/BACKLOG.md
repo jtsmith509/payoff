@@ -724,6 +724,6 @@ In a year from scratch, when a man leaves without the player choosing it (a jump
 
 ### 73. The Inbox in the era's voice, on the era's paper (raised 2026-12-10)
 
-**Shipped:** built (D205, I304, 2026-12-11), engine 0.62.0: every piece of mail on 1952 paper, the pile, the wire for a jump, call letters no real station held. Deferred: the interface wording outside the mail ("auditions", "tapes", "pilot fee" on the page's own screens).
+**Shipped:** built (D205, I304, 2026-12-11), engine 0.62.0: every piece of mail on 1952 paper, the pile, the wire for a jump, call letters no real station held. The interface wording outside the mail followed (D206, I305, 2026-12-11), engine 0.62.1: the page says broadcast, live, trial broadcasts and the station's fee, never episode, taped, auditions or pilot fee.
 
 The Channel 6 offer in a year from scratch reads like modern generated text on a bare page: no letter, telegram or memo around it, and wording no 1952 station manager would write ("pilot fee", "auditions", "you are free to take the show off the air whenever you like", one long run-on paragraph of terms). It should arrive as a period document (a letter on the station's letterhead, signed by a person, or a telegram), in the language of the time, with the terms set out the way a 1952 offer would set them out. Then sweep the rest of the Inbox the same way: every memo and letter, the hiring allowance's new refund memo included (I303), gets a period form and a period voice, and the plain facts the player needs stay findable.
