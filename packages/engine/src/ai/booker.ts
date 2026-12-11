@@ -106,7 +106,12 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const drops = feudDrops(view, c);
   const dropping = new Set(drops.map((d) => pairKey(d.a, d.b)));
   const inFeud = new Set<string>();
-  if (view.feuds) for (const [k, p] of view.pairs) if (p.program && !dropping.has(k)) inFeud.add(p.a).add(p.b);
+  if (view.feuds) {
+    for (const [k, p] of view.pairs) if (p.program && !dropping.has(k)) inFeud.add(p.a).add(p.b);
+    // A feud whose partner is out this week isn't among his pairs; its wrestler is still in it (one feud each).
+    const freed = new Set(drops.flatMap((d) => [d.a, d.b]));
+    for (const id of view.feuding ?? []) if (!freed.has(id)) inFeud.add(id);
+  }
   const mayStart = (a: string, b: string) => !view.feuds || (!inFeud.has(a) && !inFeud.has(b) && !view.pairs.get(pairKey(a, b))?.cooling);
   if (programs.length < c.PROGRAMS_MIN) {
     const starts = candidates(true).filter(([a, b]) => !byId.get(a)!.attraction && !byId.get(b)!.attraction && mayStart(a, b)).map(([a, b, v]) => [a, b, v * (view.pairs.get(pairKey(a, b))?.estBase ?? 1)] as const).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1));

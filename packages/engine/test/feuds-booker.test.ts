@@ -48,6 +48,13 @@ describe('the booker under the feud rules', () => {
     expect(wc.feuds?.drop).toEqual([{ a: W(2), b: W(3), by: 'booker' }]);
   });
 
+  it("never declares a wrestler whose feud partner is out this week (the pair isn't in his view)", () => {
+    for (const out of [0, 1, 2, 3]) {
+      const wc = book({ ...viewOf([]), feuding: [W(out), 'W99'] });
+      for (const d of wc.feuds?.declare ?? []) expect([d.a, d.b]).not.toContain(W(out));
+    }
+  });
+
   it('new starts are declared, each booked against each other', () => {
     const wc = book(viewOf([]));
     const declared = wc.feuds?.declare ?? [];

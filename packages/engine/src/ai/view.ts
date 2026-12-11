@@ -117,6 +117,11 @@ export interface BookerView {
   readonly premises?: true;
   /** The feud rules (D209): he declares the programs he starts and drops his stale ones; the owner's feuds come first. */
   readonly feuds?: true;
+  /**
+   * Under the feud rules: everyone in a running feud, including one whose partner is out this week (injured, away), whose
+   * pair isn't in `pairs`. He starts nothing with any of them.
+   */
+  readonly feuding?: readonly string[];
   /** The town rules (D182 release 2): each town remembers a pair's last beat, so the planner avoids repeating it. */
   readonly townMemory?: true;
   /** The settled rules (D187): a recent clean blowoff costs the pair's rematch some of its value (`BookerPair.settledCost`). */
@@ -259,8 +264,10 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const estBase = Math.max(1.0001, r.heat.base + rec.e * 0.08 * (1.1 - clamp(g.matchMaking, 0, 100) / 100));
     pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settledOf(world, r, cal.week)), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) });
   }
+  const onRoster = new Set(p.roster);
+  const feuding = world.feuds ? [...new Set(world.relationships.filter((r) => r.program && onRoster.has(r.a) && onRoster.has(r.b)).flatMap((r) => [r.a, r.b]))].sort() : [];
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
 }
 
 /** The finishes rules' part of the booker's view (D207): empty without them. */

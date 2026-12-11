@@ -62,6 +62,8 @@ export function feudProblems(
   const pair = (x: unknown): x is { a: string; b: string; by: 'owner' | 'booker' } =>
     !!x && typeof x === 'object' && typeof (x as { a?: unknown }).a === 'string' && typeof (x as { b?: unknown }).b === 'string'
     && ((x as { by?: unknown }).by === 'owner' || (x as { by?: unknown }).by === 'booker');
+  // A feud dropped on the same cards frees its wrestlers for a new one (one feud each).
+  const freed = new Set((feuds.drop ?? []).filter((d) => pair(d) && ctx.programOf(d.a, d.b)).flatMap((d) => [d.a, d.b]));
   for (const d of feuds.declare ?? []) {
     if (!pair(d)) { out.push('a feud declaration names two wrestlers and who declares it'); continue; }
     const { a, b, by } = d;
@@ -69,7 +71,7 @@ export function feudProblems(
     if (!sameDivision(ctx.division(a), ctx.division(b))) out.push(`feud: ${a} and ${b} aren't in the same division`);
     const prog = ctx.programOf(a, b);
     if (prog && (by === 'booker' || prog.by === 'owner')) out.push(`feud: ${a} and ${b} are already feuding`);
-    if (!prog) for (const x of [a, b]) if (ctx.feuding(x)) out.push(`feud: ${x} is already in a feud`);
+    if (!prog) for (const x of [a, b]) if (ctx.feuding(x) && !freed.has(x)) out.push(`feud: ${x} is already in a feud`);
     for (const x of [a, b]) {
       if (named.has(x)) out.push(`feud: ${x} is named in more than one declaration`);
       named.add(x);

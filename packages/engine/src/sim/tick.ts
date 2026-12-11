@@ -835,6 +835,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const settled = settledShare(r);
     pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settled > 0 ? { settledCost: settled } : {}), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) }));
   }
+  /** Who's in a running feud (D209), a partner out this week or not: the booker starts nothing with them. */
+  const feudingIds = new Set<string>();
+  for (const i of active) { const r = rels[i]!; if (r.program) feudingIds.add(r.a).add(r.b); }
   const view: BookerView = Object.freeze({
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
@@ -846,7 +849,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(styleOf(world) ? { style: styleOf(world)! } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     ...(world.premises ? { premises: true as const } : {}),
-    ...(world.feuds ? { feuds: true as const } : {}),
+    ...(world.feuds ? { feuds: true as const, feuding: Object.freeze([...feudingIds].sort()) } : {}),
     ...(world.townMemory ? { townMemory: true as const } : {}),
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
@@ -861,9 +864,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const shortOf = (kind: 'loop' | 'big') => legalPairCount(activeRoster.filter((id) => canWork(id, kind)).map((id) => divisionOf(characters[id]))) < c.MIN_CARD_MATCHES;
   const shortage = { loop: shortOf('loop'), big: shortOf('big') };
   const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
-  /** Who's in a running feud and which pairs are cooling down (D209), for the week's declarations. */
-  const feudingIds = new Set<string>();
-  for (const i of active) { const r = rels[i]!; if (r.program) feudingIds.add(r.a).add(r.b); }
+/** Which pairs are cooling down (D209), for the week's declarations. */
   const feudCtx: FeudCtx = {
     programOf,
     coolingOf: (a, b) => { const i = relIndex.get(pairKey(a, b)); return i !== undefined && cooling(rels[i]!, cal.week); },

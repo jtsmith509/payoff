@@ -195,6 +195,12 @@ describe('feudProblems', () => {
     programs.clear();
     expect(run({ declare: [{ a: 'A', b: 'B', by: 'owner' }, { a: 'A', b: 'C', by: 'owner' }] })).toHaveLength(1);
   });
+  it('a feud dropped on the same cards frees its wrestlers for a new one', () => {
+    programs.set(key('A', 'E'), { startWeek: 1, weeks: 10, how: 'declared', by: 'booker' });
+    expect(run({ declare: [{ a: 'A', b: 'B', by: 'booker' }], drop: [{ a: 'A', b: 'E', by: 'booker' }] })).toEqual([]);
+    expect(run({ declare: [{ a: 'A', b: 'B', by: 'booker' }], drop: [{ a: 'C', b: 'E', by: 'booker' }] }).filter((x) => x.includes('already in a feud'))).toHaveLength(1);
+    programs.clear();
+  });
   it("a pair already in a program declared by the owner, or any program for a booker declaration", () => {
     programs.set(key('A', 'B'), { startWeek: 1, weeks: 2, how: 'grown' });
     expect(run({ declare: [{ a: 'A', b: 'B', by: 'owner' }] })).toEqual([]);
