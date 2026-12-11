@@ -35,9 +35,9 @@ import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim,
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
-import { asMail, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, ownsMail, townIn, weekLabel, weekReport, type MailItem, type WeekForecast, type WeekReport, type WeekTv } from './report';
+import { asMail, backWeek, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, ownsMail, townIn, weekLabel, weekReport, type MailItem, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
-import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, type FallScore, type StipulationKind } from '@payoff/engine';
+import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, type FallScore, type StipulationKind } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
@@ -46,6 +46,7 @@ import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, c
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
+import { keptFalls, lineWords } from './finish-words';
 import { drawMinutes, finishOptions, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
@@ -1058,6 +1059,22 @@ const headlinerWarn = () => {
   return p ? { headliner: { who: p.who, week: p.until } } : {};
 };
 /** A falls bout's score as the builder shows it with the finish (D207). */
+/**
+ * A result's words when it has something the old words can't say (D207): a stipulation or a time-limit draw. A plain bout
+ * keeps each surface's own words.
+ */
+const worded = (m: Pick<MatchLine, 'a' | 'b' | 'winner' | 'finish' | 'minutes' | 'stip' | 'falls' | 'firstFall' | 'broken'>) =>
+  !m.broken && (m.stip !== undefined || m.finish === 'draw') ? lineWords(m) : null;
+/**
+ * A booked bout's result when the old words can't say it (D207): a draw with its time limit, a falls match with its score,
+ * or the finish beside its stipulation. Null for a plain bout, which keeps each surface's own words.
+ */
+function plannedWords(m: Pick<MatchBooking, 'plannedWinner' | 'finish' | 'minutes' | 'stip' | 'falls'>): string | null {
+  const score = fallScoreOf(m);
+  if (m.finish === 'draw') return `a ${m.minutes}-minute draw${score === '1-1' ? ', a fall apiece' : ''}`;
+  if (score) return `${nameOf(m.plannedWinner)} wins ${score === '2-0' ? 'in straight falls' : 'two falls to one'}${m.finish === 'clean' ? '' : ` (${FINISH_WORDS[m.finish]})`}`;
+  return m.stip ? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish} · ${STIPULATION_RULES[m.stip].name.toLowerCase()}` : null;
+}
 const FALL_WORDS: Record<FallScore, string> = { '2-1': '2–1', '2-0': '2–0 · straight falls', '1-1': '1–1 · on time' };
 const pairKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 /** The promotion's identity (D128 H1); older saves get the standard loop's profile. */
@@ -1845,6 +1862,8 @@ function boutOutcome(rep: WeekReport, id: string, nm: (id: string) => string = n
   const all = ms.length > 1 ? ` on all ${words[ms.length] ?? ms.length} nights` : '';
   if (by.size === 1) {
     const w = m0.winner;
+    const wd = worded(m0);
+    if (wd) return `${w ?? `${m0.a} and ${m0.b}`} ${wd.long}${all}${stars}`;
     if (!w) return `${m0.a} and ${m0.b} went to a no contest${all}${stars}`;
     const fin = m0.finish === 'clean' ? 'clean' : m0.finish === 'dq' ? 'by DQ' : m0.finish === 'dirty' ? 'with a dirty finish' : m0.finish;
     return `${w} beat ${w === m0.a ? m0.b : m0.a} ${fin}${all}${stars}`;
@@ -4071,7 +4090,7 @@ function feudBooker(): HTMLElement {
       { key: 'style', label: 'Style', sort: (x, y) => (styleShort(x.r.id) < styleShort(y.r.id) ? -1 : 1), cell: (x) => h('span', { class: 'style-cell' }, styleShort(x.r.id)) },
       ...(mixedGame() ? [{ key: 'division', label: 'Division', cell: (x: RosterRow) => h('span', { class: `badge div-${divOfId(x.r.id)}` }, divOfId(x.r.id) === 'women' ? 'Women' : 'Men') }] : []),
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
-      { key: 'week', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status === 'active' ? 'out' : x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'free')) },
+      { key: 'week', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status === 'active' ? 'out' : statusWord(x.r.id, x.r.status)) : x.slot ? x.slot : h('span', { class: 'note' }, 'free')) },
       { key: 'card', label: '', cell: (x) => profileLink(x.r.id, 'roster') },
     ], {
       sort: 'name', caption: 'Pick a wrestler', empty: 'Nobody matches.',
@@ -4465,9 +4484,13 @@ function ringScene(r: WeekReport): HTMLElement | null {
         line = b.broken ? `The finish broke down${b.winner ? `; ${b.winner} got the decision` : ''}, ${min}`
           : b.finish === 'dq' ? `${b.winner ? `${b.winner} won by disqualification` : 'A disqualification'}, ${min}`
           : `${Cap(FINISH_WORDS[b.finish] ?? b.finish.replace(/_/g, ' '))}, ${min}`;
-        said = `the referee steps between ${na} and ${nb} and waves it off; no one's hand is raised`;
+        said = b.finish === 'draw' && !b.broken ? `the bell rings at the time limit with ${na} and ${nb} still on their feet; no one's hand is raised`
+          : `the referee steps between ${na} and ${nb} and waves it off; no one's hand is raised`;
     }
   }
+  // A stipulation or a draw says what happened (D207): the fall score, the time limit, the cage.
+  const wd = worded(b);
+  if (wd) line = `${Cap(wd.long)}${b.finish === 'draw' ? '.' : `, ${min}`}`;
   const look = (id: string) => lookOf(id, portraitOpts(id));
   const [wid, lid] = m.winner ? [m.winner, m.loser] : [m.ids[0], m.ids[1]];
   const svg = ringShotSvg({ key: m.key, kind: m.kind, winner: look(wid), ...(lid ? { loser: look(lid) } : {}), house: m.house, fill: m.fill, reaction: m.reaction, label: `In the ring: ${said}; ${houseWords}${crowdWords}.` });
@@ -4861,7 +4884,8 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     let last: FeudRow['last'] = null;
     const na = nameOf(r.a), nb = nameOf(r.b);
     outer: for (const rep of [...game!.reports].reverse()) for (const n of [...rep.nights].reverse()) for (const m of n.matches) if ((m.a === na && m.b === nb) || (m.a === nb && m.b === na)) {
-      last = { stars: m.critic, text: `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${weekLabel(rep.week, false)})`, short: `${m.winner ?? 'no winner'}, ${FINISH_WORDS[m.finish] ?? m.finish}`, week: rep.week, ...(m.id ? { id: m.id } : {}) };
+      const wd = worded(m), who = m.winner ?? `${m.a} and ${m.b}`;
+      last = { stars: m.critic, text: wd ? `${who} ${wd.long} (${weekLabel(rep.week, false)})` : `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${weekLabel(rep.week, false)})`, short: wd ? `${who} ${wd.short}` : `${m.winner ?? 'no winner'}, ${FINISH_WORDS[m.finish] ?? m.finish}`, week: rep.week, ...(m.id ? { id: m.id } : {}) };
       break outer;
     }
     const pm = r.program!.premise;
@@ -5163,7 +5187,7 @@ function talentScreen(): HTMLElement {
       { key: 'face', label: 'Face', title: 'Work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.face) : -99) - (y.r.sides ? gv(y.r.sides.face) : -99), cell: (x) => sideGrade(x.r, 'face') },
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
-      { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
+      { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, statusWord(x.r.id, x.r.status)) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
       ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r) }] : []),
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
         if (x.pay === null) return '—';
@@ -5696,7 +5720,7 @@ function recordsSection(): HTMLElement | null {
       board('rec-matches', 'Best Matches', 'By the official rating. The same pairing on two nights is two performances.', matches.map((m, k) => h('li', { class: 'rec-row', id: `rec-match-${k}` },
         rank(m.rank, matches), h('b', { class: 'rec-value stars' }, starText(m.official)),
         h('span', { class: 'rec-what' }, billedName(m.ids?.[0], m.a, `rec-match-${k}-a`), ' vs ', billedName(m.ids?.[1], m.b, `rec-match-${k}-b`),
-          h('small', {}, `${m.winner === null ? 'No result' : `${m.winner} won`}, ${FINISH_WORDS[m.finish] ?? m.finish} · ${showWord(m.kind)}`)),
+          h('small', {}, `${((wd) => wd ? `${m.winner ?? `${m.a} and ${m.b}`} ${wd.short}` : `${m.winner === null ? 'No result' : `${m.winner} won`}, ${FINISH_WORDS[m.finish] ?? m.finish}`)(m.minutes !== undefined ? worded({ ...m, minutes: m.minutes, broken: false }) : null)} · ${showWord(m.kind)}`)),
         h('span', { class: 'rec-when' }, recordShow(m.week, m.day, m.town, `rec-match-${k}-show`)))), 'No rated matches yet.'),
       board('rec-crowds', 'Biggest Crowds', 'Paid attendance, with the building\'s capacity beside it.', crowds.map((c, k) => h('li', { class: 'rec-row', id: `rec-crowd-${k}` },
         rank(c.rank, crowds), h('b', { class: 'rec-value num' }, c.attendance.toLocaleString('en-US')),
@@ -5921,6 +5945,7 @@ function unavailableWhy(id: string, available: ReadonlySet<string>): string | nu
   if (ov && !ov.roster.some((r) => r.id === id)) return 'is leaving the promotion this week';
   if (game!.answers.owner?.release === id) return 'is being released this week';
   if (x.status === 'suspended' || ov?.roster.find((r) => r.id === id)?.status === 'suspended') return 'is suspended';
+  if (x.status === 'away') return `is out of town, ${statusWord(id, 'away').replace(/^away, /, '')}`;
   if (!available.has(id)) return 'isn\'t fit to work this week';
   return null;
 }
@@ -7577,7 +7602,7 @@ function handoffPreview(d: CardsDecision): HTMLElement {
           const own = ownerSlot(b, k);
           const whose = sl?.locked === true || (details && own) ? 'yours' : pairing && own ? 'your pairing · booker\'s details' : 'booker';
           return h('li', {}, h('span', { class: 'note' }, `${slotTitle(k, bouts.length)} · `), `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`,
-            h('span', { class: 'note num' }, ` · ${nameOf(m.plannedWinner)} wins, ${FINISH_WORDS[m.finish] ?? m.finish} · ${m.minutes} min${m.blowoff ? ' · ends the feud' : ''}${m.title ? ' · title match' : ''} · `), h('span', { class: `whose${whose === 'booker' ? '' : ' mine'}` }, whose));
+            h('span', { class: 'note num' }, ` · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins, ${FINISH_WORDS[m.finish] ?? m.finish}`} · ${m.minutes} min${m.blowoff ? ' · ends the feud' : ''}${m.title ? ' · title match' : ''} · `), h('span', { class: `whose${whose === 'booker' ? '' : ' mine'}` }, whose));
         })),
         card.matches.some((m) => m.title) ? h('p', { class: 'note', id: `handoff-title-${which}` }, 'The title match is the booker\'s choice for a card he completes: the champion\'s bout, or the highest eligible bout while it\'s vacant. Change it on the lineup after.') : null,
         dropped.length ? h('p', { class: 'note' }, `Promo${dropped.length === 1 ? '' : 's'} dropped: ${dropped.map((x) => (x.targetId ? `${nameOf(x.wrestlerId)} on ${nameOf(x.targetId)}` : nameOf(x.wrestlerId))).join('; ')} (not on the card).`) : null);
@@ -9557,7 +9582,7 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 const LETTER_RANK = (l: string) => 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' || l[1] === '−' ? -1 : 0);
 
 /** One row of a wrestler's results ledger: a week's loop bouts with one opponent, or one bout on a big night. */
-interface LedgerRow { key: string; week: number; kind: string; opp: string; bouts: Array<{ day: string; town: string; result: 'won' | 'lost' | 'none'; finish: string; minutes: number; critic: number | null; blowoff: boolean; title: boolean }> }
+interface LedgerRow { key: string; week: number; kind: string; opp: string; bouts: Array<{ day: string; town: string; result: 'won' | 'lost' | 'none'; finish: string; minutes: number; critic: number | null; blowoff: boolean; title: boolean; stip?: MatchLine['stip']; falls?: MatchLine['falls'] }> }
 /**
  * The results ledger on a wrestler's file (newest first): a week's loop nights against the same opponent fold into one
  * row; a big night's bout keeps its own. Each night's show type is read from that night, not the week's label.
@@ -9571,7 +9596,7 @@ function ledgerOf(id: string): LedgerRow[] {
         if (k < 0) continue;
         const me = k === 0 ? m.a : m.b, opp = k === 0 ? m.b : m.a;
         const title = n.kind !== 'loop' && !!rep.title?.some((t) => t.includes(me) && t.includes(opp) && t.includes(n.town));
-        const bout = { day: n.day, town: n.town, result: m.winner === null ? 'none' as const : m.winner === me ? 'won' as const : 'lost' as const, finish: m.finish, minutes: m.minutes, critic: m.critic, blowoff: m.blowoff, title };
+        const bout = { day: n.day, town: n.town, result: m.winner === null ? 'none' as const : m.winner === me ? 'won' as const : 'lost' as const, finish: m.finish, minutes: m.minutes, critic: m.critic, blowoff: m.blowoff, title, ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}) };
         const key = n.kind === 'loop' ? `${rep.week}|loop|${opp}` : `${rep.week}|${n.day}|${opp}`;
         const row = byKey.get(key);
         if (row) row.bouts.push(bout);
@@ -9582,6 +9607,20 @@ function ledgerOf(id: string): LedgerRow[] {
   for (const r of rows) r.bouts.reverse();
   return rows;
 }
+/** A ledger bout's finish (D207): the fall score as the result kept it, or the finish beside its stipulation. */
+function ledgerFinish(x: LedgerRow['bouts'][number]): string {
+  const score = keptFalls({ winner: x.result === 'none' ? null : 'x', finish: x.finish as FinishType, ...(x.falls ? { falls: x.falls } : {}) });
+  if (score) return `${STIPULATION_RULES.falls.name.toLowerCase()}, ${score.replace('-', '–')}`;
+  const f = FINISH_WORDS[x.finish] ?? x.finish;
+  return x.stip ? `${f}, ${STIPULATION_RULES[x.stip].name.toLowerCase()}` : f;
+}
+/** A results table's finish cell (D207): the fall score as the result kept it, or the finish and its stipulation. */
+function finishCell(m: Pick<MatchLine, 'winner' | 'finish' | 'stip' | 'falls' | 'broken'>): string {
+  const score = m.broken ? null : keptFalls({ winner: m.winner, finish: m.finish as FinishType, ...(m.falls ? { falls: m.falls } : {}) });
+  if (score) return FALL_WORDS[score];
+  const f = FINISH_WORDS[m.finish] ?? m.finish;
+  return m.stip && !m.broken ? `${f} · ${STIPULATION_RULES[m.stip].name.toLowerCase()}` : f;
+}
 const showWord = (kind: string) => (kind === 'loop' ? 'Loop' : kind === 'tentpole' ? classic() : 'Big show');
 function ledgerRow(r: LedgerRow, k: number): HTMLElement {
   const g = game!, cal = calendarWeek(r.week), nowYear = calendarWeek(Math.max(1, g.world.week)).year;
@@ -9590,8 +9629,8 @@ function ledgerRow(r: LedgerRow, k: number): HTMLElement {
   const won = b.filter((x) => x.result === 'won').length, lost = b.filter((x) => x.result === 'lost').length, none = b.length - won - lost;
   const record = one ? (one.result === 'won' ? 'Won' : one.result === 'lost' ? 'Lost' : 'No result')
     : [won ? counted(won, 'win', 'wins') : '', lost ? counted(lost, 'loss', 'losses') : '', none ? counted(none, 'no result', 'no results') : ''].filter(Boolean).join(', ');
-  const fins = [...new Set(b.map((x) => x.finish))];
-  const finish = one ? FINISH_WORDS[one.finish] ?? one.finish : fins.length === 1 ? `all ${FINISH_WORDS[fins[0]!] ?? fins[0]}` : fins.map((f) => `${b.filter((x) => x.finish === f).length} ${FINISH_WORDS[f] ?? f}`).join(', ');
+  const fins = [...new Set(b.map(ledgerFinish))];
+  const finish = one ? ledgerFinish(one) : fins.length === 1 ? `all ${fins[0]}` : fins.map((f) => `${b.filter((x) => ledgerFinish(x) === f).length} ${f}`).join(b.some((x) => x.stip) ? '; ' : ', ');
   const where = one ? `${showWord(r.kind)} · ${one.town}` : `${showWord(r.kind)} · ${b.length} nights, ${weekSpan(r.week).replace(/, \d{4}$/, '')}`;
   const marks = [b.some((x) => x.title) ? h('span', { class: 'tf-mark' }, 'Title') : null, b.some((x) => x.blowoff) ? h('span', { class: 'tf-mark' }, 'Blowoff') : null].filter(Boolean);
   const line = [
@@ -9604,7 +9643,7 @@ function ledgerRow(r: LedgerRow, k: number): HTMLElement {
   if (one) return h('li', { class: cls, id: `card-res-${k}` }, h('div', { class: 'tf-line' }, line));
   return h('li', { class: cls, id: `card-res-${k}` }, h('details', {}, h('summary', { class: 'tf-line' }, line),
     h('ol', { class: 'tf-nights' }, b.map((x) => h('li', {}, h('span', {}, `${nightLabel(r.week, x.day as Weekday)}, ${x.town}`),
-      h('span', {}, `${x.result === 'won' ? 'won' : x.result === 'lost' ? 'lost' : 'no result'} · ${FINISH_WORDS[x.finish] ?? x.finish} · ${x.minutes} min`),
+      h('span', {}, `${x.result === 'won' ? 'won' : x.result === 'lost' ? 'lost' : 'no result'} · ${ledgerFinish(x)} · ${x.minutes} min`),
       h('span', { class: 'num' }, x.critic === null ? 'unrated' : `${quarterStars(x.critic)}★`))))));
 }
 
@@ -9665,7 +9704,7 @@ function wrestlerFile(id: string): HTMLElement {
     r ? sec('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
       field('Legal name', r.legalName ?? name, 'card-legal'), field('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
       field('Alignment', r.alignment ? Cap(r.alignment) : 'Unsigned', 'card-alignment'), field('Record', r.record ? Cap(r.record === 'doubts' ? 'mixed' : r.record) : '—', 'card-record'),
-      r.status !== 'active' ? field('Status', Cap(r.status), 'card-status') : null))
+      r.status !== 'active' ? field('Status', Cap(statusWord(id, r.status)), 'card-status') : null))
       : sec('card-file', 'Office record', h('p', { class: 'tf-note' }, `${he.He} isn't on your books.`)),
     r ? sec('card-scouting', 'Scouting estimates',
       h('div', { class: 'tf-scout' },
@@ -10875,7 +10914,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const boutPresence = (m: MatchBooking) => { const a = reads.get(m.wrestlers[0]), b = reads.get(m.wrestlers[1]); return a && b ? ` · TV Presence ${presenceLine(a, pro(m.wrestlers[0])).grade} and ${presenceLine(b, pro(m.wrestlers[1])).grade}` : ''; };
   const boutLine = (p: BroadcastPick) => {
     const m = p.matchId === null ? undefined : ms.find((x) => x.id === p.matchId);
-    return m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}` : 'No bout';
+    return m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`}` : 'No bout';
   };
   const line = (p: BroadcastPick) => [boutLine(p), p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
   return h('div', { class: 'stack', id: 'broadcast' },
@@ -10918,7 +10957,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       ms.filter((m) => m.id !== pick.matchId).map((m) => h('label', { class: 'bc-row', for: `bc-second-${m.id}` },
         h('input', { type: 'radio', name: 'bc-second', id: `bc-second-${m.id}`, checked: pick.second === m.id, onchange: () => set({ second: m.id }) }),
         h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`),
-          h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`),
+          h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`}`),
           m.id === d.proposal.second ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null, planBadge(!!planRow && planRow.pick.second === m.id, 'bc-plan-second-badge')),
           h('span', { class: 'bc-effect' }, airedFinish(m.finish))))),
       h('label', { class: 'bc-row', for: 'bc-second-none' },
@@ -10932,7 +10971,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
           return h('label', { class: 'bc-row', for: `bc-bout-${m.id}` },
             h('input', { type: 'radio', name: 'bc-bout', id: `bc-bout-${m.id}`, checked: on, onchange: () => set({ matchId: m.id }) }),
             h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`),
-              h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}${boutPresence(m)}`),
+              h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`}${boutPresence(m)}`),
               m.id === d.proposal.matchId ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null, planBadge(!!planRow && planRow.pick.matchId === m.id, 'bc-plan-bout-more-badge')),
               h('span', { class: 'bc-effect' }, airedFinish(m.finish))));
         }),
@@ -11184,6 +11223,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     opts.headline === false ? null : titleLines(r, 'title-lines'),
     opts.headline === false ? null : visitorLines(r, 'visitor-lines'),
     opts.headline === false ? null : bidsLines(r, 'bids-lines'),
+    opts.headline === false ? null : townLines(r, 'town-lines'),
     Array.isArray(r.plans) && r.plans.length ? h('p', { class: 'plan-results', id: 'plan-results' }, h('b', {}, 'Your plans: '), r.plans.map((p, k) => [k ? ' ' : '', h('span', { class: p.met ? 'good' : 'bad' }, p.met ? '✓ ' : '✗ '), `${p.text}. ${p.why}`])) : null,
     // The hint in a line, the lever beside it, and what its words mean folded under it (the text pilot).
     takeaways[0] ? h('div', { class: 'note lead-take', id: 'lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].line ?? takeaways[0].text, takeLinks(takeaways[0].links, 'lead'),
@@ -11238,7 +11278,8 @@ function weekHeadline(r: WeekReport, misses: number | null): string {
     const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
     if (main) {
       const loser = main.winner === main.a ? main.b : main.a;
-      const how = main.winner === null ? `${main.a} and ${main.b} went to no contest` : `${main.winner} beat ${loser}${main.finish === 'clean' ? '' : main.finish === 'dq' ? ' by DQ' : ', dirty'}`;
+      const wd = worded(main);
+      const how = wd ? `${main.winner ?? `${main.a} and ${main.b}`} ${wd.long}` : main.winner === null ? `${main.a} and ${main.b} went to no contest` : `${main.winner} beat ${loser}${main.finish === 'clean' ? '' : main.finish === 'dq' ? ' by DQ' : ', dirty'}`;
       say.push(`${title}: ${how} in the main event${main.critic !== null ? ` (${starText(main.critic)} critic)` : ''}${main.blowoff ? ', ending their feud' : ''}, before ${house}.`);
     }
   }
@@ -11269,7 +11310,7 @@ function frontHeadline(r: WeekReport): string {
   const satOff = r.cancelled.find((c) => c.startsWith('Sat'));
   if (satOff) return `Saturday show off in ${satOff.replace(/^Sat · /, '')}`;
   const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
-  if (main) return main.winner === null ? `No decision at ${big!.town}` : bigLead(r, big!, main);
+  if (main) return main.winner === null ? (main.finish === 'draw' && !main.broken ? `${main.minutes}-minute draw at ${big!.town}` : `No decision at ${big!.town}`) : bigLead(r, big!, main);
   const mains = r.nights.filter((n) => n.kind === 'loop').map((n) => n.matches.at(-1)).filter((m): m is NonNullable<typeof m> => !!m);
   const wins = new Map<string, number>();
   for (const m of mains) if (m.winner) wins.set(m.winner, (wins.get(m.winner) ?? 0) + 1);
@@ -11301,7 +11342,7 @@ type Night = WeekReport['nights'][number];
  */
 function nightLines(r: WeekReport): string[] {
   const house = (att: number, cap: number) => (att >= cap ? 'a full house' : `${att.toLocaleString('en-US')} of ${cap.toLocaleString('en-US')}`);
-  const how = (m: NonNullable<Night['matches'][number]>) => (m.winner === null ? `${m.a} and ${m.b} went to no contest`
+  const how = (m: NonNullable<Night['matches'][number]>) => ((wd) => wd ? `${m.winner ?? `${m.a} and ${m.b}`} ${wd.short}` : null)(worded(m)) ?? (m.winner === null ? `${m.a} and ${m.b} went to no contest`
     : `${m.winner} beat ${m.winner === m.a ? m.b : m.a}, ${FINISH_WORDS[m.finish] ?? m.finish}`); // no move named (D203)
   const key = (n: Night) => { const m = n.matches.at(-1); return n.kind === 'loop' && m ? [m.a, m.b, m.winner, m.finish].join('|') : null; };
   const groups: Night[][] = [];
@@ -11354,7 +11395,9 @@ function boutFile(week: number, id: string): HTMLElement {
   const same = new Set(runs.map((x) => `${x.m.winner}|${x.m.finish}`)).size === 1;
   const fin = (f: string) => FINISH_WORDS[f] ?? f;
   const nights = runs.length === 1 ? '' : runs.length < COUNT_WORDS.length ? ` on all ${COUNT_WORDS[runs.length]} nights` : ` on all ${runs.length} nights`;
-  const summary = same ? (first.winner ? `${first.winner} won ${fin(first.finish)}${nights}.` : `No winner: ${fin(first.finish)}${nights}.`)
+  const wd = same ? worded(first) : null;
+  const summary = wd ? `${first.winner ?? `${first.a} and ${first.b}`} ${wd.long}${nights}.`
+    : same ? (first.winner ? `${first.winner} won ${fin(first.finish)}${nights}.` : `No winner: ${fin(first.finish)}${nights}.`)
     : `${runs.length} nights: ${runs.map((x) => (x.m.winner ? `${x.m.winner} ${fin(x.m.finish)}` : fin(x.m.finish))).join(', ')}.`;
   const crit = runs.map((x) => x.m.critic).filter((v): v is number => typeof v === 'number');
   const paid = runs.reduce((s, x) => s + x.n.attendance, 0);
@@ -11401,6 +11444,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
     titleLines(r, 'title-lines'),
     visitorLines(r, 'visitor-lines'),
     bidsLines(r, 'bids-lines'),
+    townLines(r, 'town-lines'),
     h('div', { class: `fp-cols${papers.length ? ' two' : ''}` },
       h('section', { class: 'fp-col', 'aria-label': 'Around the territory' }, h('h3', { class: 'fp-kicker' }, 'Around the territory'),
         h('ul', { class: 'plain fp-nights', id: 'fp-nights' }, nightLines(r).map((x) => h('li', {}, x))),
@@ -11487,6 +11531,15 @@ function visitorLines(r: WeekReport, id: string): HTMLElement | null {
 function bidsLines(r: WeekReport, id: string): HTMLElement | null {
   return Array.isArray(r.bids) && r.bids.length ? h('p', { class: 'title-line', id }, ic('tv', 14), ' ', r.bids.join(' ')) : null;
 }
+/** A wrestler's status in a word, with the week of the return for one away after loser leaves town (D207). */
+function statusWord(id: string, status: string): string {
+  const x = game?.world.wrestlers[id], wk = x ? backWeek(x, game!.world.week) : null;
+  return wk === null ? status : `away, back week ${calendarWeek(wk).weekOfYear}`;
+}
+/** Loser leaves town's lines in the week's results (D207): who left and when they're back, and who came back. */
+function townLines(r: WeekReport, id: string): HTMLElement | null {
+  return Array.isArray(r.town) && r.town.length ? h('p', { class: 'title-line', id }, ic('calendar', 14), ' ', r.town.join(' ')) : null;
+}
 /** `paperAbove`: the results screen, where the front page already gives the week's title, visitor and bids lines. */
 function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperAbove = false): HTMLElement {
   const heading = final ? (r.folded ? 'The week it ended' : noClassic() ? 'The last week, with the official ratings' : `${Cap(classicShort())} week, with the official ratings`) : prefix === 'night' ? 'Last week, night by night' : 'Night by night';
@@ -11501,6 +11554,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     paperAbove ? null : titleLines(r, `${prefix}-title-lines`),
     paperAbove ? null : visitorLines(r, `${prefix}-visitor-lines`),
     paperAbove ? null : bidsLines(r, `${prefix}-bids-lines`),
+    paperAbove ? null : townLines(r, `${prefix}-town-lines`),
     tvRundown(r.tv, `${prefix}-tv-line`),
     r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
     h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
@@ -11524,7 +11578,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
               m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null,
               m.tiredAfter !== undefined ? h('div', { class: 'note warn ran-long' }, 'Ran long: this pair tired before the end, and the match paid for the extra minutes.') : null,
               estimateLine(r, m)),
-            h('td', { class: 'note' }, FINISH_WORDS[m.finish] ?? m.finish),
+            h('td', { class: 'note' }, finishCell(m)),
             h('td', { class: 'r' }, m.minutes),
             final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
             h('td', { class: 'r stars' }, starText(m.critic)))))));
@@ -11568,7 +11622,7 @@ function endScreen(): HTMLElement[] {
     !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()}${big.town && !classic().startsWith(big.town) ? ` · ${big.town}` : ''} · ${g.world.promotion?.name ?? ''}`) : null,
     folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
     // The poster bills the night's actual main event and its real result (D133 L3); the judged blowoff stands beside the goals.
-    !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }, billOfWeek(last!.week)), 'tall'), 'event-poster tall') : null,
+    !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: worded(billed) ? `${billed.winner ?? `${billed.a} and ${billed.b}`} ${worded(billed)!.short}` : billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }, billOfWeek(last!.week)), 'tall'), 'event-poster tall') : null,
     !folded && big ? h('div', { class: 'headline-stats' },
       deciding ? h('div', { id: 'judged-match' }, h('span', { class: 'label' }, judged ? (blowoffs.length > 1 ? 'The best blowoff, as judged' : 'The blowoff, as judged') : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
         h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)),

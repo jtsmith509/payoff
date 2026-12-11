@@ -2,7 +2,7 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { JUDGED_EPISODES, PREMISE_KINDS, calendarWeek, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { JUDGED_EPISODES, PREMISE_KINDS, calendarWeek, firstFallOf, type FallScore, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { titleLine } from './title';
@@ -11,7 +11,7 @@ import { bidsEventLine } from './bids';
 import { dateFull, dateShort, morningAfter, nightDate, weekSpan } from './civil';
 import { venueOf } from './bill';
 
-export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string }
+export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string; /** The stipulation (D207; absent on a plain bout and in older reports). */ stip?: StipulationKind; /** A falls match's score as it went (D207). */ falls?: FallScore; /** Who took the first fall of a falls match, by billed name (D207). */ firstFall?: string }
 export interface NightLine {
   day: string; town: string; /** The town's ID (D162; absent in older saves), beside its name as it was that night. */ townId?: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[];
   /** The night as the books settled it (the 0.53.0 review; absent in older saves): cents. */
@@ -84,6 +84,8 @@ export interface WeekReport {
   visitor?: string[];
   /** The Television Bids (D197): the office's counter and answer, the networks' replies, the new market's Saturday. */
   bids?: string[];
+  /** Loser leaves town (D207): who left and when they're back, and who came back, a line each. */
+  town?: string[];
   /** Signature moves (D196): a switch to Stan's other suggestion, and the road's word when a town catches on or knows a move. Kept on saved reports; not printed while the move rules are parked (D203). */
   moves?: string[];
   /** Personal deals (D156, D157), an economy-1 week only: the payroll split, and the week's renewals and jumps. */
@@ -116,6 +118,16 @@ export interface WeekTv {
   review?: { kind: 'review' | 'renewal'; score: number; bar: number; ok: boolean; episodes: number; early: number; late: number };
 }
 
+/** The absolute week a wrestler who lost loser leaves town comes back (D207), or null if not away. `week` is the week just played. */
+export function backWeek(x: { readonly status: string; readonly awayWeeksLeft?: number }, week: number): number | null {
+  return x.status === 'away' ? week + (x.awayWeeksLeft ?? 0) + 1 : null;
+}
+/** The week's loser-leaves-town lines (D207): who left, and when they're back; who came back. */
+export function townLines(after: World, events: readonly SimEvent[]): string[] {
+  return events.flatMap((e) => e.type === 'left_town' && typeof e.payload.wrestlerId === 'string'
+    ? [`${nameIn(after, e.payload.wrestlerId)} leaves town after the loss to ${nameIn(after, String(e.payload.winnerId))}, back week ${calendarWeek(Number(e.payload.returnWeek)).weekOfYear}.`]
+    : e.type === 'returned' && e.participants[0] ? [`${nameIn(after, e.participants[0])} is back in town.`] : []);
+}
 /** A week's payroll under personal deals: cents paid in guarantees and in payoffs; renewals by outcome; who jumped (by name). */
 export interface WeekPayroll {
   guarantees: number; payoffs: number; renewed: number; countered: number; refused: number; letGo: number; jumped: string[];
@@ -214,7 +226,19 @@ export function matchLine(w: World, e: SimEvent, seed: number, before?: World): 
     ...ranLong(w, a, b, Number(p.minutes)),
     ...(upsetIn(before, p.winnerId, p.winnerId === a ? b : a) ? { upset: true as const } : {}),
     ...((f) => (f ? { fall: f.move } : {}))((p.moves as Array<{ move: string; deciding: boolean }> | undefined)?.find((x) => x.deciding)),
+    ...fallsOf(w, e, p),
   };
+}
+/** A falls match's stipulation, score and first fall (D207), as the result kept them. The first fall uses no RNG. */
+function fallsOf(w: World, e: SimEvent, p: Record<string, unknown>): Pick<MatchLine, 'stip' | 'falls' | 'firstFall'> {
+  const stip = typeof p.stip === 'string' ? (p.stip as StipulationKind) : undefined;
+  if (!stip) return {};
+  const falls = typeof p.falls === 'string' ? (p.falls as FallScore) : undefined;
+  const [a, b] = e.participants;
+  const booked = (p.booked ?? {}) as { winner?: string };
+  const winner = typeof p.winnerId === 'string' ? p.winnerId : booked.winner;
+  const first = falls && a && b && winner ? firstFallOf(String(p.matchId), e.week, { wrestlers: [a, b], plannedWinner: winner, stip, finish: String(p.finish) as 'clean', falls }) : null;
+  return { stip, ...(falls ? { falls } : {}), ...(first ? { firstFall: nameIn(w, first) } : {}) };
 }
 /** Whether `winner` came in the smaller name than `loser` by public Star Power (D182). */
 function upsetIn(w: World | undefined, winner: unknown, loser: string | undefined): boolean {
@@ -300,6 +324,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     ...(title.length ? { title } : {}),
     ...(visitor.length ? { visitor } : {}),
     ...(bids.length ? { bids } : {}),
+    ...(townLines(after, r.events).length ? { town: townLines(after, r.events) } : {}),
     ...(payroll ? { payroll } : {}),
     ...(tv ? { tv: tv.week } : {}),
     ...(champ ? { champ } : {}),

@@ -51,6 +51,20 @@ describe('the ringside critic', () => {
     expect(matchLine(start, e, 2).winnerId).toBe('B');
   });
 
+  it('keeps a falls match\'s stipulation, score and first fall, and words it (D207)', () => {
+    const [x, y] = Object.keys(start.wrestlers) as [string, string];
+    const e = (payload: Record<string, unknown>) => ({ id: 'E3', week: 40, day: 'Sat', townId: 'T', showId: 'S', phase: 'night', type: 'match_result', participants: [x, y], payload: { matchId: 'M', position: 'main', minutes: 31, starsRaw: 3, starsDisplay: 3, offenders: [], ...payload } } as unknown as SimEvent);
+    const m = matchLine(start, e({ winnerId: x, finish: 'clean', stip: 'falls', falls: '2-1', booked: { winner: x, finish: 'clean', blowoff: true, stip: 'falls', falls: '2-1' } }), 2);
+    expect(m.stip).toBe('falls');
+    expect(m.falls).toBe('2-1');
+    expect([nameIn(start, x), nameIn(start, y)]).toContain(m.firstFall);
+    const sweep = matchLine(start, e({ winnerId: x, finish: 'clean', stip: 'falls', falls: '2-0', booked: { winner: x, finish: 'clean', blowoff: true, stip: 'falls', falls: '2-0' } }), 2);
+    expect(sweep.firstFall).toBe(nameIn(start, x));
+    // A plain bout carries none of it.
+    const plain = matchLine(start, e({ winnerId: x, finish: 'clean', booked: { winner: x, finish: 'clean', blowoff: false } }), 2);
+    expect([plain.stip, plain.falls, plain.firstFall]).toEqual([undefined, undefined, undefined]);
+  });
+
   it('marks an upset when the smaller name wins, by Star Power before the week (D182)', () => {
     const ids = Object.values(start.wrestlers).filter((x) => x.starPower > 0).sort((x, y) => x.starPower - y.starPower);
     const small = ids[0]!, big = ids.at(-1)!;
@@ -270,5 +284,24 @@ describe('the pile, newest first (the final review)', () => {
   it('puts the later of two papers on the same day first, and keeps a paper with no date beside the one before it', () => {
     const mail = [at('a', 'October 6, 1952'), at('b', 'October 6, 1952'), at('c', 'no date'), at('d', 'October 1, 1952')];
     expect(newestFirst(mail).map((m) => m.key)).toEqual(['c', 'b', 'a', 'd']);
+  });
+});
+
+describe('loser leaves town on the page (D207)', () => {
+  it('says who left, when they are back, and who came back', async () => {
+    const { townLines, backWeek } = await import('../src/report');
+    const [x, y] = Object.keys(start.wrestlers) as [string, string];
+    const ev = (type: string, participants: string[], payload: Record<string, unknown>) => ({ id: 'E', week: 40, day: 'Sat', townId: 'T', showId: 'S', phase: 'night', type, participants, payload } as unknown as SimEvent);
+    const left = ev('left_town', [x, y], { matchId: 'M', wrestlerId: x, winnerId: y, weeks: 12, returnWeek: 53 });
+    const back = ev('returned', [y], {});
+    expect(townLines(start, [left, back])).toEqual([
+      `${nameIn(start, x)} leaves town after the loss to ${nameIn(start, y)}, back week 1.`,
+      `${nameIn(start, y)} is back in town.`,
+    ]);
+    expect(townLines(start, [])).toEqual([]);
+    // The return week from the weeks left: twelve to go after week 40 is week 53.
+    expect(backWeek({ status: 'away', awayWeeksLeft: 12 }, 40)).toBe(53);
+    expect(backWeek({ status: 'away', awayWeeksLeft: 0 }, 52)).toBe(53);
+    expect(backWeek({ status: 'active' }, 40)).toBeNull();
   });
 });
