@@ -222,6 +222,8 @@ async function runCards(page) {
  */
 async function playOfficeWeek(page) {
   let receipt = '';
+  // A station's offer needs an answer before the cards (D208): the office's run declines it, as silence once did.
+  if (await page.$('#tv-decline') && await page.$('#confirm-owner[disabled]')) await page.click('#tv-decline');
   await page.click('#confirm-owner');
   for (let k = 0; k < 14; k++) {
     await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
@@ -4700,8 +4702,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const head = await page.$$eval('#view-roster th', (els) => els.map((e) => e.textContent.trim()));
     const deals = await page.$$eval('#view-roster td .num', (els) => els.map((e) => e.textContent).filter((t) => / pts$/.test(t)));
     const worth = await page.$$eval('#view-roster td .note[title]', (els) => els.map((e) => e.getAttribute('title')).filter((t) => /^Worth \$[\d,]+–\$[\d,]+ a week$/.test(t)));
-    // No cell runs into the next (the deal's lines and its Underpaid mark sat over Pay/wk before step 4).
-    const overlap = await page.$$eval('#view-roster tr', (rows) => rows.filter((tr) => { const cells = [...tr.children]; return cells.some((td, i) => { const n = cells[i + 1]; const inner = n ? [...td.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right) : []; return inner.length > 0 && Math.max(...inner) > n.getBoundingClientRect().left + 1; }); }).length);
+    // No cell runs into the next (the deal's lines and its Underpaid mark sat over Pay/wk before step 4). The pinned
+    // buttons column (D208) sits over the cells scrolled under it by design, so it isn't counted.
+    const overlap = await page.$$eval('#view-roster tr', (rows) => rows.filter((tr) => { const cells = [...tr.children]; return cells.some((td, i) => { const n = cells[i + 1]?.classList.contains('pin-act') ? null : cells[i + 1]; const inner = n ? [...td.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right) : []; return inner.length > 0 && Math.max(...inner) > n.getBoundingClientRect().left + 1; }); }).length);
     await toWeek(page);
     await playTo(page, 43);
     const inbox = await viewText(page, 'inbox');
