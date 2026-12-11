@@ -56,7 +56,8 @@ export interface BeltRun {
 /**
  * The top slot given to `a` and `b`, `winner` winning by `finish`. Whoever held the top and isn't one of the pair takes
  * the place the pair's other man left (or leaves the card, if he wasn't on it), so nobody is booked twice. The slots keep
- * their IDs, lengths and title flags; a changed bout loses its blowoff (its pair has changed) and its stipulation.
+ * their IDs, lengths and title flags; a changed bout loses its blowoff (its pair has changed), its stipulation and its fall
+ * score (D207).
  */
 export function bookTop(matches: readonly MatchBooking[], a: string, b: string, winner: string, finish: MatchBooking['finish']): MatchBooking[] {
   const n = matches.length - 1;
@@ -67,10 +68,10 @@ export function bookTop(matches: readonly MatchBooking[], a: string, b: string, 
   const out = matches.map((m, k) => {
     if (k === n || !m.wrestlers.some((id) => swap.has(id))) return m;
     const w = m.wrestlers.map((id) => swap.get(id) ?? id) as [string, string];
-    const { blowoff: _b, stip: _s, ...rest } = m;
+    const { blowoff: _b, stip: _s, falls: _f, ...rest } = m;
     return { ...rest, wrestlers: w, plannedWinner: swap.get(m.plannedWinner) ?? m.plannedWinner } as MatchBooking;
   });
-  const { blowoff: _b, stip: _s, ...t } = matches[n]!;
+  const { blowoff: _b, stip: _s, falls: _f, ...t } = matches[n]!;
   out[n] = { ...t, wrestlers: [a, b], plannedWinner: winner, finish } as MatchBooking;
   return out;
 }

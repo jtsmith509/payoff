@@ -14,7 +14,7 @@ const C = loadPinnedConstants();
 
 describe('signature moves, parked (D203)', () => {
   it('a new game starts without the move rules', () => {
-    expect(NEW_GAME).toEqual({ halls: true, admission: true });
+    expect(NEW_GAME).toEqual({ halls: true, admission: true, finishes: true });
     for (const def of SCENARIOS) {
       if (def === SANDBOX) continue;
       const { world } = def.start(4, C, undefined, { economy: { version: 1 }, ...NEW_GAME });

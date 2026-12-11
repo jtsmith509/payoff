@@ -57,6 +57,9 @@ export const ROAD_TO_DECEMBER = {
   /** A new game's bars without the move rules (D203, I302): the office wins 33 of 100 at 4★ and 85% of the house against
    * 36 under the rules at a sellout; 3.75★ would win 42 or more. */
   withoutMoves: { houseShare: 0.85 },
+  /** A new game's bars under the finishes rules (D207): the office wins 37 of 100 at 4★ and 85% of the house against 33
+   * without them; at a sellout, 36. */
+  withFinishes: { houseShare: 1 },
 } as const;
 
 /** How the Classic's house bar reads: "draws 90% of the house", or "sells out". */
@@ -68,12 +71,15 @@ export const houseWords = (share: number): string => (share >= 1 ? 'sells out' :
  * A run under the hall rules too (D198) then takes its `withHalls` bars, set the same way against the move rules' bars,
  * and one under the admission rules as well (D199) its `withAdmission` bars.
  */
-export function barsOf<T extends { readonly withMoves?: object; readonly withHalls?: object; readonly withAdmission?: object; readonly withoutMoves?: object }>(x: T, world: { readonly moves?: unknown; readonly halls?: unknown; readonly admission?: unknown }): T {
+export function barsOf<T extends { readonly withMoves?: object; readonly withHalls?: object; readonly withAdmission?: object; readonly withoutMoves?: object; readonly withFinishes?: object }>(x: T, world: { readonly moves?: unknown; readonly halls?: unknown; readonly admission?: unknown; readonly finishes?: unknown }): T {
   // A new game since 0.60.0 (D203, I302): the hall and admission rules without the move rules. Its bars start from the
   // ones a run with all three takes, and its scenario's `withoutMoves` layer moves those the retune found had moved.
   if (!world.moves && world.halls && world.admission) {
     const today = barsOf(x, { moves: true, halls: world.halls, admission: world.admission });
-    return x.withoutMoves ? ({ ...today, ...x.withoutMoves } as T) : today;
+    const parked = x.withoutMoves ? ({ ...today, ...x.withoutMoves } as T) : today;
+    // A new game since 0.63.0 (D207) has the finishes rules too: its scenario's `withFinishes` layer, set the same way
+    // (`--finishes on|off`), moves the bars the retune found had moved.
+    return world.finishes && x.withFinishes ? ({ ...parked, ...x.withFinishes } as T) : parked;
   }
   const moved = world.moves && x.withMoves ? ({ ...x, ...x.withMoves } as T) : x;
   const halled = world.moves && world.halls && x.withHalls ? ({ ...moved, ...x.withHalls } as T) : moved;
@@ -356,6 +362,8 @@ export const FIRST_CHAMPION = {
   withMoves: { defenseStars: 3.25 },
   /** The bar under the hall rules too (D198): the rent costs the office cash it needed to finish ahead, so the defense is back to 3★ (`sim champion --halls on|off`). */
   withHalls: { defenseStars: 3 },
+  /** The bar under the finishes rules (D207): a draw, a stipulation or a fall score lifts the title match, so `main` won 23 of 40 at 3★ against 18 without them; at 3.25★, 18. */
+  withFinishes: { defenseStars: 3.25 },
   /** The belt's name as the office proposes it. */
   name: 'Heavyweight Championship',
 } as const;
@@ -800,6 +808,11 @@ export const THREE_SATURDAYS = {
    * star bars hold.
    */
   withAdmission: { townHouse: 2_350 },
+  /**
+   * A new game's bars under the finishes rules too (D207, `sim saturdays --finishes on|off`): the best Millbrook route meets
+   * 2,350 on 15 of 25 against 12 without them; 2,400 sets it back to 13. The money and star bars hold (I306).
+   */
+  withFinishes: { townHouse: 2_400 },
 } as const;
 
 /**
