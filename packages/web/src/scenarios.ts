@@ -161,12 +161,12 @@ export const FIRST: ScenarioDef = {
 /** Wrestling on Channel 6 (D166, D172): a television pilot on Harbor City's circuit, January to September. */
 export const CHANNEL6: ScenarioDef = {
   id: CHANNEL_SIX.id, title: CHANNEL_SIX.title, badge: 'Beta scenario', era: 'The 1950s', span: 'January to September, year one',
-  description: `Run a territory on live gates until Channel 6 offers a weekly pilot in March. From April it tapes one bout and one interview from your loop card each week, free to every home its signal reaches. It renews on its audience at the end of June, or it passes. Either way, September's big show still has to sell.`,
+  description: `Run a territory on live gates until Channel 6 offers a weekly pilot in March. From April it carries one bout and one interview live from your loop card each week, free to every home its signal reaches. It renews on its audience at the end of June, or it passes. Either way, September's big show still has to sell.`,
   pitch: 'Put wrestling on television without giving the house away.',
   challenge: 'Win the station. Keep the cash. Sell the September big show.',
   startLabel: `Start ${CHANNEL_SIX.title}`,
   victory: [
-    `Earn Channel 6's renewal. At the end of June (week ${CHANNEL_SIX.decideWeek}) it judges the pilot's last ${JUDGED_EPISODES} episodes: an average audience of ${RENEW_BAR} or better renews it.`,
+    `Earn Channel 6's renewal. At the end of June (week ${CHANNEL_SIX.decideWeek}) it judges the pilot's last ${JUDGED_EPISODES} broadcasts: an average audience of ${RENEW_BAR} or better renews it.`,
     `The September big show (week ${CHANNEL_SIX.endWeek}) grosses $${(barsOf(CHANNEL_SIX, NEW_GAME).houseGate / 100).toLocaleString('en-US')} or more.`,
     'End with more cash than you started with.',
   ],

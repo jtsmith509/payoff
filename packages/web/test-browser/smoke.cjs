@@ -6120,7 +6120,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       // One status line, the judging weeks said once, and the explainer open on the first airing (TEXT-PLAN §4).
       renewal: (document.querySelector('#broadcast')?.innerText.match(/decided by weeks 21–26|judged weeks 21–26/g) ?? []).length, stakesOpen: document.querySelector('#broadcast-stakes')?.open ?? null,
       options: [...document.querySelectorAll('#broadcast-options .bc-option')].map((b) => ({ id: b.id, title: b.querySelector('b')?.textContent ?? '', booker: !!b.querySelector('.badge'), on: b.getAttribute('aria-pressed'), out: b.querySelector('.bc-o-outlook')?.textContent ?? '', helps: b.querySelector('.bc-o-helps')?.textContent ?? '' })),
-      folded: !document.querySelector('#broadcast-more')?.open }));
+      folded: !document.querySelector('#broadcast-more')?.open, words: document.body.innerText }));
     await page.click('#broadcast-more summary');
     await page.click('#bc-bout-none');
     const voice = await page.$$eval('#bc-voice option', (os) => os.at(-2).value);
@@ -6135,7 +6135,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#see-results')) await page.click('#see-results');
     const rundown = await page.$eval('[id$="tv-line"]', (e) => e.textContent).catch(() => '');
     await page.click('#tab-books');
-    const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: document.querySelectorAll('#tv-table tr').length }));
+    const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: document.querySelectorAll('#tv-table tr').length, words: document.body.innerText }));
     // A long run's broadcasts survive a reload and a forced rebuild (Codex channel-6 review): once ten episodes have
     // aired the oldest are archived, and the rebuild replays the owner's own first pick.
     const tvNow = async () => {
@@ -6228,13 +6228,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(/Channel 6 is watching/.test(start.intro) && start.goals.length === 3 && /renewal at week 26/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /To the station's offer/.test(start.mast)
       && /letter is in the Inbox/.test(stop1) && /we would carry one bout and one interview each week/.test(letter) && /pilot starts in week 14/.test(station)
-      && /tapes its first episode this week/.test(stop2) && prio === 'tv'
-      && desk.title === 'Channel 6\'s broadcast' && /tapes .+ for pilot episode 1/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
-      && desk.phase.startsWith('Early pilot · Pilot auditions') && desk.renewal === 1 && desk.stakesOpen === true && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
+      && /carries its first broadcast this week/.test(stop2) && prio === 'tv'
+      && desk.title === 'Channel 6\'s broadcast' && /goes out live .+ for broadcast 1 of the pilot/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
+      && desk.phase.startsWith('Early pilot · Trial broadcasts') && desk.renewal === 1 && desk.stakesOpen === true && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
       && desk.options.every((o) => /^Audience about [\d.]+(–[\d.]+)?$/.test(o.out)) && desk.options.every((o) => ['Settles a pairing', 'Keeps the rematch open', 'Interview only'].includes(o.title)) && new Set(desk.options.map((o) => o.id)).size === 3
       && desk.options[2].title === 'Interview only' && /^Keeps every finish off TV · \$200 net pilot cost/.test(desk.options[2].helps)
       && /Air your pick/.test(mine) && /no bout/.test(receipt) && /Channel 6/.test(receipt) && /no bout/.test(rundown) && /Audience/.test(rundown) && !/booker's pick/.test(rundown)
-      && /1 episode/.test(books.money) && books.rows === 2
+      && /1 broadcast:/.test(books.money) && books.rows === 2
+      // The page speaks 1952 television (D206): live broadcasts, trial broadcasts and the station's fee; nothing taped.
+      && ![desk.words, books.words, rundown].some((t) => /\btap(e|es|ed|ing)\b|audition|pilot fee|\bepisodes?\b/i.test(t))
       && stops.some((s) => /letter is in the Inbox/.test(s))
       && kept && kept.before.rows.length >= 11 && JSON.stringify(kept.reloaded) === JSON.stringify(kept.before) && kept.rebuiltNote && JSON.stringify(kept.rebuilt) === JSON.stringify(kept.before)
       && /no bout/.test(kept.before.rows.at(-1)) && /talks/.test(kept.before.rows.at(-1)) && /settled it .*% in /.test(kept.rematch) && /Known from television/.test(kept.before.known) && kept.known.length > 0
@@ -6242,13 +6244,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && kept.flagDesk && kept.flagDesk.stakesOpen === false && kept.flagDesk.marks.length >= 1 && (kept.flagDesk.marks[0][0] === 'bc-option-yours' ? kept.flagDesk.marks[0][1] === 'Your pick' && kept.flagDesk.marks[0][2] === 'true' && kept.flagDesk.marks.some((m) => m[0] === 'bc-option-booker') : kept.flagDesk.marks[0][0] === 'bc-option-booker')
       && kept.flagDesk.speakers >= 2
       && kept.tags.length >= 1 && kept.tags.every(([pair, tag]) => / vs /.test(pair) && /^ (Settled|Built) on Channel 6 (last week|two weeks ago)$/.test(tag))
-      && /^Channel 6 aired .+\. Audience \d+\.\d, (over|under) the 20\.50 the station wants: .+Taped Mon in /.test(rundown.trim())
+      && /^Channel 6 aired .+\. Audience \d+\.\d, (over|under) the 20\.50 the station wants: .+Live Mon from /.test(rundown.trim())
       && /With \w+ programs on the air/.test(review) && /your trial programs have averaged an audience of \d+\.\d\d.*we judge the six programs from the week of .+ through the week of .+, and renew if they average 20\.50 or better/.test(review)
       && judged.length > 0 && judged.every((j) => (!j.mean || /^\d+\.\d\d$/.test(j.mean)) && /need to average|averag/.test(j.need))
       // One renewal count (D184): the Office's goal and the Books say the same "N of 6 counted", and the earlier episodes are auditions.
-      && judged.every((j) => { const m = j.need.match(/^\d of 6 counted(?: · \d+\.\d\d average)?/); return m ? j.goal.includes(m[0]) && j.auditions > 1 : /^Auditions/.test(j.need); }) && /an audience of \d+\.\d\d over weeks 21–26 against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
+      && judged.every((j) => { const m = j.need.match(/^\d of 6 counted(?: · \d+\.\d\d average)?/); return m ? j.goal.includes(m[0]) && j.auditions > 1 : /^Trial broadcasts/.test(j.need); }) && /an audience of \d+\.\d\d over weeks 21–26 against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
       && /^(Wrestling stays on Channel 6|Channel 6 passed|On the air, .+)$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,
-      `Wrestling on Channel 6: the offer, the first episode at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk, mine, receipt: receipt.slice(0, 300), rundown, books, stops, judged, review: review.slice(0, 600), kept, end, errors })})`);
+      `Wrestling on Channel 6: the offer, the first broadcast at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk: { ...desk, words: (desk.words.match(/.{0,60}(\btap(e|es|ed|ing)\b|audition|pilot fee|\bepisodes?\b).{0,60}/gi) ?? []) }, mine, receipt: receipt.slice(0, 300), rundown, books: { ...books, words: (books.words.match(/.{0,60}(\btap(e|es|ed|ing)\b|audition|pilot fee|\bepisodes?\b).{0,60}/gi) ?? []) }, stops, judged, review: review.slice(0, 600), kept, end, errors })})`);
   }
   // 102. The review after I218. The Books are dated by their last closed week, and Circuit returns leads with one
   // observation (no list of every town's percentage). Book a Feud says when a pair's feud has just ended ("Restart feud
@@ -6369,7 +6371,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await finishWeek();
     let stop2 = '';
-    for (let k = 0; k < 4 && !/first episode|Stopped at/.test(stop2); k++) stop2 = await ahead();
+    for (let k = 0; k < 4 && !/first broadcast|Stopped at/.test(stop2); k++) stop2 = await ahead();
     await takeRenewals(page);
     const air = await page.evaluate(() => ({ prio: document.querySelector('#office-priority')?.dataset.kind ?? null, box: !!document.querySelector('#tv-off'), offer: !!document.querySelector('#tv-offer') }));
     await page.click('#tv-off');
@@ -6384,12 +6386,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', status: document.querySelector('#tv-status')?.textContent ?? '' }));
     await ctx.close();
     check(/Stopped at .*offer is in the Inbox\./.test(stop1) && /needs your answer first/.test(again)
-      && answers.every(Boolean) && /First taping .*week 14 of \d{4}/.test(office.dates) && /The whole pilot \d+ episodes\. Pilot (?:(?:costs|pays) us \$[\d,]+ a week · \$[\d,]+ over \d+ weeks|breaks even)/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
+      && answers.every(Boolean) && /First broadcast .*week 14 of \d{4}/.test(office.dates) && /The whole pilot \d+ broadcasts\. Pilot (?:(?:costs|pays) us \$[\d,]+ a week · \$[\d,]+ over \d+ weeks|breaks even)/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
       && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /No answer this week is a no/.test(office.help) && office.checked === 0 && /decline Channel 6's pilot/i.test(office.line)
       && /caught our attention/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/i.test(accepted)
-      && /tapes its first episode this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
+      && /carries its first broadcast this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
       && /No fee to leave/.test(off.help) && /won't write again before week \d+ of \d{4}/.test(off.help) && /still airs and/.test(off.cost) && /take the show off the air after this week/i.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
-      && /glad to have you with us/.test(letters) && /this week's broadcast was the last/.test(letters) && /1 episode/.test(books.money) && /you took it off the air/.test(books.money) && /may write again from week \d+/.test(books.status)
+      && /glad to have you with us/.test(letters) && /this week's broadcast was the last/.test(letters) && /1 broadcast:/.test(books.money) && /you took it off the air/.test(books.money) && /may write again from week \d+/.test(books.status)
       && errors.length === 0,
       `the sandbox's station: the offer stops Play ahead and is answered at the Office, the pilot airs, and the show comes off the air with no fee (${JSON.stringify({ stop1, again, answers, office, offerLetter: offerLetter.slice(0, 200), accepted, stop2, air, off, rundown, nextOffice, letters: letters.slice(0, 300), books, errors })})`);
   }
@@ -6506,7 +6508,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     for (let k = 0; k < 8 && !/offer|Stopped at/.test(stop1); k++) stop1 = await ahead();
     const offer = await page.$eval('#recap-offer', (e) => e.textContent).catch(() => '');
     await page.click('#recap-accept');
-    await page.waitForFunction(() => /first episode/.test(document.querySelector('#recap')?.textContent ?? ''), null, { timeout: 240000 });
+    await page.waitForFunction(() => /first broadcast/.test(document.querySelector('#recap')?.textContent ?? ''), null, { timeout: 240000 });
     const stop2 = await page.textContent('#recap');
     await takeRenewals(page);
     const air = await page.evaluate(() => ({ box: !!document.querySelector('#tv-off'), offer: !!document.querySelector('#tv-offer'), cost: document.querySelector('#tv-off-cost')?.textContent ?? '' }));
@@ -6514,7 +6516,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const letters = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
     const answered = await page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).log ?? []).some((e) => e.answers?.owner?.television === 'accept'));
     await ctx.close();
-    check(/offer is in the Inbox/.test(stop1) && /weekly pilot from week 14 of \d{4}, and its decision at the end of .+\. Pilot costs us \$200 a week · \$2,600 over 13 weeks\./.test(offer) && /tapes its first episode this week/.test(stop2)
+    check(/offer is in the Inbox/.test(stop1) && /weekly pilot from week 14 of \d{4}, and its decision at the end of .+\. Pilot costs us \$200 a week · \$2,600 over 13 weeks\./.test(offer) && /carries its first broadcast this week/.test(stop2)
       && air.box && !air.offer && /still airs and/.test(air.cost) && /glad to have you with us/.test(letters) && answered && errors.length === 0,
       `Play ahead's stop accepts the pilot and plays on to the first episode (${JSON.stringify({ stop1: stop1.slice(-200), offer, stop2: stop2.slice(-200), air, letters: letters.slice(0, 200), answered, errors })})`);
   }
@@ -8123,7 +8125,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         acct: [...document.querySelectorAll('#end-accountant tr')].map((r) => r.id), notes: document.querySelector('#acct-notes')?.textContent ?? '', net: document.querySelector('#acct-net td')?.textContent ?? '',
         listing: document.querySelector('#end-listings tr.ours')?.textContent ?? '' }));
       check(/Keystone/.test(commit) && /took the Keystone Television Network's offer/.test(w40.lines) && gone
-        && w41.desk && /^The Keystone Television Network tapes .*episode 1 of the network deal.*two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
+        && w41.desk && /^The Keystone Television Network goes out live .*broadcast 1 of the network deal.*two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
         && /Keystone/.test(panel.status) && /\$[\d,]+/.test(panel.classic) && panel.given.length > 0 && panel.face.length > 0
         && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
