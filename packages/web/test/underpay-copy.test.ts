@@ -11,6 +11,9 @@ describe('which fix the Underpaid mark offers', () => {
     expect(underpayFix({ ...base, canRaise: false, endsWeek: 14 })).toBe('renewal');
     expect(underpayFix({ ...base, atOffice: false, endsWeek: 14 })).toBe('renewal');
   });
+  it('raising once the Office has gone in with his raise', () => {
+    expect(underpayFix({ ...base, atOffice: false, canRaise: false, raising: true })).toBe('raising');
+  });
   it('nothing for a wrestler away or leaving', () => {
     expect(underpayFix({ ...base, active: false, canRaise: false })).toBeNull();
     expect(underpayFix({ ...base, leaving: true, canRaise: false })).toBeNull();
@@ -25,6 +28,7 @@ describe('what a raise adds to the payroll', () => {
 });
 
 describe('the fix line when there is no button', () => {
+  it('raising', () => expect(fixLine('raising', { him: 'him', His: 'His' }, 30)).toBe('Raising him this week: the new deal starts when the week runs.'));
   it('next week', () => expect(fixLine('next-week', { him: 'him', His: 'His' }, 30)).toBe('You can raise him at the Office, at the start of next week.'));
   it('the renewal', () => expect(fixLine('renewal', { him: 'him', His: 'His' }, 30)).toBe('His deal comes up in week 30: settle it at the renewal.'));
 });

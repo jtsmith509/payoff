@@ -51,6 +51,7 @@ import { asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFa
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
+import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
 import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -5204,7 +5205,7 @@ function talentScreen(): HTMLElement {
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, statusWord(x.r.id, x.r.status)) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
-      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r) }] : []),
+      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r, d && o ? { week: d.view.calendar.week, o } : null) }] : []),
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
         if (x.pay === null) return '—';
         // Last week's figure opens his check and pay envelope (D179 slice 1).
@@ -5247,7 +5248,7 @@ function talentScreen(): HTMLElement {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
   return h('div', { class: 'stack talent' },
-    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', talentHelp({ allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }))),
+    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', [...talentHelp({ allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
     d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
@@ -5284,14 +5285,24 @@ function turnButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLEleme
  */
 const canRaise = (r: OwnerRosterEntry, week: number) => r.status === 'active' && !!r.deal && !r.leaving && shortOf(r.deal) !== 'no'
   && r.deal.endsWeek > week + RAISE_CLEAR_WEEKS && r.deal.worth > r.deal.guarantee;
-/** Raise him to his worth now, or take it back (D163): a new year-long deal at his ask, his grievance settled. */
-function raiseButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLElement | null {
+/**
+ * Raise him to his worth now, or take it back (D163): a new year-long deal at his ask, his grievance settled. The row's
+ * chip, the Underpaid mark's fold and the Office's Underpaid list (2026-12-11) all draft the same raise.
+ */
+function raiseButton(r: OwnerRosterEntry, week: number, o: OwnerDraft, where: 'row' | 'fold' | 'office' = 'row'): HTMLElement | null {
   const on = o.raises?.includes(r.id) === true;
   if (!on && !canRaise(r, week)) return null;
   const x = pro(r.id), dl = r.deal!, releasing = o.release === r.id;
-  const terms = level() === 'easy' ? ` at about ${dollars(dl.worth)} a week, up from ${dollars(dl.guarantee)}` : level() === 'standard' ? ` at ${worthText(dl, r.id).replace(/^worth /, '')}, up from ${dollars(dl.guarantee)}` : ` at ${x.his} ask, up from ${dollars(dl.guarantee)}`;
-  return h('button', { class: on ? 'chip on' : 'chip', id: `raise-${r.id}`, 'aria-pressed': String(on), disabled: releasing && !on,
-    title: releasing ? `${x.He}'s being released this week: take the release back to raise ${x.him} instead.` : `Re-sign ${x.him} this week for a year${terms}. It settles what ${x.he}'s owed.`,
+  const to = level() === 'easy' ? `about ${dollars(dl.worth)} a week` : level() === 'standard' ? worthText(dl, r.id).replace(/^worth /, '') : `${x.his} ask`;
+  const terms = ` at ${to}, up from ${dollars(dl.guarantee)}`;
+  const title = releasing ? `${x.He}'s being released this week: take the release back to raise ${x.him} instead.` : `Re-sign ${x.him} this week for a year${terms}. It settles what ${x.he}'s owed.`;
+  const id = where === 'row' ? `raise-${r.id}` : `raise-${where}-${r.id}`;
+  if (where === 'fold') {
+    return h('span', { class: 'row raise-fold', style: 'gap: 8px' },
+      h('button', { class: on ? 'primary on' : 'primary', id, 'aria-pressed': String(on), disabled: releasing && !on, title, onclick: () => { if (!on) talentRaise(r.id); } }, on ? 'Raising ✓' : `Raise to ${to}`),
+      on ? h('button', { class: 'link', id: `raise-undo-${r.id}`, onclick: () => talentRaise(r.id) }, 'Undo') : null);
+  }
+  return h('button', { class: on ? 'chip on' : 'chip', id, 'aria-pressed': String(on), disabled: releasing && !on, title,
     onclick: () => talentRaise(r.id) }, on ? 'Raising ✓' : 'Raise');
 }
 
@@ -8278,6 +8289,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         o.hire ? `Signing ${nameOf(o.hire)}${o.hire === p.hire ? ' (the office\'s pick)' : ''}` : null,
         o.release ? `Releasing ${nameOf(o.release)}${o.release === p.release ? ' (the office\'s pick)' : ''}` : null,
         ...(o.turns ?? []).map((id) => `Turning ${nameOf(id)}`)].filter((x): x is string => !!x)),
+      underpaidList(v.roster, v.calendar.week, o),
       champRun() && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       tvOfficeSection(o, set),
       visitorSection(o, set),
@@ -10583,19 +10595,40 @@ function worthText(dl: DealView, id: string): string {
 /** Whether he's materially short, and whether it has started to tell on him (past the grace period). */
 const shortOf = (dl: DealView): 'no' | 'short' | 'sore' => (dl.weeksShort > PAYROLL[1].UNDERPAY_GRACE ? 'sore' : dl.weeksShort > 0 ? 'short' : 'no');
 /** The Roster's deal cell (D157): guarantee and points, the week it ends, and a mark when he's short. */
-function dealCell(r: OwnerRosterEntry): HTMLElement | string {
+function dealCell(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } | null = null): HTMLElement | string {
   const dl = r.deal;
   if (!dl) return '—';
   const sh = shortOf(dl), x = pro(r.id);
-  // A fold, not hover text, so a tap opens the why on a phone (Codex P3).
-  const fix = r.status === 'active' && !r.leaving && dl.endsWeek > (game?.world.week ?? 0) + 1 + RAISE_CLEAR_WEEKS ? ` Raise ${x.him} at the Office to settle it.` : ' His deal comes up for renewal soon.';
-  const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.${fix}`;
-  const mark = sh === 'no' ? null : h('details', { class: 'short-mark', id: `short-${r.id}` },
-    h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why));
+  // A fold, not hover text, so a tap opens the why on a phone (Codex P3); the fold carries the fix (2026-12-11).
+  const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.`;
+  const id = `short-${r.id}`;
+  const mark = sh === 'no' ? null : h('details', { class: 'short-mark', id, ...(openDetails.has(id) ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add(id); else openDetails.delete(id); } },
+    h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why), underpayFixEl(r, office));
   // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
   return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`), mark);
 }
 
+/** The Office's Underpaid list (2026-12-11): each active wrestler paid under his worth, with the same Raise as his mark. */
+function underpaidList(roster: readonly OwnerRosterEntry[], week: number, o: OwnerDraft): HTMLElement | null {
+  const short = roster.filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no');
+  if (!short.length) return null;
+  return h('div', { class: 'form-sub', id: 'underpaid-list' }, h('h3', {}, 'Underpaid'),
+    h('ul', { class: 'plain underpaid' }, short.map((r) => {
+      const dl = r.deal!, sore = shortOf(dl) === 'sore';
+      const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, week) || o.raises?.includes(r.id) === true, active: true, leaving: false, endsWeek: dl.endsWeek, week, clearWeeks: RAISE_CLEAR_WEEKS });
+      return h('li', { class: 'row', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 24), h('b', {}, nameOf(r.id)),
+        h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`),
+        fix === 'raise' ? raiseButton(r, week, o, 'office') : fix ? h('span', { class: 'note' }, fixLine(fix, pro(r.id), wkNo(dl.endsWeek))) : null);
+    })));
+}
+/** The Underpaid mark's fix (2026-12-11): a Raise at the Office, else when and where it can be settled. */
+function underpayFixEl(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } | null): HTMLElement | null {
+  const dl = r.deal!, x = pro(r.id), week = office?.week ?? (game?.world.week ?? 0) + 1;
+  const fix = underpayFix({ atOffice: !!office, canRaise: !!office && (canRaise(r, week) || office.o.raises?.includes(r.id) === true), active: r.status === 'active', leaving: !!r.leaving, endsWeek: dl.endsWeek, week, clearWeeks: RAISE_CLEAR_WEEKS, raising: !office && game?.answers.owner?.raises?.includes(r.id) === true });
+  if (fix === null) return null;
+  if (fix !== 'raise') return h('p', { class: 'note raise-when' }, fixLine(fix, x, wkNo(dl.endsWeek)));
+  return h('div', { class: 'stack raise-fix', style: 'gap: 4px' }, raiseButton(r, week, office!.o, 'fold'), h('span', { class: 'note num raise-cost' }, raiseCostLine(level(), dl.worth, dl.guarantee, dollars)));
+}
 /**
  * A deal that ends this week (D156, D157; salary step 2): his deal now, his ask, what accepting does to the weekly payroll,
  * and what happens if he isn't renewed. The terms show on every level; the read on a counter follows the level: Easy an
