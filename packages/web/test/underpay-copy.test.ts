@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from '../src/underpay-copy';
 
 const dollars = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
-const base = { atOffice: true, canRaise: true, active: true, leaving: false, endsWeek: 40, week: 10, clearWeeks: 4 };
+const base = { atOffice: true, canRaise: true, active: true, leaving: false, endsWeek: 40, week: 10, clearWeeks: 4, payAbove: true };
 
 describe('which fix the Underpaid mark offers', () => {
   it('a raise at the Office when he can be raised', () => expect(underpayFix(base)).toBe('raise'));
@@ -10,6 +10,19 @@ describe('which fix the Underpaid mark offers', () => {
   it('the renewal when his deal ends within the clear weeks', () => {
     expect(underpayFix({ ...base, canRaise: false, endsWeek: 14 })).toBe('renewal');
     expect(underpayFix({ ...base, atOffice: false, endsWeek: 14 })).toBe('renewal');
+  });
+  it('outside the Office, the renewal when the deal ends within the clear weeks of next week\'s Office', () => {
+    // Week 10's Office has passed: the next is week 11's, where a deal ending week 15 is inside the 4 clear weeks.
+    expect(underpayFix({ ...base, atOffice: false, endsWeek: 15 })).toBe('renewal');
+    expect(underpayFix({ ...base, atOffice: false, endsWeek: 16 })).toBe('next-week');
+    expect(underpayFix({ ...base, endsWeek: 15 })).toBe('raise');
+  });
+  it('no promise when the Office can\'t raise him now', () => {
+    expect(underpayFix({ ...base, canRaise: false })).toBeNull();
+  });
+  it('no promise when his worth is no longer above his pay', () => {
+    expect(underpayFix({ ...base, canRaise: false, payAbove: false })).toBeNull();
+    expect(underpayFix({ ...base, atOffice: false, payAbove: false })).toBeNull();
   });
   it('raising once the Office has gone in with his raise', () => {
     expect(underpayFix({ ...base, atOffice: false, canRaise: false, raising: true })).toBe('raising');

@@ -10615,7 +10615,7 @@ function underpaidList(roster: readonly OwnerRosterEntry[], week: number, o: Own
   return h('div', { class: 'form-sub', id: 'underpaid-list' }, h('h3', {}, 'Underpaid'),
     h('ul', { class: 'plain underpaid' }, short.map((r) => {
       const dl = r.deal!, sore = shortOf(dl) === 'sore';
-      const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, week) || o.raises?.includes(r.id) === true, active: true, leaving: false, endsWeek: dl.endsWeek, week, clearWeeks: RAISE_CLEAR_WEEKS });
+      const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, week) || o.raises?.includes(r.id) === true, active: true, leaving: false, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week, clearWeeks: RAISE_CLEAR_WEEKS });
       return h('li', { class: 'row', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 24), h('b', {}, nameOf(r.id)),
         h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`),
         fix === 'raise' ? raiseButton(r, week, o, 'office') : fix ? h('span', { class: 'note' }, fixLine(fix, pro(r.id), wkNo(dl.endsWeek))) : null);
@@ -10624,7 +10624,7 @@ function underpaidList(roster: readonly OwnerRosterEntry[], week: number, o: Own
 /** The Underpaid mark's fix (2026-12-11): a Raise at the Office, else when and where it can be settled. */
 function underpayFixEl(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } | null): HTMLElement | null {
   const dl = r.deal!, x = pro(r.id), week = office?.week ?? (game?.world.week ?? 0) + 1;
-  const fix = underpayFix({ atOffice: !!office, canRaise: !!office && (canRaise(r, week) || office.o.raises?.includes(r.id) === true), active: r.status === 'active', leaving: !!r.leaving, endsWeek: dl.endsWeek, week, clearWeeks: RAISE_CLEAR_WEEKS, raising: !office && game?.answers.owner?.raises?.includes(r.id) === true });
+  const fix = underpayFix({ atOffice: !!office, canRaise: !!office && (canRaise(r, week) || office.o.raises?.includes(r.id) === true), active: r.status === 'active', leaving: !!r.leaving, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week, clearWeeks: RAISE_CLEAR_WEEKS, raising: !office && game?.answers.owner?.raises?.includes(r.id) === true });
   if (fix === null) return null;
   if (fix !== 'raise') return h('p', { class: 'note raise-when' }, fixLine(fix, x, wkNo(dl.endsWeek)));
   return h('div', { class: 'stack raise-fix', style: 'gap: 4px' }, raiseButton(r, week, office!.o, 'fold'), h('span', { class: 'note num raise-cost' }, raiseCostLine(level(), dl.worth, dl.guarantee, dollars)));

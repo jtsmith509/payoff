@@ -8,14 +8,18 @@ export type UnderpayFix = 'raise' | 'raising' | 'next-week' | 'renewal' | null;
 
 /**
  * The mark's fix: raising once the Office went in with his raise (its new deal starts when the week runs); nothing for
- * a wrestler away or leaving; the renewal when his deal ends within the raise's clear weeks;
- * a Raise at the Office when he can be raised; otherwise the Office next week.
+ * a wrestler away or leaving, or one whose worth is no longer above his pay; the renewal when his deal ends within the
+ * raise's clear weeks of the Office that could raise him (this week's at the Office; outside it, `week` is the week
+ * whose Office has passed, so next week's); at the Office, a Raise when he can be raised and nothing otherwise;
+ * outside it, the Office next week.
  */
-export function underpayFix(o: { atOffice: boolean; canRaise: boolean; active: boolean; leaving: boolean; endsWeek: number; week: number; clearWeeks: number; raising?: boolean }): UnderpayFix {
+export function underpayFix(o: { atOffice: boolean; canRaise: boolean; active: boolean; leaving: boolean; payAbove: boolean; endsWeek: number; week: number; clearWeeks: number; raising?: boolean }): UnderpayFix {
   if (o.raising) return 'raising';
-  if (!o.active || o.leaving) return null;
-  if (o.endsWeek <= o.week + o.clearWeeks) return 'renewal';
-  return o.atOffice && o.canRaise ? 'raise' : 'next-week';
+  if (!o.active || o.leaving || !o.payAbove) return null;
+  const office = o.atOffice ? o.week : o.week + 1;
+  if (o.endsWeek <= office + o.clearWeeks) return 'renewal';
+  if (o.atOffice) return o.canRaise ? 'raise' : null;
+  return 'next-week';
 }
 
 /** What a raise adds to the weekly payroll, by level (D157): Easy a figure, Normal a range as `worthText` rounds it, Hard none. */
