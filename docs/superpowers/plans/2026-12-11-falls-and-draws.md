@@ -268,7 +268,7 @@
 - Modify: `packages/engine/src/play/scenario.ts` (a `withFinishes` layer on each scenario's bars; `barsOf` applies it when `world.finishes`)
 - Modify: `packages/web/src/scenarios.ts:111` (`NEW_GAME` gains `finishes: true`), and every `start` passes `finishes: true`
 - Modify: `docs/` reports each harness writes (`ROAD-REPORT`, `SATURDAYS-REPORT`, and the others the harnesses own)
-- Test: `packages/engine/test/scenario-bars.test.ts`
+- Test: `packages/engine/test/scenario-bars.test.ts` (new)
 
 **Interfaces:**
 - Consumes: Tasks 1–3; each scenario harness's `--finishes on|off` from Task 3.
