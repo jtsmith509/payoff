@@ -9422,7 +9422,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
   // 152. The Inbox on 1952 paper (Parking lot 73): a sandbox run played to Channel 6's offer. The mail is a pile: one row
-  // per piece, newest first, and the open paper on the desk. Each paper is drawn as its kind with that kind's parts (the
+  // per piece, newest first by its date (no row dated after the one above it), and the open paper on the desk. Each paper is drawn as its kind with that kind's parts (the
   // station's letter on its letterhead, signed by hand; the booker's memo; a clipping, when one is in, dated; check 60 has
   // the crowning's clipping in every run); the rows
   // open their papers by click and by keyboard; no modern words; a phone's width holds the rows above the paper; in the
@@ -9455,7 +9455,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const letter = one('letter'), memo = one('memo'), clip = one('clipping');
       const sig = letter?.querySelector('.signature');
       return {
-        rows: rows.length, arts: arts.length, kinds: [...new Set(arts.map((a) => [...a.classList].find((c) => /^paper-/.test(c))))],
+        rows: rows.length, arts: arts.length, dates: rows.map((r) => Date.parse(`${r.querySelector('.d')?.textContent ?? ''}, 1952`)), kinds: [...new Set(arts.map((a) => [...a.classList].find((c) => /^paper-/.test(c))))],
         current: rows.map((r) => r.getAttribute('aria-current')), open: arts.filter((a) => !a.hidden).map((a) => a.id),
         controls: rows.map((r) => r.getAttribute('aria-controls')), ids: arts.map((a) => a.id), labels: arts.map((a) => a.getAttribute('aria-label')),
         letter: letter ? { parts: ['.letterhead', '.inside', '.salutation', '.signature', '.initials'].filter((s) => !letter.querySelector(s)), font: cs(sig)?.fontFamily ?? '', size: parseFloat(cs(sig)?.fontSize ?? '0'), item: letter.classList.contains('item') } : null,
@@ -9487,7 +9487,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.emulateMedia({ colorScheme: 'light' });
     await ctx.close();
     const civil = /\b(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 19\d\d\b/;
-    check(/offer|Stopped at/.test(stop) && a.rows >= 3 && a.rows === a.arts && a.kinds.includes('paper-letter') && a.kinds.includes('paper-memo')
+    check(/offer|Stopped at/.test(stop) && a.rows >= 3 && a.rows === a.arts && a.dates.every((d, k) => !Number.isNaN(d) && (k === 0 || d <= a.dates[k - 1])) && a.kinds.includes('paper-letter') && a.kinds.includes('paper-memo')
       && a.current[0] === 'true' && a.current.slice(1).every((x) => x !== 'true') && a.open.length === 1 && a.open[0] === a.ids[0] && a.controls.every((x, k) => x === a.ids[k])
       && a.labels.every((l) => /^(Letter|Memo|Phone message|Telegram|Clipping) from \S/.test(l ?? ''))
       && a.letter && a.letter.parts.length === 0 && /Mrs Saint Delafield/.test(a.letter.font) && a.letter.size >= 22 && a.letter.item

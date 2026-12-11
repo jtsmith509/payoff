@@ -38,6 +38,19 @@ export const asMail = (id: string | undefined, channel: string, subjects: readon
   ({ ...(id !== undefined ? { id } : {}), channel, subjects: [...subjects], paper, ...paperText(paper) });
 /** The paper to draw a report's item on: its own, or (an older report's) its text on its channel's paper, dated by the report's week. */
 export const mailPaper = (it: MailItem, reportWeek: number): Paper => it.paper ?? legacyPaper(it, dateFull(nightDate(reportWeek, 'Mon')));
+/**
+ * The pile's order (Parking lot 73: newest first, the newest lying open): by each paper's date, newest first. Two papers
+ * of one day keep the order they arrived in, the later first; a paper whose date doesn't read takes the date of the one
+ * handed over before it.
+ */
+export function newestFirst<T extends { paper: { date: string } }>(mail: readonly T[]): T[] {
+  let last = Number.POSITIVE_INFINITY;
+  return mail.map((m, k) => {
+    const d = Date.parse(m.paper.date);
+    if (!Number.isNaN(d)) last = d;
+    return { m, k, d: Number.isNaN(d) ? last : d };
+  }).sort((x, y) => y.d - x.d || y.k - x.k).map((x) => x.m);
+}
 
 export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;

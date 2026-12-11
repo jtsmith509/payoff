@@ -63,6 +63,14 @@ describe('each claim on its paper', () => {
     expect(story).toMatch(/the Millbrook Arena/);
     expect(p.from).toBe(paperName('Millbrook'));
   });
+  it('a clipping\'s deck is set in headline capitals, every word (the final review)', () => {
+    const p = renderItem(FULL.match_result!, dir);
+    if (p.kind !== 'clipping') throw new Error(p.kind);
+    expect(p.deck).toBe('Main Event Goes 14 Minutes');
+    const semi = renderItem({ ...FULL.match_result!, content: { ...FULL.match_result!.content, position: 'semi' } }, dir);
+    if (semi.kind !== 'clipping') throw new Error(semi.kind);
+    expect(semi.deck).toBe('Semi-Final Goes 14 Minutes');
+  });
   it('an outside office\'s call is a phone slip taken by the switchboard', () => {
     const p = renderItem(FULL.outside_account!, dir);
     if (p.kind !== 'slip') throw new Error(p.kind);

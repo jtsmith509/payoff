@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { UPSET_SHARE, criticStars, mailPaper, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type WeekReport } from '../src/report';
+import { UPSET_SHARE, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type WeekReport } from '../src/report';
 import type { LetterPaper } from '@payoff/media';
 import { dateFull, dateShort, nightDate } from '../src/civil';
 import { compactReports, packReports, tvOk, unpackReports } from '../src/year';
@@ -259,3 +259,16 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
   });
 });
 
+
+describe('the pile, newest first (the final review)', () => {
+  const at = (key: string, date: string) => ({ key, paper: { date } });
+  it('orders the mail by its paper\'s date, newest first, whatever order the weeks hand it over in', () => {
+    // a week's items arrive oldest first, the bids letters ahead of everything, and an older week after
+    const mail = [at('bid', 'September 29, 1952'), at('letter', 'October 6, 1952'), at('memo', 'October 8, 1952'), at('clip', 'October 9, 1952'), at('premise', 'October 12, 1952'), at('old', 'September 30, 1952')];
+    expect(newestFirst(mail).map((m) => m.key)).toEqual(['premise', 'clip', 'memo', 'letter', 'old', 'bid']);
+  });
+  it('puts the later of two papers on the same day first, and keeps a paper with no date beside the one before it', () => {
+    const mail = [at('a', 'October 6, 1952'), at('b', 'October 6, 1952'), at('c', 'no date'), at('d', 'October 1, 1952')];
+    expect(newestFirst(mail).map((m) => m.key)).toEqual(['c', 'b', 'a', 'd']);
+  });
+});

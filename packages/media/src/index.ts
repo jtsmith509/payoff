@@ -66,6 +66,8 @@ const pts = (p: unknown) => `${Number(Number(p).toFixed(2))} point${Number(p) ==
 /** A game week as a date: "the week of March 10". */
 const weekOf = (w: unknown, otherwise: string) => (typeof w === 'number' ? `the week of ${dateShort(nightDate(w, 'Mon'))}` : otherwise);
 const Cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+/** Headline capitals: every word, and each part of a hyphened one ("Semi-Final"). */
+const Title = (x: string) => x.replace(/(^|[\s-])([a-z])/g, (_m, sep: string, c: string) => sep + c.toUpperCase());
 const list = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 /** A whole age in years, when the item holds one. */
 const ageIn = (c: Readonly<Record<string, unknown>>): number | undefined => (typeof c.age === 'number' && Number.isFinite(c.age) && c.age > 0 ? Math.floor(c.age) : undefined);
@@ -102,7 +104,7 @@ export function renderItem(it: InboxItem, dir: Directory): Paper {
       }
       const W = name(c.winnerId), L = c.winnerId === it.subjects[0] ? b : a;
       const how = c.finish === 'dirty' ? ', with help the referee never saw' : c.finish === 'dq' ? ` when the referee disqualified ${L}` : c.finish === 'count_out' ? `, ${L} counted out on the floor` : '';
-      return clipping(`${W.toUpperCase()} WINS`, [`${W} won the ${what} at ${building()} ${night()} over ${L}${mins ? ` in ${mins} minutes` : ''}${how}.`], mins ? `${Cap(what)} Goes ${mins} Minutes` : undefined);
+      return clipping(`${W.toUpperCase()} WINS`, [`${W} won the ${what} at ${building()} ${night()} over ${L}${mins ? ` in ${mins} minutes` : ''}${how}.`], mins ? `${Title(what)} Goes ${mins} Minutes` : undefined);
     }
     // The championship on the sports page (D138; Codex R11): a new champion the morning after, a vacancy when it's announced.
     case 'title_change': {
