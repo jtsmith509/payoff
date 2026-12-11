@@ -70,3 +70,24 @@ Each change, and why. Only `ai/finishes.ts` moved; the `stipulation.ts` starting
 
 1. **P_DRAW 0.45 → 0.65, P_TITLE_DRAW 1/8 → 0.3.** The first values were set on a plain sandbox world. On a new game's world (Harbor City's style and the new game's rules, which `sim finishes` plays) the even pairs and big-show title matches are rarer: draws were 6.1% and big-show title draws 3.4%. Retuned on the new game's world, where players meet them: 8.8% and 8.6%.
 2. **Loser leaves town never sends away one of the roster's top three Star Powers (LLT_KEEP_TOP 3).** The first calibration under the rules missed two bands: a 5★ match at an elite tentpole fell from 20.0% to 4.7%, and the ≥ 4★ share from 2.21% to 1.66%, with folds 16 → 24. Ratings matched the baseline in a world's first eight weeks and drifted after. Switching the pieces off one at a time on 12 stock seeds × 3 years: without draws or without falls the drift stayed; without the blowoff stipulations it went. Loser leaves town alone carried most of it (main-event Star Power 463 against the baseline's 558 in years 2–3); the cage alone a little (526). The booker was sending his best men out of town for twelve weeks, and their absence emptied the main events. The spec puts loser leaves town on "a feud the booker wants settled for good", which the pass hadn't checked. With the rule, main-event Star Power in years 2–3 is 521 and a tentpole's main event rates 3.76★ against the baseline's 3.77★; the calibration meets its bands (above).
+
+## The storylines under the rules (Task 6)
+
+A new game starts under the finishes rules from 0.63.0. Each storyline's harness ran `--finishes off` and `--finishes on` on the seeds and the strategy its last retune used; a goal whose win rate moved more than a seed or two took a `withFinishes` bar that restores it (`barsOf`, packages/engine/src/play/scenario.ts).
+
+| Storyline | Seeds | Anchor | Off | On, today's bars | Bar under the rules | On, at it |
+|---|---|---|---:|---:|---|---:|
+| Road to December | 1–100 | the office, 4★ blowoff and 85% of the house | 33 | 37 | a sellout (85% before) | 36 |
+| The First Champion | 1–40 | `main`, the defense at 3★ | 18 | 23 | 3.25★ (3★ before) | 18 |
+| Wrestling on Channel 6 | 1–40 | the booker, $9,500 | 30% | 28% | unchanged | 28% |
+| The Vacant Belt | 1–40 | the best policy (`veteran` at $1.75) | 45% | 50% | unchanged | 50% |
+| Three Saturdays | 1–25 | the best Millbrook route (`town2`) | 12 | 15 | Millbrook 2,400 (2,350 before) | 13 |
+| Television Bids | 1–40 | Easy's `advice` | 93% | 90% | unchanged | 90% |
+
+Road has no step between 85% and a sellout that lands nearer: 90% also gives 36, and 4.25★ gives 24. Three Saturdays at 2,450 gives 9.
+
+**Seen on the way.** Under the rules Channel 6's booker renews less often (75% to 45% of seeds) and builds less (80 to 68), with the scenario's own win rate unchanged: the station scores the broadcast's finishes lower. On the Vacant Belt the prospect's policies fell (38% to 33% at $1.75) while the veteran's rose, so the gap between the two widened.
+
+**Harness fixes the rules needed.** The TV harness's give-away and tease policies changed a bout's finish but kept a 1–1 fall score, which only a draw may carry: the score now becomes 2–1 with the finish. The belt and Saturdays harnesses' `bookTop` dropped a moved bout's stipulation but kept its fall score; it drops both now. First Champion's `titleOnTop` moved the stipulation with the bout and left the fall score and the length with the slot; the two bouts now swap lengths too when either is a draw or carries a stipulation (a draw needs 20 minutes), keeping the card's total.
+
+**Easy's advice benchmarks.** Bids holds every bar on 101–160 (docs/BIDS-REPORT.md). On Three Saturdays the Millbrook plan now sends his second date, the route that wins under the rules; bar 3 is met, bar 2 missed on both 401–500 and 501–600 by under a seed, recorded by the designer's call (docs/SATURDAYS-REPORT.md).
