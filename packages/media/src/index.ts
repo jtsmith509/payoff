@@ -12,7 +12,7 @@
 import { pronouns, type Division, type FactClaim, type InboxItem } from '@payoff/engine';
 import { dateShort, deliveredDate, nightDate } from './civil';
 import type { ClippingPaper, MemoPaper, Paper, SlipPaper } from './paper';
-import { clockTime, exchange, madeUpName, madeUpWomanName } from './stationery';
+import { clockTime, exchange, madeUpWomanName } from './stationery';
 
 export * from './paper';
 export * from './stationery';

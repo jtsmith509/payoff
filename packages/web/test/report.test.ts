@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { UPSET_SHARE, criticStars, matchLine, nameIn, ownsMail, recoverTv, weekReport, type WeekReport } from '../src/report';
+import { UPSET_SHARE, criticStars, mailPaper, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type WeekReport } from '../src/report';
+import type { LetterPaper } from '@payoff/media';
+import { dateFull, dateShort, nightDate } from '../src/civil';
 import { compactReports, packReports, tvOk, unpackReports } from '../src/year';
 import { checkSave, saveText, type Save } from '../src/save';
 import { CHANNEL_SIX } from '@payoff/engine';
@@ -127,12 +129,12 @@ describe('the week\'s report', () => {
 describe('Channel 6 in the week report (D172)', () => {
   it('files the station\'s offer, review and renewal as letters, and a rundown for each episode', () => {
     let { world } = startChannelSix({ seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
-    const letters: Record<string, number> = {}, bodies: Record<string, string> = {};
+    const letters: Record<string, number> = {}, bodies: Record<string, string> = {}, papers: Record<string, LetterPaper> = {};
     const aired: number[] = [];
     for (let k = 0; k < 26; k++) {
       const r = play(world);
       const rep = weekReport(world, r);
-      for (const it of rep.items) if (it.channel === 'tv_letter') { letters[it.id!] = rep.week; bodies[it.id!] = it.body ?? ''; }
+      for (const it of rep.items) if (it.channel === 'tv_letter') { letters[it.id!] = rep.week; bodies[it.id!] = it.body ?? ''; papers[it.id!] = it.paper as LetterPaper; }
       if (rep.tv?.episode) {
         aired.push(rep.week);
         expect(rep.tv.episode.audience).toBeGreaterThan(0);
@@ -147,9 +149,49 @@ describe('Channel 6 in the week report (D172)', () => {
     // renewal averages weeks 21–26 alone.
     const eps = world.tv!.episodes, avg = (xs: typeof eps) => (xs.reduce((a, e) => a + e.audience, 0) / xs.length).toFixed(2);
     const auditions = eps.filter((e) => e.week < 21), judged = eps.filter((e) => e.week >= 21 && e.week <= 26);
-    expect(bodies['tv-review']).toMatch(new RegExp(`^After episode 7 of the pilot, your auditions have averaged an audience of ${avg(auditions)}, .+ They don't count toward our decision: we judge the six episodes from week 21 \\(.+\\) through week 26 \\(.+\\), and renew if they average 20\\.50 or better\\.`));
-    expect(bodies['tv-renewal']).toMatch(new RegExp(`^The six episodes we judged, week 21 \\(.+\\) through week 26 \\(.+\\), averaged ${avg(judged)} against the 20\\.50`));
+    const wk = (w: number) => `the week of ${dateShort(nightDate(w, 'Mon'))}`;
+    expect(bodies['tv-review']).toMatch(new RegExp(`^With seven programs on the air, your trial programs have averaged an audience of ${avg(auditions)}, .+ They do not count toward our decision: we judge the six programs from ${wk(21)} through ${wk(26)}, and renew if they average 20\\.50 or better\\.`));
+    expect(bodies['tv-renewal']).toMatch(new RegExp(`^The six programs we judged, ${wk(21)} through ${wk(26)}, averaged ${avg(judged)} against the 20\\.50`));
+    // Each is a letter from the station on its letterhead, signed, dated, in the words of 1952 (Parking lot 73).
+    for (const [k, p] of Object.entries(papers)) {
+      expect(p.kind, k).toBe('letter');
+      expect(p.letterhead.name, k).toBe('Channel 6');
+      expect(p.signature, k).toBe(p.signer);
+      expect(p.signer.length, k).toBeGreaterThan(0);
+      expect(p.title, k).toBe('Station Manager');
+      expect(p.initials, k).toMatch(/^[A-Z]{2,3}:[a-z]{2,3}$/);
+      expect(p.date, k).toBe(dateFull(nightDate(letters[k]!, 'Mon')));
+      expect(p.salutation, k).toBe('Dear Sir:');
+      expect(JSON.stringify(p), k).not.toMatch(/\btap(e|ed|es|ing)\b|pilot fee|audition|loop card|episode|year \d+, week \d+/i);
+    }
+    expect(new Set(Object.values(papers).map((p) => p.signer)).size).toBe(1);
     expect(aired).toEqual(Array.from({ length: 13 }, (_, k) => 14 + k));
+  });
+});
+
+describe('the station\'s offer on paper (Parking lot 73)', () => {
+  it('the sandbox offer: terms in 1952 words, live from the week\'s first night, an answer asked for', () => {
+    const { world } = startChannelSix({ seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
+    const reach = Object.fromEntries(world.towns.slice(0, 3).map((t, k) => [t.id, 0.5 - k * 0.1]));
+    const ev = { type: 'tv_offer', week: 12, payload: { station: 'Channel 6', reach, offered: 12, from: 14, review: 20, decide: 26, until: 26, production: 60_000, pilotFee: 30_000, fee: 90_000 } } as unknown as SimEvent;
+    const t = tvOf(world, [ev])!;
+    const p = t.letters[0]!.paper as LetterPaper;
+    expect(p.kind).toBe('letter');
+    const text = p.paragraphs.join(' ');
+    expect(text).toContain('$600 a week');
+    expect(text).toContain('$300 a week');
+    expect(text).toContain(`the week of ${dateShort(nightDate(14, 'Mon'))}`);
+    expect(text).toContain(world.towns[0]!.name);
+    expect(text).toMatch(/live/);
+    expect(text).toMatch(/answer this week/);
+    expect(JSON.stringify(p)).not.toMatch(/\btap(e|ed|es|ing)\b|pilot fee|audition|loop card|episode/i);
+    expect(t.letters[0]).toMatchObject({ id: 'tv-offer', channel: 'tv_letter', headline: p.subject });
+  });
+  it('an old report\'s item is drawn on its channel\'s paper, dated by its week', () => {
+    const old = { channel: 'office_memo', masthead: 'Office memo · from Stan · Monday morning, year 1, week 3 (Jan)', headline: 'Re: X', body: 'B' };
+    expect(mailPaper(old, 3)).toMatchObject({ kind: 'memo', date: dateFull(nightDate(3, 'Mon')), paragraphs: ['B'], fromName: 'Stan' });
+    const kept = { ...old, paper: { kind: 'memo' as const, date: 'D', subject: 'S', from: 'F', office: 'O', to: 'T', fromName: 'F', re: 'S', paragraphs: ['P'], initial: 'F' } };
+    expect(mailPaper(kept, 3)).toBe(kept.paper);
   });
 });
 

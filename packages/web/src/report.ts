@@ -3,12 +3,13 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import { JUDGED_EPISODES, PREMISE_KINDS, calendarWeek, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
-import { RENDERED_CLAIMS, paperName, renderItem, type Directory } from '@payoff/media';
+import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { titleLine } from './title';
 import { visitorDateLine, visitorEventLine } from './saturdays';
 import { bidsEventLine } from './bids';
-import { weekSpan } from './civil';
+import { dateFull, dateShort, morningAfter, nightDate, weekSpan } from './civil';
+import { venueOf } from './bill';
 
 export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string }
 export interface NightLine {
@@ -27,11 +28,22 @@ export function nightMoney(n: { gate: number; concessions: number; payoffPool: n
   const fee = n.gate + n.concessions - n.payoffPool - n.rent - n.travel - n.production - n.net;
   return { concessions: n.concessions, payoffs: n.payoffPool, rent: n.rent, travel: n.travel, production: n.production, fee, net: n.net };
 }
+/**
+ * A piece of the week's mail as a report keeps it: the paper it came on (Parking lot 73), and the same as plain text, which
+ * is all a report saved before the paper has. Draw it with `mailPaper`.
+ */
+export interface MailItem { id?: string; channel?: string; subjects?: string[]; paper?: Paper; masthead: string; headline: string; body: string }
+/** A paper as the report keeps it: the paper and its text. */
+export const asMail = (id: string | undefined, channel: string, subjects: readonly string[], paper: Paper): MailItem =>
+  ({ ...(id !== undefined ? { id } : {}), channel, subjects: [...subjects], paper, ...paperText(paper) });
+/** The paper to draw a report's item on: its own, or (an older report's) its text on its channel's paper, dated by the report's week. */
+export const mailPaper = (it: MailItem, reportWeek: number): Paper => it.paper ?? legacyPaper(it, dateFull(nightDate(reportWeek, 'Mon')));
+
 export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
   budget: { production: number; promotion: number; /** The week changed a committed budget (D127 G4); the figures are the new totals. */ adjusted?: boolean } | null; folded: boolean;
   /** The inbox items delivered this week; `id` (from 0.15.0 saves on) lets a broken finish's evidence link to its item. */
-  items: Array<{ id?: string; channel?: string; subjects?: string[]; masthead: string; headline: string; body: string }>;
+  items: MailItem[];
   /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
   feudsEnded: Array<{ a: string; b: string; how: 'blowoff' | 'apart'; /** The premise it was sold on (D178), and whether its blowoff was the payoff the crowd wanted. */ premise?: PremiseKind; paidOff?: boolean }>;
   /** The week's premise feuds (D178): how each week went against its premise, by name. */
@@ -127,7 +139,26 @@ export const weekLabel = (week: number, withYear = true): string => {
   return `Week ${cal.weekOfYear} · ${withYear ? span : span.replace(/, \d{4}$/, '')}${cal.isTentpole ? ' · the tentpole' : cal.isBigShowWeek ? ' · big show' : ''}`;
 };
 /** What the inbox's prose needs from the world; a mixed world gives each wrestler's division for the pronouns (backlog 34). */
-export const directory = (w: World): Directory => ({ townName: (id) => townIn(w, id), officeOf: (id) => w.contacts.find((x) => x.id === id)?.office, ...(w.divisions ? { divisionOf: (id: string) => divisionOf(w.characters[id]) } : {}) });
+const dirs = new WeakMap<World, Directory>();
+/**
+ * What the mail needs from a world (Parking lot 73 adds the promotion, the town's building and every name in it, so a
+ * made-up name never matches one), kept per world: a week's mail asks for it once per piece.
+ */
+export const directory = (w: World): Directory => {
+  const had = dirs.get(w);
+  if (had) return had;
+  const home = w.towns[0];
+  const taken = new Set<string>([...Object.values(w.characters).map((c) => c.name), ...Object.values(w.wrestlers).map((x) => x.ringName ?? '').filter(Boolean), ...w.contacts.map((x) => x.name ?? '').filter(Boolean)]);
+  const d: Directory = {
+    townName: (id) => townIn(w, id), officeOf: (id) => w.contacts.find((x) => x.id === id)?.office,
+    ...(w.divisions ? { divisionOf: (id: string) => divisionOf(w.characters[id]) } : {}),
+    office: { name: w.promotion?.name ?? 'Harbor City Wrestling', town: home?.name ?? '', building: home ? venueOf(home.id, home.name).name : '' },
+    buildingOf: (id) => venueOf(id, townIn(w, id)).name,
+    taken,
+  };
+  dirs.set(w, d);
+  return d;
+};
 
 /**
  * The ringside critic's estimate (D99 B4): the official rating plus his error, to the quarter star, clamped to 0–5. The
@@ -210,7 +241,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   // what the week itself dated to its own start (a booker's finding, Codex R14). Mail on the desk before it ran was the
   // last week's.
   const wk = r.summary.calendar.week, had = new Set(before.inbox.map((it) => it.id));
-  const items = after.inbox.filter((it) => ownsMail(it, wk, had) && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(after)) }));
+  const items = after.inbox.filter((it) => ownsMail(it, wk, had) && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => asMail(it.id, it.channel, it.subjects, renderItem(it, directory(after))));
   const prem = premisesOf(before, r.events, after);
   const feudsEnded = r.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart'))
     .map((e) => {
@@ -287,29 +318,30 @@ export function premisesOf(before: World, events: readonly SimEvent[], after: Wo
     const won = events.find((x) => x.type === 'match_result' && x.participants.length === 2 && pairKey(x.participants[0]!, x.participants[1]!) === k && (x.payload.booked as { blowoff?: boolean } | undefined)?.blowoff === true);
     const winner = typeof won?.payload.winnerId === 'string' ? won.payload.winnerId : null;
     const text = premiseHeadline({ kind, favoured }, a, b, paidOff === undefined ? 'stall' : { paidOff, winner }, (id) => nameIn(after, id));
-    clips.push({ id: `premise-${e.week}-${k}`, channel: 'sports_page', subjects: [a, b], masthead, ...text });
+    clips.push(asMail(`premise-${e.week}-${k}`, 'sports_page', [a, b], { kind: 'clipping', date: dateFull(morningAfter(e.week)), subject: text.headline, from: masthead, paper: masthead, headline: text.headline, story: [text.body] }));
   }
   return { lines, clips };
 }
 
 const usd = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
-/** A week as a letter dates it: "week 14 (March 31–April 5)". */
-const lettered = (week: number) => `week ${calendarWeek(week).weekOfYear} (${weekSpan(week).replace(/, \d{4}$/, '')})`;
-/** The station's letters speak the renewal count (D184): the weeks it judges, by number and date. */
+/** A week as a letter dates it: "the week of March 31". */
+const lettered = (week: number) => `the week of ${dateShort(nightDate(week, 'Mon'))}`;
+/** The station's letters speak the renewal count (D184): the weeks it judges, by their dates. */
 type Judged = { score: number; bar: number; episodes: number; first?: number; by?: number; counted?: number };
-const judgedSpan = (p: Judged) => `week ${calendarWeek(p.first!).weekOfYear} (${weekSpan(p.first!).replace(/, \d{4}$/, '')}) through ${lettered(p.by!)}`;
-const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+const judgedSpan = (p: Judged) => `${lettered(p.first!)} through ${lettered(p.by!)}`;
+const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'];
+const countWord = (n: number) => COUNT_WORDS[n] ?? String(n);
 function judgedWords(p: Judged): string {
-  if (p.first === undefined || p.by === undefined || p.counted === undefined) return 'Your last six episodes';
-  return `The ${p.counted === 6 ? 'six' : COUNT_WORDS[p.counted] ?? p.counted} episodes we judged, ${judgedSpan(p)},`;
+  if (p.first === undefined || p.by === undefined || p.counted === undefined) return 'Your last six programs';
+  return `The ${countWord(p.counted)} programs we judged, ${judgedSpan(p)},`;
 }
 function reviewWords(p: Judged, trend: string): string {
-  const head = `After episode ${p.episodes} of the pilot,`;
+  const head = `With ${countWord(p.episodes)} program${p.episodes === 1 ? '' : 's'} on the air,`;
   if (p.first === undefined || p.by === undefined || p.counted === undefined)
-    return `${head} your last episodes have averaged an audience of ${p.score.toFixed(2)}, ${trend}. We renew at ${p.bar.toFixed(2)} or better over the last six episodes we judge.`;
+    return `${head} your last programs have averaged an audience of ${p.score.toFixed(2)}, ${trend}. We renew at ${p.bar.toFixed(2)} or better over the last six programs we judge.`;
   if (!p.counted)
-    return `${head} your auditions have averaged an audience of ${p.score.toFixed(2)}, ${trend}. They don't count toward our decision: we judge the six episodes from ${judgedSpan(p)}, and renew if they average ${p.bar.toFixed(2)} or better.`;
-  return `${head} ${p.counted === 1 ? 'the first of the six episodes we judge drew' : `${COUNT_WORDS[p.counted] ?? p.counted} of the six episodes we judge have averaged`} an audience of ${p.score.toFixed(2)}, ${trend}. We renew if the six, ${judgedSpan(p)}, average ${p.bar.toFixed(2)} or better.`;
+    return `${head} your trial programs have averaged an audience of ${p.score.toFixed(2)}, ${trend}. They do not count toward our decision: we judge the six programs from ${judgedSpan(p)}, and renew if they average ${p.bar.toFixed(2)} or better.`;
+  return `${head} ${p.counted === 1 ? 'the first of the six programs we judge drew' : `${countWord(p.counted)} of the six programs we judge have averaged`} an audience of ${p.score.toFixed(2)}, ${trend}. We renew if the six, ${judgedSpan(p)}, average ${p.bar.toFixed(2)} or better.`;
 }
 export const FINISH_TEXT: Record<string, string> = { clean: 'clean', dirty: 'dirty', dq: 'by DQ', draw: 'a draw', no_contest: 'no contest' };
 
@@ -327,16 +359,27 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
   const network = !!after.tv?.network && named === after.tv.station.name;
   const station = network ? after.tv!.network!.name.replace(/^the /, 'The ') : named;
   const call = after.tv?.station.callSign ?? '';
-  const masthead = `${station}${call ? ` · ${call}` : ''}`;
-  const letters: WeekReport['items'] = [];
+  const dir = directory(after);
+  // The station's letters on its letterhead (Parking lot 73), signed by its manager; a network's by its programs man.
+  const letter = (id: string, week: number, subject: string, ...paragraphs: string[]): MailItem => asMail(id, 'tv_letter', [], letterFrom({
+    seed: network ? `network:${station}` : `station:${call || station}`, org: station, sub: network ? 'Program Department' : call ? `${call}-TV` : 'Television',
+    town: network ? 'New York' : dir.office.town, signerTitle: network ? 'Vice President, Programs' : 'Station Manager', to: dir.office,
+    date: dateFull(nightDate(week, 'Mon')), subject, paragraphs, taken: dir.taken,
+  }));
+  const letters: MailItem[] = [];
   const week: WeekTv = { station, ...(network ? { network: true } : {}) };
   if (offer) {
     const p = offer.payload as { reach: Record<string, number>; offered?: number; from: number; review: number; decide: number; until: number; production: number; pilotFee: number; fee: number };
     const towns = Object.entries(p.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => townIn(after, id));
+    const where = towns.length <= 1 ? towns.join('') : `${towns.slice(0, -1).join(', ')} and ${towns.at(-1)}`;
     // The sandbox's offer (D174) asks for an answer at the next Office and runs on in seasons.
     const asked = p.offered !== undefined;
-    letters.push({ id: 'tv-offer', channel: 'tv_letter', masthead, headline: `${station} offers a weekly pilot`,
-      body: `${asked ? `Your crowds in ${towns[0] ?? 'town'} have caught our eye. ` : ''}Starting ${lettered(p.from)}, we will tape one bout and one interview from the first night of your loop card each week and air them free across ${towns.join(', ')}. You pay production, ${usd(p.production)} a week; we pay a pilot fee of ${usd(p.pilotFee)}. We will write in ${lettered(p.review)} with our view so far, and decide at the end of ${lettered(p.decide)} on the audience of the six episodes from ${lettered(p.decide - JUDGED_EPISODES + 1)} on; the ones before are auditions. ${asked ? `Renewed, we pay ${usd(p.fee)} a week and the show runs in 13-week seasons, each judged the same way. We need your answer this week; you are free to take the show off the air whenever you like.` : `Renewed, the fee rises and the show runs to ${lettered(p.until)}.`}` });
+    letters.push(letter('tv-offer', offer.week, 'A weekly wrestling program',
+      ...(asked ? [`Your crowds in ${towns[0] ?? 'your territory'} have caught our attention, and we should like to put your wrestling on ${station}.`] : []),
+      `Beginning ${lettered(p.from)}, we would carry one bout and one interview each week, live from the opening night of your week's card, free to viewers in ${where}. Your office would bear the cost of production, ${usd(p.production)} a week, and we would pay you ${usd(p.pilotFee)} a week while we try the program.`,
+      `We will write to you ${lettered(p.review)} with our view of how it is going, and decide at the end of ${lettered(p.decide)} on the audience of the six programs from ${lettered(p.decide - JUDGED_EPISODES + 1)} on. The programs before then are a trial and do not count.`,
+      asked ? `If we renew, we will pay you ${usd(p.fee)} a week, and the program will run in seasons of thirteen weeks, each judged the same way. We need your answer this week. You are free to take the program off the air whenever you wish.`
+        : `If we renew, the fee rises and the program runs to ${lettered(p.until)}.`));
   }
   if (ep) {
     const p = ep.payload as { day: string; townId: string; pickedBy: 'owner' | 'booker'; audience: number; production: number; rights: number;
@@ -355,22 +398,22 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
     const kind = judged.type === 'tv_renewal' ? 'renewal' as const : 'review' as const;
     week.review = { kind, score: p.score, bar: p.bar, ok: p.ok, episodes: p.episodes, early: p.early, late: p.late };
     const trend = p.late > p.early + 0.5 ? 'and it has been growing' : p.late < p.early - 0.5 ? 'and it has been slipping' : 'and it has held steady';
+    const late = 'Stronger bouts, and better talkers in the interview, would help.';
     letters.push(kind === 'review'
-      ? { id: 'tv-review', channel: 'tv_letter', masthead, headline: p.ok ? `${station}: the pilot is on course` : `${station}: the pilot is short of where we need it`,
-          body: `${reviewWords(p, trend)} ${p.ok ? 'Keep it up.' : 'Better bouts and better talkers would help.'}` }
-      : { id: 'tv-renewal', channel: 'tv_letter', masthead, headline: p.ok ? `${station} renews the show` : `${station} passes`,
-          body: p.ok ? `${judgedWords(p)} averaged ${p.score.toFixed(2)} against the ${p.bar.toFixed(2)} we asked for. We are renewing the show${p.until ? ` to ${lettered(p.until)}` : ''} at ${usd(p.fee ?? 0)} a week; you go on paying production.`
-            : `${judgedWords(p)} averaged ${p.score.toFixed(2)} against the ${p.bar.toFixed(2)} we asked for. We will not be renewing. The ${after.tv?.rolling && (after.tv.reviews.filter((r) => r.kind === 'renewal').length > 1) ? 'show' : 'pilot'} ends with this week's episode.` });
+      ? letter('tv-review', judged.week, p.ok ? 'The program so far' : 'The program is short of where we need it', reviewWords(p, trend), p.ok ? 'We are pleased with it so far.' : late)
+      : p.ok
+      ? letter('tv-renewal', judged.week, 'We are renewing the program', `${judgedWords(p)} averaged ${p.score.toFixed(2)} against the ${p.bar.toFixed(2)} we asked for.`, `We are renewing the program${p.until ? ` to ${lettered(p.until)}` : ''} at ${usd(p.fee ?? 0)} a week. Your office goes on bearing the cost of production.`)
+      : letter('tv-renewal', judged.week, 'We will not be renewing', `${judgedWords(p)} averaged ${p.score.toFixed(2)} against the ${p.bar.toFixed(2)} we asked for.`, `We will not be renewing. The program ends with this week's broadcast.`));
   }
   if (answer) {
     const p = answer.payload as { accepted: boolean; answered: boolean; from: number };
     letters.push(p.accepted
-      ? { id: 'tv-answer', channel: 'tv_letter', masthead, headline: `${station} welcomes you aboard`, body: `We are glad to have you. Our crew tapes the first episode ${lettered(p.from)}, at the first night of your loop card.` }
-      : { id: 'tv-answer', channel: 'tv_letter', masthead, headline: `${station} withdraws its offer`, body: `${p.answered ? 'Thank you for your answer.' : 'We did not hear from you, so we take it the answer is no.'} We will look at your crowds again in a year.` });
+      ? letter('tv-answer', answer.week, 'Welcome to ' + station, `We are glad to have you with us. Our crew will be at the opening night of your week's card ${lettered(p.from)} for the first broadcast.`)
+      : letter('tv-answer', answer.week, 'Our offer is withdrawn', `${p.answered ? 'Thank you for your answer.' : 'We did not hear from you, and so we take it the answer is no.'} We will look at your crowds again in a year.`));
   }
   if (off) {
     const p = off.payload as { episodes: number };
-    letters.push({ id: 'tv-cancelled', channel: 'tv_letter', masthead, headline: `${station} takes the show off the air`, body: `As you asked, this week's episode was the last, after ${p.episodes} in all. There is nothing to pay. We will not be looking for wrestling for a year.` });
+    letters.push(letter('tv-cancelled', off.week, 'The program comes off the air', `As you asked, this week's broadcast was the last, after ${countWord(p.episodes)} in all. There is nothing further to pay.`, 'We will not be looking for wrestling again for a year.'));
   }
   return { week, letters };
 }

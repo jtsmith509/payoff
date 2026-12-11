@@ -4,9 +4,10 @@
  * paid. Pure, so it can be tested on its own; the page supplies names and dates.
  */
 import { offerTerms, type BidsState, type NetworkOffer, type OfferId, type Television } from '@payoff/engine';
+import { letterFrom, type LetterPaper } from '@payoff/media';
 
 /** A letter in the Inbox, as the station letters are (I257): which week it came, its masthead, headline and body. */
-export interface BidsLetter { readonly id: string; readonly week: number; readonly channel: 'tv_letter'; readonly masthead: string; readonly headline: string; readonly body: string }
+export interface BidsLetter { readonly id: string; readonly week: number; readonly channel: 'tv_letter'; readonly masthead: string; readonly headline: string; readonly body: string; /** The letter as it came (Parking lot 73). */ readonly paper: LetterPaper }
 
 /** What the letters need from the page: a Saturday's date in words, a town's name, a counter term's words, Channel 6. */
 export interface LetterContext {
@@ -16,6 +17,24 @@ export interface LetterContext {
   readonly term: (offer: OfferId, term: string) => string;
   /** The local station's name, "Channel 6". */
   readonly local: string;
+  /** A week's Monday in words, the date a letter bears: "October 6, 1952". */
+  readonly monday: (week: number) => string;
+  /** The local station's call letters, for its letterhead and its manager's name. */
+  readonly localCall: string;
+  /** The promotion as a letter addresses it. */
+  readonly to: { readonly name: string; readonly building: string; readonly town: string };
+  /** Every name in the world, so a made-up signer never matches one. */
+  readonly taken: ReadonlySet<string>;
+}
+
+/** A letter from a network (or, `local`, from Channel 6), on its letterhead, signed by its man. */
+function letter(ctx: LetterContext, o: { id: string; week: number; from: string; local?: boolean; subject: string; paragraphs: string[] }): BidsLetter {
+  const paper = letterFrom({
+    seed: o.local ? `station:${ctx.localCall || ctx.local}` : `network:${o.from}`, org: o.from, sub: o.local ? (ctx.localCall ? `${ctx.localCall}-TV` : 'Television') : 'Program Department',
+    town: o.local ? ctx.to.town : 'New York', signerTitle: o.local ? 'Station Manager' : 'Vice President, Programs', to: ctx.to,
+    date: ctx.monday(o.week), subject: o.subject, paragraphs: o.paragraphs, taken: ctx.taken,
+  });
+  return { id: o.id, week: o.week, channel: 'tv_letter', masthead: o.from, headline: o.subject, body: o.paragraphs.join('\n\n'), paper };
 }
 
 const dollars = (cents: number) => `$${Math.round(Math.abs(cents) / 100).toLocaleString('en-US')}`;
@@ -40,13 +59,12 @@ export function offerLetter(bids: BidsState, id: OfferId, ctx: LetterContext): B
   const o = bids.offers.find((x) => x.id === id)!;
   const Name = Cap(o.name);
   const terms = o.counters.map((c) => c.label);
-  return {
-    id: `bids-offer-${id}`, week: bids.letters, channel: 'tv_letter', masthead: Name, headline: `${Name} offers to carry your Saturday program`,
-    body: `We have followed your wrestling on ${ctx.local} with interest, and we would like to carry it. We propose ${slotWords(o)}, on our ${count(o.stations.length)} stations: ${stationWords(o)}. `
-      + `Our first broadcast would be the Saturday after you sign. We guarantee ${o.weeks} weeks at ${dollars(o.fee)} a week; the production stays with your office, at about ${dollars(o.production)} a week. `
-      + (terms.length ? `We are prepared to discuss one point (${terms.join(', or ')}) if your audience holds up while you consider. ` : '')
-      + `We must have your answer by ${ctx.saturday(bids.deadline)}.`,
-  };
+  return letter(ctx, { id: `bids-offer-${id}`, week: bids.letters, from: Name, subject: 'Your Saturday program', paragraphs: [
+    `We have followed your wrestling on ${ctx.local} with interest, and we should like to carry it. We propose ${slotWords(o)}, on our ${count(o.stations.length)} stations: ${stationWords(o)}.`,
+    `Our first broadcast would be the Saturday after you sign. We guarantee ${o.weeks} weeks at ${dollars(o.fee)} a week; the production stays with your office, at about ${dollars(o.production)} a week.`
+      + (terms.length ? ` We are prepared to discuss one point (${terms.join(', or ')}) if your audience holds up while you consider.` : ''),
+    `We must have your answer by ${ctx.saturday(bids.deadline)}.`,
+  ] });
 }
 
 /** The network's answer to the office's counter (the week after it went out), once it has been answered. */
@@ -55,13 +73,9 @@ export function counterLetter(bids: BidsState, ctx: LetterContext): BidsLetter |
   if (!c || c.agreed === undefined) return null;
   const o = bids.offers.find((x) => x.id === c.offer)!, Name = Cap(o.name), term = ctx.term(c.offer, c.term);
   const record = `${ctx.local}'s audience since our letter has averaged ${(c.score ?? 0).toFixed(2)}, against the ${c.bar.toFixed(2)} we looked for`;
-  return {
-    id: 'bids-counter', week: c.week + 1, channel: 'tv_letter', masthead: Name,
-    headline: c.agreed ? `${Name} agrees to your terms` : `${Name} declines your request`,
-    body: c.agreed
-      ? `Your audience has held: ${record}. We agree to ${term}; the rest of our letter stands as written. We await your answer by ${ctx.saturday(bids.deadline)}.`
-      : `We have considered your request for ${term}: ${record}, and we cannot agree to it. Our offer stands as written until ${ctx.saturday(bids.deadline)}.`,
-  };
+  return letter(ctx, { id: 'bids-counter', week: c.week + 1, from: Name, subject: c.agreed ? 'Your request is agreed' : 'Your request', paragraphs: c.agreed
+    ? [`Your audience has held: ${record}. We agree to ${term}; the rest of our letter stands as written.`, `We await your answer by ${ctx.saturday(bids.deadline)}.`]
+    : [`We have considered your request for ${term}: ${record}, and we cannot agree to it.`, `Our offer stands as written until ${ctx.saturday(bids.deadline)}.`] });
 }
 
 /**
@@ -77,19 +91,19 @@ export function choiceLetters(bids: BidsState, ctx: LetterContext): BidsLetter[]
   for (const o of [...bids.offers].sort((a, b) => Number(b.id === taken?.id) - Number(a.id === taken?.id))) {
     const Name = Cap(o.name);
     if (taken && o.id === taken.id) {
-      out.push({ id: `bids-welcome-${o.id}`, week: wk, channel: 'tv_letter', masthead: Name, headline: `${Name} welcomes you to the network`,
-        body: `We are delighted. Our first broadcast is ${ctx.saturday(wk)}, at ${taken.slot.label.replace(/^Saturday /, '')}, on ${stationWords(taken)}. Our ${taken.weeks} weeks are guaranteed through ${ctx.saturday(ch.week + taken.weeks)}, at ${dollars(taken.fee)} a week. Our crew will tape at the first night of your loop each week.` });
+      out.push(letter(ctx, { id: `bids-welcome-${o.id}`, week: wk, from: Name, subject: 'Welcome to the network', paragraphs: [
+        `We are delighted. Our first broadcast is ${ctx.saturday(wk)}, at ${taken.slot.label.replace(/^Saturday /, '')}, on ${stationWords(taken)}. Our ${taken.weeks} weeks are guaranteed through ${ctx.saturday(ch.week + taken.weeks)}, at ${dollars(taken.fee)} a week.`,
+        `Our crew will be at the opening night of your week's card each week.`] }));
     } else {
       const went = taken ? taken.name : ctx.local;
-      out.push({ id: `bids-regret-${o.id}`, week: wk, channel: 'tv_letter', masthead: Name, headline: `${Name} regrets`,
-        body: `${ch.answered ? 'Thank you for your answer.' : `We did not hear from you by ${ctx.saturday(bids.deadline)}, and our offer has lapsed.`} We are sorry not to be carrying your program, and we wish you well with ${went}. Should circumstances change, our door is open.` });
+      out.push(letter(ctx, { id: `bids-regret-${o.id}`, week: wk, from: Name, subject: 'With our regrets', paragraphs: [
+        `${ch.answered ? 'Thank you for your answer.' : `We did not hear from you by ${ctx.saturday(bids.deadline)}, and our offer has lapsed.`} We are sorry not to be carrying your program, and we wish you well with ${went}.`,
+        'Should circumstances change, our door is open.'] }));
     }
   }
   out.push(taken
-    ? { id: 'bids-local', week: wk, channel: 'tv_letter', masthead: ctx.local, headline: `${ctx.local} takes its leave`,
-        body: `We understand. Last week's episode was our last, and we are proud to have put your boys on the air first. We wish you every success with ${taken.name}.` }
-    : { id: 'bids-local', week: wk, channel: 'tv_letter', masthead: ctx.local, headline: `${ctx.local} is glad to keep you`,
-        body: `We are glad you are staying with us. Your Saturday program carries on as renewed, and our crew will be at the first night of your loop as usual.` });
+    ? letter(ctx, { id: 'bids-local', week: wk, from: ctx.local, local: true, subject: 'Our thanks', paragraphs: [`We understand. Last week's broadcast was our last, and we are proud to have put your boys on the air first.`, `We wish you every success with ${taken.name}.`] })
+    : letter(ctx, { id: 'bids-local', week: wk, from: ctx.local, local: true, subject: 'We are glad to keep you', paragraphs: [`We are glad you are staying with us. Your Saturday program carries on as renewed, and our crew will be at the opening night of your week's card as usual.`] }));
   return out;
 }
 

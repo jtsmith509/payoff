@@ -35,7 +35,7 @@ import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim,
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
-import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
+import { asMail, directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
 import { chargeFor, signatureMoveId } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
@@ -5232,7 +5232,7 @@ function mailOf(r: WeekReport): WeekReport['items'] {
   const g = game!;
   const inReports = new Set(g.reports.flatMap((x) => x.items.map((it) => it.id)).filter((x): x is string => !!x));
   const extra = g.world.inbox.filter((it) => !inReports.has(it.id) && ownsMail(it, r.week) && RENDERED_CLAIMS.includes(it.claim))
-    .map((it) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(g.world)) }));
+    .map((it) => asMail(it.id, it.channel, it.subjects, renderItem(it, directory(g.world))));
   return extra.length ? [...r.items, ...extra] : r.items;
 }
 function inboxFile(): HTMLElement {
@@ -10789,7 +10789,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
   const sent = effectivePlan(plan);
   const problem = checkRecoveryPlan(legal, sent);
   const w = game!.world;
-  const items = d.items.filter((it) => it.incident === inc.id).map((it) => ({ id: it.id, channel: it.channel, subjects: it.subjects, ...renderItem(it, directory(w)) }));
+  const items = d.items.filter((it) => it.incident === inc.id).map((it) => ({ ...asMail(it.id, it.channel, it.subjects, renderItem(it, directory(w))), id: it.id, channel: it.channel, subjects: it.subjects }));
   const record = (id: string) => ({ reliable: 'a reliable record', doubts: 'a mixed record', trouble: 'a record of trouble' })[inc.reliability[id] ?? 'doubts'];
   const day = /^W\d+-(\w+)\//.exec(inc.id)?.[1];
   // Discipline falls on every offender (I116): name them all wherever it's offered or confirmed.
@@ -11835,14 +11835,14 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
 /** The letters' names and dates (D197 paper). */
 function bidsCtx(): LetterContext {
   const w = game!.world, local = w.bids?.left ?? (w.tv && !w.tv.network ? w.tv : undefined);
-  return { saturday: (wk) => `Saturday, ${dateFull(nightDate(wk, 'Sat'))}`, town: (id) => townById(id)?.name ?? id, term: (o, t) => termName(o, t as never), local: local?.station.name ?? 'Channel 6' };
+  return { saturday: (wk) => `Saturday, ${dateFull(nightDate(wk, 'Sat'))}`, town: (id) => townById(id)?.name ?? id, term: (o, t) => termName(o, t as never), local: local?.station.name ?? 'Channel 6', monday: (wk) => dateFull(nightDate(wk, 'Mon')), localCall: local?.station.callSign ?? '', to: directory(w).office, taken: directory(w).taken };
 }
 /** The networks' letters in the Inbox (D197 paper): the offers, the answer to a counter, the letters after the choice; the last three weeks'. */
 function bidsMail(): WeekReport['items'] {
   const w = game?.world, b = w?.bids;
   if (!w || !b || !bidsRun()) return [];
   const now = w.week + 1;
-  return bidsLetters(b, now, bidsCtx()).filter((l) => l.week > now - 3).map((l) => ({ id: l.id, channel: l.channel, masthead: l.masthead, headline: l.headline, body: l.body }));
+  return bidsLetters(b, now, bidsCtx()).filter((l) => l.week > now - 3).map((l) => ({ id: l.id, channel: l.channel, paper: l.paper, masthead: l.masthead, headline: l.headline, body: l.body }));
 }
 /**
  * The Courier's Saturday television listings (D197 paper): the evening's programmes on the deal's home station, the show

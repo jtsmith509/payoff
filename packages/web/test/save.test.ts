@@ -25,6 +25,13 @@ describe('checking a save', () => {
     const v = whole(); v.verdict = { won: true };
     expect(checkSave(v, id)).toMatch(/verdict is damaged/);
   });
+  it('takes a report item\'s paper only when it is a whole paper (Parking lot 73)', () => {
+    const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'HCW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
+    const withItem = (it: unknown) => { const r = whole(); r.reports[0].items = [it]; return r; };
+    expect(typeof checkSave(withItem({ masthead: 'M', headline: 'H', body: 'B' }), id)).toBe('object');
+    expect(typeof checkSave(withItem({ masthead: 'M', headline: 'H', body: 'B', paper: memo }), id)).toBe('object');
+    expect(checkSave(withItem({ masthead: 'M', headline: 'H', body: 'B', paper: { kind: 'note' } }), id)).toMatch(/inbox item/);
+  });
   it('drops a damaged unsaved edit on its own, with a notice, and loads the rest (Codex R15)', () => {
     const wk = world.week + 1;
     const damaged: unknown[] = [{ value: 1 }, 'x', { key: 'cards', week: wk, value: null }, { key: 'cards', week: wk, value: { loop: { id: 'c', kind: 'loop', matches: [{ id: 'm', wrestlers: ['a'] }] } } },

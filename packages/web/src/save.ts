@@ -3,6 +3,7 @@
  * weekly reports, the verdict and the decision draft. Everything a screen reads is checked here, so a damaged save is
  * turned away with a reason instead of breaking the page. Pure: no DOM or storage, tested directly.
  */
+import { isPaper } from '@payoff/media';
 import { yearName } from './civil';
 import { validShowBill, type ShowBill } from './bill';
 import { validCard, type PictureCard } from './cards';
@@ -137,7 +138,8 @@ function checkReport(r: unknown, k: number): void {
       if (m.ids !== undefined && !(isArr(m.ids) && m.ids.length === 2 && m.ids.every(isStr))) throw bad('a match\'s wrestlers');
     }
   }
-  for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body)) throw bad('an inbox item');
+  // An item's paper (Parking lot 73) is optional (older reports have only the text) but must be whole when present.
+  for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body) || (it.paper !== undefined && !isPaper(it.paper))) throw bad('an inbox item');
   for (const c of r.cancelled as unknown[]) if (!isStr(c)) throw bad('a cancelled show');
   for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || (f.how !== 'blowoff' && f.how !== 'apart')) throw bad('an ended feud');
   const kinds: readonly unknown[] = PREMISE_KINDS;

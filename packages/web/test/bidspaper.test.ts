@@ -11,7 +11,7 @@ import { accountantRows, bidsLetters, choiceLetters, counterLetter, listings, LO
 const C = loadPinnedConstants();
 const { world } = BIDS.start(3, C, undefined, { economy: { version: 1 }, style: BIDS.style!, presence: true, moves: true });
 const bids = world.bids!;
-const ctx: LetterContext = { saturday: (wk) => `Saturday of week ${wk}`, town: (id) => id, term: (o, t) => offerTerms(bids, o).counters.find((c) => c.id === t)?.label ?? t, local: 'Channel 6' };
+const ctx: LetterContext = { saturday: (wk) => `Saturday of week ${wk}`, monday: (wk) => `Monday of week ${wk}`, town: (id) => id, term: (o, t) => offerTerms(bids, o).counters.find((c) => c.id === t)?.label ?? t, local: 'Channel 6', localCall: 'WXYZ', to: { name: 'Harbor City Wrestling', building: 'the Armory', town: 'Harbor City' }, taken: new Set() };
 
 describe('The Television Bids on paper', () => {
   it('writes each offer letter from its terms', () => {
@@ -23,14 +23,31 @@ describe('The Television Bids on paper', () => {
     expect(ch.body).toMatch(/answer by Saturday of week 41\.$/);
     expect(nw.body).toContain('a half-hour, Saturday 11:00–11:30 p.m., for one bout and an interview, on our twelve stations: WMRH Harbor City, WPAD Port Adair and ten more stations in cities where you have never run.');
   });
+  it('each letter is on its sender\'s letterhead, signed, dated, in the words of 1952 (Parking lot 73)', () => {
+    const b: BidsState = { ...bids, counter: { offer: 'network', term: 'slot', week: 40, bar: 22.5, score: 20, agreed: false }, chosen: { offer: 'challenger', week: 41, answered: true } };
+    const all = bidsLetters(b, 50, ctx);
+    expect(all.length).toBeGreaterThan(4);
+    for (const l of all) {
+      expect(l.paper.kind, l.id).toBe('letter');
+      expect(l.paper.letterhead.name, l.id).toBe(l.id === 'bids-local' ? 'Channel 6' : l.masthead);
+      expect(l.paper.signature, l.id).toBe(l.paper.signer);
+      expect(l.paper.title, l.id).toBe(l.id === 'bids-local' ? 'Station Manager' : 'Vice President, Programs');
+      expect(l.paper.date, l.id).toBe(`Monday of week ${l.week}`);
+      expect(l.headline, l.id).toBe(l.paper.subject);
+      expect(JSON.stringify(l.paper), l.id).not.toMatch(/\btap(e|ed|es|ing)\b|pilot fee|audition|loop|episode/i);
+    }
+    // One signer per network, the same in every letter it sends.
+    const by = (id: string) => new Set(all.filter((l) => l.id.endsWith(id)).map((l) => l.paper.signer));
+    expect(by('challenger').size).toBe(1);
+  });
   it('answers a counter only once it is answered, and keeps "p.m." whole', () => {
     const out: BidsState = { ...bids, counter: { offer: 'network', term: 'slot', week: 40, bar: 22.5 } };
     expect(counterLetter(out, ctx)).toBeNull();
     const no = counterLetter({ ...out, counter: { ...out.counter!, score: 20.68, agreed: false } }, ctx)!;
-    expect(no).toMatchObject({ week: 41, headline: 'The Meridian Broadcasting Company declines your request' });
+    expect(no).toMatchObject({ week: 41, masthead: 'The Meridian Broadcasting Company', headline: 'Your request' });
     expect(no.body).toContain('your request for the earlier slot, Saturday 10:00–10:30 p.m.: Channel 6\'s audience since our letter has averaged 20.68, against the 22.50 we looked for, and we cannot agree to it.');
     const yes = counterLetter({ ...out, counter: { ...out.counter!, score: 23.1, agreed: true } }, ctx)!;
-    expect(yes.headline).toBe('The Meridian Broadcasting Company agrees to your terms');
+    expect(yes.headline).toBe('Your request is agreed');
   });
   it('sends the chosen network\'s welcome, the other\'s regrets and Channel 6\'s word after the answer', () => {
     const took = choiceLetters({ ...bids, chosen: { offer: 'challenger', week: 40, answered: true } }, ctx);
@@ -38,11 +55,11 @@ describe('The Television Bids on paper', () => {
     expect(took.every((l) => l.week === 41)).toBe(true);
     expect(took[0]!.body).toContain('Our first broadcast is Saturday of week 41, at 7:00–8:00 p.m.');
     expect(took[0]!.body).toContain('Our 26 weeks are guaranteed through Saturday of week 66');
-    expect(took[2]!.headline).toBe('Channel 6 takes its leave');
+    expect(took[2]).toMatchObject({ masthead: 'Channel 6', headline: 'Our thanks' });
     const lapsed = choiceLetters({ ...bids, chosen: { offer: 'local', week: 41, answered: false } }, ctx);
     expect(lapsed.map((l) => l.id)).toEqual(['bids-regret-challenger', 'bids-regret-network', 'bids-local']);
     expect(lapsed[0]!.body).toMatch(/^We did not hear from you by Saturday of week 41/);
-    expect(lapsed[2]!.headline).toBe('Channel 6 is glad to keep you');
+    expect(lapsed[2]).toMatchObject({ masthead: 'Channel 6', headline: 'We are glad to keep you' });
   });
   it('files the letters by the week they came, newest first', () => {
     const b: BidsState = { ...bids, counter: { offer: 'network', term: 'slot', week: 40, bar: 22.5, score: 20, agreed: false }, chosen: { offer: 'network', week: 41, answered: true } };

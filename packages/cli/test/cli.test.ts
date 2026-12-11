@@ -240,7 +240,7 @@ describe('sim incident', () => {
     expect(r.caseEvents.filter((e) => e.type === 'booker_finding').map((e) => e.payload.about)).toEqual([offender]);
     expect(r.caseEvents.filter((e) => e.type === 'release').map((e) => e.payload.wrestlerId)).toEqual([offender]);
     const text = r.lines.join('\n');
-    for (const s of ['WHAT REACHED YOUR DESK THIS WEEK', 'NO DECISION IN MAT FEATURE', 'Office memo · from', 'While you were out', 'Re: looking into it', 'is released', 'BEHIND THE SCENES']) expect(text).toContain(s);
+    for (const s of ['WHAT REACHED YOUR DESK THIS WEEK', 'NO DECISION IN MAT FEATURE', 'Memo · from', 'While you were out', "I'll ask around about", 'is released', 'BEHIND THE SCENES']) expect(text).toContain(s);
     const before = text.slice(0, text.indexOf('BEHIND THE SCENES'));
     expect(before).not.toMatch(/Do Business \d|honesty \d|popularity|[+−-]\d+ popularity/);
     const again = await runIncident({ seed: 7, week: 104, constants: C, decide: script('verify', 'fire') });
