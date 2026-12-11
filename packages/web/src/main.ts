@@ -17,7 +17,7 @@ import {
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
   DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
-import { paperLead, paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
+import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { boutRepeat, planRepeats, repeatAdvice, type TownRepeat } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
@@ -35,7 +35,7 @@ import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim,
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
-import { asMail, directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
+import { asMail, directory, FINISH_TEXT, mailPaper, nameIn, ownsMail, townIn, weekLabel, weekReport, type MailItem, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
 import { chargeFor, signatureMoveId } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
@@ -1419,6 +1419,8 @@ function resetViews(): void {
 /** Switch to a view (D134 M1), its tab focused; the calendar and the talent board now live in the Feuds and Roster views. */
 function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = []): void {
   view = tab === 'calendar' ? 'feuds' : tab === 'talent' ? 'roster' : tab;
+  // A tab opens the pile on the newest paper; showInboxItem opens it on the one it asks for.
+  if (view === 'inbox' && !keepInboxOpen) inboxOpen = null;
   booksTowns = view === 'books' && towns.length ? [...new Set(towns)] : null;
   openTowns.clear();
   dialogFor = null;
@@ -2237,7 +2239,7 @@ function titleScreen(): HTMLElement[] {
       h('p', {}, h('button', { class: 'link', id: 'motion-toggle', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); focusAfter = 'motion-toggle'; render(); } },
         `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
       h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
-        h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono, each under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))];
+        h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))];
 }
 /** Continue: the autosave as it is now, read when the button is pressed, never as the title found it (Codex R8). */
 function continueAuto(): void {
@@ -4443,7 +4445,7 @@ function ringScene(r: WeekReport): HTMLElement | null {
   return h('figure', { class: 'ring-moment', id: 'ring-moment', 'data-kind': m.kind, 'data-key': m.key, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
     pic,
     h('figcaption', { class: 'rm-copy' },
-      h('span', { class: 'label' }, label),
+      h('span', { class: 'box-label' }, label),
       h('b', { id: 'rm-head' }, head),
       h('span', { id: 'rm-line' }, line),
       m.kind === 'belt' && m.reaction === 'mixed' ? h('span', { class: 'note' }, 'A dirty finish: the house split between cheers and fists.') : null));
@@ -5219,10 +5221,81 @@ function raiseButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLElem
     onclick: () => talentRaise(r.id) }, on ? 'Raising ✓' : 'Raise');
 }
 
-const CHANNEL_ICONS: Record<string, string> = { sports_page: 'newspaper', office_memo: 'memo', phone_call: 'phone', tv_letter: 'tv' };
 /** A clipping's photo of its subjects, for a sports-page item (D124). */
 const clipPhoto = (it: { id?: string; channel?: string; subjects?: readonly string[] }) => it.channel === 'sports_page' && it.subjects && it.subjects.length >= 2
   ? raw(clippingPhotoSvg(it.id ?? it.subjects.join('|'), it.subjects.slice(0, 2).map((s) => ({ id: s, ...portraitOpts(s) }))), 'clip-photo-wrap') : null;
+/** The open paper in the Inbox's pile (Parking lot 73): its item's key, or null for the newest. */
+let inboxOpen: string | null = null;
+/** Set while showInboxItem opens the Inbox, so opening it keeps the paper it asked for. */
+let keepInboxOpen = false;
+/** A switchboard slip's four boxes, in the pad's order. */
+const SLIP_BOXES: ReadonlyArray<readonly [SlipBox, string]> = [['telephoned', 'Telephoned'], ['please_call', 'Please call'], ['called', 'Called to see you'], ['will_call', 'Will call again']];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** A paper's date on its row in the pile: "March 14". */
+const rowDate = (d: string) => d.replace(/, \d{4}$/, '');
+/** A paper's date as the girl at the switchboard writes it: "3/14". */
+const slipDate = (d: string) => ((m) => (m && MONTH_NAMES.includes(m[1]!) ? `${MONTH_NAMES.indexOf(m[1]!) + 1}/${m[2]}` : d))(/^(\w+) (\d+), \d{4}$/.exec(d));
+/** Lines with a break between them. */
+const brLines = (xs: readonly string[]): Child[] => xs.filter(Boolean).flatMap((x, k) => (k ? [h('br'), x] : [x]));
+const paras = (xs: readonly string[]) => xs.filter(Boolean).map((x) => h('p', {}, x));
+/**
+ * A piece of mail on its 1952 paper (Parking lot 73): the station's letter on its letterhead, the booker's memo, the
+ * switchboard's slip, the wire and the town paper's clipping, each with its parts. Compact (the results' front page)
+ * puts the letterhead on one line and cuts a clipping's story to three lines.
+ */
+function paperEl(p: Paper, opts: { compact?: boolean; id?: string; channel?: string; photo?: Child; extra?: Child } = {}): HTMLElement {
+  const hand = (x: string) => h('span', { class: 'hand' }, x);
+  const parts = (): Child => {
+    switch (p.kind) {
+      case 'letter': {
+        const lh = p.letterhead;
+        return [
+          h('header', { class: 'letterhead' }, h('div', { class: 'lh-name' }, lh.name), !opts.compact && lh.sub ? h('div', { class: 'lh-sub' }, lh.sub) : null, !opts.compact && lh.address ? h('div', { class: 'lh-address' }, lh.address) : null),
+          p.date ? h('p', { class: 'date-line' }, p.date) : null,
+          p.inside.length ? h('p', { class: 'inside' }, brLines(p.inside)) : null,
+          p.salutation ? h('p', { class: 'salutation' }, p.salutation) : null,
+          h('div', { class: 'body' }, paras(p.paragraphs)),
+          p.close ? h('div', { class: 'close' }, h('p', {}, p.close), p.signature ? h('p', { class: 'signature', 'aria-hidden': 'true' }, p.signature) : null, h('p', { class: 'signer' }, brLines([p.signer, p.title]))) : null,
+          p.initials ? h('p', { class: 'initials' }, p.initials) : null,
+        ];
+      }
+      case 'memo':
+        return [
+          h('header', { class: 'memo-head' }, h('div', { class: 'memo-title' }, 'Inter-office memorandum'), p.office ? h('div', { class: 'memo-office' }, p.office) : null),
+          h('dl', { class: 'memo-fields' }, h('dt', {}, 'TO:'), h('dd', {}, p.to), h('dt', {}, 'FROM:'), h('dd', {}, p.fromName), h('dt', {}, 'DATE:'), h('dd', {}, p.date), h('dt', {}, 'RE:'), h('dd', {}, p.re)),
+          h('div', { class: 'body' }, paras(p.paragraphs)),
+          p.initial ? h('p', { class: 'initial hand', 'aria-hidden': 'true' }, p.initial) : null,
+        ];
+      case 'slip':
+        return [
+          h('header', { class: 'slip-title' }, 'While you were out'),
+          h('div', { class: 'ln' }, 'For ', hand(p.for)),
+          h('div', { class: 'ln' }, 'Date ', hand(slipDate(p.date)), p.time ? [' Time ', hand(p.time)] : null),
+          h('div', { class: 'ln' }, 'M ', hand(p.caller)),
+          p.of ? h('div', { class: 'ln' }, 'Of ', hand(p.of)) : null,
+          p.phone ? h('div', { class: 'ln' }, 'Phone ', hand(p.phone)) : null,
+          h('ul', { class: 'boxes' }, SLIP_BOXES.map(([k, label]) => ((on) => h('li', { class: on ? 'x' : undefined }, h('span', { class: 'box', 'aria-hidden': 'true' }, on ? '☒' : '☐'), ' ', h('span', { class: 'slip-box' }, label), on ? h('span', { class: 'visually-hidden' }, ' (ticked)') : null))(p.boxes.includes(k)))),
+          h('p', { class: 'slip-msg' }, p.message),
+          p.takenBy ? h('div', { class: 'ln taken' }, 'Taken by ', hand(p.takenBy)) : null,
+        ];
+      case 'wire':
+        return [
+          h('header', { class: 'wire-top' }, h('span', { class: 'wire-word' }, 'Telegram'), h('span', { class: 'wire-meta' }, brLines([p.stamp, p.routing]))),
+          h('div', { class: 'strips' }, [p.to ? `=${p.to}=` : '', ...p.strips, p.signed ? `=${p.signed}=` : ''].filter(Boolean).map((s) => h('span', { class: 'strip' }, s))),
+        ];
+      case 'clipping':
+        return [
+          h('header', { class: 'paper-mast' }, h('span', { class: 'paper-name' }, p.paper), p.date ? h('span', { class: 'paper-date' }, p.date) : null),
+          opts.photo,
+          h('p', { class: 'headline' }, p.headline),
+          p.deck ? h('p', { class: 'deck' }, p.deck) : null,
+          h('div', { class: 'story' }, paras(p.story)),
+        ];
+    }
+  };
+  return h('article', { class: `paper paper-${p.kind} item${opts.channel ? ` ${opts.channel}` : ''}${opts.compact ? ' compact' : ''}`, id: opts.id, tabindex: -1,
+    'aria-label': `${PAPER_KIND_LABEL[p.kind]} from ${p.from || (p.kind === 'memo' ? 'the office' : 'the desk')}` }, parts(), opts.extra);
+}
 /**
  * A week's mail as the page shows it: its report's items, and any item the world still holds that this week owns but
  * no report kept (Codex R14). A report made before 0.19.2's window change left a Saturday's clipping for the next week,
@@ -5235,24 +5308,59 @@ function mailOf(r: WeekReport): WeekReport['items'] {
     .map((it) => asMail(it.id, it.channel, it.subjects, renderItem(it, directory(g.world))));
   return extra.length ? [...r.items, ...extra] : r.items;
 }
+/**
+ * The Inbox as a pile (Parking lot 73): one row per piece of mail, newest first, and the one picked lying open on the
+ * desk beside it (above it on a phone). The rows are buttons in tab order; the arrow keys move between them. Picking one
+ * opens its paper without drawing the page again.
+ */
 function inboxFile(): HTMLElement {
+  const g = game!;
   // The last three weeks' mail, newest first, each item once.
   const seenIds = new Set<string>();
-  const items = [...bidsMail(), ...game!.reports.slice(-3).reverse().flatMap((r) => mailOf(r))].filter((it) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
-  // A deal memo is about one wrestler (its last subject, as the engine discloses it): it links to his file (D181).
-  const dealOf = (it: WeekReport['items'][number]) => ((id) => (/^Re: .+'s deal$/.test(it.headline) && id && game!.world.wrestlers[id] ? id : null))(it.subjects?.at(-1));
-  return items.length ? h('div', { class: 'list' }, items.map((it, k) => h('div', { class: `item clip ${it.channel ?? ''}`, id: it.id ? `inbox-${it.id}` : undefined, tabindex: -1 }, h('div', { class: 'mast' }, ic(CHANNEL_ICONS[it.channel ?? ''] ?? 'memo', 13), it.masthead), clipPhoto(it), h('b', {}, it.headline), h('p', { class: 'note' }, it.body),
-    ((id) => (id ? h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`) : null))(dealOf(it)))))
-    : h('p', { class: 'note' }, game!.reports.length ? 'Nothing new in the last three weeks. Papers, memos and calls arrive here as the weeks run.' : 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
+  const entries = [...bidsMail().map((it) => ({ it, week: g.world.week })), ...g.reports.slice(-3).reverse().flatMap((r) => mailOf(r).map((it) => ({ it, week: r.week })))]
+    .filter(({ it }) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
+  if (!entries.length) return h('p', { class: 'note' }, g.reports.length ? 'Nothing new in the last three weeks. Papers, memos and calls arrive here as the weeks run.' : 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
+  const mail = entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week) }));
+  const open = mail.find((m) => m.key === inboxOpen) ?? mail[0]!;
+  // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to his file (D181).
+  const dealOf = (it: MailItem) => ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1));
+  const pick = (key: string) => {
+    inboxOpen = key;
+    for (const m of mail) {
+      const on = m.key === key;
+      document.getElementById(`inbox-row-${m.key}`)?.setAttribute('aria-current', String(on));
+      const a = document.getElementById(`inbox-${m.key}`);
+      if (a) a.hidden = !on;
+    }
+    if (window.matchMedia('(max-width: 760px)').matches) document.getElementById('inbox-desk')?.scrollIntoView({ block: 'start' });
+  };
+  const step = (e: KeyboardEvent, key: string) => {
+    const k = mail.findIndex((m) => m.key === key);
+    const to = e.key === 'ArrowDown' ? k + 1 : e.key === 'ArrowUp' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? mail.length - 1 : -1;
+    if (to < 0 || to >= mail.length || to === k) return;
+    e.preventDefault();
+    document.getElementById(`inbox-row-${mail[to]!.key}`)?.focus();
+  };
+  return h('div', { class: 'pile', id: 'inbox-pile' },
+    h('ul', { class: 'mail-rows', id: 'inbox-rows', 'aria-label': 'Your mail, newest first' }, mail.map((m) => h('li', {},
+      h('button', { class: 'mail-row', id: `inbox-row-${m.key}`, 'aria-controls': `inbox-${m.key}`, 'aria-current': String(m === open), onclick: () => pick(m.key), onkeydown: (e: KeyboardEvent) => step(e, m.key) },
+        h('span', { class: 'd' }, rowDate(m.paper.date)), h('span', { class: 'k' }, PAPER_KIND_LABEL[m.paper.kind]), h('span', { class: 's' }, m.paper.subject), h('span', { class: 'f' }, m.paper.from))))),
+    h('div', { class: 'mail-desk', id: 'inbox-desk' }, mail.map((m, k) => {
+      const el = paperEl(m.paper, { id: `inbox-${m.key}`, channel: m.it.channel, photo: clipPhoto(m.it),
+        extra: ((id) => (id ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`)) : null))(dealOf(m.it)) });
+      el.hidden = m !== open;
+      return el;
+    })));
 }
-/** Open the Inbox at one item, from a broken finish's evidence (D119 item 11). */
+/** Open the Inbox with one item lying open (D119 item 11); an item no longer in it leaves the newest open. */
 function showInboxItem(itemId: string): void {
-  openFile('inbox');
-  const el = document.getElementById(`inbox-${itemId}`);
+  inboxOpen = itemId;
+  keepInboxOpen = true;
+  try { openFile('inbox'); } finally { keepInboxOpen = false; }
+  const el = document.querySelector<HTMLElement>('#inbox-desk > article.paper:not([hidden])');
   if (!el) return;
-  el.scrollIntoView({ block: 'center' });
+  el.scrollIntoView({ block: 'start' });
   el.focus({ preventScroll: true });
-  el.classList.add('flash');
 }
 
 
@@ -5464,7 +5572,7 @@ function booksFile(): HTMLElement {
     h('p', { class: 'ledger-week', id: 'ledger-week' }, h('span', { class: 'label' }, 'Last closed week'), h('span', {}, `Week ${calendarWeek(last.week).weekOfYear}`), h('span', {}, weekSpan(last.week))));
   const behind = scorecard() ? 'where you opened' : 'where you took over';
   const figure = (id: string, label: string, value: Child, sub: Child, tone = '') =>
-    h('div', { class: `ledger-figure${tone ? ` ${tone}` : ''}`, id }, h('span', { class: 'label' }, label), h('b', { class: 'ledger-value num' }, value), h('span', { class: 'note' }, sub));
+    h('div', { class: `ledger-figure${tone ? ` ${tone}` : ''}`, id }, h('span', { class: 'box-label' }, label), h('b', { class: 'ledger-value num' }, value), h('span', { class: 'note' }, sub));
   const totals = h('div', { class: 'ledger-totals', id: 'books-summary' },
     figure('fig-cash', 'Cash on hand', dollars(cash), `${change >= 0 ? `${dollars(change)} ahead of` : `${dollars(-change)} behind`} ${behind}${scorecard() ? '' : ` · you need more than ${dollars(g.scenario.startCash)} at the end`}`, 'lead'),
     figure('fig-last', 'Week\'s net', signedDollars(lastNet), `Gate ${dollars(weekGate(last))} · ${weekCrowd(last).toLocaleString('en-US')} paid`, lastNet >= 0 ? 'up' : 'down'),
@@ -10804,7 +10912,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
       inc.offenders.map((id) => row([h('b', {}, 'Record'), ` · ${nameOf(id)}: ${record(id)}`], fileOn(d.view, id, inc.reliability[id]))),
       Object.entries(inc.accounts).map(([id, v]) => row([h('b', {}, 'Outside office'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, `What another promotion's office said about ${pro(id).him} when asked.`))),
       Object.entries(inc.findings).map(([id, v]) => row([h('b', {}, 'Your booker found'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, `As for his judgment, ${bookerTrustLabel(inc.bookerAccuracy)}.`))),
-      items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], h('div', { class: `item clip ${it.channel}` }, h('div', { class: 'mast' }, ic(CHANNEL_ICONS[it.channel] ?? 'memo', 13), it.masthead), clipPhoto({ ...it, subjects: [...it.subjects] }), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
+      items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], paperEl(it.paper!, { channel: it.channel, photo: clipPhoto({ ...it, subjects: [...it.subjects] }) }), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
       inc.victim ? row([h('b', {}, 'Who it cost'), ` · ${nameOf(inc.victim)}`], fileOn(d.view, inc.victim)) : null),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker · he'd ${describe(advice.plan)}`),
       h('button', { class: 'ghost', id: 'take-advice', onclick: () => setDraft(d.key, { ...plan, ...advice.plan, verify: advice.plan.verify === true }) }, 'Fill in his plan')),
@@ -11199,7 +11307,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
         ((t) => (t ? h('p', { class: 'note', id: 'fp-feuds' }, t) : null))(feudEndLine(r.feudsEnded)),
         r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null),
       papers.length ? h('section', { class: 'fp-col', 'aria-label': 'From the papers' }, h('h3', { class: 'fp-kicker' }, 'From the papers'),
-        papers.slice(0, 4).map((it) => h('div', { class: 'item clip sports_page' }, h('div', { class: 'mast' }, ic('newspaper', 13), it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)))) : null));
+        papers.slice(0, 4).map((it) => paperEl(mailPaper(it, r.week), { compact: true, channel: it.channel }))) : null));
 }
 /** The run's last week is still to be read (D140; Codex R12): its paper comes before the finale. */
 const lastPaperDue = () => !!game && game.resultsDue !== undefined && game.reports.at(-1)?.week === game.resultsDue;

@@ -8,14 +8,20 @@ permission.
 Third-party material
 --------------------
 
-The web build includes three typefaces, each licensed under the SIL Open Font
+The web build includes ten typefaces, each licensed under the SIL Open Font
 License, Version 1.1 (https://openfontlicense.org), and taken from the Fontsource
-packages @fontsource/big-shoulders-display, @fontsource/public-sans and
-@fontsource/ibm-plex-mono:
+package of the same name (@fontsource/big-shoulders-display and so on):
 
   - Big Shoulders Display: third-party/fonts/big-shoulders-display-OFL.txt
   - Public Sans: third-party/fonts/public-sans-OFL.txt
   - IBM Plex Mono: third-party/fonts/ibm-plex-mono-OFL.txt
+  - Cutive Mono: third-party/fonts/cutive-mono-OFL.txt
+  - Courier Prime: third-party/fonts/courier-prime-OFL.txt
+  - Jost: third-party/fonts/jost-OFL.txt
+  - Old Standard TT: third-party/fonts/old-standard-tt-OFL.txt
+  - Oswald: third-party/fonts/oswald-OFL.txt
+  - Mrs Saint Delafield: third-party/fonts/mrs-saint-delafield-OFL.txt
+  - Reenie Beanie: third-party/fonts/reenie-beanie-OFL.txt
 
 Each file holds that typeface's copyright notice and the full licence text, as
 published in its Fontsource package. The licence lets the fonts be bundled with

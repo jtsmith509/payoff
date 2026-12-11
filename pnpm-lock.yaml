@@ -89,10 +89,31 @@ importers:
       '@fontsource/big-shoulders-display':
         specifier: 5.3.0
         version: 5.3.0
+      '@fontsource/courier-prime':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/cutive-mono':
+        specifier: 5.3.0
+        version: 5.3.0
       '@fontsource/ibm-plex-mono':
         specifier: 5.3.0
         version: 5.3.0
+      '@fontsource/jost':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/mrs-saint-delafield':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/old-standard-tt':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/oswald':
+        specifier: 5.3.0
+        version: 5.3.0
       '@fontsource/public-sans':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/reenie-beanie':
         specifier: 5.3.0
         version: 5.3.0
       esbuild:
@@ -314,11 +335,32 @@ packages:
   '@fontsource/big-shoulders-display@5.3.0':
     resolution: {integrity: sha512-d4+Tcsq/WfoKeqWfB6wFdeNDsSYYnilJbSNNpf5w53MlWrGHAc9YvkAjC6id6PgFDiGaFKsXfP0RFAQtpt0bog==}
 
+  '@fontsource/courier-prime@5.3.0':
+    resolution: {integrity: sha512-KIi1k4VG1Wv+/CGpb1AUpLkUuOAQA6zmvthqxOZGN0AV8BEgQgbK7qAtquv14zsBJAY1bb5BHIEbWVFLgENh0w==}
+
+  '@fontsource/cutive-mono@5.3.0':
+    resolution: {integrity: sha512-2E3zbb6eLvsw9cqeXNeoxWPMD0Dqs3z0DlgeUuB6NSjwkOVLFVp6T0DG36OERKfC4Nb+6QhU1kEOIctZbq49hg==}
+
   '@fontsource/ibm-plex-mono@5.3.0':
     resolution: {integrity: sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q==}
 
+  '@fontsource/jost@5.3.0':
+    resolution: {integrity: sha512-lORv5y49hSoLVxjGb0qNuBzXvnaNYI3B94200uGPGJFei8fao6d6LLz2ziWbOZubGfZnibzuT6GVNX8fBw8WQQ==}
+
+  '@fontsource/mrs-saint-delafield@5.3.0':
+    resolution: {integrity: sha512-OH6pmSgyh8CqpiFmAxthdrlhreJj2jt49kk+NpEZ4UMRrSOcF7qxF1AT0QNxuVVCQWy4h5TOIvep7Hglenrtig==}
+
+  '@fontsource/old-standard-tt@5.3.0':
+    resolution: {integrity: sha512-9cXU8XWqw4Pz9/9Lf6Otf1GPc0y17d96/nP9tzs4PLlq1IFMIxXszL3OLldaoyAn5YGr1r+tIXr0rlbgIeCYrg==}
+
+  '@fontsource/oswald@5.3.0':
+    resolution: {integrity: sha512-16r2aHActe0pH+9FLdk/74/YxXM7HpGak05kAzx3RvSToiJwGvyhv6GvckPz+YuZmvL1nxWbEop2jAXRcXYPRg==}
+
   '@fontsource/public-sans@5.3.0':
     resolution: {integrity: sha512-kjODI0S3zdv0mBYCIQ8TbBayaiqszpc2UbhJiO3bjIqVVXzcWfHSt2o3WBCLOY3juaGaQoy4MoWCcgmfI5hCuA==}
+
+  '@fontsource/reenie-beanie@5.3.0':
+    resolution: {integrity: sha512-PgEiqKdPCLlvdY2IMWMBdYyMdr1mo1zxVBRNFlo3gclnCz560iiyTTt0dU4/VIGnjhyAb3gSWIQL0qXnn5oaYw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1245,9 +1287,23 @@ snapshots:
 
   '@fontsource/big-shoulders-display@5.3.0': {}
 
+  '@fontsource/courier-prime@5.3.0': {}
+
+  '@fontsource/cutive-mono@5.3.0': {}
+
   '@fontsource/ibm-plex-mono@5.3.0': {}
 
+  '@fontsource/jost@5.3.0': {}
+
+  '@fontsource/mrs-saint-delafield@5.3.0': {}
+
+  '@fontsource/old-standard-tt@5.3.0': {}
+
+  '@fontsource/oswald@5.3.0': {}
+
   '@fontsource/public-sans@5.3.0': {}
+
+  '@fontsource/reenie-beanie@5.3.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

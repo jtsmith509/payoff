@@ -38,6 +38,14 @@ const FONTS: ReadonlyArray<{ pkg: string; family: string; weights: number[] }> =
   { pkg: 'big-shoulders-display', family: 'Big Shoulders Display', weights: [700, 800] },
   { pkg: 'public-sans', family: 'Public Sans', weights: [400, 500, 600, 700] },
   { pkg: 'ibm-plex-mono', family: 'IBM Plex Mono', weights: [400, 600] },
+  // The mail on 1952 paper (Parking lot 73): a station's typewriter, the office's Courier, letterheads, the papers' type, two hands.
+  { pkg: 'cutive-mono', family: 'Cutive Mono', weights: [400] },
+  { pkg: 'courier-prime', family: 'Courier Prime', weights: [400, 700] },
+  { pkg: 'jost', family: 'Jost', weights: [600, 800] },
+  { pkg: 'old-standard-tt', family: 'Old Standard TT', weights: [400, 700] },
+  { pkg: 'oswald', family: 'Oswald', weights: [500, 700] },
+  { pkg: 'mrs-saint-delafield', family: 'Mrs Saint Delafield', weights: [400] },
+  { pkg: 'reenie-beanie', family: 'Reenie Beanie', weights: [400] },
 ];
 const fontDir = (pkg: string) => join(here, 'node_modules/@fontsource', pkg);
 const fontFaces = FONTS.flatMap(({ pkg, family, weights }) => {
