@@ -19,9 +19,9 @@ import type { BookerRosterEntry, BookerView } from './view';
 /** Two men are even when their Star Power is within this share of the bigger star's. */
 export const DRAW_EVEN_SHARE = 0.15;
 /** How often an undercard bout between two even men goes to a draw. */
-export const P_DRAW = 0.45;
+export const P_DRAW = 0.65;
 /** How often a big show's title match goes to a long draw, when the pair can go that long. */
-export const P_TITLE_DRAW = 1 / 8;
+export const P_TITLE_DRAW = 0.3;
 /** How often the main event is two out of three falls. */
 export const P_FALLS = 0.5;
 /** How often a main event won clean or dirty is won in straight falls. */
@@ -33,6 +33,8 @@ export const P_STIP = 0.5;
 /** A stipulation staler than this isn't worth booking. */
 export const STIP_MIN_FRESH = 0.5;
 
+/** Loser leaves town never sends one of the roster's this-many highest Star Powers away (a feud settled for good). */
+export const LLT_KEEP_TOP = 3;
 /** The stipulations a blowoff may get, in the order the hash breaks a tie. */
 const BLOWOFF_STIPS: readonly StipulationKind[] = ['cage', 'nodq', 'llt'];
 
@@ -65,6 +67,8 @@ export function finishesPass(view: BookerView, kind: CardKind, matches: readonly
   const u = (m: MatchBooking, what: string) => unitHash(`${what}/${seed}/${m.id}/${m.wrestlers.join('/')}`);
   const holder = view.title?.holder ?? null;
   const main = matches.length - 1;
+  // Loser leaves town settles a feud for good: the booker never sends one of his top three Star Powers away.
+  const top = new Set([...view.roster].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, LLT_KEEP_TOP).map((r) => r.id));
   const why: Record<string, IdeaWhyCode> = {};
   const out = matches.map((m, k): MatchBooking => {
     const idea = ideas[k];
@@ -78,7 +82,7 @@ export function finishesPass(view: BookerView, kind: CardKind, matches: readonly
       const loser = m.wrestlers[0] === m.plannedWinner ? m.wrestlers[1] : m.wrestlers[0];
       const ok = (s: StipulationKind) => {
         if (s === 'llt') {
-          if (visitor || m.title || (holder !== null && m.wrestlers.includes(holder)) || byId.get(loser)?.attraction) return false;
+          if (visitor || m.title || (holder !== null && m.wrestlers.includes(holder)) || byId.get(loser)?.attraction || top.has(loser)) return false;
           if (kind !== 'tentpole' && weeksToTentpole(week) <= LLT_AWAY_WEEKS) return false;
         }
         return (view.stipFresh?.[s] ?? 1) >= STIP_MIN_FRESH && stipulationProblems({ ...m, finish, stip: s }, kind, holder, rules).length === 0;

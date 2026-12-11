@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, boutForecast, LLT_AWAY_WEEKS, RULESET_VERSION, STANDARD_SCENARIO, bookerViewOf, calendarWeek, createDraftWorld, finishesPass, fitToShow, generateDraftPool,
+  DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, boutForecast, LLT_AWAY_WEEKS, RULESET_VERSION, STANDARD_SCENARIO, bookerViewOf, calendarWeek, createDraftWorld, finishesPass, fitToShow, generateDraftPool,
   greedyBooker, officeDraft, startRoadToDecember, tick,
   type MatchBooking, type SimEvent, type World,
 } from '../src/index';
@@ -15,14 +15,18 @@ const c = loadPinnedConstants();
 const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
 const sandbox = (seed: number, finishes = false): World => {
   const pool = generateDraftPool(id(seed), c);
-  return createDraftWorld(pool, officeDraft(pool, 'booker'), c, { title: true, halls: true, admission: true, moves: true, ...(finishes ? { finishes: true } : {}) });
+  // A new game's rules (as `sim finishes` plays them), so the mix is measured on the world a player gets.
+  return createDraftWorld(pool, officeDraft(pool, 'booker'), c, { title: true, economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, halls: true, admission: true, ...(finishes ? { finishes: true } : {}) });
 };
 
 function season(w: World, weeks: number): SimEvent[] {
   const events: SimEvent[] = [];
+  const tops = new Map<number, readonly string[]>();
   for (let k = 0; k < weeks && w.status === 'running'; k++) {
+    const roster = (w.promotion?.roster ?? []).map((x) => w.wrestlers[x]!).filter((x) => x.status === 'active');
+    tops.set(w.week + 1, roster.sort((a, b) => b.starPower - a.starPower).slice(0, 3).map((x) => x.id));
     const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
-    events.push(...r.events);
+    events.push(...r.events.map((e) => (e.type === 'match_result' ? { ...e, payload: { ...e.payload, top3: tops.get(e.week) } } : e)));
     w = r.world;
   }
   return events;
@@ -40,7 +44,7 @@ describe('without the rules', () => {
 });
 
 describe('a booker\'s seasons under the rules', { timeout: 120_000 }, () => {
-  const runs = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => season(sandbox(s, true), 52));
+  const runs = Array.from({ length: 16 }, (_, k) => season(sandbox(k + 1, true), 52));
   const results = runs.flat().filter((e) => e.type === 'match_result');
   const booked = (e: SimEvent) => e.payload.booked as { finish: string; minutes: number; blowoff: boolean; stip?: string; falls?: string };
   const mains = results.filter((e) => e.payload.index === (e.payload.matchCount as number) - 1);
@@ -82,6 +86,14 @@ describe('a booker\'s seasons under the rules', { timeout: 120_000 }, () => {
   it('never sends a man out of town when he\'d miss December, or the champion without the belt', () => {
     for (const e of results.filter((x) => booked(x).stip === 'llt')) {
       if (e.payload.cardKind !== 'tentpole') expect(weeksToTentpole(e.week)).toBeGreaterThan(LLT_AWAY_WEEKS);
+    }
+  });
+  it('sends only a feud settled for good out of town: never a top-three Star Power', () => {
+    const llt = results.filter((x) => booked(x).stip === 'llt');
+    for (const e of llt) {
+      const b = e.payload.booked as { winner: string };
+      const loser = e.participants.find((p) => p !== b.winner)!;
+      expect(e.payload.top3 as string[]).not.toContain(loser);
     }
   });
 });

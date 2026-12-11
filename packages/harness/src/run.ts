@@ -6,7 +6,7 @@
  * Pure apart from timing, which the caller measures.
  */
 import { constantsHash, type Constants } from '@payoff/constants';
-import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, generateWorld, tick, type SimHooks } from '@payoff/engine';
+import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, generateWorld, tick, withFinishes, type SimHooks } from '@payoff/engine';
 import { SeedCollector, type SeedObservations } from './collect';
 
 export type Variant = 'owner' | 'fixed-price';
@@ -16,9 +16,11 @@ export const FIXED_PRICE_HOOKS: SimHooks = {
   ownerDecisions: (input) => ({ ...DEFAULT_HOOKS.ownerDecisions(input), ticketPrice: input.view.ticketPrice }),
 };
 
-export function runSeed(seed: number, years: number, variant: Variant, c: Constants, label: string = variant): SeedObservations {
+/** `finishes`: the stock world under the finishes rules (D207), for `sim harness --finishes on`. */
+export function runSeed(seed: number, years: number, variant: Variant, c: Constants, label: string = variant, finishes = false): SeedObservations {
   const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
   let w = generateWorld(identity, c);
+  if (finishes) w = withFinishes(w);
   const col = new SeedCollector(w, label, c);
   const hooks = variant === 'fixed-price' ? FIXED_PRICE_HOOKS : DEFAULT_HOOKS;
   const horizon = Math.round(years * 52);

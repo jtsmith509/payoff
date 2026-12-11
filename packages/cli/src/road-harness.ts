@@ -16,7 +16,7 @@ import {
   type SimEvent,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
-import { harnessAdmission, harnessHalls, harnessMoves, pageRules, pageWorld } from './rules';
+import { harnessAdmission, harnessFinishes, harnessHalls, harnessMoves, pageRules, pageWorld } from './rules';
 
 export interface RoadRun { seed: number; folded: boolean; blowoff: number | null; share: number; cashUp: boolean; won: boolean }
 
@@ -45,7 +45,7 @@ export function renderRoadReport(runs: readonly RoadRun[], seeds: readonly numbe
   const n = runs.length, pct = (k: number) => `${k} (${Math.round((100 * k) / Math.max(1, n))}%)`;
   const bars = barsOf(ROAD_TO_DECEMBER, pageWorld());
   const lines = [
-    `# sim road: Road to December's bars${harnessMoves() ? `, move rules ${harnessMoves()}` : ''}${harnessHalls() ? `, hall rules ${harnessHalls()}` : ''}${harnessAdmission() ? `, admission rules ${harnessAdmission()}` : ''} (I276)`, '',
+    `# sim road: Road to December's bars${harnessMoves() ? `, move rules ${harnessMoves()}` : ''}${harnessHalls() ? `, hall rules ${harnessHalls()}` : ''}${harnessAdmission() ? `, admission rules ${harnessAdmission()}` : ''}${harnessFinishes() ? `, finishes rules ${harnessFinishes()}` : ''} (I276)`, '',
     `Seeds ${seeds[0]}–${seeds.at(-1)} (${n} runs); engine ${ENGINE_VERSION}; ${harnessMoves() ? 'a new game\'s rules' : 'the harness\'s own rules'}, the office booking every week to the Classic. Bars these runs are judged on: a blowoff ${bars.blowoffStars}★, the Classic ${houseWords(bars.houseShare)}, more cash than at week 40 (the bars before the move, hall and admission rules: ${ROAD_TO_DECEMBER.blowoffStars}★, ${houseWords(ROAD_TO_DECEMBER.houseShare)}).`, '',
     `Won as judged: ${pct(runs.filter((r) => r.won).length)}. Cash up: ${pct(runs.filter((r) => r.cashUp).length)}. A blowoff at the Classic: ${pct(runs.filter((r) => r.blowoff !== null).length)}. Folded: ${runs.filter((r) => r.folded).length}.`, '',
     'Best blowoff (official stars): ' + STARS.map((s) => `≥${s}: ${runs.filter((r) => r.blowoff !== null && r.blowoff >= s).length}`).join(' · '), '',

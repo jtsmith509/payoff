@@ -27,6 +27,8 @@ export interface HarnessOptions {
   readonly reruns: ReadonlyArray<Readonly<Record<string, number>>>;
   readonly rerunSeeds: readonly number[];
   readonly out: string;
+  /** Every run under the finishes rules (D207). */
+  readonly finishes?: boolean;
 }
 
 interface Done { job: HarnessJob; obs: SeedObservations; ms: number }
@@ -47,10 +49,11 @@ async function runJobs(jobs: readonly HarnessJob[], workers: number, onDone: (d:
 export async function runHarness(o: HarnessOptions): Promise<Aggregate> {
   const c = loadPinnedConstants();
   const out = ensureDir(o.out);
+  const rules = o.finishes ? { finishes: true } : {};
   const jobs: HarnessJob[] = [
-    ...o.seeds.map((seed) => ({ seed, years: o.years, variant: 'owner' as const, label: 'base', overrides: {} })),
-    ...o.fixedPriceSeeds.map((seed) => ({ seed, years: o.years, variant: 'fixed-price' as const, label: 'fixed-price', overrides: {} })),
-    ...o.reruns.flatMap((set) => o.rerunSeeds.map((seed) => ({ seed, years: o.years, variant: 'owner' as const, label: rerunLabel(set), overrides: set }))),
+    ...o.seeds.map((seed) => ({ seed, years: o.years, variant: 'owner' as const, label: 'base', overrides: {}, ...rules })),
+    ...o.fixedPriceSeeds.map((seed) => ({ seed, years: o.years, variant: 'fixed-price' as const, label: 'fixed-price', overrides: {}, ...rules })),
+    ...o.reruns.flatMap((set) => o.rerunSeeds.map((seed) => ({ seed, years: o.years, variant: 'owner' as const, label: rerunLabel(set), overrides: set, ...rules }))),
   ];
   const results: Done[] = [];
   const t0 = performance.now();
