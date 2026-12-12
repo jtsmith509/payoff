@@ -1,0 +1,420 @@
+{
+ "version": 1,
+ "scenes": [
+  {
+   "id": "arena-inside",
+   "units": [
+    200,
+    90
+   ],
+   "base": "arena-inside.webp",
+   "variants": {},
+   "layers": {
+    "ringside": {
+     "file": "arena-inside-ringside.webp",
+     "bounds": [
+      45,
+      71.5,
+      155,
+      15.5
+     ]
+    },
+    "side": {
+     "file": "arena-inside-side.webp",
+     "bounds": [
+      0,
+      35.75,
+      50.25,
+      54.25
+     ]
+    },
+    "far": {
+     "file": "arena-inside-far.webp",
+     "bounds": [
+      0,
+      26.5,
+      200,
+      12.75
+     ]
+    },
+    "sro": {
+     "file": "arena-inside-sro.webp",
+     "bounds": [
+      0,
+      17.25,
+      200,
+      8.25
+     ]
+    },
+    "cheer": {
+     "file": "arena-inside-cheer.webp",
+     "bounds": [
+      8.25,
+      25.5,
+      187.75,
+      59.25
+     ]
+    },
+    "ringlight": {
+     "file": "arena-inside-ringlight.webp",
+     "bounds": [
+      74.75,
+      12,
+      107.75,
+      41.25
+     ]
+    },
+    "belt": {
+     "file": "arena-inside-belt.webp",
+     "bounds": [
+      173.75,
+      56,
+      22,
+      11
+     ]
+    }
+   },
+   "text": {}
+  },
+  {
+   "id": "bld-cedar-falls-legion",
+   "units": [
+    280,
+    90
+   ],
+   "base": "bld-cedar-falls-legion.webp",
+   "variants": {},
+   "layers": {},
+   "text": {
+    "sign": {
+     "box": [
+      122.75,
+      45.5,
+      34.5,
+      4.5
+     ],
+     "ink": "#F3EBDD",
+     "ground": "#142338"
+    }
+   }
+  },
+  {
+   "id": "bld-fairview-arena",
+   "units": [
+    280,
+    90
+   ],
+   "base": "bld-fairview-arena.webp",
+   "variants": {},
+   "layers": {},
+   "text": {
+    "sign": {
+     "box": [
+      115,
+      44.5,
+      51.75,
+      8
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    },
+    "skating-board": {
+     "box": [
+      192.75,
+      57,
+      24.25,
+      8
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    }
+   }
+  },
+  {
+   "id": "bld-lone-pine-grange",
+   "units": [
+    280,
+    90
+   ],
+   "base": "bld-lone-pine-grange.webp",
+   "variants": {},
+   "layers": {},
+   "text": {
+    "sign": {
+     "box": [
+      130,
+      37.25,
+      20,
+      5
+     ],
+     "ink": "#F3EBDD",
+     "ground": "#8B302B"
+    }
+   }
+  },
+  {
+   "id": "bld-millbrook-armory",
+   "units": [
+    280,
+    90
+   ],
+   "base": "bld-millbrook-armory.webp",
+   "variants": {},
+   "layers": {},
+   "text": {
+    "sign": {
+     "box": [
+      123.75,
+      38.25,
+      32,
+      5
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    }
+   }
+  },
+  {
+   "id": "courier-ring",
+   "units": [
+    240,
+    140
+   ],
+   "base": "courier-ring.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "harbor-venue",
+   "units": [
+    400,
+    90
+   ],
+   "base": "harbor-venue.webp",
+   "variants": {
+    "snow": "harbor-venue-snow.webp"
+   },
+   "layers": {
+    "bulbs": {
+     "file": "harbor-venue-bulbs.webp",
+     "bounds": [
+      44.75,
+      5.25,
+      68,
+      49
+     ]
+    },
+    "walker-1": {
+     "file": "harbor-venue-walker-1.webp",
+     "bounds": [
+      38.25,
+      56.75,
+      9.75,
+      15.75
+     ]
+    },
+    "walker-2": {
+     "file": "harbor-venue-walker-2.webp",
+     "bounds": [
+      85.75,
+      56.5,
+      12,
+      16.25
+     ]
+    }
+   },
+   "text": {
+    "marquee-1": {
+     "box": [
+      47.75,
+      39,
+      62,
+      5
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    },
+    "marquee-2": {
+     "box": [
+      47.75,
+      44.5,
+      62,
+      5
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    },
+    "blade": {
+     "box": [
+      101.5,
+      8,
+      8,
+      25
+     ],
+     "ink": "#C59A50",
+     "ground": "#142338",
+     "vertical": true
+    }
+   }
+  },
+  {
+   "id": "marquee-close",
+   "units": [
+    150,
+    60
+   ],
+   "base": "marquee-close.webp",
+   "variants": {},
+   "layers": {
+    "ladder": {
+     "file": "marquee-close-ladder.webp",
+     "bounds": [
+      9.5,
+      33,
+      11.25,
+      25.75
+     ]
+    },
+    "crate": {
+     "file": "marquee-close-crate.webp",
+     "bounds": [
+      22.75,
+      43.75,
+      19,
+      15.25
+     ]
+    },
+    "arm": {
+     "file": "marquee-close-arm.webp",
+     "bounds": [
+      95.5,
+      31.25,
+      12.75,
+      28.75
+     ]
+    }
+   },
+   "text": {
+    "top": {
+     "box": [
+      5.5,
+      11.75,
+      138.5,
+      8.25
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    },
+    "name-left": {
+     "box": [
+      5.5,
+      22.25,
+      59.25,
+      8.75
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    },
+    "name-right": {
+     "box": [
+      85.25,
+      22.25,
+      58.75,
+      8.75
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    }
+   }
+  },
+  {
+   "id": "road",
+   "units": [
+    200,
+    48
+   ],
+   "base": "road.webp",
+   "variants": {
+    "snow": "road-snow.webp"
+   },
+   "layers": {
+    "beam": {
+     "file": "road-beam.webp",
+     "bounds": [
+      116.5,
+      38.75,
+      29.75,
+      5.75
+     ]
+    },
+    "car": {
+     "file": "road-car.webp",
+     "bounds": [
+      89.75,
+      35.25,
+      29.25,
+      9.75
+     ]
+    }
+   },
+   "text": {
+    "route": {
+     "box": [
+      125.25,
+      10,
+      58,
+      11.5
+     ],
+     "ink": "#F3EBDD",
+     "ground": "#315D45"
+    }
+   }
+  },
+  {
+   "id": "small-hall",
+   "units": [
+    400,
+    90
+   ],
+   "base": "small-hall.webp",
+   "variants": {
+    "snow": "small-hall-snow.webp"
+   },
+   "layers": {},
+   "text": {
+    "sign": {
+     "box": [
+      63.5,
+      37,
+      33.25,
+      5.5
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    },
+    "letter-board": {
+     "box": [
+      125.75,
+      58.25,
+      26.5,
+      7.75
+     ],
+     "ink": "#142338",
+     "ground": "#F3EBDD"
+    }
+   }
+  },
+  {
+   "id": "title",
+   "units": [
+    680,
+    180
+   ],
+   "base": "title.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  }
+ ]
+}

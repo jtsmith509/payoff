@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "tsx build.ts",
-    "art": "tsx art/derive.ts"
+    "art": "tsx art/derive.ts",
+    "art:scenes": "tsx art/derive-scenes.ts"
   },
   "dependencies": {
     "@payoff/constants": "workspace:*",

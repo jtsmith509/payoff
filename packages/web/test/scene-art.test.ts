@@ -1,0 +1,78 @@
+/**
+ * The painted scenes' copies (BACKLOG 76): every packed scene has its base, variants and layers in
+ * `art/scenes/derived/` at its scale, listed in the index with its boxes in game units (master px ÷ 4), and nothing
+ * stale or unlisted beside them.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
+import { SCENE_IDS, SCENE_SCALE } from '../art/derive-scenes';
+
+const ROOT = join(__dirname, '../art/scenes');
+const DERIVED = join(ROOT, 'derived');
+type Box = [number, number, number, number];
+interface Indexed {
+  id: string; units: [number, number]; base: string; variants: Record<string, string>;
+  layers: Record<string, { file: string; bounds: Box }>;
+  text: Record<string, { box: Box; ink: string; ground: string; vertical?: true }>;
+}
+const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8')) as { scenes: { id: string; size: [number, number] }[] };
+const index = existsSync(join(DERIVED, 'index.json'))
+  ? JSON.parse(readFileSync(join(DERIVED, 'index.json'), 'utf8')) as { version: number; scenes: Indexed[] }
+  : null;
+const entry = (id: string) => index?.scenes.find((s) => s.id === id);
+
+describe('the scene copies', () => {
+  it('packs the eleven scenes of batches 1–3, sorted', () => {
+    expect([...SCENE_IDS].sort()).toEqual(['arena-inside', 'bld-cedar-falls-legion', 'bld-fairview-arena', 'bld-lone-pine-grange',
+      'bld-millbrook-armory', 'courier-ring', 'harbor-venue', 'marquee-close', 'road', 'small-hall', 'title']);
+    expect(index?.version).toBe(1);
+    expect(index?.scenes.map((s) => s.id)).toEqual([...SCENE_IDS].sort());
+  });
+
+  it('writes each base, variant and layer as WebP at its scale', async () => {
+    for (const id of SCENE_IDS) {
+      const e = entry(id)!;
+      const size = manifest.scenes.find((s) => s.id === id)!.size;
+      const w = Math.round(size[0] * SCENE_SCALE(id)), h = Math.round(size[1] * SCENE_SCALE(id));
+      const files = [e.base, ...Object.values(e.variants), ...Object.values(e.layers).map((l) => l.file)];
+      for (const f of files) {
+        const m = await sharp(join(DERIVED, f)).metadata();
+        expect([f, m.format, m.width, m.height]).toEqual([f, 'webp', w, h]);
+      }
+      expect(e.units).toEqual([size[0] / 4, size[1] / 4]);
+    }
+    const dims = async (id: string) => { const m = await sharp(join(DERIVED, entry(id)!.base)).metadata(); return [m.width, m.height]; };
+    expect(await dims('harbor-venue')).toEqual([1200, 270]);
+    expect(await dims('title')).toEqual([1360, 360]);
+    expect(await dims('road')).toEqual([600, 144]);
+  });
+
+  it('keeps the boxes in game units', () => {
+    expect(entry('harbor-venue')!.units).toEqual([400, 90]);
+    expect(entry('harbor-venue')!.text['marquee-1']!.box).toEqual([47.75, 39, 62, 5]);
+    expect(entry('road')!.text.route!.box).toEqual([125.25, 10, 58, 11.5]);
+    expect(entry('road')!.text.route!.ink).toBe('#F3EBDD');
+    expect(entry('harbor-venue')!.text.blade!.vertical).toBe(true);
+    expect(entry('harbor-venue')!.text['marquee-1']!.vertical).toBeUndefined();
+    expect(entry('harbor-venue')!.variants).toEqual({ snow: 'harbor-venue-snow.webp' });
+  });
+
+  it('bounds each arena layer inside the arena', () => {
+    const layers = entry('arena-inside')!.layers;
+    expect(Object.keys(layers).sort()).toEqual(['belt', 'cheer', 'far', 'ringlight', 'ringside', 'side', 'sro']);
+    for (const [name, { bounds: [x, y, w, h] }] of Object.entries(layers)) {
+      expect([name, x >= 0 && y >= 0 && x + w <= 200 && y + h <= 90 && w > 0 && h > 0]).toEqual([name, true]);
+      for (const n of [x, y, w, h]) expect(n * 4).toBe(Math.round(n * 4));
+    }
+  });
+
+  it('leaves out the references, the belt and batch 4, and leaves nothing stale', () => {
+    for (const id of ['harbor-venue-a', 'harbor-venue-b', 'belt', 'wall-bare', 'champion-frame']) expect(entry(id)).toBeUndefined();
+    const listed = new Set(['index.json', ...index!.scenes.flatMap((e) => [e.base, ...Object.values(e.variants), ...Object.values(e.layers).map((l) => l.file)])]);
+    const onDisk = readdirSync(DERIVED);
+    expect(onDisk.filter((f) => !listed.has(f))).toEqual([]);
+    expect([...listed].filter((f) => !onDisk.includes(f))).toEqual([]);
+  });
+});
