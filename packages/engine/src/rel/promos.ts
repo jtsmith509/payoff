@@ -18,7 +18,7 @@ import type { World } from '../model/world';
 import { sameDivision } from '../sim/card';
 
 /** A self push's exposure, × today's segment exposure. */
-export const PROMO_SELF_EXPOSURE = 2.5;
+export const PROMO_SELF_EXPOSURE = 5;
 /** A match push's exposure, × today's segment exposure: a little, never nothing. */
 export const PROMO_MATCH_EXPOSURE = 0.4;
 /** Each self push in a row pays this much of the one before. */
@@ -28,9 +28,9 @@ export const PROMO_SHOWUP_COOL = 0.04;
 /** A self push aimed at a feud rival costs the rival this share of the speaker's promo exposure, in Star Power. */
 export const PROMO_SHOWUP_SP = 0.5;
 /** A promo's tone driver on the grade it builds, × Charisma/100 (alignmentDriver is 0.06 a match). */
-export const PROMO_TONE_DRIVER = 0.05;
+export const PROMO_TONE_DRIVER = 0.3;
 /** An off-side promo's cost to his current side's grade, × Charisma/100. */
-export const PROMO_OFFSIDE_COST = 0.02;
+export const PROMO_OFFSIDE_COST = 0.12;
 /** A promo before a match lifts that bout's heat multiplier tonight by this. */
 export const PROMO_BEFORE_LIFT = 1.05;
 /** The winner's self push after his match pays this much more. */

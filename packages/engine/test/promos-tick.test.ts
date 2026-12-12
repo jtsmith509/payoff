@@ -282,3 +282,21 @@ describe('replay', () => {
     expect(run(true)).toBe(run(false));
   });
 });
+
+describe("the booker's view in the week", () => {
+  it('carries the rules and a self-push streak, so his loop promos name their focus and tone', () => {
+    let seen: { promos?: true; streak?: number } | undefined;
+    const x = men(W)[0]!;
+    const world: World = { ...W, wrestlers: { ...W.wrestlers, [x]: { ...W.wrestlers[x]!, selfPromos: 2 } } };
+    let cards: WeekCards | undefined;
+    step(world, { ...DEFAULT_HOOKS, bookCards: (input) => {
+      seen = { ...(input.view.promos ? { promos: input.view.promos } : {}), ...(input.view.roster.find((r) => r.id === x)?.selfPromos !== undefined ? { streak: input.view.roster.find((r) => r.id === x)!.selfPromos } : {}) };
+      cards = DEFAULT_HOOKS.bookCards(input);
+      return cards;
+    } });
+    expect(seen).toEqual({ promos: true, streak: 2 });
+    const segs = cards!.loop.segments ?? [];
+    expect(segs.length).toBeGreaterThan(0);
+    for (const s of segs) expect(s.focus && s.tone).toBeTruthy();
+  });
+});
