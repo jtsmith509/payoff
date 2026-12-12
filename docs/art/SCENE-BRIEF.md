@@ -175,6 +175,10 @@ images as a 3 × 3 tile.
    flat palette inks, misregistration and grain, no soft or glossy rendering, light as flat shapes, crowds as simple
    shapes that read at 200 px.
 3. **The road and the circuit:** `road` with its variant and layers, `small-hall` with its variant, the four buildings.
+   **Approved (2026-12-12):** all of batch 3 as delivered (508cdb1): `road` with its snow variant and its car and beam
+   layers, `small-hall` with its snow variant, and the four buildings. Two small departures stand as painted: the Cedar
+   Falls flag flies out rather than hanging loosely furled, and the Grange's chimney smoke is a smooth curl. Batch 4 is
+   next, in the same look.
 4. **The wall and the paper:** `wall-bare`, `wall-belt`, `wallpaper`, `champion-frame` with its layer,
    `clipping-apron`, `classic-skyline`, `classic-sheet`, `card-stock` (and `courier-ring` again if batch 1 changed it).
 
