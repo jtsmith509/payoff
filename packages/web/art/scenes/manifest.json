@@ -290,6 +290,62 @@
           "ground": "#8B302B"
         }
       ]
+    },
+    {
+      "id": "wall-bare",
+      "file": "wall-bare.webp",
+      "size": [400, 536],
+      "variants": {
+        "belt": "wall-belt.webp"
+      }
+    },
+    {
+      "id": "wallpaper",
+      "file": "wallpaper.webp",
+      "size": [512, 512],
+      "tile": true
+    },
+    {
+      "id": "champion-frame",
+      "file": "champion-frame.webp",
+      "size": [400, 536],
+      "window": [80, 96, 240, 320],
+      "layers": [
+        {
+          "id": "belt",
+          "file": "champion-frame-belt.webp"
+        }
+      ],
+      "text": [
+        {
+          "id": "plate",
+          "box": [124, 449, 152, 20],
+          "ink": "#142338",
+          "ground": "#C59A50"
+        }
+      ]
+    },
+    {
+      "id": "clipping-apron",
+      "file": "clipping-apron.webp",
+      "size": [800, 440]
+    },
+    {
+      "id": "classic-skyline",
+      "file": "classic-skyline.webp",
+      "size": [2400, 416]
+    },
+    {
+      "id": "classic-sheet",
+      "file": "classic-sheet.webp",
+      "size": [1024, 1024],
+      "tile": true
+    },
+    {
+      "id": "card-stock",
+      "file": "card-stock.webp",
+      "size": [1024, 1024],
+      "tile": true
     }
   ]
 }
