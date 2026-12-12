@@ -1566,15 +1566,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // D146: the steps stay open; the choices stay pressed in place.
     const folded = !!(await page.$('#step-winner .step-opt[aria-pressed="true"]')) && !!(await page.$('#finish-dirty[aria-pressed="true"]'));
     const lengths = await page.$$eval('#step-minutes .step-opt', (els) => els.map((e) => e.textContent));
-    await why();
+    // His reasons follow the owner's choices (BACKLOG 77): before the finish he'd call falls and say what falls need;
+    // once the owner's finish is in, each step carries one reason.
+    const last = await page.$$eval('.booker-why', (els) => els.map((e) => e.textContent));
+    whys.push(...last);
     const pick = await page.$eval('#step-minutes .step-opt', (b) => b.id);
     await page.click('#' + pick);
     const ready = !(await page.$eval('#lock-bout', (b) => b.disabled));
     const calls = (await page.$$('.bout-step .booker-call')).length;
     const base = start.pressed === 0 && start.finishOpen && /Choose the winner/.test(start.why) && winners.length === 2 && finishes.length === 4 && /Time-limit draw/.test(finishes[3]) && steps === 'step-winner,step-stip,step-finish,step-minutes' && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
     if (lvl === 'hard') {
-      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && new Set(whys).size === 3,
-        `Hard: the three steps show no projections, only the booker's call and his reasons (${[...new Set(whys)].join(' | ').slice(0, 120)})`);
+      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && whys.length >= 3 && last.length === 3 && new Set(last).size === 3 && !whys.some((t) => /★/.test(t)),
+        `Hard: the three steps show no projections, only the booker's call and his reasons (${last.join(' | ').slice(0, 120)})`);
     } else {
       check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /Heat.+Star Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
         `${lvl}: winner, finish and minutes are chosen in turn, chosen steps fold to a line, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
