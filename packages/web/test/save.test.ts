@@ -71,6 +71,10 @@ describe('checking a save', () => {
   it('turns away an ended feud or a match missing its ratings (I114)', () => {
     const f = whole(); f.reports[0].feudsEnded = [null];
     expect(checkSave(f, id)).toMatch(/an ended feud/);
+    // The feud rules' endings (D209) are kept; an unknown one is turned away.
+    for (const how of ['lapsed', 'dropped', 'faded', 'left']) { const g = whole(); g.reports[0].feudsEnded = [{ a: 'A', b: 'B', how }]; expect(typeof checkSave(g, id), how).not.toBe('string'); }
+    const u = whole(); u.reports[0].feudsEnded = [{ a: 'A', b: 'B', how: 'vanished' }];
+    expect(checkSave(u, id)).toMatch(/an ended feud/);
     const m = whole(); delete m.reports[0].nights[0].matches[0].critic;
     expect(checkSave(m, id)).toMatch(/ratings/);
   });

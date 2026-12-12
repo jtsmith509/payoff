@@ -128,6 +128,11 @@ describe('feudDeskCards', () => {
     const out = feudDeskCards(base, { week: 5, declare: [], drop: [{ a: 'p', b: 'q' }] }, 5);
     expect(out.feuds?.declare).toEqual([{ a: 'x', b: 'y', by: 'booker' }]);
   });
+  it('a pair the owner declares is not dropped by the booker, in either order (taking over his feud)', () => {
+    const out = feudDeskCards(base, { week: 5, declare: [{ a: 'n', b: 'm' }], drop: [] }, 5);
+    expect(out.feuds?.declare).toContainEqual({ a: 'n', b: 'm', by: 'owner' });
+    expect(out.feuds?.drop).toBeUndefined();
+  });
 });
 
 describe('bookedDeclarations', () => {

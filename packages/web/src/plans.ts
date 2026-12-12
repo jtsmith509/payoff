@@ -8,7 +8,7 @@
  *  - protect:   a wrestler doesn't lose, through that show;
  *  - clean-win: a wrestler wins clean at least once, by that show.
  */
-import { pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
+import { FEUD_LAPSE_WEEKS, pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
 
 export type PlanKind = 'keep' | 'end' | 'protect' | 'clean-win';
 export const PLAN_KINDS: readonly PlanKind[] = ['keep', 'end', 'protect', 'clean-win'];
@@ -203,7 +203,26 @@ export interface PlayedMatch { a: string; b: string; winner: string | null; fini
  * Settle plans after week `week` ran: `played` is every match of the week, `ended` each feud that ended (by pair), and
  * `onRoster` who is still on the roster. Returns the plans with results set, and those settled this week.
  */
-export interface EndedFeud { a: string; b: string; how: 'blowoff' | 'apart'; /** A blowoff booked as a big show's main event (its last bout). */ main?: boolean }
+/** How a feud ended: a blowoff, a week apart (the old rule), or under the feud rules (D209) lapsed, dropped, faded or left. */
+export type FeudEndHow = 'blowoff' | 'apart' | 'lapsed' | 'dropped' | 'faded' | 'left';
+export const FEUD_END_HOWS: readonly FeudEndHow[] = ['blowoff', 'apart', 'lapsed', 'dropped', 'faded', 'left'];
+const NOT_BLOWOFF: readonly string[] = FEUD_END_HOWS.filter((h) => h !== 'blowoff');
+/** A week's event as a feud's end, or null: a blowoff, or a program's end by any reason but its blowoff. */
+export function feudEndOf(e: { readonly type: string; readonly payload: Readonly<Record<string, unknown>> }): FeudEndHow | null {
+  if (e.type === 'blowoff') return 'blowoff';
+  return e.type === 'program_end' && NOT_BLOWOFF.includes(String(e.payload.reason)) ? (e.payload.reason as FeudEndHow) : null;
+}
+/** Why a feud ended without its blowoff, as a clause. */
+export function feudEndWhy(how: Exclude<FeudEndHow, 'blowoff'>): string {
+  switch (how) {
+    case 'apart': return "they weren't booked together";
+    case 'lapsed': return `they went ${FEUD_LAPSE_WEEKS} weeks without a match`;
+    case 'dropped': return 'it was dropped';
+    case 'faded': return 'the heat ran out';
+    case 'left': return 'one of them left the roster';
+  }
+}
+export interface EndedFeud { a: string; b: string; how: FeudEndHow; /** A blowoff booked as a big show's main event (its last bout). */ main?: boolean }
 export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'pronouns'>): { plans: Plan[]; settled: Plan[] } {
   const settled: Plan[] = [];
   const next = plans.map((p) => {
@@ -214,14 +233,14 @@ export function settlePlans(plans: readonly Plan[], week: number, played: readon
     const end = p.who.length === 2 ? ended.find((e) => pairKey(e.a, e.b) === pairKey(p.who[0]!, p.who[1]!)) : undefined;
     const isEnded = end !== undefined;
     if (p.kind === 'keep') {
-      if (isEnded && week < p.until) return done(false, end.how === 'apart' ? `${x} vs ${y} ended early, because they weren't booked together.` : `${x} vs ${y} ended early.`);
+      if (isEnded && week < p.until) return done(false, end.how === 'apart' ? `${x} vs ${y} ended early, because they weren't booked together.` : end.how === 'blowoff' ? `${x} vs ${y} ended early.` : `${x} vs ${y} ended early: ${feudEndWhy(end.how)}.`);
       if (gone) return done(false, `${ctx.name(gone)} left the roster.`);
       if (week === p.until) return done(true, `${x} vs ${y} kept going to the show.`);
       return p;
     }
     if (p.kind === 'end') {
       // Only a blowoff at the show keeps it: a feud that went cold that week ended, but not as planned (Codex, I141).
-      if (isEnded && end.how === 'apart') return done(false, `${x} vs ${y} ended because they weren't booked together, not with a blowoff.`);
+      if (isEnded && end.how !== 'blowoff') return done(false, `${x} vs ${y} ended because ${feudEndWhy(end.how)}, not with a blowoff.`);
       if (isEnded && week === p.until && p.headliner && !end.main) return done(false, `${x} vs ${y} ended at the show, but not as its main event.`);
       if (isEnded) return done(week === p.until, week === p.until ? `${x} vs ${y} ended at the show${p.headliner ? ' as its main event' : ''}, as planned.` : `${x} vs ${y} ended early.`);
       if (gone) return done(false, `${ctx.name(gone)} left the roster.`);
@@ -358,7 +377,7 @@ export function withScriptConflicts(plan: readonly PlanConflict[], script: reado
  * early, or whose wrestler left is `missed`; one blown off in its last week is `completed`, and one that reached its last
  * week without the blowoff is `missed`. Returns the scripts, changed where settled.
  */
-export function settleScripts(scripts: readonly FeudScript[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>): FeudScript[] {
+export function settleScripts(scripts: readonly FeudScript[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>, feudRules = false): FeudScript[] {
   return scripts.map((s) => {
     if (!scriptActive(s) || week < s.start || week > s.end) return s;
     const [x, y] = s.who.map(ctx.name);
@@ -372,6 +391,8 @@ export function settleScripts(scripts: readonly FeudScript[], week: number, play
     if (end?.how === 'blowoff') return week === s.end ? { ...s, state: 'completed', settled: { week, why: `${x} vs ${y} was blown off, as laid out.` } } : miss(`${x} vs ${y} was blown off early.`);
     if (gone) return miss(`${ctx.name(gone)} left the roster.`);
     if (week === s.end) return miss(`${x} vs ${y} wasn't blown off at its show.`);
+    // Under the feud rules (D209) a week apart doesn't end a feud: only the engine's own ending misses the script.
+    if (feudRules) return end && end.how !== 'apart' ? miss(`${x} vs ${y} ended: ${feudEndWhy(end.how)}.`) : s;
     if (end?.how === 'apart' || !worked) return miss(`${x} and ${y} weren't booked together, so the feud stopped.`);
     return s;
   });

@@ -5,6 +5,7 @@
 import { JUDGED_EPISODES, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
+import { feudEndOf, type FeudEndHow } from './plans';
 import { titleLine } from './title';
 import { visitorDateLine, visitorEventLine } from './saturdays';
 import { bidsEventLine } from './bids';
@@ -58,7 +59,7 @@ export interface WeekReport {
   /** The inbox items delivered this week; `id` (from 0.15.0 saves on) lets a broken finish's evidence link to its item. */
   items: MailItem[];
   /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
-  feudsEnded: Array<{ a: string; b: string; how: 'blowoff' | 'apart'; /** The premise it was sold on (D178), and whether its blowoff was the payoff the crowd wanted. */ premise?: PremiseKind; paidOff?: boolean }>;
+  feudsEnded: Array<{ a: string; b: string; how: FeudEndHow; /** The premise it was sold on (D178), and whether its blowoff was the payoff the crowd wanted. */ premise?: PremiseKind; paidOff?: boolean }>;
   /** The week's premise feuds (D178): how each week went against its premise, by name. */
   premises?: PremiseLine[];
   /** The forecasts the player saw before the week ran (D125 E5), kept to set the results against. */
@@ -284,10 +285,10 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   const wk = r.summary.calendar.week, had = new Set(before.inbox.map((it) => it.id));
   const items = after.inbox.filter((it) => ownsMail(it, wk, had) && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => asMail(it.id, it.channel, it.subjects, renderItem(it, directory(after))));
   const prem = premisesOf(before, r.events, after);
-  const feudsEnded = r.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart'))
-    .map((e) => {
+  const feudsEnded = r.events.flatMap((e) => ((how) => (how ? [{ how, e }] : []))(feudEndOf(e)))
+    .map(({ how, e }) => {
       const p = prem.lines.find((x) => pairKey(...x.ids) === pairKey(e.participants[0]!, e.participants[1]!));
-      return { a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const,
+      return { a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how,
         ...(p ? { premise: p.kind } : {}), ...(p?.paidOff !== undefined ? { paidOff: p.paidOff } : {}) };
     });
   const title = r.events.filter((e) => e.type.startsWith('title_')).map((e) => titleLine(after, e)).filter((x): x is string => x !== null);

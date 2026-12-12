@@ -18,7 +18,7 @@ import {
   DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
-import { bookFeudSlot, cardSlots, replaceFeudSlot } from './book-feud';
+import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
 import { bookedDeclarations, endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
@@ -63,9 +63,9 @@ import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type Year
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf } from './places';
-import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
+import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
-import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { activePlans, applyEdits, feudEndOf, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
@@ -2056,11 +2056,11 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     const played = result.events.filter((e) => e.type === 'match_result').map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, winner: (e.payload.winnerId as string | null) ?? null, finish: String(e.payload.finish) }));
     // A blowoff booked as a big show's main event, its last bout: what a headliner plan promises (Codex R8).
     const mainBlowoffs = new Set(result.events.filter((e) => e.type === 'match_result' && e.payload.cardKind !== 'loop' && e.payload.index === Number(e.payload.matchCount) - 1 && (e.payload.booked as { blowoff?: boolean } | undefined)?.blowoff === true).map((e) => pairKeyOf(e.participants[0]!, e.participants[1]!)));
-    const ended = result.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart')).map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const, ...(e.type === 'blowoff' && mainBlowoffs.has(pairKeyOf(e.participants[0]!, e.participants[1]!)) ? { main: true } : {}) }));
+    const ended = result.events.flatMap((e) => ((how) => (how ? [{ how, e }] : []))(feudEndOf(e))).map(({ how, e }) => ({ a: e.participants[0]!, b: e.participants[1]!, how, ...(e.type === 'blowoff' && mainBlowoffs.has(pairKeyOf(e.participants[0]!, e.participants[1]!)) ? { main: true } : {}) }));
     const roster = new Set(result.world.promotion?.roster ?? []);
     const out = settlePlans(g.plans ?? [], g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id), pronouns: (id) => pronounsOf(result.world.characters[id]) });
     g.plans = out.plans;
-    if (g.scripts?.length) g.scripts = settleScripts(g.scripts, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
+    if (g.scripts?.length) g.scripts = settleScripts(g.scripts, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) }, !!g.world.feuds);
     if (out.settled.length) rep.plans = out.settled.map((p) => ({ text: planText(p, { name: (id) => nameIn(result.world, id) }, showName), met: p.result!.met, why: p.result!.why }));
   }
   // The Saturday's bill as it was advertised (I202): the approved card, the names as billed that week, the week's price.
@@ -3820,7 +3820,7 @@ function bookFeudButton(a: string, b: string): HTMLElement {
   return h('button', { class: 'chip', id: `feud-book-${a}-${b}`, disabled: why !== null, title: why ?? `Book ${nameOf(a)} vs ${nameOf(b)} on this week's card`, onclick: () => bookFeudNow(a, b) }, 'Book this feud');
 }
 /** A full card's question (D209): which of this week's bouts the feud replaces; a locked one is asked about again. */
-let feudAsk: { a: string; b: string; which: 'loop' | 'big'; beat: ScriptBeat | null; blowoff: boolean; base: Array<BoutPlan | null>; fromCard: boolean; bouts: Array<{ at: number; wrestlers: readonly [string, string] | undefined; locked: boolean }>; confirm?: number } | null = null;
+let feudAsk: { a: string; b: string; which: 'loop' | 'big'; beat: ScriptBeat | null; blowoff: boolean; base: Array<BoutPlan | null>; fromCard: boolean; bouts: Array<{ at: number; wrestlers: readonly [string, string] | undefined; locked: boolean }>; confirm?: number; conflict?: boolean } | null = null;
 /**
  * Book this feud (D209): the pair into the next open bout of this week's card, the loop card unless this week is its
  * payoff at a big show, with this week's beat of its storyline locked; then the bout opens in the builder. A full card
@@ -3833,14 +3833,20 @@ function bookFeudNow(a: string, b: string): void {
   const big = !!(s && beat && s.end === wk && d.proposal.big);
   // The payoff only once it's built long enough, as the scripted cards book it (D135 H).
   const blowoff = big && (d.view.pairs.get(pairKey(a, b))?.program?.weeks ?? 0) >= C.BLOWOFF_MIN_WEEKS;
-  const which = big ? 'big' as const : 'loop' as const;
   // A card being built has its open bouts; otherwise this week's card is the booker's (or the draft being edited), full,
   // so the feud replaces one of his bouts and the rest of his card stays, his to change.
-  const cur = touched(builds[which]) ? builds[which]! : null;
   const base = handoffBase(d);
-  const slots: Array<BoutPlan | null> = cur ? cur.slots : cardSlots((which === 'loop' ? base.loop : base.big!).matches);
+  const slotsOf = (w: 'loop' | 'big'): Array<BoutPlan | null> | null => (touched(builds[w]) ? builds[w]!.slots : w === 'loop' ? cardSlots(base.loop.matches) : base.big ? cardSlots(base.big.matches) : null);
+  // Already on either card: that bout, unless this week is its payoff at the big show.
+  const which = big ? 'big' as const : feudCardOf({ loop: slotsOf('loop')!, big: slotsOf('big') }, [a, b])?.which ?? 'loop';
+  const cur = touched(builds[which]) ? builds[which]! : null;
+  const slots = slotsOf(which)!;
   const res = bookFeudSlot(slots, [a, b], beat, blowoff);
-  if (res.kind === 'ask') { feudAsk = { a, b, which, beat, blowoff, base: slots, fromCard: !cur, bouts: res.bouts }; focusAfter = 'feud-ask-title'; render(); return; }
+  if (res.kind === 'ask' || res.kind === 'conflict') {
+    const conflict = res.kind === 'conflict', one = conflict && res.bouts.length === 1 ? res.bouts[0]!.at : undefined;
+    feudAsk = { a, b, which, beat, blowoff, base: slots, fromCard: !cur, bouts: res.bouts, ...(conflict ? { conflict } : {}), ...(one !== undefined ? { confirm: one } : {}) };
+    focusAfter = 'feud-ask-title'; render(); return;
+  }
   // Already on the card: its bout takes this week's beat, if the storyline has one.
   const next = res.kind === 'placed' ? res.slots : beat ? replaceFeudSlot(slots, res.at, [a, b], beat, blowoff) : slots;
   openFeudBout(which, next, res.at, cur, !cur, !!beat);
@@ -3871,7 +3877,7 @@ function feudAskPanel(): HTMLElement | null {
   const q = feudAsk;
   if (!q || step?.kind !== 'decision' || step.decision.kind !== 'cards') return null;
   const rowOf = new Map(feudRows().rows.map((r) => [r.key, r]));
-  const size = q.bouts.length;
+  const size = q.base.length; // the whole card's, so a conflict's one bout keeps its place's name
   const cancel = () => { feudAsk = null; focusAfter = `feud-book-${q.a}-${q.b}`; render(); };
   const replace = (at: number) => {
     const cur = touched(builds[q.which]) ? builds[q.which]! : null;
@@ -3879,15 +3885,17 @@ function feudAskPanel(): HTMLElement | null {
   };
   const locked = q.confirm !== undefined ? q.bouts.find((x) => x.at === q.confirm) : undefined;
   return h('div', { class: 'feud-start feud-ask', id: 'feud-ask', role: 'region', 'aria-labelledby': 'feud-ask-title' },
-    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-ask-title', tabindex: -1 }, `The ${q.which === 'big' ? 'big show\'s' : 'loop'} card is full: which bout does ${nameOf(q.a)} vs ${nameOf(q.b)} replace?`),
+    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-ask-title', tabindex: -1 }, q.conflict
+        ? `${q.bouts.length > 1 ? `${nameOf(q.a)} and ${nameOf(q.b)} each work` : 'One of them already works'} a locked bout on the ${q.which === 'big' ? 'big show\'s' : 'loop'} card: a wrestler works one bout a card.${q.bouts.length > 1 ? ' Unlock one of them first.' : ''}`
+        : `The ${q.which === 'big' ? 'big show\'s' : 'loop'} card is full: which bout does ${nameOf(q.a)} vs ${nameOf(q.b)} replace?`),
       h('button', { class: 'ghost', id: 'feud-ask-cancel', onclick: cancel }, 'Cancel')),
     locked ? h('div', { class: 'msg warn', role: 'alert' },
-      h('p', {}, `${slotTitle(locked.at, size)} is locked${locked.wrestlers ? ` (${nameOf(locked.wrestlers[0])} vs ${nameOf(locked.wrestlers[1])})` : ''}. Replace it?`),
+      h('p', {}, `${slotTitle(locked.at, size)} is locked${locked.wrestlers ? ` (${nameOf(locked.wrestlers[0])} vs ${nameOf(locked.wrestlers[1])})` : ''}. Replace it${q.conflict ? ` with ${nameOf(q.a)} vs ${nameOf(q.b)}` : ''}?`),
       h('div', { class: 'row' }, h('button', { class: 'primary', id: 'feud-replace-confirm', onclick: () => replace(locked.at) }, 'Replace it'),
         h('button', { class: 'ghost', id: 'feud-replace-keep', onclick: () => { delete q.confirm; focusAfter = 'feud-ask-title'; render(); } }, 'Keep it'))) : null,
     h('ul', { class: 'plain feud-ask-list', id: 'feud-ask-list' }, q.bouts.map((x) => h('li', {},
       feudShareRow(x.wrestlers?.[0], x.wrestlers?.[1], rowOf, h('span', { class: 'label' }, slotTitle(x.at, size), x.locked ? ' · locked' : ''),
-        h('button', { class: 'chip', id: `feud-replace-${q.which}-${x.at}`, onclick: () => { if (x.locked) { q.confirm = x.at; focusAfter = 'feud-replace-confirm'; render(); } else replace(x.at); } }, 'Replace'))))));
+        q.conflict && q.bouts.length > 1 ? null : h('button', { class: 'chip', id: `feud-replace-${q.which}-${x.at}`, onclick: () => { if (x.locked) { q.confirm = x.at; focusAfter = 'feud-replace-confirm'; render(); } else replace(x.at); } }, 'Replace'))))));
 }
 
 /**
@@ -5387,7 +5395,7 @@ function recordsSection(): HTMLElement | null {
       g.world.premises ? board('rec-premises', 'Premise Feuds', 'Feuds sold on a premise, newest first, and whether the blowoff was the payoff the crowd wanted.', prem.map((x, k) => h('li', { class: 'rec-row', id: `rec-premise-${k}` },
         h('span', { class: `rec-rank premise-mark ${x.paidOff ? 'payoff' : x.paidOff === false ? 'nopayoff' : ''}` }, x.paidOff ? '✓' : x.paidOff === false ? '✗' : '·'),
         h('b', { class: 'rec-value' }, PREMISE_TITLE[x.kind]),
-        h('span', { class: 'rec-what' }, `${x.a} vs ${x.b}`, h('small', {}, x.how === 'apart' ? 'ended before its blowoff' : x.paidOff ? 'paid off as the crowd wanted' : x.paidOff === false ? 'blown off, but not the payoff the crowd wanted' : 'blown off')),
+        h('span', { class: 'rec-what' }, `${x.a} vs ${x.b}`, h('small', {}, premiseFeudNote(x))),
         h('span', { class: 'rec-when note' }, `Week ${calendarWeek(x.week).weekOfYear} · ${weekSpan(x.week).replace(/, \d{4}$/, '')}`))), 'No premise feud has ended yet.') : null),
     g.cards?.length ? h('section', { class: 'rec-board pc-check', id: 'rec-cards', 'aria-labelledby': 'rec-cards-h' },
       h('h4', { class: 'rec-h', id: 'rec-cards-h' }, 'Picture Cards'),

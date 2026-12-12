@@ -6,6 +6,7 @@
  */
 import { calendarWeek, type PremiseKind, type World } from '@payoff/engine';
 import { nameIn, type MatchLine, type WeekReport } from './report';
+import type { FeudEndHow } from './plans';
 
 /** The record rules' version: what counts and how it's keyed. A change to either is a new version. */
 export const RECORD_RULES = 1;
@@ -217,7 +218,7 @@ export function peakStars(book: StarBook | undefined, scope: RecordScope = 'all'
   return ranked(xs, (x) => x.sp, n);
 }
 /** A feud sold on a premise (D178) that ended: when, the pair, its premise, and whether the blowoff paid it off. */
-export interface PremiseFeudRecord { week: number; a: string; b: string; kind: PremiseKind; how: 'blowoff' | 'apart'; paidOff: boolean | null }
+export interface PremiseFeudRecord { week: number; a: string; b: string; kind: PremiseKind; how: FeudEndHow; paidOff: boolean | null }
 /** Premise Feuds: the ones that ended, newest first, each with whether it paid off as the crowd wanted. */
 export function premiseFeuds(reports: readonly WeekReport[], scope: RecordScope = 'all', n = BOARD_SIZE): PremiseFeudRecord[] {
   const out: PremiseFeudRecord[] = [];
@@ -226,6 +227,10 @@ export function premiseFeuds(reports: readonly WeekReport[], scope: RecordScope 
     for (const f of rep.feudsEnded) if (f.premise) out.push({ week: rep.week, a: f.a, b: f.b, kind: f.premise, how: f.how, paidOff: f.how === 'blowoff' ? f.paidOff ?? null : null });
   }
   return out.reverse().slice(0, n);
+}
+/** The board's note on a premise feud: every end but a blowoff ended it early (D209), and a blowoff says whether it paid off. */
+export function premiseFeudNote(x: PremiseFeudRecord): string {
+  return x.how !== 'blowoff' ? 'ended before its blowoff' : x.paidOff ? 'paid off as the crowd wanted' : x.paidOff === false ? 'blown off, but not the payoff the crowd wanted' : 'blown off';
 }
 /** The seasons the run's records cover, oldest first: every season a report or a Star Power sample falls in. */
 export function recordSeasons(reports: readonly WeekReport[], book: StarBook | undefined): number[] {

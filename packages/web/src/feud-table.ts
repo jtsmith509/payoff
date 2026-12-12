@@ -112,18 +112,20 @@ export function bookedDeclarations(cards: WeekCards): WeekCards {
 }
 /**
  * The cards with the owner's feud calls for the week (D209): his declarations and drops join the booker's, and a booker
- * declaration that names one of the owner's wrestlers, or a pair he drops, gives way (one feud each).
+ * declaration that names one of the owner's wrestlers, or a pair he drops, gives way (one feud each), and a booker drop of a
+ * pair the owner declares gives way too (he's taking that feud over).
  */
 export function feudDeskCards(cards: WeekCards, desk: FeudDesk | undefined, week: number): WeekCards {
   if (!desk || desk.week !== week || (!desk.declare.length && !desk.drop.length)) return cards;
   const mine = new Set(desk.declare.flatMap((d) => [d.a, d.b]));
   const dropped = new Set(desk.drop.map((d) => pairKey(d.a, d.b)));
+  const taken = new Set(desk.declare.map((d) => pairKey(d.a, d.b)));
   const declare = [
     ...(cards.feuds?.declare ?? []).filter((d) => !mine.has(d.a) && !mine.has(d.b) && !dropped.has(pairKey(d.a, d.b))),
     ...desk.declare.map((d) => ({ a: d.a, b: d.b, by: 'owner' as const })),
   ];
   const drop = [
-    ...(cards.feuds?.drop ?? []).filter((d) => !dropped.has(pairKey(d.a, d.b))),
+    ...(cards.feuds?.drop ?? []).filter((d) => !dropped.has(pairKey(d.a, d.b)) && !taken.has(pairKey(d.a, d.b))),
     ...desk.drop.map((d) => ({ a: d.a, b: d.b, by: 'owner' as const })),
   ];
   return { ...cards, feuds: { ...(declare.length ? { declare } : {}), ...(drop.length ? { drop } : {}) } };

@@ -1405,7 +1405,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     premisesInUse.set(read.kind, (premisesInUse.get(read.kind) ?? 0) + 1);
     return openPremise(read);
   };
-  const paused = (x: string) => { const s = w(x).status; return s === 'suspended' || s === 'away'; };
+  // A week he can't work doesn't count toward a declared feud's lapse (D209): suspended, away, or hurt out for the week.
+  const paused = (x: string) => { const s = w(x).status; return s === 'suspended' || s === 'away' || outForWeek.has(x); };
   for (const idx of active) {
     const r = rels[idx]!;
     if (!r.heat) continue;

@@ -7,7 +7,7 @@ import { isPaper } from '@payoff/media';
 import { yearName } from './civil';
 import { validShowBill, type ShowBill } from './bill';
 import { validCard, type PictureCard } from './cards';
-import { validPlans, validScripts, type FeudScript, type Plan } from './plans';
+import { FEUD_END_HOWS, validPlans, validScripts, type FeudScript, type Plan } from './plans';
 import { validDesk, type PremiseDesk } from './premise';
 import { validFeudDesk, type FeudDesk } from './feud-table';
 import { validPayBook, type PayBook } from './paper';
@@ -142,7 +142,7 @@ function checkReport(r: unknown, k: number): void {
   // An item's paper (Parking lot 73) is optional (older reports have only the text) but must be whole when present.
   for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body) || (it.paper !== undefined && !isPaper(it.paper))) throw bad('an inbox item');
   for (const c of r.cancelled as unknown[]) if (!isStr(c)) throw bad('a cancelled show');
-  for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || (f.how !== 'blowoff' && f.how !== 'apart')) throw bad('an ended feud');
+  for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || !FEUD_END_HOWS.includes(f.how as never)) throw bad('an ended feud');
   const kinds: readonly unknown[] = PREMISE_KINDS;
   for (const f of (r.feudsEnded ?? []) as Array<Record<string, unknown>>) if ((f.premise !== undefined && !kinds.includes(f.premise)) || (f.paidOff !== undefined && typeof f.paidOff !== 'boolean')) throw bad('an ended feud\'s premise');
   if (r.premises !== undefined && !(isArr(r.premises) && r.premises.every((x) => isObj(x) && isStr(x.a) && isStr(x.b) && isArr(x.ids) && x.ids.length === 2 && x.ids.every(isStr)

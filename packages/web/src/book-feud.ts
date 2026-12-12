@@ -7,7 +7,11 @@ import type { ScriptBeat } from './plans';
 export type BookFeudResult =
   | { kind: 'placed'; slots: Array<BoutPlan | null>; at: number }
   | { kind: 'ask'; bouts: Array<{ at: number; wrestlers: readonly [string, string] | undefined; locked: boolean }> }
-  | { kind: 'booked'; at: number };
+  | { kind: 'booked'; at: number }
+  | { kind: 'conflict'; bouts: Array<{ at: number; wrestlers: readonly [string, string] | undefined; locked: boolean }> };
+
+/** Whether a bout books either wrestler (a match or a promo). */
+const booksEither = (x: BoutPlan, pair: readonly [string, string]): boolean => [...(x.wrestlers ?? []), ...(x.one ? [x.one] : [])].some((w) => w === pair[0] || w === pair[1]);
 
 /** The feud's bout: this week's beat locked when it has one (the blowoff on its big-show week), else the booker's to call. */
 function feudBout(pair: readonly [string, string], beat: ScriptBeat | null, blowoff: boolean): BoutPlan {
@@ -16,13 +20,17 @@ function feudBout(pair: readonly [string, string], beat: ScriptBeat | null, blow
 }
 
 /**
- * Book a feud into a card's slots (top-down, the main event first): the first open bout; the bout it's already in; or,
- * on a full card, the bouts to choose one to replace (locked ones flagged, so the page can ask first).
+ * Book a feud into a card's slots (top-down, the main event first): the bout it's already in; the locked bouts that
+ * already book one of them (a conflict, for the owner to give one up); the first open bout; or, on a full card, the
+ * bouts to choose one to replace (locked ones flagged, so the page can ask first).
  */
 export function bookFeudSlot(slots: ReadonlyArray<BoutPlan | null>, pair: readonly [string, string], beat: ScriptBeat | null, blowoff: boolean): BookFeudResult {
   const key = pairKey(pair[0], pair[1]);
   const had = slots.findIndex((x) => !!x?.wrestlers && pairKey(x.wrestlers[0], x.wrestlers[1]) === key);
   if (had >= 0) return { kind: 'booked', at: had };
+  // A wrestler works one bout a card: one the owner locked against someone else is his to give up first.
+  const held = slots.flatMap((x, k) => (x?.locked && booksEither(x, pair) ? [{ at: k, wrestlers: x.wrestlers, locked: true }] : []));
+  if (held.length) return { kind: 'conflict', bouts: held };
   const at = slots.findIndex((x) => x === null);
   if (at < 0) return { kind: 'ask', bouts: slots.map((x, k) => ({ at: k, wrestlers: x?.wrestlers, locked: !!x?.locked })) };
   return { kind: 'placed', slots: replaceFeudSlot(slots, at, pair, beat, blowoff), at };
@@ -33,10 +41,19 @@ export function bookFeudSlot(slots: ReadonlyArray<BoutPlan | null>, pair: readon
  * another bout that books one of the pair is cleared, for the booker to fill again, unless the owner locked it.
  */
 export function replaceFeudSlot(slots: ReadonlyArray<BoutPlan | null>, at: number, pair: readonly [string, string], beat: ScriptBeat | null, blowoff: boolean): Array<BoutPlan | null> {
-  const books = (x: BoutPlan) => [...(x.wrestlers ?? []), ...(x.one ? [x.one] : [])].some((w) => w === pair[0] || w === pair[1]);
-  const out = slots.map((x, k) => (k !== at && x && !x.locked && books(x) ? null : x));
+  const out = slots.map((x, k) => (k !== at && x && !x.locked && booksEither(x, pair) ? null : x));
   out[at] = feudBout(pair, beat, blowoff);
   return out;
+}
+
+/** The card that already books the pair (D209), the big show's first: Book this feud opens that bout. */
+export function feudCardOf(cards: { loop: ReadonlyArray<BoutPlan | null>; big: ReadonlyArray<BoutPlan | null> | null }, pair: readonly [string, string]): { which: 'loop' | 'big'; at: number } | null {
+  const key = pairKey(pair[0], pair[1]);
+  for (const which of ['big', 'loop'] as const) {
+    const at = (cards[which] ?? []).findIndex((x) => !!x?.wrestlers && pairKey(x.wrestlers[0], x.wrestlers[1]) === key);
+    if (at >= 0) return { which, at };
+  }
+  return null;
 }
 
 /**

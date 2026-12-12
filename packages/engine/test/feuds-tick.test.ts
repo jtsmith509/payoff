@@ -119,4 +119,31 @@ describe('feuds in the week', () => {
     const { identity: _i, ...x } = w;
     expect(worldHash(x as World)).toBe('e18ef020167fd2a6267ffddac78850a2ecb6bc4e4e8d485f41e597911886d2cd');
   });
+
+  it('a week one of them is hurt out for the week does not count toward the lapse', () => {
+    let w = step(ruled()).world;
+    let pair: [string, string] = ['', ''];
+    w = step(w, hooksWith((cards) => { pair = pairApart(w, cards); return { ...cards, feuds: { declare: [{ a: pair[0], b: pair[1], by: 'owner' }] } }; })).world;
+    // The next week the cards don't book the second (a stand-in works his night), and the first is
+    // hurt on the first night he works, out for the rest of the week.
+    const run = (hurt: boolean) => {
+      let first: string | undefined;
+      const hooks: SimHooks = {
+        ...hooksWith((cards) => {
+          const booked = new Set([cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches.flatMap((m) => [...m.wrestlers]) : [])));
+          const spare = w.promotion!.roster.find((x) => !booked.has(x) && w.wrestlers[x]!.status === 'active' && w.characters[x]!.division === w.characters[pair[1]]!.division)!;
+          // The second's whole night goes to the stand-in, segments and all, so the card stays legal.
+          const split = <T,>(cd: T): T => JSON.parse(JSON.stringify(cd).split(`"${pair[1]}"`).join(`"${spare}"`)) as T;
+          return { ...cards, loop: split(cards.loop), ...(cards.big ? { big: split(cards.big) } : {}) };
+        }),
+        rollInjuries: ({ match, night }) => (hurt && (first ??= night.day) === night.day && match.wrestlers.includes(pair[0]) ? [{ wrestlerId: pair[0], drop: 12 }] : []),
+      };
+      return step(w, hooks);
+    };
+    // Apart and fit, the week counts; apart because he's hurt, it doesn't.
+    expect(relOf(run(false).world, ...pair).program).toMatchObject({ how: 'declared', unbooked: 1 });
+    const r = run(true);
+    expect(r.events.some((e: SimEvent) => e.type === 'injury' && e.participants[0] === pair[0] && (e.payload as { unavailableRestOfWeek: boolean }).unavailableRestOfWeek)).toBe(true);
+    expect(relOf(r.world, ...pair).program).toMatchObject({ how: 'declared', unbooked: 0 });
+  });
 });
