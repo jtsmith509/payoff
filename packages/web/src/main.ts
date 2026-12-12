@@ -54,7 +54,7 @@ import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesI
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { keptFalls, lineWords } from './finish-words';
-import { asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
+import { askFor, asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
@@ -8876,7 +8876,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const boutSteps = (minutesBox: HTMLElement): Array<HTMLElement | null> => {
       const s = live(), pair = s.wrestlers!;
       const rules = game!.world.finishes;
-      const call = ((x) => x ?? null)(suggestBout(assist, b.slots.map((y, k) => (k === b.active ? { wrestlers: pair } : y)), b.active, C));
+      // The booker's call on each step, asked with the owner's choices before it (BACKLOG 77): the winner and finish against
+      // the bare pairing; the stipulation against the owner's winner and finish; the length against those and his stipulation.
+      const ask = (x: BoutPlan) => suggestBout(assist, b.slots.map((y, k) => (k === b.active ? x : y)), b.active, C) ?? null;
+      const call = ask(askFor('pairing', s)), stipCall = ask(askFor('stip', s)), minCall = ask(askFor('minutes', s));
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
       const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
       const swing = (winner: string, finish: FinishType) => nights * starPowerTransfer(sp.get(winner) ?? 0, sp.get(pair[0] === winner ? pair[1] : pair[0]) ?? 0, finish, base.kind, C);
@@ -8941,7 +8944,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         return h('button', { class: `step-opt ft-row${s.finish === f ? ' on' : ''}`, id: `finish-${f}`, 'aria-pressed': String(s.finish === f), disabled: !enabled, title: `${label}: ${off ?? detail}`,
           onclick: () => {
             const next = pickFinish(live(), f);
-            focusAfter = f === 'draw' ? `minutes-${next.minutes}` : Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`;
+            focusAfter = f === 'draw' ? `minutes-${next.minutes}` : Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${ask(askFor('minutes', next))?.minutes ?? rec0}`;
             set(next);
           } },
           h('span', { class: 'so-top ft-name' }, h('b', {}, label), falls ? h('span', { class: 'note ft-falls num' }, ` ${FALL_WORDS[falls]}`) : null,
@@ -8967,23 +8970,25 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null, fallsPick);
       const finWhy = `He'd go ${FINISH_WORDS[recIdea.finish] === 'DQ' ? 'with a DQ' : FINISH_WORDS[recIdea.finish]}: ${jobTitle(recIdea.job, name(recIdea.winner)).toLowerCase()}.`;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
-      const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size), pacedOf(s, d.view));
+      // A stipulation's floor (two out of three falls: 20) holds for the lengths offered and the ideal, whether the owner
+      // chose it or it's the booker's call (the 0.64.0 review: an "ideal" 15 minutes beside his falls); his call is the one
+      // he'd make with the owner's finish (BACKLOG 77), and a falls call is forecast as the paced match it would be.
+      const stipIn = s.stip !== undefined ? s.stip : minCall?.stip ?? null;
+      const paced = pacedOf({ ...s, stip: stipIn }, d.view);
+      const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size), paced);
       const rec = f0?.recommended ?? 12, stamina = Math.floor(f0?.stamina ?? rec);
       // His own call has a tile of its own when it isn't one of the steps around the ideal (the desk review).
       // A draw runs to a time limit (D207): only the card's limits are offered.
-      // A stipulation's floor (two out of three falls: 20) holds for the lengths offered and the ideal, whether the owner
-      // chose it or it's the booker's call (the 0.64.0 review: an "ideal" 15 minutes beside his falls).
-      const stipIn = s.stip !== undefined ? s.stip : call?.stip ?? null;
       const floorMin = Math.max(MATCH_MINUTES_MIN, stipIn ? STIPULATION_RULES[stipIn].minMinutes : 0);
       const ideal = Math.min(MATCH_MINUTES_MAX, Math.max(rec, floorMin));
       const lengths = s.finish === 'draw' ? drawMinutes(base.kind)
-        : [...new Set([...(ideal > rec ? [ideal, ideal + 3, ideal + 6, ideal + 10] : [rec - 6, rec - 3, rec, rec + 3]), stamina + 3, ...(call?.minutes ? [call.minutes] : [])].map((x) => Math.max(floorMin, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
-      const fcs = new Map(lengths.map((m) => [m, forecastBout(d, base.kind, pair, b.active, size, m, builtShares(base, b.active, size), pacedOf(s, d.view))] as const));
+        : [...new Set([...(ideal > rec ? [ideal, ideal + 3, ideal + 6, ideal + 10] : [rec - 6, rec - 3, rec, rec + 3]), stamina + 3, ...(minCall?.minutes ? [minCall.minutes] : [])].map((x) => Math.max(floorMin, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
+      const fcs = new Map(lengths.map((m) => [m, forecastBout(d, base.kind, pair, b.active, size, m, builtShares(base, b.active, size), paced)] as const));
       const minOpts = lengths.map((m) => {
         const f = fcs.get(m) ?? null;
         const mark = m === ideal ? 'ideal' : f?.length === 'long' ? 'tired' : f?.length === 'short' ? 'rushed' : null;
         const detail = [blind() || !f ? null : starRange(f), mark].filter(Boolean).join(' · ') || null;
-        return opt(`minutes-${m}`, s.minutes === m, call?.minutes === m, `${m} min`, detail, () => { delete b.typed; const r = pickMinutes(live(), m); set(r.slot, true, r.note); });
+        return opt(`minutes-${m}`, s.minutes === m, minCall?.minutes === m, `${m} min`, detail, () => { delete b.typed; const r = pickMinutes(live(), m); set(r.slot, true, r.note); });
       });
       const minWhy = s.finish === 'draw' ? `A draw goes to the time limit: ${drawMinutes(base.kind).join(', ')} minutes on this card.`
         : floorMin > rec && stipIn ? `${STIPULATION_RULES[stipIn].name} needs ${floorMin} minutes or more; this pair would go about ${rec} in a single fall and tire after about ${stamina}.`
@@ -9002,11 +9007,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         return [pays, costs].filter(Boolean).join('; ');
       };
       const stipOpts = sopts.map(({ kind: k, enabled, why: off }) =>
-        opt(`stip-${k ?? 'none'}`, (s.stip ?? null) === k && s.stip !== undefined, (call?.stip ?? null) === k, stipName(k), off ?? stipDetail(k),
+        opt(`stip-${k ?? 'none'}`, (s.stip ?? null) === k && s.stip !== undefined, (stipCall?.stip ?? null) === k, stipName(k), off ?? stipDetail(k),
           () => { const r = pickStip(live(), k); focusAfter = `stip-${k ?? 'none'}`; set(r.slot, true, r.note); }, enabled));
       const note = pickNote && pickNote.which === which && pickNote.slot === b.active ? pickNote.text : null;
       const stipStep = sopts.length ? h('details', { class: 'bout-step stip-step', id: 'step-stip', open: s.stip !== undefined || !!note },
-        h('summary', {}, h('span', { class: 'step-n' }, '2'), 'Stipulation ', h('span', { class: 'note' }, s.stip !== undefined ? `· ${stipName(s.stip)}` : `· the booker's call: ${stipName(call?.stip)}`)),
+        h('summary', {}, h('span', { class: 'step-n' }, '2'), 'Stipulation ', h('span', { class: 'note' }, s.stip !== undefined ? `· ${stipName(s.stip)}` : `· the booker's call: ${stipName(stipCall?.stip)}`)),
         h('div', { class: 'step-options', style: `--cols: ${stipOpts.length}` }, stipOpts)) : null;
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
@@ -9027,7 +9032,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           const cols: PlotCol[] = lengths.flatMap((m) => { const f = fcs.get(m); if (!f) return [];
             const mid = f.stars.mid;
             return [{ min: m, lo: easy ? mid - (mid - f.stars.low) * EASY_NARROW : f.stars.low, hi: easy ? mid + (f.stars.high - mid) * EASY_NARROW : f.stars.high, mid: easy ? mid : null }]; });
-          if (cols.length) fs.insertBefore(minPlot(cols, (m) => otherMin + m > room, s.minutes, call?.minutes, ideal), fs.querySelector('.step-options'));
+          if (cols.length) fs.insertBefore(minPlot(cols, (m) => otherMin + m > room, s.minutes, minCall?.minutes, ideal), fs.querySelector('.step-options'));
           return fs;
         })(step(stipStep ? 4 : 3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy)),
         which === 'loop' ? tvConsider(pair, s.finish, call?.finish ?? recIdea.finish, d.view.calendar.week) : null,
