@@ -62,7 +62,7 @@ Seeds 1–3000 (3000): Road to December's start and a new sandbox, each ticked o
 | Base runs folded | reported | 16/100 | 22/100 | 22/100 | 26/100 |
 | Territory-years | reported | 2,699 | 2,551 | 2,527 | 2,455 |
 
-Every band the baseline meets, the rules meet. The double-cross miss is the baseline's own on both seed sets. Folds run higher under the rules on both sets (38 of 200 against 48 of 200, about 1.2 standard errors); the weak-owner fold band holds, so this is reported, not tuned.
+Every band the baseline meets, the rules meet. The double-cross miss is the baseline's own on both seed sets. Folds run higher under the rules on both sets (38 of 200 against 48 of 200, about 1.2 standard errors); the weak-owner fold band holds, so this is reported, not tuned. The designer accepted it on 2026-12-12: no tuning.
 
 ## Tuning record
 

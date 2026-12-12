@@ -626,6 +626,8 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 
 Without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
 
+Also in scope (the designer, 2026-12-12): under the feud rules (0.64.0) bar 3's star plan, tied with `local-loss` before, trails it by three points and two (`docs/SATURDAYS-REPORT.md`); why was not looked into.
+
 ## 74. Into the 1960s (raised 2026-12-11)
 
 **Status:** raised — to explore after the 1950s universe (item 71) · ties items 19, 22, 26, 47
@@ -659,7 +661,9 @@ The owner pasted an art-direction review and a second opinion on polish against 
 
 **Status:** raised. Found by browser check 129 during the UI polish pass (I311). On territory 2, in the local-star approach, the booker books the first of the visitor's dates (the prospect against him) as two out of three falls at 20 minutes or more. The prospect tires over that length, so the match comes out about 1.4★, under the 1.6★ the visitor's manager asks before he'll put a local over. A player who takes the booker's call loses the plan's first step. Check 129 now books that date as a straight match at the pair's ideal length: a test workaround, not a fix.
 
-What to settle: whether the booker's finishes pass should weigh a worker's stamina and the manager's star ask when it picks falls and length for that date (the likely fix), or whether the forecast should warn that this call falls short of the ask. Add a check that keeps the booker's call and meets the ask.
+Decided (the designer, 2026-12-12): the booker's finishes pass weighs a worker's stamina and, on that date, the manager's star ask, and books a straight match at the pair's best length when falls would fall short. Next after portraits, before 75.
+
+What was open: whether the booker's finishes pass should weigh a worker's stamina and the manager's star ask when it picks falls and length for that date (the likely fix), or whether the forecast should warn that this call falls short of the ask. Add a check that keeps the booker's call and meets the ask.
 
 ## Talent follow-ups (from D164, 2026-12-04)
 
