@@ -86,6 +86,7 @@ export * from './ai/bids-advice';
 export * from './ai/saturdays-advice';
 export * from './ai/assist';
 export * from './ai/forecast';
+export * from './ai/promo-forecast';
 export * from './ai/price-forecast';
 export * from './ai/saturday-forecast';
 export * from './ai/draw-forecast';
