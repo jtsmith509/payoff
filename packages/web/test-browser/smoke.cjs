@@ -8517,7 +8517,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const p0 = Number(await priceOf(page, '#price'));
     const line0 = await hallRowsOf();
     // The whole table shows once opened: nothing in the price row is clamped (I287).
-    await page.click('#price-halls > summary');
+    // The halls sit in the one Forecast details since the UI polish pass (#price-halls is no longer a disclosure).
+    if (await page.$('#price-assumptions:not([open])')) await page.click('#price-assumptions > summary');
     const unclipped = await page.evaluate(() => { const n = document.querySelector('#price-row'), l = document.querySelector('#price-halls table'); return !!n && !!l && n.scrollHeight <= n.clientHeight + 1 && l.getBoundingClientRect().bottom <= n.getBoundingClientRect().bottom + 1; });
     const p1 = Number((await priceListOf(page, '#price')).find((v) => Number(v) > p0) ?? p0);
     await pickPrice(page, '#price', String(p1));
@@ -10368,6 +10369,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         dots: document.querySelectorAll('#step-minutes .min-plot [data-dot]').length,
         bars: [...document.querySelectorAll('#step-finish .ft-row')].map((r) => [r.id.replace('finish-', ''), Number(r.querySelector('.sp-bar')?.getAttribute('data-w') ?? NaN)]),
         anyBar: document.querySelectorAll('.sp-bar').length,
+        // A typed length stays typeable inside a no-select control row (the final review: iOS and user-select).
+        typeIn: (() => { const i = document.querySelector('#step-minutes input'); return i ? getComputedStyle(i).userSelect : 'text'; })(),
       }));
       if (t.cols.length) {
         const pick = t.cols[t.cols.length - 1];
@@ -10386,6 +10389,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && e.plot && e.dots === e.cols.length && e.dots > 0 && e.pressed === 'true'
       && !hd.plot && hd.anyBar === 0
       && n.bars.length >= 3 && clean(n) === 1 && n.bars.every(([, w]) => w <= 1)
+      && n.typeIn === 'text'
       && [n, e, hd].every((t) => t.errors.length === 0),
       `the minutes plot and the Star Power bar by level (${JSON.stringify(seen)})`);
   }
@@ -10421,12 +10425,30 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-week');
     await playTo(page, 45);
     await page.waitForSelector('#renewal', { timeout: 60000 });
-    t.due = await page.$eval('#tab-week', (b) => { const m = b.querySelector('.mark-due'); return m ? [m.querySelector('.mark-word')?.textContent ?? '', !!m.querySelector('svg'), m.getAttribute('title')] : null; });
+    // Inside the tab button the mark is no Tab stop of its own: the button carries its detail (the final review).
+    t.due = await page.$eval('#tab-week', (b) => { const m = b.querySelector('.mark-due'); const d = document.getElementById(b.getAttribute('aria-describedby') ?? ''); return m ? [m.querySelector('.mark-word')?.textContent ?? '', !!m.querySelector('svg'), m.getAttribute('title'), m.getAttribute('tabindex'), d?.textContent ?? null] : null; });
     t.errors = errors;
     check(t.focus && t.locked.length === 1 && /^Locked · \S/.test(t.locked[0][0]) && /^Locked in: .+ wins$/.test(t.locked[0][1]) && t.locked[0][2] === '0'
       && !!t.contract && /^W\d+$/.test(t.contract[0]) && t.contract[1] === `Deal runs out in week ${t.contract[0].slice(1)}`
-      && !!t.due && /^\d+$/.test(t.due[0]) && t.due[1] && /to answer this week$/.test(t.due[2]) && errors.length === 0,
+      && !!t.due && /^\d+$/.test(t.due[0]) && t.due[1] && /to answer this week$/.test(t.due[2]) && t.due[3] === null && /to answer this week$/.test(t.due[4] ?? '') && errors.length === 0,
       `marks and Lock's focus: the locked row, a deal inside four weeks, an answer due on This week (${JSON.stringify(t)})`);
+    await ctx.close();
+  }
+  // 168. An Easy Office on a phone (the UI polish pass's final review): the forecast's figures keep their labels but the
+  // line wraps between them, so neither the opening week's sentence nor a week-in Easy forecast scrolls the page sideways.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const wide = () => page.evaluate(() => ({ page: document.documentElement.scrollWidth, row: Math.round(document.querySelector('#price-row')?.getBoundingClientRect().right ?? 0), text: document.querySelector('#price-attendance')?.textContent ?? '', units: document.querySelectorAll('#price-attendance .unit').length }));
+    const w0 = await wide();
+    await playOfficeWeek(page);
+    const w1 = await wide();
+    check(w0.page <= 390 && w1.page <= 390 && w0.row <= 390 && w1.row <= 390 && / · /.test(w1.text) && w1.units >= 2 && errors.length === 0,
+      `an Easy Office on a phone doesn't scroll sideways (${JSON.stringify({ w0, w1, errors })})`);
     await ctx.close();
   }
   await browser.close();

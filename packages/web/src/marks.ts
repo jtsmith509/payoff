@@ -4,8 +4,12 @@
  */
 export type MarkKind = 'booked' | 'locked' | 'winner' | 'contract' | 'sides' | 'due';
 
-/** A deal that needs attention: it runs out after this week and within the four weeks ahead (the Office's rule). */
-export const contractDue = (endsWeek: number, now: number): boolean => endsWeek > now && endsWeek <= now + 4;
+/**
+ * A deal that needs attention: it runs out after this week and within the four weeks ahead (the Office's rule), for a
+ * wrestler still with the promotion: one who has retired, been released or departed has nothing to answer.
+ */
+export const contractDue = (endsWeek: number, now: number, status?: string): boolean =>
+  !(status === 'retired' || status === 'released' || status === 'departed') && endsWeek > now && endsWeek <= now + 4;
 
 export function markDetail(kind: MarkKind, x: { week?: number | string; winner?: string; side?: 'face' | 'heel'; count?: number } = {}): { word: string; detail: string } {
   switch (kind) {

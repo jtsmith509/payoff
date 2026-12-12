@@ -27,7 +27,7 @@ import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
-import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow } from './price-row';
+import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
 import { contractDue, markDetail, type MarkKind } from './marks';
 import { planStatus, sentences } from './plan-status';
@@ -935,6 +935,9 @@ function townStrips(v: OwnerView, pr: number): HTMLElement | null {
  * under the ideal length, and a light band over the lengths the card has no room for. It is a picture of what the buttons
  * under it say, so it is hidden from readers; clicking a column presses that length's button.
  */
+/** An output's text as units (spec §2): a figure keeps its label on one line; the units, and any sentence, wrap. */
+const unitsOf = (text: string): (Node | string)[] =>
+  outputUnits(text).flatMap((u, i) => [i ? ' · ' : '', u.keep ? h('span', { class: 'unit' }, u.text) : u.text]).filter((x) => x !== '');
 function minPlot(cols: readonly PlotCol[], over: (min: number) => boolean, on: number | undefined, call: number | undefined, ideal: number): HTMLElement {
   const s = plotScale(cols, over), cw = 36, ph = 72, top = 6, gut = 26, W = gut + Math.max(1, cols.length) * cw, H = top + ph + 28;
   const y = (v: number) => (top + ph - (Math.min(v, s.yMax) / s.yMax) * ph);
@@ -1214,12 +1217,13 @@ let markSeq = 0;
  * focus (a hidden line it's described by), never hover only. `quiet` draws the icon alone, named for a reader, where the
  * line around it already says it (a winner's check in "X over Y"), so the line's text is unchanged.
  */
-function mark(kind: MarkKind, x: Parameters<typeof markDetail>[1] = {}, quiet = false): HTMLElement {
+function mark(kind: MarkKind, x: Parameters<typeof markDetail>[1] = {}, quiet = false, inControl = false): HTMLElement {
   const m = markDetail(kind, x);
   if (quiet) return h('span', { class: `mark mark-${kind}`, role: 'img', 'aria-label': m.word, title: Cap(m.detail) }, raw(iconSvg(MARK_ICON[kind], 16), 'icw'));
-  // Focusable only where the detail says more than the word (the deadline, the count, who wins).
+  // Focusable only where the detail says more than the word (the deadline, the count, who wins). Inside a control (the
+  // This week tab) it is no Tab stop of its own: the control points its aria-describedby at the detail (the final review).
   const more = kind === 'locked' || kind === 'contract' || kind === 'due', did = `mark-d-${++markSeq}`;
-  return h('span', { class: `mark mark-${kind}`, title: Cap(m.detail), ...(more ? { tabindex: 0, 'aria-describedby': did } : {}) },
+  return h('span', { class: `mark mark-${kind}`, title: Cap(m.detail), ...(more && !inControl ? { tabindex: 0, 'aria-describedby': did } : {}) },
     raw(iconSvg(MARK_ICON[kind], 16), 'icw'), h('span', { class: 'mark-word' }, m.word), more ? h('span', { id: did, hidden: true }, m.detail) : null);
 }
 /** The wrestlers on this week's cards as they stand, while the cards are being made (the Booked mark). */
@@ -3060,7 +3064,8 @@ function playScreen(): HTMLElement[] {
     startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
     h('nav', { class: 'views', 'aria-label': 'Views' }, VIEWS.map(([v, label]) =>
       // Text tabs with an underline (D180): icons name states and objects, not places.
-      h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), onclick: () => openFile(v) }, label, v === 'week' && dueCount() ? [' ', mark('due', { count: dueCount() })] : null))),
+      ((due) => h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), ...(due ? { 'aria-describedby': due.querySelector('[hidden]')?.id ?? '' } : {}), onclick: () => openFile(v) }, label, due ? [' ', due] : null))(
+        v === 'week' && dueCount() ? mark('due', { count: dueCount() }, false, true) : null))),
     view !== 'week' ? viewPanel(view)
       // The week's results screen (D140) comes before the next week's desk, and before the year's review.
       : last && (resultsOpen || game!.resultsDue === last.week) ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, resultsScreen(last)))
@@ -8088,8 +8093,8 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
           { downId: 'price-down', upId: 'price-up', downLabel: 'Lower the road price', upLabel: 'Raise the road price' }),
         // The forecast as an output, then the change against the price in force (spec §3).
         h('span', { class: 'help num', id: 'price-now' },
-          h('span', { class: 'out unit', id: 'price-attendance' }, roadConsequenceText(v, o.price)),
-          change ? [' ', h('span', { class: 'note unit', id: 'price-change' }, change)] : null),
+          h('span', { class: 'out', id: 'price-attendance' }, unitsOf(roadConsequenceText(v, o.price))),
+          change ? [' ', h('span', { class: 'note', id: 'price-change' }, unitsOf(change))] : null),
         warns.length || assume || road || gl || rows.length || strips ? h('div', { class: 'price-more' },
           warns.map((w) => h('p', { class: 'warn note rent-warning' }, w)),
           // One Forecast details (spec §3): the assumptions, then the rent table; the rent warnings stay outside it.
@@ -8121,7 +8126,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         // What the price does, at the level's precision (the text pilot, TEXT-PLAN §3), as an output; the range or the
         // assumption in one Forecast details; under it the date, the hall and the paid house that covers it, the notes, the target.
         ((sl, gl) => [h('span', { class: 'help num', id: 'sat-now' },
-            sl.expected ? h('span', { class: 'out unit', id: 'sat-expected' }, sl.expected) : null,
+            sl.expected ? h('span', { class: 'out', id: 'sat-expected' }, unitsOf(sl.expected)) : null,
             sl.range || sl.why ? h('details', { class: 'note', id: 'sat-details' }, h('summary', {}, 'Forecast details'),
               sl.range ? h('p', { id: 'sat-range' }, sl.range) : null,
               // Normal's assumption opens like Easy's range: a tooltip doesn't reach a phone (the text pilot's final review).
@@ -9634,7 +9639,7 @@ function wrestlerFile(id: string): HTMLElement {
         pf ? h('p', { class: 'tf-style', id: 'card-style' }, styleLine(pf), pf.role ? h('span', { class: 'tf-role', id: 'card-role' }, pf.role) : null) : null,
         pf ? h('dl', { class: 'tf-fields', id: 'card-billing' },
           field('Billed from', pf.billedFrom, 'card-from'), field('Height', heightText(pf.heightIn), 'card-height'), field('Weight', `${pf.weightLb} lb`, 'card-weight')) : null,
-        ((dl) => (dl && contractDue(dl.endsWeek, g.world.week + 1) ? h('p', { class: 'tf-note', id: 'card-contract' }, mark('contract', { week: wkNo(dl.endsWeek) })) : null))(r && 'deal' in r ? (r as OwnerRosterEntry).deal : undefined),
+        ((dl) => (dl && contractDue(dl.endsWeek, g.world.week + 1, g.world.wrestlers[id]?.status) ? h('p', { class: 'tf-note', id: 'card-contract' }, mark('contract', { week: wkNo(dl.endsWeek) })) : null))(r && 'deal' in r ? (r as OwnerRosterEntry).deal : undefined),
         att ? h('p', { class: 'tf-att', id: 'card-attraction' }, `${Cap(att.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `${he.his} tour is over (weeks ${att.from}–${att.to})` : attractionDates(att, Math.max(g.world.week + 1, att.from))}`) : null)),
     r ? sec('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
       field('Legal name', r.legalName ?? name, 'card-legal'), field('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
@@ -10507,7 +10512,7 @@ function dealCell(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } |
     h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why), underpayFixEl(r, office));
   // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
   return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`),
-    game && contractDue(dl.endsWeek, game.world.week + 1) ? mark('contract', { week: wkNo(dl.endsWeek) }) : null, short);
+    game && contractDue(dl.endsWeek, game.world.week + 1, r.status) ? mark('contract', { week: wkNo(dl.endsWeek) }) : null, short);
 }
 
 /** The Office's Underpaid list (2026-12-11): each active wrestler paid under his worth, with the same Raise as his mark. */

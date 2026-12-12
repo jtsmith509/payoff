@@ -1,6 +1,6 @@
 /** The road price row (the text pilot, TEXT-PLAN §3): the steps, the consequence at each level, the rent warning. */
 import { describe, expect, it } from 'vitest';
-import { priceChange, priceCompare, satMode, rentWarning, roadConsequence, stepPrice } from '../src/price-row';
+import { outputUnits, priceChange, priceCompare, satMode, rentWarning, roadConsequence, stepPrice } from '../src/price-row';
 
 describe('the road price row', () => {
   it('steps along the price list and stops at its ends', () => {
@@ -54,4 +54,15 @@ describe('the road price row', () => {
     // The office's price wins when it equals the road's: only the toggle the owner pressed shows pressed.
     expect(satMode(true, null)).toBe('office');
   });
+
+  it('keeps a figure with its label but lets a sentence wrap (final review: Easy scrolled sideways at 390px)', () => {
+    expect(outputUnits('~6,923 paid · $14,275–$16,863 at the gate')).toEqual([
+      { text: '~6,923 paid', keep: true }, { text: '$14,275–$16,863 at the gate', keep: true }]);
+    expect(outputUnits('5,823–8,010 paid')).toEqual([{ text: '5,823–8,010 paid', keep: true }]);
+    // A sentence without a figure, or a long one, wraps like prose.
+    expect(outputUnits('Opening price. We\'ll have attendance to go on next week.').every((u) => !u.keep)).toBe(true);
+    expect(outputUnits('No estimate: the office\'s Saturdays are monthly shows, and the Classic draws above them.')[0]?.keep).toBe(false);
+    expect(outputUnits('').length).toBe(0);
+  });
 });
+

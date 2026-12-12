@@ -66,3 +66,9 @@ export interface HallRow { town: string; seats: number; need: number | null; ren
  * there), the road's (Saturday follows it), or a price of the owner's own. At most one of the two toggles is pressed.
  */
 export const satMode = (byOffice: boolean, own: number | null): 'office' | 'road' | 'own' => (byOffice ? 'office' : own === null ? 'road' : 'own');
+/**
+ * An output's units (spec §2): the text split at " · ", each short chunk with a figure kept on one line, anything else
+ * (a sentence, a long note) left to wrap like prose, so a phone never scrolls sideways (the final review, 390px).
+ */
+export const outputUnits = (text: string): { text: string; keep: boolean }[] =>
+  text.split(' · ').filter((t) => t.length > 0).map((t) => ({ text: t, keep: /\d/.test(t) && t.length <= 32 }));

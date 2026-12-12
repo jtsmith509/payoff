@@ -7,6 +7,12 @@ describe('contractDue (the Office rule: a deal running out within four weeks)', 
     expect(contractDue(46, 41)).toBe(false);
     expect(contractDue(41, 41)).toBe(false);
   });
+  it('never marks a wrestler who has left (the final review: a departed wrestler\'s file showed W45)', () => {
+    expect(contractDue(45, 41, 'departed')).toBe(false);
+    expect(contractDue(45, 41, 'released')).toBe(false);
+    expect(contractDue(45, 41, 'active')).toBe(true);
+    expect(contractDue(45, 41, 'suspended')).toBe(true);
+  });
 });
 
 describe('markDetail (the six marks, UI polish §7)', () => {

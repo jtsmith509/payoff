@@ -655,6 +655,12 @@ The owner pasted an art-direction review and a second opinion on polish against 
 - **Later in the same direction:** a ringside title screen, the Office as headquarters, a navigation hierarchy, a three-pane booking screen, phone layouts (roster table 1,525px in a 427px column; 18px targets), pacing tiers up to a finale sequence, a victory screen with a season retrospective, sound, records and collectibles.
 - **Second opinion's allocation for the cycle:** UI/UX 35%, art and portraits 25%, presentation and sound 15%, mechanics, balance and bugs 15%, groundwork for later depth 10%; major mechanics frozen meanwhile; then put the polished Road to December in front of 20–50 strangers.
 
+## 77. The booker's falls call sinks the local-star plan's first date in Three Saturdays (raised 2026-12-12)
+
+**Status:** raised. Found by browser check 129 during the UI polish pass (I311). On territory 2, in the local-star approach, the booker books the first of the visitor's dates (the prospect against him) as two out of three falls at 20 minutes or more. The prospect tires over that length, so the match comes out about 1.4★, under the 1.6★ the visitor's manager asks before he'll put a local over. A player who takes the booker's call loses the plan's first step. Check 129 now books that date as a straight match at the pair's ideal length: a test workaround, not a fix.
+
+What to settle: whether the booker's finishes pass should weigh a worker's stamina and the manager's star ask when it picks falls and length for that date (the likely fix), or whether the forecast should warn that this call falls short of the ask. Add a check that keeps the booker's call and meets the ask.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
