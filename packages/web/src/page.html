@@ -1545,6 +1545,12 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .feud-fold p { margin: 0; }
 .feud-fold .fold-lines { font-size: 13px; }
 .feud-fold .fold-acts { gap: 8px; border-top: 1px solid var(--line-2); padding-top: 8px; }
+/* The shared feud row (D209): wherever a feud is chosen, the pair, its heat and built bars, and its status. */
+.feud-share { display: grid; grid-template-columns: auto minmax(200px, 320px) 140px 140px 150px auto; justify-content: start; gap: 6px 14px; align-items: center; }
+.feud-share > :first-child:not(.share-pair) { min-width: 84px; }
+.feud-ask-list { list-style: none; padding-left: 0; margin: 0; }
+.feud-ask-list li { padding: 6px 0; border-bottom: 1px solid var(--line-2); }
+@media (max-width: 640px) { .feud-share { grid-template-columns: 1fr 1fr; } .feud-share .share-pair { grid-column: 1 / -1; } }
 .feud-toggle { font-weight: 600; text-align: left; }
 .feud-toggle[aria-expanded="true"]::after { content: ' ▴'; }
 .feud-toggle[aria-expanded="false"]::after { content: ' ▾'; }

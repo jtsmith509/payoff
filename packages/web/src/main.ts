@@ -18,6 +18,7 @@ import {
   DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
+import { bookFeudSlot, cardSlots, replaceFeudSlot } from './book-feud';
 import { endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
@@ -1484,6 +1485,7 @@ function resetViews(): void {
   feudOpen = null;
   feudStart = null;
   feudTake = null;
+  feudAsk = null;
 }
 
 /** Switch to a view (D134 M1), its tab focused; the calendar and the talent board now live in the Feuds and Roster views. */
@@ -3798,7 +3800,77 @@ function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => vo
 const bookFeudWhy = (): string | null => (officeOrCards() === 'cards' ? null : 'Book it when this week\'s cards are open');
 function bookFeudButton(a: string, b: string): HTMLElement {
   const why = bookFeudWhy();
-  return h('button', { class: 'chip', id: `feud-book-${a}-${b}`, disabled: why !== null, title: why ?? `Book ${nameOf(a)} vs ${nameOf(b)} on this week's card`, onclick: () => bookPair(a, b) }, 'Book this feud');
+  return h('button', { class: 'chip', id: `feud-book-${a}-${b}`, disabled: why !== null, title: why ?? `Book ${nameOf(a)} vs ${nameOf(b)} on this week's card`, onclick: () => bookFeudNow(a, b) }, 'Book this feud');
+}
+/** A full card's question (D209): which of this week's bouts the feud replaces; a locked one is asked about again. */
+let feudAsk: { a: string; b: string; which: 'loop' | 'big'; beat: ScriptBeat | null; blowoff: boolean; base: Array<BoutPlan | null>; fromCard: boolean; bouts: Array<{ at: number; wrestlers: readonly [string, string] | undefined; locked: boolean }>; confirm?: number } | null = null;
+/**
+ * Book this feud (D209): the pair into the next open bout of this week's card, the loop card unless this week is its
+ * payoff at a big show, with this week's beat of its storyline locked; then the bout opens in the builder. A full card
+ * asks which bout it replaces.
+ */
+function bookFeudNow(a: string, b: string): void {
+  if (!game || step?.kind !== 'decision' || step.decision.kind !== 'cards') { render(); return; }
+  const d = step.decision, wk = game.world.week + 1, s = scriptOfPair(a, b);
+  const beat = s && scriptActive(s) ? s.beats[String(wk)] ?? null : null;
+  const big = !!(s && beat && s.end === wk && d.proposal.big);
+  // The payoff only once it's built long enough, as the scripted cards book it (D135 H).
+  const blowoff = big && (d.view.pairs.get(pairKey(a, b))?.program?.weeks ?? 0) >= C.BLOWOFF_MIN_WEEKS;
+  const which = big ? 'big' as const : 'loop' as const;
+  // A card being built has its open bouts; otherwise this week's card is the booker's (or the draft being edited), full,
+  // so the feud replaces one of his bouts and the rest of his card stays, his to change.
+  const cur = touched(builds[which]) ? builds[which]! : null;
+  const base = handoffBase(d);
+  const slots: Array<BoutPlan | null> = cur ? cur.slots : cardSlots((which === 'loop' ? base.loop : base.big!).matches);
+  const res = bookFeudSlot(slots, [a, b], beat, blowoff);
+  if (res.kind === 'ask') { feudAsk = { a, b, which, beat, blowoff, base: slots, fromCard: !cur, bouts: res.bouts }; focusAfter = 'feud-ask-title'; render(); return; }
+  // Already on the card: its bout takes this week's beat, if the storyline has one.
+  const next = res.kind === 'placed' ? res.slots : beat ? replaceFeudSlot(slots, res.at, [a, b], beat, blowoff) : slots;
+  openFeudBout(which, next, res.at, cur, !cur, !!beat);
+}
+/** Open the feud's bout in the builder (D209); a builder started from the booker's card keeps his other bouts as his. */
+function openFeudBout(which: 'loop' | 'big', slots: Array<BoutPlan | null>, at: number, cur: Build | null, fromCard: boolean, locked: boolean): void {
+  const suggested = fromCard ? slots.map((_, k) => k).filter((k) => k !== at) : (cur?.suggested ?? []).filter((k) => k !== at);
+  builds = { ...builds, week: game!.world.week + 1, started: true, [which]: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: at, listOpen: false, problems: [], fixes: [], suggested } };
+  feudAsk = null;
+  cardTab = which;
+  view = 'week';
+  focusAfter = locked ? 'bout-title' : 'step-winner';
+  save(); render();
+}
+/** The shared feud row (D209): the pair, its heat bar, built bar and status, wherever a feud is chosen. */
+function feudShareRow(a: string | undefined, b: string | undefined, rowOf: ReadonlyMap<string, FeudRow>, lead?: HTMLElement | null, act?: HTMLElement | null): HTMLElement {
+  const r = a && b ? rowOf.get(pairKey(a, b)) ?? null : null;
+  return h('div', { class: 'feud-share' },
+    lead ?? null,
+    a && b ? h('span', { class: 'row share-pair', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(a, b, 22), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`)) : h('span', { class: 'note share-pair' }, 'Not set yet'),
+    r ? heatBar(r) : h('span', { class: 'note' }, '—'),
+    r ? builtBar(r.weeks) : h('span', { class: 'note' }, '—'),
+    r ? h('span', { class: `fresh ${STATUS_CHIP[r.status][1]}`, title: r.statusText }, STATUS_CHIP[r.status][0]) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
+    act ?? null);
+}
+/** The full card's question (D209), above the table: this week's bouts in the shared row, each with Replace. */
+function feudAskPanel(): HTMLElement | null {
+  const q = feudAsk;
+  if (!q || step?.kind !== 'decision' || step.decision.kind !== 'cards') return null;
+  const rowOf = new Map(feudRows().rows.map((r) => [r.key, r]));
+  const size = q.bouts.length;
+  const cancel = () => { feudAsk = null; focusAfter = `feud-book-${q.a}-${q.b}`; render(); };
+  const replace = (at: number) => {
+    const cur = touched(builds[q.which]) ? builds[q.which]! : null;
+    openFeudBout(q.which, replaceFeudSlot(q.fromCard ? q.base : cur?.slots ?? q.base, at, [q.a, q.b], q.beat, q.blowoff), at, q.fromCard ? null : cur, q.fromCard, !!q.beat);
+  };
+  const locked = q.confirm !== undefined ? q.bouts.find((x) => x.at === q.confirm) : undefined;
+  return h('div', { class: 'feud-start feud-ask', id: 'feud-ask', role: 'region', 'aria-labelledby': 'feud-ask-title' },
+    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-ask-title', tabindex: -1 }, `The ${q.which === 'big' ? 'big show\'s' : 'loop'} card is full: which bout does ${nameOf(q.a)} vs ${nameOf(q.b)} replace?`),
+      h('button', { class: 'ghost', id: 'feud-ask-cancel', onclick: cancel }, 'Cancel')),
+    locked ? h('div', { class: 'msg warn', role: 'alert' },
+      h('p', {}, `${slotTitle(locked.at, size)} is locked${locked.wrestlers ? ` (${nameOf(locked.wrestlers[0])} vs ${nameOf(locked.wrestlers[1])})` : ''}. Replace it?`),
+      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'feud-replace-confirm', onclick: () => replace(locked.at) }, 'Replace it'),
+        h('button', { class: 'ghost', id: 'feud-replace-keep', onclick: () => { delete q.confirm; focusAfter = 'feud-ask-title'; render(); } }, 'Keep it'))) : null,
+    h('ul', { class: 'plain feud-ask-list', id: 'feud-ask-list' }, q.bouts.map((x) => h('li', {},
+      feudShareRow(x.wrestlers?.[0], x.wrestlers?.[1], rowOf, h('span', { class: 'label' }, slotTitle(x.at, size), x.locked ? ' · locked' : ''),
+        h('button', { class: 'chip', id: `feud-replace-${q.which}-${x.at}`, onclick: () => { if (x.locked) { q.confirm = x.at; focusAfter = 'feud-replace-confirm'; render(); } else replace(x.at); } }, 'Replace'))))));
 }
 
 /**
@@ -3929,6 +4001,7 @@ function feudsBoard(): HTMLElement {
     h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'feuds-board-title' }, 'All feuds'),
       feudStart ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
     feudStart ? feudStartPanel() : null,
+    feudAskPanel(),
     simTable<BoardRow>('feuds-board', board, [
       { key: 'feud', label: 'Feud', sort: (x, y) => rank(y) - rank(x) || (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: feudCell },
       { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) },
@@ -5895,12 +5968,13 @@ function headlinerPanel(): HTMLElement | null {
       bookBtn(a, b, start ?? end + 1));
   }
   const list = headlinerCandidates();
+  const rowOf = new Map(feudRows().rows.map((r) => [r.key, r]));
   if (!list.length) return h('section', { class: 'headliner', id: 'headliner', tabindex: -1 }, h('b', {}, `${Cap(classicShort().replace(/^the /, ''))} headliner`), h('p', { class: 'note' }, 'No pairing on the roster can be built and blown off there in time any more.'));
   return h('section', { class: 'headliner', id: 'headliner', tabindex: -1, 'aria-labelledby': 'headliner-title' },
     h('b', { id: 'headliner-title' }, `Plan December: who headlines ${classic()}?`),
     h('p', { class: 'note' }, 'Each is eligible for a payoff there if they work together every week. Stars win the rating goal; heat fills the house.'),
     h('ul', { class: 'plain hl-list', id: 'headliner-list' }, list.map((x) => h('li', { id: `cand-${x.a}-${x.b}`, tabindex: -1 },
-      h('div', { class: 'fp-head' }, pairFaces(x.a, x.b, 22), h('b', {}, names(x.a, x.b))),
+      feudShareRow(x.a, x.b, rowOf),
       x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((t) => h('span', { class: `badge ${t.startsWith('Best') ? 'tag-paper' : t.startsWith('Hottest') || t === 'Already hot' ? 'tag-hot' : t.startsWith('Biggest') ? 'tag-draw' : 'tag-spare'}` }, t))) : null,
       // Three aligned lines (D159, flow pass 2), so a rating outlook and a timing risk read as the trade-off they are.
       h('div', { class: 'hl-rows num' },

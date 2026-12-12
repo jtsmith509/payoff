@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import type { BoutPlan, MatchBooking } from '@payoff/engine';
+import { bookFeudSlot, cardSlots, replaceFeudSlot } from '../src/book-feud';
+
+const pair: [string, string] = ['A', 'B'];
+const open = (n: number): Array<BoutPlan | null> => new Array<BoutPlan | null>(n).fill(null);
+
+describe('bookFeudSlot (D209)', () => {
+  it('places into the next open bout with the beat locked', () => {
+    const slots = open(4);
+    slots[0] = { wrestlers: ['C', 'D'] };
+    const r = bookFeudSlot(slots, pair, { winner: 'A', finish: 'dq' }, false);
+    expect(r.kind).toBe('placed');
+    if (r.kind !== 'placed') return;
+    expect(r.at).toBe(1);
+    expect(r.slots[1]).toEqual({ wrestlers: ['A', 'B'], plannedWinner: 'A', finish: 'dq', locked: true });
+    expect(r.slots[0]).toEqual({ wrestlers: ['C', 'D'] });
+    expect(slots[1]).toBeNull();
+  });
+
+  it("the big card on the plan's big-show week: the blowoff, the owner's call", () => {
+    const r = bookFeudSlot(open(3), pair, { winner: 'B', finish: 'clean' }, true);
+    expect(r.kind === 'placed' && r.slots[0]).toEqual({ wrestlers: ['A', 'B'], plannedWinner: 'B', finish: 'clean', locked: true, blowoff: true, blowoffBy: 'owner' });
+  });
+
+  it('a draw is never the blowoff', () => {
+    const r = bookFeudSlot(open(3), pair, { winner: 'B', finish: 'draw' }, true);
+    expect(r.kind === 'placed' && r.slots[0]?.blowoff).toBeUndefined();
+  });
+
+  it('no beat leaves winner and finish to the booker', () => {
+    const r = bookFeudSlot(open(2), pair, null, false);
+    expect(r.kind === 'placed' && r.slots[0]).toEqual({ wrestlers: ['A', 'B'] });
+  });
+
+  it('full card asks, its locked bouts flagged', () => {
+    const slots: Array<BoutPlan | null> = [{ wrestlers: ['C', 'D'], locked: true }, { one: 'E' }];
+    const r = bookFeudSlot(slots, pair, null, false);
+    expect(r).toEqual({ kind: 'ask', bouts: [{ at: 0, wrestlers: ['C', 'D'], locked: true }, { at: 1, wrestlers: undefined, locked: false }] });
+  });
+
+  it('already booked together returns that bout, either order', () => {
+    const slots = open(3);
+    slots[2] = { wrestlers: ['B', 'A'] };
+    expect(bookFeudSlot(slots, pair, null, false)).toEqual({ kind: 'booked', at: 2 });
+  });
+
+  it('replaceFeudSlot puts the feud in the chosen bout', () => {
+    const slots: Array<BoutPlan | null> = [{ wrestlers: ['C', 'D'], locked: true }, { wrestlers: ['E', 'F'] }];
+    const out = replaceFeudSlot(slots, 1, pair, { winner: 'A', finish: 'clean' }, false);
+    expect(out[1]).toEqual({ wrestlers: ['A', 'B'], plannedWinner: 'A', finish: 'clean', locked: true });
+    expect(out[0]).toBe(slots[0]);
+    expect(slots[1]).toEqual({ wrestlers: ['E', 'F'] });
+  });
+});
+
+describe('cardSlots (D209)', () => {
+  it("a full card's bouts as the builder's slots, the main event first, all the booker's", () => {
+    const matches: MatchBooking[] = [
+      { id: 'm1', wrestlers: ['C', 'D'], plannedWinner: 'C', finish: 'clean', minutes: 8 },
+      { id: 'm2', wrestlers: ['A', 'B'], plannedWinner: 'B', finish: 'dq', minutes: 15, blowoff: true, stip: 'nodq' },
+    ];
+    expect(cardSlots(matches)).toEqual([
+      { wrestlers: ['A', 'B'], plannedWinner: 'B', finish: 'dq', minutes: 15, minutesBy: 'booker', blowoff: true, blowoffBy: 'booker', stip: 'nodq' },
+      { wrestlers: ['C', 'D'], plannedWinner: 'C', finish: 'clean', minutes: 8, minutesBy: 'booker' },
+    ]);
+  });
+});
