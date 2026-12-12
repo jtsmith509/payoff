@@ -10151,6 +10151,28 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && started && otherOver && errors.length === 0,
       `a storyline that can't start stops Play ahead the week it's due, says why on its row and the headliner panel, and one click ends the other feud so it starts (${JSON.stringify({ laid, weekAt, stop: stop.slice(0, 160), row: row.slice(0, 160), rowBtn, panel: panel.slice(0, 240), focus, dropped, after: after.slice(0, 160), rowAfter: rowAfter.slice(0, 120), started, otherOver, errors })})`);
   }
+  // 162. Stan says why he keeps his own call (the 0.64.0 playtest): on Easy the opening card's main event is a running
+  // feud between two faces with a DQ in a town that won't stand for one. The same-side warning and his crowd note each
+  // end with his reason, so the advice doesn't read as a contradiction.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run');
+    const got = await page.evaluate(() => ({
+      warns: [...document.querySelectorAll('.booking-warn')].map((x) => x.textContent.trim()),
+      say: document.querySelector('#booker-crowds')?.textContent ?? '',
+    }));
+    await ctx.close();
+    const sameSide = got.warns.filter((w) => /^Two faces in the main event/.test(w));
+    check(sameSide.length === 1 && / books it anyway: it's a running feud, and he keeps feuds on the card\.$/.test(sameSide[0])
+      && /won't stand for a DQ\. I'm keeping it anyway: .+ wins, but not cleanly: .+"$/.test(got.say) && errors.length === 0,
+      `Stan's warning and crowd note give his reason for keeping his own call (${JSON.stringify({ ...got, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

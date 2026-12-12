@@ -8163,8 +8163,23 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const cd = cardOf(which), n = cd.matches.length;
     const ws = bookingWarnings(d.view, cd.kind, [...cd.matches].reverse(), C, headlinerWarn());
     const out = new Map<number, BookingWarning[]>();
-    for (const w of ws) if (w.index !== null) out.set(n - 1 - w.index, [...(out.get(n - 1 - w.index) ?? []), w]);
+    for (const w0 of ws) {
+      if (w0.index === null) continue;
+      const i = n - 1 - w0.index;
+      out.set(i, [...(out.get(i) ?? []), ownedWarning(which, cd.matches[i], w0)]);
+    }
     return out;
+  };
+  /**
+   * The booker's own pairing, warned about by his own rules (the 0.64.0 playtest: he picked two faces and then warned
+   * about them): his reason goes with the warning, so the advice reads as a judgment, not a contradiction.
+   */
+  const ownedWarning = (which: 'loop' | 'big', m: MatchBooking | undefined, w: BookingWarning): BookingWarning => {
+    if (!m || w.kind !== 'same-side') return w;
+    const k = pairKeyOf(m.wrestlers[0], m.wrestlers[1]);
+    const his = baseCardOf(d, which).matches.some((x) => pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === k);
+    if (!his || !d.view.pairs.get(k)?.program) return w;
+    return { ...w, text: `${w.text} ${Cap(bookerName())} books it anyway: it's a running feud, and he keeps feuds on the card.` };
   };
   const warnNodes = (ws: readonly BookingWarning[] | undefined) => (ws ?? []).map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`));
   const refreshForecasts = (which: 'loop' | 'big') => {
@@ -8287,12 +8302,17 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
    * The bout's job in the booker's words (D165), where it explains his choice: shown while the bout is booked his way (his
    * winner and finish), gone once the owner changes either.
    */
-  const boutJob = (card: Card, m: MatchBooking, slot: PositionLabel): HTMLElement | null => {
+  /** The booker's idea for a bout (D165), when the bout is booked his way (his winner and finish); else null. */
+  const hisIdea = (card: Card, m: MatchBooking, slot: PositionLabel) => {
     const [a, b] = m.wrestlers;
     const started = (card.segments ?? []).some((sg) => sg.targetId && pairKeyOf(sg.wrestlerId, sg.targetId) === pairKeyOf(a, b));
     const program = d.view.pairs.get(pairKeyOf(a, b))?.program != null || started;
     const [idea] = boutIdeas(d.view, a, b, { label: slot, kind: card.kind, program, blowoff: m.blowoff === true }, C);
-    if (idea.winner !== m.plannedWinner || idea.finish !== m.finish) return null;
+    return idea.winner === m.plannedWinner && idea.finish === m.finish ? idea : null;
+  };
+  const boutJob = (card: Card, m: MatchBooking, slot: PositionLabel): HTMLElement | null => {
+    const idea = hisIdea(card, m, slot);
+    if (!idea) return null;
     // Only a reason that says more than the winner and finish already do (D183).
     if (!reasonAdds(idea.why)) return null;
     return h('p', { class: 'note bout-job', id: `${card.kind === 'loop' ? 'loop' : 'big'}-${m.id}-job` }, h('b', {}, `${jobTitle(idea.job, nameOf(idea.winner))}: `), ideaReason(idea.why, idea.finish, nameOf, pro, level() as IdeaLevel));
@@ -9257,7 +9277,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const say = [...says.values()].join(' ');
     const top = [...card.matches].reverse();
     const at = (/DQ/.test(say) ? top.find((m) => m.finish === 'dq') : undefined) ?? top.find((m) => m.finish !== 'clean');
-    return { say, at: at?.id ?? null, figs };
+    // His own finish, which the town won't like (the 0.64.0 playtest): he says why he keeps it.
+    const idea = at ? hisIdea(card, at, positionLabel(card.matches.indexOf(at), card.matches.length)) : null;
+    const keep = idea ? ` I'm keeping it anyway: ${ideaReason(idea.why, idea.finish, nameOf, pro, level() as IdeaLevel)}` : '';
+    return { say: say + keep, at: at?.id ?? null, figs };
   };
   const weekChoice = (): HTMLElement | null => {
     if (builds.loop || builds.big) return null;
