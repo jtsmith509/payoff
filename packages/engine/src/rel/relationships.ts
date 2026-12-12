@@ -159,6 +159,8 @@ export interface ChapterInput {
   readonly framing: number;
   /** The promo's speaker's Talk (Storytelling), 0–100 (D164); absent: an average speaker. */
   readonly speaker?: number;
+  /** Under the promo rules (D211): the promo term in place of [segment] (0 for a self push); absent: [segment]. */
+  readonly promoTerm?: number;
 }
 
 /**
@@ -174,9 +176,10 @@ export function speakerMult(talk: number | undefined): number {
  * chapter = clamp(0.4 + 0.6 × (avg_stars/5) + 0.3 × [segment] × framing_mult × speaker_mult, 0, 1.5);
  * framing_mult = 0.8 + 0.4 × Framing/100; speaker_mult = 1 + 0.5 × (Talk − 50)/100 (D164).
  */
-export function chapterValue({ avgStars, segment, framing, speaker }: ChapterInput): number {
+export function chapterValue({ avgStars, segment, framing, speaker, promoTerm }: ChapterInput): number {
   const framingMult = 0.8 + 0.4 * (clamp(framing, 0, 100) / 100);
-  return clamp(0.4 + 0.6 * (assertFinite(avgStars, 'avg stars') / 5) + 0.3 * (segment ? 1 : 0) * framingMult * speakerMult(speaker), 0, 1.5);
+  const term = promoTerm === undefined ? (segment ? 1 : 0) : assertFinite(promoTerm, 'promo term');
+  return clamp(0.4 + 0.6 * (assertFinite(avgStars, 'avg stars') / 5) + 0.3 * term * framingMult * speakerMult(speaker), 0, 1.5);
 }
 
 export interface BuildupInput {
@@ -348,6 +351,10 @@ export interface PairWeek {
   readonly speaker?: number;
   /** A returning wrestler's head start (D150): the week's buildup × (1 + this); absent: none. */
   readonly returnBoost?: number;
+  /** Under the promo rules (D211): the week's promo term on the pair (the sum of its promos' terms); absent: [segment]. */
+  readonly promoTerm?: number;
+  /** Under the promo rules (D211): self pushes aimed at this pair's rival this week, each cooling the heat a little. */
+  readonly showUp?: number;
 }
 
 export interface HeatWeekResult {

@@ -1,0 +1,113 @@
+/**
+ * The promo rules (D211, docs/superpowers/specs/2026-12-12-promo-editor-design.md): the owner books each promo's speaker,
+ * target, focus (himself or the match), tone (get over or get heat) and place (before or after a match), and a wrestler
+ * may appear for a promo only.
+ *
+ * - Selling the match builds the feud's heat as today's promo does, and gives the speaker a little exposure.
+ * - Selling himself gives the speaker much more exposure, fading with each one in a row, and nothing to the feud; aimed
+ *   at a feud rival it shows him up, so the feud cools a little and the rival loses a little standing.
+ * - On-side tone builds his own side's grade; off-side tone builds the other one and costs a little of his own.
+ * - Before a match, a promo lifts that bout's heat tonight; after it, the winner's self push pays more and the loser's
+ *   heat promo selling the rematch builds more heat.
+ *
+ * The constants live here, not in constants.json, so the constants hash (and every older world's) holds; `sim promos`
+ * set them (docs/PROMOS-REPORT.md).
+ */
+import type { Alignment, Card, Division, SegmentBooking } from '../model/types';
+import type { World } from '../model/world';
+import { sameDivision } from '../sim/card';
+
+/** A self push's exposure, × today's segment exposure. */
+export const PROMO_SELF_EXPOSURE = 2.5;
+/** A match push's exposure, × today's segment exposure: a little, never nothing. */
+export const PROMO_MATCH_EXPOSURE = 0.4;
+/** Each self push in a row pays this much of the one before. */
+export const PROMO_REPEAT_FADE = 0.6;
+/** A self push aimed at a feud rival cools the pair's heat exponent by this share. */
+export const PROMO_SHOWUP_COOL = 0.04;
+/** A self push aimed at a feud rival costs the rival this share of the speaker's promo exposure, in Star Power. */
+export const PROMO_SHOWUP_SP = 0.5;
+/** A promo's tone driver on the grade it builds, × Charisma/100 (alignmentDriver is 0.06 a match). */
+export const PROMO_TONE_DRIVER = 0.05;
+/** An off-side promo's cost to his current side's grade, × Charisma/100. */
+export const PROMO_OFFSIDE_COST = 0.02;
+/** A promo before a match lifts that bout's heat multiplier tonight by this. */
+export const PROMO_BEFORE_LIFT = 1.05;
+/** The winner's self push after his match pays this much more. */
+export const PROMO_AFTER_WIN = 1.5;
+/** The loser's heat promo selling the match after it adds this to the promo term. */
+export const PROMO_AFTER_LOSS_TERM = 0.5;
+/** The booker's self push goes to a top-two-slot wrestler this far behind the others' Star Power. */
+export const BOOKER_SELF_PUSH_GAP = 10;
+
+/** The promo rules' version 1 (D211). */
+export const withPromos = (world: World): World => ({ ...world, promos: { version: 1 } });
+
+/** A promo's focus, with the old rule's default. */
+export const focusOf = (s: Pick<SegmentBooking, 'focus'>): 'self' | 'match' => s.focus ?? 'match';
+/** A promo's tone, defaulting to his own side's. */
+export const toneOf = (s: Pick<SegmentBooking, 'tone'>, side: Alignment): 'over' | 'heat' => s.tone ?? (side === 'face' ? 'over' : 'heat');
+/** The match a promo is placed by, and on which side; null when it has no place (before the first match). */
+export function placeOf(s: Pick<SegmentBooking, 'at'>): { readonly matchId: string; readonly when: 'before' | 'after' } | null {
+  if (!s.at) return null;
+  return 'before' in s.at ? { matchId: s.at.before, when: 'before' } : { matchId: s.at.after, when: 'after' };
+}
+
+/** The speaker's promo exposure, × today's segment exposure. */
+export function promoExposureMult(x: { focus: 'self' | 'match'; streak: number; afterWin: boolean }): number {
+  if (x.focus === 'match') return PROMO_MATCH_EXPOSURE;
+  return PROMO_SELF_EXPOSURE * PROMO_REPEAT_FADE ** Math.max(0, x.streak) * (x.afterWin ? PROMO_AFTER_WIN : 1);
+}
+
+/** The promo's part of the heat chapter, in place of [segment]. */
+export function promoTerm(x: { focus: 'self' | 'match'; afterLoss: boolean; tone: 'over' | 'heat' }): number {
+  if (x.focus === 'self') return 0;
+  return 1 + (x.afterLoss && x.tone === 'heat' ? PROMO_AFTER_LOSS_TERM : 0);
+}
+
+/** The weekly drivers a promo adds to his Face and Heel grades. */
+export function toneDrivers(x: { side: Alignment; tone: 'over' | 'heat'; charisma: number }): { face: number; heel: number } {
+  const k = Math.min(100, Math.max(0, x.charisma)) / 100;
+  const builds: Alignment = x.tone === 'over' ? 'face' : 'heel';
+  const on = PROMO_TONE_DRIVER * k;
+  const cost = builds === x.side ? 0 : -PROMO_OFFSIDE_COST * k;
+  return builds === 'face' ? { face: on, heel: x.side === 'heel' ? cost : 0 } : { face: x.side === 'face' ? cost : 0, heel: on };
+}
+
+/** What `promoProblems` reads about the world. */
+export interface PromoCtx {
+  /** Whether he can appear tonight: rostered, active, not held for an attraction's date. */
+  bookable(id: string): boolean;
+  division(id: string): Division | undefined;
+}
+
+/** What's wrong with a card's promos under the rules (D211), in words. Without the rules, only the new fields are refused. */
+export function promoProblems(card: Pick<Card, 'id' | 'matches' | 'segments'>, rules: boolean, ctx: PromoCtx): string[] {
+  const segs = card.segments ?? [];
+  if (!rules) return segs.some((s) => s.focus !== undefined || s.tone !== undefined || s.at !== undefined) ? ["this world has no promo rules, so a promo can't choose its focus, tone or place"] : [];
+  const out: string[] = [];
+  const workers = new Set(card.matches.flatMap((m) => m.wrestlers));
+  const speakers = new Set<string>();
+  const seen = new Set<string>();
+  for (const s of segs) speakers.add(s.wrestlerId);
+  for (const s of segs) {
+    const who = s.wrestlerId;
+    if (seen.has(who)) out.push(`${card.id}: ${who} has two promos on one card`);
+    seen.add(who);
+    if (!workers.has(who) && !ctx.bookable(who)) out.push(`${card.id}: ${who} can't appear for promo ${s.id} tonight`);
+    const t = s.targetId;
+    if (t !== undefined) {
+      if (t === who) out.push(`${card.id}: ${who} can't aim promo ${s.id} at himself`);
+      else if (!sameDivision(ctx.division(who), ctx.division(t))) out.push(`${card.id}: ${who} can't target ${t}, who is in another division`);
+      else if (!workers.has(t) && !speakers.has(t)) out.push(`${card.id}: promo ${s.id}'s target ${t} isn't on the card`);
+    }
+    const p = placeOf(s);
+    if (p) {
+      const m = card.matches.find((x) => x.id === p.matchId);
+      if (!m) out.push(`${card.id}: promo ${s.id} is placed by ${p.matchId}, which isn't on the card`);
+      else if (p.when === 'before' && !m.wrestlers.includes(who) && (t === undefined || !m.wrestlers.includes(t))) out.push(`${card.id}: promo ${s.id} before ${m.id} must have ${who} in that bout or aim at one of its two`);
+      else if (p.when === 'after' && !m.wrestlers.includes(who)) out.push(`${card.id}: promo ${s.id} after ${m.id} must be by one of its two`);
+    }
+  }
+  return out;
+}

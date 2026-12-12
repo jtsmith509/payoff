@@ -154,6 +154,11 @@ export interface World {
    */
   readonly feuds?: FeudRules;
   /**
+   * The promo rules (D211): absent keeps every older world's hashes, where the booker's promos run before the matches
+   * and push the match; version 1 gives each promo a focus, a tone and a place, and lets a wrestler appear for a promo only.
+   */
+  readonly promos?: PromoRules;
+  /**
    * Saturdays a scenario added to the calendar (D192), oldest first: each a big card in its town that week. Absent: the
    * monthly calendar only.
    */
@@ -192,6 +197,11 @@ export interface FinishRules {
 export interface FeudRules {
   readonly version: 1;
   readonly growHeat?: number;
+}
+
+/** The promo rules (D211). */
+export interface PromoRules {
+  readonly version: 1;
 }
 
 export interface AdmissionRules {

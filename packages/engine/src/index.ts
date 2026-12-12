@@ -62,6 +62,7 @@ export * from './sim/phases';
 export * from './rel/relationships';
 export * from './rel/premise';
 export * from './rel/feuds';
+export * from './rel/promos';
 export * from './rel/towns';
 export * from './rel/settled';
 export * from './match/fit';
