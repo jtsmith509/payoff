@@ -27,7 +27,7 @@ import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
-import { priceChange, rentWarning, roadConsequence, stepPrice, type HallRow } from './price-row';
+import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow } from './price-row';
 import { planStatus, sentences } from './plan-status';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
@@ -889,6 +889,31 @@ function roadForecast(v: OwnerView, chosen: number) {
   // Last week's loop nights, counted, with a big Saturday listed apart (Codex D133: a total that left Saturday out read as the whole week).
   const lastText = loop.length ? `Last week, ${paid.toLocaleString('en-US')} over ${loop.length} loop night${loop.length === 1 ? '' : 's'} at ${price(loop[0]!.price)}${sat ? `; Saturday ${sat.attendance.toLocaleString('en-US')}` : ''}.` : null;
   return { f, last, lastText };
+}
+/**
+ * A price stepper (the UI polish pass, spec §3): minus, the price in Big Shoulders, plus, over a fixed list of prices. The
+ * price itself is a spinbutton: the arrow keys step it and the list never wraps. The road's list is a window around the
+ * price (four steps either way), so it has a floor but no ceiling: no Home or End, no min or max announced. Its
+ * data-value and data-options carry what the dropdown's value and options did, for the browser checks.
+ */
+function priceStepper(id: string, list: readonly number[], value: number, label: string, onStep: (p: number) => void,
+  o: { downId: string; upId: string; downLabel: string; upLabel: string; dataValue?: string; extraClass?: string }): HTMLElement {
+  const sorted = [...list].sort((a, b) => a - b);
+  const lo = sorted[0] ?? value, hi = sorted[sorted.length - 1] ?? value;
+  const go = (p: number) => { if (p !== value) onStep(p); };
+  return h('span', { class: 'price-stepper price-control' },
+    h('button', { class: 'secondary tap44', id: o.downId, 'aria-label': o.downLabel, disabled: value <= lo, onclick: () => go(stepPrice(sorted, value, -1)) }, '−'),
+    h('span', { class: `price-value headline-figure${o.extraClass ? ` ${o.extraClass}` : ''}`, id, role: 'spinbutton', tabindex: 0, 'aria-label': label,
+      'aria-valuenow': String(value), 'aria-valuetext': price(value),
+      'data-value': o.dataValue ?? String(value), 'data-options': sorted.join(','),
+      onkeydown: (e: KeyboardEvent) => {
+        const to = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? stepPrice(sorted, value, 1) : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? stepPrice(sorted, value, -1) : null;
+        if (to === null) return;
+        e.preventDefault();
+        focusAfter = id;
+        go(to);
+      } }, price(value)),
+    h('button', { class: 'secondary tap44', id: o.upId, 'aria-label': o.upLabel, disabled: value >= hi, onclick: () => go(stepPrice(sorted, value, 1)) }, '+'));
 }
 /** The road row's consequence at each level's precision: Easy the central crowd and gate, Normal the range, Hard last week. */
 function roadConsequenceText(v: OwnerView, chosen: number): string {
@@ -5552,8 +5577,9 @@ function desk(): HTMLElement {
   // The hand-off choices sit in the bar's Delegate… beside the one primary action (D180).
   const menu = s.kind === 'decision' ? delegateMenu(`${game!.world.week}:${s.decision.key}`) : null;
   if (bar && menu) {
-    // Just before the primary action, so the two read together; at the end when the bar has none.
-    const k = bar.actions.findIndex((x) => x instanceof HTMLElement && x.classList.contains('primary'));
+    // Just before the screen's main action (the primary, or the Office's Review cards, a secondary since it commits
+    // nothing), so the two read together; at the end when the bar has none.
+    const k = bar.actions.findIndex((x) => x instanceof HTMLElement && (x.classList.contains('primary') || x.dataset.main === 'true'));
     bar.actions = k < 0 ? [...bar.actions, menu] : [...bar.actions.slice(0, k), menu, ...bar.actions.slice(k)];
   }
   return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, atCards ? showLine() : officeFold(), guideCoach(), plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
@@ -7955,7 +7981,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // Review cards commits nothing (D180): the Office stays open to change until the week runs.
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
-      h('button', { class: 'secondary', id: 'confirm-owner', disabled: over() || unanswered(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
+      h('button', { class: 'secondary', id: 'confirm-owner', 'data-main': 'true', disabled: over() || unanswered(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },
@@ -7963,43 +7989,48 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       // The road price and what it does on one line (the text pilot, TEXT-PLAN §3): the control, then the consequence;
       // what the consequence rests on, and the rent, one click away.
       ((gl, rows, warns, assume, road, change) => h('div', { class: 'form-row', id: 'price-row' },
-        h('span', { class: 'label' }, h('label', { for: 'price' }, adm ? 'Road price' : 'Ticket price'), adm ? h('span', { class: 'note' }, ' · Mon–Fri') : null),
-        h('span', { class: 'price-control' },
-          h('button', { class: 'secondary tap44', id: 'price-down', 'aria-label': 'Lower the road price', disabled: o.price <= prices[0]!, onclick: () => set({ price: stepPrice(prices, o.price, -1) }) }, '−'),
-          h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
-          h('button', { class: 'secondary tap44', id: 'price-up', 'aria-label': 'Raise the road price', disabled: o.price >= prices[prices.length - 1]!, onclick: () => set({ price: stepPrice(prices, o.price, 1) }) }, '+')),
+        h('span', { class: 'label', id: 'price-label' }, adm ? 'Road price' : 'Ticket price', adm ? h('span', { class: 'note' }, ' · Mon–Fri') : null),
+        priceStepper('price', prices, o.price, adm ? 'Road price' : 'Ticket price', (p) => set({ price: p }),
+          { downId: 'price-down', upId: 'price-up', downLabel: 'Lower the road price', upLabel: 'Raise the road price' }),
+        // The forecast as an output, then the change against the price in force (spec §3).
         h('span', { class: 'help num', id: 'price-now' },
-          h('span', { id: 'price-attendance' }, roadConsequenceText(v, o.price)),
-          change ? [' ', h('span', { class: 'note', id: 'price-change' }, change)] : null),
+          h('span', { class: 'out unit', id: 'price-attendance' }, roadConsequenceText(v, o.price)),
+          change ? [' ', h('span', { class: 'note unit', id: 'price-change' }, change)] : null),
         warns.length || assume || road || gl || rows.length ? h('div', { class: 'price-more' },
           warns.map((w) => h('p', { class: 'warn note rent-warning' }, w)),
-          assume || road || gl ? h('details', { class: 'note', id: 'price-assumptions', open: !!gl?.short },
-            h('summary', {}, 'Last week and the forecast\'s assumptions'),
+          // One Forecast details (spec §3): the assumptions, then the rent table; the rent warnings stay outside it.
+          assume || road || gl || rows.length ? h('details', { class: 'note', id: 'price-assumptions', open: !!gl?.short },
+            h('summary', {}, 'Forecast details'),
             assume ? h('p', {}, assume) : null,
             gl ? h('p', {}, h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null) : null,
-            road ? h('p', { class: 'note', id: 'price-road' }, road) : null) : null,
-          rows.length ? h('details', { class: 'note', id: 'price-halls' },
-            h('summary', {}, 'Paid seats needed to cover rent'),
+            road ? h('p', { class: 'note', id: 'price-road' }, road) : null,
+          rows.length ? h('div', { class: 'note', id: 'price-halls' },
+            h('p', { class: 'price-halls-head' }, 'Paid seats needed to cover rent'),
             h('table', { class: 'price-halls' },
               h('thead', {}, h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'num' }, 'Seats'), h('th', { class: 'num' }, 'Paid needed'), h('th', { class: 'num' }, 'Rent'))),
               h('tbody', {}, rows.map((r) => ((t) => h('tr', { 'data-town': r.id, ...(t ? { 'data-mid': String(Math.round(t.mid)) } : {}) },
                 h('td', {}, r.town), h('td', { class: 'num' }, r.seats.toLocaleString('en-US')),
                 h('td', { class: 'num' }, r.need === null ? 'not even full' : r.need.toLocaleString('en-US')),
-                h('td', { class: 'num' }, dollars(r.rent))))(roadForecast(v, o.price).f?.towns.find((x) => x.townId === r.id)))))) : null) : null))(
-        adm ? null : gateGoalLine(o.price), hallRows(v.calendar, o.price), rentWarnings(v, o.price), priceAssumptions(v, o.price), roadLastVisits(v.calendar), priceChange(v.ticketPrice, o.price)),
-      adm ? h('div', { class: 'form-row', id: 'sat-row' }, h('label', { class: 'label', for: 'sat-price' }, 'Saturday price'),
-        h('select', { id: 'sat-price', onchange: (e: Event) => { const x = (e.target as HTMLSelectElement).value; set(x === 'office' ? { sat: officeSat, satOffice: true } : { sat: x === '' ? null : Number(x), satOffice: false }); } },
-          h('option', { value: 'office', selected: byOffice() }, `The office's price (${price(officeSat ?? o.price)})`),
-          h('option', { value: '', selected: !byOffice() && satSel() === null }, `Same as the road (${price(o.price)})`),
-          satPrices.map((x) => h('option', { value: x, selected: !byOffice() && x === satSel() }, price(x)))),
-        // The price and what it does on one line (the text pilot, TEXT-PLAN §3): the effective price, then the consequence at
-        // the level's precision; under it the date, the hall and the paid house that covers it, then the notes and the target.
+                h('td', { class: 'num' }, dollars(r.rent))))(roadForecast(v, o.price).f?.towns.find((x) => x.townId === r.id)))))) : null) : null) : null))(
+        adm ? null : gateGoalLine(o.price), hallRows(v.calendar, o.price), rentWarnings(v, o.price), priceAssumptions(v, o.price), roadLastVisits(v.calendar), priceCompare(level(), v.ticketPrice, o.price, (p) => roadForecast(v, p).f?.crowd ?? null)),
+      // Saturday's price (the UI polish pass, spec §3a): two toggles, the office's price and the road's, over the same stepper
+      // as the road row; stepping makes it the owner's own price and releases both. The stepper shows the price in force.
+      adm ? h('div', { class: 'form-row', id: 'sat-row' }, h('span', { class: 'label', id: 'sat-label' }, 'Saturday price'),
+        ((mode) => h('span', { class: 'sat-control' },
+          h('span', { class: 'sat-toggles' },
+            h('button', { class: 'ghost', id: 'sat-by-office', 'aria-pressed': String(mode === 'office'), onclick: () => set({ sat: officeSat, satOffice: true }) }, `The office's price (${price(officeSat ?? o.price)})`),
+            h('button', { class: 'ghost', id: 'sat-by-road', 'aria-pressed': String(mode === 'road'), onclick: () => set({ sat: null, satOffice: false }) }, `Same as the road (${price(o.price)})`)),
+          priceStepper('sat-price', satPrices, satPrice(), 'Saturday price', (x) => set({ sat: x, satOffice: false }),
+            { downId: 'sat-down', upId: 'sat-up', downLabel: 'Lower Saturday\'s price', upLabel: 'Raise Saturday\'s price', dataValue: mode === 'office' ? 'office' : mode === 'road' ? '' : String(satSel()) })))(
+          satMode(byOffice(), byOffice() ? null : satSel())),
+        // What the price does, at the level's precision (the text pilot, TEXT-PLAN §3), as an output; the range or the
+        // assumption in one Forecast details; under it the date, the hall and the paid house that covers it, the notes, the target.
         ((sl, gl) => [h('span', { class: 'help num', id: 'sat-now' },
-            h('span', { class: 'num', id: 'sat-eff' }, `= ${price(satPrice())}`),
-            sl.expected ? [' · ', h('span', { id: 'sat-expected' }, sl.expected)] : null,
-            sl.range ? h('details', { class: 'note', id: 'sat-range' }, h('summary', {}, 'Range'), sl.range) : null,
-            // Normal's assumption opens like Easy's range: a tooltip doesn't reach a phone (the text pilot's final review).
-            !sl.range && sl.why ? h('details', { class: 'note', id: 'sat-why' }, h('summary', {}, 'What it assumes'), sl.why) : null),
+            sl.expected ? h('span', { class: 'out unit', id: 'sat-expected' }, sl.expected) : null,
+            sl.range || sl.why ? h('details', { class: 'note', id: 'sat-details' }, h('summary', {}, 'Forecast details'),
+              sl.range ? h('p', { id: 'sat-range' }, sl.range) : null,
+              // Normal's assumption opens like Easy's range: a tooltip doesn't reach a phone (the text pilot's final review).
+              !sl.range && sl.why ? h('p', { id: 'sat-why' }, sl.why) : null) : null),
           h('div', { class: 'price-more' },
             h('p', { class: 'note', id: 'sat-line', 'data-this': sl.thisWeek ? 'true' : null }, sl.line),
             satNote() ? h('p', { class: 'note', id: 'sat-note' }, satNote()) : null,

@@ -19,6 +19,21 @@ export function stepPrice(list: readonly number[], current: number, dir: -1 | 1)
 export const priceChange = (current: number, draft: number): string | null => (current === draft ? null : `${money(current)} → ${money(draft)}`);
 
 /**
+ * The draft against the price in force (the UI polish pass, spec §3): "$2.00 → $2.25 · about 160 fewer paid than at $2.00".
+ * The baseline is the forecast at the price in force, never last week's actual crowd. Easy compares the centres, Normal the
+ * ranges' midpoints, both with "about"; Hard, or no forecast, only the price change.
+ */
+export function priceCompare(level: Level, current: number, draft: number, at: (p: number) => { mid: number; low: number; high: number } | null): string | null {
+  const change = priceChange(current, draft);
+  if (!change || level === 'hard') return change;
+  const now = at(current), then = at(draft);
+  if (!now || !then) return change;
+  const c = (x: { mid: number; low: number; high: number }) => (level === 'easy' ? x.mid : (x.low + x.high) / 2);
+  const d = Math.round(c(then) - c(now));
+  return `${change} · ${d === 0 ? `about the same paid as at ${money(current)}` : `about ${n(Math.abs(d))} ${d < 0 ? 'fewer' : 'more'} paid than at ${money(current)}`}`;
+}
+
+/**
  * What the road price does, at each level's precision: Easy the central crowd and gate, Normal the range, Hard last week.
  * `played` is whether any week has been played: the opening-price line belongs only to the first week, and a later week
  * with no loop nights last week still gets the forecast (or, on Hard, says so).
@@ -45,3 +60,9 @@ export function rentWarning(level: Level, town: string, capacity: number, f: { l
 
 /** One row of the rent table: paid seats needed at this price, or null when even a full house doesn't cover it. */
 export interface HallRow { town: string; seats: number; need: number | null; rent: number }
+
+/**
+ * Which Saturday price is in force (the UI polish pass, spec §3a): the office's (it prices each Saturday on its record
+ * there), the road's (Saturday follows it), or a price of the owner's own. At most one of the two toggles is pressed.
+ */
+export const satMode = (byOffice: boolean, own: number | null): 'office' | 'road' | 'own' => (byOffice ? 'office' : own === null ? 'road' : 'own');

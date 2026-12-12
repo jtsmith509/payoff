@@ -126,7 +126,8 @@ function shimResults(page) {
   return page;
 }
 async function fresh(browser, init, opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+  // opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass).
+  const ctx = await browser.newContext(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : { viewport: { width: 1100, height: 900 } });
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a newcomer.
   if (init) await ctx.addInitScript(init);
   const page = shimResults(await ctx.newPage());
@@ -202,6 +203,25 @@ async function lineup(page) {
   if (await page.$('#loop-card.builder #use-proposal')) await page.click('#use-proposal');
 }
 /** Open the loop card's builder: the week's "Book the main event" on an ordinary week, or the loop card's own button (D131 J1). */
+/**
+ * The price steppers (the UI polish pass, spec §3): the value and the list of prices, as the dropdowns' value and options
+ * were ('office' and '' for Saturday's two toggles); pickPrice steps there by the arrow keys, or presses a toggle.
+ */
+const priceOf = (page, sel) => page.$eval(sel, (e) => e.getAttribute('data-value'));
+const priceListOf = (page, sel) => page.$eval(sel, (e) => (e.getAttribute('data-options') || '').split(',').filter(Boolean));
+const priceText = (c) => `$${(Number(c) / 100).toFixed(2)}`;
+async function pickPrice(page, sel, value) {
+  value = String(value);
+  if (sel === '#sat-price' && (value === 'office' || value === '')) { await page.click(value === 'office' ? '#sat-by-office' : '#sat-by-road'); return; }
+  for (let k = 0; k < 80; k++) {
+    if ((await priceOf(page, sel)) === value) return;
+    const cur = Number(await page.$eval(sel, (e) => e.getAttribute('aria-valuenow')));
+    await page.focus(sel);
+    await page.keyboard.press(Number(value) > cur ? 'ArrowUp' : 'ArrowDown');
+    if (Number(await page.$eval(sel, (e) => e.getAttribute('aria-valuenow'))) === cur) throw new Error(`pickPrice: ${sel} stuck at ${cur} short of ${value}`);
+  }
+  throw new Error(`pickPrice: ${sel} never reached ${value}`);
+}
 async function buildLoop(page) {
   await page.waitForSelector('#build-loop, #book-main, #loop-card.builder', { timeout: 60000 });
   if (await page.$('#loop-card.builder')) return openList(page);
@@ -718,9 +738,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(widths.every((x) => x <= 390), `the Office fits a 390 px phone in weeks 40 and 41 (${widths.join(', ')} px)`);
     check(Number(ran) === 41 && !!(await page.$('#week-review')), `Approve and run plays the week and opens the Office step on the week in review (week ${ran})`);
     if (await page.$('#price')) {
-      const options = await page.$$eval('#price option', (os) => os.map((o) => ({ v: o.value, t: o.textContent.split(' · ')[0], s: o.selected })));
+      const cur0 = await priceOf(page, '#price');
+      const options = (await priceListOf(page, '#price')).map((v) => ({ v, t: priceText(v), s: v === cur0 }));
       const pick = options.find((o) => !o.s);
-      await page.selectOption('#price', pick.v);
+      await pickPrice(page, '#price', pick.v);
       // The row says the change beside the price (the text pilot): "$1.75 → $2.00".
       const changed = (await page.textContent('#price-change').catch(() => '')) ?? '';
       const from = options.find((o) => o.s)?.t;
@@ -729,9 +750,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const receipt = await page.textContent('#receipt');
       await page.click('#run-week');
       await page.waitForSelector('#price-now');
-      const now = await page.$eval('#price', (e) => e.value);
+      const now = await priceOf(page, '#price');
       const noChange = !(await page.$('#price-change'));
-      check(two && /yours/.test(receipt) && receipt.includes(pick.t) && changed === `${from} → ${pick.t}` && now === pick.v && noChange, `delegating keeps an edited price, the row and the receipt mark it, and it is next week's price, unchanged there (${pick.t}; ${changed}; ${now})`);
+      check(two && /yours/.test(receipt) && receipt.includes(pick.t) && changed.startsWith(`${from} → ${pick.t}`) && now === pick.v && noChange, `delegating keeps an edited price, the row and the receipt mark it, and it is next week's price, unchanged there (${pick.t}; ${changed}; ${now})`);
     } else check(false, 'week 41 opened on the office');
     await page.click('#play-ahead summary');
     const last = await page.$$eval('#play-target option', (os) => os.at(-1).value);
@@ -1224,10 +1245,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 3);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const opts = await page.$$eval('#price option', (os) => os.map((o) => o.textContent));
+    const opts = (await priceListOf(page, '#price')).map(priceText);
     const cheapAt = await page.textContent('#price-attendance');
     const assume = await page.textContent('#price-assumptions');
-    await page.selectOption('#price', { index: opts.length - 1 });
+    await pickPrice(page, '#price', (await priceListOf(page, '#price')).at(-1));
     const dearAt = await page.textContent('#price-attendance');
     const office = await page.textContent('.desk');
     const nums = (t) => (t.match(/^([\d,]+)–([\d,]+) paid$/) ?? []).slice(1).map((x) => Number(x.replace(/,/g, '')));
@@ -1309,8 +1330,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page } = await fresh(browser);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const opts = await page.$$eval('#price option', (os) => os.map((o) => o.value));
-    await page.selectOption('#price', opts.at(-1));
+    const opts = await priceListOf(page, '#price');
+    await pickPrice(page, '#price', opts.at(-1));
     const chosen = Number(opts.at(-1));
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', { index: 0 });
@@ -4364,9 +4385,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // Ticket price: the reset wakes up and the bar's line names the new price before anything is committed.
     // Reset appears only when there's something to reset (D180): absent before a change, enabled after one.
     const resetBefore = !(await page.$('#reset-owner'));
-    const opts = await page.$$eval('#price option', (os) => os.map((o) => o.value));
-    const cur = await page.inputValue('#price');
-    await page.selectOption('#price', opts[Math.min(opts.indexOf(cur) + 1, opts.length - 1)]);
+    const opts = await priceListOf(page, '#price');
+    const cur = await priceOf(page, '#price');
+    await pickPrice(page, '#price', opts[Math.min(opts.indexOf(cur) + 1, opts.length - 1)]);
     const priced = { reset: (await page.$('#reset-owner')) ? await page.$eval('#reset-owner', (b) => b.disabled) : true, line: await page.textContent('#owner-commit-line') };
     await page.click('#confirm-owner');
     await page.waitForSelector('#book-main');
@@ -4475,14 +4496,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const office = await page.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
       const set = (els, f) => [...new Set(els.map((e) => Math.round(f(r(e)))))];
-      // The road price's stepper (the text pilot) is one control: − and + around its select, the group in the column.
-      const ctl = [...document.querySelectorAll('.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value, .form-row > .price-control')].filter((e) => e.classList.contains('price-control') || !e.closest('.price-control'));
+      // The road price's stepper is one control: − and + around the price, the group in the column. It is its own kind of
+      // control (the UI polish pass, spec §3), so its height is its buttons' and it keeps its own width; Saturday's is its two
+      // toggles and its stepper, one group in the column.
+      const ctl = [...document.querySelectorAll('.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value, .form-row > .price-control, .form-row > .sat-control')].filter((e) => e.matches('.price-control, .sat-control') || !e.closest('.price-control, .sat-control'));
       // A note beside a control: the Talent row's line spans the row from the controls' column, its button in the label's (the text pilot).
       const help = [...document.querySelectorAll('.form-row > .help')].filter((e) => ctl.some((c) => c.closest('.form-row') === e.closest('.form-row')));
       // The December budget is a grid (D180): its dollar fields share one width, and the grid stays inside the page.
       const grid = document.getElementById('budget-grid');
       const dollars = grid ? set([...grid.querySelectorAll('.dollar-field')], (b) => b.width) : [];
-      return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl, (b) => b.width), heights: [...new Set(ctl.map((e) => Math.round(r(e.classList.contains('price-control') ? e.querySelector('select') : e).height)))], lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
+      return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl.filter((e) => !e.matches('.price-control, .sat-control')), (b) => b.width), heights: [...new Set(ctl.map((e) => Math.round(r(e.matches('.price-control, .sat-control') ? e.querySelector('button') : e).height)))], lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
         rows: set([...document.querySelectorAll('.form-row')].filter((e) => !e.querySelector('#price, #sat-price')), (b) => b.height),
         priceRows: [...document.querySelectorAll('.form-row')].filter((e) => e.querySelector('#price, #sat-price')).map((e) => Math.round(r(e).height)), width: document.documentElement.scrollWidth };
     });
@@ -4498,7 +4521,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { rows: rows.length, heights: [...new Set(rows.map((e) => Math.round(r(e).height)))], outside,
         sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth };
     });
-    const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1 && office.priceRows.length >= 1 && office.priceRows.every((h) => h >= office.rows[0]))) && office.width <= vp.width;
+    const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length <= 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1 && office.priceRows.length >= 1 && office.priceRows.every((h) => h >= office.rows[0]))) && office.width <= vp.width;
     const muOk = mu.rows > 5 && mu.heights.length === 1 && mu.outside === 0 && mu.sides <= 1 && mu.width <= vp.width;
     check(officeOk && muOk && errors.length === 0,
       `${tag}: the Office's controls share one size and column with every row one height, and the Matchups rows are one height with every cell inside its row (${JSON.stringify({ office, mu })})`);
@@ -4724,7 +4747,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await playTo(page, 43);
-    await page.selectOption('#price', await page.$$eval('#price option', (os) => os[0].value));
+    await pickPrice(page, '#price', (await priceListOf(page, '#price'))[0]);
     await page.click('#confirm-owner');
     await page.waitForSelector('#show-bill');
     const before = { scene: !!(await page.$('.show-stage .venue-pic svg.vs-before')), scale: await page.$eval('.show-stage .venue-pic svg', (v) => v.getBoundingClientRect().width / v.viewBox.baseVal.width), faces: await page.$$eval('#show-bill .sb-face svg', (s) => s.length) };
@@ -5970,8 +5993,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const top = await page.$eval('#price', (s) => s.options[s.options.length - 1].value);
-    await page.selectOption('#price', top);
+    const top = (await priceListOf(page, '#price')).at(-1);
+    await pickPrice(page, '#price', top);
     await page.click('#confirm-owner');
     await runCards(page);
     await page.waitForSelector('#results-screen', { timeout: 60000 });
@@ -5991,7 +6014,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    await page.selectOption('#price', top);
+    await pickPrice(page, '#price', top);
     // Only the Office's first priority shows: when it is the thin towns, its link compares their visits.
     const prio = await page.$eval('#office-priority', (e) => ({ kind: e.getAttribute('data-kind'), go: e.querySelector('#priority-go')?.textContent ?? '' })).catch(() => ({ kind: null, go: '' }));
     await page.click('#confirm-owner');
@@ -6840,7 +6863,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#playtest-open-c6-w38');
     await page.waitForSelector('#price-goal', { timeout: 240000 });
     // The price list centres on the current price, so each end is read after the last choice.
-    const at = async (end) => { const os = await page.$$eval('#sat-price option', (xs) => xs.map((o) => o.value).filter((v) => v !== '' && v !== 'office')); await page.selectOption('#sat-price', end === 'low' ? os[0] : os.at(-1)); return page.textContent('#price-goal'); };
+    const at = async (end) => { const os = await priceListOf(page, '#sat-price'); await pickPrice(page, '#sat-price', end === 'low' ? os[0] : os.at(-1)); return page.textContent('#price-goal'); };
     const low = await at('low'), high = await at('high');
     // Beside the price (the Vacant Belt playtest): the prices that make the target, and the road's towns at their last visit.
     const ladder = await page.textContent('#price-ladder').catch(() => ''), road = await page.textContent('#price-road').catch(() => '');
@@ -7614,9 +7637,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       menu: !!document.querySelector('.action-bar #delegate-menu:not([open])') && !document.querySelector('#delegate-run').checkVisibility(),
       beside: [...document.querySelectorAll('.ab-actions > *')].slice(-2).map((e) => e.id).join(' '),
     }));
-    const prices = await page.$$eval('#price option', (os) => os.map((o) => o.value));
-    const pick = prices[prices.indexOf(await page.inputValue('#price')) + 1];
-    await page.selectOption('#price', pick);
+    const prices = await priceListOf(page, '#price');
+    const pick = prices[prices.indexOf(await priceOf(page, '#price')) + 1];
+    await pickPrice(page, '#price', pick);
     const changed = { reset: !!(await page.$('#reset-owner')), status: await page.textContent('#owner-commit-line') };
     await page.click('#confirm-owner');
     await page.waitForSelector('#office-fold', { timeout: 60000 });
@@ -7631,8 +7654,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const week = (await saved(page)).world.week;
     await page.click('#change-office');
     await page.waitForSelector('#price');
-    const reopened = { price: await page.inputValue('#price'), reset: !!(await page.$('#reset-owner')), week: (await saved(page)).world.week };
-    await page.selectOption('#price', prices[prices.indexOf(pick) - 1]);
+    const reopened = { price: await priceOf(page, '#price'), reset: !!(await page.$('#reset-owner')), week: (await saved(page)).world.week };
+    await pickPrice(page, '#price', prices[prices.indexOf(pick) - 1]);
     await page.click('#confirm-owner');
     await page.waitForSelector('#office-fold', { timeout: 60000 });
     const notice = (await page.$('#cards-notice')) ? await page.textContent('#cards-notice') : '';
@@ -7673,8 +7696,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await newRun(page, 1);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const prices = await page.$$eval('#price option', (os) => os.map((o) => o.value));
-    await page.selectOption('#price', prices[prices.indexOf(await page.inputValue('#price')) + 1]);
+    const prices = await priceListOf(page, '#price');
+    await pickPrice(page, '#price', prices[prices.indexOf(await priceOf(page, '#price')) + 1]);
     const office = (await page.textContent('#owner-commit-line')).trim();
     await page.click('#confirm-owner');
     await buildLoop(page);
@@ -7983,7 +8006,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       goalBases: [...document.querySelectorAll('#sat-goals .goal > span')].map((g) => { const c = g.cloneNode(true); c.querySelector('.goal-progress')?.remove(); return c.textContent; }),
       visitor: document.querySelector('#visitor-terms')?.textContent ?? '', counter: !!document.querySelector('#visitor-counter'), dates: document.querySelectorAll('#visitor-dates select').length,
       slip: document.querySelector('#sat-slip')?.textContent ?? '', slipGo: document.querySelector('#sat-slip-go')?.textContent ?? '', slipNote: document.querySelector('#sat-slip .note')?.textContent ?? '',
-      prioKind: document.querySelector('#office-priority')?.getAttribute('data-kind') ?? '', eff: document.querySelector('#sat-eff')?.textContent ?? '' }));
+      prioKind: document.querySelector('#office-priority')?.getAttribute('data-kind') ?? '', eff: document.querySelector('#sat-price')?.getAttribute('aria-valuetext') ?? '' }));
     await page.click('#intro-see-terms');
     const seeTerms = await page.evaluate(() => document.activeElement?.id ?? '');
     const champ = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const c = s.scenario.champion; return !!c && s.world.promotion.roster.includes(c); });
@@ -8110,9 +8133,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
       if (await page.$('#intro-close')) await page.click('#intro-close');
-      if (wk === 23) { price0 = await page.inputValue('#price'); top = await page.$eval('#price', (e) => e.options[e.options.length - 1].textContent); }
+      if (wk === 23) { price0 = await priceOf(page, '#price'); top = priceText((await priceListOf(page, '#price')).at(-1)); }
       // Under the admission rules (D199) his dates are Saturdays at Saturday's own price; the road keeps the office's.
-      if (approach === 'money' && wk >= 25) await page.selectOption('#sat-price', wk <= 27 ? '350' : price0);
+      if (approach === 'money' && wk >= 25) await pickPrice(page, '#sat-price', wk <= 27 ? '350' : price0);
       if (approach === 'town' && wk === 23) { await page.selectOption('#visitor-town-27', '1'); await page.selectOption('#visitor-town-28', '1'); }
       if (approach === 'star' && wk === 27) await page.check(`#visitor-loss-${ids.p}`);
       await page.click('#confirm-owner');
@@ -8483,17 +8506,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // The rent table in the price row's detail (the text pilot): Town, Seats, Paid needed, Rent.
     const hallRowsOf = () => page.$$eval('#price-halls tbody tr', (rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
     const need = (rows, name) => Number((rows.find((r) => r[0] === name)?.[2] ?? 'NaN').replace(/,/g, ''));
-    const p0 = Number(await page.inputValue('#price'));
+    const p0 = Number(await priceOf(page, '#price'));
     const line0 = await hallRowsOf();
     // The whole table shows once opened: nothing in the price row is clamped (I287).
     await page.click('#price-halls > summary');
     const unclipped = await page.evaluate(() => { const n = document.querySelector('#price-row'), l = document.querySelector('#price-halls table'); return !!n && !!l && n.scrollHeight <= n.clientHeight + 1 && l.getBoundingClientRect().bottom <= n.getBoundingClientRect().bottom + 1; });
-    const p1 = await page.$$eval('#price option', (os, p) => Number(os.map((o) => o.value).find((v) => Number(v) > p) ?? p), p0);
-    await page.selectOption('#price', String(p1));
+    const p1 = Number((await priceListOf(page, '#price')).find((v) => Number(v) > p0) ?? p0);
+    await pickPrice(page, '#price', String(p1));
     const line1 = await hallRowsOf();
     const harbor = start.towns[0];
     const breakEven = (p) => Math.ceil((Math.round(0.27 * harbor[1]) * 100) / p);
-    await page.selectOption('#price', String(p0));
+    await pickPrice(page, '#price', String(p0));
     // The letterhead's territory.
     await page.click('#mast-crest');
     await page.waitForSelector('#promotion-card');
@@ -8592,8 +8615,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const start = await page.evaluate(() => { const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world; return { admission: w.admission ?? null, sat: w.promotion.saturdayPrice ?? null }; });
     const label0 = ((await page.textContent('#sat-row .label').catch(() => '')) ?? '').trim();
-    const road0 = ((await page.textContent('label[for="price"]')) ?? '').trim();
-    const follow0 = await page.$eval('#sat-price', (e) => e.value).catch(() => null);
+    const road0 = ((await page.$eval('#price-label', (e) => e.firstChild?.textContent ?? '')) ?? '').trim();
+    const follow0 = await priceOf(page, '#sat-price').catch(() => null);
     const line0 = (await page.textContent('#sat-line').catch(() => '')) ?? '';
     const playWeek = async () => {
       await page.click('#confirm-owner');
@@ -8621,11 +8644,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // To the first big show's week, playing the booker's cards.
     for (let k = 0; k < 6 && !(await thisSaturday()); k++) { await playWeek(); await nextWeek(); }
     const satWeek = (await saved(page)).world.week + 1;
-    const road = Number(await page.inputValue('#price'));
+    const road = Number(await priceOf(page, '#price'));
     const want = road + 75;
-    await page.selectOption('#sat-price', String(want));
+    await pickPrice(page, '#sat-price', String(want));
     const commit = (await page.textContent('#owner-commit-line')) ?? '';
-    const effSet = (await page.textContent('#sat-eff').catch(() => '')) ?? '';
+    const effSet = (await page.getAttribute('#sat-price', 'aria-valuetext').catch(() => '')) ?? '';
     const lineSet = (await page.textContent('#sat-line')) ?? '';
     const noteSet = (await page.textContent('#sat-note').catch(() => '')) ?? '';
     const expectedSet = (await page.textContent('#sat-expected').catch(() => '')) ?? '';
@@ -8642,10 +8665,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const shows = s1.world.history.at(-1).shows;
     const bill = (s1.bills ?? []).find((b) => b.week === satWeek);
     await nextWeek();
-    const kept = await page.inputValue('#sat-price');
-    await page.selectOption('#sat-price', '');
+    const kept = await priceOf(page, '#sat-price');
+    await pickPrice(page, '#sat-price', '');
     const commitBack = (await page.textContent('#owner-commit-line')) ?? '';
-    await page.selectOption('#sat-price', String(want));
+    await pickPrice(page, '#sat-price', String(want));
     const logged = (await saved(page)).log.filter((e) => e.answers && e.answers.owner && e.answers.owner.saturdayPrice !== undefined).map((e) => e.answers.owner.saturdayPrice);
     // A rebuild by replaying the decisions charges the same prices.
     const before = (await saved(page)).world.history.map((x) => x.shows.map((y) => y.price).join(',')).join('|');
@@ -8663,12 +8686,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const oldRow = !!(await page.$('#sat-row'));
-    const oldLabel = ((await page.textContent('label[for="price"]')) ?? '').trim();
+    const oldLabel = ((await page.$eval('#price-label', (e) => e.firstChild?.textContent ?? '')) ?? '').trim();
     await ctx.close();
     const money = (c) => `$${(c / 100).toFixed(2)}`;
     const big = shows.filter((x) => x.kind !== 'loop'), loop = shows.filter((x) => x.kind === 'loop');
     check(start.admission?.version === 1 && start.sat === null && label0 === 'Saturday price' && road0 === 'Road price' && follow0 === 'office' && line0.length > 0
-      && !!satTown && effSet === `= ${money(want)}` && commit.includes(`Saturday the road's price → ${money(want)}`) && noteSet === `Saturday admission ${money(want)} · road ${money(road)} (was the road's ${money(road)})`
+      && !!satTown && effSet === money(want) && commit.includes(`Saturday the road's price → ${money(want)}`) && noteSet === `Saturday admission ${money(want)} · road ${money(road)} (was the road's ${money(road)})`
       && /^(~[\d,]+ paid · ~\$[\d,]+ at the gate|[\d,]+(–[\d,]+)? paid|at least [\d,]+ paid, up to a full house|No estimate: the office has no Saturday in [A-Z][\w ]+ on its books\.)$/.test(expectedSet)
       && expectedSet.startsWith('No estimate') === !s0Houses
       && (expectedSet.startsWith('No estimate') || /^What it assumes(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(whySet))
@@ -8694,7 +8717,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const office = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', satRow: !!document.querySelector('#sat-row'),
-      label: (document.querySelector('label[for="price"]')?.textContent ?? '').trim(), bids: !!document.querySelector('#bids'), rebuilt: /rebuilt on this version/.test(document.querySelector('#app')?.textContent ?? '') }));
+      label: (document.querySelector('#price-label')?.textContent ?? '').trim(), bids: !!document.querySelector('#bids'), rebuilt: /rebuilt on this version/.test(document.querySelector('#app')?.textContent ?? '') }));
     const s0 = await saved(page);
     // Its deadline week, left unanswered (it stays with Channel 6), played as the office books it.
     await page.click('#confirm-owner');
@@ -8725,7 +8748,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const office = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', satRow: !!document.querySelector('#sat-row'),
-      label: (document.querySelector('label[for="price"]')?.textContent ?? '').trim(), rebuilt: /rebuilt on this version/.test(document.querySelector('#app')?.textContent ?? '') }));
+      label: (document.querySelector('#price-label')?.textContent ?? '').trim(), rebuilt: /rebuilt on this version/.test(document.querySelector('#app')?.textContent ?? '') }));
     for (let k = 0; k < 9 && (await saved(page)).world.week < 50; k++) if ((await playOfficeWeek(page)) === null) break;
     const s = await saved(page);
     const weeks = s.world.history.filter((x) => x.week > 41).map((x) => ({ week: x.week, prices: [...new Set(x.shows.map((y) => y.price))] }));
@@ -8754,7 +8777,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const office = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', satRow: !!document.querySelector('#sat-row'),
-      sat: document.querySelector('#sat-price')?.value ?? null, road: document.querySelector('#price')?.value ?? null,
+      sat: document.querySelector('#sat-price')?.getAttribute('data-value') ?? null, road: document.querySelector('#price')?.getAttribute('data-value') ?? null,
       note: document.querySelector('#sat-note')?.textContent ?? '', line: document.querySelector('#sat-line')?.textContent ?? '', this: document.querySelector('#sat-line')?.dataset.this ?? '',
       office: document.querySelector('#sat-office')?.textContent ?? '' }));
     const receipt = await playOfficeWeek(page);
@@ -8786,41 +8809,41 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const weekNow = async () => (await saved(page)).world.week + 1;
-    const road0 = Number(await page.inputValue('#price'));
+    const road0 = Number(await priceOf(page, '#price'));
     const want = road0 + 75;
-    await page.selectOption('#sat-price', String(want));
+    await pickPrice(page, '#sat-price', String(want));
     const steps = {};
     while ((await weekNow()) < 4) await playOfficeWeek(page);
-    steps.held = { sat: await page.inputValue('#sat-price'), saved: (await saved(page)).world.promotion.saturdayPrice ?? null, loops: [] };
+    steps.held = { sat: await priceOf(page, '#sat-price'), saved: (await saved(page)).world.promotion.saturdayPrice ?? null, loops: [] };
     { const s3 = await saved(page); steps.held.loops = [1, 2, 3].map((wk) => pricesOf(s3, wk).loop.join()); }
-    await page.selectOption('#sat-price', '');
+    await pickPrice(page, '#sat-price', '');
     await playOfficeWeek(page);
     const s4 = await saved(page);
-    steps.reset = { w4: pricesOf(s4, 4), saved: s4.world.promotion.saturdayPrice ?? null, sat: await page.inputValue('#sat-price') };
+    steps.reset = { w4: pricesOf(s4, 4), saved: s4.world.promotion.saturdayPrice ?? null, sat: await priceOf(page, '#sat-price') };
     const road1 = road0 + 25;
-    await page.selectOption('#price', String(road1));
+    await pickPrice(page, '#price', String(road1));
     while ((await weekNow()) < 8) await playOfficeWeek(page);
-    steps.follow = { sat: await page.inputValue('#sat-price'), note: (await page.textContent('#sat-note').catch(() => '')) ?? '' };
+    steps.follow = { sat: await priceOf(page, '#sat-price'), note: (await page.textContent('#sat-note').catch(() => '')) ?? '' };
     await playOfficeWeek(page);
     const s8 = await saved(page);
     steps.w8 = pricesOf(s8, 8);
     const want2 = road1 + 50;
-    await page.selectOption('#sat-price', String(want2));
+    await pickPrice(page, '#sat-price', String(want2));
     while ((await weekNow()) < 13) await playOfficeWeek(page);
     const s12 = await saved(page);
     steps.w12 = pricesOf(s12, 12);
     const held = [];
-    while ((await weekNow()) < 17) { held.push(await page.inputValue('#sat-price')); await playOfficeWeek(page); }
-    held.push(await page.inputValue('#sat-price'));
+    while ((await weekNow()) < 17) { held.push(await priceOf(page, '#sat-price')); await playOfficeWeek(page); }
+    held.push(await priceOf(page, '#sat-price'));
     const line17 = ((await page.textContent('#sat-line').catch(() => '')) ?? '') + ((await page.$eval('#sat-line', (e) => e.dataset.this).catch(() => '')) === 'true' ? ' [this]' : '');
     await playOfficeWeek(page);
     const s17 = await saved(page);
     steps.gap = { held, line17, w17: pricesOf(s17, 17), between: [13, 14, 15, 16].map((wk) => pricesOf(s17, wk).big.length), houses: s17.world.promotion.saturdayHouses?.['T-A'] ?? null };
     // "The office's price" hands Saturday back (the 0.57.0 review): saved as the office's, and shown as it from then on.
-    await page.selectOption('#sat-price', 'office');
-    const officeOpt = ((await page.textContent('#sat-price option[value="office"]')) ?? '').trim();
+    await pickPrice(page, '#sat-price', 'office');
+    const officeOpt = ((await page.textContent('#sat-by-office')) ?? '').trim();
     await playOfficeWeek(page);
-    steps.office = { opt: officeOpt, by: (await saved(page)).world.promotion.saturdayBy ?? null, sel: await page.inputValue('#sat-price') };
+    steps.office = { opt: officeOpt, by: (await saved(page)).world.promotion.saturdayBy ?? null, sel: await priceOf(page, '#sat-price') };
     await ctx.close();
     check(steps.held.sat === String(want) && steps.held.saved === want && steps.held.loops.length === 3 && steps.held.loops.every((x) => x === String(road0))
       && steps.reset.w4.big.length === 1 && steps.reset.w4.big[0].price === road0 && steps.reset.w4.loop.join() === String(road0) && steps.reset.saved === null && steps.reset.sat === ''
@@ -9025,12 +9048,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         seen.marketSet = (await page.textContent('#bids-market-plan-set').catch(() => null)) ?? null;
         const est = async () => ({ draw: (await page.textContent('#bids-market-draw').catch(() => '')) ?? '', use: !!(await page.$('#bids-market-plan-use')), set: !!(await page.$('#bids-market-plan-set')),
           plan: await page.evaluate(() => document.body.textContent.match(/would draw about ([\d,]+) today/)?.[1] ?? null) });
-        const price0 = await page.inputValue('#sat-price');
+        const price0 = await priceOf(page, '#sat-price');
         const before = await est();
-        const top = await page.$$eval('#sat-price option', (xs) => xs.map((o) => o.value).filter((v) => v !== '' && v !== 'office').at(-1));
-        await page.selectOption('#sat-price', top);
+        const top = (await priceListOf(page, '#sat-price')).at(-1);
+        await pickPrice(page, '#sat-price', top);
         const raised = await est();
-        await page.selectOption('#sat-price', price0);
+        await pickPrice(page, '#sat-price', price0);
         seen.lastCall = { price0, top, before, raised, back: await est() };
       }
       const pr = await page.evaluate(() => document.body.innerText.match(/Following the Office's plan: [^.]+\.[^]{0,80}/)?.[0] ?? null);
@@ -9330,13 +9353,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('label[for="bids-network"]');
-    await page.selectOption('#price', '150');
-    await page.selectOption('#sat-price', 'office');
-    const before = ((await page.textContent('#sat-price option[value="office"]')) ?? '').match(/\$(\d\.\d\d)/)?.[1] ?? null;
-    await page.selectOption('#price', '225');
+    await pickPrice(page, '#price', '150');
+    await pickPrice(page, '#sat-price', 'office');
+    const before = ((await page.textContent('#sat-by-office')) ?? '').match(/\$(\d\.\d\d)/)?.[1] ?? null;
+    await pickPrice(page, '#price', '225');
     const wk = await page.$$eval('#bids-market option', (os) => os.map((o) => o.value).filter(Boolean)[0]);
     await page.selectOption('#bids-market', wk);
-    const seen = await page.evaluate(() => ({ sel: document.querySelector('#sat-price').value, opt: document.querySelector('#sat-price option[value="office"]').textContent,
+    const seen = await page.evaluate(() => ({ sel: document.querySelector('#sat-price').getAttribute('data-value'), opt: document.querySelector('#sat-by-office').textContent,
       floor: document.querySelector('#bids-market-floor')?.textContent ?? '' }));
     const office = seen.opt.match(/\$(\d\.\d\d)/)?.[1] ?? null, floor = seen.floor.match(/ at \$(\d\.\d\d)/)?.[1] ?? null;
     await ctx.close();
@@ -9369,7 +9392,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         primaries: [...document.querySelectorAll('main button.primary, #action-bar button.primary')].filter(vis).map((b) => b.id),
         useClass: use?.className ?? null, useShadow: use ? window.getComputedStyle(use).boxShadow : null,
         stepBg: cur ? window.getComputedStyle(cur).backgroundColor : null,
-        fieldShadow: window.getComputedStyle(document.querySelector('select#price')).boxShadow, accent,
+        fieldShadow: window.getComputedStyle(document.querySelector('#bout-minutes, select, input[type="number"], input[type="search"]')).boxShadow, accent,
       };
     });
     const focusPrice = async () => {
@@ -9421,21 +9444,22 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.waitForSelector('#price-row', { timeout: 60000 });
       // Down to the floor by the step button: the list is a window around the price, so its first option isn't the floor.
       for (let k = 0; k < 40 && !(await page.$eval('#price-down', (x) => x.disabled)); k++) await page.click('#price-down');
-      const floor = await page.$eval('#price', (x) => x.value);
+      const floor = await priceOf(page, '#price');
       const t = { floor, downDisabled: await page.$eval('#price-down', (x) => x.disabled), upDisabled: await page.$eval('#price-up', (x) => x.disabled), warns: await page.$$eval('.rent-warning', (xs) => xs.map((x) => x.textContent)), att: await page.textContent('#price-attendance'),
         mids: await page.$$eval('#price-halls tbody tr', (rs) => rs.map((r) => r.getAttribute('data-mid'))) };
       if (lvl === 'easy') {
-        // From the keyboard: Tab onto the raise step, Enter moves the price one step; back onto the select, ArrowDown moves it to the next option.
+        // From the keyboard: Tab onto the raise step, Enter moves the price one step; back onto the price (a spinbutton, the UI
+        // polish pass), ArrowDown lowers it one step.
         await page.focus('#price');
         await page.keyboard.press('Tab');
         t.upFocused = await page.evaluate(() => document.activeElement?.id);
         await page.keyboard.press('Enter');
-        t.afterUp = await page.$eval('#price', (e) => e.value);
+        t.afterUp = await priceOf(page, '#price');
         t.stillOnUp = await page.evaluate(() => document.activeElement?.id);
         await page.keyboard.press('Shift+Tab');
         await page.keyboard.press('ArrowDown');
         await page.waitForTimeout(200);
-        t.afterDown = await page.$eval('#price', (e) => e.value);
+        t.afterDown = await priceOf(page, '#price');
       }
       t.errors = errors;
       seen[lvl] = t;
@@ -9450,7 +9474,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(e.warns.length > 0 && easyTowns.length === e.warns.length && e.warns.some((w) => /short of the rent$/.test(w))
       && normalTowns.length === n.warns.length && normalTowns.join() === easyTowns.join()
       && hd.warns.length === 0 && hd.mids.every((x) => x === null) && /^last week [\d,]+ at \$\d\.\d\d$/.test(hd.att)
-      && e.upFocused === 'price-up' && Number(e.afterUp) === Number(e.floor) + 25 && e.stillOnUp === 'price-up' && Number(e.afterDown) === Number(e.afterUp) + 25 && e.downDisabled && !e.upDisabled && e.floor === '50' && n.floor === '50' && hd.floor === '50'
+      && e.upFocused === 'price-up' && Number(e.afterUp) === Number(e.floor) + 25 && e.stillOnUp === 'price-up' && Number(e.afterDown) === Number(e.afterUp) - 25 && e.downDisabled && !e.upDisabled && e.floor === '50' && n.floor === '50' && hd.floor === '50'
       && Number.isFinite(mid) && e.mids.length > 0 && Math.abs(sum - mid) <= e.mids.length
       && e.errors.length === 0 && n.errors.length === 0 && hd.errors.length === 0,
       `the road price row: Easy names the thin towns' crowds, Normal the same towns' risk, Hard nothing; the steps work from the keyboard and stop at the floor; the towns add up (${JSON.stringify(seen)})`);
@@ -9552,7 +9576,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await road.ctx.close();
     check(/open until Sat\. June 21/.test(open.terms) && open.samePanel && open.endings === 3 && history.length > 20 && !open.intro.includes(history.slice(0, 40))
       && /Counter closes Sat\. June 21/.test(slip) && champ
-      && / paid/.test(satEst.expected) && satEst.tip === null && /^What it assumes(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(satEst.why) && inPerson.includes('“He can have the Saturdays. He doesn\'t get near the belt.”')
+      && / paid/.test(satEst.expected) && satEst.tip === null && /^(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(satEst.why) && inPerson.includes('“He can have the Saturdays. He doesn\'t get near the belt.”')
       && !!desk && desk.target === 'This week\'s audience answers your counter: 22.5 or better.' && desk.outs.length > 0 && desk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
       && !booker.calls && raised.calls.length >= 1 && /^Road price \$\d\.\d\d → \$\d\.\d\d: [\d,]+ paid on the loop\.$/.test(raised.calls[0] ?? '') && raised.foot === 'Open a night for its card.'
       && sat.errors.length === 0 && bids.errors.length === 0 && road.errors.length === 0,
@@ -10229,6 +10253,52 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(sel.button === 'none' && sel.tab === 'none' && sel.summary === 'none' && sel.note !== 'none' && dragged === ''
       && Object.keys(rings).length === 4 && ringSet.size === 1 && /^solid 2px /.test([...ringSet][0]) && errors.length === 0,
       `controls select no text and wear one focus ring (${JSON.stringify({ sel, dragged, rings, errors })})`);
+  }
+  // 164. The price stepper (the UI polish pass, spec §3): on Normal, a week in, the price is a spinbutton: ArrowUp steps to
+  // the next price and the row compares it with the forecast at the price in force; at the floor ArrowDown and the minus
+  // step stop. On a phone the steps are 44px and a tap moves the price. On Hard only the change shows.
+  {
+    const seen = {};
+    for (const [lvl, touch] of [['standard', false], ['standard', true], ['hard', false]]) {
+      const { ctx, page, errors } = await fresh(browser, undefined, { touch });
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${lvl}"]`);
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await playOfficeWeek(page);
+      await page.waitForSelector('#price', { timeout: 60000 });
+      const t = { start: await priceOf(page, '#price'), list: await priceListOf(page, '#price') };
+      if (!touch) {
+        await page.focus('#price');
+        await page.keyboard.press('ArrowUp');
+        t.up = await priceOf(page, '#price');
+        t.focused = await page.evaluate(() => document.activeElement?.id);
+        t.change = ((await page.textContent('#price-change').catch(() => '')) ?? '').trim();
+        t.role = await page.$eval('#price', (e) => [e.getAttribute('role'), e.getAttribute('aria-valuetext')]);
+        // Down to the floor by the arrow key: there the minus step disables and ArrowDown does nothing.
+        for (let k = 0; k < 40 && !(await page.$eval('#price-down', (b) => b.disabled)); k++) await page.keyboard.press('ArrowDown');
+        t.floor = await priceOf(page, '#price');
+        await page.keyboard.press('ArrowDown');
+        t.afterFloor = await priceOf(page, '#price');
+        t.downDisabled = await page.$eval('#price-down', (b) => b.disabled);
+      } else {
+        t.boxes = await page.evaluate(() => ['#price-down', '#price-up'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+        await page.tap('#price-down');
+        t.tapped = await priceOf(page, '#price');
+        t.width = await page.evaluate(() => document.documentElement.scrollWidth);
+      }
+      t.errors = errors;
+      seen[`${lvl}${touch ? '-touch' : ''}`] = t;
+      await ctx.close();
+    }
+    const n = seen.standard, ph = seen['standard-touch'], hd = seen.hard;
+    const next = (t) => t.list[t.list.indexOf(t.start) + 1];
+    check(n.up === next(n) && n.focused === 'price' && /^\$\d\.\d\d → \$\d\.\d\d · about ([\d,]+ (fewer|more) paid than|the same paid as) at \$\d\.\d\d$/.test(n.change)
+      && n.role[0] === 'spinbutton' && /^\$\d\.\d\d$/.test(n.role[1]) && n.floor === n.afterFloor && n.downDisabled
+      && ph.boxes.every(([w, hh]) => w >= 44 && hh >= 44) && Number(ph.tapped) < Number(ph.start) && ph.width <= 390
+      && /^\$\d\.\d\d → \$\d\.\d\d$/.test(hd.change) && [n, ph, hd].every((t) => t.errors.length === 0),
+      `the price stepper by keyboard and touch; Normal compares with the forecast at the price in force, Hard only the change (${JSON.stringify(seen)})`);
   }
   await browser.close();
   server.close();

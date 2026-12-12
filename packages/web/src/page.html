@@ -1855,7 +1855,7 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
    house): it shows in full, and its row grows to fit (I287). */
 /* Saturday's price row and the new market's (the 0.57.0 review): each figure on its own line, never clipped. */
 .form-row > #price-now, .form-row > #sat-now, .form-row > #bids-market-help, .form-row > #bids-market-floor, .form-row > #bids-market-draw, .form-row > #bids-market-plan { display: block; -webkit-line-clamp: none; overflow: visible; }
-#sat-range summary, #sat-why summary { cursor: pointer; }
+#sat-details summary, #price-assumptions summary { cursor: pointer; }
 /* The new market's lines under its control (the 0.58.0 review): across the control's and the help's columns, not
    squeezed into the label's and the select's. */
 @media (min-width: 641px) { .form-row > #bids-market-floor, .form-row > #bids-market-draw, .form-row > #bids-market-plan { grid-column: 2 / -1; } }
@@ -2428,15 +2428,22 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 @media (max-width: 640px) { .tap44 { min-height: 44px; min-width: 44px; } }
 /* The road price row (the text pilot, TEXT-PLAN §3): the control, then what it does; the rest one click away. */
 #price-row .price-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
-#price-row .price-control select { flex: 1 1 auto; min-width: 0; width: auto; }
-#price-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
+/* The price stepper (the UI polish pass): the price itself in Big Shoulders between minus and plus, a spinbutton. */
+.price-stepper { display: inline-flex; align-items: center; gap: 6px; }
+.price-stepper .price-value { min-width: 3.6em; padding: 2px 8px; text-align: center; font-size: 28px; line-height: 1.1; color: var(--ink); border-bottom: 2px solid var(--ink-line); cursor: default; }
+.price-stepper .price-value:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#price-row .price-control button, #sat-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
 #price-row #price-attendance { color: var(--ink); font-weight: 600; }
 #price-row .price-more, #sat-row .price-more { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 #price-row .price-more p, #sat-row .price-more p { margin: 0; }
-/* Saturday's row: the effective price and what it draws on the select's line, the Range a small detail beside them. */
-#sat-row #sat-expected { color: var(--ink); font-weight: 600; }
-#sat-row #sat-range, #sat-row #sat-why { display: inline-block; margin-left: 10px; vertical-align: top; }
-#sat-row #sat-range[open], #sat-row #sat-why[open] { display: block; margin: 4px 0 0; }
+/* Saturday's row (the UI polish pass): two toggles for the prices it can follow, then its own stepper; what it draws as an
+   output, the range or the assumption in one Forecast details beside it. */
+#sat-row .sat-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+#sat-row .sat-toggles { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+#sat-row .sat-toggles button { min-height: 36px; padding: 0 12px; }
+#sat-row #sat-details { display: inline-block; margin-left: 10px; vertical-align: top; }
+#sat-row #sat-details[open] { display: block; margin: 4px 0 0; }
+#sat-row #sat-details p { margin: 4px 0 0; }
 /* The Office's status in one flat line; Talent a small button in the label's column, the week's changes beside it. */
 .office-status { margin: 0; }
 #talent-row .label #open-talent { width: auto; height: 36px; min-height: 36px; padding: 0 12px; gap: 6px; }
@@ -2452,7 +2459,8 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
   /* Joined, the status runs to three lines at 390px: each part keeps its own line (TEXT-PLAN §3, the builder's call). */
   .office-status .sep { display: none; }
   .office-status .sp, .office-status #payroll-receipt { display: block; }
-  #price-row .price-control button { width: 44px; height: 44px; min-height: 44px; }
+  #price-row .price-control button, #sat-row .price-control button { width: 44px; height: 44px; min-height: 44px; }
+  #sat-row .sat-toggles button { min-height: 44px; }
 }
 /* ---- the mail on 1952 paper (Parking lot 73) ----
  * Each sender on his own stock: the station's letterhead typed on a typewriter, the booker's Courier memo, the
