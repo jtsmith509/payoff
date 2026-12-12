@@ -2444,6 +2444,41 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 #sat-row #sat-details { display: inline-block; margin-left: 10px; vertical-align: top; }
 #sat-row #sat-details[open] { display: block; margin: 4px 0 0; }
 #sat-row #sat-details p { margin: 4px 0 0; }
+/* The house-fill strip (the UI polish pass, spec §4): one crowd tone for the fill whatever the house, the forecast a thin
+   bracket on the same scale, the figures in the label beside it. The tone follows the occupancy chart's in both themes. */
+:root { --fill-strip: var(--chart-crowd); }
+.fill-strip { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; white-space: nowrap; }
+.fill-strip .fs-svg { display: inline-flex; line-height: 0; }
+.fill-strip .fs-track { fill: var(--line); }
+.fill-strip .fs-fill { fill: var(--fill-strip); }
+.fill-strip .fs-bracket { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.fill-strip .fs-label { color: var(--ink-2, var(--ink)); font-variant-numeric: tabular-nums; }
+.price-strips { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.price-strips .strip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.price-strips .strip-town { min-width: 7em; }
+.night-house { margin: 4px 0; }
+/* The six marks (the UI polish pass, spec §7): a 16px icon and its word; hover and focus show the same detail. */
+.mark { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1.2; color: var(--ink-2); white-space: nowrap; vertical-align: middle; border-radius: 4px; }
+.mark .icw svg { width: 16px; height: 16px; }
+.mark:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mark-due { color: var(--accent-text); font-weight: 600; }
+.mark-contract { color: var(--warn); }
+.versus .mark-winner { color: var(--ok); }
+/* The minutes plot and the Star Power bar (the UI polish pass, spec §5): pictures of what the words beside them say. */
+.min-plot { margin: 2px 0 8px; overflow-x: auto; max-width: 100%; }
+.min-plot svg { display: block; }
+.min-plot .mp-hit { fill: transparent; cursor: pointer; }
+.min-plot .mp-over { fill: var(--sunken); }
+.min-plot .mp-base { stroke: var(--line-2); stroke-width: 1; }
+.min-plot .mp-range { fill: var(--line-2); }
+.min-plot .mp-col.on .mp-range { fill: var(--ink); }
+.min-plot .mp-col.call .mp-range { stroke: var(--accent); stroke-width: 2; }
+.min-plot .mp-dot { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+.min-plot .mp-min, .min-plot .mp-ideal { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.min-plot .mp-ideal { fill: var(--ink-2); }
+.min-plot .mp-col:hover .mp-range { fill: var(--ink-2); }
+.ft-row .sp-bar { display: inline-block; vertical-align: middle; width: calc(var(--w, 0) * 40px); height: 6px; margin-right: 6px; border-radius: 3px; background: var(--ink-2); }
+@media (max-width: 640px) { .fill-strip { white-space: normal; flex-wrap: wrap; } }
 /* The Office's status in one flat line; Talent a small button in the label's column, the week's changes beside it. */
 .office-status { margin: 0; }
 #talent-row .label #open-talent { width: auto; height: 36px; min-height: 36px; padding: 0 12px; gap: 6px; }

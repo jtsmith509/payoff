@@ -34,6 +34,8 @@ export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 // ---- icons ---------------------------------------------------------------------------
 
 const ICONS: Record<string, string> = {
+  // Same side (the UI polish pass, spec §7): two alignment marks side by side.
+  sides: '<circle cx="7.5" cy="12" r="4.5"/><circle cx="16.5" cy="12" r="4.5"/><path d="M7.5 7.5v9M16.5 7.5v9"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   feuds: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   inbox: '<path d="M3 13l3-8h12l3 8v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1 3h6l1-3h5"/>',

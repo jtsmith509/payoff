@@ -246,10 +246,14 @@ async function runCards(page) {
  * receipt's text, or null when the run reached its finale.
  */
 async function playOfficeWeek(page) {
-  let receipt = '';
   // A station's offer needs an answer before the cards (D208): the office's run declines it, as silence once did.
   if (await page.$('#tv-decline') && await page.$('#confirm-owner[disabled]')) await page.click('#tv-decline');
   await page.click('#confirm-owner');
+  return finishWeek(page);
+}
+/** The rest of a week already past the Office (cards made or being made), played as playOfficeWeek plays it. */
+async function finishWeek(page) {
+  let receipt = '';
   for (let k = 0; k < 14; k++) {
     await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
     if (await page.$('#results-continue, #end-goals')) break;
@@ -10299,6 +10303,127 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && ph.boxes.every(([w, hh]) => w >= 44 && hh >= 44) && Number(ph.tapped) < Number(ph.start) && ph.width <= 390
       && /^\$\d\.\d\d → \$\d\.\d\d$/.test(hd.change) && [n, ph, hd].every((t) => t.errors.length === 0),
       `the price stepper by keyboard and touch; Normal compares with the forecast at the price in force, Hard only the change (${JSON.stringify(seen)})`);
+  }
+  // 165. The house-fill strip (the UI polish pass, spec §4): on Normal, a week in, the Office's Forecast details carry a
+  // strip per loop town with the forecast as a bracket and no fill; on Hard each town's last house as a fill and no
+  // bracket. The Books' Circuit returns carry a strip per town with its figures beside it. Nothing scrolls sideways at 390px.
+  {
+    const seen = {};
+    for (const lvl of ['standard', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${lvl}"]`);
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await playOfficeWeek(page);
+      await page.waitForSelector('#price', { timeout: 60000 });
+      await page.$eval('#price-assumptions', (d) => { d.open = true; });
+      const t = { strips: await page.$$eval('#price-strips .strip-row', (rs) => rs.map((r) => { const s = r.querySelector('.fill-strip'); return { town: r.dataset.town, lo: s?.hasAttribute('data-lo') && s?.hasAttribute('data-hi'), fill: s?.hasAttribute('data-fill'), label: s?.querySelector('.fs-label')?.textContent ?? '' }; })) };
+      t.head = ((await page.textContent('#price-strips .price-halls-head').catch(() => '')) ?? '').trim();
+      await page.setViewportSize({ width: 390, height: 844 });
+      t.width = [await page.evaluate(() => document.documentElement.scrollWidth)];
+      if (lvl === 'standard') {
+        await page.click('#tab-books');
+        await page.waitForSelector('#books-visits', { timeout: 60000 });
+        t.books = await page.$$eval('#books-visits tr.town-row', (rs) => rs.map((r) => r.querySelector('td.house .fill-strip .fs-label')?.textContent ?? ''));
+        t.width.push(await page.evaluate(() => document.documentElement.scrollWidth));
+      }
+      t.errors = errors;
+      seen[lvl] = t;
+      await ctx.close();
+    }
+    const n = seen.standard, hd = seen.hard;
+    check(n.strips.length >= 2 && n.strips.every((s) => s.lo && !s.fill && /^Forecast [\d,]+(–[\d,]+|\+)? of [\d,]+$/.test(s.label)) && /^Each town's house at \$\d\.\d\d$/.test(n.head)
+      && hd.strips.length >= 2 && hd.strips.every((s) => s.fill && !s.lo && /^[\d,]+ of [\d,]+ · \d+% \(week \d+\)$/.test(s.label)) && hd.head === "Each town's last house"
+      && n.books.length >= 2 && n.books.every((l) => /^[\d,]+ of [\d,]+ · \d+%/.test(l))
+      && [n, hd].every((t) => t.width.every((w) => w <= 390) && t.errors.length === 0),
+      `the house-fill strip by level: Normal a bracket per town, Hard the last house, the Books a strip per town (${JSON.stringify(seen)})`);
+  }
+  // 166. The minutes plot and the Star Power bar (the UI polish pass, spec §5): on Normal the builder's Time step has a
+  // plot with a column per length and no centre dots, and clicking a column presses that length; Easy draws the centre
+  // as a dot; Hard has neither picture. Before a winner the Clean finish's bar is the widest.
+  {
+    const seen = {};
+    for (const lvl of ['standard', 'easy', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${lvl}"]`);
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await buildLoop(page);
+      await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.waitForSelector('#step-minutes', { timeout: 60000 });
+      const t = await page.evaluate(() => ({
+        plot: !!document.querySelector('#step-minutes .min-plot'),
+        cols: [...document.querySelectorAll('#step-minutes .min-plot g[data-min]')].map((g) => g.getAttribute('data-min')),
+        buttons: [...document.querySelectorAll('#step-minutes .step-opt')].map((b) => b.id.replace('minutes-', '')),
+        dots: document.querySelectorAll('#step-minutes .min-plot [data-dot]').length,
+        bars: [...document.querySelectorAll('#step-finish .ft-row')].map((r) => [r.id.replace('finish-', ''), Number(r.querySelector('.sp-bar')?.getAttribute('data-w') ?? NaN)]),
+        anyBar: document.querySelectorAll('.sp-bar').length,
+      }));
+      if (t.cols.length) {
+        const pick = t.cols[t.cols.length - 1];
+        await page.click(`#step-minutes .min-plot g[data-min="${pick}"] .mp-hit`, { force: true });
+        await page.waitForSelector(`#minutes-${pick}[aria-pressed="true"]`, { timeout: 10000 }).catch(() => {});
+        t.pressed = await page.$eval(`#minutes-${pick}`, (b) => b.getAttribute('aria-pressed')).catch(() => null);
+        t.picked = pick;
+      }
+      t.errors = errors;
+      seen[lvl] = t;
+      await ctx.close();
+    }
+    const n = seen.standard, e = seen.easy, hd = seen.hard;
+    const clean = (t) => t.bars.find(([f]) => f === 'clean')?.[1];
+    check(n.plot && n.cols.length > 0 && n.cols.join() === n.buttons.join() && n.dots === 0 && n.pressed === 'true'
+      && e.plot && e.dots === e.cols.length && e.dots > 0 && e.pressed === 'true'
+      && !hd.plot && hd.anyBar === 0
+      && n.bars.length >= 3 && clean(n) === 1 && n.bars.every(([, w]) => w <= 1)
+      && [n, e, hd].every((t) => t.errors.length === 0),
+      `the minutes plot and the Star Power bar by level (${JSON.stringify(seen)})`);
+  }
+  // 167. Marks and Lock's focus (the UI polish pass, spec §7): locking a bout moves focus into the bout the builder opens
+  // next, and the running order marks the locked row "Locked · <winner>". In week 42 the renewal due in week 45 (inside four weeks)
+  // shows "W<n>" on the roster with its detail as the title, and an answer due (a renewal) puts a bell and a count on This week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#suggest-bout');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    const t = await page.evaluate(() => ({
+      focus: (() => { const a = document.activeElement; return !!a && a !== document.body && !!a.closest('#loop-card.builder') && !a.closest('.slot-row.locked'); })(),
+      focusText: (document.activeElement?.textContent ?? '').trim().slice(0, 40),
+      locked: [...document.querySelectorAll('.slot-row.locked .mark-locked')].map((m) => [m.querySelector('.mark-word')?.textContent ?? '', m.getAttribute('title') ?? '', m.getAttribute('tabindex')]),
+    }));
+    // Leave the rest of the card to the booker and finish the week.
+    await page.click('#complete-card');
+    await page.waitForSelector('#loop-card:not(.builder)', { timeout: 60000 });
+    await finishWeek(page);
+    // Week 42's Office: Road's authored renewal (week 45) is inside four weeks on the roster; in week 45 it asks first.
+    await page.click('#tab-roster');
+    await page.waitForSelector('#roster-board', { timeout: 60000 });
+    t.contract = await page.$$eval('#roster-board .mark-contract', (ms) => (ms[0] ? [ms[0].querySelector('.mark-word')?.textContent ?? '', ms[0].getAttribute('title') ?? ''] : null));
+    await page.click('#tab-week');
+    await playTo(page, 45);
+    await page.waitForSelector('#renewal', { timeout: 60000 });
+    t.due = await page.$eval('#tab-week', (b) => { const m = b.querySelector('.mark-due'); return m ? [m.querySelector('.mark-word')?.textContent ?? '', !!m.querySelector('svg'), m.getAttribute('title')] : null; });
+    t.errors = errors;
+    check(t.focus && t.locked.length === 1 && /^Locked · \S/.test(t.locked[0][0]) && /^Locked in: .+ wins$/.test(t.locked[0][1]) && t.locked[0][2] === '0'
+      && !!t.contract && /^W\d+$/.test(t.contract[0]) && t.contract[1] === `Deal runs out in week ${t.contract[0].slice(1)}`
+      && !!t.due && /^\d+$/.test(t.due[0]) && t.due[1] && /to answer this week$/.test(t.due[2]) && errors.length === 0,
+      `marks and Lock's focus: the locked row, a deal inside four weeks, an answer due on This week (${JSON.stringify(t)})`);
+    await ctx.close();
   }
   await browser.close();
   server.close();
