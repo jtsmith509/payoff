@@ -116,9 +116,11 @@ come out of those screens rather than ahead of them.
 |---|---|---|
 | Commit | Finishes something: Run the week, Lock bout, Sign | Filled, the strongest weight on its panel; at most one per panel |
 | Secondary | Does something reversible: Open the file, Add a bout | Raised outline |
-| Quiet | A lesser alternative beside a commit: Skip, Not now | Text weight, no fill until hover |
+| Quiet | Filters, sorts and view switches (as in the mockup), and a lesser alternative beside a commit: Skip, Not now | Small outline, no fill until hover |
 | Disclosure | Opens or closes a panel in place | Text plus a chevron that turns; `aria-expanded` |
 | Record link | Goes to another screen or record: a wrestler's name, a town | Underlined on hover and focus; reads as a link |
+
+Choices that stay chosen (a winner, a length, a filter) are Secondary or Quiet buttons with `aria-pressed`; that is their selected state. The Office's "Review cards" moves to a screen and commits nothing (D180), so it becomes Secondary; the commit look is kept for buttons that finish something *(my call)*.
 
 **The states for every kind:** default, hover, pressed (while the pointer or key is
 down), selected/open, focus, and disabled.
@@ -201,11 +203,14 @@ The current row (main.ts ~8239) is a minus button, a `<select>`, a plus button,
   - The baseline is the forecast at the price in force now (last week's price), never last week's actual crowd.
   - On Normal, it compares the range midpoints and says "about".
   - On Hard, only the price change shows (`$2.00 → $2.25`).
-- **One Forecast details disclosure** replaces the assumptions disclosure and the
-  hall rows. It holds:
+- **One Forecast details disclosure** replaces the two disclosures (`#price-assumptions`
+  and the hall rows). It holds:
   - the assumptions text as today;
   - each town's house-fill strip (section 4);
-  - the rent warnings.
+  - the rent table (`#price-halls`, "Paid seats needed to cover rent"), as in the mockup.
+
+  The rent warnings stay outside it and always visible, as they are today: a money
+  warning is never hidden behind a disclosure *(my call)*.
 
   It is closed by default. It opens by itself only where `price-assumptions` opens
   today (a short goal).
@@ -220,6 +225,11 @@ A horizontal bar for one night or one town: 0% to 100% of the hall's capacity.
 - **The forecast bracket,** on the same scale, is a thin mark spanning the forecast's
   low to high share. If the high end reaches capacity, the bracket runs to the end
   and is drawn open, meaning "could sell out". Easy and Normal only.
+- **Which range** *(my call, from goal 8)*:
+  - In the Office, Easy uses the narrowed band its details already use (`easyBand`,
+    `EASY_NARROW`), and Normal uses the full per-town range from `priceForecast`.
+  - In Books, the bracket is the stored range that Books' text already shows for that
+    night, so picture and text agree.
 - **The label** sits beside the strip, never inside it: "1,620 of 2,000 · 81%". Its
   text carries the figure, so the strip is never color-alone.
 - **The color** is the crowd tone already used by `#trend-occupancy`. There's one
@@ -227,7 +237,7 @@ A horizontal bar for one night or one town: 0% to 100% of the hall's capacity.
 
 | Where | Shows |
 |---|---|
-| Office → Forecast details | Forecast bracket only, per town at the draft price (no fill: nothing has happened) |
+| Office → Forecast details | Easy and Normal: forecast bracket only, per town at the draft price (no fill: nothing has happened). Hard: each town's last actual fill, labelled with its week *(my call)* |
 | Books → Circuit returns (`books-visits`), each town row | That town's last actual fill, with its forecast bracket when the level shows forecasts |
 | Nightly result | The night's actual fill, with no bracket |
 | Hard, everywhere | Actual fills only; never a bracket |
@@ -239,14 +249,17 @@ and uses the same lengths the buttons offer (`lengths`, or `drawMinutes` for a d
 
 - One column per length, with minutes on the x axis and projected stars on the
   y axis.
-- **Easy and Normal:** a dot at the projection's centre and a vertical range from
-  `starRange(f)`.
+- **Easy:** a dot at the projection's centre (Easy's text gives the centre) and a
+  vertical range from `starRange(f)`.
+- **Normal:** the vertical range only, with no dot, because Normal's text gives only a
+  range *(my call, from goal 8)*.
 - **Hard:** nothing to plot, because the buttons show no rating. The plot doesn't
   appear; the ideal/tired/rushed words on the buttons carry it.
 - **Highlights:** the selected length is filled, and the booker's call is ringed.
   "Ideal" is marked under its column.
 - **The time budget:** a light band shows the lengths that would put the card over
-  its minutes, using the figures the builder already computes for its time line (`otherMin`, `room` and `hardRoom`, main.ts ~8816 and ~9303). A length goes into the band when `otherMin` plus that length is more than `hardRoom`.
+  its minutes, using the figures the builder already computes for its time line (`otherMin`, `room` and `hardRoom`, main.ts ~8816 and ~9303). A length goes into the band when `otherMin` plus that length is more than `room`,
+  the same test behind the time line's "N over", so the picture and the text agree.
 - **Interaction:** clicking a column picks that length, the same as its button. The
   buttons stay as the keyboard path, and the plot is `aria-hidden` because the
   buttons carry the same facts.
@@ -256,8 +269,14 @@ and uses the same lengths the buttons offer (`lengths`, or `drawMinutes` for a d
 The words at main.ts ~9038 ("the full swing", "half the swing", "a fifth of the
 swing", "none: nobody wins") become a short bar for each finish.
 
-- The bars share one scale, so they compare at a glance: Clean 1, Dirty ½, DQ ⅕,
-  Draw 0.
+- The bars share one scale, so they compare at a glance *(my call)*:
+  - Before a winner is picked, they show each finish's share: Clean 1, Dirty ½,
+    DQ ⅕, Draw 0.
+  - Once a winner is picked and the cell shows the amount (`spText(swing(...))`),
+    they show the amounts.
+  - Full length is the largest value in the table, so a 2–0 falls win that moves
+    more than Clean still fits.
+- Hard has no Star Power column, so it has no bar.
 - The words stay beside each bar.
 - The Clean, Dirty and DQ names stay written out.
 
@@ -272,6 +291,13 @@ swing", "none: nobody wins") become a short bar for each finish.
 | Same side | two alignment marks (new glyph) | "Two faces" / "Two heels" | Card review, on the bout |
 | Action due | bell | Count or "Due" | Inbox, tab labels |
 
+- **Contract attention** uses the rule the Office's deal line already uses: a deal that
+  runs out within four weeks (main.ts ~7324). The mark reads "W45" (the owner's word);
+  its hover and focus detail says "deal runs out in week 45". The Underpaid badge and
+  its fold stay as they are, beside the mark *(my call)*.
+- **Action due** marks the items the Office's priority list already raises for an
+  answer this week (renewals, offers, letters that need a reply). The bell and a count
+  go on the tab where each is answered *(my call)*.
 - Marks are 16px inline SVG with text beside them.
 - Hover and keyboard focus show the same detail (a title and an
   `aria-describedby` line), never hover only.
