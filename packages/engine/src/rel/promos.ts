@@ -53,6 +53,23 @@ export function placeOf(s: Pick<SegmentBooking, 'at'>): { readonly matchId: stri
   return 'before' in s.at ? { matchId: s.at.before, when: 'before' } : { matchId: s.at.after, when: 'after' };
 }
 
+/**
+ * What one promo adds to its pair's heat chapter this week (D211), as the editor and the bout row both forecast it:
+ * `term` (a self push adds nothing, a match push counts in full, more after his own loss with heat) and `showUp` (a self
+ * push at a rival he's feuding with shows him up). `rival`: the pair has a running program.
+ */
+export function promoHeatPart(
+  s: Pick<SegmentBooking, 'wrestlerId' | 'focus' | 'tone' | 'at'>,
+  matches: readonly { readonly id: string; readonly wrestlers: readonly string[]; readonly plannedWinner?: string }[],
+  side: Alignment,
+  rival: boolean,
+): { term: number; showUp: number } {
+  const focus = focusOf(s), tone = toneOf(s, side), p = placeOf(s);
+  const anchor = p?.when === 'after' ? matches.find((m) => m.id === p.matchId && m.wrestlers.includes(s.wrestlerId)) : undefined;
+  const afterLoss = anchor !== undefined && anchor.plannedWinner !== s.wrestlerId;
+  return { term: promoTerm({ focus, afterLoss, tone }), showUp: focus === 'self' && rival ? 1 : 0 };
+}
+
 /** The speaker's promo exposure, × today's segment exposure. */
 export function promoExposureMult(x: { focus: 'self' | 'match'; streak: number; afterWin: boolean }): number {
   if (x.focus === 'match') return PROMO_MATCH_EXPOSURE;

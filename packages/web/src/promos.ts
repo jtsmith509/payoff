@@ -130,8 +130,17 @@ export function promoRowWords(p: PromoDraft, nameOf: (id: string) => string, bou
   ].join(' · ');
 }
 
-const signed = (x: number): string => { const r = Math.round(x); return r < 0 ? `−${-r}` : `+${r}`; };
-const muchly = (x: number): string => `${x < 0 ? 'down' : 'up'} ${Math.abs(x) >= 3 ? 'a lot' : 'a little'}`;
+/**
+ * A Star Power change as a number: whole points, one decimal under one (a week's match push is a few tenths, which
+ * "+0" would hide), "+0" only when it rounds to nothing.
+ */
+export const starPowerText = (x: number): string => {
+  const r = Math.abs(x) < 0.95 ? Math.round(x * 10) / 10 : Math.round(x);
+  const t = Math.abs(r) < 1 && r !== 0 ? Math.abs(r).toFixed(1) : String(Math.abs(r));
+  return r < 0 ? `−${t}` : `+${t}`;
+};
+const signed = starPowerText;
+const muchly = (x: number): string => (Math.abs(x) < 0.05 ? 'unchanged' : `${x < 0 ? 'down' : 'up'} ${Math.abs(x) >= 3 ? 'a lot' : 'a little'}`);
 
 /**
  * What a promo did, for the results: "The Weasel's promo: his Star Power +2; the feud cooled; Sunny Sam Hale −1 Star
@@ -226,4 +235,16 @@ export function newPromoId(cardId: string, drafts: readonly { id: string }[]): s
   const re = new RegExp(`^${cardId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-P(\\d+)$`);
   const n = Math.max(0, ...drafts.map((p) => Number(re.exec(p.id)?.[1] ?? 0)));
   return `${cardId}-P${n + 1}`;
+}
+
+/**
+ * The promo one of a pair cuts on the other, and the card it's on (the bout row's heat forecast reads its focus and
+ * place from it), or null. The first found, across the cards in order.
+ */
+export function pairPromoOf<K extends { readonly segments?: readonly SegmentBooking[] }>(cards: readonly (K | undefined)[], a: string, b: string): { seg: SegmentBooking; card: K } | null {
+  for (const card of cards) {
+    const seg = card?.segments?.find((s) => s.targetId !== undefined && ((s.wrestlerId === a && s.targetId === b) || (s.wrestlerId === b && s.targetId === a)));
+    if (card && seg) return { seg, card };
+  }
+  return null;
 }

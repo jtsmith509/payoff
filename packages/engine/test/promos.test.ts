@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PROMO_AFTER_LOSS_TERM, PROMO_AFTER_WIN, PROMO_MATCH_EXPOSURE, PROMO_OFFSIDE_COST, PROMO_REPEAT_FADE, PROMO_SELF_EXPOSURE,
-  PROMO_TONE_DRIVER, cardShapeProblems, chapterValue, promoExposureMult, promoProblems, promoTerm, toneDrivers, withPromos,
+  PROMO_TONE_DRIVER, cardShapeProblems, chapterValue, promoExposureMult, promoHeatPart, promoProblems, promoTerm, toneDrivers, withPromos,
   type Card, type Division, type PromoCtx, type SegmentBooking,
 } from '../src/index';
 
@@ -136,5 +136,19 @@ describe('cardShapeProblems: the new fields', () => {
     expect(cardShapeProblems(card({ tone: 1 }))).toHaveLength(1);
     expect(cardShapeProblems(card({ at: { before: 3 } }))).toHaveLength(1);
     expect(cardShapeProblems(card({ at: { before: 'm1', after: 'm1' } }))).toHaveLength(1);
+  });
+});
+
+describe('promoHeatPart: what one promo adds to its pair’s heat chapter (final review)', () => {
+  const matches = [{ id: 'm1', wrestlers: ['a', 'b'] as const, plannedWinner: 'b' }];
+  it('a self push at a rival adds nothing and shows him up', () => {
+    expect(promoHeatPart({ wrestlerId: 'a', focus: 'self' }, matches, 'face', true)).toEqual({ term: 0, showUp: 1 });
+  });
+  it('a self push at someone he isn’t feuding with costs no show-up', () => {
+    expect(promoHeatPart({ wrestlerId: 'a', focus: 'self' }, matches, 'face', false)).toEqual({ term: 0, showUp: 0 });
+  });
+  it('a match push counts in full; after his own loss with heat, it sells harder', () => {
+    expect(promoHeatPart({ wrestlerId: 'a' }, matches, 'face', true)).toEqual({ term: 1, showUp: 0 });
+    expect(promoHeatPart({ wrestlerId: 'a', tone: 'heat', at: { after: 'm1' } }, matches, 'face', true)).toEqual({ term: 1 + PROMO_AFTER_LOSS_TERM, showUp: 0 });
   });
 });

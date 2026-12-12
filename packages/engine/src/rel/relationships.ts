@@ -439,7 +439,10 @@ export function heatWeek(
       }
       if (opened) pf *= PREMISE_OPEN[p0.fit];
     }
-    e = buildup({ exponent: e, chapter: chapter * fb * pf * (1 + (record.returnBoost ?? 0)), longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
+    // A self push with no bout between the pair gives the feud nothing that week (D211, cost a): no chapter to build on.
+    const nothing = record.matches.length === 0 && record.promoTerm === 0;
+    if (nothing) chapter = 0;
+    else e = buildup({ exponent: e, chapter: chapter * fb * pf * (1 + (record.returnBoost ?? 0)), longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
     // A self push at the rival shows him up (D211): the feud cools a little for each.
     if (record.showUp) e *= (1 - PROMO_SHOWUP_COOL) ** record.showUp;
     if (blow) reset = blowoffReset(blow.stars!, blow.finish, c, blow.stip);

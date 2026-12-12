@@ -8,7 +8,7 @@ import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, bestKnown, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
-  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
+  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
@@ -54,7 +54,7 @@ import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesI
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { keptFalls, lineWords } from './finish-words';
-import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, timeWithPromos, type BoutRef, type PromoDraft } from './promos';
+import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { bookerPromoCall, promoForecast } from '@payoff/engine';
 import { askFor, asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { talentHelp, type HelpSection } from './help-copy';
@@ -492,14 +492,19 @@ interface WeekBooking { card: 'loop' | 'big'; stars: number; finish: FinishType;
  * The pair's heat after the week by the booker's forecast (D125 E2), from every booking it has on the week's cards and
  * its promo, if one of them cuts one on the other: `speaker` is who's on the microphone, whose Talk scales it (D164).
  */
-function heatAfter(d: CardsDecision, pair: readonly [string, string], bookings: readonly WeekBooking[], speaker: string | null): HeatForecast | null {
+function heatAfter(d: CardsDecision, pair: readonly [string, string], bookings: readonly WeekBooking[], promo: PairPromo | null): HeatForecast | null {
   const nights = weekNights(d.view.calendar);
   const each = bookings.flatMap((x) => nights.filter((n) => n.card === x.card).map((n) => ({ stars: x.stars, finish: x.finish, blowoff: x.blowoff, townId: `town-${n.townIndex}` })));
-  return heatForecast(d.view, pair[0], pair[1], each, speaker !== null, C, speaker ?? undefined);
+  const speaker = promo?.seg.wrestlerId;
+  // Under the promo rules (D211) its focus and place count, as in the promo editor: a self push adds nothing and, at a
+  // rival, cools the feud a little.
+  const part = promo && game?.world.promos
+    ? promoHeatPart(promo.seg, promo.card.matches, d.view.roster.find((r) => r.id === speaker)?.alignment ?? 'face', !!d.view.pairs.get(pairKey(pair[0], pair[1]))?.program)
+    : undefined;
+  return heatForecast(d.view, pair[0], pair[1], each, speaker !== undefined, C, speaker, part);
 }
-/** The speaker of a promo one of the pair cuts on the other, among these promos (D164), or null. */
-const promoSpeaker = (segs: readonly SegmentBooking[], a: string, b: string): string | null =>
-  segs.find((x) => x.targetId !== undefined && pairKeyOf(x.wrestlerId, x.targetId) === pairKeyOf(a, b))?.wrestlerId ?? null;
+/** A promo one of a pair cuts on the other (D164), with the bouts of its card (where its place is read). */
+type PairPromo = { readonly seg: SegmentBooking; readonly card: { readonly matches: readonly MatchBooking[] } };
 /** "heat 1.90 → 2.05 ▲" for a heat forecast; "ends the feud" for a blowoff. */
 function heatLine(hf: HeatForecast | null): string | null {
   if (!hf) return null;
@@ -8355,9 +8360,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   /** A focus's effects by difficulty (H3): Easy the range, Normal the numbers, Hard none (the booker's words instead). */
   const focusDetail = (f: ReturnType<typeof promoCast>, p: PromoDraft): string | null => {
     if (!f || blind()) return null;
-    const sp = level() === 'easy' ? `Star Power ${signedText(f.ranges.starPower[0])} to ${signedText(f.ranges.starPower[1])}` : `Star Power ${signedText(f.starPower)}`;
+    const sp = level() === 'easy' ? `Star Power ${starPowerText(f.ranges.starPower[0])} to ${starPowerText(f.ranges.starPower[1])}` : `Star Power ${starPowerText(f.starPower)}`;
     const heat = f.heatAfter !== null && f.heatWithout !== null ? `feud heat ${f.heatAfter.toFixed(2)} (${signedText(f.heatAfter - f.heatWithout, 2)})` : null;
-    const target = p.targetId && f.targetStarPower !== 0 ? `${shortName(p.targetId)} ${signedText(f.targetStarPower)} Star Power` : null;
+    const target = p.targetId && f.targetStarPower !== 0 ? `${shortName(p.targetId)} ${starPowerText(f.targetStarPower)} Star Power` : null;
     const rep = f.streak >= 2 ? `${pro(p.wrestlerId!).his} ${({ 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth' } as Record<number, string>)[f.streak] ?? `${f.streak}th`} self-promo in a row: pays less` : null;
     return [sp, heat, target, rep].filter(Boolean).join(' · ');
   };
@@ -8472,7 +8477,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     }
     return out;
   };
-  const promoFor = (a: string, b: string) => promoSpeaker([latest().loop, latest().big].flatMap((cd) => cd?.segments ?? []), a, b);
+  const promoFor = (a: string, b: string) => pairPromoOf([latest().loop, latest().big], a, b);
   const boutForecastOf = (which: 'loop' | 'big', i: number): BoutForecast | null => {
     const cd = cardOf(which), m = cd.matches[i]!;
     return forecastBout(d, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i], pacedOf(m, d.view));
@@ -8978,8 +8983,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         });
         otherSegments = other?.segments ?? [];
       }
-      const speaker = promoSpeaker([...keptSegments(base.segments, b.slots), ...otherSegments], s.wrestlers[0], s.wrestlers[1]);
-      return heatAfter(d, s.wrestlers, [...others, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], speaker);
+      // Under the promo rules the owner's promo rows are the promos (their places wait for the rebuilt card's bouts).
+      const segsOf = (w: 'loop' | 'big', kept: readonly SegmentBooking[]) => (game?.world.promos ? draftsOf(w).flatMap((p) => toSegment(p) ?? []) : kept);
+      const promo = pairPromoOf([{ matches: [], segments: segsOf(which, keptSegments(base.segments, b.slots)) }, { matches: [], segments: segsOf(otherWhich, otherSegments) }], s.wrestlers[0], s.wrestlers[1]);
+      return heatAfter(d, s.wrestlers, [...others, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], promo);
     };
     /**
      * Every reasonable pairing for this bout (D128 H6): the free wrestlers two by two, the best MATCHUPS_SHOWN by the

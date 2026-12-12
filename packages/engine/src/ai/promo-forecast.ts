@@ -7,7 +7,7 @@ import type { Constants } from '@payoff/constants';
 import { clamp } from '../core/numeric';
 import type { Card } from '../model/types';
 import { segmentExposure } from '../dev/ratings';
-import { PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoTerm, toneDrivers, toneOf } from '../rel/promos';
+import { PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoHeatPart, toneDrivers, toneOf } from '../rel/promos';
 import { pairKey } from '../rel/relationships';
 import { positionLabel, positionWeight } from '../sim/card';
 import { weekNights } from '../sim/calendar';
@@ -55,11 +55,10 @@ export function promoForecast(view: BookerView, card: Pick<Card, 'kind' | 'match
   const n = card.matches.length;
   const k = card.matches.findIndex((m) => m.wrestlers.includes(who));
   const wPos = positionWeight(k < 0 || n === 0 ? 'opener' : positionLabel(k, n), c);
-  // Placed after his own bout: the winner's self push pays more, the loser's heat promo sells the match harder.
+  // Placed after his own bout: the winner's self push pays more (the loser's heat promo is in promoHeatPart).
   const p = placeOf(s);
   const anchor = p?.when === 'after' ? card.matches.find((m) => m.id === p.matchId && m.wrestlers.includes(who)) : undefined;
   const afterWin = anchor !== undefined && anchor.plannedWinner === who;
-  const afterLoss = anchor !== undefined && anchor.plannedWinner !== who;
   const persona = me?.est.persona ?? 50;
   const past = me?.selfPromos ?? 0;
   const starPower = segmentExposure(persona, 50, attendance, wPos) * promoExposureMult({ focus, streak: past, afterWin }) * nights;
@@ -71,7 +70,7 @@ export function promoForecast(view: BookerView, card: Pick<Card, 'kind' | 'match
     const bout = card.matches.find((m) => m.wrestlers.includes(who) && m.wrestlers.includes(t));
     const bookings: PairBooking[] = bout ? Array.from({ length: nights }, (_, j) => ({ stars: PROMO_FORECAST_STARS, finish: bout.finish === 'draw' ? 'draw' : bout.finish, blowoff: bout.blowoff === true, townId: `town-${j}` })) : [];
     heatWithout = heatForecast(view, who, t, bookings, false, c)?.after ?? null;
-    heatAfter = heatForecast(view, who, t, bookings, true, c, who, { term: promoTerm({ focus, afterLoss, tone }), showUp: rival ? 1 : 0 })?.after ?? null;
+    heatAfter = heatForecast(view, who, t, bookings, true, c, who, promoHeatPart(s, card.matches, side, rival))?.after ?? null;
   }
   const d = toneDrivers({ side, tone, charisma: persona });
   const spread = Z80 * Math.hypot(0.06 * (1.1 - clamp(view.booker.talentEvaluation, 0, 100) / 100), ATTENDANCE_SPREAD);

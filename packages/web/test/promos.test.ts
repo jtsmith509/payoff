@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import type { PromoEffect, SegmentBooking } from '@payoff/engine';
 import {
-  defaultPlace, dropBout, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, placeHolds, promoMinutes, promoReady, promoResultLine, promoRowWords,
+  defaultPlace, dropBout, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, placeHolds, starPowerText, promoMinutes, promoReady, promoResultLine, promoRowWords,
   remapPromos, seedDrafts, segmentsOf, timeWithPromos, toDraft, toSegment, type PromoDraft,
 } from '../src/promos';
 
@@ -107,12 +107,16 @@ describe('the words', () => {
   });
   it('a result line says what it did to the speaker, the feud and the target', () => {
     expect(promoResultLine(effect({}), nameOf, 'standard')).toBe('The Weasel\'s promo: his Star Power +2; the feud cooled; Sunny Sam Hale −1 Star Power');
-    expect(promoResultLine(effect({ focus: 'match', starPower: 0.4, targetStarPower: 0, feud: 'built' }), nameOf, 'easy')).toBe('The Weasel\'s promo: his Star Power +0; the feud built');
+    expect(promoResultLine(effect({ focus: 'match', starPower: 0.4, targetStarPower: 0, feud: 'built' }), nameOf, 'easy')).toBe('The Weasel\'s promo: his Star Power +0.4; the feud built');
     expect(promoResultLine(effect({ targetId: null, targetStarPower: 0, feud: 'none' }), nameOf, 'standard')).toBe('The Weasel\'s promo: his Star Power +2');
   });
   it('on Hard the numbers become words', () => {
     expect(promoResultLine(effect({}), nameOf, 'hard')).toBe('The Weasel\'s promo: his Star Power up a little; the feud cooled; Sunny Sam Hale down a little');
     expect(promoResultLine(effect({ starPower: 6, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: his Star Power up a lot');
+    expect(promoResultLine(effect({ starPower: 0.01, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: his Star Power unchanged');
+    expect(starPowerText(0.26)).toBe('+0.3');
+    expect(starPowerText(-1.6)).toBe('−2');
+    expect(starPowerText(0.02)).toBe('+0');
   });
   it('a promo that didn\'t go on says so', () => {
     expect(promoResultLine(effect({ ran: false, nights: 0, starPower: 0, targetStarPower: 0, feud: 'none' }), nameOf, 'standard')).toBe('The Weasel\'s promo didn\'t go on: The Weasel wasn\'t there');
@@ -172,5 +176,18 @@ describe('the drafts and the card (Task 7)', () => {
   it('a new promo\'s id is unique on the card', () => {
     expect(newPromoId('L1', [{ id: 'L1-P1' }, { id: 'L1-P3' }])).toBe('L1-P4');
     expect(newPromoId('L1', [])).toBe('L1-P1');
+  });
+});
+
+describe('pairPromoOf: the promo one of a pair cuts on the other, with its card (final review)', () => {
+  const loop = { matches: [{ id: 'm1', wrestlers: ['a', 'b'] as const, plannedWinner: 'a' }], segments: [{ id: 's1', wrestlerId: 'c', targetId: 'd', focus: 'self' as const }] };
+  const big = { matches: [], segments: [{ id: 's2', wrestlerId: 'b', targetId: 'a' }] };
+  it('finds it on either card, either way round', () => {
+    expect(pairPromoOf([loop, big], 'a', 'b')).toEqual({ seg: big.segments[0], card: big });
+    expect(pairPromoOf([loop, big], 'd', 'c')).toEqual({ seg: loop.segments[0], card: loop });
+  });
+  it('null when neither speaks on the other', () => {
+    expect(pairPromoOf([loop, big], 'a', 'c')).toBeNull();
+    expect(pairPromoOf([loop, undefined], 'x', 'y')).toBeNull();
   });
 });
