@@ -65,7 +65,9 @@ control changed.
 
 - **A picture that implies more precision than the text.** Examples: a forecast
   bracket on Hard, or a dot drawn where the game gives a range.
-- **New fonts, or Big Shoulders spreading into tables and forecasts.**
+- **New fonts in this pass, or Big Shoulders spreading into tables and forecasts.**
+- **A colour or face written into a component** instead of read from a token: it would
+  block the art direction that follows.
 - **A control reachable by mouse but not by keyboard or touch**, or one that is
   smaller than 44px on touch.
 - **A horizontal scroll at 390px**, or a figure that splits from its label when it
@@ -76,8 +78,10 @@ control changed.
 
 ## Constraints
 
-- **Fonts stay as they are:** `--display` (Big Shoulders) and `--body` (Public Sans).
-  No new font files.
+- **Fonts stay as they are in this pass:** `--display` (Big Shoulders) and `--body`
+  (Public Sans). No new font files. The art direction that follows (Parking lot 76) may
+  change the palette and the fonts; this pass reads every colour and face from tokens so
+  that change is a token swap, not a rebuild (the owner's order, 2026-12-12).
 - **Icons come from the existing set** (art.ts `ICONS`). A mark that needs a new
   glyph draws it in the same stroke style, at the same size, as an inline SVG.
 - **Controls extend the existing token set** (page.html ~1606: `--raised`, `--hover`,
