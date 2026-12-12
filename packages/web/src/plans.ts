@@ -54,7 +54,8 @@ export interface PlanContext {
 export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish' | 'minutes' | 'blowoff'>> }
 /** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
 export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
-  | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string };
+  | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string }
+  | { label: string; /** Keep this week's booked result and lay out the script's later weeks from it (D209). */ replan: { script: string; week: number; beat: ScriptBeat } };
 
 /** Apply a fix's bout edits to the cards as they are now; bouts the edits don't name are left exactly as they are. */
 export function applyEdits(cards: WeekCards, edits: readonly BoutEdit[]): WeekCards {
@@ -65,6 +66,8 @@ export interface PlanConflict {
   plan: Plan;
   text: string;
   fix?: PlanFix;
+  /** A second way out (D209): an off-script week's Re-plan from here, beside Book it as scripted. */
+  alt?: PlanFix;
 }
 
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -286,6 +289,18 @@ const ROUTES: readonly unknown[] = ['escape', 'trade', 'hold'];
 /** A script still booking weeks. */
 export const scriptActive = (s: FeudScript): boolean => s.state === undefined;
 
+/**
+ * A script re-planned from a week (D209): the weeks before it as they were, `week` as it was booked, and the later weeks
+ * laid out afresh (`later`, by absolute week); its pairing, start and ending unchanged.
+ */
+export function replanScript(s: FeudScript, week: number, booked: ScriptBeat, later: Record<string, ScriptBeat>): FeudScript {
+  const beats: Record<string, ScriptBeat> = {};
+  for (const [k, v] of Object.entries(s.beats)) if (Number(k) < week) beats[k] = v;
+  beats[String(week)] = booked;
+  for (const [k, v] of Object.entries(later)) if (Number(k) > week) beats[k] = v;
+  return { ...s, beats };
+}
+
 /** The scripts with a beat in `week`, and whether it's the blowoff. */
 export function scriptBeats(scripts: readonly FeudScript[], week: number): Array<{ script: FeudScript; beat: ScriptBeat; blowoff: boolean }> {
   return scripts.filter((s) => scriptActive(s) && week >= s.start && week <= s.end && s.beats[String(week)]).map((s) => ({ script: s, beat: s.beats[String(week)]!, blowoff: week === s.end }));
@@ -321,7 +336,9 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
       continue;
     }
     const off = bouts.filter((m) => m.plannedWinner !== beat.winner || m.finish !== beat.finish || m.blowoff);
-    if (off.length) out.push({ plan, text: `The card strays from the script: ${said}.`, fix: { label: 'Book it as scripted', edits: off.map((m) => ({ id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false } })) } });
+    const booked = off[0];
+    if (booked) out.push({ plan, text: `The card strays from the script: ${said}.`, fix: { label: 'Book it as scripted', edits: off.map((m) => ({ id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false } })) },
+      ...(booked.blowoff ? {} : { alt: { label: 'Re-plan from here', replan: { script: script.id, week, beat: { winner: booked.plannedWinner, finish: booked.finish } } } }) });
   }
   return out;
 }

@@ -19,7 +19,7 @@ import {
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, replaceFeudSlot } from './book-feud';
-import { endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
+import { endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
@@ -65,7 +65,7 @@ import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine
 import { buildingOf, companyOf } from './places';
 import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
-import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
@@ -3537,7 +3537,7 @@ function setRoute(id: string, route: FeudRoute): void {
   afterScriptChange();
 }
 /** A script changed: this week's proposal follows it, unless the owner is already editing the cards; the view stays put. */
-function afterScriptChange(): void {
+function afterScriptChange(note?: string): void {
   if (!game) return;
   if (step?.kind === 'decision' && step.decision.kind === 'cards' && game.draft?.key !== step.decision.key && !touched(builds.loop) && !touched(builds.big)) {
     const v = view;
@@ -3545,6 +3545,8 @@ function afterScriptChange(): void {
     view = v;
     focusDesk = false;
   }
+  // After the re-step above, which clears the desk's notice.
+  if (note) cardsNotice = note;
   save();
   render();
 }
@@ -3989,6 +3991,11 @@ function feudsBoard(): HTMLElement {
     const prog = g.world.relationships.find((y) => pairKey(y.a, y.b) === x.key)?.program;
     return x.kind === 'run' && prog ? ORIGIN_WORD[feudOrigin(prog)] : x.kind === 'pending' ? 'Yours' : null;
   };
+  const strays = strayPairs();
+  const offFlag = (x: BoardRow): HTMLElement | null => {
+    const s = x.kind === 'ended' ? null : scriptOfPair(x.a, x.b), w = s ? offScriptWeek(s, now, strays.has(x.key)) : null;
+    return w === null ? null : h('span', { class: 'bad off-script', id: `feud-off-${x.a}-${x.b}` }, `⚑ Week ${wkNo(w)} off script`);
+  };
   const toggle = (x: BoardRow) => { feudOpen = feudOpen === x.key ? null : x.key; if (feudOpen === null) feudTake = null; focusAfter = `feud-toggle-${x.a}-${x.b}`; render(); };
   const feudCell = (x: BoardRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(x.a, x.b, 24),
     h('span', { class: 'cell-stack' },
@@ -4008,10 +4015,11 @@ function feudsBoard(): HTMLElement {
       { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) },
       { key: 'status', label: 'Status', sort: (x, y) => rank(y) - rank(x) || (run(x) && run(y) ? ['hold', 'late', 'december', 'now'].indexOf(run(x)!.status) - ['hold', 'late', 'december', 'now'].indexOf(run(y)!.status) || (run(y)!.timing.next ?? 999) - (run(x)!.timing.next ?? 999) : 0),
         cell: (x) => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
-          : x.kind === 'pending' ? h('span', { class: 'fresh fresh-ok' }, x.p.script && x.p.script.start > now ? `Starts week ${wkNo(x.p.script.start)}` : 'Starts this week')
+          : x.kind === 'pending' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh fresh-ok' }, x.p.script && x.p.script.start > now ? `Starts week ${wkNo(x.p.script.start)}` : 'Starts this week'), offFlag(x))
           : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
           : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP[x.r.status][1]}`, title: x.r.statusText }, STATUS_CHIP[x.r.status][0]),
-            x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null)) },
+            x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
+            offFlag(x))) },
       ...(noClassic() ? [] : [{ key: 'december', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
       { key: 'last', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : ((sl) => (sl ? h('span', {}, sl) : h('span', { class: 'note' }, 'not booked')))(slotsThisWeek().get(x.key)?.join(', ') ?? null)) },
@@ -5648,6 +5656,39 @@ function conflictsNow(): PlanConflict[] {
   const wk = game.world.week + 1, ctx = planCtx();
   return withScriptConflicts(planConflicts(game.plans, cards, wk, ctx), scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx));
 }
+/**
+ * Re-plan from here (D209): this week's bout stands as booked, and the booker lays out the script's later weeks along
+ * the same route to the same ending.
+ */
+function replanFrom(r: { script: string; week: number; beat: ScriptBeat }): void {
+  const g = game!, s = (g.scripts ?? []).find((x) => x.id === r.script);
+  if (!s) { render(); return; }
+  const later = defaultBeats(s.who[0], s.who[1], r.week + 1, s.end, s.route);
+  g.scripts = (g.scripts ?? []).map((x) => (x.id === s.id ? replanScript(x, r.week, r.beat, later) : x));
+  planAsk = null;
+  focusAfter = 'plans-strip';
+  const note = `Re-planned ${nameOf(s.who[0])} vs ${nameOf(s.who[1])} from week ${wkNo(r.week)}: this week as booked, the weeks after laid out again to ${showWords(s.end)}.`;
+  // Said on whichever bar the desk is on: the cards' notice while they're open, the Run bar's line once approved.
+  commitNote(note, 'run');
+  afterScriptChange(note);
+}
+/** The feuds (pair keys) whose bout this week strays from their storyline, as the plan check finds it (D209). */
+function strayPairs(): Set<string> {
+  const ids = new Set(conflictsNow().filter((c) => c.alt && 'replan' in c.alt).map((c) => (c.alt as { replan: { script: string } }).replan.script));
+  return new Set((game?.scripts ?? []).filter((x) => ids.has(x.id)).map((x) => pairKey(x.who[0], x.who[1])));
+}
+const beatWords = (beat: ScriptBeat, who: readonly [string, string]): string => {
+  const w = nameOf(beat.winner), l = nameOf(beat.winner === who[0] ? who[1] : who[0]);
+  return beat.finish === 'draw' ? `${w} and ${l} go to a draw` : `${w} beat ${l}${beat.finish === 'clean' ? ' clean' : beat.finish === 'dq' ? ' by DQ' : ', dirty'}`;
+};
+/** The builder's flag (D209): a bout booked off its feud's storyline this week, before its payoff. */
+function offScriptLine(slot: BoutPlan | null | undefined): HTMLElement | null {
+  if (!game || !slot?.wrestlers || !slot.plannedWinner || !slot.finish) return null;
+  const wk = game.world.week + 1, s = scriptOfPair(slot.wrestlers[0], slot.wrestlers[1]);
+  const beat = s && scriptActive(s) && wk < s.end ? s.beats[String(wk)] : undefined;
+  if (!s || !beat || (beat.winner === slot.plannedWinner && beat.finish === slot.finish)) return null;
+  return h('p', { class: 'warn-line off-script', id: 'bout-off-script' }, h('b', {}, `⚑ Week ${wkNo(wk)} off script: `), `the storyline has ${beatWords(beat, s.who)}. Book it that way, or run it as booked and Re-plan from here.`);
+}
 function applyPlanFix(c0: PlanConflict): void {
   // Recomputed now (Codex R9): a beat changed since the warning was shown gets today's fix, not the old one.
   const c = c0.fix && 'edits' in c0.fix ? (conflictsNow().find((x) => x.plan.id === c0.plan.id && x.fix && 'edits' in x.fix) ?? null) : c0;
@@ -5666,6 +5707,7 @@ function applyPlanFix(c0: PlanConflict): void {
     return;
   }
   if ('reschedule' in fix) { rescheduleScript(fix.reschedule); return; }
+  if ('replan' in fix) { replanFrom(fix.replan); return; }
   if (fix.start) { bookPair(fix.book[0], fix.book[1]); return; }
   if (step?.kind !== 'decision' || step.decision.kind !== 'cards' || !step.decision.proposal.big) return;
   const n = step.decision.proposal.big.matches.length;
@@ -5700,7 +5742,8 @@ function plansStrip(): HTMLElement | null {
     if (!c.fix) return null;
     // Reschedule only when there's somewhere to move it; otherwise say why (Codex R9).
     if ('reschedule' in c.fix) { const r = reschedulePlan(c.fix.reschedule); if ('why' in r) return h('span', { class: 'note', id: `${at}-why-${c.plan.id}` }, r.why); }
-    return ('edits' in c.fix) || ('reschedule' in c.fix) || atCards ? h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label) : null;
+    const alt = c.alt ? h('button', { class: 'link', id: `${at}-alt-${c.plan.id}`, onclick: () => applyPlanFix({ ...c, fix: c.alt! }) }, c.alt.label) : null;
+    return ('edits' in c.fix) || ('reschedule' in c.fix) || atCards ? [h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label), alt ? [' · ', alt] : null] : null;
   };
   const ask = planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
   return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': 'Your plans' },
@@ -8964,6 +9007,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       // The active bout.
       h('section', { class: 'bout-editor', 'aria-labelledby': 'bout-title' },
         h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
+        offScriptLine(cur),
         b.choose && !cur.wrestlers && !cur.one ? h('div', { class: 'next-step', id: 'next-step' },
           lockedCount ? [h('p', { id: 'handoff-body' }, h('b', {}, handoffLine())), h('p', { class: 'note' }, `Press Booker finishes card in the bar below, or book the ${slotTitle(b.active, size).toLowerCase()} yourself.`)]
             : h('p', {}, `The ${slotTitle(b.active, size).toLowerCase()} is next. Book it yourself, or let the booker finish the card from the bar below.`),

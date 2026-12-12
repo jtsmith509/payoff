@@ -28,9 +28,13 @@ export function bookFeudSlot(slots: ReadonlyArray<BoutPlan | null>, pair: readon
   return { kind: 'placed', slots: replaceFeudSlot(slots, at, pair, beat, blowoff), at };
 }
 
-/** The slots with the feud's bout in slot `at` (the owner chose which bout it replaces). */
+/**
+ * The slots with the feud's bout in slot `at` (the owner chose which bout it replaces). A wrestler works one bout a card:
+ * another bout that books one of the pair is cleared, for the booker to fill again, unless the owner locked it.
+ */
 export function replaceFeudSlot(slots: ReadonlyArray<BoutPlan | null>, at: number, pair: readonly [string, string], beat: ScriptBeat | null, blowoff: boolean): Array<BoutPlan | null> {
-  const out = [...slots];
+  const books = (x: BoutPlan) => [...(x.wrestlers ?? []), ...(x.one ? [x.one] : [])].some((w) => w === pair[0] || w === pair[1]);
+  const out = slots.map((x, k) => (k !== at && x && !x.locked && books(x) ? null : x));
   out[at] = feudBout(pair, beat, blowoff);
   return out;
 }

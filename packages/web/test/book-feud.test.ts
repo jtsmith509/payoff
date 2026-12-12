@@ -45,6 +45,13 @@ describe('bookFeudSlot (D209)', () => {
     expect(bookFeudSlot(slots, pair, null, false)).toEqual({ kind: 'booked', at: 2 });
   });
 
+  it('another bout that books one of them is cleared for the booker to fill again; a locked one stays', () => {
+    const slots: Array<BoutPlan | null> = [{ wrestlers: ['C', 'A'] }, { wrestlers: ['B', 'D'], locked: true }, { one: 'A' }, { wrestlers: ['E', 'F'] }];
+    const out = replaceFeudSlot(slots, 3, pair, null, false);
+    expect(out).toEqual([null, { wrestlers: ['B', 'D'], locked: true }, null, { wrestlers: ['A', 'B'] }]);
+    const placed = bookFeudSlot([{ wrestlers: ['C', 'A'] }, null], pair, null, false);
+    expect(placed.kind === 'placed' && placed.slots).toEqual([null, { wrestlers: ['A', 'B'] }]);
+  });
   it('replaceFeudSlot puts the feud in the chosen bout', () => {
     const slots: Array<BoutPlan | null> = [{ wrestlers: ['C', 'D'], locked: true }, { wrestlers: ['E', 'F'] }];
     const out = replaceFeudSlot(slots, 1, pair, { winner: 'A', finish: 'clean' }, false);
