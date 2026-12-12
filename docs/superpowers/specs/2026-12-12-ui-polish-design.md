@@ -33,7 +33,7 @@ it is clear.
 4. **Completion is separate from selection.** A commit finishes something, and the
    page shows that it is finished. A choice made before committing is a draft. A
    disclosure is open or closed.
-5. **The Office price row is recomposed:**
+5. **The Office price rows are recomposed** (the road row below; the Saturday row the same way, with two toggles, section 3a):
    - a price stepper;
    - the forecast at the difficulty's precision;
    - a comparison against a named baseline;
@@ -216,6 +216,29 @@ The current row (main.ts ~8239) is a minus button, a `<select>`, a plus button,
   today (a short goal).
 - **Kept as they are:** `#price-down`, `#price-up`, `#price-attendance` and
   `#price-change`. `#price` moves to the stepper's value element.
+
+### 3a. The Saturday price row (Three Saturdays, Television Bids and any game under the admission rules)
+
+The owner's pick (2026-12-12): **a stepper with toggles**, matching the road row. The
+`#sat-price` dropdown (main.ts ~8264) goes away.
+
+- **Two toggles** (Quiet buttons with `aria-pressed`), side by side above the stepper:
+  - **The office's price** (`$X`): the office prices each Saturday on its record there,
+    as the dropdown's first option does today.
+  - **Same as the road** (`$X`): Saturday follows the road price.
+- **The stepper**, the same component as the road row (minus, the price in Big
+  Shoulders, plus, `role="spinbutton"`), over the same price list (`satPrices`). Stepping
+  makes it the owner's own price and releases both toggles; pressing a toggle sets the
+  stepper to that toggle's price.
+- At most one toggle is pressed; none is pressed when the owner has set his own price.
+  The stepper always shows the effective price, so `#sat-eff` ("= $X") is no longer
+  needed as a separate figure *(my call)*.
+- **The lines under it stay as they are** (`#sat-expected`, `#sat-line`, `#sat-note`,
+  `#sat-office`, the Saturday lines and the gate goal), set as outputs by the type rule.
+  `#sat-range` and `#sat-why` move into the same single Forecast details disclosure as
+  the road row's.
+- The ids the browser suite reads (`#sat-price` for the value, `#sat-row`) stay, or
+  the checks move with them in the same commit.
 
 ### 4. House-fill strip
 
