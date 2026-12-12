@@ -230,7 +230,7 @@ The owner's pick (2026-12-12): **a stepper with toggles**, matching the road row
   Shoulders, plus, `role="spinbutton"`), over the same price list (`satPrices`). Stepping
   makes it the owner's own price and releases both toggles; pressing a toggle sets the
   stepper to that toggle's price.
-- At most one toggle is pressed; none is pressed when the owner has set his own price.
+- At most one toggle is pressed; none is pressed when the owner has set a price of their own.
   The stepper always shows the effective price, so `#sat-eff` ("= $X") is no longer
   needed as a separate figure *(my call)*.
 - **The lines under it stay as they are** (`#sat-expected`, `#sat-line`, `#sat-note`,
