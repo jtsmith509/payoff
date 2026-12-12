@@ -9,7 +9,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { pairKey } from '../src/rel/relationships';
 import {
   ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, SQUEEZE_MINUTES, applyFix, autoWeek, boutsToMatches, buildProblem, cardMinutes, cardSizes, checkCard, completeCard, feudGrade,
-  feudOptions, keptSegments, positionLabel, ringMinutes, runningPrograms, showMinutes, startRoadToDecember, stepWeek, suggestBout,
+  feudOptions, heldAttractions, keptSegments, positionLabel, ringMinutes, runningPrograms, showMinutes, startRoadToDecember, stepWeek, suggestBout,
   type AssistCard, type BookerView, type BoutPlan, type Card, type WeekAnswers, type WeekCards, type World,
 } from '../src';
 
@@ -278,5 +278,44 @@ describe('card sizes on a Saturday week with a visiting star (D192)', () => {
   });
   it('counts him on a week without a Saturday', () => {
     expect(cardSizes(card('loop', false), C)[0]).toBe(C.MIN_CARD_MATCHES);
+  });
+});
+
+describe('the booker fill keeps a special attraction for his dates (the 0.64.0 playtest)', () => {
+  // Road's touring giant has few dates: on an ordinary week the booker's own card holds him for a big show, and
+  // finishing the owner's card must too, so "Let the booker finish" never spends a date the booker wouldn't.
+  // Territory 2, as the playtest played it: Professor Kruger is held at week 40.
+  let w = startRoadToDecember(identity(2), C).world;
+  let found: { view: BookerView; held: Set<string> } | null = null;
+  for (let k = 0; k < 12 && !found; k++) {
+    let answers: WeekAnswers = {};
+    for (let g = 0; g < 10; g++) {
+      const s = stepWeek(w, C, answers);
+      if (s.kind !== 'decision') break;
+      const d = s.decision;
+      if (d.kind === 'cards') { const held = heldAttractions(d.view, C); if (held.size && !d.view.calendar.isBigShowWeek) found = { view: d.view, held }; break; }
+      if (d.kind === 'owner') answers = { ...answers, owner: d.proposal };
+      else if (d.kind === 'recovery') answers = { ...answers, recoveries: { ...answers.recoveries, [d.key]: d.proposal } };
+      else break;
+    }
+    if (!found) w = autoWeek(w, C).world;
+  }
+  it('finds an ordinary week the booker holds him', () => { expect(found).not.toBeNull(); });
+  it('leaves him off a card it completes, unless the owner booked him', () => {
+    const card: AssistCard = { view: found!.view, kind: 'loop' };
+    for (const n of cardSizes(card, C)) {
+      const filled = completeCard(card, empty(n), C).slots.flatMap((s) => s.wrestlers ?? []);
+      for (const id of found!.held) expect(filled).not.toContain(id);
+    }
+    const [v] = [...found!.held];
+    const mine = completeCard(card, [{ one: v! }, ...empty(C.MIN_CARD_MATCHES - 1)], C).slots.flatMap((s) => s.wrestlers ?? []);
+    expect(mine).toContain(v);
+  });
+  it('suggests no bout with him', () => {
+    const card: AssistCard = { view: found!.view, kind: 'loop' };
+    for (let k = 0; k < 6; k++) {
+      const s = suggestBout(card, empty(6), k, C);
+      for (const id of found!.held) expect(s?.wrestlers ?? []).not.toContain(id);
+    }
   });
 });

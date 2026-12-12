@@ -3,7 +3,7 @@ import { letterBand, type LetterBand } from '../core/grades';
 import type { CardKind, FallScore, FinishType, MatchBooking, SegmentBooking, StipulationKind } from '../model/types';
 import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, divisionProblems, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
-import { matchValue, runningPrograms } from './booker';
+import { heldAttractions, matchValue, runningPrograms } from './booker';
 import { boutIdeas } from './judgment';
 import { premiseIdea, type ProgramPremise } from '../rel/premise';
 import { closeCall, credibleNewcomer, featuredSlots, newcomerBout, rosterLift } from './style';
@@ -120,6 +120,18 @@ const labelAt = (index: number, size: number) => positionLabel(size - 1 - index,
 const validMinutes = (m: number | undefined) => m !== undefined && Number.isInteger(m) && m >= MATCH_MINUTES_MIN && m <= MATCH_MINUTES_MAX;
 const isOwnerMinutes = (s: BoutPlan) => s.locked === true || s.minutesBy === 'owner';
 
+/**
+ * The booker's pairing for a slot, keeping a Special Attraction he holds this week for his dates (the 0.64.0 playtest):
+ * as his own card does, he leaves him off an ordinary week's card unless the owner put him on it, or no one else is left.
+ */
+function pickHolding(card: AssistCard, free: ReadonlySet<string>, anchor: string | undefined, c: Constants, featured: boolean, undercard: boolean): readonly [string, string] | null {
+  const held = heldAttractions(card.view, c);
+  if (held.size) {
+    const pair = pickPair(card, new Set([...free].filter((id) => !held.has(id))), anchor, c, featured, undercard);
+    if (pair) return pair;
+  }
+  return pickPair(card, free, anchor, c, featured, undercard);
+}
 /** The booker's choice of pairing from the free wrestlers: his programs first, then his best match by estimated value. */
 function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | undefined, c: Constants, featured = false, undercard = false): readonly [string, string] | null {
   const view = card.view;
@@ -273,7 +285,7 @@ export function suggestBout(card: AssistCard, slots: readonly (BoutPlan | null)[
   const given = slots[index] ?? {};
   const free = new Set(card.view.roster.map((r) => r.id).filter((id) => !taken(slots, index).has(id)));
   const featured = featuredSlots(card.view, card.kind);
-  const pair = given.wrestlers ?? pickPair(card, free, given.one, c, index < featured, index >= Math.max(1, featured));
+  const pair = given.wrestlers ?? pickHolding(card, free, given.one, c, index < featured, index >= Math.max(1, featured));
   if (!pair) return null;
   const d = details(card, pair, index, slots.length, { ...given, one: undefined }, autoBlowoffs(card, slots.map((s, k) => (k === index ? null : s)), c), c);
   if (d.minutesBy === 'owner') return { ...d, one: undefined };
@@ -389,7 +401,7 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
       if (s?.locked || s?.wrestlers) continue;
       const free = new Set(card.view.roster.map((r) => r.id).filter((id) => !taken(work, k).has(id) && !avoid.has(id)));
       const featured = featuredSlots(card.view, card.kind);
-      const pair = pickPair(card, free, s?.one, c, k < featured, k >= Math.max(1, featured));
+      const pair = pickHolding(card, free, s?.one, c, k < featured, k >= Math.max(1, featured));
       work[k] = pair ? { ...(s ?? {}), one: undefined, wrestlers: pair } : null;
     }
     const filled = work.map((s, k) => ({ s, k })).filter((x): x is { s: BoutPlan; k: number } => x.s !== null);

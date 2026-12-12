@@ -119,10 +119,10 @@ export const ROAD: ScenarioDef = {
   id: ROAD_TO_DECEMBER.id, title: ROAD_TO_DECEMBER.title, badge: 'Beta scenario', era: 'The 1950s', span: 'October to December, year one',
   description: 'Take over a territory in October. Build toward December\'s biggest show and finish the year ahead.',
   pitch: 'Take over an established territory with December closing in.',
-  challenge: 'Fill the hall. Deliver a 4★ feud payoff. Finish ahead.',
+  challenge: `Fill the hall. Deliver a ${NEW_ROAD.blowoffStars}★ feud payoff. Finish ahead.`,
   startLabel: `Start ${ROAD_TO_DECEMBER.title}`,
   victory: [
-    'Blow off a feud at the December tentpole (week 51) in a match rated 4★ or better. The official rating counts, not the critic\'s.',
+    `Blow off a feud at the December tentpole (week 51) in a match rated ${NEW_ROAD.blowoffStars}★ or better. The official rating counts, not the critic's.`,
     NEW_ROAD.houseShare >= 1 ? 'Sell out the tentpole.' : `Draw ${Math.round(100 * NEW_ROAD.houseShare)}% of the house at the tentpole.`,
     'End the year with more cash than you started with.',
   ],

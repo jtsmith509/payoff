@@ -434,6 +434,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(!!estimates && estimates.change > 0 && estimates.last > 0, `the first campaign's Feuds table showed heat changes since last week and last results (so the next check means something) (${JSON.stringify(estimates)})`);
     const verdict = await page.textContent('.verdict').catch(() => '');
     check(/made it to December/.test(verdict), `territory 1 wins with $3,000 of production (${verdict.trim()})`);
+    // The headline sums up the season (the 0.64.0 playtest): a won run's names only good news, in the headline's words.
+    const seasonHead = await page.textContent('#season-head').catch(() => '');
+    check(/^(A record night|A full house|A strong house|The score settled|Money in the bank)( and (a full house|a strong house|the score settled|money in the bank))?\.$/.test(seasonHead ?? ''),
+      `a won Road run's season headline leads with what went right and names no miss (${seasonHead})`);
     check(errors.length === 0, `no page errors (${errors.join('; ')})`);
     // A second campaign in the same tab carries nothing over from the first (I114).
     await page.click('#main-menu');
@@ -2020,6 +2024,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#guide-coach');
     const s4 = { text: await page.textContent('#guide-coach'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) };
     await page.click('#' + s4.target);
+    // Once the booker has finished the card, the step moves on to the run (the 0.64.0 playtest: it kept asking).
+    const filled = /^complete-/.test(s4.target ?? '');
+    const s4b = filled ? { text: await page.textContent('#guide-coach'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) } : null;
     await runCards(page);
     await page.waitForSelector('#guide-done', { timeout: 60000 });
     const s5 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#week-headline', (e) => e.classList.contains('coach-target')) };
@@ -2030,8 +2037,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /Step 2 of 4 · Your main event/.test(s2.text) && s2.target
       && /Winner and finish/.test(s3.text) && /Why:/.test(s3.text) && s3.target && s3.title === 'Main event'
       && /Step 3 of 4/.test(s4.text) && /^(complete-rest|complete-card|run-booker|approve-run)$/.test(s4.target ?? '')
+      && (!s4b || (/Step 3 of 4 · Run the week/.test(s4b.text) && !/Booker finishes card/.test(s4b.text) && /^(run-booker|approve-run)$/.test(s4b.target ?? '')))
       && /Step 4 of 4/.test(s5.text) && s5.target && gone && flagged === '1' && errors.length === 0,
-      `a newcomer's first week is guided step by step with the control outlined, and says why on Easy (${s4.target}; ${errors.join('; ')})`);
+      `a newcomer's first week is guided step by step with the control outlined, and says why on Easy (${s4.target}; ${JSON.stringify(s4b)}; ${errors.join('; ')})`);
     await ctx.close();
   }
   {
@@ -2330,6 +2338,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await t.page.click('#delegate-run');
     await t.page.waitForSelector('#guide-done', { timeout: 60000 });
     check(/Step 4 of 4/.test(await t.page.textContent('#guide-coach')) && t.errors.length === 0, 'a first week delegated from the price step moves the guide on to its result');
+    // Its result is the first week's: the next week delegated ends the guide (the 0.64.0 playtest: it lingered to the Classic).
+    await t.page.click('#delegate-run');
+    await t.page.waitForSelector('#week-headline', { timeout: 60000 });
+    const after = { coach: !!(await t.page.$('#guide-coach')), flag: await t.page.evaluate(() => localStorage.getItem('payoff-guide-done')), guide: (await saved(t.page)).guide ?? null };
+    check(!after.coach && after.flag === '1' && after.guide === null && t.errors.length === 0, `a second week played ends the guide (${JSON.stringify(after)})`);
     await t.ctx.close();
   }
   // Export waits for the viewer's file-save service when the page is published, and never uses a plain link there.
@@ -4804,7 +4817,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 7
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
-    check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
+    check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 3.25★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
       && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && !road.note && !sandbox.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.snow === 'none'
       && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-sandbox-year' && /December closing in/.test(road.pitches[0])
       && field.ok && still === 'none' && errors.length === 0,
@@ -5481,11 +5494,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click(`#loop-${opener}-more`);
     await page.selectOption(`#loop-${opener}-swap0`, g);
     const on = await page.textContent('#loop-attraction');
+    const warned = await page.$eval('#loop-attraction', (x) => x.classList.contains('warn-line'));
     const badge = await page.$(`#loop-${opener}-attraction`);
     check(s0.scenario.opening === 3 && typeof g === 'string' && badges0 === 0
       && idle === `Special attraction ${gName} isn't on this card (weeks 40–49 · 3 of 3 dates left). The booker saves his dates for big shows.`
-      && !!badge && on === `Special attraction: ${gName}, a touring giant on a limited tour of the territory. He's on the poster: about +10% on the house where there's room. This week spends one of his dates (weeks 40–49 · 3 of 3 dates left).` && errors.length === 0,
-      `the booker holds the touring giant on week 40 and the card says so; swapped in, his bout carries the badge and the card puts him on the poster (${JSON.stringify({ idle, on })})`);
+      && !!badge && on.startsWith(`Special attraction: ${gName}, a touring giant on a limited tour of the territory. He's on the poster: about +10% on the house where there's room. This week spends one of his dates (weeks 40–49 · 3 of 3 dates left). It isn't a big show: `) && / would save him for one\.$/.test(on) && warned && errors.length === 0,
+      `the booker holds the touring giant on week 40 and the card says so; swapped in, his bout carries the badge, the card puts him on the poster and warns that the booker would save the date (${JSON.stringify({ idle, on, warned })})`);
     // his card
     await page.click('#tab-roster');
     await page.click(`#roster-board button.name[data-wrestler="${g}"]`);
@@ -9860,6 +9874,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#change-finish')) await page.click('#change-finish');
     await page.click('#finish-clean');
     await page.click('#falls-2-0');
+    // Under falls no length under 20 is offered or called ideal (the 0.64.0 review).
+    const lens = await page.$$eval('#step-minutes .step-opt', (os) => os.map((o) => [Number(o.id.replace('minutes-', '')), /ideal/.test(o.textContent)]));
     const minutes = await lengthAtLeast(page, 20);
     const summary = ((await page.textContent('#bout-summary').catch(() => '')) ?? '').replace(/\s+/g, ' ');
     await page.click('#lock-bout');
@@ -9875,8 +9891,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const clip = await page.evaluate(() => document.querySelector('#sf-clip')?.textContent?.replace(/\s+/g, ' ') ?? '');
     await ctx.close();
     check(pair && stips === 'stip-none+,stip-falls+,stip-nodq+,stip-cage+,stip-llt+' && cage.off && /no disqualification in a cage/.test(cage.why) && minutes >= 20
+      && lens.length > 0 && lens.every(([m]) => m >= 20) && lens.some(([m, i]) => i && m >= 20)
       && /straight falls/.test(summary) && /straight falls/.test(receipt) && /straight falls/.test(results) && /straight falls/.test(clip) && errors.length === 0,
-      `a falls main event on a big show: four stipulations on a blowoff, the cage closes the DQ, and a 2–0 reads "straight falls" from the builder to the receipt, the results and the Courier (${JSON.stringify({ pair, stips, cage, minutes, summary: summary.slice(0, 120), booked: booked && { stip: booked.stip, falls: booked.falls, finish: booked.finish }, receipt: receipt.slice(0, 300), results: results.match(/.{0,80}falls.{0,40}/)?.[0] ?? results.slice(0, 160), clip: clip.slice(0, 200), errors })})`);
+      `a falls main event on a big show: four stipulations on a blowoff, the cage closes the DQ, lengths from 20 up, and a 2–0 reads "straight falls" from the builder to the receipt, the results and the Courier (${JSON.stringify({ pair, stips, cage, lens, minutes, summary: summary.slice(0, 120), booked: booked && { stip: booked.stip, falls: booked.falls, finish: booked.finish }, receipt: receipt.slice(0, 300), results: results.match(/.{0,80}falls.{0,40}/)?.[0] ?? results.slice(0, 160), clip: clip.slice(0, 200), errors })})`);
   }
   // 157. Loser leaves town (D207): a new game's first Saturday, its main event a feud the owner ends with the loser
   // leaving town. The results say he leaves and when he's back; the Roster shows him away until then. Set to come back
@@ -10076,6 +10093,92 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && week2 === 'ran' && !runningAfter && /Ended/.test(ended) && /dropped/.test(ended)
       && phone.sw <= 390 && old.rows > 0 && old.start && !old.ended && errors.length === 0,
       `Feuds, declared or grown: one table; a feud started from it is declared, booked locked from its row, run, opened on its next weeks, dropped and Ended; a 0.63.0 save opens it on the old rule; 390px fits (${JSON.stringify({ tab, form, declared: declared.slice(0, 120), openedOnStart, pendingFold: pendingFold.slice(0, 120), booked, week1, running: { row: running.row.slice(0, 160), lines: running.lines }, dropped: dropped.slice(0, 80), week2, runningAfter, ended: ended.slice(0, 200), phone, old, errors })})`);
+  }
+  // 161. A storyline that can't start (the 0.64.0 playtest): territory 2 opens with nearly everyone feuding. A headliner
+  // storyline laid from next week for a man still in another feud stops Play ahead the week it comes due, says why on
+  // the Feuds row and the headliner panel, and one click ends the other feud, so the storyline's declaration goes through.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    const opts = await page.$$eval('#play-target option', (os) => os.map((o) => [Number(o.value), o.textContent]));
+    const end = (opts.find(([, t]) => /Classic/.test(t)) ?? opts.filter(([, t]) => /big show/.test(t)).at(-1))[0];
+    const laid = await page.evaluate((E) => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const roster = s.world.promotion.roster.filter((x) => s.world.wrestlers[x]?.status === 'active');
+      const feudOf = (x) => s.world.relationships.find((r) => r.program && (r.a === x || r.b === x));
+      const a = roster.find((x) => feudOf(x)), r = feudOf(a), other = r.a === a ? r.b : r.a;
+      const b = roster.find((y) => y !== a && y !== other && !feudOf(y)) ?? roster.find((y) => y !== a && y !== other);
+      const start = s.world.week + 2, id = `${a}-${b}-${E}`, beats = {};
+      for (let wk = start; wk <= E; wk++) beats[wk] = wk === E ? { winner: b, finish: 'clean' } : { winner: a, finish: 'dirty' };
+      s.scripts = [{ id, who: [a, b], start, end: E, beats, headliner: true }];
+      s.plans = [{ id: `script-${id}`, kind: 'end', who: [a, b], until: E, made: s.world.week + 1, headliner: true }];
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return { a, b, other, start, twoBlocked: !!feudOf(b) };
+    }, end);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', String(end));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const stop = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    const weekAt = (await saved(page)).world.week + 1;
+    await page.click('#tab-feuds');
+    const rowSel = `#feud-toggle-${laid.a}-${laid.b}, #feud-toggle-${laid.b}-${laid.a}`;
+    const row = (await page.$eval(rowSel, (t) => t.closest('tr').textContent)).replace(/\s+/g, ' ');
+    const rowBtn = !!(await page.$(`#feud-clear-row-${laid.a}-${laid.b}`));
+    await toWeek(page);
+    const panel = (await page.textContent('#headliner').catch(() => '')).replace(/\s+/g, ' ');
+    await page.click(`#feud-clear-headliner-${laid.a}-${laid.b}`);
+    await page.waitForFunction(() => document.activeElement?.id === 'headliner', null, { timeout: 5000 }).catch(() => {});
+    const focus = await page.evaluate(() => document.activeElement?.id ?? '');
+    const s1 = await saved(page);
+    const dropped = (s1.feudDesk?.drop ?? []).some((x) => [x.a, x.b].sort().join() === [laid.a, laid.other].sort().join());
+    const after = (await page.textContent('#headliner')).replace(/\s+/g, ' ');
+    await page.click('#tab-feuds');
+    const rowAfter = (await page.$eval(rowSel, (t) => t.closest('tr').textContent)).replace(/\s+/g, ' ');
+    await toWeek(page);
+    await takeRenewals(page);
+    await page.click('#confirm-owner');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#week-headline, #plan-ask', { timeout: 60000 });
+    if (await page.$('#plan-ask')) { await page.click('#plan-anyway'); await page.waitForSelector('#week-headline', { timeout: 60000 }); }
+    const s2 = await saved(page);
+    const rel = (x, y) => s2.world.relationships.find((r) => [r.a, r.b].sort().join() === [x, y].sort().join());
+    const started = !!rel(laid.a, laid.b)?.program, otherOver = !rel(laid.a, laid.other)?.program;
+    await ctx.close();
+    check(weekAt === laid.start && /Paused before/.test(stop) && /can't start\. .+ is still feuding with /.test(stop)
+      && /Can't start yet/.test(row) && /is still feuding with/.test(row) && rowBtn
+      && /Can't start: .+ is still feuding with/.test(panel) && /End it, or choose another headliner/.test(panel)
+      && focus === 'headliner' && dropped && !/Can't start/.test(after) && /Starts this week/.test(rowAfter)
+      && started && otherOver && errors.length === 0,
+      `a storyline that can't start stops Play ahead the week it's due, says why on its row and the headliner panel, and one click ends the other feud so it starts (${JSON.stringify({ laid, weekAt, stop: stop.slice(0, 160), row: row.slice(0, 160), rowBtn, panel: panel.slice(0, 240), focus, dropped, after: after.slice(0, 160), rowAfter: rowAfter.slice(0, 120), started, otherOver, errors })})`);
+  }
+  // 162. Stan says why he keeps his own call (the 0.64.0 playtest): on Easy the opening card's main event is a running
+  // feud between two faces with a DQ in a town that won't stand for one. The same-side warning and his crowd note each
+  // end with his reason, so the advice doesn't read as a contradiction.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run');
+    const got = await page.evaluate(() => ({
+      warns: [...document.querySelectorAll('.booking-warn')].map((x) => x.textContent.trim()),
+      say: document.querySelector('#booker-crowds')?.textContent ?? '',
+    }));
+    await ctx.close();
+    const sameSide = got.warns.filter((w) => /^Two faces in the main event/.test(w));
+    check(sameSide.length === 1 && / books it anyway: it's a running feud, and he keeps feuds on the card\.$/.test(sameSide[0])
+      && /won't stand for a DQ\. I'm keeping it anyway: .+ wins, but not cleanly: .+"$/.test(got.say) && errors.length === 0,
+      `Stan's warning and crowd note give his reason for keeping his own call (${JSON.stringify({ ...got, errors })})`);
   }
   await browser.close();
   server.close();

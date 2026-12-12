@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Relationship, WeekCards } from '@payoff/engine';
-import { bookedDeclarations, endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, validFeudDesk } from '../src/feud-table';
+import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, validFeudDesk } from '../src/feud-table';
 import type { FeudScript } from '../src/plans';
 
 const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship => ({
@@ -159,5 +159,41 @@ describe('validFeudDesk', () => {
     expect(validFeudDesk({ week: 3, declare: [{ a: 'a' }], drop: [] })).toBe(false);
     expect(validFeudDesk({ declare: [], drop: [] })).toBe(false);
     expect(validFeudDesk(null)).toBe(false);
+  });
+});
+
+describe('feudBlockers (one feud each, D209)', () => {
+  const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'booker' }) }), rel('c', 'r'), rel('r', 'x', { program: prog({ how: 'grown' }) }), rel('p', 'q')];
+  it('names each of the pair already in another feud, with that feud', () => {
+    expect(feudBlockers(rels, [], 'c', 'r')).toEqual([{ who: 'c', a: 'c', b: 't' }, { who: 'r', a: 'r', b: 'x' }]);
+    expect(feudBlockers(rels, [], 'p', 'q')).toEqual([]);
+  });
+  it("a feud dropped this week frees its wrestlers, and the pair's own feud is no block", () => {
+    expect(feudBlockers(rels, [{ a: 't', b: 'c' }], 'c', 'r')).toEqual([{ who: 'r', a: 'r', b: 'x' }]);
+    expect(feudBlockers([rel('c', 'r', { program: prog() })], [], 'r', 'c')).toEqual([]);
+  });
+});
+
+describe('blockedStarts', () => {
+  const script = (a: string, b: string, start: number, end: number, o: Partial<FeudScript> = {}): FeudScript => ({ id: `${a}-${b}-${end}`, who: [a, b], start, end, beats: {}, ...o });
+  const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'booker' }) }), rel('c', 'r')];
+  it("a storyline whose start has come, not yet running, that one feud each keeps from starting", () => {
+    expect(blockedStarts([script('c', 'r', 41, 51, { headliner: true })], rels, [], 41)).toEqual([{ a: 'c', b: 'r', headliner: true, blockers: [{ who: 'c', a: 'c', b: 't' }] }]);
+  });
+  it('not before its start, nor once missed, nor once running, nor when the block is dropped this week', () => {
+    expect(blockedStarts([script('c', 'r', 43, 51)], rels, [], 41)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51, { state: 'missed' } as Partial<FeudScript>)], rels, [], 41)).toEqual([]);
+    expect(blockedStarts([script('c', 't', 41, 51)], rels, [], 41)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51)], rels, [{ a: 'c', b: 't' }], 41)).toEqual([]);
+  });
+});
+
+describe('blockedWords', () => {
+  const nm = (x: string) => ({ c: 'Condor', t: 'Tully', r: 'Radford', x: 'Kane' })[x] ?? x;
+  it('names the feud in the way, and the one-click end', () => {
+    expect(blockedWords([{ who: 'c', a: 'c', b: 't' }], nm)).toEqual({ why: 'Condor is still feuding with Tully', act: 'End Condor vs Tully' });
+  });
+  it('both of them in the way', () => {
+    expect(blockedWords([{ who: 'c', a: 'c', b: 't' }, { who: 'r', a: 'r', b: 'x' }], nm)).toEqual({ why: 'Condor is still feuding with Tully, and Radford with Kane', act: 'End both feuds' });
   });
 });

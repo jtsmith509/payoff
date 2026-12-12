@@ -3,7 +3,7 @@
  * (the next weeks' results and the payoff), the off-script flag and the Feud column's labels.
  */
 import { cooling, FEUD_COOL_WEEKS, pairKey, type FeudEndReason, type Relationship, type WeekCards } from '@payoff/engine';
-import type { FeudScript } from './plans';
+import { scriptActive, type FeudScript } from './plans';
 
 /** Who started a feud: the owner, the booker, the pair's heat, or (the old rule) a program. */
 export type FeudOrigin = 'owner' | 'booker' | 'grown' | 'program';
@@ -129,4 +129,41 @@ export function feudDeskCards(cards: WeekCards, desk: FeudDesk | undefined, week
     ...desk.drop.map((d) => ({ a: d.a, b: d.b, by: 'owner' as const })),
   ];
   return { ...cards, feuds: { ...(declare.length ? { declare } : {}), ...(drop.length ? { drop } : {}) } };
+}
+
+/** A feud that keeps one of a pair from starting theirs (one feud each, D209): who, and the pair of that feud. */
+export interface FeudBlocker { who: string; a: string; b: string }
+/**
+ * What keeps a pair's feud from starting (D209: one feud each): each of the two already in another running feud that
+ * isn't dropped this week. Empty when nothing stands in the way. The engine refuses the declaration otherwise.
+ */
+export function feudBlockers(rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, a: string, b: string): FeudBlocker[] {
+  const own = pairKey(a, b), dropped = new Set(drops.map((d) => pairKey(d.a, d.b)));
+  const out: FeudBlocker[] = [];
+  for (const who of [a, b]) {
+    const r = rels.find((x) => x.program && (x.a === who || x.b === who) && pairKey(x.a, x.b) !== own && !dropped.has(pairKey(x.a, x.b)));
+    if (r) out.push({ who, a: who, b: r.a === who ? r.b : r.a });
+  }
+  return out;
+}
+/**
+ * The owner's storylines due to start by `week` that can't (D209): active, started, not yet running, and blocked by
+ * another feud of one of the pair. The page says so on the row and Play ahead stops for it.
+ */
+export function blockedStarts(scripts: readonly FeudScript[], rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, week: number): Array<{ a: string; b: string; headliner?: true; blockers: FeudBlocker[] }> {
+  const running = new Set(rels.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
+  return scripts.flatMap((s) => {
+    const [a, b] = s.who;
+    if (!scriptActive(s) || s.start > week || s.end < week || running.has(pairKey(a, b))) return [];
+    const blockers = feudBlockers(rels, drops, a, b);
+    return blockers.length ? [{ a, b, ...(s.headliner ? { headliner: true as const } : {}), blockers }] : [];
+  });
+}
+
+/** A block in words (D209): who's still feuding with whom, and the one-click end's label. */
+export function blockedWords(blockers: readonly FeudBlocker[], nameOf: (id: string) => string): { why: string; act: string } {
+  const [x, y] = blockers;
+  if (!x) return { why: '', act: '' };
+  const why = `${nameOf(x.who)} is still feuding with ${nameOf(x.b)}${y ? `, and ${nameOf(y.who)} with ${nameOf(y.b)}` : ''}`;
+  return { why, act: y ? 'End both feuds' : `End ${nameOf(x.a)} vs ${nameOf(x.b)}` };
 }
