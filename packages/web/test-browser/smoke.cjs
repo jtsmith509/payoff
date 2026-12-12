@@ -434,6 +434,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(!!estimates && estimates.change > 0 && estimates.last > 0, `the first campaign's Feuds table showed heat changes since last week and last results (so the next check means something) (${JSON.stringify(estimates)})`);
     const verdict = await page.textContent('.verdict').catch(() => '');
     check(/made it to December/.test(verdict), `territory 1 wins with $3,000 of production (${verdict.trim()})`);
+    // The headline sums up the season (the 0.64.0 playtest): a won run's names only good news, in the headline's words.
+    const seasonHead = await page.textContent('#season-head').catch(() => '');
+    check(/^(A record night|A full house|A strong house|The score settled|Money in the bank)( and (a full house|a strong house|the score settled|money in the bank))?\.$/.test(seasonHead ?? ''),
+      `a won Road run's season headline leads with what went right and names no miss (${seasonHead})`);
     check(errors.length === 0, `no page errors (${errors.join('; ')})`);
     // A second campaign in the same tab carries nothing over from the first (I114).
     await page.click('#main-menu');
