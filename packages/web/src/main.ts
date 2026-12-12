@@ -11896,7 +11896,7 @@ function bidsIntro(): HTMLElement {
     b ? h('p', {}, `Answer by the end of week ${wkNo(b.deadline)}: take one, counter one term on one of them first, or stay with Channel 6. Whoever carries the show, its towns learn the faces on it, and a result settled on the air is a rematch they've seen for free.`) : null,
     h('p', {}, 'Any one of three endings wins, judged at the Classic:'),
     h('ul', { class: 'plain', id: 'intro-endings' },
-      h('li', {}, h('b', {}, 'Money. '), `The office nets ${dollars(TV_BIDS.money)} over the run, counting the deal's guaranteed weeks after it.`),
+      h('li', {}, h('b', {}, 'Money. '), `The office nets ${dollars(barsOf(TV_BIDS, game!.world).money)} over the run, counting the deal's guaranteed weeks after it.`),
       h('li', {}, h('b', {}, 'A face across the towns. '), `One wrestler known in ${TV_BIDS.faceTowns} towns besides ${hall?.name ?? 'home'}.`),
       h('li', {}, h('b', {}, 'A new market. '), `A Saturday in ${mk?.name ?? 'a new city'} draws ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')}.`)),
     h('p', { id: 'intro-classic' }, `And every ending needs the Classic to gross ${dollars(classicLine())}: a full ${hall?.name ?? 'home'} house at today's ${price(at)}. Each clean result the air shows of a pairing takes ${Math.round(GIVEN_CLEAN * 100)}% off what it draws at the Classic, a dirty one ${Math.round(GIVEN_DIRTY * 1000) / 10}%, up to ${Math.round(GIVEN_CAP * 100)}%.`),
@@ -11911,7 +11911,7 @@ function bidsGoals(): HTMLElement {
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals', id: 'bids-goals' },
-      h('div', { class: 'goal', id: 'bids-goal-money' }, h('i', {}, '·'), h('span', {}, `Money: ${dollars(TV_BIDS.money)} net over the run, guaranteed weeks counted (${signed(net)} so far${after.weeks ? `, ${after.weeks} guaranteed weeks in it` : ''})`)),
+      h('div', { class: 'goal', id: 'bids-goal-money' }, h('i', {}, '·'), h('span', {}, `Money: ${dollars(barsOf(TV_BIDS, game!.world).money)} net over the run, guaranteed weeks counted (${signed(net)} so far${after.weeks ? `, ${after.weeks} guaranteed weeks in it` : ''})`)),
       h('div', { class: 'goal', id: 'bids-goal-face' }, h('i', {}, '·'), h('span', {}, `A face: one wrestler known in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}${face && face.towns.length ? ` (${nameOf(face.id)}: ${face.towns.length})` : ' (no one yet)'}`)),
       h('div', { class: 'goal', id: 'bids-goal-market' }, h('i', {}, '·'), h('span', {}, `A new market: ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')} at a Saturday in ${mk?.name ?? 'the new market'}${b?.market ? ((pl) => (pl ? ` (week ${wkNo(pl.week)}: drew ${pl.house.toLocaleString('en-US')})` : ` (week ${wkNo(b.market!.week)})`))(marketPlayed()) : ' (none booked)'}`)),
       h('div', { class: 'goal', id: 'bids-goal-house' }, h('i', {}, '·'), h('span', {}, `And for any of them: the Classic grosses ${dollars(classicFloorGate(sc))}`))),
@@ -12108,7 +12108,7 @@ function bidsPanel(): HTMLElement | null {
 
 /** The bids' finale (D197): the verdict, the Classic's gate against its line, the money with the guaranteed weeks, the deal. */
 function bidsEnd(): HTMLElement[] {
-  const g = game!, v = g.verdict!, seed = g.world.identity.seed, sc = g.scenario, x = TV_BIDS, w = g.world, b = w.bids;
+  const g = game!, v = g.verdict!, seed = g.world.identity.seed, sc = g.scenario, w = g.world, x = barsOf(TV_BIDS, w), b = w.bids;
   const folded = w.status === 'folded' || !w.promotion;
   const last = g.reports.at(-1);
   const classicNight = last?.week === x.endWeek ? last.nights.find((n) => n.kind !== 'loop' && n.capacity > 0) : undefined;
