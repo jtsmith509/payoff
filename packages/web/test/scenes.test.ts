@@ -1,0 +1,84 @@
+/**
+ * The painted scenes on the page (BACKLOG 76): reading the packed block, and the game's words set on the blank signs,
+ * shrunk to fit and never spilling, escaped, one letter per tile where a marquee needs it.
+ */
+import { describe, expect, it } from 'vitest';
+import { letterTiles, readSceneData, sceneText, type SceneTextBox } from '../src/scenes';
+
+const doc = (text: string | null) => ({ getElementById: (id: string) => (id === 'scene-data' && text !== null ? { textContent: text } : null) });
+const box = (b: [number, number, number, number]): SceneTextBox => ({ box: b, ink: '#142338', ground: '#F3EBDD' });
+const texts = (svg: string) => [...svg.matchAll(/<text\b([^>]*)>([^<]*)<\/text>/g)].map((m) => ({ attrs: m[1]!, body: m[2]! }));
+const num = (attrs: string, name: string) => Number(new RegExp(`\\b${name}="([-\\d.]+)"`).exec(attrs)?.[1]);
+
+describe('readSceneData', () => {
+  it('is empty when the block is missing, broken or another version', () => {
+    expect(readSceneData(null).size).toBe(0);
+    expect(readSceneData(doc(null)).size).toBe(0);
+    expect(readSceneData(doc('not json')).size).toBe(0);
+    expect(readSceneData(doc('{"version":2}')).size).toBe(0);
+    expect(readSceneData(doc('{"version":1,"scenes":"no"}')).size).toBe(0);
+  });
+  it('maps each scene by its id', () => {
+    const scene = { id: 'road', units: [200, 48], base: 'data:a', variants: {}, layers: {}, text: {} };
+    const map = readSceneData(doc(JSON.stringify({ version: 1, scenes: [scene] })));
+    expect([...map.keys()]).toEqual(['road']);
+    expect(map.get('road')!.base).toBe('data:a');
+  });
+});
+
+describe('sceneText', () => {
+  it('sets a short line in capitals at its box height, no squeeze', () => {
+    const svg = sceneText(box([0, 0, 62, 5]), 'Main event');
+    expect(svg).toContain('font-size="3.90"');
+    expect(svg).toContain('>MAIN EVENT</text>');
+    expect(svg).toContain('class="scene-words"');
+    expect(svg).toContain('fill="#142338"');
+    expect(svg).not.toContain('textLength');
+  });
+  it('squeezes a long line to 92% of the box', () => {
+    const svg = sceneText(box([0, 0, 62, 5]), 'Professor Rocco Harlan vs The Phantom Terror');
+    expect(svg).toContain('textLength="57.04"');
+    expect(svg).toContain('lengthAdjust="spacingAndGlyphs"');
+  });
+  it('stacks two lines inside the box, the second below the first', () => {
+    const [a, b, ...rest] = texts(sceneText(box([125.25, 10, 58, 11.5]), ['Wednesday', 'Cedar Falls']));
+    expect(rest).toEqual([]);
+    expect([a!.body, b!.body]).toEqual(['WEDNESDAY', 'CEDAR FALLS']);
+    const ya = num(a!.attrs, 'y'), yb = num(b!.attrs, 'y'), size = num(a!.attrs, 'font-size');
+    expect(yb).toBeGreaterThan(ya);
+    expect(ya - size / 2).toBeGreaterThanOrEqual(10);
+    expect(yb + size / 2).toBeLessThanOrEqual(21.5);
+    expect(num(a!.attrs, 'x')).toBeCloseTo(154.25, 2);
+  });
+  it('stacks a tall, narrow sign one letter a row', () => {
+    const t = texts(sceneText({ ...box([101.5, 8, 8, 25]), vertical: true }, 'Arena'));
+    expect(t.map((x) => x.body)).toEqual(['A', 'R', 'E', 'N', 'A']);
+    for (const x of t) expect(x.attrs).toContain('font-size="4.25"');
+  });
+  it('escapes what it sets', () => {
+    expect(sceneText(box([0, 0, 62, 5]), 'O\'Brien & <Co>')).toContain('>O\'BRIEN &amp; &lt;CO&gt;</text>');
+  });
+});
+
+describe('letterTiles', () => {
+  it('sets one letter a tile, equal tiles, flush to the end', () => {
+    const t = texts(letterTiles(box([0, 0, 59.25, 8.75]), 'Kruger', 'end', () => 'mq-new'));
+    expect(t.map((x) => x.body)).toEqual(['K', 'R', 'U', 'G', 'E', 'R']);
+    const xs = t.map((x) => num(x.attrs, 'x'));
+    for (let k = 1; k < xs.length; k++) expect(xs[k]! - xs[k - 1]!).toBeCloseTo(5.425, 1);
+    expect(xs[5]).toBeCloseTo(59.25 - 5.425 / 2, 1);
+    t.forEach((x, k) => { expect(x.attrs).toContain('class="scene-words mq-new"'); expect(x.attrs).toContain(`--i:${k}`); });
+  });
+  it('numbers the letters on from a given slot, and sizes the tiles by the slot count', () => {
+    const t = texts(letterTiles(box([0, 0, 59.25, 8.75]), 'Hale', 'start', () => 'mq-new', { from: 6, count: 6 }));
+    expect(t.map((x) => /--i:(\d+)/.exec(x.attrs)![1])).toEqual(['6', '7', '8', '9']);
+    expect(num(t[0]!.attrs, 'x')).toBeCloseTo(5.425 / 2, 1);
+  });
+  it('shrinks the tiles to fit a long name', () => {
+    const t = texts(letterTiles(box([0, 0, 59.25, 8.75]), 'Professor Harlan', 'middle'));
+    const xs = t.map((x) => num(x.attrs, 'x'));
+    expect(xs[0]! - (xs[1]! - xs[0]!) / 2).toBeGreaterThanOrEqual(-0.01);
+    expect(xs.at(-1)! + (xs[1]! - xs[0]!) / 2).toBeLessThanOrEqual(59.26);
+    expect(t[0]!.attrs).toContain('class="scene-words"');
+  });
+});

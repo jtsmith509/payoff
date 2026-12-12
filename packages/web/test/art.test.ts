@@ -2,7 +2,7 @@
  * Harbor City on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { courierPhotoSvg, harborVenueSvg, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
+import { courierPhotoSvg, harborVenueSvg, sectionShares, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
 import { archiveWeek } from '../src/year';
 import type { WeekReport } from '../src/report';
 
@@ -149,5 +149,27 @@ describe('painted portraits (BACKLOG 76)', () => {
     setPaintedSource(null);
     expect(portraitSvg('C0004', 28)).not.toContain('<image');
     expect(inkPortraitSvg('C0004', 112, {}, '#000000', '#ffffff')).not.toContain('<image');
+  });
+});
+
+describe('the arena\'s sections (BACKLOG 76, scenes)', () => {
+  const at = (attendance: number) => sectionShares({ key: 'night-1', attendance, capacity: 4000, label: 'x' });
+  it('is empty with nobody in', () => {
+    expect(at(0)).toEqual({ ringside: 0, side: 0, far: 0, sro: false, cheer: false });
+  });
+  it('fills every section, stands a row and cheers at a sellout', () => {
+    expect(at(4000)).toEqual({ ringside: 1, side: 1, far: 1, sro: true, cheer: true });
+  });
+  it('fills ringside first: at half a house ringside is near full and the far stand isn\'t', () => {
+    const h = at(2000);
+    expect(h.ringside).toBeGreaterThanOrEqual(0.95);
+    expect(h.far).toBeLessThan(1);
+    expect(h.far).toBeLessThan(h.ringside);
+  });
+  it('never empties a section as the house grows', () => {
+    const steps = [0, 1000, 2000, 3000, 4000].map(at);
+    for (let k = 1; k < steps.length; k++) {
+      for (const s of ['ringside', 'side', 'far'] as const) expect(steps[k]![s]).toBeGreaterThanOrEqual(steps[k - 1]![s]);
+    }
   });
 });

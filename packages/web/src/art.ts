@@ -11,6 +11,8 @@
  * strings out; no DOM, so it can be tested directly.
  */
 
+import type { SceneEntry } from './scenes';
+
 // ---- a seeded picker ---------------------------------------------------------------
 
 /** FNV-1a, then a small LCG: a deterministic stream of floats in [0, 1) from any string. */
@@ -135,6 +137,13 @@ let paintedSource: ((id: string) => PaintedRef | null) | null = null;
 export function setPaintedSource(fn: ((id: string) => PaintedRef | null) | null): void {
   paintedSource = fn;
 }
+let sceneSource: ((id: string) => SceneEntry | null) | null = null;
+/** Where painted scenes come from (BACKLOG 76, scenes): the page sets it at load; null draws every scene in pixels. */
+export function setSceneSource(fn: ((id: string) => SceneEntry | null) | null): void {
+  sceneSource = fn;
+}
+/** The painted scene `id`, when the page carries it. */
+export const sceneOf = (id: string): SceneEntry | null => sceneSource?.(id) ?? null;
 /** A painted portrait's picture for a face drawn at `size` pixels: the head up to 72, else the bust from the top. */
 const paintedImage = (ref: PaintedRef, size: number, extra = '') => (size <= 72
   ? `<image href="${ref.head}" width="64" height="64"${extra}/>`
@@ -725,13 +734,31 @@ export interface ArenaInsideInfo {
  * (`ai-dim` the house lights, `ai-ring` the ring lights, `ai-g0`…`ai-g3` and `ai-sro` the sections filling,
  * `ai-cheer` and `ai-flash` the reaction); the last frame is the still.
  */
-export function arenaInsideSvg(v: ArenaInsideInfo): string {
+/** The night's house: its seats and which of them are filled, from the night's seed (the stream goes on for the faces). */
+function arenaHouse(v: ArenaInsideInfo) {
   const r = seeded(`inside:${v.key}`);
   const fill = v.capacity > 0 ? Math.max(0, Math.min(1, v.attendance / v.capacity)) : 0;
   const state = venueState(v.attendance, v.capacity);
   const seats = arenaSeats(r);
   const order = seats.map((s, i) => [i, s.rank] as const).sort((a, b) => a[1] - b[1]);
   const filled = new Set(order.slice(0, state === 'sellout' ? seats.length : Math.min(seats.length - 1, Math.round(fill * seats.length))).map(([i]) => i));
+  return { r, state, seats, filled };
+}
+/**
+ * Each section's filled share of its seats on the night (BACKLOG 76, scenes), from the same seats and order the pixel
+ * interior draws: ringside (group 0), the side stand (1) and the far stand (2 and 3). A sellout stands a row along the
+ * back rail; a strong house or a sellout cheers.
+ */
+export function sectionShares(v: ArenaInsideInfo): { ringside: number; side: number; far: number; sro: boolean; cheer: boolean } {
+  const { state, seats, filled } = arenaHouse(v);
+  const share = (groups: number[]) => {
+    const ids = seats.map((s, i) => [s, i] as const).filter(([s]) => groups.includes(s.group));
+    return ids.filter(([, i]) => filled.has(i)).length / ids.length;
+  };
+  return { ringside: share([0]), side: share([1]), far: share([2, 3]), sro: state === 'sellout', cheer: state === 'sellout' || state === 'strong' };
+}
+export function arenaInsideSvg(v: ArenaInsideInfo): string {
+  const { r, state, seats, filled } = arenaHouse(v);
   let s = `<svg class="venue-scene arena-inside ai-${state}" viewBox="0 0 200 90" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
   // the hall: dark walls, the back rail, the floor
   s += `<rect width="200" height="90" fill="${AI.wall}"/><rect width="200" height="7" fill="${AI.dark}"/><rect y="34" width="200" height="56" fill="${AI.floor}"/>`;

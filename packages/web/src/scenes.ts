@@ -1,0 +1,77 @@
+/**
+ * The painted scenes on the page (BACKLOG 76, scenes): the packed block the build writes (`art/pack.ts`), read once,
+ * and the game's words set on the paintings' blank signs. Every box is in the scene's game units (the master's pixels ÷
+ * 4). Words are set in the display face, in capitals, in the sign's ink, and shrink to fit: they never leave their box.
+ * Pure: strings in, strings out.
+ */
+import { esc } from './art';
+
+export interface SceneTextBox { box: readonly [number, number, number, number]; ink: string; ground: string; vertical?: boolean }
+export interface SceneEntry {
+  id: string;
+  units: readonly [number, number];
+  base: string;
+  variants: Readonly<Record<string, string>>;
+  layers: Readonly<Record<string, { href: string; bounds: readonly [number, number, number, number] }>>;
+  text: Readonly<Record<string, SceneTextBox>>;
+}
+
+/** The scenes the page carries, by id: none when the block is missing, broken or another version. */
+export function readSceneData(doc: { getElementById(id: string): { textContent: string | null } | null } | null): ReadonlyMap<string, SceneEntry> {
+  const map = new Map<string, SceneEntry>();
+  try {
+    const data = JSON.parse(doc?.getElementById('scene-data')?.textContent ?? '') as { version?: unknown; scenes?: unknown };
+    if (data.version !== 1 || !Array.isArray(data.scenes)) return map;
+    for (const s of data.scenes as SceneEntry[]) if (s && typeof s.id === 'string' && typeof s.base === 'string') map.set(s.id, s);
+  } catch { /* no scenes: every scene draws in pixels */ }
+  return map;
+}
+
+const f = (n: number) => n.toFixed(2);
+/** The display face is condensed: a capital runs about this share of its size across. */
+const GLYPH = 0.48;
+const attrs = (t: SceneTextBox, size: number, cls = '') =>
+  `class="scene-words${cls ? ` ${cls}` : ''}" font-size="${f(size)}" fill="${t.ink}" font-family="var(--display)" font-weight="800" text-anchor="middle" dominant-baseline="central"`;
+
+/**
+ * Words on a sign: one `<text>` a line, stacked and centred in the box, each line squeezed to 92% of the box when it
+ * would run wider. A tall, narrow box (`vertical`) takes one letter a row.
+ */
+export function sceneText(t: SceneTextBox, lines: string | readonly string[]): string {
+  const [x, y, w, h] = t.box;
+  const list = (typeof lines === 'string' ? [lines] : lines).map((l) => l.toUpperCase());
+  if (t.vertical) {
+    const letters = [...list.join('')].filter((c) => c.trim());
+    const size = Math.min(0.8 * w, (h / letters.length) * 0.85);
+    return letters.map((c, i) => `<text x="${f(x + w / 2)}" y="${f(y + (h / letters.length) * (i + 0.5))}" ${attrs(t, size)}>${esc(c)}</text>`).join('');
+  }
+  const size = (h / list.length) * 0.78;
+  return list.map((line, i) => {
+    const squeeze = line.length * GLYPH * size > 0.92 * w ? ` textLength="${f(0.92 * w)}" lengthAdjust="spacingAndGlyphs"` : '';
+    return `<text x="${f(x + w / 2)}" y="${f(y + (h / list.length) * (i + 0.5))}" ${attrs(t, size)}${squeeze}>${esc(line)}</text>`;
+  }).join('');
+}
+
+/**
+ * A word as marquee letters: one `<text>` a letter, each centred in an equal tile (0.62 of the box's height wide, or
+ * narrower so the word fits), set from the box's start, middle or end. With `cls`, each letter takes that class and
+ * `--i`, its number counted on from `slots.from`, so the change of bill can put a new name up a letter at a time;
+ * `slots.count` sizes the tiles by another word's length, so two names share one tile width.
+ */
+export function letterTiles(
+  t: SceneTextBox, word: string, align: 'start' | 'middle' | 'end',
+  cls?: (k: number) => string, slots?: { from: number; count: number },
+): string {
+  const [x, y, w, h] = t.box;
+  const letters = [...word.toUpperCase()];
+  const count = Math.max(letters.length, slots?.count ?? 0, 1);
+  const slot = Math.min(0.62 * h, w / count);
+  const size = 0.78 * Math.min(h, slot / 0.62);
+  const run = slot * letters.length;
+  const start = align === 'start' ? x : align === 'end' ? x + w - run : x + (w - run) / 2;
+  return letters.map((c, k) => {
+    if (!c.trim()) return '';
+    const extra = cls ? ` style="--i:${(slots?.from ?? 0) + k}"` : '';
+    return `<text x="${f(start + slot * (k + 0.5))}" y="${f(y + h / 2)}" ${attrs(t, size, cls?.(k) ?? '')}${extra}>${esc(c)}</text>`;
+  }).join('');
+}
