@@ -582,7 +582,12 @@ button.primary { box-shadow: 0 1px 0 rgba(0,0,0,.12), 0 6px 14px -10px var(--acc
 .evidence > summary { font-size: 13.5px; }
 .evidence > .stack { margin: 8px 0 4px; }
 .advice { margin: 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--line-2); display: grid; gap: 4px; }
-.advice p:first-child { font-size: 14.5px; font-style: italic; }
+.advice > p:first-of-type { font-size: 14.5px; font-style: italic; }
+/* The booker's face beside his note (BACKLOG 76): a round 48 px portrait in its own column, the note beside it. */
+.advice:has(> .advice-face) { grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; }
+.advice:has(> .advice-face) > :not(.advice-face) { grid-column: 2; }
+.advice-face { grid-row: 1 / span 6; align-self: start; width: 48px; height: 48px; line-height: 0; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--line-2); }
+.advice-face svg { display: block; border-radius: 50%; }
 .advice button { justify-self: start; }
 .files > summary { font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
 .file { font-size: 13.5px; }

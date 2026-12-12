@@ -5687,6 +5687,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { focus: document.activeElement?.id, tab: q('#card-tab'), head: q('#dialog-title'), status: q('#sf-status'), word: q('.sf-word'), when: q('.sf-when'), where: q('.sf-where'),
         main: q('#sf-main .sf-names'), foot: q('.sf-foot'), semi: !!document.querySelector('.sf-semi'), pressed: document.querySelector('#sf-poster-tab')?.getAttribute('aria-pressed') };
     });
+    const sfFaces = await page.$$eval('#sf-poster .sf-face svg', (ss) => ss.map((x) => x.getAttribute('data-portrait')));
+    check(sfFaces.length > 0 && sfFaces.every(Boolean), `the wall poster's faces are painted portraits (${JSON.stringify(sfFaces)})`);
     await page.click('#sf-handbill-tab');
     const hand = await page.evaluate(() => ({ items: [...document.querySelectorAll('.sf-h-card li')].map((l) => l.textContent), poster: !!document.querySelector('#sf-poster'), focus: document.activeElement?.id }));
     // Show File slice 2: the ticket, unsold and unnumbered before the night, and the folded program as it goes to press.
@@ -10450,6 +10452,61 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(w0.page <= 390 && w1.page <= 390 && w0.row <= 390 && w1.row <= 390 && / · /.test(w1.text) && w1.units >= 2 && errors.length === 0,
       `an Easy Office on a phone doesn't scroll sideways (${JSON.stringify({ w0, w1, errors })})`);
     await ctx.close();
+  }
+  // 169. Painted portraits (BACKLOG 76): a new Road to December game and the 0.63.0 save both show the painted faces.
+  // Every roster face is painted while the page carries the pool; the Weasel's file shows his own portrait; Stan's
+  // note opening Three Saturdays carries his face, beside the words; every image decodes; nothing scrolls sideways at 390 px.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const probe = async () => {
+      await page.click('#tab-roster');
+      const roster = await page.evaluate(() => {
+        const svgs = [...document.querySelectorAll('#view-roster .pt svg')];
+        const data = JSON.parse(document.querySelector('#portrait-data')?.textContent ?? '{}');
+        return { faces: svgs.length, painted: svgs.filter((s) => s.hasAttribute('data-portrait')).length, pool: data.pool?.length ?? 0 };
+      });
+      await page.fill('#roster-board-search', '');
+      await page.click('#roster-board button.name[data-wrestler="C0004"]');
+      await page.waitForSelector('#file-dialog.talent-file[open]');
+      const weasel = await page.$eval('#file-dialog .tf-photo svg', (s) => s.getAttribute('data-portrait')).catch(() => null);
+      const decoded = await page.evaluate(async () => {
+        const hrefs = [...new Set([...document.querySelectorAll('svg image')].map((i) => i.getAttribute('href')))];
+        const ok = await Promise.all(hrefs.map((src) => { const im = new window.Image(); im.src = src; return im.decode().then(() => im.naturalWidth > 0, () => false); }));
+        return { n: hrefs.length, bad: ok.filter((x) => !x).length };
+      });
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('#file-dialog[open]'));
+      await page.setViewportSize({ width: 390, height: 844 });
+      const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await toWeek(page);
+      return { roster, weasel, decoded, sw };
+    };
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+    const fresh1 = await probe();
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+    const old = await probe();
+    await ctx.close();
+    // Stan's own note opens Three Saturdays on the same territory (the Road's first week has none).
+    const sat = await fresh(browser);
+    await sat.page.click('#new-game');
+    await sat.page.click('#scenario-three-saturdays');
+    await sat.page.click('#start-scenario');
+    await sat.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const stan = await sat.page.$eval('#intro-booker .advice-face svg', (x) => x.getAttribute('data-portrait')).catch(() => null);
+    const stanBox = await sat.page.$eval('#intro-booker', (b) => { const f = b.querySelector('.advice-face').getBoundingClientRect(), q = b.querySelector('p').getBoundingClientRect(); return { faceW: Math.round(f.width), beside: q.left >= f.right }; }).catch(() => null);
+    errors.push(...sat.errors);
+    await sat.ctx.close();
+    const good = (r) => r.roster.faces >= 10 && r.roster.pool > 0 && r.roster.painted === r.roster.faces && r.weasel === 'weasel' && r.decoded.n > 0 && r.decoded.bad === 0 && r.sw <= 390;
+    check(stan === 'stan-colter' && stanBox?.faceW === 48 && stanBox.beside && good(fresh1) && good(old) && errors.length === 0,
+      `painted portraits: Stan's note carries his face, every roster face is painted, the Weasel's file shows his own, every image decodes, 390 px fits, new game and 0.63.0 save alike (${JSON.stringify({ stan, stanBox, fresh1, old, errors })})`);
   }
   await browser.close();
   server.close();

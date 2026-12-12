@@ -26,6 +26,7 @@ import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
+import { paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
@@ -74,7 +75,7 @@ import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { ringMoment, ringRevealKey } from './moment';
 import { lookOf, ringShotSvg } from './ringshot';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -1258,6 +1259,16 @@ function portraitOpts(id: string): PortraitOptions {
 }
 /** A wrestler's portrait, fixed by his ID. */
 const face = (id: string, size = 28) => raw(portraitSvg(id, size, portraitOpts(id)), 'pt');
+/** The painted portraits packed into the page (BACKLOG 76), read once; every face drawn from them while a game is open. */
+let portraitData: PortraitData | null = null;
+const portraitsOnPage = () => (portraitData ??= readPortraitData(document));
+setPaintedSource((id) => (game ? paintedRef(game.world, id, portraitsOnPage()) : null));
+/** The booker's painted face beside his notes; nothing where he has none (his name is in the note). */
+function bookerFace(): HTMLElement | null {
+  const id = game?.world.promotion?.staff.booker.id;
+  if (!game || !id || !paintedRef(game.world, id, portraitsOnPage())) return null;
+  return raw(portraitSvg(id, 48, portraitOpts(id)), 'advice-face');
+}
 /** Two portraits, overlapped, for a pairing. */
 const pairFaces = (a: string, b: string, size = 26) => h('span', { class: 'pair-faces' }, face(a, size), face(b, size));
 
@@ -4471,7 +4482,7 @@ function introPanel(): HTMLElement {
           h('div', {}, h('h3', {}, `You've opened ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, 'January, year one: a territory from scratch.'))),
         h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
       h('p', { id: 'intro-opening' }, `${game!.drafted?.mine ? 'You' : Cap(bookerName())} drafted ${roster} wrestlers.${first ? ` Your first big show is ${dayName(saturdayOf(first))}, ${dateFull(saturdayOf(first)).replace(/, \d{4}$/, '')}, in ${w.towns[0]?.name ?? 'the home town'}.` : ''}`),
-      h('blockquote', { class: 'advice', id: 'intro-booker' }, h('p', {}, '“I\'ve set an opening ticket price and put together a card. We\'ll see what each town draws this week.”'), h('p', { class: 'note' }, `${bookerName()}, your booker`)));
+      h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, '“I\'ve set an opening ticket price and put together a card. We\'ll see what each town draws this week.”'), h('p', { class: 'note' }, `${bookerName()}, your booker`)));
   }
   return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' },
@@ -6819,7 +6830,7 @@ function satIntro(): HTMLElement {
       a?.deal ? [h('dt', {}, 'His terms'), h('dd', { id: 'intro-terms' }, `${termsText(a.deal)}. His manager's counter is open until Sat. ${saturdayWords(d1)}.`)] : null),
     h('p', { class: 'intro-endings-head' }, h('b', {}, 'Any one of these wins')),
     h('ul', { class: 'plain', id: 'intro-endings' }, satEndingList().map((e) => h('li', {}, h('b', {}, `${e.title}: `), e.text))),
-    booker ? h('blockquote', { class: 'advice', id: 'intro-booker' }, h('p', {}, `“${booker}”`), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)) : null,
+    booker ? h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, `“${booker}”`), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)) : null,
     h('button', { class: 'secondary', id: 'intro-see-terms', onclick: toVisitorTerms }, 'See his terms'));
 }
 /** Three Saturdays' goals (D192), each with where it stands. */
@@ -10588,7 +10599,7 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
       h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
       h('tr', {}, h('td', {}, h('b', {}, `${x.His} ask, for ${t.TERM} weeks`)), h('td', { class: 'r num' }, h('b', {}, dollars(s.ask.guarantee))), h('td', { class: 'r num' }, h('b', {}, pointsText(s.ask.points))))),
     h('p', { class: 'ledger-line', id: 'deal-change' }, payrollLine(change, s.committed ?? 0, dollars)),
-    h('blockquote', { class: 'advice' }, h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' },
       h('button', { id: 'renewal-accept', class: `choice${p0.kind === 'accept' ? ' suggested' : ''}`, onclick: choose({ kind: 'accept' }) },
         h('b', {}, `Sign ${x.him} at ${x.his} ask`), p0.kind === 'accept' ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, `${dollars(s.ask.guarantee)} a week and ${pointsText(s.ask.points)} points, for a year.`)),
@@ -10898,7 +10909,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       h('p', {}, `The station reaches ${reached.join(', ')}. A good broadcast draws a bigger audience and makes the wrestlers on it known there, which sells tickets.`),
       easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know him, the more his interview sells and the more an appearance does for the pairing. The office reads it from his look and a little of his talk until he\'s been on, and better each time he is.') : null,
       easy ? h('p', {}, 'But what airs free is seen for free. A clean win on television settles a pairing in those towns, so they pay less to see it again for about two weeks; a dirty finish costs about half that. A DQ or a draw keeps them wanting the rematch, and an interview only builds. The booker airs the semi-main to keep the main event for the house.') : null),
-    h('blockquote', { class: 'advice' }, h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
       // One line of why: the pick itself is badged where it's listed (the Office's plans, said once).
       h('p', {}, h('b', {}, `${PLAN_NAMES[plan.id]}: `), plan.why),
@@ -10986,7 +10997,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
     h('div', {}, h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(s.wrestlerId, 48), who(s.wrestlerId)), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(s.opponentId), face(s.opponentId, 48))), h('p', { class: 'note', id: 'refusal-where' }, where)),
     h('p', { class: 'lead' }, `${nameOf(s.wrestlerId)} won't do it${blowoff ? ', in a feud\'s blowoff' : ''}.`),
     affected,
-    h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
       h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, consequence)))),
     h('details', { class: 'files' }, h('summary', {}, 'Your files on both wrestlers'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)));
@@ -11022,7 +11033,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
       Object.entries(inc.findings).map(([id, v]) => row([h('b', {}, 'Your booker found'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, `As for his judgment, ${bookerTrustLabel(inc.bookerAccuracy)}.`))),
       items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], paperEl(it.paper!, { channel: it.channel, photo: clipPhoto({ ...it, subjects: [...it.subjects] }) }), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
       inc.victim ? row([h('b', {}, 'Who it cost'), ` · ${nameOf(inc.victim)}`], fileOn(d.view, inc.victim)) : null),
-    h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker · he'd ${describe(advice.plan)}`),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker · he'd ${describe(advice.plan)}`),
       h('button', { class: 'ghost', id: 'take-advice', onclick: () => setDraft(d.key, { ...plan, ...advice.plan, verify: advice.plan.verify === true }) }, 'Fill in his plan')),
     legal.verify ? h('div', { class: 'tabs modes' },
       h('button', { id: 'mode-decide', class: 'tab', 'aria-pressed': String(!plan.verify), onclick: () => set({ verify: false }) }, 'Decide now'),
@@ -12150,7 +12161,7 @@ function bidsIntro(): HTMLElement {
       h('li', {}, h('b', {}, 'A face across the towns. '), `One wrestler known in ${TV_BIDS.faceTowns} towns besides ${hall?.name ?? 'home'}.`),
       h('li', {}, h('b', {}, 'A new market. '), `A Saturday in ${mk?.name ?? 'a new city'} draws ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')}.`)),
     h('p', { id: 'intro-classic' }, `And every ending needs the Classic to gross ${dollars(classicLine())}: a full ${hall?.name ?? 'home'} house at today's ${price(at)}. Each clean result the air shows of a pairing takes ${Math.round(GIVEN_CLEAN * 100)}% off what it draws at the Classic, a dirty one ${Math.round(GIVEN_DIRTY * 1000) / 10}%, up to ${Math.round(GIVEN_CAP * 100)}%.`),
-    h('blockquote', { class: 'advice', id: 'intro-booker' }, h('p', {}, '“The hour has room to bring a young man along. The late show has the city. Whichever you take, don\'t give them December\'s main event for nothing.”'), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)));
+    h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, '“The hour has room to bring a young man along. The late show has the city. Whichever you take, don\'t give them December\'s main event for nothing.”'), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)));
 }
 
 /** The bids' goals (D197), each with where it stands. */
