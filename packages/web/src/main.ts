@@ -936,20 +936,23 @@ function townStrips(v: OwnerView, pr: number): HTMLElement | null {
  * under it say, so it is hidden from readers; clicking a column presses that length's button.
  */
 function minPlot(cols: readonly PlotCol[], over: (min: number) => boolean, on: number | undefined, call: number | undefined, ideal: number): HTMLElement {
-  const s = plotScale(cols, over), cw = 36, ph = 48, top = 4, W = Math.max(1, cols.length) * cw, H = top + ph + 28;
+  const s = plotScale(cols, over), cw = 36, ph = 72, top = 6, gut = 26, W = gut + Math.max(1, cols.length) * cw, H = top + ph + 28;
   const y = (v: number) => (top + ph - (Math.min(v, s.yMax) / s.yMax) * ph);
   const g = s.cols.map((c, i) => {
     const x0 = i * cw, cx = x0 + cw / 2, y1 = y(c.hi), y0 = y(c.lo);
     return `<g data-min="${c.min}" class="mp-col${c.min === on ? ' on' : ''}${c.min === call ? ' call' : ''}${c.over ? ' over' : ''}">`
       + `<rect class="mp-hit" x="${x0}" y="0" width="${cw}" height="${H}"/>`
       + (c.over ? `<rect class="mp-over" x="${x0 + 1}" y="${top}" width="${cw - 2}" height="${ph}"/>` : '')
-      + `<rect class="mp-range" x="${cx - 6}" y="${y1.toFixed(1)}" width="12" height="${Math.max(3, y0 - y1).toFixed(1)}" rx="3"/>`
+      + `<rect class="mp-range" x="${cx - 7}" y="${y1.toFixed(1)}" width="14" height="${Math.max(3, y0 - y1).toFixed(1)}" rx="3"/>`
       + (c.mid !== null ? `<circle data-dot="" class="mp-dot" cx="${cx}" cy="${y(c.mid).toFixed(1)}" r="3"/>` : '')
       + `<text class="mp-min" x="${cx}" y="${top + ph + 12}" text-anchor="middle">${c.min}</text>`
       + (c.min === ideal ? `<text class="mp-ideal" x="${cx}" y="${top + ph + 24}" text-anchor="middle">ideal</text>` : '')
       + '</g>';
   }).join('');
-  const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false"><line class="mp-base" x1="0" y1="${top + ph}" x2="${W}" y2="${top + ph}"/>${g}</svg>`;
+  // A faint line at each whole star, labelled in the gutter, so a range reads against the scale.
+  const grid = Array.from({ length: Math.floor(s.yMax) }, (_, k) => k + 1).map((v) =>
+    `<line class="mp-grid" x1="${gut}" y1="${y(v).toFixed(1)}" x2="${W}" y2="${y(v).toFixed(1)}"/><text class="mp-tick" x="${gut - 4}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}★</text>`).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false">${grid}<line class="mp-base" x1="${gut}" y1="${top + ph}" x2="${W}" y2="${top + ph}"/><g transform="translate(${gut},0)">${g}</g></svg>`;
   return h('div', { class: 'min-plot', 'aria-hidden': 'true', 'data-ymax': String(s.yMax),
     onclick: (e: MouseEvent) => { const c = (e.target as Element | null)?.closest('g[data-min]') as SVGGElement | null; if (c) document.getElementById(`minutes-${c.dataset.min}`)?.click(); } }, raw(svg, 'mp-svg'));
 }

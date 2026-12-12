@@ -8103,10 +8103,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await easy.ctx.close();
     check(/send his second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
   }
-  // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` wins each approach, each is
-  // played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
+  // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` won each approach before the
+  // finishes rules, each is played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
   // back to the takeover's price for the Saturday after. A local star: the prospect against him on each date
-  // (he wins dirty, the prospect by DQ, then clean with the loss asked), and on top of the Saturday after. A town: his last
+  // (he wins dirty, the prospect by DQ, then clean with the loss asked), and on top of the Saturday after. The first date
+  // is a straight match at the pair's ideal length: the booker's call is two out of three falls, 20 minutes or more, where
+  // the prospect tires (1.4★, under the 1.6★ his manager asks before he'll put a local over). A town: his last
   // date and the Saturday after in Millbrook.
   for (const approach of ['money', 'star', 'town']) {
     const { ctx, page, errors } = await fresh(browser);
@@ -8115,7 +8117,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#customize summary');
     await page.fill('#seed', '2');
     await page.click('#start-scenario');
-    const bookBig = async (winner, loser, finish) => {
+    const bookBig = async (winner, loser, finish, straight = false) => {
       await page.click('#card-tab-big');
       if (!(await page.$('#big-card.builder'))) { if (await page.$('#build-big')) await page.click('#build-big'); else if (await page.$('#book-main')) await page.click('#book-main'); }
       await page.waitForSelector('#bout-title');
@@ -8123,8 +8125,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.selectOption('#bout-a', winner);
       await page.selectOption('#bout-b', loser);
       await page.click(`#winner-${winner}`);
+      if (straight) { await page.click('#step-stip > summary'); await page.click('#stip-none'); }
       if (await page.$('#change-finish')) await page.click('#change-finish');
       await page.click(`#finish-${finish}`);
+      if (straight) await page.click('#step-minutes .step-opt:has-text("ideal")');
       if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
       await callFeud(page);
       await page.click('#lock-bout');
@@ -8145,7 +8149,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#confirm-owner');
       await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
       seen.reply ||= (await page.textContent('#manager-reply').catch(() => '')) ?? '';
-      if (approach === 'star' && wk >= 25) await bookBig(wk === 25 ? ids.v : ids.p, wk === 25 ? ids.p : wk === 28 ? ids.c : ids.v, wk === 25 ? 'dirty' : wk === 26 ? 'dq' : 'clean');
+      if (approach === 'star' && wk >= 25) await bookBig(wk === 25 ? ids.v : ids.p, wk === 25 ? ids.p : wk === 28 ? ids.c : ids.v, wk === 25 ? 'dirty' : wk === 26 ? 'dq' : 'clean', wk === 25);
       await runCards(page);
       await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
       const res = await page.textContent('#visitor-lines').catch(() => '');
