@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "scenes": [
+    {
+      "id": "harbor-venue-a",
+      "file": "harbor-venue-a.webp",
+      "size": [1600, 360],
+      "text": [
+        {
+          "id": "marquee-1",
+          "box": [193, 161, 248, 18],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "marquee-2",
+          "box": [193, 183, 248, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "blade",
+          "box": [408, 31, 30, 106],
+          "ink": "#F3EBDD",
+          "ground": "#142338",
+          "vertical": true
+        }
+      ]
+    },
+    {
+      "id": "harbor-venue-b",
+      "file": "harbor-venue-b.webp",
+      "size": [1600, 360],
+      "text": [
+        {
+          "id": "marquee-1",
+          "box": [190, 167, 250, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "marquee-2",
+          "box": [190, 192, 250, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "blade",
+          "box": [405, 34, 34, 108],
+          "ink": "#C59A50",
+          "ground": "#142338",
+          "vertical": true
+        }
+      ]
+    },
+    {
+      "id": "courier-ring",
+      "file": "courier-ring.webp",
+      "size": [960, 560]
+    },
+    {
+      "id": "belt",
+      "file": "belt.webp",
+      "size": [1600, 640]
+    }
+  ]
+}
