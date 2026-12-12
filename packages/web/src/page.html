@@ -1281,6 +1281,8 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .ledger-figure .label { font-size: 12px; }
 .ledger-value { font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1.05; overflow-wrap: anywhere; }
 .ledger-figure.lead .ledger-value { font-size: 40px; }
+/* The type rule (the UI polish pass): cash on hand is the Books' one headline figure; the other figures are outputs. */
+.ledger-figure:not(.lead) .ledger-value { font-family: var(--body); font-weight: 700; font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .ledger-figure.down .ledger-value { color: var(--bad); } .ledger-figure.up .ledger-value { color: var(--ok); }
 .ledger-sec { display: grid; gap: 10px; min-width: 0; padding-top: 8px; border-top: 2px solid var(--ink); }
 .ledger-sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -1651,6 +1653,15 @@ button:not(.tab):not(.primary)[aria-pressed="true"] { background: var(--accent-s
 button:disabled, button.primary:disabled, button.ghost:disabled { background: var(--sunken); border: 1px dashed var(--line-2); color: var(--muted); box-shadow: none; filter: none; opacity: 1; cursor: not-allowed; transform: none; }
 button.link:disabled { background: none; border: 0; }
 button.link:active:not(:disabled) { color: var(--accent); }
+/* ---- the UI polish pass (spec §1–2): selection follows intent; one pressed look for quiet controls; the type rule ---- */
+/* A control, a tab, a disclosure's summary and a drag surface never select text; reports, tables, figures and names do. */
+button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-stepper, .step-options { -webkit-user-select: none; user-select: none; }
+.tab:active:not(:disabled) { background: var(--pressed); }
+/* An output: a forecast or comparison, bold Public Sans with tabular figures; a unit keeps a figure with its label. */
+.out { font-family: var(--body); font-weight: 700; font-size: 18px; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--ink); }
+.unit { white-space: nowrap; }
+/* The one headline figure on a surface: the price in its stepper, cash on hand, a finished card's result. */
+.headline-figure { font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 
 /* ---- the action bar (D146): every screen commits its decision in the same place ---- */
 .action-bar { position: sticky; bottom: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 -20px; padding: 10px 20px; background: var(--surface); border-top: 2px solid var(--ink); box-shadow: 0 -10px 20px -16px rgba(0, 0, 0, .5); }

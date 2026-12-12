@@ -4358,7 +4358,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const vis = (b) => !b.hidden && b.offsetParent !== null;
       const prim = [...bar.querySelectorAll('button.primary')].filter(vis);
       const r = bar.getBoundingClientRect();
-      return { bars: document.querySelectorAll('.action-bar').length, primaries: prim.map((b) => b.id), inView: r.top >= 0 && r.bottom <= window.innerHeight + 1, commit: document.getElementById('ab-commit')?.textContent ?? '' };
+      return { bars: document.querySelectorAll('.action-bar').length, primaries: prim.map((b) => b.id), inView: r.top >= 0 && r.bottom <= window.innerHeight + 1, commit: document.getElementById('ab-commit')?.textContent ?? '', review: bar.querySelector('#confirm-owner')?.className ?? null };
     }, id);
     const office = await barState();
     // Ticket price: the reset wakes up and the bar's line names the new price before anything is committed.
@@ -4401,9 +4401,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const next = await barState();
     const one = (s, id) => s && s.bars === 1 && s.inView && s.primaries.length === 1 && s.primaries[0] === id;
-    check(one(office, 'confirm-owner') && resetBefore && !priced.reset && /\$/.test(priced.line)
+    // Review cards commits nothing (D180), so it is a secondary in the bar and the Office has no copper button (the UI polish pass).
+    const officeBar = (s) => s && s.bars === 1 && s.inView && s.primaries.length === 0 && /\bsecondary\b/.test(s.review ?? '');
+    check(officeBar(office) && resetBefore && !priced.reset && /\$/.test(priced.line)
       && (one(cards, 'book-main') || one(cards, 'run-booker')),
-      `${tag}: the Office commits in the bar; a price change wakes the reset and names the price (${JSON.stringify(office)} ${priced.line.trim().slice(0, 60)})`);
+      `${tag}: the Office's Review cards sits in the bar as a secondary; a price change wakes the reset and names the price (${JSON.stringify(office)} ${priced.line.trim().slice(0, 60)})`);
     check(/^This week's office: .*tickets \$[\d.]+ → \$[\d.]+/.test(cards.commit.trim()) && layout.current === 'step' && layout.now && (tag === 'phone' || layout.beside),
       `${tag}: the cards say what the Office changes, the price as before → after; the running order sits ${tag === 'phone' ? 'above' : 'beside'} the bout with the main event marked as booking now (${cards.commit.trim().slice(0, 60)})`);
     check(one(building, 'lock-bout') && building.suggest && building.complete && /Lock & next/.test(building.lock)
@@ -4411,8 +4413,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && one(locked, 'complete-card'),
       `${tag}: Lock & next is the primary beside Suggest this bout and Booker finishes card; a lock names the bout in the bar and in its slot, and the next slot is marked (${locked.commit.trim().slice(0, 80)})`);
     check(/bouts set/.test(complete.commit) && complete.primaries.length === 1 && complete.inView && results && results.inView && results.primaries[0] === 'results-continue' && townOpen > 0
-      && /Results filed/.test(next.commit) && one(next, 'confirm-owner') && errors.length === 0,
-      `${tag}: a finished card, the results and the next week's Office each show one primary in the bar and what was just committed (${complete.commit.trim().slice(0, 50)} | ${next.commit.trim().slice(0, 50)}${errors.length ? ` | ${errors.join('; ').slice(0, 80)}` : ''})`);
+      && /Results filed/.test(next.commit) && officeBar(next) && errors.length === 0,
+      `${tag}: a finished card, the results show one primary in the bar, the next week's Office its secondary, and what was just committed (${complete.commit.trim().slice(0, 50)} | ${next.commit.trim().slice(0, 50)}${errors.length ? ` | ${errors.join('; ').slice(0, 80)}` : ''})`);
     await ctx.close();
   }
   // 66. Standard sizes (D147). In each step the options of a row share one width and one height, every title starts at the
@@ -9343,8 +9345,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `the new market's line prices Saturday at the Office's price after the road is raised, as the selector shows, not the price chosen at the old road (${JSON.stringify({ seen, before, office, floor, errors })})`);
   }
 
-  // 148. Controls (the text pilot, decision 9): on territory 16 on Easy, the Office of week 23 has one copper button,
-  // the one that moves the week on; the plans' buttons are raised secondaries; a field sits in; the keyboard's focus
+  // 148. Controls (the text pilot, decision 9): on territory 16 on Easy, the Office of week 23 has no copper button
+  // (Review cards commits nothing, the UI polish pass); the plans' buttons are raised secondaries; a field sits in; the keyboard's focus
   // ring is the accent, 2px, in both themes; the step strip's current step is a pill. With reduced motion a pressed
   // button doesn't move.
   {
@@ -9389,11 +9391,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForTimeout(300);
     seen.pressed = await page.$eval('#sat-plan-star-use', (e) => window.getComputedStyle(e).transform);
     await page.mouse.up();
-    const ok = (t) => t.primaries.join() === 'confirm-owner' && /\bsecondary\b/.test(t.useClass ?? '') && t.useShadow && t.useShadow !== 'none'
+    const ok = (t) => t.primaries.join() === '' && /\bsecondary\b/.test(t.useClass ?? '') && t.useShadow && t.useShadow !== 'none'
       && t.focus.id === 'price' && t.focus.width === '2px' && t.focus.style === 'solid' && t.focus.color === t.accent;
     check(ok(seen.light) && ok(seen.dark) && seen.light.stepBg && seen.light.stepBg !== 'rgba(0, 0, 0, 0)' && /inset/.test(seen.light.fieldShadow)
       && seen.pressed === 'none' && seen.dark.useShadow !== seen.light.useShadow && errors.length === 0,
-      `controls: one copper button on the Office, raised plan buttons, inset fields, a 2px accent focus ring in both themes, a pill for the current step, its own edges in the dark, no movement under reduced motion (${JSON.stringify({ seen, errors })})`);
+      `controls: no copper button on the Office (Review cards commits nothing), raised plan buttons, inset fields, a 2px accent focus ring in both themes, a pill for the current step, its own edges in the dark, no movement under reduced motion (${JSON.stringify({ seen, errors })})`);
     await ctx.close();
   }
 
@@ -10179,6 +10181,54 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(sameSide.length === 1 && / books it anyway: it's a running feud, and he keeps feuds on the card\.$/.test(sameSide[0])
       && /won't stand for a DQ\. I'm keeping it anyway: .+ wins, but not cleanly: .+"$/.test(got.say) && errors.length === 0,
       `Stan's warning and crowd note give his reason for keeping his own call (${JSON.stringify({ ...got, errors })})`);
+  }
+  // 163. Controls (the UI polish pass, spec §1): dragging across the running order selects no text; a button, a tab and
+  // the price stepper can't be selected, a report paragraph can; the same 2px focus ring on a commit, a secondary, a
+  // quiet button and a disclosure.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const sel = await page.evaluate(() => ({
+      button: window.getComputedStyle(document.querySelector('#confirm-owner')).userSelect,
+      tab: window.getComputedStyle(document.querySelector('#tab-books, button.tab')).userSelect,
+      summary: window.getComputedStyle(document.querySelector('summary')).userSelect,
+      note: window.getComputedStyle(document.querySelector('p.note')).userSelect,
+    }));
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const a = await page.locator('#slot-0').boundingBox(), b = await page.locator('#slot-2').boundingBox();
+    await page.mouse.move(a.x + 4, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const dragged = await page.evaluate(() => window.getSelection().toString());
+    // One ring on every kind: Tab through the builder and note the ring on the first of each.
+    const rings = {};
+    await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
+    for (let k = 0; k < 400 && Object.keys(rings).length < 4; k++) {
+      await page.keyboard.press('Tab');
+      const r = await page.evaluate(() => {
+        const e = document.activeElement; if (!e) return null;
+        const kind = e.tagName === 'SUMMARY' ? 'disclosure' : e.tagName !== 'BUTTON' ? null : e.classList.contains('primary') ? 'commit'
+          : e.classList.contains('ghost') || e.classList.contains('tab') ? 'quiet' : !e.className || e.classList.contains('secondary') ? 'secondary' : null;
+        const s = window.getComputedStyle(e);
+        return kind ? { kind, ring: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}` } : null;
+      });
+      if (r && !rings[r.kind]) rings[r.kind] = r.ring;
+    }
+    // The bar's commit sits after the matchups table: reach it from the keyboard by focusing it after a Tab.
+    if (!rings.commit && await page.$('#action-bar button.primary:not([hidden])')) {
+      await page.focus('#action-bar button.primary:not([hidden])');
+      rings.commit = await page.evaluate(() => { const s = window.getComputedStyle(document.activeElement); return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`; });
+    }
+    await ctx.close();
+    const ringSet = new Set(Object.values(rings));
+    check(sel.button === 'none' && sel.tab === 'none' && sel.summary === 'none' && sel.note !== 'none' && dragged === ''
+      && Object.keys(rings).length === 4 && ringSet.size === 1 && /^solid 2px /.test([...ringSet][0]) && errors.length === 0,
+      `controls select no text and wear one focus ring (${JSON.stringify({ sel, dragged, rings, errors })})`);
   }
   await browser.close();
   server.close();
