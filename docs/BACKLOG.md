@@ -636,7 +636,7 @@ A run that crosses into the 1960s, and the decade as a setting of its own: diffe
 
 ## 75. The promo editor, with managers and valets (raised 2026-12-11)
 
-**Status:** raised — fourth in the agreed order (the booking desk, then Office/Roster/Feuds, then this, then the universe, item 71); nothing designed
+**Status:** partly built — release 1 shipped (D211, I314, 2026-12-12): the owner books promos as rows in the running order, each with a speaker (a promo-only appearance allowed), a target, a focus and a tone, before or after a bout. Release 2, managers and valets as speakers, is open; ringside interference (the cane, item 20) later
 
 Today the booker decides every promo on the cards: one per building feud on the loop card, cut by the better talker of the pair, 3 minutes of the show and the week's heat. The owner sees them but can't add, drop or change one; only the TV interview (Channel 6, D166) is the owner's choice. Interviews are also one of the segments a show's minutes go to (item 2).
 
