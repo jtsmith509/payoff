@@ -5481,11 +5481,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click(`#loop-${opener}-more`);
     await page.selectOption(`#loop-${opener}-swap0`, g);
     const on = await page.textContent('#loop-attraction');
+    const warned = await page.$eval('#loop-attraction', (x) => x.classList.contains('warn-line'));
     const badge = await page.$(`#loop-${opener}-attraction`);
     check(s0.scenario.opening === 3 && typeof g === 'string' && badges0 === 0
       && idle === `Special attraction ${gName} isn't on this card (weeks 40–49 · 3 of 3 dates left). The booker saves his dates for big shows.`
-      && !!badge && on === `Special attraction: ${gName}, a touring giant on a limited tour of the territory. He's on the poster: about +10% on the house where there's room. This week spends one of his dates (weeks 40–49 · 3 of 3 dates left).` && errors.length === 0,
-      `the booker holds the touring giant on week 40 and the card says so; swapped in, his bout carries the badge and the card puts him on the poster (${JSON.stringify({ idle, on })})`);
+      && !!badge && on.startsWith(`Special attraction: ${gName}, a touring giant on a limited tour of the territory. He's on the poster: about +10% on the house where there's room. This week spends one of his dates (weeks 40–49 · 3 of 3 dates left). It isn't a big show: `) && / would save him for one\.$/.test(on) && warned && errors.length === 0,
+      `the booker holds the touring giant on week 40 and the card says so; swapped in, his bout carries the badge, the card puts him on the poster and warns that the booker would save the date (${JSON.stringify({ idle, on, warned })})`);
     // his card
     await page.click('#tab-roster');
     await page.click(`#roster-board button.name[data-wrestler="${g}"]`);

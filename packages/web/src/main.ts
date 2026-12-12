@@ -5619,7 +5619,10 @@ function attractionLine(card: Card, week: number): string {
     const lift = blind() ? `${pro(on).He}'s on the poster, so the house should come up where there's room.` : `${pro(on).He}'s on the poster: about +${attractionPct(a)}% on the house where there's room.`;
     // A visiting star with terms (D192): paid from the Saturday's gate, and he doesn't lose without his manager's word.
     if (a.deal) return `In person: ${nameOf(on)}, ${a.hook}. ${lift} ${Cap(pro(on).his)} cut: ${termsText(a.deal)}. ${lossAgreedFor(a, week) || managerReply()?.agreed ? `${Cap(pro(on).his)} manager agreed to a loss tonight.` : `${pro(on).He} wins, or it ends in a disqualification or a draw: a loss needs ${pro(on).his} manager's word.`} ${pro(on).He} doesn't work for the belt.${satRun() && satMen().champion ? ` ${nameOf(satMen().champion!)}: “He can have the Saturdays. He doesn't get near the belt.”` : ''} This is one of ${pro(on).his} dates (${attractionDates(a, week)}).`;
-    return `Special attraction: ${nameOf(on)}, ${a.hook}. ${lift} This week spends one of ${pro(on).his} dates (${attractionDates(a, week)}).${neededDate(on, a, week) ? ` It isn't a big show, but without ${pro(on).him} the roster can't fill the card, so ${bookerName()} spends the date rather than save it.` : ''}`;
+    // A date the booker would have saved for a big show (the 0.64.0 playtest): said, so spending it is a choice.
+    const left = attractionDatesLeft(a, week);
+    const saved = !calendarWeek(week).isBigShowWeek && left !== null && left < a.to - week + 1 && !neededDate(on, a, week);
+    return `Special attraction: ${nameOf(on)}, ${a.hook}. ${lift} This week spends one of ${pro(on).his} dates (${attractionDates(a, week)}).${neededDate(on, a, week) ? ` It isn't a big show, but without ${pro(on).him} the roster can't fill the card, so ${bookerName()} spends the date rather than save it.` : saved ? ` It isn't a big show: ${bookerName()} would save ${pro(on).him} for one.` : ''}`;
   }
   const roster = game?.world.promotion?.roster ?? [];
   const idle = roster.find((x) => { const a = attractionOf(x); return a !== null && game!.world.wrestlers[x]!.status === 'active' && attractionOpen(a, week); });
@@ -8168,7 +8171,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const el = document.getElementById(`${which}-forecast`);
     if (el) el.textContent = cardForecast(which);
     const att = document.getElementById(`${which}-attraction`);
-    if (att) att.textContent = attractionLine(cardOf(which), d.view.calendar.week);
+    if (att) { att.textContent = attractionLine(cardOf(which), d.view.calendar.week); att.classList.toggle('warn-line', /would save/.test(att.textContent)); }
     // The crowd this loop card should draw, live as it's edited (D125 E2 card level).
     const crowd = which === 'loop' ? document.getElementById('loop-crowd') : null;
     if (crowd) crowd.textContent = cardCrowdLine(d, cardOf('loop'));
@@ -8323,7 +8326,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           h('p', { class: 'card-sum num' }, h('span', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text),
             which === 'loop' ? h('span', { id: 'loop-expect', class: 'note' }, expectShort()) : null),
           which === 'loop' ? h('p', { id: 'loop-tv', class: 'note' }, tvRematchLine(cardOf('loop'), d.view.calendar.week)) : null,
-          h('p', { id: `${which}-attraction`, class: 'note attraction-line' }, attractionLine(cardOf(which), d.view.calendar.week)),
+          ((t) => h('p', { id: `${which}-attraction`, class: `note attraction-line${/would save/.test(t) ? ' warn-line' : ''}` }, t))(attractionLine(cardOf(which), d.view.calendar.week)),
           // Everything the running order doesn't need to be read (D191): his reasons, each bout's forecast, the crowds' figures.
           detailsBox(`${which}-details`, 'Forecast details', [
             !inBuild && which === (latest().big ? 'big' : 'loop') ? styleCall() : null,
