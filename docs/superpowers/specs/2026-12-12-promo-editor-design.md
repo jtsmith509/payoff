@@ -115,9 +115,9 @@ All are weekly, settled in the week's tick where segments settle today. Each sca
 
 | | Focus: the match | Focus: himself |
 |---|---|---|
-| **Feud heat** (aimed at a feud rival) | The heat chapter as today (`0.3 × segment × framing × speaker`) | Nothing from this promo, and the feud cools a little (cost b) |
+| **Feud heat** (aimed at a feud rival) | The heat chapter as today (`0.3 × segment × framing × speaker`) | Nothing from this promo, and the feud cools a little (cost b). The week still counts as worked. |
 | **Speaker's Star Power** | A small exposure gain, well under self-push | A large exposure gain, smaller each self-promo in a row (cost c) |
-| **The target** (if any) | none | Loses a little Star Power (cost b) |
+| **The target** | none | A feud rival loses a little Star Power (cost b). Any other target: none. |
 | **Speaker's grades, by tone** | On-side tone: his side's grade grows. Off-side tone: the other grade grows and his current side's dips a little. | same |
 
 Notes on the table:
@@ -132,11 +132,15 @@ Notes on the table:
     rules, a promo adds a tone driver to the grade it builds.
   - An off-side promo also gives a small negative driver to his current side's grade.
   - The existing Persona drift from segments (§4.11) stays.
-- **A turn** (the Talent screen, H4) starts his new side from the grade the promos built, so a wrestler prepared on
-  the microphone turns with less of the discount.
+- **A turn** (the Talent screen, H4) starts his new side from the grade the promos built. The discount itself
+  (`turnShare`) is unchanged, but it multiplies a higher grade, so a wrestler prepared on the microphone draws more on
+  his new side from the first week.
 
 ### Placement
 
+- **A promo is anchored to a match** (`at`), not to a row position. When bouts are reordered, it moves with its match.
+  When its match is dropped, the editor asks for a new anchor. When its match is pulled on the night (an injury or a
+  substitution), the promo still runs if its speaker is there, without the placement effect.
 - **Before a match** the promo sells that bout tonight. The speaker must be in it, or it must target one of its two
   wrestlers. It adds a small heat lift to that bout's rating tonight, on top of the feud's heat.
 - **After a match** it reacts to the result, and its speaker must have worked that match:
@@ -149,6 +153,8 @@ Notes on the table:
 
 The booker proposes the promos on every card under the rules, and the owner edits from them, as with bouts:
 
+- **on the loop card only, as today:** big shows and tentpoles get no promos from him, which keeps the big nights'
+  calibration. The owner can add promos to any card.
 - one per building feud, **match focus**, tone on the speaker's side, the better talker by his read (D164's rule);
 - placed after that feud's match when they wrestle that night, otherwise before the main event;
 - a self-push for a wrestler he's building whose Star Power is behind his billing;
@@ -163,8 +169,9 @@ The harness tunes his use of self-push, which is also what "the booker's call" m
 - Promo rows sit between bout rows. A promo row reads: speaker → target, focus and tone, and the minutes.
   For example: "Promo · The Weasel on Sunny Sam Hale · sells the match · heat · 3 min".
 - Add a promo between any two rows ("+ Promo here"). Move it up or down, or drop it, the way bouts move.
-- A promo placed directly above a bout is **before** that match. A promo placed directly below one is **after** it.
-  The row says which ("before the main event", "after Graves–Radford").
+- A promo between two bouts could be after the one above or before the one below. Its row has a one-click
+  switch between the two, defaulting to whichever its speaker qualifies for (after, when both do). At the top of the
+  card it is before the first bout. The row says which ("before the main event", "after Graves–Radford").
 - The show-time bar counts both, and it says when another promo would cost a match.
 - The number of matches is chosen as today (add or drop a bout, 4–6).
 
@@ -218,10 +225,25 @@ Targets:
 
 Every written scenario keeps its win rate (goals retuned if needed, the T6 pattern).
 
+## My calls (from the builder check)
+
+- **Turns:** promo prep raises the new side's grade; the turn discount's ramp (`turnShare`, `TURN_RAMP_WEEKS`) is
+  unchanged. The harness measures the gain as draw on the new side, against a cold turn.
+- **A self-promo week is still a worked week.** It keeps the feud's program weeks, its count toward
+  `BLOWOFF_MIN_WEEKS` and its lapse rules (D209) as any promo does. Only the 0.3 promo term is withheld, and cost b
+  cools the heat a little. A match the pair worked that week keeps its chapter. Counting the week as unworked would
+  quietly break a build toward its blowoff, a hidden cost the owner didn't choose.
+- **Cost b applies to a feud rival only.** A self-promo aimed at anyone else costs the target nothing, so it can't be
+  used to drain the roster's Star Power.
+- **Placement** is anchored to a match id, with the before/after switch on the row (above).
+- **The booker's default promos stay on the loop card**, so his defaults stay close to today's numbers. The owner can
+  add promos to big shows and tentpoles, and each costs match minutes there.
+- **A promo-only speaker is weighted as the opener** for the numbers that need a card position: Star Power exposure
+  (`segmentExposure`'s position weight) and the non-points payoff split. Under personal deals he takes his points'
+  share.
+
 ## Left to the builder
 
 - Names, the exact `PromoRules` shape, and the constants (the self-push multiplier, the match push's share, cost b's
   sizes, the repetition fade, the tone drivers, the placement lifts). The harness sets their values.
-- How the promo-only appearance enters the night's payoff. My call: he works the night, so he takes his points' share
-  like anyone on the card.
 - Which existing browser checks change with the promo rows.
