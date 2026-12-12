@@ -9,7 +9,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { pairKey } from '../src/rel/relationships';
 import {
   ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, SQUEEZE_MINUTES, applyFix, autoWeek, boutsToMatches, buildProblem, cardMinutes, cardSizes, checkCard, completeCard, feudGrade,
-  feudOptions, heldAttractions, keptSegments, positionLabel, ringMinutes, runningPrograms, showMinutes, startRoadToDecember, stepWeek, suggestBout,
+  feudOptions, heldAttractions, keptSegments, positionLabel, promoCount, ringMinutes, runningPrograms, showMinutes, startRoadToDecember, stepWeek, suggestBout,
   type AssistCard, type BookerView, type BoutPlan, type Card, type WeekAnswers, type WeekCards, type World,
 } from '../src';
 
@@ -220,6 +220,17 @@ describe('the booker\'s help with building a card (D122, I120)', () => {
     expect(r.fixes).toContainEqual({ kind: 'size', size: 4 });
     expect(r.fixes.filter((f) => f.kind === 'size')).toHaveLength(1);
     expect(completeCard(loopCard, applyFix(five, { kind: 'size', size: 4 }), C).problems).toEqual([]);
+  });
+
+  it('fits the bouts to the owner\'s promo rows when the card has them (D211)', () => {
+    // Under the promo rules every promo row takes its minutes, whoever speaks: five rows leave 85 minutes on a loop card.
+    const rows: AssistCard = { view, kind: 'loop', segments: [], promoRows: 5 };
+    expect(promoCount(rows, empty(5))).toBe(5);
+    expect(promoCount(rows, empty(5), true)).toBe(5);
+    const done = completeCard(rows, empty(5), C);
+    expect(done.problems).toEqual([]);
+    expect(total(done.slots)).toBeLessThanOrEqual(ringMinutes(rows, C, 5));
+    expect(ringMinutes(rows, C, 5)).toBe(85);
   });
 
   it('gives the builder and the booker one list of legal sizes, down to one bout in a shortage', () => {

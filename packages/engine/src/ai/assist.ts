@@ -72,6 +72,11 @@ export interface AssistCard {
    * premise is read from the view. A premise feud's bout is booked to its route where his two ideas allow.
    */
   readonly premises?: ReadonlyMap<string, ProgramPremise>;
+  /**
+   * Under the promo rules (D211), the owner's promo rows on this card: each takes PROMO_MINUTES whoever speaks, so the
+   * bouts are fitted to them in place of the segments' count. Absent, the segments' count stands.
+   */
+  readonly promoRows?: number;
 }
 
 export interface FeudOption {
@@ -286,6 +291,7 @@ export function keptSegments(segments: readonly SegmentBooking[] | undefined, sl
  * only the promos the pairings keep.
  */
 export function promoCount(card: AssistCard, slots: readonly (BoutPlan | null)[], final = false): number {
+  if (card.promoRows !== undefined) return card.promoRows;
   if (final || slots.every((s) => s?.wrestlers)) return keptSegments(card.segments, slots).length;
   return (card.segments ?? []).length;
 }

@@ -5291,15 +5291,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
-  // 82. The speaker's promo (D164): the loop card names who's on the microphone for each promo, with his Talk grade by
-  // the booker's read, so the player can see why a feud's buildup is bigger or smaller.
+  // 82. The speaker's promo (D164): the loop card names who's on the microphone for each promo. Under the promo rules
+  // (D211) a new game shows each as a row in the running order, its speaker on his target; check 170 keeps the old
+  // "On the microphone" line, with Talk grades, on a save from before them.
   {
     const { ctx, page, errors } = await fresh(browser);
     await toCards(page);
-    const line = (await page.$('#loop-promos')) ? await page.textContent('#loop-promos') : '';
-    const promos = [...line.replace(/^On the microphone: /, '').replace(/\.$/, '').split('; ')].map((x) => /^(.+?) \(Talk ([A-F][+−-]?)\) on (.+)$/.exec(x));
-    check(/^On the microphone: /.test(line) && promos.length >= 1 && promos.every((m) => m && m[1] !== m[3]),
-      `the loop card names each promo's speaker and his Talk grade (${line})`);
+    const rows = await page.$$eval('#loop-card .promo-row .promo-words', (ps) => ps.map((p) => p.textContent));
+    const promos = rows.map((t) => /^Promo (.+?) on (.+?) · .* · 3 min/.exec(t));
+    check(rows.length >= 1 && promos.every((m) => m && m[1] !== m[2]) && !(await page.$('#loop-promos')),
+      `the loop card's promo rows name each speaker and his target (${rows.join(' | ')})`);
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }
@@ -10515,6 +10516,165 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const good = (r) => r.roster.faces >= 10 && r.roster.pool > 0 && r.roster.painted === r.roster.faces && r.weasel === 'weasel' && r.decoded.n > 0 && r.decoded.bad === 0 && r.sw <= 390;
     check(stan === 'stan-colter' && stanBox?.faceW === 48 && stanBox.beside && good(fresh1) && good(old) && errors.length === 0,
       `painted portraits: Stan's note carries his face, every roster face is painted, the Weasel's file shows his own, every image decodes, 390 px fits, new game and 0.63.0 save alike (${JSON.stringify({ stan, stanBox, fresh1, old, errors })})`);
+  }
+  // 170. The promo editor (D211): a new game books promos as rows in the running order. On Normal and on Hard, on a
+  // four-bout card, a promo-only speaker calls out a main-eventer before the main event, and a wrestler in the opener sells himself after
+  // it. Its place flips to the bout above and back. Rebuilding the card without its bout leaves it "needs a place", with
+  // Run held, until it's moved. The time bar says another promo costs a match. The week runs; both promos have result
+  // lines, and the speaker's Talent file lists his promo. The card reads from the main event down (the night's end
+  // first), so a promo before a bout sits below it and one after a bout above it. Hard shows no numbers in the promo
+  // steps, only the booker's call and his reasons. A 0.63.0 save (the old rules) keeps "On the microphone" and no
+  // "+ Promo here".
+  {
+    const run = async (level) => {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${level}"]`);
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+      await page.click('#confirm-owner');
+      await lineup(page);
+      await page.waitForSelector('#loop-card .promo-add button');
+      // A four-bout card leaves wrestlers free to speak without a bout.
+      await buildLoop(page);
+      await page.selectOption('#bout-count', '4');
+      await page.click('#complete-card');
+      await page.waitForSelector('#loop-card .promo-add button');
+      const order = () => page.$$eval('#loop-card .lineup > .bout, #loop-card .lineup > .promo-row, #loop-card .lineup > .promo-add button', (els) => els.map((e) => (e.classList.contains('bout')
+        ? { kind: 'bout', id: e.querySelector('select[id$="-winner"]').id.replace(/^loop-/, '').replace(/-winner$/, ''), main: e.classList.contains('main'), who: [...e.querySelectorAll('select[id$="-winner"] option')].map((o) => o.value) }
+        : e.classList.contains('promo-row') ? { kind: 'promo', id: e.id.replace(/^loop-promo-/, ''), text: e.querySelector('.promo-words').textContent }
+          : { kind: 'add', id: e.id })));
+      const rowText = (id) => page.textContent(`#loop-promo-${id} .promo-words`);
+      const openId = () => page.$eval('#loop-card .promo-row.open', (e) => e.id.replace(/^loop-promo-/, ''));
+      const tone = async () => { const b = (await page.$('#promo-step-4 .step-opt:has(.booker-call)')) ?? (await page.$('#promo-tone-over')); await b.click(); };
+      const out = { level };
+      // 1. A promo-only speaker on a main-eventer, added just below the main event: before it.
+      let o = await order();
+      const mainAt = o.findIndex((x) => x.kind === 'bout' && x.main), main = o[mainAt];
+      await page.click('#' + o.slice(mainAt + 1).find((x) => x.kind === 'add').id);
+      await page.waitForSelector('#promo-editor');
+      const onlies = await page.$$eval('#promo-step-1 .step-opt', (bs) => bs.filter((b) => /promo only/.test(b.querySelector('.so-detail').textContent)).map((b) => b.id));
+      let p1speaker = null;
+      for (const sp of onlies) {
+        await page.click('#' + sp);
+        const t = await page.$$eval('#promo-step-2 .step-opt', (bs, who) => bs.map((b) => b.id).find((id) => who.some((w) => id === `promo-target-${w}`)) ?? null, main.who);
+        if (t) { await page.click('#' + t); p1speaker = sp.replace(/^promo-speaker-/, ''); break; }
+      }
+      await page.click('#promo-focus-match');
+      await tone();
+      out.steps = await page.evaluate(() => ({
+        details: [...document.querySelectorAll('#promo-editor .so-detail')].map((e) => e.textContent).filter(Boolean),
+        calls: document.querySelectorAll('#promo-editor .booker-call').length,
+        why: document.getElementById('promo-why')?.textContent ?? null,
+      }));
+      const p1 = await openId();
+      await page.click(`#loop-promo-${p1}-edit`);
+      // 2. A wrestler in the opener sells himself, added just above the opener: after it.
+      o = await order();
+      const openerAt = o.map((x) => x.kind === 'bout').lastIndexOf(true), opener = o[openerAt];
+      await page.click('#' + o.slice(0, openerAt).reverse().find((x) => x.kind === 'add').id);
+      await page.waitForSelector('#promo-editor');
+      const p2speaker = (await page.$$eval('#promo-step-1 .step-opt', (bs) => bs.find((b) => /in the opener/.test(b.querySelector('.so-detail').textContent))?.id)).replace(/^promo-speaker-/, '');
+      await page.click(`#promo-speaker-${p2speaker}`);
+      await page.click('#promo-target-none');
+      await page.click('#promo-focus-self');
+      await tone();
+      const p2 = await openId();
+      await page.click(`#loop-promo-${p2}-edit`);
+      o = await order();
+      const at = (id) => o.findIndex((x) => x.id === id);
+      const rows = o.filter((x) => x.kind !== 'add');
+      out.placed = { p1speaker, p2speaker, p1: await rowText(p1), p2: await rowText(p2),
+        p1BelowMain: at(p1) > at(main.id) && rows[rows.findIndex((x) => x.id === main.id) + 1]?.id === p1,
+        p2AboveOpener: at(p2) < at(opener.id) && rows[rows.findIndex((x) => x.id === opener.id) - 1]?.id === p2 };
+      // 3. Flip p2's place to the bout above and back.
+      await page.click(`#loop-promo-${p2}-flip`);
+      const flipped = await rowText(p2);
+      await page.click(`#loop-promo-${p2}-flip`);
+      out.flip = { flipped, back: await rowText(p2) };
+      // 4. The time bar: the main event's length set so another promo would go over.
+      const [used, limit] = (await page.textContent('#loop-time')).match(/\d+/g).map(Number);
+      const mm = `#loop-${main.id}-minutes`;
+      await page.fill(mm, String(Number(await page.inputValue(mm)) + limit - used - 1));
+      out.time = (await page.textContent('#loop-time')).trim();
+      // 5. A new main event (p2's speaker against another) takes the opener's pairing off the card: p2 needs a place.
+      await buildLoop(page);
+      await page.click('#pick-wrestlers');
+      await page.selectOption('#bout-a', p2speaker);
+      const other = await page.$$eval('#bout-b option', (os, no) => os.find((x) => x.value && !x.disabled && !no.includes(x.value))?.value, opener.who);
+      await page.selectOption('#bout-b', other);
+      await page.click('#complete-card');
+      await page.waitForSelector('#loop-card .bout');
+      out.drop = { need: await page.textContent(`#loop-promo-${p2}-need`).catch(() => ''), status: await page.textContent('#card-status').catch(() => ''), held: await page.$eval('#approve-run', (b) => b.disabled) };
+      // Every promo that needs a place is moved down a row until it has one.
+      for (let k = 0; k < 12; k++) {
+        const need = await page.$('#loop-card .promo-row.unready');
+        if (!need) break;
+        const id = (await need.getAttribute('id')).replace(/^loop-promo-/, '');
+        await page.click(`#loop-promo-${id}-down`);
+      }
+      out.replaced = { p2: await rowText(p2), held: await page.$eval('#approve-run', (b) => b.disabled) };
+      // 6. Run the week: both promos' lines in the results, and in the speaker's Talent file.
+      await runCards(page);
+      for (let k = 0; k < 10 && !(await page.$('#results-continue')); k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) await page.click('#run-week');
+      }
+      await page.waitForSelector('#results-continue', { timeout: 120000 });
+      // The speakers by their ring names, as the promo rows name them.
+      const names = [out.placed.p1, out.placed.p2].map((t) => /^Promo (.+?)(?: on .+?)? · /.exec(t)?.[1] ?? t);
+      out.results = await page.evaluate(() => ({
+        rows: [...document.querySelectorAll('tr.promo-result')].map((r) => r.textContent.replace(/\s+/g, ' ')),
+        nights: [...document.querySelectorAll('#fp-nights li')].map((l) => l.textContent.replace(/\s+/g, ' ')).join(' | '),
+      }));
+      out.names = names;
+      await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+      await page.click('#tab-roster');
+      await page.fill('#roster-board-search', '');
+      await page.click(`#roster-board button.name[data-wrestler="${p2speaker}"]`);
+      await page.waitForSelector('#file-dialog.talent-file[open]');
+      out.file = { list: await page.textContent('#card-promo-list').catch(() => ''), grades: await page.textContent('#card-promo-grades').catch(() => '') };
+      await page.keyboard.press('Escape');
+      out.errors = errors;
+      await ctx.close();
+      return out;
+    };
+    const ok = (r) => {
+      const hard = r.level === 'hard';
+      const lines = (name) => r.results.rows.filter((x) => x.includes(name)).length > 0 && r.results.nights.includes(name);
+      return r.placed.p1speaker && /before the main event/.test(r.placed.p1) && / after /.test(` ${r.placed.p2}`) && r.placed.p1BelowMain && r.placed.p2AboveOpener
+        && /before /.test(r.flip.flipped) && /after /.test(r.flip.back)
+        && /another promo costs a match/.test(r.time)
+        && /needs a place/.test(r.drop.need) && /needs a place/.test(r.drop.status) && r.drop.held
+        && !/needs a place/.test(r.replaced.p2) && !r.replaced.held
+        && lines(r.names[0]) && lines(r.names[1])
+        && /Week \d+/.test(r.file.list) && /Face [A-F]/.test(r.file.grades)
+        && (hard ? r.steps.calls >= 1 && !!r.steps.why && r.steps.details.every((x) => !/\d/.test(x)) && !/[+−-]\d/.test(r.file.grades) && r.results.rows.every((x) => !/Star Power [+−]\d/.test(x))
+          : r.steps.details.some((x) => /Star Power [+−]\d/.test(x)) && r.steps.why === null)
+        && r.errors.length === 0;
+    };
+    const normal = await run('standard');
+    const hard = await run('hard');
+    // The old rules: a 0.63.0 save keeps the booker's promos as a line, with no promo rows.
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.waitForSelector('#loop-card .bout');
+    const old = { line: await page.textContent('#loop-promos').catch(() => ''), adds: (await page.$$('[id*="-add-promo-"]')).length, rows: (await page.$$('.promo-row')).length, errors };
+    await ctx.close();
+    check(ok(normal) && ok(hard) && /^On the microphone: /.test(old.line) && old.adds === 0 && old.rows === 0 && old.errors.length === 0,
+      `the promo editor on Normal and Hard: booked before the main event and after the opener, in reading order; flipped and back; needs a place when its bout leaves; costs a match; run, in the results and the Talent file; Hard without numbers; a 0.63.0 save keeps the old line (${JSON.stringify({ normal, hard, old })})`);
   }
   await browser.close();
   server.close();

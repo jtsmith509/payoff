@@ -275,7 +275,9 @@ function openingPremises(d: CardsDecision): Map<string, ProgramPremise> | null {
 }
 const assistOf = (d: CardsDecision, which: 'loop' | 'big'): AssistCard => {
   const prem = openingPremises(d);
-  return { view: d.view, kind: baseCardOf(d, which).kind, ...(baseCardOf(d, which).segments ? { segments: baseCardOf(d, which).segments! } : {}), ...(prem ? { premises: prem } : {}) };
+  // The owner's promo rows (D211), once he has touched them: the booker fits the bouts to every one.
+  const rows = game?.world.promos ? builds.promos?.[which]?.length : undefined;
+  return { view: d.view, kind: baseCardOf(d, which).kind, ...(baseCardOf(d, which).segments ? { segments: baseCardOf(d, which).segments! } : {}), ...(prem ? { premises: prem } : {}), ...(rows !== undefined ? { promoRows: rows } : {}) };
 };
 /** The built card, in the engine's shape: the proposal's ID and kind, the promos still on it, the tentpole's split. */
 function builtCardOf(d: CardsDecision, which: 'loop' | 'big', slots: readonly BoutPlan[]): Card {
@@ -8259,8 +8261,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   // ---- promos as rows in the running order (D211) ----
   /** The promo rules: a promo is a row in the running order, booked step by step. Without them the card is as it was. */
   const promoRules = !!game!.world.promos;
-  /** A card's bouts from the top (the main event first), as the promo rows read them. */
-  const refsOf = (list: readonly MatchBooking[]): BoutRef[] => [...list].reverse().map((m) => ({ id: m.id, wrestlers: m.wrestlers }));
+  /** A card's bouts in the night's order (the opener first), as the promo rows read them; the card shows them the other way up. */
+  const refsOf = (list: readonly MatchBooking[]): BoutRef[] => list.map((m) => ({ id: m.id, wrestlers: m.wrestlers }));
   const sideOf = (id: string) => d.view.roster.find((r) => r.id === id)?.alignment ?? 'face';
   /** The card's promos as drafts: the owner's once he has touched them, else the card's own, each placed. */
   const draftsOf = (which: 'loop' | 'big'): PromoDraft[] => builds.promos?.[which]
@@ -8310,9 +8312,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     openPromo = { which, id }; openBout = null; focusAfter = 'promo-step-1';
     setPromos(which, insertPromo(drafts, index, rows, id));
   };
+  /** Move a promo one row later in the night (`by` 1, up the card as shown) or earlier (-1, down it). */
   const movePromo = (which: 'loop' | 'big', id: string, by: -1 | 1) => {
     const drafts = draftsOf(which), rows = orderRows(refsOf(cardOf(which).matches), drafts), k = rows.findIndex((r) => r.kind === 'promo' && r.id === id);
-    focusAfter = `${which}-promo-${id}-${by < 0 ? 'up' : 'down'}`;
+    focusAfter = `${which}-promo-${id}-${by > 0 ? 'up' : 'down'}`;
     setPromos(which, placeAt(which, drafts.find((x) => x.id === id)!, k + by));
   };
   const dropPromo = (which: 'loop' | 'big', id: string) => {
@@ -8414,17 +8417,22 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       need ? h('p', { class: 'warn-line', id: pid('need') }, ic('alert', 12), ` This promo ${need}.`) : null,
       h('div', { class: 'row promo-acts' },
         flipped !== p ? h('button', { class: 'ghost', id: pid('flip'), onclick: () => { focusAfter = pid('flip'); setPromos(which, drafts.map((x) => (x.id === id ? flipped : x))); } }, `Switch to ${where}`) : null,
-        h('button', { class: 'ghost', id: pid('up'), disabled: k <= 0, 'aria-label': `Promo: move up the card`, onclick: () => movePromo(which, id, -1) }, '↑ Up'),
-        h('button', { class: 'ghost', id: pid('down'), disabled: k >= rows.length - 1 && !!p.at, 'aria-label': `Promo: move down the card`, onclick: () => movePromo(which, id, 1) }, '↓ Down'),
+        h('button', { class: 'ghost', id: pid('up'), disabled: k >= rows.length - 1 && !!p.at, 'aria-label': `Promo: move up the card`, onclick: () => movePromo(which, id, 1) }, '↑ Up'),
+        h('button', { class: 'ghost', id: pid('down'), disabled: k <= 0, 'aria-label': `Promo: move down the card`, onclick: () => movePromo(which, id, -1) }, '↓ Down'),
         h('button', { class: 'ghost', id: pid('drop'), onclick: () => dropPromo(which, id) }, 'Drop'),
         h('button', { class: open ? 'ghost' : 'secondary', id: pid('edit'), 'aria-expanded': String(open), onclick: () => { openPromo = open ? null : { which, id }; openBout = null; focusAfter = open ? pid('edit') : 'promo-step-1'; render(); } }, open ? 'Close' : 'Edit')),
       open ? promoEditor(which, p) : null);
   };
-  /** The running order under the promo rules: bouts and promo rows, with a way to add a promo between any two rows. */
+  /**
+   * The running order under the promo rules: bouts and promo rows, with a way to add a promo between any two rows. The
+   * rows are in the night's order; the card shows them from the main event down, so a promo after a bout sits above it.
+   * An add point's index is the number of rows before it in the night.
+   */
   const promoLineup = (which: 'loop' | 'big', row: (m: MatchBooking, i: number) => HTMLElement): HTMLElement[] => {
     const ms = cardOf(which).matches, rows = orderRows(refsOf(ms), draftsOf(which));
     const add = (index: number) => h('div', { class: 'promo-add' }, h('button', { class: 'link', id: `${which}-add-promo-${index}`, onclick: () => addPromo(which, index) }, '+ Promo here'));
-    return [...rows.flatMap((r, k) => [add(k), r.kind === 'bout' ? row(ms.find((m) => m.id === r.id)!, ms.findIndex((m) => m.id === r.id)) : promoRow(which, r.id, rows)]), add(rows.length)];
+    const shown = rows.map((r, k) => ({ r, k })).reverse();
+    return [add(rows.length), ...shown.flatMap(({ r, k }) => [r.kind === 'bout' ? row(ms.find((m) => m.id === r.id)!, ms.findIndex((m) => m.id === r.id)) : promoRow(which, r.id, rows), add(k)])];
   };
   /**
    * Who's on the microphone (D164): each promo with its speaker's Talk by the booker's read. A better talker builds the
