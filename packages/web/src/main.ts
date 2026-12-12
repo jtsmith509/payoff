@@ -423,7 +423,7 @@ function premiseDeskBox(d: CardsDecision): HTMLElement | null {
           mine !== undefined && booker !== null ? h('button', { class: 'link', id: `pd-${a}-${b}-booker`, onclick: () => { focusAfter = `pd-${a}-${b}`; setPremise(a, b, null); } }, 'Back to the booker\'s') : null,
           mine !== undefined && booker === null ? h('button', { class: 'link', id: `pd-${a}-${b}-clear`, onclick: () => { focusAfter = `pd-${a}-${b}`; setPremise(a, b, null); } }, 'Take it off') : null));
     }),
-    h('p', { class: 'note' }, 'A premise is set when a feud opens. To sell another new pairing on one, preview it in Book a Feud.'));
+    h('p', { class: 'note' }, 'A premise is set when a feud opens. To sell another new pairing on one, choose it when you start the feud on the Feuds tab.'));
 }
 /** A build the owner asked to discard, waiting for his confirmation (Codex, I138). */
 let confirmDiscard: 'loop' | 'big' | null = null;
@@ -3437,8 +3437,18 @@ function routeWeeks(start: number, end: number): RouteWeek[] {
 }
 /** The premise a feud runs on, if it's running one: the planner books its route (D182). */
 const runningPremise = (pv: BookerView, a: string, b: string): ProgramPremise | null => pv.pairs.get(pairKeyOf(a, b))?.program?.premise ?? null;
+/**
+ * The premise a pair's storyline is laid out on: its running feud's, else (a feud not yet open, D209) the one chosen for
+ * it this week, which it opens on when the week runs.
+ */
+function pairPremise(pv: BookerView, a: string, b: string): ProgramPremise | null {
+  const run = runningPremise(pv, a, b);
+  if (run || !game!.world.premises || pv.pairs.get(pairKeyOf(a, b))?.program) return run;
+  const kind = premiseChosen(a, b);
+  return kind ? premiseFor(pv, { premises: [{ a, b, kind }] }, a, b)?.premise ?? null : null;
+}
 /** The booker's route for a pair (D182): the same for either order, on every asking. */
-const routePick = (pv: BookerView, a: string, b: string): RoutePick => pickRoute(pv, a, b, game!.world.identity.seed, runningPremise(pv, a, b));
+const routePick = (pv: BookerView, a: string, b: string): RoutePick => pickRoute(pv, a, b, game!.world.identity.seed, pairPremise(pv, a, b));
 /**
  * A script's beats, the booker's way (D182): walked forward along a route (his pick unless one is given), each week one
  * he'd book. Without his view (no week to read), the bigger draw goes over dirty and the blowoff is clean, as before.
@@ -3451,7 +3461,7 @@ function defaultBeats(a: string, b: string, start: number, end: number, route?: 
     return beats;
   }
   const pick = routePick(pv, a, b), r = route ?? pick.route;
-  for (const x of routeBeats(pv, a, b, r, routeLead(pv, a, b, r, pick), routeWeeks(start, end), C, runningPremise(pv, a, b))) beats[String(x.week)] = { winner: x.winner, finish: x.finish };
+  for (const x of routeBeats(pv, a, b, r, routeLead(pv, a, b, r, pick), routeWeeks(start, end), C, pairPremise(pv, a, b))) beats[String(x.week)] = { winner: x.winner, finish: x.finish };
   return beats;
 }
 /** A route's name on its button, by who it's built around. */
@@ -3643,6 +3653,8 @@ let feudTake: FeudForm | null = null;
 let bookerFeuds: { week: number; feuds: WeekCards['feuds'] } = { week: -1, feuds: undefined };
 /** The run plays under the feud rules (D209). */
 const feudRulesOn = (): boolean => !!game?.world.feuds;
+/** The Classic's blowoff mark: the Road's bar moves with the rules (3.25★ under the feud rules, D209); another game's Classic keeps 4★. */
+const classicMark = (): number => (game!.scenario.id === ROAD_TO_DECEMBER.id ? barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars : 4);
 /** The owner's script for a pair, if one runs (or slipped and waits to be rescheduled). */
 const scriptOfPair = (a: string, b: string): FeudScript | undefined => (game!.scripts ?? []).find((s) => (scriptActive(s) || s.state === 'missed') && pairKey(s.who[0], s.who[1]) === pairKey(a, b));
 /** The owner's feud calls this week (D209). */
@@ -3953,10 +3965,11 @@ function feudStartPanel(): HTMLElement {
     simTable<StartRow>('feud-start-table', rows, [
       { key: 'pair', label: 'Pair', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: (r) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null)) },
       { key: 'heat', label: 'Heat', title: 'Their heat now, the booker\'s estimate', sort: (x, y) => (x.heat ?? 0) - (y.heat ?? 0), cell: (r) => h('span', { class: 'num' }, r.heat === null ? '—' : blind() ? feudGrade(r.heat) : r.heat.toFixed(2)) },
-      { key: 'stars', label: 'First match', title: 'The booker\'s forecast for their first match, as this week\'s loop main event', sort: (x, y) => (x.p.f?.stars.mid ?? 0) - (y.p.f?.stars.mid ?? 0), cell: (r) => (r.p.f ? h('span', { class: 'stars num' }, blind() ? starRangeShort(r.p.f) : starRange(r.p.f)) : h('span', { class: 'note' }, '—')) },
+      // Hard shows no projections (D128 H3): no first-match column, and the list by heat.
+      ...(blind() ? [] : [{ key: 'stars', label: 'First match', title: 'The booker\'s forecast for their first match, as this week\'s loop main event', sort: (x: StartRow, y: StartRow) => (x.p.f?.stars.mid ?? 0) - (y.p.f?.stars.mid ?? 0), cell: (r: StartRow) => (r.p.f ? h('span', { class: 'stars num' }, starRange(r.p.f)) : h('span', { class: 'note' }, '—')) }]),
       ...(pv.styleFit ? [{ key: 'fit', label: 'Styles', title: 'How their ring styles fit', cell: (r: StartRow) => (r.fit ? h('span', { class: 'note' }, fitWords(r.fit, nameOf)) : h('span', { class: 'note' }, '—')) }] : []),
       { key: 'act', label: '', cls: 'pin-act', cell: (r) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; focusAfter = 'feud-start-go'; render(); } }, 'Start') },
-    ], { sort: 'stars', caption: 'Pairs that could start a feud', empty: 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25 }));
+    ], { sort: blind() ? 'heat' : 'stars', caption: 'Pairs that could start a feud', empty: 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25 }));
 }
 
 /** A row of the Feuds table (D209): a running feud, one started this week, or (the Ended filter) one that ended. */
@@ -5873,8 +5886,7 @@ function headlinerCandidates(): Headliner[] {
     if (had) had.tags.push(tag); else picked.push({ ...x, tags: [tag] });
   };
   const byStars = pool.filter((x) => x.stars !== null).sort((x, y) => y.stars! - x.stars!);
-  // The Road's bar moves with the rules (3.25★ under the feud rules, D209); another game's Classic keeps 4★ as its mark.
-  if (!blind()) add(byStars[0], `Best shot at ${game!.scenario.id === ROAD_TO_DECEMBER.id ? barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars : 4}★`);
+  if (!blind()) add(byStars[0], `Best shot at ${classicMark()}★`);
   // The hottest is a running feud: the crowd's investment, not a projection for a pairing that hasn't started. On Hard
   // the office ranks by what it can see now, the heat letter.
   add(blind() ? [...pool].filter((x) => x.running).sort((x, y) => (y.heatNow ?? 0) - (x.heatNow ?? 0))[0] : [...pool].filter((x) => x.running).sort((x, y) => y.heatIn - x.heatIn)[0], blind() ? 'Hottest now' : 'Hottest going in');
@@ -8431,7 +8443,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const end = assist.kind === 'tentpole' || suggestBout(assist, with_, b.active, C)?.blowoff === true;
       const fr = freshness(program.weeks, C);
       const why = end
-        ? (assist.kind === 'tentpole' ? (b.slots.some((x2, k) => k !== b.active && x2?.blowoff) ? 'another feud already ends tonight; a second blowoff is a second shot at the goal' : 'the 4★ goal needs a blowoff tonight') : fr === 'stale' ? `it's going stale at ${program.weeks} weeks` : fr === 'peaking' ? `it's peaking at ${program.weeks} weeks` : `it has built ${program.weeks} weeks and is ready to pay off`)
+        ? (assist.kind === 'tentpole' ? (b.slots.some((x2, k) => k !== b.active && x2?.blowoff) ? 'another feud already ends tonight; a second blowoff is a second shot at the goal' : `the ${classicMark()}★ goal needs a blowoff tonight`) : fr === 'stale' ? `it's going stale at ${program.weeks} weeks` : fr === 'peaking' ? `it's peaking at ${program.weeks} weeks` : `it has built ${program.weeks} weeks and is ready to pay off`)
         : (fr !== 'stale' ? 'it can keep building toward December' : 'he has others to end tonight');
       return { end, why };
     };
