@@ -9870,6 +9870,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#change-finish')) await page.click('#change-finish');
     await page.click('#finish-clean');
     await page.click('#falls-2-0');
+    // Under falls no length under 20 is offered or called ideal (the 0.64.0 review).
+    const lens = await page.$$eval('#step-minutes .step-opt', (os) => os.map((o) => [Number(o.id.replace('minutes-', '')), /ideal/.test(o.textContent)]));
     const minutes = await lengthAtLeast(page, 20);
     const summary = ((await page.textContent('#bout-summary').catch(() => '')) ?? '').replace(/\s+/g, ' ');
     await page.click('#lock-bout');
@@ -9885,8 +9887,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const clip = await page.evaluate(() => document.querySelector('#sf-clip')?.textContent?.replace(/\s+/g, ' ') ?? '');
     await ctx.close();
     check(pair && stips === 'stip-none+,stip-falls+,stip-nodq+,stip-cage+,stip-llt+' && cage.off && /no disqualification in a cage/.test(cage.why) && minutes >= 20
+      && lens.length > 0 && lens.every(([m]) => m >= 20) && lens.some(([m, i]) => i && m >= 20)
       && /straight falls/.test(summary) && /straight falls/.test(receipt) && /straight falls/.test(results) && /straight falls/.test(clip) && errors.length === 0,
-      `a falls main event on a big show: four stipulations on a blowoff, the cage closes the DQ, and a 2–0 reads "straight falls" from the builder to the receipt, the results and the Courier (${JSON.stringify({ pair, stips, cage, minutes, summary: summary.slice(0, 120), booked: booked && { stip: booked.stip, falls: booked.falls, finish: booked.finish }, receipt: receipt.slice(0, 300), results: results.match(/.{0,80}falls.{0,40}/)?.[0] ?? results.slice(0, 160), clip: clip.slice(0, 200), errors })})`);
+      `a falls main event on a big show: four stipulations on a blowoff, the cage closes the DQ, lengths from 20 up, and a 2–0 reads "straight falls" from the builder to the receipt, the results and the Courier (${JSON.stringify({ pair, stips, cage, lens, minutes, summary: summary.slice(0, 120), booked: booked && { stip: booked.stip, falls: booked.falls, finish: booked.finish }, receipt: receipt.slice(0, 300), results: results.match(/.{0,80}falls.{0,40}/)?.[0] ?? results.slice(0, 160), clip: clip.slice(0, 200), errors })})`);
   }
   // 157. Loser leaves town (D207): a new game's first Saturday, its main event a feud the owner ends with the loser
   // leaving town. The results say he leaves and when he's back; the Roster shows him away until then. Set to come back

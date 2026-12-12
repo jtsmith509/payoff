@@ -8821,15 +8821,22 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const rec = f0?.recommended ?? 12, stamina = Math.floor(f0?.stamina ?? rec);
       // His own call has a tile of its own when it isn't one of the steps around the ideal (the desk review).
       // A draw runs to a time limit (D207): only the card's limits are offered.
+      // A stipulation's floor (two out of three falls: 20) holds for the lengths offered and the ideal, whether the owner
+      // chose it or it's the booker's call (the 0.64.0 review: an "ideal" 15 minutes beside his falls).
+      const stipIn = s.stip !== undefined ? s.stip : call?.stip ?? null;
+      const floorMin = Math.max(MATCH_MINUTES_MIN, stipIn ? STIPULATION_RULES[stipIn].minMinutes : 0);
+      const ideal = Math.min(MATCH_MINUTES_MAX, Math.max(rec, floorMin));
       const lengths = s.finish === 'draw' ? drawMinutes(base.kind)
-        : [...new Set([rec - 6, rec - 3, rec, rec + 3, stamina + 3, ...(call?.minutes ? [call.minutes] : [])].map((x) => Math.max(MATCH_MINUTES_MIN, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
+        : [...new Set([...(ideal > rec ? [ideal, ideal + 3, ideal + 6, ideal + 10] : [rec - 6, rec - 3, rec, rec + 3]), stamina + 3, ...(call?.minutes ? [call.minutes] : [])].map((x) => Math.max(floorMin, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
       const minOpts = lengths.map((m) => {
         const f = forecastBout(d, base.kind, pair, b.active, size, m, builtShares(base, b.active, size), pacedOf(s, d.view));
-        const mark = m === rec ? 'ideal' : f?.length === 'long' ? 'tired' : f?.length === 'short' ? 'rushed' : null;
+        const mark = m === ideal ? 'ideal' : f?.length === 'long' ? 'tired' : f?.length === 'short' ? 'rushed' : null;
         const detail = [blind() || !f ? null : starRange(f), mark].filter(Boolean).join(' · ') || null;
         return opt(`minutes-${m}`, s.minutes === m, call?.minutes === m, `${m} min`, detail, () => { delete b.typed; const r = pickMinutes(live(), m); set(r.slot, true, r.note); });
       });
-      const minWhy = s.finish === 'draw' ? `A draw goes to the time limit: ${drawMinutes(base.kind).join(', ')} minutes on this card.` : `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
+      const minWhy = s.finish === 'draw' ? `A draw goes to the time limit: ${drawMinutes(base.kind).join(', ')} minutes on this card.`
+        : floorMin > rec && stipIn ? `${STIPULATION_RULES[stipIn].name} needs ${floorMin} minutes or more; this pair would go about ${rec} in a single fall and tire after about ${stamina}.`
+        : `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
       // The Stipulation step (D207), after the winner: folded, showing the booker's pick, opened by the owner's own.
       const sopts = stipOptions(base.kind, s, rules);
       const stipName = (k: StipulationKind | null | undefined) => (k ? STIPULATION_RULES[k].name : 'None');
