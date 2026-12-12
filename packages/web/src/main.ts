@@ -8983,8 +8983,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         });
         otherSegments = other?.segments ?? [];
       }
-      // Under the promo rules the owner's promo rows are the promos (their places wait for the rebuilt card's bouts).
-      const segsOf = (w: 'loop' | 'big', kept: readonly SegmentBooking[]) => (game?.world.promos ? draftsOf(w).flatMap((p) => toSegment(p) ?? []) : kept);
+      // Under the promo rules the owner's promo rows are the promos (their places wait for the rebuilt card's bouts); a week
+      // with no Saturday card has none there.
+      const segsOf = (w: 'loop' | 'big', kept: readonly SegmentBooking[]) => (game?.world.promos && (w === 'loop' || latest().big) ? draftsOf(w).flatMap((p) => toSegment(p) ?? []) : kept);
       const promo = pairPromoOf([{ matches: [], segments: segsOf(which, keptSegments(base.segments, b.slots)) }, { matches: [], segments: segsOf(otherWhich, otherSegments) }], s.wrestlers[0], s.wrestlers[1]);
       return heatAfter(d, s.wrestlers, [...others, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], promo);
     };
