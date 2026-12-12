@@ -62,6 +62,128 @@
       "id": "belt",
       "file": "belt.webp",
       "size": [1600, 640]
+    },
+    {
+      "id": "title",
+      "file": "title.webp",
+      "size": [2720, 720]
+    },
+    {
+      "id": "harbor-venue",
+      "file": "harbor-venue.webp",
+      "size": [1600, 360],
+      "variants": {
+        "snow": "harbor-venue-snow.webp"
+      },
+      "layers": [
+        {
+          "id": "bulbs",
+          "file": "harbor-venue-bulbs.webp"
+        },
+        {
+          "id": "walker-1",
+          "file": "harbor-venue-walker-1.webp"
+        },
+        {
+          "id": "walker-2",
+          "file": "harbor-venue-walker-2.webp"
+        }
+      ],
+      "text": [
+        {
+          "id": "marquee-1",
+          "box": [191, 156, 248, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "marquee-2",
+          "box": [191, 178, 248, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "blade",
+          "box": [406, 32, 32, 100],
+          "ink": "#C59A50",
+          "ground": "#142338",
+          "vertical": true
+        }
+      ]
+    },
+    {
+      "id": "arena-inside",
+      "file": "arena-inside.webp",
+      "size": [800, 360],
+      "layers": [
+        {
+          "id": "ringside",
+          "file": "arena-inside-ringside.webp"
+        },
+        {
+          "id": "side",
+          "file": "arena-inside-side.webp"
+        },
+        {
+          "id": "far",
+          "file": "arena-inside-far.webp"
+        },
+        {
+          "id": "sro",
+          "file": "arena-inside-sro.webp"
+        },
+        {
+          "id": "cheer",
+          "file": "arena-inside-cheer.webp"
+        },
+        {
+          "id": "ringlight",
+          "file": "arena-inside-ringlight.webp"
+        },
+        {
+          "id": "belt",
+          "file": "arena-inside-belt.webp"
+        }
+      ]
+    },
+    {
+      "id": "marquee-close",
+      "file": "marquee-close.webp",
+      "size": [600, 240],
+      "layers": [
+        {
+          "id": "ladder",
+          "file": "marquee-close-ladder.webp"
+        },
+        {
+          "id": "crate",
+          "file": "marquee-close-crate.webp"
+        },
+        {
+          "id": "arm",
+          "file": "marquee-close-arm.webp"
+        }
+      ],
+      "text": [
+        {
+          "id": "top",
+          "box": [22, 47, 554, 33],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "name-left",
+          "box": [22, 89, 237, 35],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "name-right",
+          "box": [341, 89, 235, 35],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        }
+      ]
     }
   ]
 }
