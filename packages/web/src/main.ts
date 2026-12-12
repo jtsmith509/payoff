@@ -19,7 +19,7 @@ import {
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, replaceFeudSlot } from './book-feud';
-import { endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
+import { bookedDeclarations, endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
@@ -546,6 +546,7 @@ function planHandoff(d: CardsDecision, base: WeekCards): HandoffPlan {
       else if (cards.big) cards = { ...cards, big: off(cards.big) };
     }
   }
+  cards = bookedDeclarations(cards);
   const st = stepWeek(game!.world, C, { ...game!.answers, cards });
   if (st.kind === 'invalid') return { ok: false, which: cardTab, alert: `${st.message} Nothing was handed off; your cards are as you left them.`, focus: 'cards-alert' };
   return { ok: true, cards };
@@ -1678,11 +1679,13 @@ function addMine(ids: readonly string[]): void {
   const had = game.mine?.week === wk ? game.mine.ids : [];
   game.mine = { week: wk, ids: [...new Set([...had, ...ids])], ...(game.mine?.week === wk && game.mine.approved ? { approved: true } : {}) };
 }
+/** A booker's feud call goes with the bout that booked it (D209): an owner's edit that split the pair takes it out. */
+const pruneCalls = (a: WeekAnswers): WeekAnswers => (a.cards ? { ...a, cards: bookedDeclarations(a.cards) } : a);
 function answer(update: (a: WeekAnswers) => WeekAnswers): void {
   if (!game) return;
   planAsk = null;
   const was = step;
-  game.answers = update(game.answers);
+  game.answers = pruneCalls(update(game.answers));
   noteMine(was);
   game.draft = null;
   afterChange();
@@ -1713,7 +1716,7 @@ function officeRest(start: WeekAnswers): { answers: WeekAnswers; step: StepResul
 function delegate(prep: (a: WeekAnswers) => WeekAnswers, run: boolean): void {
   if (!game) return;
   const r = officeRest(prep(game.answers));
-  if (run && r.step.kind === 'done') { const was = step; game.answers = r.answers; noteMine(was); game.draft = null; commitWeek(r.step.result); return; }
+  if (run && r.step.kind === 'done') { const was = step; game.answers = pruneCalls(r.answers); noteMine(was); game.draft = null; commitWeek(r.step.result); return; }
   answer(() => r.answers);
 }
 
@@ -1722,7 +1725,7 @@ function answerAndRun(update: (a: WeekAnswers) => WeekAnswers): void {
   if (!game) return;
   planAsk = null;
   const was = step;
-  game.answers = update(game.answers);
+  game.answers = pruneCalls(update(game.answers));
   noteMine(was);
   game.draft = null;
   afterChange();
@@ -5701,7 +5704,7 @@ function applyPlanFix(c0: PlanConflict): void {
   if ('edits' in fix) {
     const now = cardsNow();
     if (now) { setDraft('cards', applyEdits(now, fix.edits), false); cardsNotice = note; }
-    else if (game.answers.cards) { game.answers = { ...game.answers, cards: applyEdits(game.answers.cards, fix.edits) }; addMine(fix.edits.map((x) => x.id)); afterChange(); }
+    else if (game.answers.cards) { game.answers = { ...game.answers, cards: bookedDeclarations(applyEdits(game.answers.cards, fix.edits)) }; addMine(fix.edits.map((x) => x.id)); afterChange(); }
     focusAfter = 'plans-strip';
     save(); render();
     return;

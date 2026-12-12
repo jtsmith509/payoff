@@ -96,6 +96,21 @@ export function validFeudDesk(x: unknown): x is FeudDesk {
 }
 
 /**
+ * The week's cards with every booker declaration whose pair they don't book against each other taken out (D209): the
+ * booker declares only a pair he books, so when the owner rebuilds or edits a card that split them, his call goes with
+ * the bout. The owner's declarations stand; they needn't be booked this week.
+ */
+export function bookedDeclarations(cards: WeekCards): WeekCards {
+  const declare = cards.feuds?.declare;
+  if (!declare?.length) return cards;
+  const booked = new Set([cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches : [])).map((x) => pairKey(x.wrestlers[0], x.wrestlers[1])));
+  const kept = declare.filter((d) => d.by !== 'booker' || booked.has(pairKey(d.a, d.b)));
+  if (kept.length === declare.length) return cards;
+  const { feuds: _f, ...bare } = cards;
+  const drop = cards.feuds?.drop;
+  return kept.length || drop?.length ? { ...bare, feuds: { ...(kept.length ? { declare: kept } : {}), ...(drop?.length ? { drop } : {}) } } : bare;
+}
+/**
  * The cards with the owner's feud calls for the week (D209): his declarations and drops join the booker's, and a booker
  * declaration that names one of the owner's wrestlers, or a pair he drops, gives way (one feud each).
  */

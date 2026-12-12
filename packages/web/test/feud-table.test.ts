@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Relationship, WeekCards } from '@payoff/engine';
-import { endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, validFeudDesk } from '../src/feud-table';
+import { bookedDeclarations, endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, validFeudDesk } from '../src/feud-table';
 import type { FeudScript } from '../src/plans';
 
 const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship => ({
@@ -127,6 +127,24 @@ describe('feudDeskCards', () => {
   it('a pair the owner drops is not declared by the booker', () => {
     const out = feudDeskCards(base, { week: 5, declare: [], drop: [{ a: 'p', b: 'q' }] }, 5);
     expect(out.feuds?.declare).toEqual([{ a: 'x', b: 'y', by: 'booker' }]);
+  });
+});
+
+describe('bookedDeclarations', () => {
+  const m = (a: string, b: string) => ({ wrestlers: [a, b] });
+  const cards = (loop: string[][], big: string[][] | null, declare: Array<{ a: string; b: string; by: 'owner' | 'booker' }>) =>
+    ({ loop: { kind: 'loop', matches: loop.map(([a, b]) => m(a!, b!)) }, ...(big ? { big: { kind: 'big', matches: big.map(([a, b]) => m(a!, b!)) } } : {}), feuds: { declare } }) as unknown as WeekCards;
+  it('drops a booker declaration whose pair the cards no longer book against each other', () => {
+    const out = bookedDeclarations(cards([['x', 'q'], ['y', 'r']], null, [{ a: 'x', b: 'y', by: 'booker' }]));
+    expect(out.feuds).toBeUndefined();
+  });
+  it('keeps a booker declaration booked on either card, in either order, and every owner declaration', () => {
+    const c = cards([['a', 'b']], [['d', 'c']], [{ a: 'b', b: 'a', by: 'booker' }, { a: 'c', b: 'd', by: 'booker' }, { a: 'x', b: 'y', by: 'owner' }]);
+    expect(bookedDeclarations(c)).toBe(c);
+  });
+  it('keeps the drops when it removes the last declaration', () => {
+    const c = { ...cards([], null, [{ a: 'x', b: 'y', by: 'booker' }]), feuds: { declare: [{ a: 'x', b: 'y', by: 'booker' }], drop: [{ a: 'm', b: 'n', by: 'owner' }] } } as unknown as WeekCards;
+    expect(bookedDeclarations(c).feuds).toEqual({ drop: [{ a: 'm', b: 'n', by: 'owner' }] });
   });
 });
 
