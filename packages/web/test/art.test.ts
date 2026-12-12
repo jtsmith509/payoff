@@ -1,8 +1,8 @@
 /**
  * Harbor City on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
  */
-import { describe, expect, it } from 'vitest';
-import { courierPhotoSvg, harborVenueSvg, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
+import { afterEach, describe, expect, it } from 'vitest';
+import { courierPhotoSvg, harborVenueSvg, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
 import { archiveWeek } from '../src/year';
 import type { WeekReport } from '../src/report';
 
@@ -113,3 +113,41 @@ describe('the Classic\'s sign lettering (D154)', () => {
   });
 });
 
+
+describe('painted portraits (BACKLOG 76)', () => {
+  afterEach(() => setPaintedSource(null));
+  const weasel = () => setPaintedSource((id) => (id === 'C0004' ? { key: 'weasel', head: 'data:h', bust: 'data:b' } : null));
+  it('a small face shows the head, a large one the bust from the top, in the same round frame', () => {
+    weasel();
+    const small = portraitSvg('C0004', 28);
+    expect(small).toContain('data-portrait="weasel"');
+    expect(small).toContain('href="data:h"');
+    expect(small).toContain('aria-hidden="true"');
+    const big = portraitSvg('C0004', 128, {}, 'The Weasel');
+    expect(big).toContain('href="data:b"');
+    expect(big).toContain('preserveAspectRatio="xMidYMin slice"');
+    expect(big).toContain('aria-label="The Weasel"');
+    expect(portraitSvg('C0005', 28)).not.toContain('<image');
+  });
+  it('the ink print keeps its opening tag for its callers and tones the painting', () => {
+    weasel();
+    const ink = inkPortraitSvg('C0004', 112, {}, '#000000', '#ffffff');
+    expect(ink.startsWith('<svg class="ink-portrait"')).toBe(true);
+    expect(ink).toContain('viewBox="0 0 64 64"');
+    expect(ink).toContain('data-portrait="weasel"');
+    expect(ink).toContain('href="data:b"');
+    expect(ink).toMatch(/filter="url\(#ink\d+\)"/);
+  });
+  it('every painted face has its own ids', () => {
+    weasel();
+    const ids = (svg: string) => [...svg.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+    const a = [...ids(portraitSvg('C0004', 28)), ...ids(inkPortraitSvg('C0004', 112, {}, '#000000', '#ffffff'))];
+    const b = [...ids(portraitSvg('C0004', 28)), ...ids(inkPortraitSvg('C0004', 112, {}, '#000000', '#ffffff'))];
+    expect(new Set([...a, ...b]).size).toBe(a.length + b.length);
+  });
+  it('with no source, today\'s drawing', () => {
+    setPaintedSource(null);
+    expect(portraitSvg('C0004', 28)).not.toContain('<image');
+    expect(inkPortraitSvg('C0004', 112, {}, '#000000', '#ffffff')).not.toContain('<image');
+  });
+});
