@@ -6,8 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, hallFee, rent, seedSaturdayHouses, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { barsOf, ROAD_TO_DECEMBER, CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, hallFee, rent, seedSaturdayHouses, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, NEW_GAME, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, hallRateOf, rulesProblem, saveInfo, saveText, settledTuneOf, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -457,5 +457,15 @@ describe('the Books\' payroll per paid week, and the year\'s deals (calibration 
     const { paid: _a, nights: _b, counted: _c, countedGuarantees: _d, countedPayoffs: _e, deals: _f, ...old } = p;
     expect(validFacts({ ...facts, payroll: old })).toBe(true);
     expect(validFacts({ ...facts, payroll: { ...p, deals: [{ name: 'X' }] } })).toBe(false);
+  });
+});
+
+describe('Road to December states the bar a new game is judged on (the 0.64.0 review)', () => {
+  it('names the feud rules\' blowoff mark, not the old 4★, in the challenge and the victory conditions', () => {
+    const bar = barsOf(ROAD_TO_DECEMBER, NEW_GAME).blowoffStars;
+    expect(bar).toBe(3.25);
+    expect(ROAD.challenge).toBe(`Fill the hall. Deliver a ${bar}★ feud payoff. Finish ahead.`);
+    expect(ROAD.victory[0]).toMatch(new RegExp(`rated ${bar}★ or better`));
+    expect([ROAD.challenge, ...ROAD.victory].join(' ')).not.toMatch(/\b4★/);
   });
 });
