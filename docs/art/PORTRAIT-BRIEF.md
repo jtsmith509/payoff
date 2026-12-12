@@ -94,13 +94,21 @@ brass, white and black.
 
 Pool portraits need no pose image.
 
+### 3. The staff pool (bookers on other territories)
+
+Every territory has a booker, a generated man who speaks to the player each week. Territory 2's booker is Stan Colter
+(named set); other territories need a stand-in. Four portraits, all men, unmasked, no pose: two aged 35–49
+(`staff/booker-35p-01.webp`, `-02`) and two aged 50 and over (`staff/booker-50p-01.webp`, `-02`). The booker is the
+promotion's backstage brain, not a wrestler: an ex-wrestler gone soft, a sharp-suited matchmaker, a cigar-and-ledger
+man. Jacket and tie or shirtsleeves, never ring gear. Same look, light and framing as every other bust.
+
 ## Format, size and names
 
 - **Every portrait (both sets): a bust, 768 × 1024 px (3:4), WebP at quality 90.** The head is centred horizontally;
   the eye line sits 36–40% from the top and the chin at 55–60%, so a square crop of the top 768 × 768 is the headshot.
   The game crops the headshot itself; don't deliver separate crops.
 - **Poses (named set only): 768 × 1024 px, WebP quality 90**, the whole figure from the knees up inside the frame.
-- **Folders:** `packages/web/art/portraits/named/` and `packages/web/art/portraits/pool/`.
+- **Folders:** `packages/web/art/portraits/named/`, `packages/web/art/portraits/pool/` and `packages/web/art/portraits/staff/`.
 - **Names:** named portraits use the file name in the table (`weasel.webp`, `weasel-pose.webp`). Pool portraits are
   named `<division>-<build>-<age>-<nn>.webp` with `m`/`w`, `light`/`heavy`/`giant` (women: `lean`/`strong`),
   `u30`/`30s`/`37p`/`any` (women: `u30`/`30s`), and `mask` before the number for masked ones: `m-heavy-30s-04.webp`,
@@ -111,13 +119,16 @@ Pool portraits need no pose image.
 ```json
 { "version": 1, "named": [{ "file": "named/weasel.webp", "pose": "named/weasel-pose.webp", "name": "The Weasel" }],
   "pool": [{ "file": "pool/m-heavy-30s-04.webp", "division": "men", "build": "heavy", "age": "30s", "masked": false,
-             "skin": "medium", "hair": "receding", "facial": "moustache" }] }
+             "skin": "medium", "hair": "receding", "facial": "moustache" }],
+  "staff": [{ "file": "staff/booker-50p-01.webp", "role": "booker", "age": "50p",
+              "skin": "light", "hair": "receding", "facial": "none" }] }
 ```
 
   `skin` is one of light, medium, tan, brown, dark; `hair` one of crew, slick, pompadour, curly, receding, bald,
-  flat, long (women), set (women), or mask; `facial` one of none, moustache, beard, sideburns.
+  flat, long (women), set (women), or mask; `facial` one of none, moustache, beard, sideburns. Staff `age` is `35p`
+  or `50p`.
 
-- **A contact sheet per batch** (`packages/web/art/portraits/sheets/<batch>.png`): every image in the batch shown at
+- **A contact sheet per batch** (`packages/web/art/portraits/sheets/<batch>.jpg`, JPEG quality 85): every image in the batch shown at
   48 px, 96 px and full bust size, once on the newsprint colour and once on the navy, so legibility can be judged
   at a glance.
 
@@ -127,6 +138,7 @@ Pool portraits need no pose image.
    "Flash" Earl Radford, one pool woman (`w-strong-u30-01`) and Stan Colter. Busts only, plus the contact sheet.
 2. **The named set:** the rest of the table, busts and poses.
 3. **The pool,** in two or three batches, each with its contact sheet and manifest entries.
+4. **The staff pool:** the four bookers, with their contact sheet and manifest entries (may ride with the last pool batch).
 
 ## Delivery
 
