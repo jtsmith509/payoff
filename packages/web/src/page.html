@@ -2400,13 +2400,15 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .promo-row .promo-editor { flex-basis: 100%; display: grid; gap: 10px; margin-top: 6px; padding: 10px 12px; background: var(--sunken); border-radius: 4px; }
 /* The speaker and target lists are long: as many boxes a row as fit, each wide enough for a billed name. */
 .promo-editor :is(#promo-step-1, #promo-step-2) .step-options { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
-.promo-add { display: flex; justify-content: flex-end; }
-.promo-add .link { font-size: 12px; min-height: 24px; padding: 0 4px; color: var(--muted); }
+/* An add point sits on the line between two rows, in the slot column, and takes no line of its own (check 125). */
+.promo-add { position: relative; z-index: 1; height: 0; }
+.promo-add .link { position: absolute; left: 0; top: -12px; font-size: 12px; line-height: 16px; min-height: 24px; padding: 4px 6px 4px 0; background: var(--bg); background-clip: content-box; color: var(--muted); }
 .promo-add .link:focus-visible, .promo-add .link:hover { color: var(--ink); text-decoration: underline; }
 @container lineup (max-width: 840px) {
   .promo-row { padding-left: 0; }
   .promo-row .promo-acts { flex-basis: 100%; }
-  .promo-add .link { min-height: 32px; }
+  .promo-add { display: flex; justify-content: flex-end; height: auto; }
+  .promo-add .link { position: static; min-height: 32px; padding: 0 4px; background: none; }
 }
 .bout-says { margin: 5px 0 0; font-size: 13.5px; color: var(--ink-2); }
 .bout-says b { color: var(--ink); }

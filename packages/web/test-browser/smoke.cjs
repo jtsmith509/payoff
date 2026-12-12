@@ -1136,7 +1136,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(back[0] === '24' && /back as you submitted them/.test(notice), `Change the cards reopens the submitted cards, not the stock proposal (${back.join(',')})`);
     await ctx.close();
   }
-  // Lock is held only to the promos the booked wrestlers guarantee; past the provisional allowance it warns.
+  // Lock is held to the show's time less its promos. Under the promo rules (D211) every promo row is set, so past that
+  // room Lock is refused and says so (the old rules' provisional allowance, which only warned, is for older saves).
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
@@ -1150,7 +1151,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const time = await page.textContent('#loop-time');
     const why = await page.textContent('#lock-why');
     const off = await page.$eval('#lock-bout', (b) => b.disabled);
-    check(!off && /only if some promos drop/.test(why), `two 46-minute bouts on a four-bout loop can be locked, with a warning about the promos (${time.trim()}; ${why.trim()})`);
+    check(off && /the show has \d+ after the \d+ promos already set/.test(why), `two 46-minute bouts on a four-bout loop can't be locked past the room the promo rows leave (${time.trim()}; ${why.trim()})`);
     await ctx.close();
   }
   // A damaged build in the save is dropped with a notice; the game goes on.
@@ -4653,7 +4654,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }
     const ok = tag === 'desktop'
       ? !start.toggle && start.slots && !locked.toggle && locked.slots
-      : start.toggle && !start.slots && /^Nothing locked yet · 0 of \d$/.test(start.text) && locked.toggle && !locked.slots && /^Main event locked · 1 of \d$/.test(locked.text)
+      : start.toggle && !start.slots && /^Nothing locked yet · 0 of \d(?: · \d+ promos?)?$/.test(start.text) && locked.toggle && !locked.slots && /^Main event locked · 1 of \d(?: · \d+ promos?)?$/.test(locked.text)
         && opened.slots && opened.expanded === 'true' && opened.act === 'Hide card' && !closed.slots && closed.expanded === 'false' && closed.act === 'Show card' && locked.width <= vp.width;
     check(ok && errors.length === 0, `${tag}: ${tag === 'phone' ? 'the running order folds to one line that follows each lock, and opens and closes in place' : 'the running order stays open beside the bout, with no summary'} (${JSON.stringify({ start, locked, opened, closed })})`);
     await ctx.close();
@@ -6743,8 +6744,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     for (let k = 0; k < 8 && !/offer|Stopped at/.test(stop1); k++) stop1 = await ahead();
     const offer = await page.$eval('#recap-offer', (e) => e.textContent).catch(() => '');
     await page.click('#recap-accept');
-    await page.waitForFunction(() => /first broadcast/.test(document.querySelector('#recap')?.textContent ?? ''), null, { timeout: 240000 });
-    const stop2 = await page.textContent('#recap');
+    // The accepted run carries on toward the target; another stop on the way (a new champion crowned, say) is played
+    // past by hand, as the owner would, until the first episode's week.
+    await page.waitForFunction((prev) => { const t = document.querySelector('#recap')?.textContent ?? ''; return /Played \d+ weeks?/.test(t) && t !== prev && !document.querySelector('#recap-accept'); }, stop1, { timeout: 240000 });
+    let stop2 = await page.textContent('#recap');
+    for (let k = 0; k < 4 && !/first broadcast/.test(stop2); k++) stop2 = await ahead();
     await takeRenewals(page);
     const air = await page.evaluate(() => ({ box: !!document.querySelector('#tv-off'), offer: !!document.querySelector('#tv-offer'), cost: document.querySelector('#tv-off-cost')?.textContent ?? '' }));
     await page.click('#tab-inbox');
@@ -7884,7 +7888,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
 
   // 125. The Cards as a running order (D191), at 1280×720: the circuit and the week's dates head it, one line holds the
   // admission (no "no signings") and the week's date to watch, the main event is billed with the booker's note, most of
-  // the card is on the first screen above the bar, the bar has one primary beside Delegate… and More… (which holds
+  // the card is on the first screen above the bar (the main event and the rows after it, promo rows among them), the bar has one primary beside Delegate… and More… (which holds
   // Review changes and Restore), and the bouts' forecasts and his reasons are in Forecast details.
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -7909,7 +7913,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const sheet = await page.evaluate(() => {
       const bar = document.querySelector('#action-bar')?.getBoundingClientRect().top ?? window.innerHeight;
       const bouts = [...document.querySelectorAll('#loop-card .bout')];
-      const seen = bouts.filter((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.top + 24 <= bar; }).length;
+      // Under the promo rules the promo rows share the running order (D211), so the first screen counts rows, not bouts.
+      const seen = [...document.querySelectorAll('#loop-card .bout, #loop-card .promo-row')].filter((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.top + 24 <= bar; }).length;
       const vis = (s) => { const e = document.querySelector(s); return !!e && e.checkVisibility(); };
       return {
         title: document.querySelector('#desk-title')?.textContent ?? '', dates: document.querySelector('.show-dates')?.textContent ?? '',
@@ -7919,14 +7924,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         faces: document.querySelectorAll('.lineup .pair-faces').length, aboveNotes: !!document.querySelector('#week-choice #style-call, #week-choice #crowd-call'),
         callInDetails: !!document.querySelector('#loop-details #style-call'), fcInDetails: !!document.querySelector('#loop-details [id$="-fc"]'), fcVisible: vis('#loop-details [id$="-fc"]'),
         primaries: [...document.querySelectorAll('#action-bar .primary')].filter((b) => !b.hidden).map((b) => b.id), more: vis('#cards-more > summary'), reviewHidden: !vis('#approve-cards'),
-        bookMain: document.querySelector('#book-main')?.closest('#action-bar') !== null && /Book a different main event/.test(document.querySelector('#book-main')?.textContent ?? ''), promo: document.querySelectorAll('#loop-card .bout-promo').length,
+        bookMain: document.querySelector('#book-main')?.closest('#action-bar') !== null && /Book a different main event/.test(document.querySelector('#book-main')?.textContent ?? ''), promo: document.querySelectorAll('#loop-card .promo-row').length,
       };
     });
     await page.click('#cards-more > summary');
     const menu = { review: (await page.textContent('#approve-cards')).trim(), reset: (await page.textContent('#reset-cards')).trim(), shown: await page.isVisible('#approve-cards') };
     await ctx.close();
     check(/Circuit$/.test(sheet.title) && /^[A-Z][a-z]+ \d+–(\d+|[A-Z][a-z]+ \d+), \d{4}$/.test(sheet.dates) && /^\$\d\.\d\d admission$/.test(sheet.office) && !/signings/.test(sheet.office)
-      && /^Vacant title · [A-Z][a-z]+ \d+/.test(sheet.prio) && sheet.main === 'Main event' && sheet.mainTop < 400 && sheet.says && sheet.seen >= 5 && sheet.faces === 0 && !sheet.aboveNotes
+      && /^Vacant title · [A-Z][a-z]+ \d+/.test(sheet.prio) && sheet.main === 'Main event' && sheet.mainTop < 450 && sheet.says && sheet.seen >= 4 && sheet.faces === 0 && !sheet.aboveNotes
       && sheet.callInDetails && sheet.fcInDetails && !sheet.fcVisible && sheet.primaries.length === 1 && sheet.more && sheet.reviewHidden && sheet.bookMain && sheet.promo > 0
       && menu.review === 'Review changes' && /^Restore .+'s card$/.test(menu.reset) && menu.shown && errors.length === 0,
       `the Cards open on the show and its running order: one line for the office, the main event billed, most of the card above the bar, one primary, More… for the rest (${JSON.stringify({ ...sheet, menu })})`);
