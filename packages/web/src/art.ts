@@ -106,6 +106,8 @@ function shade(hex: string, amount: number): string {
 }
 
 export interface PortraitOptions { alignment?: 'face' | 'heel'; masked?: boolean; age?: number }
+/** A painted portrait's images (BACKLOG 76): its key, the head (a square) and the bust (3:4), as data URLs. */
+export interface PaintedRef { key: string; head: string; bust: string }
 /** Each drawn portrait gets its own clip ID: a shared one breaks when its first copy sits in a hidden element. */
 let clipCount = 0;
 
