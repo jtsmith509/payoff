@@ -106,6 +106,8 @@ function shade(hex: string, amount: number): string {
 }
 
 export interface PortraitOptions { alignment?: 'face' | 'heel'; masked?: boolean; age?: number }
+/** A painted portrait's images (BACKLOG 76): its key, the head (a square) and the bust (3:4), as data URLs. */
+export interface PaintedRef { key: string; head: string; bust: string }
 /** Each drawn portrait gets its own clip ID: a shared one breaks when its first copy sits in a hidden element. */
 let clipCount = 0;
 
@@ -128,8 +130,28 @@ export function portraitParts(id: string, o: PortraitOptions = {}) {
 }
 
 /** A flat head-and-shoulders portrait (viewBox 64×64). */
+let paintedSource: ((id: string) => PaintedRef | null) | null = null;
+/** Where painted portraits come from (BACKLOG 76): the page sets it once a game is open; null draws every face. */
+export function setPaintedSource(fn: ((id: string) => PaintedRef | null) | null): void {
+  paintedSource = fn;
+}
+/** A painted portrait's picture for a face drawn at `size` pixels: the head up to 72, else the bust from the top. */
+const paintedImage = (ref: PaintedRef, size: number, extra = '') => (size <= 72
+  ? `<image href="${ref.head}" width="64" height="64"${extra}/>`
+  : `<image href="${ref.bust}" width="64" height="64" preserveAspectRatio="xMidYMin slice"${extra}/>`);
+
 export function portraitSvg(id: string, size = 40, o: PortraitOptions = {}, label?: string): string {
   const p = portraitParts(id, o);
+  const ref = paintedSource?.(id) ?? null;
+  if (ref) {
+    const side = p.alignment === 'heel' ? 'var(--side-heel)' : 'var(--side-face)';
+    const bg = p.alignment === 'heel' ? 'var(--pt-bg-heel)' : 'var(--pt-bg-face)';
+    const clip = `pc${++clipCount}`, sw = 128 / size;
+    const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
+    return `<svg class="pt-svg" data-portrait="${esc(ref.key)}" viewBox="0 0 64 64" width="${size}" height="${size}" ${a11y}><defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})">`
+      + `<rect width="64" height="64" fill="${bg}"/>${paintedImage(ref, size)}</g>`
+      + `<circle cx="32" cy="32" r="${(32 - sw / 2).toFixed(3)}" fill="none" stroke="${side}" stroke-width="${sw.toFixed(3)}"/></svg>`;
+  }
   const sk = p.skin, skD = shade(sk, 0.18), hc = p.hairColor;
   const side = p.alignment === 'heel' ? 'var(--side-heel)' : 'var(--side-face)';
   const bg = p.alignment === 'heel' ? 'var(--pt-bg-heel)' : 'var(--pt-bg-face)';
@@ -962,8 +984,10 @@ export function inkPortraitSvg(id: string, size: number, o: PortraitOptions, dar
   const fid = `ink${++clipCount}`;
   const rgb = (hex: string) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3));
   const [d, l] = [rgb(dark), rgb(light)];
-  const inner = portraitSvg(id, 64, o).replace(/^<svg[^>]*>|<\/svg>$/g, '');
-  return `<svg class="ink-portrait" viewBox="12 8 40 40" width="${size}" height="${size}" aria-hidden="true" focusable="false"><defs><filter id="${fid}" color-interpolation-filters="sRGB">`
+  const ref = paintedSource?.(id) ?? null;
+  const inner = ref ? paintedImage(ref, size) : portraitSvg(id, 64, o).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  const box = ref ? `data-portrait="${esc(ref.key)}" viewBox="0 0 64 64"` : 'viewBox="12 8 40 40"';
+  return `<svg class="ink-portrait" ${box} width="${size}" height="${size}" aria-hidden="true" focusable="false"><defs><filter id="${fid}" color-interpolation-filters="sRGB">`
     + '<feColorMatrix type="saturate" values="0"/>'
     + `<feComponentTransfer><feFuncR type="table" tableValues="${d[0]} ${l[0]}"/><feFuncG type="table" tableValues="${d[1]} ${l[1]}"/><feFuncB type="table" tableValues="${d[2]} ${l[2]}"/></feComponentTransfer></filter></defs>`
     + `<g filter="url(#${fid})">${inner}</g></svg>`;
