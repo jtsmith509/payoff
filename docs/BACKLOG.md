@@ -647,7 +647,7 @@ Today the booker decides every promo on the cards: one per building feud on the 
 
 ## 76. Art direction and portraits, after the UI polish pass (raised 2026-12-12)
 
-**Status:** partly built — painted portraits shipped (D210, I312, 2026-12-12): the named cast, Stan, a pool of 78 and staff stand-ins, inside the game file; the scenes, type and palette remain. The owner's order (2026-12-12): the UI polish pass (done, I311), then this, then the promo editor (75), then the universe (71)
+**Status:** partly built — painted portraits shipped (D210, I312, 2026-12-12): the named cast, Stan, a pool of 78 and staff stand-ins, inside the game file; the scenes, type and palette remain. The scenes' brief is written (`docs/art/SCENE-BRIEF.md`, 2026-12-12): painted bases and layers for the arena, the road, the circuit's halls, the office wall and the paper, style frames first. The owner's order (2026-12-12): the UI polish pass (done, I311), then this, then the promo editor (75), then the universe (71)
 
 The owner pasted an art-direction review and a second opinion on polish against depth (both "polish first"). What it asks for, to bring to this item's design:
 
