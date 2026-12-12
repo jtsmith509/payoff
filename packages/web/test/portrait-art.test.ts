@@ -2,11 +2,13 @@
  * The painted portraits' derivatives (BACKLOG 76): every master in the manifest has a 144 px head and a 300 × 400 bust
  * in `art/portraits/derived/`, listed in its index with the manifest's traits, and nothing stale is left beside them.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { headBox } from '../art/derive';
+import { packPortraits, PAGE_BUDGET, PORTRAIT_BUDGET } from '../art/pack';
 
 const ROOT = join(__dirname, '../art/portraits');
 const DERIVED = join(ROOT, 'derived');
@@ -54,5 +56,28 @@ describe('the derivatives', () => {
     const files = readdirSync(DERIVED).filter((f) => f !== 'index.json').sort();
     const listed = [...(index?.named ?? []), ...(index?.pool ?? []), ...(index?.staff ?? [])].flatMap((e) => [e.head as string, e.bust as string]).sort();
     expect(files).toEqual(listed);
+  });
+});
+
+describe('the packed block (the page carries it)', () => {
+  it('fits the portrait budget and holds only WebP data URLs', () => {
+    const json = packPortraits(DERIVED);
+    expect(json.length).toBeLessThanOrEqual(PORTRAIT_BUDGET);
+    expect(json).not.toContain('</');
+    const d = JSON.parse(json) as { version: number; named: Entry[]; pool: Entry[]; staff: Entry[] };
+    expect(d.version).toBe(1);
+    expect(d.named.length + d.pool.length + d.staff.length).toBeGreaterThan(0);
+    for (const e of [...d.named, ...d.pool, ...d.staff]) {
+      expect(e.head as string).toMatch(/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/);
+      expect(e.bust as string).toMatch(/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/);
+    }
+  });
+  it('is the empty set when nothing has been derived', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'portraits-'));
+    expect(JSON.parse(packPortraits(dir))).toEqual({ version: 1, named: [], pool: [], staff: [] });
+  });
+  it('keeps the page budget above the portrait budget', () => {
+    expect(PAGE_BUDGET).toBe(6_291_456);
+    expect(PORTRAIT_BUDGET).toBe(3_670_016);
   });
 });

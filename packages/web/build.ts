@@ -10,6 +10,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packPortraits, PAGE_BUDGET } from './art/pack';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The commit this build is made from (D176): Workers Builds names it; locally, git does. Shown on the title and sent with reports. */
@@ -60,7 +61,10 @@ if (!shell.includes('/* FONTS */')) throw new Error('page.html has no /* FONTS *
 // Each typeface's copyright notice and licence travel with it, as the OFL asks: inert text at the end of the page.
 const licences = FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`).join('\n\n----\n\n').replace(/<\//g, '<\\/');
 const page = shell.replace('/* FONTS */', () => fontFaces).replace('<!-- SCRIPT -->', () => `<script>${js}</script>`)
-  + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`;
+  + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
+  // The painted portraits (BACKLOG 76): each head and bust as a data URL, read once by the page (src/portraits.ts).
+  + `<script type="application/json" id="portrait-data">${packPortraits(join(here, 'art/portraits/derived'))}</script>\n`;
+if (page.length > PAGE_BUDGET) throw new Error(`page is ${page.length} bytes, over the 6 MiB budget (${PAGE_BUDGET})`);
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist/payoff.html'), page);
 // A standalone copy for opening the build locally: the publisher adds the document skeleton and viewport; this does the same.
