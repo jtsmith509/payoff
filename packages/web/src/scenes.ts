@@ -58,20 +58,27 @@ export function sceneText(t: SceneTextBox, lines: string | readonly string[]): s
  * `--i`, its number counted on from `slots.from`, so the change of bill can put a new name up a letter at a time;
  * `slots.count` sizes the tiles by another word's length, so two names share one tile width.
  */
+/** Where `letterTiles` puts each letter's centre, and the tile's width. */
+export function tileCentres(t: SceneTextBox, word: string, align: 'start' | 'middle' | 'end', count = 0): { slot: number; xs: number[] } {
+  const [x, , w, h] = t.box;
+  const n = [...word].length;
+  const slot = Math.min(0.62 * h, w / Math.max(n, count, 1));
+  const run = slot * n;
+  const start = align === 'start' ? x : align === 'end' ? x + w - run : x + (w - run) / 2;
+  return { slot, xs: Array.from({ length: n }, (_, k) => start + slot * (k + 0.5)) };
+}
+
 export function letterTiles(
   t: SceneTextBox, word: string, align: 'start' | 'middle' | 'end',
   cls?: (k: number) => string, slots?: { from: number; count: number },
 ): string {
-  const [x, y, w, h] = t.box;
+  const [, y, , h] = t.box;
   const letters = [...word.toUpperCase()];
-  const count = Math.max(letters.length, slots?.count ?? 0, 1);
-  const slot = Math.min(0.62 * h, w / count);
+  const { slot, xs } = tileCentres(t, word.toUpperCase(), align, slots?.count);
   const size = 0.78 * Math.min(h, slot / 0.62);
-  const run = slot * letters.length;
-  const start = align === 'start' ? x : align === 'end' ? x + w - run : x + (w - run) / 2;
   return letters.map((c, k) => {
     if (!c.trim()) return '';
     const extra = cls ? ` style="--i:${(slots?.from ?? 0) + k}"` : '';
-    return `<text x="${f(start + slot * (k + 0.5))}" y="${f(y + h / 2)}" ${attrs(t, size, cls?.(k) ?? '')}${extra}>${esc(c)}</text>`;
+    return `<text x="${f(xs[k]!)}" y="${f(y + h / 2)}" ${attrs(t, size, cls?.(k) ?? '')}${extra}>${esc(c)}</text>`;
   }).join('');
 }

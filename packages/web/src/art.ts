@@ -11,7 +11,7 @@
  * strings out; no DOM, so it can be tested directly.
  */
 
-import type { SceneEntry } from './scenes';
+import { letterTiles, sceneText, tileCentres, type SceneEntry } from './scenes';
 
 // ---- a seeded picker ---------------------------------------------------------------
 
@@ -144,6 +144,21 @@ export function setSceneSource(fn: ((id: string) => SceneEntry | null) | null): 
 }
 /** The painted scene `id`, when the page carries it. */
 export const sceneOf = (id: string): SceneEntry | null => sceneSource?.(id) ?? null;
+/** Each painted scene's masks and filters get their own IDs, so two copies on one screen never share one. */
+let sceneCount = 0;
+/** A painted picture, the scene's full size at the origin (a base, a variant or a layer: all share the base's size). */
+const sceneImage = (href: string, sc: SceneEntry, cls = '', extra = '') =>
+  `<image${cls ? ` class="${cls}"` : ''} href="${href}" x="0" y="0" width="${sc.units[0]}" height="${sc.units[1]}" preserveAspectRatio="none"${extra}/>`;
+/** A layer by name, as a picture, or nothing when the scene hasn't got it. */
+const sceneLayer = (sc: SceneEntry, name: string, cls = '', extra = '') => { const l = sc.layers[name]; return l ? sceneImage(l.href, sc, cls, extra) : ''; };
+/** A sign's words, or nothing when the scene has no such sign. */
+const sceneWords = (sc: SceneEntry, name: string, lines: string | readonly string[]) => { const t = sc.text[name]; return t ? sceneText(t, lines) : ''; };
+/** Falling snow over a painted scene (Ruling 3): soft dots in the pixel snow's wrapper, a second copy a frame below. */
+function softSnow(r: () => number, w: number, h: number, n = 40): string {
+  const flakes = Array.from({ length: n }, () => [r() * w, r() * h, 0.35 + r() * 0.3] as const);
+  const set = (dy: number) => flakes.map(([x, y, z]) => `<circle cx="${x.toFixed(1)}" cy="${(y + dy).toFixed(1)}" r="${z.toFixed(2)}"/>`).join('');
+  return `<g class="pv-snow-wrap"><g class="pv-snow" fill="#f3ebdd" opacity=".8">${set(0)}${set(h)}</g></g>`;
+}
 /** A painted portrait's picture for a face drawn at `size` pixels: the head up to 72, else the bust from the top. */
 const paintedImage = (ref: PaintedRef, size: number, extra = '') => (size <= 72
   ? `<image href="${ref.head}" width="64" height="64"${extra}/>`
@@ -279,6 +294,11 @@ export function mapSvg(key: string, towns: readonly MapTown[]): string {
 
 /** The title's backdrop: a lit ring under the lights, flat and quiet behind the wordmark. */
 export function titleArtSvg(): string {
+  const sc = sceneOf('title');
+  if (sc) {
+    return '<svg class="title-art painted" viewBox="60 200 680 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'
+      + `<image href="${sc.base}" x="60" y="200" width="680" height="180" preserveAspectRatio="none"/></svg>`;
+  }
   const r = seeded('title');
   const crowd: string[] = [];
   for (let row = 0; row < 4; row++) for (let x = -20 + (row % 2) * 11; x < 820; x += 22) crowd.push(`<circle cx="${x + r() * 5}" cy="${300 + row * 16 + r() * 3}" r="${7 + r() * 2}"/><rect x="${x - 9}" y="${304 + row * 16}" width="18" height="16" rx="6"/>`);
@@ -582,6 +602,22 @@ function pixelSnow(r: () => number, w: number, h: number, n: number): string {
 }
 
 /**
+ * The Harbor City arena before the show, painted (BACKLOG 76, scenes): the same frame and crop as the pixels (the
+ * building in the left 160 units), the snow variant in December, the marquee's bulbs and two walkers as layers the page
+ * animates as before, and the bill set on the marquee and ARENA down the blade. Every state draws the same painting: the
+ * game shows only the night before.
+ */
+function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
+  const W = v.width ?? 160;
+  let s = `<svg class="venue-scene vs-${v.state} painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`;
+  s += sceneImage(v.snow ? sc.variants.snow ?? sc.base : sc.base, sc);
+  s += sceneLayer(sc, 'bulbs', 'pv-bulbs') + sceneLayer(sc, 'walker-1', 'pv-walk') + sceneLayer(sc, 'walker-2', 'pv-walk');
+  s += sceneWords(sc, 'marquee-1', v.top) + sceneWords(sc, 'marquee-2', v.bill) + sceneWords(sc, 'blade', 'ARENA');
+  if (v.snow) s += softSnow(seeded(`venue-snow:${v.key}`), W, 90);
+  return `${s}</svg>`;
+}
+
+/**
  * The Harbor City arena on a Saturday night (D152), in pixels (viewBox 160×90, drawn at whole pixels): a narrow brick
  * front, a tall vertical sign, the marquee with the bill, and a ticket booth set off to the left. Always the same angle, so
  * it's recognisable at thumbnail size. The state changes the street: before the show the lights are on and the window's
@@ -590,6 +626,8 @@ function pixelSnow(r: () => number, w: number, h: number, n: number): string {
  * `pv-bulbs` and `pv-walk` classes for a half-second reveal (the page animates them; the last frame is the still).
  */
 export function harborVenueSvg(v: VenueSceneInfo): string {
+  const sc = sceneOf('harbor-venue');
+  if (sc && (v.width ?? 160) <= sc.units[0]) return paintedVenue(sc, v);
   const r = seeded(`venue:${v.key}`);
   const open = v.state === 'strong' || v.state === 'sellout';
   const W = v.width ?? 160;
@@ -758,6 +796,8 @@ export function sectionShares(v: ArenaInsideInfo): { ringside: number; side: num
   return { ringside: share([0]), side: share([1]), far: share([2, 3]), sro: state === 'sellout', cheer: state === 'sellout' || state === 'strong' };
 }
 export function arenaInsideSvg(v: ArenaInsideInfo): string {
+  const sc = sceneOf('arena-inside');
+  if (sc) return paintedArena(sc, v);
   const { r, state, seats, filled } = arenaHouse(v);
   let s = `<svg class="venue-scene arena-inside ai-${state}" viewBox="0 0 200 90" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
   // the hall: dark walls, the back rail, the floor
@@ -807,6 +847,45 @@ export function arenaInsideSvg(v: ArenaInsideInfo): string {
   // the house lights, down at the start of the reveal and gone in the still
   s += `<rect class="ai-dim" width="200" height="90" fill="${AI.dark}" opacity="0"/>`;
   return `${s}</svg>`;
+}
+
+/**
+ * The arena from inside, painted (BACKLOG 76, scenes): the empty house as the base, each section's crowd a layer shown
+ * to its share of the night's seats (`sectionShares`), behind a soft-edged mask that opens ringside from the centre
+ * outward, the side stand from the ring side back and the far stand from the floor up. A sellout stands a row along the
+ * back rail; a strong house or a sellout cheers; the belt sits at ringside on a crowning night. The reveal's classes are
+ * the pixel interior's (`ai-dim`, `ai-ring`, `ai-g0`, `ai-g1`, `ai-g3`, `ai-sro`, `ai-cheer`, `ai-flash`, `ai-belt`).
+ */
+function paintedArena(sc: SceneEntry, v: ArenaInsideInfo): string {
+  const [W, H] = sc.units;
+  const sh = sectionShares(v), state = venueState(v.attendance, v.capacity), n = ++sceneCount, pad = 4;
+  let defs = `<filter id="sf${n}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="2"/></filter>`;
+  const section = (name: string, cls: string, share: number, from: 'centre' | 'right' | 'bottom') => {
+    const layer = sc.layers[name];
+    if (!layer || share <= 0) return '';
+    const img = sceneImage(layer.href, sc);
+    if (share >= 1) return `<g class="${cls}" data-share="1.00">${img}</g>`;
+    const [x, y, w, h] = layer.bounds;
+    const open = from === 'centre' ? [x + (w * (1 - share)) / 2, y - pad, w * share, h + 2 * pad]
+      : from === 'right' ? [x + w * (1 - share), y - pad, w * share + pad, h + 2 * pad]
+        : [x - pad, y + h * (1 - share), w + 2 * pad, h * share + pad];
+    const id = `sm${n}-${name}`;
+    defs += `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="${open[0]!.toFixed(2)}" y="${open[1]!.toFixed(2)}" width="${open[2]!.toFixed(2)}" height="${open[3]!.toFixed(2)}" fill="#fff" filter="url(#sf${n})"/></mask>`;
+    return `<g class="${cls}" data-share="${share.toFixed(2)}" mask="url(#${id})">${img}</g>`;
+  };
+  let body = sceneImage(sc.base, sc) + sceneLayer(sc, 'ringlight', 'ai-ring');
+  body += section('far', 'ai-g3', sh.far, 'bottom') + section('side', 'ai-g1', sh.side, 'right') + section('ringside', 'ai-g0', sh.ringside, 'centre');
+  if (sh.sro) body += sceneLayer(sc, 'sro', 'ai-sro');
+  if (sh.cheer) body += sceneLayer(sc, 'cheer', 'ai-cheer');
+  if (v.belt) body += sceneLayer(sc, 'belt', 'ai-belt');
+  if (state === 'sellout') {
+    const r = seeded(`inside-flash:${v.key}`), spots = [sc.layers.ringside?.bounds, sc.layers.far?.bounds].filter((b) => b !== undefined);
+    let flashes = '';
+    for (let k = 0; k < 8 && spots.length; k++) { const [x, y, w, h] = spots[k % spots.length]!; flashes += `<circle cx="${(x + r() * w).toFixed(1)}" cy="${(y + r() * h * 0.6).toFixed(1)}" r=".7"/>`; }
+    body += `<g class="ai-flash" fill="${AI.flash}">${flashes}</g>`;
+  }
+  body += `<rect class="ai-dim" width="${W}" height="${H}" fill="${AI.dark}" opacity="0"/>`;
+  return `<svg class="venue-scene arena-inside ai-${state} painted" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(v.label)}"><defs>${defs}</defs>${body}</svg>`;
 }
 
 /** The road between towns (D167 slice 2): night highway, hills, the troupe's car and a green route sign. */
@@ -888,6 +967,8 @@ export interface MarqueeSwapInfo {
  * below), `mq-new` (each new letter going up in turn, `--i` its order) and `mq-crate`; the still is the last frame.
  */
 export function marqueeSwapSvg(v: MarqueeSwapInfo): string {
+  const sc = sceneOf('marquee-close');
+  if (sc) return paintedMarquee(sc, v);
   const r = seeded(`marquee:${v.key}`);
   const W = 150, H = 60;
   const fit = (t: string) => { let u = t.toUpperCase(); while (u.length && pixelWidth(u) > 55) u = u.slice(0, -1); return u; };
@@ -945,6 +1026,47 @@ export function marqueeSwapSvg(v: MarqueeSwapInfo): string {
     const hx = at(now, first.side), travel = Math.max(0, (now.length - 1) * 4);
     s += `<g class="mq-hand" opacity="0" style="--w:${travel}px"><rect x="${hx}" y="34" width="4" height="${H - 34}" fill="${PV.coats[3]}"/><rect x="${hx}" y="31" width="4" height="3" fill="${PV.skin}"/>`
       + `<rect x="${hx - 1}" y="${line + 6}" width="5" height="3" fill="${PV.panel}"/></g>`;
+  }
+  return `${s}</svg>`;
+}
+
+/**
+ * The marquee close-up, painted (BACKLOG 76, scenes): the top line and the main event in letter tiles, as a real
+ * marquee's letters, both names in one tile width; a changed name's old letters (`mq-old`) and new ones (`mq-new`, one
+ * at a time by `--i`), and on the first changed side the ladder, the crate (`mq-crate`) and the arm (`mq-hand`), moved
+ * so its hand starts at the new name's first letter and travels `--w` along it.
+ */
+function paintedMarquee(sc: SceneEntry, v: MarqueeSwapInfo): string {
+  const [W, H] = sc.units;
+  let s = `<svg class="venue-scene marquee-swap painted" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(v.label)}">`;
+  s += sceneImage(sc.base, sc);
+  const top = sc.text.top, boxes = { left: sc.text['name-left'], right: sc.text['name-right'] };
+  if (top) s += letterTiles(top, v.top, 'middle');
+  const L = boxes.left, R = boxes.right;
+  if (!L || !R) return `${s}</svg>`;
+  const gap = L.box[0] + L.box[2];
+  s += letterTiles({ ...L, box: [gap, L.box[1], R.box[0] - gap, L.box[3]] }, 'VS', 'middle');
+  const count = Math.max(...[v.left.was, v.left.now ?? '', v.right.was, v.right.now ?? ''].map((n) => [...n].length));
+  const align = { left: 'end', right: 'start' } as const;
+  let old = '', fresh = '', order = 0;
+  const changed: Array<'left' | 'right'> = [];
+  for (const side of ['left', 'right'] as const) {
+    const m = v[side], box = boxes[side]!;
+    if (m.now === undefined) { s += letterTiles(box, m.was, align[side], undefined, { from: 0, count }); continue; }
+    changed.push(side);
+    old += letterTiles(box, m.was, align[side], undefined, { from: 0, count });
+    fresh += letterTiles(box, m.now, align[side], () => 'mq-new', { from: order, count });
+    order += [...m.now].length;
+  }
+  const first = changed[0];
+  if (!first) return `${s}</svg>`;
+  s += `<g class="mq-old" opacity="0">${old}</g><g class="mq-fresh" style="--n:${Math.max(1, order)}">${fresh}</g>`;
+  s += sceneLayer(sc, 'ladder') + sceneLayer(sc, 'crate', 'mq-crate');
+  const arm = sc.layers.arm;
+  if (arm) {
+    const { slot, xs } = tileCentres(boxes[first]!, v[first].now!.toUpperCase(), align[first], count);
+    const dx = (xs[0] ?? 0) - (arm.bounds[0] + arm.bounds[2] / 2);
+    s += `<g transform="translate(${dx.toFixed(2)} 0)">${sceneImage(arm.href, sc, 'mq-hand', ` opacity="0" style="--w:${(Math.max(0, xs.length - 1) * slot).toFixed(2)}px"`)}</g>`;
   }
   return `${s}</svg>`;
 }

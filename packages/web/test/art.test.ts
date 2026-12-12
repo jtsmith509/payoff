@@ -2,8 +2,9 @@
  * Harbor City on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { courierPhotoSvg, harborVenueSvg, sectionShares, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
+import { arenaInsideSvg, courierPhotoSvg, harborVenueSvg, marqueeSwapSvg, sectionShares, setSceneSource, titleArtSvg, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
 import { archiveWeek } from '../src/year';
+import { fakeSource } from './scene-fixture';
 import type { WeekReport } from '../src/report';
 
 const scene = (state: VenueState, fill: number, key = 'w43') => harborVenueSvg({ key, state, fill, top: 'HCW WRESTLING', bill: 'WEASEL VS CALDER', label: 'the arena' });
@@ -171,5 +172,95 @@ describe('the arena\'s sections (BACKLOG 76, scenes)', () => {
     for (let k = 1; k < steps.length; k++) {
       for (const s of ['ringside', 'side', 'far'] as const) expect(steps[k]![s]).toBeGreaterThanOrEqual(steps[k - 1]![s]);
     }
+  });
+});
+
+describe('the Saturday night, painted (BACKLOG 76, scenes)', () => {
+  afterEach(() => setSceneSource(null));
+  const classic = (width: number) => harborVenueSvg({ key: 'ng', state: 'before', fill: 0, top: 'LAMPLIGHT', bill: 'CLASSIC', label: 'x', width, snow: true });
+  const swap = (right: { was: string; now?: string }) => marqueeSwapSvg({ key: 'w12', top: 'HCW WRESTLING', left: { was: 'BULL MORAN' }, right, label: 'x' });
+  const arena = (attendance: number, belt = false) => arenaInsideSvg({ key: 'w43', attendance, capacity: 4000, label: 'x', belt });
+
+  it('draws today\'s pixels without a source', () => {
+    const before = [classic(400), swap({ was: 'KRUGER', now: 'HALE' }), arena(2100), titleArtSvg()];
+    setSceneSource(() => null);
+    expect([classic(400), swap({ was: 'KRUGER', now: 'HALE' }), arena(2100), titleArtSvg()]).toEqual(before);
+    for (const svg of before) expect(svg).not.toContain('painted');
+  });
+
+  it('paints the title behind the wordmark at its own box', () => {
+    setSceneSource(fakeSource);
+    const svg = titleArtSvg();
+    expect(svg).toContain('class="title-art painted"');
+    expect(svg).toContain('viewBox="60 200 680 180"');
+    expect(svg.match(/<image/g)).toHaveLength(1);
+    expect(svg).toContain('<image href="data:base" x="60" y="200" width="680" height="180"');
+  });
+
+  it('paints the Classic\'s street in snow, the bulbs, two walkers and the bill on the marquee', () => {
+    setSceneSource(fakeSource);
+    const svg = classic(400);
+    expect(svg).toContain('painted');
+    expect(svg).toContain('href="data:snow"');
+    expect(svg.match(/class="pv-bulbs"/g)).toHaveLength(1);
+    expect(svg.match(/class="pv-walk"/g)).toHaveLength(2);
+    expect(svg).toMatch(/class="scene-words"[^>]*>LAMPLIGHT</);
+    expect(svg).toMatch(/class="scene-words"[^>]*>CLASSIC</);
+    expect(svg).toContain('class="pv-snow"');
+    expect(svg).toContain('viewBox="0 0 400 90"');
+  });
+
+  it('keeps the marquee in the frame at the narrow crop, and wider than the painting draws pixels', () => {
+    setSceneSource(fakeSource);
+    const narrow = classic(160);
+    expect(narrow).toContain('viewBox="0 0 160 90"');
+    for (const m of narrow.matchAll(/<text x="([\d.]+)"/g)) expect(Number(m[1])).toBeLessThan(160);
+    expect(classic(401)).not.toContain('painted');
+    expect(harborVenueSvg({ key: 'k', state: 'before', fill: 0, top: 'HCW', bill: 'A VS B', label: 'x' })).not.toContain('pv-snow');
+  });
+
+  it('puts the new name up a letter at a time on the close-up, with the ladder, the crate and the arm', () => {
+    setSceneSource(fakeSource);
+    const svg = swap({ was: 'KRUGER', now: 'HALE' });
+    expect(svg).toContain('marquee-swap painted');
+    const fresh = [...svg.matchAll(/class="scene-words mq-new"[^>]*style="--i:(\d+)"/g)].map((m) => m[1]);
+    expect(fresh).toEqual(['0', '1', '2', '3']);
+    expect(svg).toContain('--n:4');
+    expect(svg.match(/class="mq-old"/g)).toHaveLength(1);
+    expect(svg).toContain('href="data:ladder"');
+    expect(svg).toMatch(/<image class="mq-crate" href="data:crate"/);
+    expect(svg).toMatch(/<image class="mq-hand" href="data:arm"[^>]*style="--w:[\d.]+px"/);
+    const plain = swap({ was: 'KRUGER' });
+    for (const c of ['mq-new', 'mq-old', 'mq-crate', 'mq-hand', 'data:ladder']) expect(plain).not.toContain(c);
+    expect(plain).toMatch(/>K<\/text>/);
+  });
+
+  it('fills the arena by section: ringside full, the far stand part-masked, no standing row', () => {
+    setSceneSource(fakeSource);
+    const svg = arena(2100);
+    expect(svg).toContain('arena-inside');
+    expect(svg).toContain('painted');
+    expect(svg).toContain('href="data:base"');
+    expect(svg).toMatch(/<g class="ai-g0" data-share="1\.00"><image/);
+    const far = /<g class="ai-g3" data-share="(0\.\d\d)" mask="url\(#([\w-]+)\)">/.exec(svg);
+    expect(far).not.toBeNull();
+    expect(Number(far![1])).toBeLessThan(1);
+    expect(svg).toContain(`<mask id="${far![2]}"`);
+    expect(svg).not.toContain('ai-sro');
+    expect(svg).toContain('class="ai-dim"');
+    expect(svg).toContain('class="ai-ring"');
+  });
+
+  it('stands a row and cheers at a sellout, shows the belt on a crowning night, and gives every copy its own masks', () => {
+    setSceneSource(fakeSource);
+    const full = arena(4000);
+    expect(full).toMatch(/<image class="ai-sro"/);
+    expect(full).toMatch(/<image class="ai-cheer"/);
+    expect(full).toContain('class="ai-flash"');
+    expect(full).not.toContain('<mask');
+    expect(arena(0)).not.toContain('ai-g0');
+    expect(arena(2100, true)).toMatch(/<image class="ai-belt"/);
+    const ids = [arena(2100), arena(2100), arena(2100)].map((s) => /<mask id="([\w-]+)"/.exec(s)![1]);
+    expect(new Set(ids).size).toBe(3);
   });
 });
