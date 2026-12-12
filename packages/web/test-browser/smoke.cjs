@@ -2020,6 +2020,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#guide-coach');
     const s4 = { text: await page.textContent('#guide-coach'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) };
     await page.click('#' + s4.target);
+    // Once the booker has finished the card, the step moves on to the run (the 0.64.0 playtest: it kept asking).
+    const filled = /^complete-/.test(s4.target ?? '');
+    const s4b = filled ? { text: await page.textContent('#guide-coach'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) } : null;
     await runCards(page);
     await page.waitForSelector('#guide-done', { timeout: 60000 });
     const s5 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#week-headline', (e) => e.classList.contains('coach-target')) };
@@ -2030,8 +2033,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /Step 2 of 4 · Your main event/.test(s2.text) && s2.target
       && /Winner and finish/.test(s3.text) && /Why:/.test(s3.text) && s3.target && s3.title === 'Main event'
       && /Step 3 of 4/.test(s4.text) && /^(complete-rest|complete-card|run-booker|approve-run)$/.test(s4.target ?? '')
+      && (!s4b || (/Step 3 of 4 · Run the week/.test(s4b.text) && !/Booker finishes card/.test(s4b.text) && /^(run-booker|approve-run)$/.test(s4b.target ?? '')))
       && /Step 4 of 4/.test(s5.text) && s5.target && gone && flagged === '1' && errors.length === 0,
-      `a newcomer's first week is guided step by step with the control outlined, and says why on Easy (${s4.target}; ${errors.join('; ')})`);
+      `a newcomer's first week is guided step by step with the control outlined, and says why on Easy (${s4.target}; ${JSON.stringify(s4b)}; ${errors.join('; ')})`);
     await ctx.close();
   }
   {
@@ -2330,6 +2334,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await t.page.click('#delegate-run');
     await t.page.waitForSelector('#guide-done', { timeout: 60000 });
     check(/Step 4 of 4/.test(await t.page.textContent('#guide-coach')) && t.errors.length === 0, 'a first week delegated from the price step moves the guide on to its result');
+    // Its result is the first week's: the next week delegated ends the guide (the 0.64.0 playtest: it lingered to the Classic).
+    await t.page.click('#delegate-run');
+    await t.page.waitForSelector('#week-headline', { timeout: 60000 });
+    const after = { coach: !!(await t.page.$('#guide-coach')), flag: await t.page.evaluate(() => localStorage.getItem('payoff-guide-done')), guide: (await saved(t.page)).guide ?? null };
+    check(!after.coach && after.flag === '1' && after.guide === null && t.errors.length === 0, `a second week played ends the guide (${JSON.stringify(after)})`);
     await t.ctx.close();
   }
   // Export waits for the viewer's file-save service when the page is published, and never uses a plain link there.

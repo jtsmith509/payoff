@@ -2052,7 +2052,10 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   // owner chose that week (the 0.58.0 review), so a rebuild restores it.
   g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g), ...(pick ? { pick: { plan: pick.plan, ...(pick.set ? { set: true as const } : {}) } } : {}) }];
   // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
-  if (g.guide && g.guide.step !== 'result') g.guide = { step: 'result' };
+  // Its result is the first week's: a later week played (Play ahead, the Office's Delegate) ends the guide (the 0.64.0
+  // playtest: it lingered to the Classic unless dismissed).
+  if (g.guide?.step === 'result') { delete g.guide; setFlag(GUIDE_KEY); setup.guide = false; }
+  else if (g.guide) g.guide = { step: 'result' };
   const forecast = g.forecast?.week === g.world.week + 1 ? g.forecast.value : undefined;
   delete g.forecast;
   const rep: WeekReport = { ...weekReport(g.world, result), ...(forecast ? { forecast } : {}) };
@@ -7215,6 +7218,10 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
     title = 'Step 2 of 4 · Winner and finish';
     text = 'Pick a winner: a win moves star power to the winner, most of all a clean one. The finish comes next, beside its comparison.';
     why = 'The booker\'s calls are marked. He usually puts the bigger draw over, and a dirty finish keeps a young feud\'s heat building toward a blowoff later.';
+  } else if (g.step === 'finish' && at === 'cards' && !builds.loop) {
+    // The card is set (the 0.64.0 playtest: the step still asked for Booker finishes card): what's left is the run.
+    title = 'Step 3 of 4 · Run the week';
+    text = 'The card is set: your main event and the booker\'s undercard. Run the week from the bar below.';
   } else if (g.step === 'finish' && at === 'cards') {
     title = 'Step 3 of 4 · Let the booker do the rest';
     text = 'That\'s your main event. Press Booker finishes card in the bar below, and he fills the card around it; then run the week.';
