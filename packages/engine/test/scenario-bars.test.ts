@@ -41,7 +41,7 @@ describe('a new game under the feud rules (D209)', () => {
     expect(barsOf(FIRST_CHAMPION, now).defenseStars).toBe(3);
     expect(barsOf(TV_BIDS, now).money).toBe(cents(2_600_000));
     expect(barsOf(TV_BIDS, now).marketHouse).toBe(barsOf(TV_BIDS, was).marketHouse);
-    for (const x of [CHANNEL_SIX, VACANT_BELT, THREE_SATURDAYS]) expect(barsOf(x, now), x.id).toEqual(barsOf(x, was));
+    for (const x of [CHANNEL_SIX, VACANT_BELT, THREE_SATURDAYS] as readonly { readonly id: string; readonly withFeuds?: object }[]) expect(barsOf(x, now), x.id).toEqual(barsOf(x, was));
   });
 });
 

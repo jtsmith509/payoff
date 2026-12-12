@@ -11,7 +11,7 @@ const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship 
   key: `${a}|${b}`, a, b, createdWeek: 1, heat: { base: 1.5, exponent: 1 }, affinity: { a: 0, b: 0 } as never, coopMemory: null,
   program: null, storyAngleWeeksLeft: 0, lastWorkedWeek: null, ...o,
 } as Relationship);
-const prog = (o: Partial<NonNullable<Relationship['program']>> = {}): Relationship['program'] => ({ startWeek: 10, weeks: 3, ...o });
+const prog = (o: Partial<NonNullable<Relationship['program']>> = {}): NonNullable<Relationship['program']> => ({ startWeek: 10, weeks: 3, ...o });
 
 describe('feudOrigin', () => {
   it('names who started it', () => {

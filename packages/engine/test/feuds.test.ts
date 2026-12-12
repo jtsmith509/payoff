@@ -16,7 +16,7 @@ type Rel = FeudWeekInput['rel'];
 const rel = (o: Partial<Rel> = {}): Rel => ({ heat: { base: 1.1, exponent: 2 }, program: null, storyAngleWeeksLeft: 0, ...o });
 const met = (stars = 3, blowoff = false): PairWeek => ({ matches: [{ stars, finish: 'clean', blowoff, townId: 'T-A', winner: 'A' }], segment: false });
 const input = (o: Partial<FeudWeekInput>): FeudWeekInput => ({ rel: rel(), week: WEEK, record: null, staff, c, growHeat: 99, paused: false, feudingElsewhere: false, ...o });
-const heatOf = (r: { heat: { base: number; exponent: number } }) => heatValue(r.heat.base, r.heat.exponent);
+const heatOf = (r: { readonly heat: { readonly base: number; readonly exponent: number } | null }) => heatValue(r.heat!.base, r.heat!.exponent);
 /** A line between a worked week's heat before and after, so the week crosses it. */
 const lineCrossedBy = (r: Rel, record: PairWeek) => {
   const after = heatWeek({ ...r, program: null }, WEEK, record, staff, c);
