@@ -523,6 +523,390 @@
       "skin": "tan",
       "hair": "mask",
       "facial": "none"
+    },
+    {
+      "file": "pool/m-light-u30-01.webp",
+      "division": "men",
+      "build": "light",
+      "age": "u30",
+      "masked": false,
+      "skin": "light",
+      "hair": "curly",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-u30-02.webp",
+      "division": "men",
+      "build": "light",
+      "age": "u30",
+      "masked": false,
+      "skin": "dark",
+      "hair": "crew",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-u30-03.webp",
+      "division": "men",
+      "build": "light",
+      "age": "u30",
+      "masked": false,
+      "skin": "medium",
+      "hair": "flat",
+      "facial": "sideburns"
+    },
+    {
+      "file": "pool/m-light-u30-04.webp",
+      "division": "men",
+      "build": "light",
+      "age": "u30",
+      "masked": false,
+      "skin": "tan",
+      "hair": "pompadour",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-light-u30-05.webp",
+      "division": "men",
+      "build": "light",
+      "age": "u30",
+      "masked": false,
+      "skin": "light",
+      "hair": "crew",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-u30-06.webp",
+      "division": "men",
+      "build": "light",
+      "age": "u30",
+      "masked": false,
+      "skin": "brown",
+      "hair": "curly",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-u30-07.webp",
+      "division": "men",
+      "build": "light",
+      "age": "u30",
+      "masked": false,
+      "skin": "medium",
+      "hair": "slick",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-u30-08.webp",
+      "division": "men",
+      "build": "light",
+      "age": "u30",
+      "masked": false,
+      "skin": "tan",
+      "hair": "crew",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-light-30s-01.webp",
+      "division": "men",
+      "build": "light",
+      "age": "30s",
+      "masked": false,
+      "skin": "brown",
+      "hair": "receding",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-light-30s-02.webp",
+      "division": "men",
+      "build": "light",
+      "age": "30s",
+      "masked": false,
+      "skin": "light",
+      "hair": "crew",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-30s-03.webp",
+      "division": "men",
+      "build": "light",
+      "age": "30s",
+      "masked": false,
+      "skin": "medium",
+      "hair": "curly",
+      "facial": "sideburns"
+    },
+    {
+      "file": "pool/m-light-30s-04.webp",
+      "division": "men",
+      "build": "light",
+      "age": "30s",
+      "masked": false,
+      "skin": "tan",
+      "hair": "flat",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-30s-05.webp",
+      "division": "men",
+      "build": "light",
+      "age": "30s",
+      "masked": false,
+      "skin": "light",
+      "hair": "receding",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-light-30s-06.webp",
+      "division": "men",
+      "build": "light",
+      "age": "30s",
+      "masked": false,
+      "skin": "dark",
+      "hair": "curly",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-30s-07.webp",
+      "division": "men",
+      "build": "light",
+      "age": "30s",
+      "masked": false,
+      "skin": "medium",
+      "hair": "pompadour",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-30s-08.webp",
+      "division": "men",
+      "build": "light",
+      "age": "30s",
+      "masked": false,
+      "skin": "tan",
+      "hair": "crew",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-37p-01.webp",
+      "division": "men",
+      "build": "light",
+      "age": "37p",
+      "masked": false,
+      "skin": "light",
+      "hair": "curly",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-37p-02.webp",
+      "division": "men",
+      "build": "light",
+      "age": "37p",
+      "masked": false,
+      "skin": "tan",
+      "hair": "receding",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-light-37p-03.webp",
+      "division": "men",
+      "build": "light",
+      "age": "37p",
+      "masked": false,
+      "skin": "brown",
+      "hair": "crew",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-37p-04.webp",
+      "division": "men",
+      "build": "light",
+      "age": "37p",
+      "masked": false,
+      "skin": "medium",
+      "hair": "bald",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-37p-05.webp",
+      "division": "men",
+      "build": "light",
+      "age": "37p",
+      "masked": false,
+      "skin": "dark",
+      "hair": "flat",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-light-37p-06.webp",
+      "division": "men",
+      "build": "light",
+      "age": "37p",
+      "masked": false,
+      "skin": "light",
+      "hair": "slick",
+      "facial": "sideburns"
+    },
+    {
+      "file": "pool/m-light-any-mask-01.webp",
+      "division": "men",
+      "build": "light",
+      "age": "any",
+      "masked": true,
+      "skin": "light",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-any-mask-02.webp",
+      "division": "men",
+      "build": "light",
+      "age": "any",
+      "masked": true,
+      "skin": "brown",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-any-mask-03.webp",
+      "division": "men",
+      "build": "light",
+      "age": "any",
+      "masked": true,
+      "skin": "medium",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-light-any-mask-04.webp",
+      "division": "men",
+      "build": "light",
+      "age": "any",
+      "masked": true,
+      "skin": "tan",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/w-lean-u30-01.webp",
+      "division": "women",
+      "build": "lean",
+      "age": "u30",
+      "masked": false,
+      "skin": "light",
+      "hair": "long",
+      "facial": "none"
+    },
+    {
+      "file": "pool/w-lean-u30-02.webp",
+      "division": "women",
+      "build": "lean",
+      "age": "u30",
+      "masked": false,
+      "skin": "dark",
+      "hair": "set",
+      "facial": "none"
+    },
+    {
+      "file": "pool/w-lean-30s-01.webp",
+      "division": "women",
+      "build": "lean",
+      "age": "30s",
+      "masked": false,
+      "skin": "tan",
+      "hair": "set",
+      "facial": "none"
+    },
+    {
+      "file": "pool/w-lean-30s-02.webp",
+      "division": "women",
+      "build": "lean",
+      "age": "30s",
+      "masked": false,
+      "skin": "medium",
+      "hair": "set",
+      "facial": "none"
+    },
+    {
+      "file": "pool/w-strong-u30-02.webp",
+      "division": "women",
+      "build": "strong",
+      "age": "u30",
+      "masked": false,
+      "skin": "light",
+      "hair": "set",
+      "facial": "none"
+    },
+    {
+      "file": "pool/w-strong-30s-01.webp",
+      "division": "women",
+      "build": "strong",
+      "age": "30s",
+      "masked": false,
+      "skin": "brown",
+      "hair": "set",
+      "facial": "none"
+    },
+    {
+      "file": "pool/w-strong-30s-02.webp",
+      "division": "women",
+      "build": "strong",
+      "age": "30s",
+      "masked": false,
+      "skin": "tan",
+      "hair": "long",
+      "facial": "none"
+    },
+    {
+      "file": "pool/w-lean-any-mask-01.webp",
+      "division": "women",
+      "build": "lean",
+      "age": "any",
+      "masked": true,
+      "skin": "medium",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/w-strong-any-mask-01.webp",
+      "division": "women",
+      "build": "strong",
+      "age": "any",
+      "masked": true,
+      "skin": "dark",
+      "hair": "mask",
+      "facial": "none"
+    }
+  ],
+  "staff": [
+    {
+      "file": "staff/booker-35p-01.webp",
+      "role": "booker",
+      "age": "35p",
+      "skin": "medium",
+      "hair": "slick",
+      "facial": "none"
+    },
+    {
+      "file": "staff/booker-35p-02.webp",
+      "role": "booker",
+      "age": "35p",
+      "skin": "dark",
+      "hair": "crew",
+      "facial": "moustache"
+    },
+    {
+      "file": "staff/booker-50p-01.webp",
+      "role": "booker",
+      "age": "50p",
+      "skin": "light",
+      "hair": "bald",
+      "facial": "none"
+    },
+    {
+      "file": "staff/booker-50p-02.webp",
+      "role": "booker",
+      "age": "50p",
+      "skin": "tan",
+      "hair": "receding",
+      "facial": "moustache"
     }
   ]
 }
