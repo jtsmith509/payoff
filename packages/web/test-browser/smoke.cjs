@@ -10077,6 +10077,70 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && phone.sw <= 390 && old.rows > 0 && old.start && !old.ended && errors.length === 0,
       `Feuds, declared or grown: one table; a feud started from it is declared, booked locked from its row, run, opened on its next weeks, dropped and Ended; a 0.63.0 save opens it on the old rule; 390px fits (${JSON.stringify({ tab, form, declared: declared.slice(0, 120), openedOnStart, pendingFold: pendingFold.slice(0, 120), booked, week1, running: { row: running.row.slice(0, 160), lines: running.lines }, dropped: dropped.slice(0, 80), week2, runningAfter, ended: ended.slice(0, 200), phone, old, errors })})`);
   }
+  // 161. A storyline that can't start (the 0.64.0 playtest): territory 2 opens with nearly everyone feuding. A headliner
+  // storyline laid from next week for a man still in another feud stops Play ahead the week it comes due, says why on
+  // the Feuds row and the headliner panel, and one click ends the other feud, so the storyline's declaration goes through.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    const opts = await page.$$eval('#play-target option', (os) => os.map((o) => [Number(o.value), o.textContent]));
+    const end = (opts.find(([, t]) => /Classic/.test(t)) ?? opts.filter(([, t]) => /big show/.test(t)).at(-1))[0];
+    const laid = await page.evaluate((E) => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const roster = s.world.promotion.roster.filter((x) => s.world.wrestlers[x]?.status === 'active');
+      const feudOf = (x) => s.world.relationships.find((r) => r.program && (r.a === x || r.b === x));
+      const a = roster.find((x) => feudOf(x)), r = feudOf(a), other = r.a === a ? r.b : r.a;
+      const b = roster.find((y) => y !== a && y !== other && !feudOf(y)) ?? roster.find((y) => y !== a && y !== other);
+      const start = s.world.week + 2, id = `${a}-${b}-${E}`, beats = {};
+      for (let wk = start; wk <= E; wk++) beats[wk] = wk === E ? { winner: b, finish: 'clean' } : { winner: a, finish: 'dirty' };
+      s.scripts = [{ id, who: [a, b], start, end: E, beats, headliner: true }];
+      s.plans = [{ id: `script-${id}`, kind: 'end', who: [a, b], until: E, made: s.world.week + 1, headliner: true }];
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return { a, b, other, start, twoBlocked: !!feudOf(b) };
+    }, end);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', String(end));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const stop = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    const weekAt = (await saved(page)).world.week + 1;
+    await page.click('#tab-feuds');
+    const rowSel = `#feud-toggle-${laid.a}-${laid.b}, #feud-toggle-${laid.b}-${laid.a}`;
+    const row = (await page.$eval(rowSel, (t) => t.closest('tr').textContent)).replace(/\s+/g, ' ');
+    const rowBtn = !!(await page.$(`#feud-clear-row-${laid.a}-${laid.b}`));
+    await toWeek(page);
+    const panel = (await page.textContent('#headliner').catch(() => '')).replace(/\s+/g, ' ');
+    await page.click(`#feud-clear-headliner-${laid.a}-${laid.b}`);
+    await page.waitForFunction(() => document.activeElement?.id === 'headliner', null, { timeout: 5000 }).catch(() => {});
+    const focus = await page.evaluate(() => document.activeElement?.id ?? '');
+    const s1 = await saved(page);
+    const dropped = (s1.feudDesk?.drop ?? []).some((x) => [x.a, x.b].sort().join() === [laid.a, laid.other].sort().join());
+    const after = (await page.textContent('#headliner')).replace(/\s+/g, ' ');
+    await page.click('#tab-feuds');
+    const rowAfter = (await page.$eval(rowSel, (t) => t.closest('tr').textContent)).replace(/\s+/g, ' ');
+    await toWeek(page);
+    await takeRenewals(page);
+    await page.click('#confirm-owner');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#week-headline, #plan-ask', { timeout: 60000 });
+    if (await page.$('#plan-ask')) { await page.click('#plan-anyway'); await page.waitForSelector('#week-headline', { timeout: 60000 }); }
+    const s2 = await saved(page);
+    const rel = (x, y) => s2.world.relationships.find((r) => [r.a, r.b].sort().join() === [x, y].sort().join());
+    const started = !!rel(laid.a, laid.b)?.program, otherOver = !rel(laid.a, laid.other)?.program;
+    await ctx.close();
+    check(weekAt === laid.start && /Paused before/.test(stop) && /can't start\. .+ is still feuding with /.test(stop)
+      && /Can't start yet/.test(row) && /is still feuding with/.test(row) && rowBtn
+      && /Can't start: .+ is still feuding with/.test(panel) && /End it, or choose another headliner/.test(panel)
+      && focus === 'headliner' && dropped && !/Can't start/.test(after) && /Starts this week/.test(rowAfter)
+      && started && otherOver && errors.length === 0,
+      `a storyline that can't start stops Play ahead the week it's due, says why on its row and the headliner panel, and one click ends the other feud so it starts (${JSON.stringify({ laid, weekAt, stop: stop.slice(0, 160), row: row.slice(0, 160), rowBtn, panel: panel.slice(0, 240), focus, dropped, after: after.slice(0, 160), rowAfter: rowAfter.slice(0, 120), started, otherOver, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

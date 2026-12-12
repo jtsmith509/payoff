@@ -19,7 +19,7 @@ import {
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
-import { bookedDeclarations, endedPairs, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
+import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
@@ -352,7 +352,9 @@ function withDesk(world: World, answers: WeekAnswers, s: Extract<StepResult, { k
     const desk = game.feudDesk?.week === wk ? game.feudDesk : { week: wk, declare: [], drop: [] };
     const running = new Set(world.relationships.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
     const due = (game.scripts ?? []).filter((x) => scriptActive(x) && x.start <= wk && x.end >= wk && !running.has(pairKey(x.who[0], x.who[1]))
-      && ![...desk.declare, ...desk.drop].some((y) => pairKey(y.a, y.b) === pairKey(x.who[0], x.who[1]))).map((x) => ({ a: x.who[0], b: x.who[1] }));
+      && ![...desk.declare, ...desk.drop].some((y) => pairKey(y.a, y.b) === pairKey(x.who[0], x.who[1]))
+      // One feud each (the 0.64.0 playtest): a storyline whose pair is still in another feud can't start; the page says so.
+      && !feudBlockers(world.relationships, desk.drop, x.who[0], x.who[1]).length).map((x) => ({ a: x.who[0], b: x.who[1] }));
     const withDue = { ...desk, declare: [...desk.declare, ...due] };
     for (const t of due.length ? [withDue, desk] : [desk]) { const p = feudDeskCards(proposal, t, wk); if (p === proposal) break; if (ok(p)) { proposal = p; break; } }
   }
@@ -1766,6 +1768,10 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
   // press is old news, and a severe drop always stops.
   // After each week, whether it ended thin: a run that climbs back over two weeks and falls under again stops again.
   let wasThin = under(cashAtPress, weeklyCost(game.world.history), EMERGENCY_WEEKS);
+  // A storyline that can't start because one of its pair is still in another feud (the 0.64.0 playtest) stops the run
+  // in the week it comes due, while there's still time to end the other feud; one already blocked at the press isn't news.
+  const blockedNow = () => (feudRulesOn() ? blockedStarts(game!.scripts ?? [], game!.world.relationships, feudDeskNow().drop, game!.world.week + 1) : []);
+  const blockedAtPress = new Set(blockedNow().map((x) => pairKey(x.a, x.b)));
   for (let guard = 0; guard < 600; guard++) {
     if (screen === 'end') { stop = 'The scenario ended.'; break; }
     if (unseen && rows.length === 1 && !shortAtStart) {
@@ -1808,6 +1814,8 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     }
     if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the championship is announced this week.`; break; }
     if (rows.length && champRun() && ((t) => t?.holder === null && t.crowning !== undefined && game!.world.week + 1 >= t.crowning && calendarWeek(game!.world.week + 1).isBigShowWeek)(titleOf(game.world))) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the first champion is crowned this Saturday.`; break; }
+    const nb = blockedNow().find((x) => !blockedAtPress.has(pairKey(x.a, x.b)));
+    if (nb) { stop = `Paused before ${weekLabel(game.world.week + 1)}: ${nameOf(nb.a)} vs ${nameOf(nb.b)} can't start. ${blockedWords(nb.blockers, nameOf).why}.`; break; }
     const s = stepScripted(game.world, a);
     if (s.kind === 'decision') {
       if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
@@ -3715,6 +3723,33 @@ function undoFeudCall(kind: 'declare' | 'drop', a: string, b: string): void {
   focusAfter = kind === 'declare' ? 'feud-start' : `feud-row-${a}-${b}`;
   if (s && s.start >= game!.world.week + 1) removeScript(s.id); else { save(); render(); }
 }
+/** What keeps a pair's feud from starting (D209, one feud each), as this week's cards stand: none under the old rule. */
+const blockersOf = (a: string, b: string) => (feudRulesOn() && game ? feudBlockers(game.world.relationships, feudDeskNow().drop, a, b) : []);
+/**
+ * The one-click end (the 0.64.0 playtest): every feud that keeps the pair's from starting is dropped this week, its
+ * storyline with it, so the pair's own declaration goes through.
+ */
+function clearBlockers(a: string, b: string, focus: string): void {
+  const g = game!;
+  for (const x of blockersOf(a, b)) {
+    const s = scriptOfPair(x.a, x.b);
+    setFeudCall('drop', x.a, x.b, true);
+    if (s) g.scripts = (g.scripts ?? []).filter((y) => y.id !== s.id);
+    // Its plans go with it (a storyline's, a keep): he chose to end that feud.
+    g.plans = (g.plans ?? []).filter((y) => y.result || !(y.who.length === 2 && pairKey(y.who[0]!, y.who[1]!) === pairKey(x.a, x.b)));
+  }
+  focusAfter = focus;
+  afterScriptChange();
+}
+/** A pair's block on the page (D209): who's still feuding with whom, and the button that ends it. */
+function blockNote(a: string, b: string, where: string, focus = `feud-row-${a}-${b}`): HTMLElement | null {
+  const bl = blockersOf(a, b);
+  if (!bl.length) return null;
+  const w = blockedWords(bl, nameOf);
+  return h('span', { class: 'cell-stack feud-block', id: `feud-block-${where}-${a}-${b}` },
+    h('span', { class: 'bad' }, `${where === 'row' ? '' : 'Can\'t start: '}${w.why}.`),
+    h('button', { class: 'link', id: `feud-clear-${where}-${a}-${b}`, onclick: () => clearBlockers(a, b, focus) }, w.act));
+}
 /** Change the ending (D209): the storyline laid out again from this week to the new show, on the same route. */
 function setFeudEnd(s: FeudScript, end: number): void {
   focusAfter = `feud-end-${s.who[0]}-${s.who[1]}`;
@@ -4039,7 +4074,7 @@ function feudsBoard(): HTMLElement {
       { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) },
       { key: 'status', label: 'Status', sort: (x, y) => rank(y) - rank(x) || (run(x) && run(y) ? ['hold', 'late', 'december', 'now'].indexOf(run(x)!.status) - ['hold', 'late', 'december', 'now'].indexOf(run(y)!.status) || (run(y)!.timing.next ?? 999) - (run(x)!.timing.next ?? 999) : 0),
         cell: (x) => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
-          : x.kind === 'pending' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh fresh-ok' }, x.p.script && x.p.script.start > now ? `Starts week ${wkNo(x.p.script.start)}` : 'Starts this week'), offFlag(x))
+          : x.kind === 'pending' ? ((later, blk) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${blk && !later ? 'stale' : 'fresh-ok'}` }, later ? `Starts week ${wkNo(x.p.script!.start)}` : blk ? 'Can\'t start yet' : 'Starts this week'), blk, offFlag(x)))(!!x.p.script && x.p.script.start > now, blockNote(x.a, x.b, 'row'))
           : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
           : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP[x.r.status][1]}`, title: x.r.statusText }, STATUS_CHIP[x.r.status][0]),
             x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
@@ -6017,9 +6052,15 @@ function headlinerPanel(): HTMLElement | null {
     const path = tc ? tc.path.filter((x) => x.big && x.week >= now) : [];
     const together = bookedTogether(a, b);
     const atClassic = path.find((x) => x.week === end);
-    const need = now === end ? (together ? 'Tonight: it\'s on the card. Make it the main event\'s blowoff.' : 'Tonight: book it as the main event and end it.')
+    // One feud each (the 0.64.0 playtest): due to start but one of the pair still in another feud.
+    const sc = scriptOfPair(a, b);
+    const block = feudRulesOn() && !running && (sc ? sc.start <= now : start !== null && start <= now) ? blockNote(a, b, 'headliner', 'headliner') : null;
+    const declared = feudRulesOn();
+    const need = block ? 'It can\'t start until that feud ends. End it, or choose another headliner.'
+      : now === end ? (together ? 'Tonight: it\'s on the card. Make it the main event\'s blowoff.' : 'Tonight: book it as the main event and end it.')
       : !running ? (start === null ? 'It\'s too late to start this feud and end it at the Classic: choose another.'
-        : start > now ? (together ? `Booked together this week, it starts earlier than the office advises: by the Classic it will have run stale, its heat draining. Week ${wkNo(start)} is the best start.` : `Start it in week ${wkNo(start)}: that brings the most heat into the Classic. Earlier and it runs stale; later and it hasn't built.`)
+        : start > now ? (together && !declared ? `Booked together this week, it starts earlier than the office advises: by the Classic it will have run stale, its heat draining. Week ${wkNo(start)} is the best start.` : `Start it in week ${wkNo(start)}: that brings the most heat into the Classic. Earlier and it runs stale; later and it hasn't built.`)
+        : declared ? 'It starts this week: your storyline declares the feud on the cards.'
         : together ? 'Booked together this week: the feud starts.' : `Start it: book them together this week (a match, or a promo one cuts on the other).${atClassic && start === end - C.BLOWOFF_MIN_WEEKS ? ' This is the last week it can start and still be ready.' : ''}`)
       : together === false ? 'Book them together this week, or the feud ends.' : together ? 'On the card together this week ✓. Keep booking them every week.' : 'Book them together at the Cards this week: a feud ends in any week they don\'t work together.';
     return h('section', { class: 'headliner', id: 'headliner', tabindex: -1, 'aria-labelledby': 'headliner-title' },
@@ -6030,7 +6071,8 @@ function headlinerPanel(): HTMLElement | null {
         h('b', {}, x.week === end ? Cap(classicShort().replace(/^the /, '')) : `Week ${wkNo(x.week)}`), ' · ',
         x.canEnd ? `${x.week === end ? 'the payoff' : 'a payoff date'} · ${payoffDate(x.week)}` : `still building (${x.built} of ${C.BLOWOFF_MIN_WEEKS} weeks)`,
         x.stale ? h('span', { class: 'bad' }, ' · stale') : null, !blind() && x.week === end ? h('span', { class: 'note' }, ` · heat about ${x.heatIn.toFixed(2)} going in`) : null))) : null,
-      h('p', { class: together === false || (!running && start !== null && start <= now && !together) || (!running && start !== null && start > now && together) ? 'warn-line' : 'note', id: 'headliner-need' }, h('b', {}, 'Next: '), need),
+      h('p', { class: block || together === false || (!declared && !running && start !== null && start <= now && !together) || (!declared && !running && start !== null && start > now && together) ? 'warn-line' : 'note', id: 'headliner-need' }, h('b', {}, 'Next: '), need),
+      block,
       bookBtn(a, b, start ?? end + 1));
   }
   const list = headlinerCandidates();
