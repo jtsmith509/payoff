@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkSave, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo, settledKnown, settledTuneOf } from '../src/save';
+import { checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo, settledKnown, settledTuneOf } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -186,6 +186,25 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
     expect(rulesProblem({ ...world, feuds: { version: 1 } })).toBeNull();
     expect(rulesProblem({ ...world, feuds: { version: 1, growHeat: 1.3 } })).toBeNull();
     expect(rulesProblem({ ...world, feuds: { version: 2 } })).toMatch(/booking rules/);
+  });
+  it('the promo rules (D211) are read as version 1 only', () => {
+    expect(rulesProblem({ ...world, promos: { version: 1 } })).toBeNull();
+    expect(rulesProblem({ ...world, promos: { version: 2 } })).toMatch(/booking rules/);
+    expect(rulesProblem({ ...world, promos: true })).toMatch(/booking rules/);
+  });
+  it('a saved card\'s promos may name their focus, tone, target and place (D211), and nothing else', () => {
+    const card = (x: object) => ({ loop: { id: 'c1', kind: 'loop', matches: [], segments: [{ wrestlerId: 'w1', minutes: 5, ...x }] } });
+    expect(draftValueOk('cards', card({}))).toBe(true);
+    expect(draftValueOk('cards', card({ focus: 'self', tone: 'heat', targetId: 'w2', at: { before: 'm1' } }))).toBe(true);
+    expect(draftValueOk('cards', card({ focus: 'match', tone: 'over', at: { after: 'm1' } }))).toBe(true);
+    expect(draftValueOk('cards', card({ focus: 'both' }))).toBe(false);
+    expect(draftValueOk('cards', card({ tone: 'cheer' }))).toBe(false);
+    expect(draftValueOk('cards', card({ targetId: 7 }))).toBe(false);
+    expect(draftValueOk('cards', card({ at: { during: 'm1' } }))).toBe(false);
+    expect(draftValueOk('cards', card({ at: 'm1' }))).toBe(false);
+  });
+  it('0.64.0\'s saves still load under 0.65.0 (D211)', () => {
+    expect(COMPATIBLE_ENGINES).toContain('0.64.0');
   });
   it('Saturday\'s own price (D199) needs the admission rules and a price on the steps', () => {
     const w = world as unknown as { promotion: object };

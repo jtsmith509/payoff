@@ -21,11 +21,12 @@ import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, THREE_SATURDAYS, barsOf, cents, judgeThreeSaturdays, saturdaysAdvice, saturdaysFiguresOf, startThreeSaturdays, stepWeek, takeProposal, visitorDates,
-  type Card, type SaturdaysPlanId, type MatchBooking, type ScenarioState, type SimEvent, type VisitorAsk, type WeekAnswers, type World,
+  type SaturdaysPlanId, type MatchBooking, type ScenarioState, type SimEvent, type VisitorAsk, type WeekAnswers, type World,
 } from '@payoff/engine';
 import { bookTop } from './belt-harness';
 import { pageRules, pageWorld } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
+import { withMatches } from './card-edit';
 
 export type SaturdaysPolicy = 'none' | 'office' | 'cash' | 'cash-counter' | 'local' | 'local-loss' | 'town0' | 'town1' | 'town2' | 'town3' | 'advice' | 'advice-money' | 'advice-star' | 'advice-town';
 export const SATURDAYS_POLICIES: readonly SaturdaysPolicy[] = ['none', 'office', 'cash', 'cash-counter', 'local', 'local-loss', 'town0', 'town1', 'town2', 'town3', 'advice', 'advice-money', 'advice-star', 'advice-town'];
@@ -82,12 +83,6 @@ function cleanTitles(matches: readonly MatchBooking[], holder: string | null, v:
     const { title: _t, ...rest } = m;
     return rest as MatchBooking;
   });
-}
-
-function withMatches(card: Card, matches: MatchBooking[]): Card {
-  const on = new Set(matches.flatMap((m) => m.wrestlers));
-  const segments = card.segments?.filter((g) => on.has(g.wrestlerId) && (g.targetId === undefined || on.has(g.targetId)));
-  return { ...card, matches, ...(card.segments ? { segments } : {}) };
 }
 
 /** The best man on the card for the prospect's final main event: not the prospect, by Star Power. */
@@ -191,7 +186,7 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
 /** The scenario's start for a seed, once, under the rules New Game starts it with (Harbor City's style, the premise, town, ring-style and settled rules, and the switched ones). */
 export function saturdaysStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
   const identity = { seed, scenarioId: THREE_SATURDAYS.id, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}), ...(pageRules().halls ? { halls: true } : {}), ...(pageRules().admission ? { admission: true } : {}), ...(pageRules().finishes ? { finishes: true } : {}), ...(pageRules().feuds ? { feuds: true } : {}) });
+  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}), ...(pageRules().halls ? { halls: true } : {}), ...(pageRules().admission ? { admission: true } : {}), ...(pageRules().finishes ? { finishes: true } : {}), ...(pageRules().feuds ? { feuds: true } : {}), ...(pageRules().promos ? { promos: true } : {}) });
 }
 
 /** The start with his dates taken away: he never works, and the four Saturdays are the office's. */

@@ -86,3 +86,20 @@ At 0.05 eight promos of build were worth 0.6 of a grade point: no reason to plan
 | Territory-years | reported | 2,699 | 2,679 |
 
 The two misses are the baseline's own. The third is the trustworthy-refusal band, which the baseline met at its edge: 3,024 refusals in 30,231 wrestler-years against 3,004 in 30,467, a difference of about 20 refusals where one standard error is about 55. Folds are unchanged. Reported, not tuned.
+
+## The storylines under the rules (Task 5)
+
+A new game starts under the promo rules from 0.65.0. Each storyline's harness ran `--promos off` and `--promos on` (a new game's other rules either way) on the seeds and the strategy its last retune used (docs/FEUDS-REPORT.md). A goal whose win rate moved more than a seed or two would take a `withPromos` bar (`barsOf`, packages/engine/src/play/scenario.ts). None did, so no storyline has one.
+
+| Storyline | Seeds | Anchor | Off | On, today's bars |
+|---|---|---|---:|---:|
+| Road to December | 1–100 | the office, 3.25★ blowoff and a sellout | 35 | 36 |
+| The First Champion | 1–40 | `main`, the defense at 3★ | 19 | 21 |
+| Wrestling on Channel 6 | 1–40 | the booker, $9,500 | 9 | 10 |
+| The Vacant Belt | 1–40 | `veteran` at $1.75 | 21 | 21 |
+| Three Saturdays | 1–25 | `town2`, Millbrook 2,400 | 14 | 14 |
+| Television Bids | 1–40 | Easy's `advice` | 34 | 33 |
+
+The booker gives promos on the loop card only, so the big nights these goals are judged on change little. Channel 6's booker renews a little more often (35% to 43% of seeds).
+
+**A harness fix the rules needed.** The belt harness books its veteran on top by swapping wrestlers between the booker's bouts, and left his promos anchored to bouts their speakers no longer worked. Under the rules that card is refused, so its first `--promos on` run fell back to the office's card in 129 weeks against 2, and won 24. The harnesses' card edit (`withMatches`, now one helper in packages/cli/src/card-edit.ts, with a test) clears a place that no longer holds, so the promo runs at the old default, before the first match. The row above is from the rerun.
