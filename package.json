@@ -19,6 +19,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:docs",
     "sim": "tsx packages/cli/src/sim.ts",
     "build:web": "pnpm --filter @payoff/web build",
+    "art:portraits": "pnpm --filter @payoff/web art",
     "test:web": "pnpm build:web && node packages/web/test-browser/smoke.cjs"
   },
   "devDependencies": {
