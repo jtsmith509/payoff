@@ -170,6 +170,10 @@ images as a 3 × 3 tile.
    - **One marquee panel.** The marquee is one blank panel, as in `harbor-venue-b`, not two separate rows. The game sets
      both lines inside it; keep the two boxes in the manifest. `marquee-close` shows the same panel, the same size and
      trim, with its three boxes inside.
+   **Approved (2026-12-12):** all of batch 2 as revised (aa651fd): `harbor-venue` with its snow variant and layers,
+   `arena-inside`, `marquee-close` and `title` with their layers. Keep this look for batches 3 and 4: treatment B's
+   flat palette inks, misregistration and grain, no soft or glossy rendering, light as flat shapes, crowds as simple
+   shapes that read at 200 px.
 3. **The road and the circuit:** `road` with its variant and layers, `small-hall` with its variant, the four buildings.
 4. **The wall and the paper:** `wall-bare`, `wall-belt`, `wallpaper`, `champion-frame` with its layer,
    `clipping-apron`, `classic-skyline`, `classic-sheet`, `card-stock` (and `courier-ring` again if batch 1 changed it).
