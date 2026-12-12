@@ -9907,6 +9907,100 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }
+  // 160. Feuds: declared or grown, one table (D209). Territory 24 on a new game: the Feuds tab is the table, with Start a
+  // feud above it and none of the old panels. A pair started from the table, with a storyline and an ending, is declared
+  // this week; Book this feud puts it on the card with this week's winner and finish, locked; the week runs; its row
+  // opens on the next weeks; Drop ends it when the next week runs, and it shows under Ended. A 0.63.0 save
+  // (packages/web/test/fixtures/road-0.63.0.json, a Road run's first two weeks recorded on the 0.63.0 page) opens the
+  // tab under the old rule with its rows. At a phone's width the tab doesn't scroll sideways.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const runTheWeek = async () => {
+      for (let k = 0; k < 14; k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #plan-anyway', { timeout: 120000 });
+        if (await page.$('#results-continue')) break;
+        if (await page.$('#plan-anyway')) return 'plan check';
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+      await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      await takeRenewals(page);
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await toWeek(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      return 'ran';
+    };
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.waitForSelector('#approve-cards');
+    await page.click('#tab-feuds');
+    const tab = await page.evaluate(() => ({ old: ['#planner-quick', '#book-feud', '#plan-strip', '#running-feuds', '.heat-strip'].filter((s) => document.querySelector(s)), table: !!document.querySelector('#feuds-board-body'), start: !!document.querySelector('#feud-start') }));
+    await page.click('#feud-start');
+    await page.waitForSelector('#feud-start-table');
+    const pick = await page.$eval('#feud-start-table button[id^="feud-start-pick-"]', (x) => x.id);
+    const [a, b] = pick.replace('feud-start-pick-', '').split('-');
+    await page.click('#' + pick);
+    const form = await page.evaluate(() => ({ routes: document.querySelectorAll('#feud-start-form .route-buttons button').length, end: !!document.querySelector('#feud-start-form select[id^="feud-end-"]'), focus: document.activeElement?.id ?? '' }));
+    await page.click('#feud-start-go');
+    await page.waitForSelector(`#feud-toggle-${a}-${b}`);
+    const declared = (await page.$eval(`#feud-toggle-${a}-${b}`, (t) => t.closest('tr').textContent)).replace(/\s+/g, ' ');
+    const openedOnStart = !!(await page.$(`#feud-fold-${a}-${b}`));
+    if (!openedOnStart) await page.click(`#feud-toggle-${a}-${b}`);
+    const pendingFold = await page.textContent(`#feud-fold-${a}-${b}`);
+    await page.click(`#feud-book-${a}-${b}`);
+    if (await page.$('#feud-ask')) {
+      const r = await page.$$eval('#feud-ask-list button[id^="feud-replace-"]', (bs) => bs.map((x) => x.id));
+      await page.click('#' + r.at(-1));
+      if (await page.$('#feud-replace-confirm')) await page.click('#feud-replace-confirm');
+    }
+    await page.waitForSelector('#bout-title');
+    const booked = await page.evaluate(() => ({ focus: document.activeElement?.id ?? '', order: document.body.textContent.replace(/\s+/g, ' ').match(/\S+(?: \S+)? locked · \d+ of \d+/)?.[0] ?? '',
+      winner: [...document.querySelectorAll('#step-winner [aria-pressed="true"]')].map((x) => x.id), flag: !!document.querySelector('#bout-off-script') }));
+    await page.click('#complete-card');
+    const week1 = await runTheWeek();
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.waitForSelector('#approve-cards');
+    await page.click('#tab-feuds');
+    if (!(await page.$(`#feud-fold-${a}-${b}`))) await page.click(`#feud-toggle-${a}-${b}`);
+    const running = { row: (await page.$eval(`#feud-toggle-${a}-${b}`, (t) => t.closest('tr').textContent)).replace(/\s+/g, ' '), lines: await page.textContent(`#feud-lines-${a}-${b}`).catch(() => '') };
+    await page.click(`#feud-drop-${a}-${b}`);
+    const dropped = await page.textContent(`#feud-fold-${a}-${b}`);
+    await toWeek(page);
+    const week2 = await runTheWeek();
+    await page.click('#tab-feuds');
+    const runningAfter = !!(await page.$(`#feud-toggle-${a}-${b}`));
+    await page.click('#feuds-board-chip-ended');
+    const ended = await page.$eval('#feuds-board-body', (t) => t.textContent.replace(/\s+/g, ' '));
+    // 390px: the tab fits
+    await page.click('#feuds-board-chip-ended');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth }));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // the 0.63.0 save, under the old rule
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+    await page.click('#tab-feuds');
+    const old = await page.evaluate(() => ({ rows: document.querySelectorAll('#feuds-board-body tbody tr:not(.fold-row)').length, start: !!document.querySelector('#feud-start'), ended: !!document.querySelector('#feuds-board-chip-ended'), version: JSON.parse(localStorage.getItem('payoff-road-to-december')).engine }));
+    await ctx.close();
+    check(tab.table && tab.start && tab.old.length === 0 && form.routes === 3 && form.end
+      && /Starts this week/.test(declared) && /Declared this week/.test(pendingFold)
+      && booked.focus === 'bout-title' && /locked · 1 of \d/.test(booked.order) && booked.winner.length === 1 && !booked.flag
+      && week1 === 'ran' && /Wk \d+/.test(running.lines) && /Dropped this week/.test(dropped)
+      && week2 === 'ran' && !runningAfter && /Ended/.test(ended) && /dropped/.test(ended)
+      && phone.sw <= 390 && old.rows > 0 && old.start && !old.ended && errors.length === 0,
+      `Feuds, declared or grown: one table; a feud started from it is declared, booked locked from its row, run, opened on its next weeks, dropped and Ended; a 0.63.0 save opens it on the old rule; 390px fits (${JSON.stringify({ tab, form, declared: declared.slice(0, 120), openedOnStart, pendingFold: pendingFold.slice(0, 120), booked, week1, running: { row: running.row.slice(0, 160), lines: running.lines }, dropped: dropped.slice(0, 80), week2, runningAfter, ended: ended.slice(0, 200), phone, old, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

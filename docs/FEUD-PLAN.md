@@ -1,5 +1,7 @@
 # Book a Feud: from a wrestler to a first match (plan, D160)
 
+**Replaced (2026-12-11, D209, I309):** the Book a feud panel and the week-by-week planner are gone. A feud is started from the Feuds table (Start a feud: pair, storyline, ending) and booked from its row (Book this feud); the builder overrides any week.
+
 **Status (2026-12-04): build-order 1 is built (I197)**: Book a Feud replaces the Feuds tab's Lay out a feud, with the roster, the opponent comparison, the booker's picks and the first-match handoff; at the Office the first match is held for this week's Cards. Build-order 2 is built too (I198): Ask the booker to lay it out previews his plan, ending at the show with the most heat going in before it goes stale, and Accept writes it. Build-order 3's checks are browser checks 85 and 86. A blocked pairing is checked only where a mixed roster exists.
 
 **Planned before that (D160).** This plan comes from a proposal reviewed against `a6e7607`. It is page work: the comparisons use the booker's view and forecasts the page already has, and the first match goes through the normal booking and simulation rules. No engine rule, save format or simulated result changes.
