@@ -103,6 +103,426 @@
       "hair": "set",
       "facial": "none",
       "pose": "pool/w-strong-u30-01-pose.webp"
+    },
+    {
+      "file": "pool/m-heavy-u30-01.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "light",
+      "hair": "crew",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-u30-02.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "dark",
+      "hair": "slick",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-u30-03.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "medium",
+      "hair": "pompadour",
+      "facial": "sideburns"
+    },
+    {
+      "file": "pool/m-heavy-u30-04.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "tan",
+      "hair": "flat",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-u30-05.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "brown",
+      "hair": "curly",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-heavy-u30-06.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "light",
+      "hair": "slick",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-u30-07.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "tan",
+      "hair": "curly",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-u30-08.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "medium",
+      "hair": "slick",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-heavy-u30-09.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "dark",
+      "hair": "curly",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-u30-10.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "light",
+      "hair": "flat",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-u30-11.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "brown",
+      "hair": "pompadour",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-u30-12.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "u30",
+      "masked": false,
+      "skin": "medium",
+      "hair": "slick",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-30s-01.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "medium",
+      "hair": "receding",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-30s-02.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "brown",
+      "hair": "flat",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-30s-03.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "light",
+      "hair": "bald",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-heavy-30s-04.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "tan",
+      "hair": "slick",
+      "facial": "sideburns"
+    },
+    {
+      "file": "pool/m-heavy-30s-05.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "light",
+      "hair": "curly",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-30s-06.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "dark",
+      "hair": "crew",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-heavy-30s-07.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "medium",
+      "hair": "slick",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-30s-08.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "tan",
+      "hair": "pompadour",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-30s-09.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "brown",
+      "hair": "receding",
+      "facial": "beard"
+    },
+    {
+      "file": "pool/m-heavy-30s-10.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "light",
+      "hair": "crew",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-30s-11.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "dark",
+      "hair": "bald",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-30s-12.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "30s",
+      "masked": false,
+      "skin": "medium",
+      "hair": "curly",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-heavy-37p-01.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "37p",
+      "masked": false,
+      "skin": "light",
+      "hair": "receding",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-heavy-37p-02.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "37p",
+      "masked": false,
+      "skin": "brown",
+      "hair": "slick",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-37p-03.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "37p",
+      "masked": false,
+      "skin": "tan",
+      "hair": "crew",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-37p-04.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "37p",
+      "masked": false,
+      "skin": "medium",
+      "hair": "bald",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-37p-05.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "37p",
+      "masked": false,
+      "skin": "dark",
+      "hair": "curly",
+      "facial": "beard"
+    },
+    {
+      "file": "pool/m-heavy-37p-06.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "37p",
+      "masked": false,
+      "skin": "light",
+      "hair": "flat",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-37p-07.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "37p",
+      "masked": false,
+      "skin": "tan",
+      "hair": "receding",
+      "facial": "sideburns"
+    },
+    {
+      "file": "pool/m-heavy-37p-08.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "37p",
+      "masked": false,
+      "skin": "medium",
+      "hair": "pompadour",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-heavy-any-mask-01.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "any",
+      "masked": true,
+      "skin": "medium",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-any-mask-02.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "any",
+      "masked": true,
+      "skin": "brown",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-any-mask-03.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "any",
+      "masked": true,
+      "skin": "light",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-heavy-any-mask-04.webp",
+      "division": "men",
+      "build": "heavy",
+      "age": "any",
+      "masked": true,
+      "skin": "dark",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-giant-any-01.webp",
+      "division": "men",
+      "build": "giant",
+      "age": "any",
+      "masked": false,
+      "skin": "tan",
+      "hair": "curly",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-giant-any-02.webp",
+      "division": "men",
+      "build": "giant",
+      "age": "any",
+      "masked": false,
+      "skin": "light",
+      "hair": "slick",
+      "facial": "moustache"
+    },
+    {
+      "file": "pool/m-giant-any-03.webp",
+      "division": "men",
+      "build": "giant",
+      "age": "any",
+      "masked": false,
+      "skin": "dark",
+      "hair": "flat",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-giant-any-04.webp",
+      "division": "men",
+      "build": "giant",
+      "age": "any",
+      "masked": false,
+      "skin": "medium",
+      "hair": "pompadour",
+      "facial": "sideburns"
+    },
+    {
+      "file": "pool/m-giant-any-mask-01.webp",
+      "division": "men",
+      "build": "giant",
+      "age": "any",
+      "masked": true,
+      "skin": "brown",
+      "hair": "mask",
+      "facial": "none"
+    },
+    {
+      "file": "pool/m-giant-any-mask-02.webp",
+      "division": "men",
+      "build": "giant",
+      "age": "any",
+      "masked": true,
+      "skin": "tan",
+      "hair": "mask",
+      "facial": "none"
     }
   ]
 }
