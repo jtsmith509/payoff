@@ -5981,7 +5981,7 @@ function headlinerPanel(): HTMLElement | null {
   if (now > end || screen !== 'play') return null;
   if (!headlinerPlan() && !decemberOpen()) return h('section', { class: 'panel headliner', id: 'headliner' },
     h('h3', {}, `${Cap(classicShort())}'s headliner`),
-    h('p', { class: 'note' }, `The office starts looking for ${classic()}'s headliner in October. You can lay a feud out to week ${wkNo(end)} in the planner any time.`),
+    h('p', { class: 'note' }, `The office starts looking for ${classic()}'s headliner in October. You can start a feud on the Feuds tab any time and end it there.`),
     h('button', { id: 'december-early', onclick: () => { decemberAsked = classicWeek(); render(); } }, 'Look for candidates now'));
   const atCards = step?.kind === 'decision' && step.decision.kind === 'cards';
   const hp = headlinerPlan();
