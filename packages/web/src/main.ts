@@ -27,7 +27,9 @@ import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
-import { priceChange, rentWarning, roadConsequence, stepPrice, type HallRow } from './price-row';
+import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
+import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
+import { contractDue, markDetail, type MarkKind } from './marks';
 import { planStatus, sentences } from './plan-status';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
@@ -890,6 +892,98 @@ function roadForecast(v: OwnerView, chosen: number) {
   const lastText = loop.length ? `Last week, ${paid.toLocaleString('en-US')} over ${loop.length} loop night${loop.length === 1 ? '' : 's'} at ${price(loop[0]!.price)}${sat ? `; Saturday ${sat.attendance.toLocaleString('en-US')}` : ''}.` : null;
   return { f, last, lastText };
 }
+/**
+ * The house-fill strip (the UI polish pass, spec §4): 0 to 100% of the hall, the paid share as a fill, the forecast's
+ * low to high share as a thin bracket on the same scale, drawn open when it reaches the house ("could sell out"). The
+ * label beside it carries the figures, so the strip is never color-alone; the drawing itself is hidden from readers.
+ */
+function fillStrip(capacity: number, fill: number | null, bracket: readonly [number, number] | null, label: string, week?: number): HTMLElement {
+  const g = stripGeometry(capacity, fill, bracket), W = 120, H = 12, x = (s: number) => (s * W).toFixed(1);
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false">`
+    + `<rect class="fs-track" x="0" y="2" width="${W}" height="8" rx="2"/>`
+    + (g.fill !== null ? `<rect class="fs-fill" x="0" y="2" width="${x(g.fill)}" height="8" rx="2"/>` : '')
+    + (g.lo !== null && g.hi !== null ? `<path class="fs-bracket" d="M${x(g.lo)} 1 V11 M${x(g.lo)} 6 H${x(g.hi)}${g.open ? '' : ` M${x(g.hi)} 1 V11`}"/>` : '')
+    + '</svg>';
+  return h('span', { class: 'fill-strip', ...(g.fill !== null ? { 'data-fill': String(g.fill) } : {}),
+    ...(g.lo !== null ? { 'data-lo': String(g.lo), 'data-hi': String(g.hi) } : {}), ...(g.open ? { 'data-open': 'true' } : {}),
+    ...(week !== undefined ? { 'data-week': String(week) } : {}) }, raw(svg, 'fs-svg'), h('span', { class: 'fs-label num' }, label));
+}
+/**
+ * Each loop town's house at the draft price, as strips in the Office's Forecast details (spec §4): Easy the narrowed
+ * band, Normal the full range, as a bracket with no fill (nothing has happened yet); Hard each town's last actual house,
+ * labelled with its week, and never a bracket.
+ */
+function townStrips(v: OwnerView, pr: number): HTMLElement | null {
+  const now = game!.world.week + 1, f = blind() ? null : roadForecast(v, pr).f;
+  const rows = loopTowns(v.calendar).map((id) => townById(id)).filter((t): t is Town => !!t).map((t) => {
+    if (blind()) {
+      const lv = lastVisit(t.name, now);
+      return lv ? h('div', { class: 'strip-row', 'data-town': t.id }, h('span', { class: 'strip-town' }, t.name),
+        fillStrip(lv.n.capacity, lv.n.attendance, null, `${stripLabel(lv.n.attendance, lv.n.capacity)} (week ${wkNo(lv.r.week)})`, lv.r.week)) : null;
+    }
+    const x = f?.towns.find((y) => y.townId === t.id);
+    if (!x) return null;
+    const b: readonly [number, number] = x.floorOnly ? [x.low, x.capacity] : level() === 'easy' ? easyBand(x) : [x.low, x.high];
+    return h('div', { class: 'strip-row', 'data-town': t.id }, h('span', { class: 'strip-town' }, t.name),
+      fillStrip(x.capacity, null, b, `Forecast ${x.floorOnly ? `${x.low.toLocaleString('en-US')}+` : countRange(b[0], b[1])} of ${x.capacity.toLocaleString('en-US')}`));
+  }).filter((r): r is HTMLElement => !!r);
+  return rows.length ? h('div', { class: 'price-strips', id: 'price-strips' }, h('p', { class: 'price-halls-head' }, blind() ? "Each town's last house" : `Each town's house at ${price(pr)}`), rows) : null;
+}
+/**
+ * The minutes plot (the UI polish pass, spec §5): one column per length offered, the booker's star range as a bar on one
+ * scale (Easy the narrowed band with its centre as a dot), the chosen length filled, the booker's call ringed, "ideal"
+ * under the ideal length, and a light band over the lengths the card has no room for. It is a picture of what the buttons
+ * under it say, so it is hidden from readers; clicking a column presses that length's button.
+ */
+/** An output's text as units (spec §2): a figure keeps its label on one line; the units, and any sentence, wrap. */
+const unitsOf = (text: string): (Node | string)[] =>
+  outputUnits(text).flatMap((u, i) => [i ? ' · ' : '', u.keep ? h('span', { class: 'unit' }, u.text) : u.text]).filter((x) => x !== '');
+function minPlot(cols: readonly PlotCol[], over: (min: number) => boolean, on: number | undefined, call: number | undefined, ideal: number): HTMLElement {
+  const s = plotScale(cols, over), cw = 36, ph = 72, top = 6, gut = 26, W = gut + Math.max(1, cols.length) * cw, H = top + ph + 28;
+  const y = (v: number) => (top + ph - (Math.min(v, s.yMax) / s.yMax) * ph);
+  const g = s.cols.map((c, i) => {
+    const x0 = i * cw, cx = x0 + cw / 2, y1 = y(c.hi), y0 = y(c.lo);
+    return `<g data-min="${c.min}" class="mp-col${c.min === on ? ' on' : ''}${c.min === call ? ' call' : ''}${c.over ? ' over' : ''}">`
+      + `<rect class="mp-hit" x="${x0}" y="0" width="${cw}" height="${H}"/>`
+      + (c.over ? `<rect class="mp-over" x="${x0 + 1}" y="${top}" width="${cw - 2}" height="${ph}"/>` : '')
+      + `<rect class="mp-range" x="${cx - 7}" y="${y1.toFixed(1)}" width="14" height="${Math.max(3, y0 - y1).toFixed(1)}" rx="3"/>`
+      + (c.mid !== null ? `<circle data-dot="" class="mp-dot" cx="${cx}" cy="${y(c.mid).toFixed(1)}" r="3"/>` : '')
+      + `<text class="mp-min" x="${cx}" y="${top + ph + 12}" text-anchor="middle">${c.min}</text>`
+      + (c.min === ideal ? `<text class="mp-ideal" x="${cx}" y="${top + ph + 24}" text-anchor="middle">ideal</text>` : '')
+      + '</g>';
+  }).join('');
+  // A faint line at each whole star, labelled in the gutter, so a range reads against the scale.
+  const grid = Array.from({ length: Math.floor(s.yMax) }, (_, k) => k + 1).map((v) =>
+    `<line class="mp-grid" x1="${gut}" y1="${y(v).toFixed(1)}" x2="${W}" y2="${y(v).toFixed(1)}"/><text class="mp-tick" x="${gut - 4}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}★</text>`).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false">${grid}<line class="mp-base" x1="${gut}" y1="${top + ph}" x2="${W}" y2="${top + ph}"/><g transform="translate(${gut},0)">${g}</g></svg>`;
+  return h('div', { class: 'min-plot', 'aria-hidden': 'true', 'data-ymax': String(s.yMax),
+    onclick: (e: MouseEvent) => { const c = (e.target as Element | null)?.closest('g[data-min]') as SVGGElement | null; if (c) document.getElementById(`minutes-${c.dataset.min}`)?.click(); } }, raw(svg, 'mp-svg'));
+}
+/**
+ * A price stepper (the UI polish pass, spec §3): minus, the price in Big Shoulders, plus, over a fixed list of prices. The
+ * price itself is a spinbutton: the arrow keys step it and the list never wraps. The road's list is a window around the
+ * price (four steps either way), so it has a floor but no ceiling: no Home or End, no min or max announced. Its
+ * data-value and data-options carry what the dropdown's value and options did, for the browser checks.
+ */
+function priceStepper(id: string, list: readonly number[], value: number, label: string, onStep: (p: number) => void,
+  o: { downId: string; upId: string; downLabel: string; upLabel: string; dataValue?: string; extraClass?: string }): HTMLElement {
+  const sorted = [...list].sort((a, b) => a - b);
+  const lo = sorted[0] ?? value, hi = sorted[sorted.length - 1] ?? value;
+  const go = (p: number) => { if (p !== value) onStep(p); };
+  return h('span', { class: 'price-stepper price-control' },
+    h('button', { class: 'secondary tap44', id: o.downId, 'aria-label': o.downLabel, disabled: value <= lo, onclick: () => go(stepPrice(sorted, value, -1)) }, '−'),
+    h('span', { class: `price-value headline-figure${o.extraClass ? ` ${o.extraClass}` : ''}`, id, role: 'spinbutton', tabindex: 0, 'aria-label': label,
+      'aria-valuenow': String(value), 'aria-valuetext': price(value),
+      'data-value': o.dataValue ?? String(value), 'data-options': sorted.join(','),
+      onkeydown: (e: KeyboardEvent) => {
+        const to = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? stepPrice(sorted, value, 1) : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? stepPrice(sorted, value, -1) : null;
+        if (to === null) return;
+        e.preventDefault();
+        focusAfter = id;
+        go(to);
+      } }, price(value)),
+    h('button', { class: 'secondary tap44', id: o.upId, 'aria-label': o.upLabel, disabled: value >= hi, onclick: () => go(stepPrice(sorted, value, 1)) }, '+'));
+}
 /** The road row's consequence at each level's precision: Easy the central crowd and gate, Normal the range, Hard last week. */
 function roadConsequenceText(v: OwnerView, chosen: number): string {
   const { f, last } = roadForecast(v, chosen);
@@ -1116,6 +1210,34 @@ const bookerName = () => game!.world.characters[game!.world.promotion?.staff.boo
 function raw(markup: string, cls: string): HTMLElement { const s = document.createElement('span'); s.className = cls; s.innerHTML = markup; return s; }
 /** An icon beside its words; decorative. */
 const ic = (name: string, size = 15) => raw(iconSvg(name, size), 'icw');
+const MARK_ICON: Record<MarkKind, string> = { booked: 'ticket', locked: 'lock', winner: 'check', contract: 'memo', sides: 'sides', due: 'bell' };
+let markSeq = 0;
+/**
+ * A status mark (the UI polish pass, spec §7): a 16px icon and its word, the same detail on hover (a title) and on keyboard
+ * focus (a hidden line it's described by), never hover only. `quiet` draws the icon alone, named for a reader, where the
+ * line around it already says it (a winner's check in "X over Y"), so the line's text is unchanged.
+ */
+function mark(kind: MarkKind, x: Parameters<typeof markDetail>[1] = {}, quiet = false, inControl = false): HTMLElement {
+  const m = markDetail(kind, x);
+  if (quiet) return h('span', { class: `mark mark-${kind}`, role: 'img', 'aria-label': m.word, title: Cap(m.detail) }, raw(iconSvg(MARK_ICON[kind], 16), 'icw'));
+  // Focusable only where the detail says more than the word (the deadline, the count, who wins). Inside a control (the
+  // This week tab) it is no Tab stop of its own: the control points its aria-describedby at the detail (the final review).
+  const more = kind === 'locked' || kind === 'contract' || kind === 'due', did = `mark-d-${++markSeq}`;
+  return h('span', { class: `mark mark-${kind}`, title: Cap(m.detail), ...(more && !inControl ? { tabindex: 0, 'aria-describedby': did } : {}) },
+    raw(iconSvg(MARK_ICON[kind], 16), 'icw'), h('span', { class: 'mark-word' }, m.word), more ? h('span', { id: did, hidden: true }, m.detail) : null);
+}
+/** The wrestlers on this week's cards as they stand, while the cards are being made (the Booked mark). */
+function bookedThisWeek(): Set<string> {
+  const g = game;
+  if (!g || step?.kind !== 'decision' || step.decision.kind !== 'cards') return new Set();
+  const cards = g.draft?.key === 'cards' ? g.draft.value as WeekCards : step.decision.proposal as WeekCards;
+  return new Set([...(cards?.loop?.matches ?? []), ...(cards?.big?.matches ?? [])].flatMap((m) => m.wrestlers));
+}
+/** The answers due this week, on the tab where they're made (spec §7): a renewal or a refusal, the station's offer. */
+function dueCount(): number {
+  if (!game || game.guide) return 0;
+  return (step?.kind === 'decision' && (step.decision.kind === 'renewal' || step.decision.kind === 'refusal') ? 1 : 0) + (tvOfferWaiting() ? 1 : 0);
+}
 /**
  * The help layer (D208): a marked "?" button that opens a card saying how a screen works. It is drawn as help (its own
  * colour, a Help kicker, a dashed button) so it never reads as part of the game, and the screen keeps to the game's facts.
@@ -2942,7 +3064,8 @@ function playScreen(): HTMLElement[] {
     startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
     h('nav', { class: 'views', 'aria-label': 'Views' }, VIEWS.map(([v, label]) =>
       // Text tabs with an underline (D180): icons name states and objects, not places.
-      h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), onclick: () => openFile(v) }, label))),
+      ((due) => h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), ...(due ? { 'aria-describedby': due.querySelector('[hidden]')?.id ?? '' } : {}), onclick: () => openFile(v) }, label, due ? [' ', due] : null))(
+        v === 'week' && dueCount() ? mark('due', { count: dueCount() }, false, true) : null))),
     view !== 'week' ? viewPanel(view)
       // The week's results screen (D140) comes before the next week's desk, and before the year's review.
       : last && (resultsOpen || game!.resultsDue === last.week) ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, resultsScreen(last)))
@@ -4868,9 +4991,10 @@ function talentScreen(): HTMLElement {
   const divCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => (mixedGame() ? [{ key: 'division', label: 'Division', sort: (x: T, y: T) => (divOfId(x.r.id) < divOfId(y.r.id) ? -1 : divOfId(x.r.id) > divOfId(y.r.id) ? 1 : 0), cell: (x: T) => h('span', { class: `badge div-${divOfId(x.r.id)}` }, divOfId(x.r.id) === 'women' ? 'Women' : 'Men') }] : []);
   const divFilters = <T extends { r: OwnerRosterEntry }>() => (mixedGame() ? (['men', 'women'] as const).map((dv) => ({ key: dv, label: dv === 'women' ? 'Women' : 'Men', group: 'division', test: (x: T) => divOfId(x.r.id) === dv })) : []);
   let body: HTMLElement;
+  const booked = bookedThisWeek();
   if (talentTab === 'roster') {
     body = !rows ? h('p', { class: 'note' }, 'The roster appears with your first decision of the week.') : simTable<RosterRow>('roster-board', rows, [
-      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
+      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), mark('booked')) : wrestlerCell(x.r, x.name)) },
       { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => sideCell(x.r, o) },
       styleCol<RosterRow>(),
       ...divCols<RosterRow>(),
@@ -5248,8 +5372,8 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
     const m = n.matches.find((x) => x.slot === 'main');
     return [
       h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: () => openWeekNight(r.week, n.day) }, nightLabel(r.week, n.day as Weekday))),
-      h('td', { class: 'r num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`),
-      h('td', { class: 'r num' }, `${fullPct(n)}%`),
+      // The house as a strip (spec §4): the actual fill, the office's range for it as the bracket where the level shows one.
+      h('td', { class: 'house' }, fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week)),
       h('td', { class: 'r num' }, price(visitPrice(r, n))),
       forecasts ? h('td', { class: 'fc num' }, f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—') : null,
       shared ? null : h('td', { class: 'main' }, m ? [`${m.a} vs ${m.b}`, m.critic !== null ? h('span', { class: 'note' }, ` · ${starText(q4(m.critic))}`) : null] : h('span', { class: 'note' }, '—')),
@@ -5260,7 +5384,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { booksTowns = null; openTowns.clear(); focusAfter = 'books-visits-title'; render(); } }, 'Show all the circuit') : null,
     h('p', { class: 'ledger-said', id: 'books-visits-said' }, said),
     h('div', { class: 'scroll' }, h('table', { class: 'visits-table ledger-table' },
-      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', { class: 'r' }, 'Paid / capacity'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Ticket'), forecasts ? h('th', {}, 'Office forecast') : null, shared ? null : h('th', {}, 'Main event')),
+      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), h('th', { class: 'r' }, 'Ticket'), forecasts ? h('th', {}, 'Office forecast') : null, shared ? null : h('th', {}, 'Main event')),
       per.flatMap(({ t, visits }) => {
         const open = openTowns.has(t), earlier = visits.length - 1;
         const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); focusAfter = `visits-town-${slug(t)}`; render(); } },
@@ -5552,8 +5676,9 @@ function desk(): HTMLElement {
   // The hand-off choices sit in the bar's Delegate… beside the one primary action (D180).
   const menu = s.kind === 'decision' ? delegateMenu(`${game!.world.week}:${s.decision.key}`) : null;
   if (bar && menu) {
-    // Just before the primary action, so the two read together; at the end when the bar has none.
-    const k = bar.actions.findIndex((x) => x instanceof HTMLElement && x.classList.contains('primary'));
+    // Just before the screen's main action (the primary, or the Office's Review cards, a secondary since it commits
+    // nothing), so the two read together; at the end when the bar has none.
+    const k = bar.actions.findIndex((x) => x instanceof HTMLElement && (x.classList.contains('primary') || x.dataset.main === 'true'));
     bar.actions = k < 0 ? [...bar.actions, menu] : [...bar.actions.slice(0, k), menu, ...bar.actions.slice(k)];
   }
   return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, atCards ? showLine() : officeFold(), guideCoach(), plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
@@ -7013,7 +7138,7 @@ function championPriorities(): Priority[] {
  * then December's headliner while the shortlist is open (the line takes the December nudge's place). Only facts the
  * page already shows, at the reader's level. Not during the guide. A refusal or a renewal takes the whole desk.
  */
-interface Priority { tier: 1 | 2 | 3 | 4; kind: string; icon: string; text: string; /** The Cards' line (D191): "Vacant title · April 26". */ short?: string; go?: { id: string; label: string; to: () => void } }
+interface Priority { tier: 1 | 2 | 3 | 4; kind: string; icon: string; text: string; /** A status mark beside the line (spec §7). */ mark?: HTMLElement; /** The Cards' line (D191): "Vacant title · April 26". */ short?: string; go?: { id: string; label: string; to: () => void } }
 /** A Saturday as the Cards' line says it: "April 26". */
 const saturdayWords = (wk: number) => dateFull(saturdayOf(wk)).replace(/, \d{4}$/, '');
 function officePriorities(): Priority[] {
@@ -7044,7 +7169,7 @@ function officePriorities(): Priority[] {
     .sort((x, y) => x.deal!.endsWeek - y.deal!.endsWeek)[0];
   if (ending) {
     const n = ending.deal!.endsWeek - now;
-    out.push({ tier: 2, kind: 'deal', icon: 'edit', text: `${nameOf(ending.id)}'s deal runs out in week ${wkNo(ending.deal!.endsWeek)}, ${n === 1 ? 'next week' : `in ${n} weeks`}: ${worthText(ending.deal!, ending.id)}.`,
+    out.push({ tier: 2, kind: 'deal', icon: 'memo', mark: mark('contract', { week: wkNo(ending.deal!.endsWeek) }), text: `${nameOf(ending.id)}'s deal runs out in week ${wkNo(ending.deal!.endsWeek)}, ${n === 1 ? 'next week' : `in ${n} weeks`}: ${worthText(ending.deal!, ending.id)}.`,
       // A link from a contract opens that wrestler's file (D181), and closes back to it.
       go: { id: 'priority-go', label: `Open ${nameOf(ending.id)}'s file`, to: () => { dialogFor = { kind: 'wrestler', id: ending.id, back: 'priority-go' }; render(); } } });
   }
@@ -7080,7 +7205,7 @@ function officePriority(): HTMLElement | null {
   const p = officePriorities()[0];
   if (!p) return null;
   return h('p', { class: `office-priority tier-${p.tier}`, id: 'office-priority', 'data-kind': p.kind }, ic(p.icon, 14), h('span', {}, p.tier === 1 ? h('b', {}, 'This week · ') : p.tier === 2 ? h('b', {}, 'Coming up · ') : p.tier === 3 ? h('b', {}, 'Heads up · ') : null, p.text),
-    p.go ? [' ', h('button', { class: 'link', id: p.go.id, onclick: p.go.to }, p.go.label)] : null);
+    p.mark ? [' ', p.mark] : null, p.go ? [' ', h('button', { class: 'link', id: p.go.id, onclick: p.go.to }, p.go.label)] : null);
 }
 
 /** The big shows from this week to the end: the shows a plan can run to. */
@@ -7955,51 +8080,57 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // Review cards commits nothing (D180): the Office stays open to change until the week runs.
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
-      h('button', { class: 'primary', id: 'confirm-owner', disabled: over() || unanswered(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
+      h('button', { class: 'secondary', id: 'confirm-owner', 'data-main': 'true', disabled: over() || unanswered(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },
       guideCoach('office'),
       // The road price and what it does on one line (the text pilot, TEXT-PLAN §3): the control, then the consequence;
       // what the consequence rests on, and the rent, one click away.
-      ((gl, rows, warns, assume, road, change) => h('div', { class: 'form-row', id: 'price-row' },
-        h('span', { class: 'label' }, h('label', { for: 'price' }, adm ? 'Road price' : 'Ticket price'), adm ? h('span', { class: 'note' }, ' · Mon–Fri') : null),
-        h('span', { class: 'price-control' },
-          h('button', { class: 'secondary tap44', id: 'price-down', 'aria-label': 'Lower the road price', disabled: o.price <= prices[0]!, onclick: () => set({ price: stepPrice(prices, o.price, -1) }) }, '−'),
-          h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
-          h('button', { class: 'secondary tap44', id: 'price-up', 'aria-label': 'Raise the road price', disabled: o.price >= prices[prices.length - 1]!, onclick: () => set({ price: stepPrice(prices, o.price, 1) }) }, '+')),
+      ((gl, rows, warns, assume, road, change, strips) => h('div', { class: 'form-row', id: 'price-row' },
+        h('span', { class: 'label', id: 'price-label' }, adm ? 'Road price' : 'Ticket price', adm ? h('span', { class: 'note' }, ' · Mon–Fri') : null),
+        priceStepper('price', prices, o.price, adm ? 'Road price' : 'Ticket price', (p) => set({ price: p }),
+          { downId: 'price-down', upId: 'price-up', downLabel: 'Lower the road price', upLabel: 'Raise the road price' }),
+        // The forecast as an output, then the change against the price in force (spec §3).
         h('span', { class: 'help num', id: 'price-now' },
-          h('span', { id: 'price-attendance' }, roadConsequenceText(v, o.price)),
-          change ? [' ', h('span', { class: 'note', id: 'price-change' }, change)] : null),
-        warns.length || assume || road || gl || rows.length ? h('div', { class: 'price-more' },
+          h('span', { class: 'out', id: 'price-attendance' }, unitsOf(roadConsequenceText(v, o.price))),
+          change ? [' ', h('span', { class: 'note', id: 'price-change' }, unitsOf(change))] : null),
+        warns.length || assume || road || gl || rows.length || strips ? h('div', { class: 'price-more' },
           warns.map((w) => h('p', { class: 'warn note rent-warning' }, w)),
-          assume || road || gl ? h('details', { class: 'note', id: 'price-assumptions', open: !!gl?.short },
-            h('summary', {}, 'Last week and the forecast\'s assumptions'),
+          // One Forecast details (spec §3): the assumptions, then the rent table; the rent warnings stay outside it.
+          assume || road || gl || rows.length || strips ? h('details', { class: 'note', id: 'price-assumptions', open: !!gl?.short },
+            h('summary', {}, 'Forecast details'),
             assume ? h('p', {}, assume) : null,
             gl ? h('p', {}, h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null) : null,
-            road ? h('p', { class: 'note', id: 'price-road' }, road) : null) : null,
-          rows.length ? h('details', { class: 'note', id: 'price-halls' },
-            h('summary', {}, 'Paid seats needed to cover rent'),
+            road ? h('p', { class: 'note', id: 'price-road' }, road) : null,
+            strips,
+          rows.length ? h('div', { class: 'note', id: 'price-halls' },
+            h('p', { class: 'price-halls-head' }, 'Paid seats needed to cover rent'),
             h('table', { class: 'price-halls' },
               h('thead', {}, h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'num' }, 'Seats'), h('th', { class: 'num' }, 'Paid needed'), h('th', { class: 'num' }, 'Rent'))),
               h('tbody', {}, rows.map((r) => ((t) => h('tr', { 'data-town': r.id, ...(t ? { 'data-mid': String(Math.round(t.mid)) } : {}) },
                 h('td', {}, r.town), h('td', { class: 'num' }, r.seats.toLocaleString('en-US')),
                 h('td', { class: 'num' }, r.need === null ? 'not even full' : r.need.toLocaleString('en-US')),
-                h('td', { class: 'num' }, dollars(r.rent))))(roadForecast(v, o.price).f?.towns.find((x) => x.townId === r.id)))))) : null) : null))(
-        adm ? null : gateGoalLine(o.price), hallRows(v.calendar, o.price), rentWarnings(v, o.price), priceAssumptions(v, o.price), roadLastVisits(v.calendar), priceChange(v.ticketPrice, o.price)),
-      adm ? h('div', { class: 'form-row', id: 'sat-row' }, h('label', { class: 'label', for: 'sat-price' }, 'Saturday price'),
-        h('select', { id: 'sat-price', onchange: (e: Event) => { const x = (e.target as HTMLSelectElement).value; set(x === 'office' ? { sat: officeSat, satOffice: true } : { sat: x === '' ? null : Number(x), satOffice: false }); } },
-          h('option', { value: 'office', selected: byOffice() }, `The office's price (${price(officeSat ?? o.price)})`),
-          h('option', { value: '', selected: !byOffice() && satSel() === null }, `Same as the road (${price(o.price)})`),
-          satPrices.map((x) => h('option', { value: x, selected: !byOffice() && x === satSel() }, price(x)))),
-        // The price and what it does on one line (the text pilot, TEXT-PLAN §3): the effective price, then the consequence at
-        // the level's precision; under it the date, the hall and the paid house that covers it, then the notes and the target.
+                h('td', { class: 'num' }, dollars(r.rent))))(roadForecast(v, o.price).f?.towns.find((x) => x.townId === r.id)))))) : null) : null) : null))(
+        adm ? null : gateGoalLine(o.price), hallRows(v.calendar, o.price), rentWarnings(v, o.price), priceAssumptions(v, o.price), roadLastVisits(v.calendar), priceCompare(level(), v.ticketPrice, o.price, (p) => roadForecast(v, p).f?.crowd ?? null), townStrips(v, o.price)),
+      // Saturday's price (the UI polish pass, spec §3a): two toggles, the office's price and the road's, over the same stepper
+      // as the road row; stepping makes it the owner's own price and releases both. The stepper shows the price in force.
+      adm ? h('div', { class: 'form-row', id: 'sat-row' }, h('span', { class: 'label', id: 'sat-label' }, 'Saturday price'),
+        ((mode) => h('span', { class: 'sat-control' },
+          h('span', { class: 'sat-toggles' },
+            h('button', { class: 'ghost', id: 'sat-by-office', 'aria-pressed': String(mode === 'office'), onclick: () => set({ sat: officeSat, satOffice: true }) }, `The office's price (${price(officeSat ?? o.price)})`),
+            h('button', { class: 'ghost', id: 'sat-by-road', 'aria-pressed': String(mode === 'road'), onclick: () => set({ sat: null, satOffice: false }) }, `Same as the road (${price(o.price)})`)),
+          priceStepper('sat-price', satPrices, satPrice(), 'Saturday price', (x) => set({ sat: x, satOffice: false }),
+            { downId: 'sat-down', upId: 'sat-up', downLabel: 'Lower Saturday\'s price', upLabel: 'Raise Saturday\'s price', dataValue: mode === 'office' ? 'office' : mode === 'road' ? '' : String(satSel()) })))(
+          satMode(byOffice(), byOffice() ? null : satSel())),
+        // What the price does, at the level's precision (the text pilot, TEXT-PLAN §3), as an output; the range or the
+        // assumption in one Forecast details; under it the date, the hall and the paid house that covers it, the notes, the target.
         ((sl, gl) => [h('span', { class: 'help num', id: 'sat-now' },
-            h('span', { class: 'num', id: 'sat-eff' }, `= ${price(satPrice())}`),
-            sl.expected ? [' · ', h('span', { id: 'sat-expected' }, sl.expected)] : null,
-            sl.range ? h('details', { class: 'note', id: 'sat-range' }, h('summary', {}, 'Range'), sl.range) : null,
-            // Normal's assumption opens like Easy's range: a tooltip doesn't reach a phone (the text pilot's final review).
-            !sl.range && sl.why ? h('details', { class: 'note', id: 'sat-why' }, h('summary', {}, 'What it assumes'), sl.why) : null),
+            sl.expected ? h('span', { class: 'out', id: 'sat-expected' }, unitsOf(sl.expected)) : null,
+            sl.range || sl.why ? h('details', { class: 'note', id: 'sat-details' }, h('summary', {}, 'Forecast details'),
+              sl.range ? h('p', { id: 'sat-range' }, sl.range) : null,
+              // Normal's assumption opens like Easy's range: a tooltip doesn't reach a phone (the text pilot's final review).
+              !sl.range && sl.why ? h('p', { id: 'sat-why' }, sl.why) : null) : null),
           h('div', { class: 'price-more' },
             h('p', { class: 'note', id: 'sat-line', 'data-this': sl.thisWeek ? 'true' : null }, sl.line),
             satNote() ? h('p', { class: 'note', id: 'sat-note' }, satNote()) : null,
@@ -8384,7 +8515,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           };
           return h('div', { class: `bout${slot === 'main' ? ' main' : ''}${open ? ' open' : ''}` },
             h('div', { class: 'c-slot slot' }, SLOT_NAMES[slot] ?? slot),
-            h('div', { class: 'c-match' }, h('div', { class: 'versus' }, who(a), h('em', {}, 'vs'), who(b)),
+            h('div', { class: 'c-match' }, h('div', { class: 'versus' }, who(a), m.plannedWinner === a ? mark('winner', {}, true) : null, h('em', {}, 'vs'), who(b), m.plannedWinner === b ? mark('winner', {}, true) : null),
+              ((sa, sb) => (sa && sa === sb ? mark('sides', { side: sa }) : null))(game!.world.wrestlers[a]?.alignment, game!.world.wrestlers[b]?.alignment),
               belt && carriesTitle(m, belt) ? h('span', { class: 'badge title-badge', id: id('title-badge') }, ic('trophy', 12), belt.holder === null ? `For the vacant ${belt.name}` : `${nameOf(belt.holder)} defends the ${belt.name}`) : null,
               belt && carriesTitle(m, belt) && m.finish === 'dq' ? h('span', { class: 'note', id: id('title-dq') }, belt.holder === null ? ' A DQ leaves the title vacant.' : ' A DQ keeps the title with the champion.') : null,
               // The stipulation on the row, so a card the owner edits here shows what it's booked as (final review).
@@ -8779,7 +8911,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const FINS = fopts.map((o) => o.finish);
       const heats = new Map(FINS.map((f) => [f, blind() ? null : pairHeat(s.blowoff === true, f)] as const));
       const CROWD: Record<string, string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more', draw: 'wants the rematch' };
-      const finishOpts = fopts.map(({ finish: f, falls, enabled, why: off }) => {
+      // The Star Power bar (spec §5): before a winner each finish's share of the swing, after it the amount it moves; one
+      // scale over the table; the words stay beside it. Hard has no Star Power column, so no bar.
+      const SHARE: Record<string, number> = { clean: 1, dirty: 0.5, dq: 0.2, draw: 0 };
+      const spW = barWidths(fopts.map(({ finish: f }) => (f === 'draw' ? 0 : s.plannedWinner ? swing(s.plannedWinner, f) : SHARE[f] ?? 0)));
+      const finishOpts = fopts.map(({ finish: f, falls, enabled, why: off }, fi) => {
         const hf = heats.get(f) ?? null;
         const share = f === 'clean' ? 'the full swing' : f === 'dirty' ? 'half the swing' : f === 'draw' ? 'none: nobody wins' : 'a fifth of the swing';
         const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
@@ -8800,7 +8936,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           h('span', { class: 'so-top ft-name' }, h('b', {}, label), falls ? h('span', { class: 'note ft-falls num' }, ` ${FALL_WORDS[falls]}`) : null,
             call?.finish === f ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null, premMark(s.plannedWinner, f === 'draw' ? undefined : f),
             off ? h('span', { class: 'note ft-off' }, off) : null),
-          rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `), h('span', { class: 'so-v num' }, v))));
+          rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `),
+            k === 'Star Power' ? h('span', { class: 'sp-bar', 'aria-hidden': 'true', 'data-w': spW[fi]!.toFixed(3), style: `--w: ${spW[fi]!.toFixed(3)}` }) : null,
+            h('span', { class: 'so-v num' }, v))));
       });
       // A falls bout won: 2–1, or 2–0 in straight falls (a sweep moves more Star Power and rates a little lower).
       const fallsPick = rules && s.stip === 'falls' && s.finish && s.finish !== 'draw'
@@ -8829,8 +8967,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const ideal = Math.min(MATCH_MINUTES_MAX, Math.max(rec, floorMin));
       const lengths = s.finish === 'draw' ? drawMinutes(base.kind)
         : [...new Set([...(ideal > rec ? [ideal, ideal + 3, ideal + 6, ideal + 10] : [rec - 6, rec - 3, rec, rec + 3]), stamina + 3, ...(call?.minutes ? [call.minutes] : [])].map((x) => Math.max(floorMin, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
+      const fcs = new Map(lengths.map((m) => [m, forecastBout(d, base.kind, pair, b.active, size, m, builtShares(base, b.active, size), pacedOf(s, d.view))] as const));
       const minOpts = lengths.map((m) => {
-        const f = forecastBout(d, base.kind, pair, b.active, size, m, builtShares(base, b.active, size), pacedOf(s, d.view));
+        const f = fcs.get(m) ?? null;
         const mark = m === ideal ? 'ideal' : f?.length === 'long' ? 'tired' : f?.length === 'short' ? 'rushed' : null;
         const detail = [blind() || !f ? null : starRange(f), mark].filter(Boolean).join(' · ') || null;
         return opt(`minutes-${m}`, s.minutes === m, call?.minutes === m, `${m} min`, detail, () => { delete b.typed; const r = pickMinutes(live(), m); set(r.slot, true, r.note); });
@@ -8870,7 +9009,16 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           guideStep() === 'details' && game?.guide ? h('p', { class: 'coach-note', id: 'guide-finish' }, h('b', {}, 'Finish: '), 'a dirty finish or a DQ protects the loser. Keep the booker\'s time, then press Lock & next in the bar below.') : null,
           finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
           ((f) => (f ? h('p', { class: 'note', id: 'fit-finish' }, `${fitWords(f, name)}, whichever finish you choose, if they both work it together.`) : null))(pairFit(d.view, pair))),
-        step(stipStep ? 4 : 3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
+        ((fs) => {
+          // The minutes plot above the buttons (spec §5): Easy the narrowed band and its centre, Normal the range, Hard none.
+          if (blind()) return fs;
+          const easy = level() === 'easy';
+          const cols: PlotCol[] = lengths.flatMap((m) => { const f = fcs.get(m); if (!f) return [];
+            const mid = f.stars.mid;
+            return [{ min: m, lo: easy ? mid - (mid - f.stars.low) * EASY_NARROW : f.stars.low, hi: easy ? mid + (f.stars.high - mid) * EASY_NARROW : f.stars.high, mid: easy ? mid : null }]; });
+          if (cols.length) fs.insertBefore(minPlot(cols, (m) => otherMin + m > room, s.minutes, call?.minutes, ideal), fs.querySelector('.step-options'));
+          return fs;
+        })(step(stipStep ? 4 : 3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy)),
         which === 'loop' ? tvConsider(pair, s.finish, call?.finish ?? recIdea.finish, d.view.calendar.week) : null,
       ];
     };
@@ -9090,7 +9238,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       h('ol', { class: 'slots', 'aria-label': 'The card so far' }, b.slots.map((s, k) => {
         const state = k === b.active ? 'active' : s?.locked ? 'locked' : s && (s.wrestlers || s.one) ? 'draft' : 'open';
         return h('li', { class: `slot-row ${state}${k === flash ? ' just-locked' : ''}`, id: `slot-${k}`, tabindex: -1, 'aria-current': state === 'active' ? 'step' : undefined },
-          h('span', { class: 'slot-name' }, state === 'locked' ? ic('lock', 12) : null, slotTitle(k, size), state === 'draft' ? h('span', { class: 'badge warn' }, 'Draft') : null, state === 'active' ? h('span', { class: 'now-tag' }, 'Booking now') : null),
+          h('span', { class: 'slot-name' }, slotTitle(k, size), state === 'locked' ? mark('locked', s?.plannedWinner ? { winner: name(s.plannedWinner) } : {}) : null, state === 'draft' ? h('span', { class: 'badge warn' }, 'Draft') : null, state === 'active' ? h('span', { class: 'now-tag' }, 'Booking now') : null),
           titled(state === 'active' ? h('span', { class: 'now slot-what' }, s?.wrestlers ? h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`) : s?.one ? h('b', { class: 'slot-pair' }, `${name(s.one)} vs …`) : h('span', { class: 'note' }, 'Pick a matchup')) : h('span', { class: 'slot-what' }, s ? slotLine(s) : h('span', { class: 'note' }, 'Open'))),
           state === 'locked' || state === 'draft' ? h('span', { class: 'row', style: 'gap: 4px' },
             h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Change the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s!, locked: false }; b.active = k; focusAfter = 'bout-title'; commitNote(`Reopened the ${slotTitle(k, size).toLowerCase()}: it's unlocked until you lock it again.`, 'cards'); save(); render(); } }, ic('edit', 13), 'Change'),
@@ -9491,6 +9639,7 @@ function wrestlerFile(id: string): HTMLElement {
         pf ? h('p', { class: 'tf-style', id: 'card-style' }, styleLine(pf), pf.role ? h('span', { class: 'tf-role', id: 'card-role' }, pf.role) : null) : null,
         pf ? h('dl', { class: 'tf-fields', id: 'card-billing' },
           field('Billed from', pf.billedFrom, 'card-from'), field('Height', heightText(pf.heightIn), 'card-height'), field('Weight', `${pf.weightLb} lb`, 'card-weight')) : null,
+        ((dl) => (dl && contractDue(dl.endsWeek, g.world.week + 1, g.world.wrestlers[id]?.status) ? h('p', { class: 'tf-note', id: 'card-contract' }, mark('contract', { week: wkNo(dl.endsWeek) })) : null))(r && 'deal' in r ? (r as OwnerRosterEntry).deal : undefined),
         att ? h('p', { class: 'tf-att', id: 'card-attraction' }, `${Cap(att.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `${he.his} tour is over (weeks ${att.from}–${att.to})` : attractionDates(att, Math.max(g.world.week + 1, att.from))}`) : null)),
     r ? sec('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
       field('Legal name', r.legalName ?? name, 'card-legal'), field('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
@@ -10359,10 +10508,11 @@ function dealCell(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } |
   // A fold, not hover text, so a tap opens the why on a phone (Codex P3); the fold carries the fix (2026-12-11).
   const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.`;
   const id = `short-${r.id}`;
-  const mark = sh === 'no' ? null : h('details', { class: 'short-mark', id, ...(openDetails.has(id) ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add(id); else openDetails.delete(id); } },
+  const short = sh === 'no' ? null : h('details', { class: 'short-mark', id, ...(openDetails.has(id) ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add(id); else openDetails.delete(id); } },
     h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why), underpayFixEl(r, office));
   // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
-  return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`), mark);
+  return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`),
+    game && contractDue(dl.endsWeek, game.world.week + 1, r.status) ? mark('contract', { week: wkNo(dl.endsWeek) }) : null, short);
 }
 
 /** The Office's Underpaid list (2026-12-11): each active wrestler paid under his worth, with the same Raise as his mark. */
@@ -11387,12 +11537,14 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
             // saved before it keeps the hall's rent beside the gate under the hall rules (D198), marked when the gate fell short.
             n.money ? h('span', { class: `note night-net${n.money.net < 0 ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-net`, title: 'The night\'s profit or loss: open the night for its working' }, ` · ${signedDollars(n.money.net)} on the night`)
               : game!.world.halls ? ((hr) => h('span', { class: `note night-rent${n.gate < hr ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-rent` }, ` · hall ${dollars(hr)}`))(nightRent(r.week, n)) : null)),
+        // The night's house as a strip (spec §4): the actual fill, never a bracket.
+        n.capacity > 0 ? h('p', { class: 'night-house' }, fillStrip(n.capacity, n.attendance, null, stripLabel(n.attendance, n.capacity), r.week)) : null,
         n.money ? nightBooks(n, `${nightId(r, n.day, prefix)}-books`) : null,
         h('div', { class: 'scroll' }, h('table', {},
           h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
           n.matches.slice().reverse().map((m) => h('tr', m.id ? { 'data-bout': m.id } : {},
             h('td', { class: 'note' }, SLOTS[m.slot] ?? m.slot),
-            h('td', { class: 'res' }, m.winner ? [whoByName(m.winner), h('span', { class: 'note' }, ' over '), whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), h('span', { class: 'note' }, ' vs '), whoByName(m.b)],
+            h('td', { class: 'res' }, m.winner ? [whoByName(m.winner), mark('winner', {}, true), h('span', { class: 'note' }, ' over '), whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), h('span', { class: 'note' }, ' vs '), whoByName(m.b)],
               m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null,
               m.tiredAfter !== undefined ? h('div', { class: 'note warn ran-long' }, 'Ran long: this pair tired before the end, and the match paid for the extra minutes.') : null,
               estimateLine(r, m)),

@@ -1281,6 +1281,8 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .ledger-figure .label { font-size: 12px; }
 .ledger-value { font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1.05; overflow-wrap: anywhere; }
 .ledger-figure.lead .ledger-value { font-size: 40px; }
+/* The type rule (the UI polish pass): cash on hand is the Books' one headline figure; the other figures are outputs. */
+.ledger-figure:not(.lead) .ledger-value { font-family: var(--body); font-weight: 700; font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .ledger-figure.down .ledger-value { color: var(--bad); } .ledger-figure.up .ledger-value { color: var(--ok); }
 .ledger-sec { display: grid; gap: 10px; min-width: 0; padding-top: 8px; border-top: 2px solid var(--ink); }
 .ledger-sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -1651,6 +1653,17 @@ button:not(.tab):not(.primary)[aria-pressed="true"] { background: var(--accent-s
 button:disabled, button.primary:disabled, button.ghost:disabled { background: var(--sunken); border: 1px dashed var(--line-2); color: var(--muted); box-shadow: none; filter: none; opacity: 1; cursor: not-allowed; transform: none; }
 button.link:disabled { background: none; border: 0; }
 button.link:active:not(:disabled) { color: var(--accent); }
+/* ---- the UI polish pass (spec §1–2): selection follows intent; one pressed look for quiet controls; the type rule ---- */
+/* A control, a tab, a disclosure's summary and a drag surface never select text; reports, tables, figures and names do. */
+button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-stepper, .step-options { -webkit-user-select: none; user-select: none; }
+/* A field inside a no-select row stays typeable and selectable (iOS Safari honours an ancestor's none; the final review). */
+:is(.running-order, .slots, .slot-row, .lineup, .step-options) :is(input, textarea, select) { -webkit-user-select: text; user-select: text; }
+.tab:active:not(:disabled) { background: var(--pressed); }
+/* An output: a forecast or comparison, bold Public Sans with tabular figures; a unit keeps a figure with its label. */
+.out { font-family: var(--body); font-weight: 700; font-size: 18px; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--ink); }
+.unit { white-space: nowrap; }
+/* The one headline figure on a surface: the price in its stepper, cash on hand, a finished card's result. */
+.headline-figure { font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 
 /* ---- the action bar (D146): every screen commits its decision in the same place ---- */
 .action-bar { position: sticky; bottom: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 -20px; padding: 10px 20px; background: var(--surface); border-top: 2px solid var(--ink); box-shadow: 0 -10px 20px -16px rgba(0, 0, 0, .5); }
@@ -1844,7 +1857,7 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
    house): it shows in full, and its row grows to fit (I287). */
 /* Saturday's price row and the new market's (the 0.57.0 review): each figure on its own line, never clipped. */
 .form-row > #price-now, .form-row > #sat-now, .form-row > #bids-market-help, .form-row > #bids-market-floor, .form-row > #bids-market-draw, .form-row > #bids-market-plan { display: block; -webkit-line-clamp: none; overflow: visible; }
-#sat-range summary, #sat-why summary { cursor: pointer; }
+#sat-details summary, #price-assumptions summary { cursor: pointer; }
 /* The new market's lines under its control (the 0.58.0 review): across the control's and the help's columns, not
    squeezed into the label's and the select's. */
 @media (min-width: 641px) { .form-row > #bids-market-floor, .form-row > #bids-market-draw, .form-row > #bids-market-plan { grid-column: 2 / -1; } }
@@ -2417,15 +2430,59 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 @media (max-width: 640px) { .tap44 { min-height: 44px; min-width: 44px; } }
 /* The road price row (the text pilot, TEXT-PLAN §3): the control, then what it does; the rest one click away. */
 #price-row .price-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
-#price-row .price-control select { flex: 1 1 auto; min-width: 0; width: auto; }
-#price-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
+/* The price stepper (the UI polish pass): the price itself in Big Shoulders between minus and plus, a spinbutton. */
+.price-stepper { display: inline-flex; align-items: center; gap: 6px; }
+.price-stepper .price-value { min-width: 3.6em; padding: 2px 8px; text-align: center; font-size: 28px; line-height: 1.1; color: var(--ink); border-bottom: 2px solid var(--ink-line); cursor: default; }
+.price-stepper .price-value:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#price-row .price-control button, #sat-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
 #price-row #price-attendance { color: var(--ink); font-weight: 600; }
 #price-row .price-more, #sat-row .price-more { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 #price-row .price-more p, #sat-row .price-more p { margin: 0; }
-/* Saturday's row: the effective price and what it draws on the select's line, the Range a small detail beside them. */
-#sat-row #sat-expected { color: var(--ink); font-weight: 600; }
-#sat-row #sat-range, #sat-row #sat-why { display: inline-block; margin-left: 10px; vertical-align: top; }
-#sat-row #sat-range[open], #sat-row #sat-why[open] { display: block; margin: 4px 0 0; }
+/* Saturday's row (the UI polish pass): two toggles for the prices it can follow, then its own stepper; what it draws as an
+   output, the range or the assumption in one Forecast details beside it. */
+#sat-row .sat-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+#sat-row .sat-toggles { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+#sat-row .sat-toggles button { min-height: 36px; padding: 0 12px; }
+#sat-row #sat-details { display: inline-block; margin-left: 10px; vertical-align: top; }
+#sat-row #sat-details[open] { display: block; margin: 4px 0 0; }
+#sat-row #sat-details p { margin: 4px 0 0; }
+/* The house-fill strip (the UI polish pass, spec §4): one crowd tone for the fill whatever the house, the forecast a thin
+   bracket on the same scale, the figures in the label beside it. The tone follows the occupancy chart's in both themes. */
+:root { --fill-strip: var(--chart-crowd); }
+.fill-strip { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; white-space: nowrap; }
+.fill-strip .fs-svg { display: inline-flex; line-height: 0; }
+.fill-strip .fs-track { fill: var(--line); }
+.fill-strip .fs-fill { fill: var(--fill-strip); }
+.fill-strip .fs-bracket { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.fill-strip .fs-label { color: var(--ink-2, var(--ink)); font-variant-numeric: tabular-nums; }
+.price-strips { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.price-strips .strip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.price-strips .strip-town { min-width: 7em; }
+.night-house { margin: 4px 0; }
+/* The six marks (the UI polish pass, spec §7): a 16px icon and its word; hover and focus show the same detail. */
+.mark { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1.2; color: var(--ink-2); white-space: nowrap; vertical-align: middle; border-radius: 4px; }
+.mark .icw svg { width: 16px; height: 16px; }
+.mark:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mark-due { color: var(--accent-text); font-weight: 600; }
+.mark-contract { color: var(--warn); }
+.versus .mark-winner { color: var(--ok); }
+/* The minutes plot and the Star Power bar (the UI polish pass, spec §5): pictures of what the words beside them say. */
+.min-plot { margin: 2px 0 8px; overflow-x: auto; max-width: 100%; }
+.min-plot svg { display: block; }
+.min-plot .mp-hit { fill: transparent; cursor: pointer; }
+.min-plot .mp-over { fill: var(--sunken); }
+.min-plot .mp-base { stroke: var(--line-2); stroke-width: 1; }
+.min-plot .mp-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; }
+.min-plot .mp-tick { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.min-plot .mp-range { fill: var(--line-2); }
+.min-plot .mp-col.on .mp-range { fill: var(--ink); }
+.min-plot .mp-col.call .mp-range { stroke: var(--accent); stroke-width: 2; }
+.min-plot .mp-dot { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+.min-plot .mp-min, .min-plot .mp-ideal { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.min-plot .mp-ideal { fill: var(--ink-2); }
+.min-plot .mp-col:hover .mp-range { fill: var(--ink-2); }
+.ft-row .sp-bar { display: inline-block; vertical-align: middle; width: calc(var(--w, 0) * 40px); height: 6px; margin-right: 6px; border-radius: 3px; background: var(--ink-2); }
+@media (max-width: 640px) { .fill-strip { white-space: normal; flex-wrap: wrap; } }
 /* The Office's status in one flat line; Talent a small button in the label's column, the week's changes beside it. */
 .office-status { margin: 0; }
 #talent-row .label #open-talent { width: auto; height: 36px; min-height: 36px; padding: 0 12px; gap: 6px; }
@@ -2441,7 +2498,8 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
   /* Joined, the status runs to three lines at 390px: each part keeps its own line (TEXT-PLAN §3, the builder's call). */
   .office-status .sep { display: none; }
   .office-status .sp, .office-status #payroll-receipt { display: block; }
-  #price-row .price-control button { width: 44px; height: 44px; min-height: 44px; }
+  #price-row .price-control button, #sat-row .price-control button { width: 44px; height: 44px; min-height: 44px; }
+  #sat-row .sat-toggles button { min-height: 44px; }
 }
 /* ---- the mail on 1952 paper (Parking lot 73) ----
  * Each sender on his own stock: the station's letterhead typed on a typewriter, the booker's Courier memo, the

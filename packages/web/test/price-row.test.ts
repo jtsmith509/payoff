@@ -1,6 +1,6 @@
 /** The road price row (the text pilot, TEXT-PLAN §3): the steps, the consequence at each level, the rent warning. */
 import { describe, expect, it } from 'vitest';
-import { priceChange, rentWarning, roadConsequence, stepPrice } from '../src/price-row';
+import { outputUnits, priceChange, priceCompare, satMode, rentWarning, roadConsequence, stepPrice } from '../src/price-row';
 
 describe('the road price row', () => {
   it('steps along the price list and stops at its ends', () => {
@@ -37,4 +37,32 @@ describe('the road price row', () => {
     expect(rentWarning('standard', 'Lone Pine', 600, { low: 50, mid: 70 }, 700)).toBe("Lone Pine can't cover the rent at this price, even full");
     expect(rentWarning('hard', 'Lone Pine', 600, { low: 50, mid: 70 }, 700)).toBeNull();
   });
+  it('compares the draft against the forecast at the price in force, never last week', () => {
+    const at = (p: number) => (p === 200 ? { mid: 2140, low: 1900, high: 2380 } : { mid: 1980, low: 1760, high: 2200 });
+    expect(priceCompare('easy', 200, 200, at)).toBeNull();
+    expect(priceCompare('easy', 200, 225, at)).toBe('$2.00 → $2.25 · about 160 fewer paid than at $2.00');
+    expect(priceCompare('standard', 200, 225, at)).toBe('$2.00 → $2.25 · about 160 fewer paid than at $2.00');
+    expect(priceCompare('easy', 225, 200, at)).toBe('$2.25 → $2.00 · about 160 more paid than at $2.25');
+    expect(priceCompare('hard', 200, 225, at)).toBe('$2.00 → $2.25');
+    expect(priceCompare('easy', 200, 225, () => null)).toBe('$2.00 → $2.25');
+    expect(priceCompare('standard', 200, 225, () => ({ mid: 2000, low: 1800, high: 2200 }))).toBe('$2.00 → $2.25 · about the same paid as at $2.00');
+  });
+  it("says which Saturday price is in force: the office's, the road's, or a price of the owner's own", () => {
+    expect(satMode(true, 300)).toBe('office');
+    expect(satMode(false, null)).toBe('road');
+    expect(satMode(false, 250)).toBe('own');
+    // The office's price wins when it equals the road's: only the toggle the owner pressed shows pressed.
+    expect(satMode(true, null)).toBe('office');
+  });
+
+  it('keeps a figure with its label but lets a sentence wrap (final review: Easy scrolled sideways at 390px)', () => {
+    expect(outputUnits('~6,923 paid · $14,275–$16,863 at the gate')).toEqual([
+      { text: '~6,923 paid', keep: true }, { text: '$14,275–$16,863 at the gate', keep: true }]);
+    expect(outputUnits('5,823–8,010 paid')).toEqual([{ text: '5,823–8,010 paid', keep: true }]);
+    // A sentence without a figure, or a long one, wraps like prose.
+    expect(outputUnits('Opening price. We\'ll have attendance to go on next week.').every((u) => !u.keep)).toBe(true);
+    expect(outputUnits('No estimate: the office\'s Saturdays are monthly shows, and the Classic draws above them.')[0]?.keep).toBe(false);
+    expect(outputUnits('').length).toBe(0);
+  });
 });
+

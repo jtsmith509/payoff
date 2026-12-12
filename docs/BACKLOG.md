@@ -643,6 +643,24 @@ Today the booker decides every promo on the cards: one per building feud on the 
 - **Valets:** period-true from the late 1940s (a showman's valet in the ring before the bout); a valet lifts the entrance and the wrestler's Look-led draw, and can be part of a premise.
 - **Ties:** item 2 (segments and minutes), item 6 (managers as attractions), item 19 (gimmicks by era), item 20 (the manager's cane), the speaker's promo (D164), the TV interview (D166). The only manager in the game today is the visiting star's business manager in Three Saturdays (D192), who negotiates terms and isn't a ringside character.
 
+## 76. Art direction and portraits, after the UI polish pass (raised 2026-12-12)
+
+**Status:** raised, next — the UI polish pass it waited on shipped (I311, 2026-12-12). The owner's order (2026-12-12): the UI polish pass first (`docs/superpowers/specs/2026-12-12-ui-polish-design.md`), then this, then the promo editor (75), then the universe (71); nothing designed
+
+The owner pasted an art-direction review and a second opinion on polish against depth (both "polish first"). What it asks for, to bring to this item's design:
+
+- **One visual world:** a 1950s American sports magazine (halftone, letterpress, handbills, typewritten letters, carbon contracts, stubs, marquees, ledgers) in place of three competing languages (letterpress paper, pixel-art buildings, flat geometric portraits).
+- **Tokens proposed:** newsprint #F3EBDD, midnight navy #142338, oxblood #8B302B, antique brass #C59A50, forest green #315D45, charcoal #454541; a heavy condensed display sans, an editorial serif and a humanist UI sans, with tabular numerals; limited-colour halftone; texture sparingly. The polish pass's controls and pictures are built on tokens so this palette and type can be swapped in without rebuilding the screens.
+- **Portraits first:** legible at 48px, a bust, a square headshot and a three-quarter pose per wrestler, with named looks (Condor's bird mask, Flash Radford's clean-cut smile, the Weasel's receding hair and grin, Kruger's neck and stillness, Steady Sam Calder's cauliflower ears, Sunny Sam Hale, the Phantom Terror's mask) and a portrait and fixed place for Stan Colter. Generated wrestlers need the same system (the universe, 71).
+- **Later in the same direction:** a ringside title screen, the Office as headquarters, a navigation hierarchy, a three-pane booking screen, phone layouts (roster table 1,525px in a 427px column; 18px targets), pacing tiers up to a finale sequence, a victory screen with a season retrospective, sound, records and collectibles.
+- **Second opinion's allocation for the cycle:** UI/UX 35%, art and portraits 25%, presentation and sound 15%, mechanics, balance and bugs 15%, groundwork for later depth 10%; major mechanics frozen meanwhile; then put the polished Road to December in front of 20–50 strangers.
+
+## 77. The booker's falls call sinks the local-star plan's first date in Three Saturdays (raised 2026-12-12)
+
+**Status:** raised. Found by browser check 129 during the UI polish pass (I311). On territory 2, in the local-star approach, the booker books the first of the visitor's dates (the prospect against him) as two out of three falls at 20 minutes or more. The prospect tires over that length, so the match comes out about 1.4★, under the 1.6★ the visitor's manager asks before he'll put a local over. A player who takes the booker's call loses the plan's first step. Check 129 now books that date as a straight match at the pair's ideal length: a test workaround, not a fix.
+
+What to settle: whether the booker's finishes pass should weigh a worker's stamina and the manager's star ask when it picks falls and length for that date (the likely fix), or whether the forecast should warn that this call falls short of the ask. Add a check that keeps the booker's call and meets the ask.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
