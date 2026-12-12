@@ -132,7 +132,8 @@ includes prospects who came and went: the engine moves a prospect who leaves uns
 departure would shift the faces of everyone created after them.
 - **division:** from the character;
 - **masked:** from the ring name (`isMaskedRingName`); ring names are set when a wrestler is generated and never change;
-- **build:** men by billed weight class (light heavyweight → `light`, heavyweight → `heavy`, giant → `giant`); women
+- **build:** men by billed weight class, from the billed weight alone (never the Special Attraction record, which can
+  be set mid-game) (light heavyweight → `light`, heavyweight → `heavy`, giant → `giant`); women
   by billed weight against a fixed constant in the module (the median of generated women's billed weights, measured
   once and written down; never computed from the roster, which would change), under it `lean`, else `strong`;
 - **age band:** the age at the later of the world's first week and the week the person turned 22 (`u30`, `30s` for
@@ -142,10 +143,13 @@ departure would shift the faces of everyone created after them.
   painted face keeps the drawn face's colouring where the pool allows.
 
 The assignment walks everyone ever created, `world.characters` and `world.pastProspects`, in creation order (by the
-number in the id), skipping staff and the named. For each it takes the pool entries with the same division and mask
-and scores them: build mismatch 4, age band mismatch 2, each look hint mismatch 1, and 3 if the image has been given
-to anyone earlier. Lowest score wins; among equal scores the image whose last use is oldest wins (never-used first),
-then a hash of the id and the image key. Each person's pick depends only on people created before them, who never
+number in the id), skipping staff and the named. For each it takes the pool entries with the same division, mask,
+build and age band; if there are none (masked and giant images are "any age"), the same division, mask and build;
+if none, the same division and mask. Within that set it scores each image: 10 for each time it has already been
+given, plus 1 for each look hint that differs. Lowest score wins; among equal scores the image whose last use is
+oldest wins (never-used first), then a hash of the territory seed, the id and the image key. (Revised in planning,
+2026-12-12: hard sets in place of weighted build and age mismatches, so within a set no image is given a second time
+until every image in it has been given once.) Each person's pick depends only on people created before them, who never
 leave the walk, so no arrival or departure changes anyone's face. Repeats wait until a cell is used up, and when one
 comes it takes the face of whoever had it longest ago, usually a prospect long gone or a wrestler who has left. A
 masked wrestler with no masked pool image of the right division, or anyone whose division has no pool images, gets
@@ -160,20 +164,23 @@ a portrait shows none (the booker's line works without one today).
 
 ### 3. Where portraits show
 
-One rendering entry point replaces `portraitSvg` at its call sites: `portraitImg(id, size, crop)` for HTML and
-`portraitImageSvg(id, box, crop)` for portraits inside SVGs. Both fall back to today's drawn portrait for `drawn`.
+The painted image goes in where the drawn one is made: `portraitSvg` and `inkPortraitSvg` draw an SVG `<image>` of
+the painted portrait when there is one, and today's drawing when not, so every caller (faces in HTML, banners,
+clippings, the paper's photos, the card) changes together. (Revised in planning, 2026-12-12: an SVG image in place of an
+HTML `<img>`, since most faces sit inside larger SVGs; the portrait keeps its label or `aria-hidden` as today.) Up to
+72 px the head is used; above, the bust, cropped to a square from its top.
 
 | Place | Today | Painted |
 |---|---|---|
-| Faces in tables, running order, roster, marks (`face()`, 28 px) | `portraitSvg` 28 | `head` in an `<img>`, 28 px, with the side's frame colour as a 2 px ring |
+| Faces in tables, running order, roster, marks (`face()`, 28 px) | `portraitSvg` 28 | `head`, 28 px, with the side's frame colour as a 2 px ring |
 | The wrestler file (`tp-face`, 72 px) | `portraitSvg` 72 | `head`, 72 px |
 | Trading card, Show File pair and corners | `portraitSvg` | `bust` |
 | Match banners (`bannerSvg`) | inline SVG faces | `<image>` of the `head` inside the banner's SVG |
 | Every ink portrait on paper: the Courier photo, championship photo, clipping photo, Saturday bill faces, the trading card's series ink (`inkPortraitSvg` and its callers) | drawn face recoloured to the paper's ink | `<image>` of the `bust`/`head` with an SVG filter mapping its lightness onto that paper's ink and paper colours, so it prints in that paper's ink |
 | The booker's words (`#intro-booker` and the other booker quotes) | none | the booker's `head`, 48 px, beside the quote |
 
-Every `<img>` has `alt` with the billed name where a name isn't already beside it, `alt=""` where it is; width and
-height are set so nothing shifts as images decode; `decoding="async"`.
+Each portrait keeps today's labelling (a label where one is passed, hidden from screen readers where the name is
+beside it) and its fixed width and height, so nothing shifts as images decode.
 
 ### 4. Shipping in steps
 
@@ -187,9 +194,8 @@ height are set so nothing shifts as images decode; `decoding="async"`.
 
 - **Unit:** the named table against a fresh start of each written scenario on territory 2; every face is unchanged
   after a week where a prospect arrives and another leaves unsigned (and after a save and reload); no man gets a
-  woman's portrait, no unmasked wrestler a masked one; on 50 random territories, played to takeover and to a year
-  later, no image is shared by two people on the current roster while a same-cell image is held only by someone
-  gone; every manifest entry has its derivatives at their sizes; the size budget.
+  woman's portrait, no unmasked wrestler a masked one; on 50 random territories at the start and 10 played a year,
+  within each set of images the times each has been given never differ by more than one; every manifest entry has its derivatives at their sizes; the size budget.
 - **Browser:** faces render as images on the roster, the wrestler file, the trading card, a banner, the Courier photo
   and the booker's quote, with no broken images, at 1100 px and 390 px; a drawn fallback still renders when the data
   has no match; screenshots for the owner.
