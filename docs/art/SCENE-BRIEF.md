@@ -34,10 +34,12 @@ Two treatments, both printed, chosen at the style frames (batch 1):
   #F3EBDD, midnight navy #142338, oxblood #8B302B, antique brass #C59A50, forest green #315D45, charcoal #454541.
   Lamplight and lit bulbs are brass; night is navy; brick is oxblood.
 
-**The proposal (the owner decides at the style frames):** B for the places (the title, the arena front, the marquee, the
+**Chosen at the style frames (the owner, 2026-12-12):** B for the places (the title, the arena front, the marquee, the
 arena inside, the road, the halls, the office wall), and A for what is a photograph in the story (the Courier's and
 the clipping's ring photos, the print inside the champion's frame). A sports magazine of 1952 carried both: illustrated
-covers and halftone news pictures.
+covers and halftone news pictures. `harbor-venue-b` from batch 1 is the reference for B. At 200 px across, its brick,
+lamplight and sky stay apart where the halftone version turned grey. `courier-ring` and the `belt` are approved as
+delivered.
 
 For every scene:
 
@@ -158,8 +160,20 @@ images as a 3 × 3 tile.
 1. **Style frames (first, and nothing else until they're approved):** `harbor-venue` base in treatment A **and** in
    treatment B, `courier-ring` (A), and the `belt`. Plus the contact sheet and their manifest entries. The owner picks
    the treatment for the places here.
+   **Approved (2026-12-12):** treatment B for the places, `courier-ring` and the `belt` as delivered. Batch 1's
+   `harbor-venue-a` and `harbor-venue-b` stay as references. Batch 2's `harbor-venue` replaces them in the game.
 2. **The Saturday night:** `harbor-venue` with its variant and layers, `arena-inside` with its layers, `marquee-close`
-   with its layers, `title`.
+   with its layers, `title`. All in treatment B, after `harbor-venue-b`, with two refinements from the style frames:
+   - **A street, not water, in front of the sidewalk.** In `harbor-venue-b` the ground below the sidewalk reads as
+     harbour water. Paint a curb and a wet cobbled street there, its lamplight reflections kept, so the walkers have a
+     street to come from. The harbour can show in the distance.
+   - **One marquee panel.** The marquee is one blank panel, as in `harbor-venue-b`, not two separate rows. The game sets
+     both lines inside it; keep the two boxes in the manifest. `marquee-close` shows the same panel, the same size and
+     trim, with its three boxes inside.
+   **Approved (2026-12-12):** all of batch 2 as revised (aa651fd): `harbor-venue` with its snow variant and layers,
+   `arena-inside`, `marquee-close` and `title` with their layers. Keep this look for batches 3 and 4: treatment B's
+   flat palette inks, misregistration and grain, no soft or glossy rendering, light as flat shapes, crowds as simple
+   shapes that read at 200 px.
 3. **The road and the circuit:** `road` with its variant and layers, `small-hall` with its variant, the four buildings.
 4. **The wall and the paper:** `wall-bare`, `wall-belt`, `wallpaper`, `champion-frame` with its layer,
    `clipping-apron`, `classic-skyline`, `classic-sheet`, `card-stock` (and `courier-ring` again if batch 1 changed it).
