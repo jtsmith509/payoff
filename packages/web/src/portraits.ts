@@ -87,6 +87,7 @@ function namedPick(world: World, p: Person, data: PortraitData): PortraitPick | 
   return data.named.some((e) => e.key === n.key) ? { kind: 'named', key: n.key } : { kind: 'drawn' };
 }
 
+const AGES = ['u30', '30s', '37p'];
 const cache = new WeakMap<World, WeakMap<PortraitData, ReadonlyMap<string, PortraitPick>>>();
 
 /** Every person's portrait, for everyone the world has ever created. */
@@ -100,7 +101,7 @@ export function assignPortraits(world: World, data: PortraitData): ReadonlyMap<s
   for (const ch of Object.values(world.characters)) byId.set(ch.id, { ch, w: world.wrestlers[ch.id] });
   const people = [...byId.values()].sort((a, b) => order(a.ch.id) - order(b.ch.id) || a.ch.id.localeCompare(b.ch.id));
   const out = new Map<string, PortraitPick>();
-  const uses = new Map<string, number>(), last = new Map<string, number>();
+  const uses = new Map<string, number>(), last = new Map<string, number>(), stays = new Map<string, number>();
   people.forEach((p, i) => {
     const id = p.ch.id;
     const named = namedPick(world, p, data);
@@ -115,15 +116,20 @@ export function assignPortraits(world: World, data: PortraitData): ReadonlyMap<s
     const t = traitsOf(seed, p);
     const same = data.pool.filter((e) => e.division === t.division && e.masked === t.masked);
     const build = same.filter((e) => e.build === t.build);
-    const aged = build.filter((e) => e.age === t.age);
-    const set = aged.length ? aged : build.length ? build : same;
+    // Same age band, or the next one over once that is used up (never under-30 to 37 and over, I312).
+    const near = build.filter((e) => e.age === 'any' || Math.abs(AGES.indexOf(e.age) - AGES.indexOf(t.age)) <= 1);
+    const set = near.length ? near : build.length ? build : same;
     if (!set.length) { out.set(id, { kind: 'drawn' }); return; }
-    const score = (e: PoolEntry) => 10 * (uses.get(e.key) ?? 0)
+    // A repeat goes first to a face only prospects wore: most prospects leave, a veteran stays on the books, so his
+    // face counts four times over (I312). The next age band costs less than any repeat, more than any look hint.
+    const score = (e: PoolEntry) => 10 * (uses.get(e.key) ?? 0) + 30 * (stays.get(e.key) ?? 0)
+      + (e.age === 'any' || e.age === t.age ? 0 : 4)
       + Number(e.skin !== t.skin) + Number(t.hair !== null && e.hair !== t.hair) + Number(e.facial !== t.facial);
     const best = set.map((e) => ({ e, s: score(e), l: last.get(e.key) ?? -1, h: tie(seed, id, e.key) }))
       .sort((a, b) => a.s - b.s || a.l - b.l || a.h - b.h)[0]!.e;
     uses.set(best.key, (uses.get(best.key) ?? 0) + 1);
     last.set(best.key, i);
+    if (p.ch.source === 'veteran') stays.set(best.key, (stays.get(best.key) ?? 0) + 1);
     out.set(id, { kind: 'pool', key: best.key });
   });
   let byData = cache.get(world);

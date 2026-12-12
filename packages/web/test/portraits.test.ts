@@ -119,12 +119,28 @@ describe('the pool', () => {
   it('uses each image in a set once before any twice, at the start', () => {
     for (const w of worlds) for (const [cell, m] of cellCounts(w)) expect(spread(m), cell).toBeLessThanOrEqual(1);
   });
-  it('and a year on', () => {
+  it('and a year on, no image repeats while one in its set is unused', () => {
     for (const start of worlds.slice(0, 10)) {
       let w = start;
       for (let k = 0; k < 52 && w.status === 'running'; k++) w = tick(w, { constants: C, hooks: DEFAULT_HOOKS }).world;
-      for (const [cell, m] of cellCounts(w)) expect(spread(m), cell).toBeLessThanOrEqual(1);
+      for (const [cell, m] of cellCounts(w)) if (Math.max(...m.values()) > 1) expect(Math.min(...m.values()), cell).toBeGreaterThan(0);
     }
+  }, 300_000);
+  it('three years on, few wrestlers still in the territory share a face (I312)', () => {
+    // Ten sandbox seeds after 156 weeks: 28 shared faces when the oldest-used face repeated first, 14 now.
+    let shared = 0;
+    for (const seed of [5, 7, 11, 13, 23, 29, 41, 57, 71, 88]) {
+      let w = SANDBOX.start(seed, C).world;
+      for (let k = 0; k < 156 && w.status === 'running'; k++) w = tick(w, { constants: C, hooks: DEFAULT_HOOKS }).world;
+      const a = assignPortraits(w, DATA);
+      const holders = new Map<string, number>();
+      for (const id of Object.keys(w.characters)) {
+        const p = a.get(id);
+        if (w.wrestlers[id] && p?.kind === 'pool') holders.set(p.key, (holders.get(p.key) ?? 0) + 1);
+      }
+      shared += [...holders.values()].filter((n) => n > 1).length;
+    }
+    expect(shared).toBeLessThanOrEqual(16);
   }, 300_000);
 });
 

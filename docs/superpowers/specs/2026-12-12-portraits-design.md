@@ -151,7 +151,11 @@ oldest wins (never-used first), then a hash of the territory seed, the id and th
 2026-12-12: hard sets in place of weighted build and age mismatches, so within a set no image is given a second time
 until every image in it has been given once.) Each person's pick depends only on people created before them, who never
 leave the walk, so no arrival or departure changes anyone's face. Repeats wait until a cell is used up, and when one
-comes it takes the face of whoever had it longest ago, usually a prospect long gone or a wrestler who has left. A
+comes it takes the face of whoever had it longest ago, usually a prospect long gone or a wrestler who has left.
+(Revised at the final review, 2026-12-12, I312: the longest-ago holder was often an opening-roster veteran still on
+the books. A veteran's wear now adds 30 to the image's score, and a set takes the next age band over, at 4, before
+any repeat, never under-30 to 37 and over. Faces shared among wrestlers still in the territory after three sandbox
+years fell from 28 to 14 over ten seeds.) A
 masked wrestler with no masked pool image of the right division, or anyone whose division has no pool images, gets
 `drawn`. The result is cached per world object (worlds are immutable), not by counts.
 
