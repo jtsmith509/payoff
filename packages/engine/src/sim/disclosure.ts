@@ -93,6 +93,8 @@ const NONE: Policy = () => [];
 /** One policy per event type. `[]` means no one in the world learns of the event itself. */
 const POLICIES: Readonly<Record<EventType, Policy>> = {
   week_start: NONE,
+  // What a promo did (D211) is the office's own reckoning, read from the event by the page's results.
+  promo_effect: NONE,
   // Television (D166): the office reads the station's letters and its own rundown from the deal itself.
   tv_offer: NONE,
   tv_episode: NONE,

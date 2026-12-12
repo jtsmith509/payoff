@@ -7,6 +7,7 @@ import { PHASE_WEIGHTS } from '../sim/phases';
 import { DRAW_HEAT_BUILD, stipReset, type StipulationKind } from '../sim/stipulation';
 import type { FallScore } from '../model/types';
 import { PREMISE_OPEN, premiseFactor, premisePaidOff, premiseWeek, type PremiseKind, type PremiseVerdict, type ProgramPremise } from './premise';
+import { PROMO_SHOWUP_COOL } from './promos';
 
 /**
  * Relationships (spec §3): creation, heat, Affinity and private cooperation
@@ -421,7 +422,7 @@ export function heatWeek(
   if (rated) {
     const stars = record.matches.map((m) => m.stars!);
     const avg = stars.length ? stars.reduce((x, y) => x + y, 0) / stars.length : 0;
-    chapter = chapterValue({ avgStars: avg, segment: record.segment, framing: staff.framing, ...(record.speaker !== undefined ? { speaker: record.speaker } : {}) });
+    chapter = chapterValue({ avgStars: avg, segment: record.segment, framing: staff.framing, ...(record.speaker !== undefined ? { speaker: record.speaker } : {}), ...(record.promoTerm !== undefined ? { promoTerm: record.promoTerm } : {}) });
     // The finish shapes an ongoing feud's buildup [override O106]; a blowoff week is judged by its spend instead.
     const ongoing = blow ? [] : record.matches;
     const fb = ongoing.length ? ongoing.reduce((x, m) => x + finishBuild(m.finish, c), 0) / ongoing.length : 1;
@@ -439,6 +440,8 @@ export function heatWeek(
       if (opened) pf *= PREMISE_OPEN[p0.fit];
     }
     e = buildup({ exponent: e, chapter: chapter * fb * pf * (1 + (record.returnBoost ?? 0)), longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
+    // A self push at the rival shows him up (D211): the feud cools a little for each.
+    if (record.showUp) e *= (1 - PROMO_SHOWUP_COOL) ** record.showUp;
     if (blow) reset = blowoffReset(blow.stars!, blow.finish, c, blow.stip);
     else {
       const ms = record.matches.filter((m) => !m.blowoff);

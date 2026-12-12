@@ -8,10 +8,11 @@ import { counterDraw, counterChance, counterGap, counterPoints, counterProblem, 
 import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, renewalPolicy, seedSaturdayHouses } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
-import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
+import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
+import { PROMO_BEFORE_LIFT, PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoProblems, promoTerm, toneDrivers, toneOf, type PromoEffect } from '../rel/promos';
 import { PREMISE_PAYOFF, bookerPremise, openPremise, premiseProblems, readPremise, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { FEUD_GROW_HEAT, cooling, feudProblems, feudWeek, type FeudCtx } from '../rel/feuds';
 import { REPEAT_BEAT, townWeek } from '../rel/towns';
@@ -873,7 +874,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   };
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
-    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes);
+    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined);
     // Premises for programs starting this week (D178).
     const bouts = [cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches : []));
     // Feuds declared and dropped this week (D209): the premise of an owner's declared pair needn't wait for a booking.
@@ -982,7 +983,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     };
     for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b))));
   }
-  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes);
+  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -1068,13 +1069,22 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const appearances: Record<string, number> = {};
   const injuryLoss: Record<string, number> = {};
   const nights: NightSummary[] = [];
-  const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean; speaker?: number; promoTowns?: string[] }>();
+  const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean; speaker?: number; promoTowns?: string[]; promoTerm?: number; showUp?: number; showUpKeys?: string[] }>();
   const matchChoices: Array<{ i: string; j: string; ci: PhaseChoices; cj: PhaseChoices; offenders: readonly string[] }> = [];
   /** Every match worked this week, in order, with what end-of-week ratings need. */
   const weekMatches: Array<{ match: MatchBooking; outcome: MatchOutcome; attendance: number; wPos: number; position: number; kind: Card['kind']; focused: boolean; /** The town's recognition of the move its winner took the deciding fall with (D196). */ moveWin?: number }> = [];
   /** Segments that ran: the wrestler, that night's crowd and his match's w_pos. */
-  const weekSegments: Array<{ wrestlerId: string; attendance: number; wPos: number }> = [];
-  const bookedThisWeek = new Set<string>([cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches.flatMap((m) => [...m.wrestlers]) : [])));
+  const weekSegments: Array<{ wrestlerId: string; attendance: number; wPos: number; /** Under the promo rules (D211): */ mult?: number; rival?: string; key?: string }> = [];
+  const promoOn = world.promos !== undefined;
+  // A promo-only speaker counts as booked that week (D211).
+  const bookedThisWeek = new Set<string>([cards.loop, cards.big].flatMap((cd) => (cd ? [...cd.matches.flatMap((m) => [...m.wrestlers]), ...(promoOn ? (cd.segments ?? []).map((s) => s.wrestlerId) : [])] : [])));
+  /** Each owner-or-booker promo's week under the promo rules (D211), by card and segment, for its effect event. */
+  const promoWeek = new Map<string, { seg: SegmentBooking; cardId: string; focus: 'self' | 'match'; tone: 'over' | 'heat'; placed: boolean; nights: number; exposure: number; targetLoss: number; face: number; heel: number; feud: PromoEffect['feud'] }>();
+  /** The week's tone drivers on each speaker's grades (D211). */
+  const toneWeek = new Map<string, { face: number; heel: number }>();
+  /** Who pushed himself on the microphone this week, and who worked a main event or semi-main (D211: the streak). */
+  const selfPushed = new Set<string>();
+  const topped = new Set<string>();
   let weekSells = 0;
   const rosterSet = new Set(roster);
   const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
@@ -1153,8 +1163,19 @@ export function tick(world: World, ctx: TickContext): TickResult {
 
     // Segments run before the matches (brief §3a); a segment adds to the pair's heat chapter this week (§4.11).
     const onCard = new Set(card.flatMap((m) => m.wrestlers));
+    const townHere: Town = town;
     const slotOf = new Map(card.flatMap((m, k) => m.wrestlers.map((id) => [id, k] as const)));
-    for (const seg of locked.segments ?? []) {
+    const recipients: Array<{ id: string; wPos: number; starPower: number }> = [];
+    /** Promos placed after a bout (D211), run once its result is in; and tonight's heat lift on the bouts a promo sells. */
+    const afterBout = new Map<string, SegmentBooking[]>();
+    const lift = new Map<string, number>();
+    if (promoOn) {
+      for (const seg of locked.segments ?? []) {
+        const p = placeOf(seg);
+        if (p?.when === 'after' && card.some((m) => m.id === p.matchId && m.wrestlers.includes(seg.wrestlerId))) afterBout.set(p.matchId, [...(afterBout.get(p.matchId) ?? []), seg]);
+        else runPromo(seg, null);
+      }
+    } else for (const seg of locked.segments ?? []) {
       const ran = onCard.has(seg.wrestlerId) && (seg.targetId === undefined || onCard.has(seg.targetId));
       if (ran) weekSegments.push({ wrestlerId: seg.wrestlerId, attendance, wPos: positionWeight(labels[slotOf.get(seg.wrestlerId)!]!, c) }); // [override O51]
       emit('segment', night.day, seg.targetId ? [seg.wrestlerId, seg.targetId] : [seg.wrestlerId], { segmentId: seg.id, townId: town.id, wrestlerId: seg.wrestlerId, targetId: seg.targetId ?? null, ran });
@@ -1172,7 +1193,66 @@ export function tick(world: World, ctx: TickContext): TickResult {
       }
     }
 
-    const recipients: Array<{ id: string; wPos: number; starPower: number }> = [];
+    /**
+     * One promo tonight under the rules (D211). It runs when its speaker is here; an absent target leaves it aimed at
+     * nobody. Its place counts when tonight's bout still has its speaker (or, before it, his target) in it.
+     */
+    function runPromo(seg: SegmentBooking, anchorWinner: { winnerId: string | null } | null): void {
+      const town = townHere;
+      const who = seg.wrestlerId;
+      const here = (x: string) => onCard.has(x) || available(x);
+      const ran = here(who);
+      const target = seg.targetId !== undefined && here(seg.targetId) ? seg.targetId : undefined;
+      const p = placeOf(seg);
+      const anchor = p ? card.find((m) => m.id === p.matchId) : undefined;
+      const placed = !!anchor && (p!.when === 'before' ? anchor.wrestlers.includes(who) || (target !== undefined && anchor.wrestlers.includes(target)) : anchorWinner !== null && anchor.wrestlers.includes(who));
+      const side = (frozen.wrestlers[who] ?? w(who)).alignment;
+      const focus = focusOf(seg), tn = toneOf(seg, side);
+      const key = `${locked.id}/${seg.id}`;
+      const pw0 = promoWeek.get(key) ?? { seg, cardId: locked.id, focus, tone: tn, placed: false, nights: 0, exposure: 0, targetLoss: 0, face: 0, heel: 0, feud: 'none' as const };
+      promoWeek.set(key, pw0);
+      emit('segment', night.day, target ? [who, target] : [who], { segmentId: seg.id, townId: town.id, wrestlerId: who, targetId: seg.targetId ?? null, ran, focus, tone: tn, at: p?.when ?? null, placed: ran && placed });
+      if (!ran) return;
+      pw0.nights += 1;
+      pw0.placed ||= placed;
+      if (focus === 'self') selfPushed.add(who);
+      const afterWin = placed && p!.when === 'after' && anchorWinner!.winnerId === who;
+      const afterLoss = placed && p!.when === 'after' && anchorWinner!.winnerId !== null && anchorWinner!.winnerId !== who;
+      if (placed && p!.when === 'before') lift.set(anchor!.id, PROMO_BEFORE_LIFT);
+      const slot = slotOf.get(who);
+      // A promo-only speaker weighs as the opener (D211).
+      const wPos = positionWeight(slot === undefined ? 'opener' : labels[slot]!, c);
+      const rival = target !== undefined && focus === 'self' && world.relationships[relIndex.get(pairKey(who, target)) ?? -1]?.program ? target : undefined;
+      weekSegments.push({ wrestlerId: who, attendance, wPos, mult: promoExposureMult({ focus, streak: world.wrestlers[who]?.selfPromos ?? 0, afterWin }), ...(rival ? { rival } : {}), key });
+      const d = toneDrivers({ side, tone: tn, charisma: traitValue(characters[who]!, 'charisma') });
+      pw0.face += d.face; pw0.heel += d.heel;
+      const tw = toneWeek.get(who) ?? { face: 0, heel: 0 };
+      toneWeek.set(who, { face: tw.face + d.face, heel: tw.heel + d.heel });
+      // Paid for the night as the opener, under his own deal's points; a visiting star is paid his own terms (D192).
+      if (slot === undefined && !onCard.has(who) && !locked.matches.some((m) => m.wrestlers.includes(who)) && !w(who).attraction?.deal) {
+        const x = w(who);
+        recipients.push({ id: who, wPos, starPower: frozen.wrestlers[who]?.starPower ?? x.starPower, ...(payroll ? { points: x.deal!.points } : {}) });
+      }
+      if (target === undefined) return;
+      const pk = pairKey(who, target);
+      if (!pairWeeks.has(pk)) pairWeeks.set(pk, { matches: [], segment: false });
+      const pw = pairWeeks.get(pk)!;
+      pw.segment = true;
+      const term = promoTerm({ focus, afterLoss, tone: tn });
+      pw.promoTerm = Math.max(pw.promoTerm ?? 0, term);
+      if (world.townMemory && !(pw.promoTowns ??= []).includes(town.id)) pw.promoTowns.push(town.id);
+      if (term > 0) {
+        const talk = (world.wrestlers[who] ?? frozen.wrestlers[who]!).grades.storytelling.value;
+        pw.speaker = Math.max(pw.speaker ?? 0, talk);
+        if (pw0.feud === 'none') pw0.feud = 'built';
+      }
+      if (rival) {
+        if (!(pw.showUpKeys ??= []).includes(key)) pw.showUpKeys.push(key);
+        pw.showUp = pw.showUpKeys.length;
+        pw0.feud = 'cooled';
+      }
+    }
+
     const wrestledTonight = new Set<string>();
     const incidents: Array<{ match: MatchBooking; offenders: readonly string[] }> = [];
     let boothPhases = 0, sells = 0;
@@ -1211,6 +1291,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const outcome = hooks.resolveMatch({
         constants: c, match: m, night, town, cardKind: locked.kind, position: label, indexFromOpener: i, matchCount: card.length,
         shares: shares[i]!, frozen, rng: rng.match, aiRng: rng.ai, announcerEstimate, ...(forcedFinish ? { forcedFinish } : {}), ...(moveCtx ? { moves: moveCtx } : {}),
+        ...(lift.has(m.id) ? { heatLift: lift.get(m.id)! } : {}),
       });
       if (outcome.offenders && outcome.offenders.length > 0) incidents.push({ match: m, offenders: outcome.offenders });
       validateOutcome(m, outcome);
@@ -1271,6 +1352,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
       pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id, winner: outcome.winnerId, minutes: outcome.minutes, big: locked.kind !== 'loop', ...(world.townMemory && (label === 'main' || label === 'semi') ? { featured: true } : {}), ...(m.stip ? { stip: m.stip } : {}), ...(outcome.falls ? { falls: outcome.falls } : {}) });
       if (m.stip) stipsRun.push({ match: m, outcome, kind: locked.kind });
+      if (promoOn) {
+        if (label === 'main' || label === 'semi') for (const x of m.wrestlers) topped.add(x);
+        // Promos placed after this bout react to its result (D211).
+        for (const seg of afterBout.get(m.id) ?? []) runPromo(seg, outcome);
+      }
       if (outcome.choices) {
         const [i, j] = m.wrestlers;
         const ci = outcome.choices[i], cj = outcome.choices[j];
@@ -1487,7 +1573,19 @@ export function tick(world: World, ctx: TickContext): TickResult {
       spOf(loser).transfer -= t;
     }
   }
-  for (const sg of weekSegments) spOf(sg.wrestlerId).exposure += segmentExposure(frozen.wrestlers[sg.wrestlerId]!.grades.persona.value, ann.framing, sg.attendance, sg.wPos);
+  for (const sg of weekSegments) {
+    const base = segmentExposure(frozen.wrestlers[sg.wrestlerId]!.grades.persona.value, ann.framing, sg.attendance, sg.wPos);
+    if (sg.mult === undefined) { spOf(sg.wrestlerId).exposure += base; continue; }
+    // Under the promo rules (D211): a self push pays more, a match push a little; a self push at a feud rival shows him up.
+    const e = base * sg.mult;
+    spOf(sg.wrestlerId).exposure += e;
+    const pw = promoWeek.get(sg.key!)!;
+    pw.exposure += e;
+    if (sg.rival) {
+      spOf(sg.rival).exposure -= PROMO_SHOWUP_SP * e;
+      pw.targetLoss -= PROMO_SHOWUP_SP * e;
+    }
+  }
   const spSummary: Record<string, { before: number; gain: number; transfer: number; exposure: number; after: number }> = {};
   for (const id of Object.keys(spDelta).sort(byId)) {
     const x = w(id), d = spDelta[id]!;
@@ -1496,6 +1594,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
     spSummary[id] = { before, ...d, after: x.starPower };
   }
   for (const id of [...fired].sort(byId)) w(id).starPower *= FIRING.starPowerMult; // fired after a double-cross (§4.13)
+  // What each promo did this week (D211), for the results.
+  for (const pw of promoWeek.values()) {
+    const { seg } = pw;
+    emit('promo_effect', null, seg.targetId ? [seg.wrestlerId, seg.targetId] : [seg.wrestlerId], {
+      segmentId: seg.id, cardId: pw.cardId, wrestlerId: seg.wrestlerId, targetId: seg.targetId ?? null, focus: pw.focus, tone: pw.tone,
+      at: placeOf(seg)?.when ?? null, placed: pw.placed, ran: pw.nights > 0, nights: pw.nights,
+      starPower: pw.exposure, targetStarPower: pw.targetLoss, feud: pw.feud, face: pw.face, heel: pw.heel,
+    } satisfies PromoEffect);
+  }
 
   // Development (§6.1) and payoffs (§6.2): one dynamic update per grade per wrestler, drivers summed over the week.
   for (const id of roster) {
@@ -1526,9 +1633,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const personaG = step(x.grades.persona, persona);
     const storytelling = step(x.grades.storytelling, drivers('storytelling'));
     const align = alignmentDriver(charisma, mine.length);
-    const face = x.alignment === 'face' ? step(x.grades.face, align) : x.grades.face;
-    const heel = x.alignment === 'heel' ? step(x.grades.heel, align) : x.grades.heel;
+    // A promo's tone drivers (D211): on his side's grade with his matches'; the other grade moves only when a promo drives it.
+    const td = toneWeek.get(id);
+    const face = x.alignment === 'face' ? step(x.grades.face, align + (td?.face ?? 0)) : td && td.face !== 0 ? step(x.grades.face, td.face) : x.grades.face;
+    const heel = x.alignment === 'heel' ? step(x.grades.heel, align + (td?.heel ?? 0)) : td && td.heel !== 0 ? step(x.grades.heel, td.heel) : x.grades.heel;
     x.grades = { physicality, persona: personaG, storytelling, face, heel };
+    // The self-push streak (D211): a week in the main event or semi-main, or a week without one, clears it.
+    if (promoOn) {
+      if (selfPushed.has(id) && !topped.has(id)) x.selfPromos = (world.wrestlers[id]?.selfPromos ?? 0) + 1;
+      else delete x.selfPromos;
+    }
   }
   // Affinity (spec §3.3) and private cooperation memory (spec §3.4), in match order.
   for (const { i, j, ci, cj, offenders } of matchChoices) {
@@ -1997,7 +2111,7 @@ function withoutBlowoff(m: MatchBooking): MatchBooking {
 /** A problem with the cards the booker proposed or the owner approved: the player's to fix (D114). */
 const cardRejected = (message: string) => new DecisionRejected('cards', 'cards', message);
 
-function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: { readonly loop: boolean; readonly big: boolean }, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined, finishes: World['finishes']): void {
+function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: { readonly loop: boolean; readonly big: boolean }, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined, finishes: World['finishes'], promos: boolean): void {
   // Shape first, then the booking rules (I114).
   for (const [label, cd] of [['loop', loop], ['big', big]] as const) {
     if (label === 'big' && cd === undefined) continue;
@@ -2026,8 +2140,12 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
       const problems = checkAllocation(card.allocation);
       if (problems.length) throw cardRejected(`tick: card ${card.id}: ${problems.join('; ')}`);
     }
+    // The promo rules (D211): a speaker may appear for a promo only, and each promo's target and place are checked.
+    const bookable = (id: string) => roster.includes(id) && wrestlers[id]?.status === 'active' && (!wrestlers[id]!.attraction || attractionOpen(wrestlers[id]!.attraction!, cal.week));
+    const promoed = promoProblems(card, promos, { bookable, division });
+    if (promoed.length) throw cardRejected(`tick: illegal card ${card.id}: ${promoed.join('; ')}`);
     const booked = new Set(card.matches.flatMap((m) => m.wrestlers));
-    for (const seg of card.segments ?? []) {
+    if (!promos) for (const seg of card.segments ?? []) {
       if (!booked.has(seg.wrestlerId)) throw cardRejected(`tick: segment ${seg.id}: ${seg.wrestlerId} is not on card ${card.id}`);
       if (seg.targetId !== undefined && (seg.targetId === seg.wrestlerId || !booked.has(seg.targetId))) throw cardRejected(`tick: segment ${seg.id}: target ${seg.targetId} must be another wrestler on card ${card.id}`);
     }

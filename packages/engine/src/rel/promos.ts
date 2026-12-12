@@ -74,6 +74,29 @@ export function toneDrivers(x: { side: Alignment; tone: 'over' | 'heat'; charism
   return builds === 'face' ? { face: on, heel: x.side === 'heel' ? cost : 0 } : { face: x.side === 'face' ? cost : 0, heel: on };
 }
 
+/** A promo's week (D211), as the tick reports it in its `promo_effect` event: what it did, summed over the nights it ran. */
+export interface PromoEffect {
+  readonly segmentId: string;
+  readonly cardId: string;
+  readonly wrestlerId: string;
+  readonly targetId: string | null;
+  readonly focus: 'self' | 'match';
+  readonly tone: 'over' | 'heat';
+  readonly at: 'before' | 'after' | null;
+  /** Whether its place counted on any night it ran. */
+  readonly placed: boolean;
+  readonly ran: boolean;
+  readonly nights: number;
+  /** The speaker's Star Power from the promo. */
+  readonly starPower: number;
+  /** The target's Star Power from it (a feud rival shown up: negative; anyone else: 0). */
+  readonly targetStarPower: number;
+  readonly feud: 'built' | 'cooled' | 'none';
+  /** The drivers it put on his Face and Heel grades. */
+  readonly face: number;
+  readonly heel: number;
+}
+
 /** What `promoProblems` reads about the world. */
 export interface PromoCtx {
   /** Whether he can appear tonight: rostered, active, not held for an attraction's date. */
