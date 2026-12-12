@@ -102,7 +102,7 @@ describe('the words', () => {
     expect(promoRowWords({ id: 'r' }, nameOf, boutName, C)).toBe('Promo · no speaker yet · 3 min');
   });
   const effect = (x: Partial<PromoEffect>): PromoEffect => ({
-    segmentId: 's', cardId: 'c', wrestlerId: 'c', targetId: 'd', focus: 'self', tone: 'heat', at: 'after', placed: true, ran: true, nights: 4,
+    segmentId: 's', cardId: 'c', wrestlerId: 'c', targetId: 'd', focus: 'self', tone: 'heat', at: 'after', anchorId: 'm1', placed: true, ran: true, nights: 4,
     starPower: 2.2, targetStarPower: -1.1, feud: 'cooled', face: 0, heel: 0.3, ...x,
   });
   it('a result line says what it did to the speaker, the feud and the target', () => {

@@ -42,7 +42,7 @@ import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim,
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
-import { asMail, backWeek, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, ownsMail, townIn, weekLabel, weekReport, type MailItem, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
+import { asMail, backWeek, biggestPromo, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
 import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type FallScore, type StipulationKind } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
@@ -5821,7 +5821,10 @@ function cardsRun(result: TickResult): WeekCards {
     cd.matches.push({ index: p.index, m });
   }
   const segSeen = new Set<string>();
-  const segs: SegmentBooking[] = result.events.filter((e) => e.type === 'segment' && e.payload.ran === true).map((e) => ({ id: String(e.payload.segmentId), wrestlerId: String(e.payload.wrestlerId), ...(e.payload.targetId ? { targetId: String(e.payload.targetId) } : {}) }))
+  // Under the promo rules (D211) a promo keeps its focus, tone and place.
+  const segs: SegmentBooking[] = result.events.filter((e) => e.type === 'segment' && e.payload.ran === true).map((e): SegmentBooking => ({ id: String(e.payload.segmentId), wrestlerId: String(e.payload.wrestlerId), ...(e.payload.targetId ? { targetId: String(e.payload.targetId) } : {}),
+    ...(e.payload.focus === 'self' || e.payload.focus === 'match' ? { focus: e.payload.focus } : {}), ...(e.payload.tone === 'over' || e.payload.tone === 'heat' ? { tone: e.payload.tone } : {}),
+    ...(typeof e.payload.anchorId === 'string' && (e.payload.at === 'before' || e.payload.at === 'after') ? { at: e.payload.at === 'before' ? { before: e.payload.anchorId } : { after: e.payload.anchorId } } : {}) }))
     .filter((x) => { const k = JSON.stringify(x); if (segSeen.has(k)) return false; segSeen.add(k); return true; });
   // Running order kept (opener first, the main event last); a bout that changed between nights is listed beside itself.
   const cards = [...byCard.values()].map((cd) => ({ id: cd.id, kind: cd.kind, matches: cd.matches.sort((x, y) => x.index - y.index).map((x) => x.m) }));
@@ -9890,6 +9893,12 @@ function wrestlerFile(id: string): HTMLElement {
           h('ol', { class: 'tf-ledger' }, ledger.slice(SHOWN).map((x, k) => ledgerRow(x, k + SHOWN)))) : null,
         h('p', { class: 'tf-note' }, 'Stars are the ringside critic\'s. A row with several nights opens to each.')]
         : h('p', { class: 'tf-note' }, 'No matches on your cards yet.')),
+    // His promos (D211): the last six, and what his talking did to his Face and Heel grades over the last eight weeks.
+    ((ps) => (ps.length ? sec('card-promos', 'Promos',
+      h('ol', { class: 'tf-ledger', id: 'card-promo-list' }, ps.slice(0, 6).map((x, k) => h('li', { id: `card-promo-${k}` },
+        h('b', {}, `Week ${calendarWeek(x.week).weekOfYear}`), ` · ${x.p.focus === 'self' ? 'sold himself' : 'sold the match'} · ${x.p.tone === 'over' ? 'to get over' : 'for heat'} · `,
+        h('span', { class: x.p.ran ? '' : 'note' }, promoNightLine(x.p, level()))))),
+      promoGradesNote(ps, r)) : null))(promosOf(id)),
     // His pay on paper (D179 slice 1): the latest check, and the ones the file keeps.
     ((last, kept) => (last || kept.length ? sec('card-pay', 'Pay',
       last ? payItem(last, `Latest check · week ending ${weekEnding(last.week)} · No. ${last.no}`, 'card-pay-last') : null,
@@ -9897,6 +9906,32 @@ function wrestlerFile(id: string): HTMLElement {
         kept.map((k, i) => payItem(k.check, `${k.why.map((x) => KEEP_WORDS[x]).join(' · ')} · week ending ${weekEnding(k.check.week)}`, `card-keep-${i}`))) : null) : null))(latestCheck(g.pay, id), g.pay?.keep[id] ?? []),
     g.world.promotion?.roster.includes(id) && g.world.week + 1 <= horizon()
       ? h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 13), 'Pin a plan')) : null);
+}
+
+/** A wrestler's promos (D211) from the reports, newest first, once a week each (a loop promo runs on several nights). */
+function promosOf(id: string): Array<{ week: number; p: PromoNight }> {
+  const out: Array<{ week: number; p: PromoNight }> = [];
+  for (const r of game!.reports.slice().reverse()) {
+    const seen = new Map<string, PromoNight>();
+    for (const n of r.nights) for (const p of n.promos ?? []) if (p.wrestlerId === id) { const had = seen.get(p.segmentId); if (!had || (!had.ran && p.ran)) seen.set(p.segmentId, p); }
+    for (const p of seen.values()) out.push({ week: r.week, p });
+  }
+  return out;
+}
+/**
+ * His Face and Heel grades now, and what his promos of the last eight weeks put on them (D211): numbers on Easy and Normal,
+ * the direction only on Hard.
+ */
+function promoGradesNote(ps: ReadonlyArray<{ week: number; p: PromoNight }>, r: OwnerRosterEntry | undefined): HTMLElement {
+  const since = game!.world.week - 8, recent = ps.filter((x) => x.week > since && x.p.ran);
+  const face = recent.reduce((a, x) => a + x.p.face, 0), heel = recent.reduce((a, x) => a + x.p.heel, 0);
+  const now = r?.sides ? `Face ${grade(r.sides.face)}, Heel ${grade(r.sides.heel)} now. ` : '';
+  const num = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}`;
+  const way = (x: number) => (Math.abs(x) < 0.005 ? 'unchanged' : x > 0 ? 'up' : 'down');
+  const did = !recent.length ? 'No promos in the last eight weeks.'
+    : level() === 'hard' ? `His promos of the last eight weeks pushed his Face grade ${way(face)} and his Heel grade ${way(heel)}.`
+      : `His promos of the last eight weeks: Face ${num(face)}, Heel ${num(heel)}.`;
+  return h('p', { class: 'tf-note', id: 'card-promo-grades' }, now, did);
 }
 
 // ---- the world cards (D161 second slice) ---------------------------------------------
@@ -11411,6 +11446,8 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     opts.headline === false ? null : visitorLines(r, 'visitor-lines'),
     opts.headline === false ? null : bidsLines(r, 'bids-lines'),
     opts.headline === false ? null : townLines(r, 'town-lines'),
+    // The week's biggest promo (D211), when one moved Star Power.
+    ((p) => (opts.headline === false || !p ? null : h('p', { class: 'note', id: 'week-promo' }, h('b', {}, 'On the microphone: '), `${promoNightLine(p, level())}.`)))(biggestPromo(r)),
     Array.isArray(r.plans) && r.plans.length ? h('p', { class: 'plan-results', id: 'plan-results' }, h('b', {}, 'Your plans: '), r.plans.map((p, k) => [k ? ' ' : '', h('span', { class: p.met ? 'good' : 'bad' }, p.met ? '✓ ' : '✗ '), `${p.text}. ${p.why}`])) : null,
     // The hint in a line, the lever beside it, and what its words mean folded under it (the text pilot).
     takeaways[0] ? h('div', { class: 'note lead-take', id: 'lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].line ?? takeaways[0].text, takeLinks(takeaways[0].links, 'lead'),
@@ -11537,14 +11574,26 @@ function nightLines(r: WeekReport): string[] {
     const g = groups.at(-1);
     if (g && key(n) !== null && key(g[0]!) === key(n)) g.push(n); else groups.push([n]);
   }
-  return groups.map((g) => {
+  return groups.flatMap((g) => [((): string => {
     const n = g[0]!, m = n.matches.at(-1);
     if (!m) return `${n.day} · ${n.town}: no matches.`;
     const where = g.length === 1 ? `${nightLabel(r.week, n.day as Weekday)} · ${n.town}${n.kind === 'tentpole' ? ` · ${classic()}` : n.kind !== 'loop' ? ' · big show' : ''}` : `${n.day}–${g.at(-1)!.day} · the loop`;
     const att = g.reduce((x, y) => x + y.attendance, 0), cap = g.reduce((x, y) => x + y.capacity, 0);
     const full = g.length > 1 ? g.filter((y) => y.attendance >= y.capacity).map((y) => y.town) : [];
     return `${where}: ${how(m)}${g.length > 1 ? ` all ${g.length} nights` : ''}${m.blowoff ? ', ending their feud' : ''}, before ${house(att, cap)}${full.length ? `; sold out in ${listNames(full)}` : ''}.`;
-  });
+  })(), ...groupPromoLines(g)]);
+}
+/**
+ * A night group's promos (D211), in running order, once each: as on the first night it went on, else as on the first night.
+ */
+function groupPromoLines(g: readonly Night[]): string[] {
+  const seen = new Map<string, PromoNight>();
+  for (const n of g) for (const row of nightRows(n)) if (row.kind === 'promo') { const had = seen.get(row.p.segmentId); if (!had || (!had.ran && row.p.ran)) seen.set(row.p.segmentId, row.p); }
+  return [...seen.values()].map((p) => `${promoNightLine(p, level())}.`);
+}
+/** A promo's row in a night's results (D211), at its place among the bouts. */
+function promoResultRow(p: PromoNight, span: number): HTMLElement {
+  return h('tr', { class: 'promo-result', 'data-promo': p.segmentId }, h('td', { class: 'note' }, 'Promo'), h('td', { colspan: span, class: p.ran ? '' : 'note' }, promoNightLine(p, level())));
 }
 /** The morning-after front page (D140): the banner, the week in a paragraph, the money and the way on, the title news, the nights, and the papers that came in. */
 /**
@@ -11761,7 +11810,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
         n.money ? nightBooks(n, `${nightId(r, n.day, prefix)}-books`) : null,
         h('div', { class: 'scroll' }, h('table', {},
           h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
-          n.matches.slice().reverse().map((m) => h('tr', m.id ? { 'data-bout': m.id } : {},
+          nightRows(n).reverse().map((row) => row.kind === 'promo' ? promoResultRow(row.p, final && !r.folded ? 5 : 4) : ((m: MatchLine) => h('tr', m.id ? { 'data-bout': m.id } : {},
             h('td', { class: 'note' }, SLOTS[m.slot] ?? m.slot),
             h('td', { class: 'res' }, m.winner ? [whoByName(m.winner), mark('winner', {}, true), h('span', { class: 'note' }, ' over '), whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), h('span', { class: 'note' }, ' vs '), whoByName(m.b)],
               m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null,
@@ -11770,7 +11819,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
             h('td', { class: 'note' }, finishCell(m)),
             h('td', { class: 'r' }, m.minutes),
             final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
-            h('td', { class: 'r stars' }, starText(m.critic)))))));
+            h('td', { class: 'r stars' }, starText(m.critic))))(row.m)))));
     })),
     final ? null : h('p', { class: 'note' }, 'Open a night for its card.'));
 }

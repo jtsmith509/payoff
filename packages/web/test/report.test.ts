@@ -318,3 +318,36 @@ describe('loser leaves town on the page (D207)', () => {
     expect(backWeek({ status: 'active' }, 40)).toBeNull();
   });
 });
+
+describe('promos in the week report (D211)', () => {
+  it('puts a promo at its place among the bouts, says what it did, and says when one did not go on', async () => {
+    const { nightRows, promoNightLine, biggestPromo } = await import('../src/report');
+    const r = play(start);
+    const n0 = weekReport(start, r).nights.find((n) => n.matches.length >= 2)!;
+    const cardId = String(r.events.find((e) => e.type === 'show' && e.day === n0.day)!.payload.cardId);
+    const main = n0.matches.at(-1)!, opener = n0.matches[0]!;
+    const [x, y] = main.ids!;
+    const z = Object.keys(start.wrestlers).find((id) => !n0.matches.some((m) => m.ids?.includes(id)))!;
+    const ev = (type: string, day: string | null, participants: string[], payload: Record<string, unknown>) => ({ id: 'E', week: r.world.week, day, townId: 'T', showId: 'S', phase: 'night', type, participants, payload } as unknown as SimEvent);
+    const eff = (seg: string, who: string, target: string | null, at: 'before' | 'after', anchorId: string, ran: boolean, sp: number) => ev('promo_effect', null, [who], {
+      segmentId: seg, cardId, wrestlerId: who, targetId: target, focus: 'match', tone: 'heat', at, anchorId, placed: ran, ran, nights: ran ? 1 : 0, starPower: sp, targetStarPower: 0, feud: ran ? 'built' : 'none', face: 0, heel: 0.3 });
+    const seg = (id: string, who: string, target: string | null, at: 'before' | 'after', anchorId: string, ran: boolean) => ev('segment', n0.day, [who], { segmentId: id, wrestlerId: who, targetId: target, ran, focus: 'match', tone: 'heat', at, anchorId, placed: ran });
+    const r2 = { ...r, events: [...r.events, seg('P1', x, y, 'before', main.id!, true), seg('P2', z, null, 'after', opener.id!, false), eff('P1', x, y, 'before', main.id!, true, 1.2), eff('P2', z, null, 'after', opener.id!, false, 0)] };
+    const n = weekReport(start, r2).nights.find((m) => m.day === n0.day)!;
+    const rows = nightRows(n);
+    const k1 = rows.findIndex((row) => row.kind === 'promo' && row.p.segmentId === 'P1');
+    const k2 = rows.findIndex((row) => row.kind === 'promo' && row.p.segmentId === 'P2');
+    // Before the main event; after the opener.
+    expect(rows[k1 + 1]).toEqual({ kind: 'bout', m: n.matches.at(-1) });
+    expect(rows[k2 - 1]).toEqual({ kind: 'bout', m: n.matches[0] });
+    expect(rows.filter((row) => row.kind === 'bout').length).toBe(n.matches.length);
+    const p1 = (rows[k1] as { p: Parameters<typeof promoNightLine>[0] }).p, p2 = (rows[k2] as { p: Parameters<typeof promoNightLine>[0] }).p;
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: his Star Power +1; the feud built`);
+    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, z)}'s promo didn't go on: ${nameIn(r.world, z)} wasn't there`);
+    // The week's biggest promo is one that went on.
+    expect(biggestPromo(weekReport(start, r2))?.segmentId).toBe('P1');
+    // A week without promo rules has none.
+    expect(weekReport(start, r).nights.every((m) => !m.promos?.length)).toBe(true);
+    expect(biggestPromo(weekReport(start, r))).toBeNull();
+  });
+});

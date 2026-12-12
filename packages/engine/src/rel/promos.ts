@@ -83,6 +83,8 @@ export interface PromoEffect {
   readonly focus: 'self' | 'match';
   readonly tone: 'over' | 'heat';
   readonly at: 'before' | 'after' | null;
+  /** The bout it was placed before or after (its ID on the card), so the results can show it in the running order. */
+  readonly anchorId: string | null;
   /** Whether its place counted on any night it ran. */
   readonly placed: boolean;
   readonly ran: boolean;

@@ -1212,7 +1212,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const key = `${locked.id}/${seg.id}`;
       const pw0 = promoWeek.get(key) ?? { seg, cardId: locked.id, focus, tone: tn, placed: false, nights: 0, exposure: 0, targetLoss: 0, face: 0, heel: 0, feud: 'none' as const };
       promoWeek.set(key, pw0);
-      emit('segment', night.day, target ? [who, target] : [who], { segmentId: seg.id, townId: town.id, wrestlerId: who, targetId: seg.targetId ?? null, ran, focus, tone: tn, at: p?.when ?? null, placed: ran && placed });
+      emit('segment', night.day, target ? [who, target] : [who], { segmentId: seg.id, townId: town.id, wrestlerId: who, targetId: seg.targetId ?? null, ran, focus, tone: tn, at: p?.when ?? null, anchorId: p?.matchId ?? null, placed: ran && placed });
       if (!ran) return;
       pw0.nights += 1;
       pw0.placed ||= placed;
@@ -1600,7 +1600,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const { seg } = pw;
     emit('promo_effect', null, seg.targetId ? [seg.wrestlerId, seg.targetId] : [seg.wrestlerId], {
       segmentId: seg.id, cardId: pw.cardId, wrestlerId: seg.wrestlerId, targetId: seg.targetId ?? null, focus: pw.focus, tone: pw.tone,
-      at: placeOf(seg)?.when ?? null, placed: pw.placed, ran: pw.nights > 0, nights: pw.nights,
+      at: placeOf(seg)?.when ?? null, anchorId: placeOf(seg)?.matchId ?? null, placed: pw.placed, ran: pw.nights > 0, nights: pw.nights,
       starPower: pw.exposure, targetStarPower: pw.targetLoss, feud: pw.feud, face: pw.face, heel: pw.heel,
     } satisfies PromoEffect);
   }

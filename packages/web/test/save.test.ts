@@ -31,6 +31,13 @@ describe('checking a save', () => {
     const v = whole(); v.verdict = { won: true };
     expect(checkSave(v, id)).toMatch(/verdict is damaged/);
   });
+  it('takes a night\'s promo lines (D211) only when each is whole', () => {
+    const promo = { segmentId: 'P1', cardId: 'c', wrestlerId: 'a', targetId: null, focus: 'self', tone: 'over', at: 'after', anchorId: 'm1', placed: true, ran: true, nights: 1, starPower: 1, targetStarPower: 0, feud: 'none', face: 0.5, heel: 0, who: 'A', target: null };
+    const withPromos = (ps: unknown) => { const r = whole(); r.reports[0].nights[0].promos = ps; return r; };
+    expect(typeof checkSave(withPromos([promo]), id)).toBe('object');
+    expect(checkSave(withPromos([{ ...promo, who: 3 }]), id)).toMatch(/promos/);
+    expect(checkSave(withPromos('x'), id)).toMatch(/promos/);
+  });
   it('takes a report item\'s paper only when it is a whole paper (Parking lot 73)', () => {
     const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'HCW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
     const withItem = (it: unknown) => { const r = whole(); r.reports[0].items = [it]; return r; };
