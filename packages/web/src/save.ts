@@ -13,6 +13,7 @@ import { validFeudDesk, type FeudDesk } from './feud-table';
 import { validPayBook, type PayBook } from './paper';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
+import type { PromoDraft } from './promos';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import { ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
@@ -26,7 +27,7 @@ export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
 export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean; /** A size chosen by the owner (I138). */ resized?: boolean; /** Slots holding the booker's suggestion as he made it (D166 polish 2): his, not the owner's, unless locked. */ suggested?: number[] }
-export interface SavedBuild { week: number; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; /** Feuds the owner told the booker to keep going (D131 J1). */ keep?: string[]; loop?: SavedBuildCard; big?: SavedBuildCard }
+export interface SavedBuild { week: number; /** The week's promos as the owner is booking them (D211), by card, steps open or not. */ promos?: { loop?: PromoDraft[]; big?: PromoDraft[] }; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; /** Feuds the owner told the booker to keep going (D131 J1). */ keep?: string[]; loop?: SavedBuildCard; big?: SavedBuildCard }
 /** What the page shows (D128 H3): the simulation is the same at every level. */
 export type Difficulty = 'easy' | 'standard' | 'hard';
 /** The first-week guide's steps (D132 K2). */
@@ -199,12 +200,26 @@ export function checkBuild(b: unknown, week: number): { build?: SavedBuild; dama
   const tab = b.tab === 'loop' || b.tab === 'big' ? { tab: b.tab as 'loop' | 'big' } : {};
   const started = b.started === true ? { started: true } : {};
   const keep = Array.isArray(b.keep) && b.keep.every((x) => typeof x === 'string') && b.keep.length ? { keep: b.keep as string[] } : {};
-  return { damaged, ...(loop || big || b.started === true || 'keep' in keep ? { build: { week, ...tab, ...started, ...keep, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } } : {}) };
+  // The promo drafts (D211): a card's list is kept whole or dropped whole.
+  const drafts = (x: unknown): PromoDraft[] | undefined => {
+    if (x === undefined) return undefined;
+    if (isArr(x) && x.length <= 20 && x.every(promoDraftOk)) return structuredClone(x) as PromoDraft[];
+    damaged = true;
+    return undefined;
+  };
+  const pl = isObj(b.promos) ? drafts(b.promos.loop) : undefined, pb = isObj(b.promos) ? drafts(b.promos.big) : undefined;
+  if (b.promos !== undefined && !isObj(b.promos)) damaged = true;
+  const promos = pl || pb ? { promos: { ...(pl ? { loop: pl } : {}), ...(pb ? { big: pb } : {}) } } : {};
+  return { damaged, ...(loop || big || b.started === true || 'keep' in keep || 'promos' in promos ? { build: { week, ...tab, ...started, ...keep, ...promos, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } } : {}) };
 }
 
 const strOrNull = (x: unknown) => x === null || isStr(x);
 const optNum = (x: unknown) => x === undefined || isNum(x);
 /** A promo's shape (D211): its speaker, and optionally its target, focus, tone and place on the card. */
+/** A promo draft (D211): an id, and any of a segment's fields, each well-formed. */
+const promoDraftOk = (x: unknown): boolean => isObj(x) && isStr(x.id) && (x.wrestlerId === undefined || isStr(x.wrestlerId)) && (x.targetId === undefined || x.targetId === null || isStr(x.targetId))
+  && (x.focus === undefined || x.focus === 'self' || x.focus === 'match') && (x.tone === undefined || x.tone === 'over' || x.tone === 'heat')
+  && (x.at === undefined || (isObj(x.at) && Object.keys(x.at).length === 1 && (isStr(x.at.before) || isStr(x.at.after))));
 const segmentOk = (x: unknown): boolean => isObj(x) && isStr(x.wrestlerId) && (x.targetId === undefined || isStr(x.targetId))
   && (x.focus === undefined || x.focus === 'self' || x.focus === 'match') && (x.tone === undefined || x.tone === 'over' || x.tone === 'heat')
   && (x.at === undefined || (isObj(x.at) && Object.keys(x.at).length === 1 && (isStr(x.at.before) || isStr(x.at.after))));

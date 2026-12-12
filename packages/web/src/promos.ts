@@ -157,3 +157,73 @@ export function toSegment(p: PromoDraft): SegmentBooking | null {
   if (!p.wrestlerId || !p.focus || !p.tone || !p.at) return null;
   return { id: p.id, wrestlerId: p.wrestlerId, ...(p.targetId ? { targetId: p.targetId } : {}), focus: p.focus, tone: p.tone, at: { ...p.at } as SegmentBooking['at'] & object };
 }
+
+/**
+ * The booker's promos as drafts: a placed one as it is; an unplaced one after its speaker's bout, else before its target's,
+ * else after the last bout (where it has no placement effect).
+ */
+export function seedDrafts(segments: readonly SegmentBooking[], bouts: readonly BoutRef[]): PromoDraft[] {
+  return segments.map((s) => {
+    const d = toDraft(s);
+    if (d.at) return d;
+    const own = bouts.find((b) => b.wrestlers?.includes(s.wrestlerId));
+    const theirs = s.targetId ? bouts.find((b) => b.wrestlers?.includes(s.targetId!)) : undefined;
+    const last = bouts[bouts.length - 1];
+    const at: PromoDraft['at'] = own ? { after: own.id } : theirs ? { before: theirs.id } : last ? { after: last.id } : undefined;
+    return at ? { ...d, at } : d;
+  });
+}
+
+/** The engine's placement rule: after a bout its speaker works; before one he works or his target works. */
+export function placeHolds(p: PromoDraft, bouts: readonly BoutRef[]): boolean {
+  const a = anchorOf(p.at);
+  const b = a ? bouts.find((x) => x.id === a.id) : undefined;
+  if (!a || !b || !p.wrestlerId) return false;
+  const has = (w: string | null | undefined) => !!w && !!b.wrestlers?.includes(w);
+  return has(p.wrestlerId) || (a.when === 'before' && has(p.targetId));
+}
+
+/** The card's promos: every ready draft, its place kept only where it holds (elsewhere a row has no placement effect). */
+export function segmentsOf(drafts: readonly PromoDraft[], bouts: readonly BoutRef[]): SegmentBooking[] {
+  return drafts.flatMap((p) => {
+    const s = toSegment(p);
+    if (!s) return [];
+    if (placeHolds(p, bouts)) return [s];
+    const { at: _at, ...rest } = s;
+    return [rest];
+  });
+}
+
+const pairOf = (b: BoutRef | undefined) => (b?.wrestlers ? [...b.wrestlers].sort().join('|') : null);
+
+/** A card rebuilt with new bout ids: each promo goes to its pairing's new bout, the same side of it; a pairing gone leaves it unplaced. */
+export function remapPromos(drafts: readonly PromoDraft[], from: readonly BoutRef[], to: readonly BoutRef[]): PromoDraft[] {
+  return drafts.map((p) => {
+    const a = anchorOf(p.at);
+    if (!a) return p;
+    const key = pairOf(from.find((b) => b.id === a.id));
+    const next = key ? to.find((b) => pairOf(b) === key) : undefined;
+    const { at: _at, ...rest } = p;
+    return next ? { ...rest, at: a.when === 'after' ? { after: next.id } : { before: next.id } } : rest;
+  });
+}
+
+/** A target must be on the card (in a bout, or speaking): one who left is dropped from the promo, and the promo named. */
+export function fitTargets(drafts: readonly PromoDraft[], workers: ReadonlySet<string>): { drafts: PromoDraft[]; dropped: string[] } {
+  const speakers = new Set(drafts.flatMap((p) => (p.wrestlerId ? [p.wrestlerId] : [])));
+  const dropped: string[] = [];
+  const out = drafts.map((p) => {
+    if (!p.targetId || workers.has(p.targetId) || speakers.has(p.targetId)) return p;
+    dropped.push(p.id);
+    const { targetId: _t, ...rest } = p;
+    return rest;
+  });
+  return { drafts: out, dropped };
+}
+
+/** A new promo's id on card `cardId`: one past the highest of its owner promos. */
+export function newPromoId(cardId: string, drafts: readonly { id: string }[]): string {
+  const re = new RegExp(`^${cardId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-P(\\d+)$`);
+  const n = Math.max(0, ...drafts.map((p) => Number(re.exec(p.id)?.[1] ?? 0)));
+  return `${cardId}-P${n + 1}`;
+}

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo, settledKnown, settledTuneOf } from '../src/save';
+import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo, settledKnown, settledTuneOf } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -306,3 +306,17 @@ describe('save info for Load Game (D132 K1)', () => {
   });
 });
 
+
+describe('the week\'s promo drafts in a saved build (D211)', () => {
+  it('keeps whole drafts, even ones with steps open', () => {
+    const promos = { loop: [{ id: 'L-P1', wrestlerId: 'W1', targetId: 'W2', focus: 'match', tone: 'heat', at: { after: 'L-2' } }, { id: 'L-P2', at: { before: 'L-1' } }] };
+    const r = checkBuild({ week: 5, promos }, 5);
+    expect(r.damaged).toBe(false);
+    expect(r.build?.promos).toEqual(promos);
+  });
+  it('drops a damaged list and says so', () => {
+    const r = checkBuild({ week: 5, promos: { loop: [{ id: 'L-P1', focus: 'loud' }] } }, 5);
+    expect(r.damaged).toBe(true);
+    expect(r.build?.promos).toBeUndefined();
+  });
+});

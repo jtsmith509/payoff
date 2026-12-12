@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import type { PromoEffect, SegmentBooking } from '@payoff/engine';
 import {
-  defaultPlace, dropBout, flipPlace, insertPromo, orderRows, promoMinutes, promoReady, promoResultLine, promoRowWords,
-  timeWithPromos, toDraft, toSegment, type PromoDraft,
+  defaultPlace, dropBout, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, placeHolds, promoMinutes, promoReady, promoResultLine, promoRowWords,
+  remapPromos, seedDrafts, segmentsOf, timeWithPromos, toDraft, toSegment, type PromoDraft,
 } from '../src/promos';
 
 const C = loadPinnedConstants();
@@ -128,5 +128,49 @@ describe('to and from the card', () => {
   });
   it('a draft that isn\'t ready makes no segment', () => {
     expect(toSegment({ id: 'p', wrestlerId: 'c' })).toBeNull();
+  });
+});
+
+describe('the drafts and the card (Task 7)', () => {
+  it('seeds a placed promo as it is; an unplaced one after its speaker\'s bout, else before its target\'s, else after the last', () => {
+    const segs: SegmentBooking[] = [
+      { id: 's1', wrestlerId: 'c', targetId: 'd', focus: 'match', tone: 'heat', at: { after: 'm2' } },
+      { id: 's2', wrestlerId: 'a', targetId: 'e' },
+      { id: 's3', wrestlerId: 'g', targetId: 'f' },
+      { id: 's4', wrestlerId: 'g' },
+    ];
+    expect(seedDrafts(segs, bouts).map((p) => p.at)).toEqual([{ after: 'm2' }, { after: 'm1' }, { before: 'm3' }, { after: 'm3' }]);
+  });
+  it('a place holds when the speaker is in its bout, or before it when the target is', () => {
+    expect(placeHolds({ id: 'p', wrestlerId: 'a', at: { after: 'm1' } }, bouts)).toBe(true);
+    expect(placeHolds({ id: 'p', wrestlerId: 'g', targetId: 'c', at: { before: 'm2' } }, bouts)).toBe(true);
+    expect(placeHolds({ id: 'p', wrestlerId: 'g', targetId: 'c', at: { after: 'm2' } }, bouts)).toBe(false);
+    expect(placeHolds({ id: 'p', wrestlerId: 'g', at: { before: 'gone' } }, bouts)).toBe(false);
+  });
+  it('the card carries the ready drafts, each place only where it holds', () => {
+    const drafts: PromoDraft[] = [
+      { id: 'p1', wrestlerId: 'a', focus: 'self', tone: 'over', at: { after: 'm1' } },
+      { id: 'p2', wrestlerId: 'g', focus: 'self', tone: 'heat', at: { before: 'm2' } },
+      { id: 'p3', wrestlerId: 'c', focus: 'match' },
+    ];
+    expect(segmentsOf(drafts, bouts)).toEqual([
+      { id: 'p1', wrestlerId: 'a', focus: 'self', tone: 'over', at: { after: 'm1' } },
+      { id: 'p2', wrestlerId: 'g', focus: 'self', tone: 'heat' },
+    ]);
+  });
+  it('a rebuilt card carries each promo to its pairing\'s new bout; a pairing gone leaves it unplaced', () => {
+    const to = [{ id: 'n1', wrestlers: ['c', 'd'] }, { id: 'n2', wrestlers: ['a', 'g'] }];
+    const out = remapPromos([{ id: 'p1', wrestlerId: 'c', at: { before: 'm2' } }, { id: 'p2', wrestlerId: 'a', at: { after: 'm1' } }], bouts, to);
+    expect(out).toEqual([{ id: 'p1', wrestlerId: 'c', at: { before: 'n1' } }, { id: 'p2', wrestlerId: 'a' }]);
+  });
+  it('a target who left the card is dropped, and named', () => {
+    const r = fitTargets([{ id: 'p1', wrestlerId: 'a', targetId: 'g' }, { id: 'p2', wrestlerId: 'g', targetId: 'c' }, { id: 'p3', wrestlerId: 'e', targetId: 'g' }], new Set(['a', 'b', 'c', 'd']));
+    expect(r.drafts).toEqual([{ id: 'p1', wrestlerId: 'a', targetId: 'g' }, { id: 'p2', wrestlerId: 'g', targetId: 'c' }, { id: 'p3', wrestlerId: 'e', targetId: 'g' }]);
+    const r2 = fitTargets([{ id: 'p1', wrestlerId: 'a', targetId: 'f' }], new Set(['a', 'b']));
+    expect(r2).toEqual({ drafts: [{ id: 'p1', wrestlerId: 'a' }], dropped: ['p1'] });
+  });
+  it('a new promo\'s id is unique on the card', () => {
+    expect(newPromoId('L1', [{ id: 'L1-P1' }, { id: 'L1-P3' }])).toBe('L1-P4');
+    expect(newPromoId('L1', [])).toBe('L1-P1');
   });
 });
