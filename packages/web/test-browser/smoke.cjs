@@ -10370,7 +10370,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         bars: [...document.querySelectorAll('#step-finish .ft-row')].map((r) => [r.id.replace('finish-', ''), Number(r.querySelector('.sp-bar')?.getAttribute('data-w') ?? NaN)]),
         anyBar: document.querySelectorAll('.sp-bar').length,
         // A typed length stays typeable inside a no-select control row (the final review: iOS and user-select).
-        typeIn: (() => { const i = document.querySelector('#step-minutes input'); return i ? getComputedStyle(i).userSelect : 'text'; })(),
+        typeIn: (() => { const i = document.querySelector('#step-minutes input'); return i ? window.getComputedStyle(i).userSelect : 'missing'; })(),
       }));
       if (t.cols.length) {
         const pick = t.cols[t.cols.length - 1];
