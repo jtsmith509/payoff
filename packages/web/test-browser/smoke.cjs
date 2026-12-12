@@ -1256,7 +1256,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#lock-bout');
     // P1: edit the loop card; approval stays shut, and a forced click submits nothing.
     await page.click('#card-tab-loop');
-    const [opener] = await loopBouts(page);
+    await loopBouts(page);
     const shut = { review: await page.$eval('#approve-cards', (b) => b.disabled), run: await page.$eval('#approve-run', (b) => b.disabled) };
     await page.$eval('#approve-cards', (b) => { b.disabled = false; b.click(); });
     const stillCards = !!(await page.$('#card-tab-big')) && !(await page.$('#run-week'));
