@@ -3,11 +3,13 @@
  * `art/scenes/derived/` at its scale, listed in the index with its boxes in game units (master px ÷ 4), and nothing
  * stale or unlisted beside them.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { SCENE_IDS, SCENE_SCALE } from '../art/derive-scenes';
+import { packScenes, SCENE_BUDGET } from '../art/pack';
 
 const ROOT = join(__dirname, '../art/scenes');
 const DERIVED = join(ROOT, 'derived');
@@ -74,5 +76,27 @@ describe('the scene copies', () => {
     const onDisk = readdirSync(DERIVED);
     expect(onDisk.filter((f) => !listed.has(f))).toEqual([]);
     expect([...listed].filter((f) => !onDisk.includes(f))).toEqual([]);
+  });
+});
+
+describe('the packed scenes (the page carries them)', () => {
+  it('is the empty set when nothing has been derived', () => {
+    expect(packScenes(mkdtempSync(join(tmpdir(), 'scenes-')))).toBe('{"version":1,"scenes":[]}');
+  });
+  it('holds the eleven scenes as WebP data URLs, inside the scene budget', () => {
+    expect(SCENE_BUDGET).toBe(1_310_720);
+    const json = packScenes(DERIVED);
+    expect(json.length).toBeLessThanOrEqual(SCENE_BUDGET);
+    expect(json).not.toContain('</');
+    const d = JSON.parse(json) as { version: number; scenes: { id: string; base: string; variants: Record<string, string>; layers: Record<string, { href: string; bounds: Box }>; text: Record<string, unknown> }[] };
+    expect(d.version).toBe(1);
+    expect(d.scenes).toHaveLength(11);
+    const webp = /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/;
+    for (const s of d.scenes) {
+      expect(s.base).toMatch(webp);
+      for (const v of Object.values(s.variants)) expect(v).toMatch(webp);
+      for (const l of Object.values(s.layers)) { expect(l.href).toMatch(webp); expect(l.bounds).toHaveLength(4); }
+    }
+    expect(d.scenes.find((s) => s.id === 'road')!.text).toEqual(entry('road')!.text);
   });
 });
