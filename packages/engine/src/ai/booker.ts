@@ -2,7 +2,7 @@ import { settledValue } from '../rel/settled';
 import type { Constants } from '@payoff/constants';
 import type { RngSource } from '../core/rng';
 import { clamp } from '../core/numeric';
-import type { Alignment, AllocationShare, Card, CardKind, MatchBooking, SegmentBooking, WeekCards } from '../model/types';
+import type { Alignment, AllocationShare, Card, CardKind, MatchBooking, SegmentBooking, WeekCards, FeudDeclaration, FeudDrop } from '../model/types';
 import { defineEntry } from '../registry/types';
 import { calendarWeek } from '../sim/calendar';
 import { ATTRACTION_APPEAL } from '../sim/attraction';
@@ -102,8 +102,19 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     }
     return out;
   };
+  // Under the feud rules (D209) he starts nothing with a wrestler in a feud he isn't dropping, nor with a cooling pair.
+  const drops = feudDrops(view, c);
+  const dropping = new Set(drops.map((d) => pairKey(d.a, d.b)));
+  const inFeud = new Set<string>();
+  if (view.feuds) {
+    for (const [k, p] of view.pairs) if (p.program && !dropping.has(k)) inFeud.add(p.a).add(p.b);
+    // A feud whose partner is out this week isn't among his pairs; its wrestler is still in it (one feud each).
+    const freed = new Set(drops.flatMap((d) => [d.a, d.b]));
+    for (const id of view.feuding ?? []) if (!freed.has(id)) inFeud.add(id);
+  }
+  const mayStart = (a: string, b: string) => !view.feuds || (!inFeud.has(a) && !inFeud.has(b) && !view.pairs.get(pairKey(a, b))?.cooling);
   if (programs.length < c.PROGRAMS_MIN) {
-    const starts = candidates(true).filter(([a, b]) => !byId.get(a)!.attraction && !byId.get(b)!.attraction).map(([a, b, v]) => [a, b, v * (view.pairs.get(pairKey(a, b))?.estBase ?? 1)] as const).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1));
+    const starts = candidates(true).filter(([a, b]) => !byId.get(a)!.attraction && !byId.get(b)!.attraction && mayStart(a, b)).map(([a, b, v]) => [a, b, v * (view.pairs.get(pairKey(a, b))?.estBase ?? 1)] as const).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1));
     for (const [a, b] of starts) {
       if (programs.length >= c.PROGRAMS_MIN) break;
       if (used.has(a) || used.has(b)) continue;
@@ -124,7 +135,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     for (const p of programs) {
       const running = view.pairs.get(pairKey(p.a, p.b))?.program;
       if (running?.premise) { premiseOn.set(pairKey(p.a, p.b), running.premise); continue; }
-      if (p.weeks !== 0) continue;
+      if (p.weeks !== 0 || running) continue;
       const read = bookerPremise(subject(byId.get(p.a)!), subject(byId.get(p.b)!), inUse);
       if (!read) continue;
       use(read.kind);
@@ -292,7 +303,16 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const loop = book('loop');
   const big = cal.isBigShowWeek ? book(cal.isTentpole ? 'tentpole' : 'big') : null;
   const notes = { ...(loop.note ? { loop: loop.note } : {}), ...(big?.note ? { big: big.note } : {}) };
-  return { loop: loop.card, ...(big ? { big: big.card } : {}), ...(loop.note || big?.note ? { notes } : {}), ...(picked.length ? { premises: picked } : {}) };
+  // Under the feud rules (D209): the programs he started this week are his declared feuds, where he booked them together.
+  const cardsOf = [loop.card, ...(big ? [big.card] : [])];
+  const together = (a: string, b: string) => cardsOf.some((cd) => cd.matches.some((m) => pairKey(m.wrestlers[0], m.wrestlers[1]) === pairKey(a, b)));
+  const declare: FeudDeclaration[] = view.feuds
+    ? programs.filter((p) => !view.pairs.get(pairKey(p.a, p.b))?.program && together(p.a, p.b)).map((p) => (p.a < p.b ? { a: p.a, b: p.b, by: 'booker' as const } : { a: p.b, b: p.a, by: 'booker' as const }))
+    : [];
+  const declaredKeys = new Set(declare.map((d) => pairKey(d.a, d.b)));
+  const premises = view.feuds ? picked.filter((p) => declaredKeys.has(pairKey(p.a, p.b)) || view.pairs.get(pairKey(p.a, p.b))?.program) : picked;
+  const feuds = declare.length || drops.length ? { feuds: { ...(declare.length ? { declare } : {}), ...(drops.length ? { drop: drops } : {}) } } : {};
+  return { loop: loop.card, ...(big ? { big: big.card } : {}), ...(loop.note || big?.note ? { notes } : {}), ...(premises.length ? { premises } : {}), ...feuds };
 }
 
 /**
@@ -355,17 +375,19 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
   const division = new Map(view.roster.map((r) => [r.id, r.division] as const));
   const used = new Set<string>();
   // A feud across divisions (one restored from a cycle 1 save) can't be booked, so it isn't running (D144).
+  // Under the feud rules (D209) the owner's feuds come first, run past MAX_RUN, and count toward his cap without being cut by it.
+  const owned = (p: BookerPair) => view.feuds === true && p.program?.by === 'owner';
   const running = [...view.pairs.values()]
     .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
-    .filter((p) => p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
-    .sort((p, q) => q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
+    .filter((p) => owned(p) || p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
+    .sort((p, q) => Number(owned(q)) - Number(owned(p)) || q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
   const programs: Array<{ a: string; b: string; weeks: number; blowoff: boolean; runsOn?: true }> = [];
   const building = cal.isBigShowWeek && !cal.isTentpole && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12;
   const toTentpole = building ? weeksToTentpole(cal.week) : 0;
   let saved = 0;
   for (const p of running) {
     // A wrestler can be in two running programs (a substitution starts one); keep the hotter.
-    if (programs.length >= c.PROGRAMS_MAX || used.has(p.a) || used.has(p.b)) continue;
+    if ((!owned(p) && programs.length >= c.PROGRAMS_MAX) || used.has(p.a) || used.has(p.b)) continue;
     const due = cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS;
     const save = due && building && saved < c.TENTPOLE_SAVED_FEUDS && p.program!.weeks + toTentpole <= c.MAX_RUN;
     if (save) saved++;
@@ -375,6 +397,18 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
     used.add(p.a).add(p.b);
   }
   return programs;
+}
+
+/**
+ * The feuds he drops this week under the feud rules (D209): his own or a grown one past MAX_RUN that isn't due a blowoff
+ * at a big show. The owner's are the owner's to drop.
+ */
+export function feudDrops(view: BookerView, c: Constants): FeudDrop[] {
+  if (!view.feuds) return [];
+  const cal = view.calendar;
+  return [...view.pairs.values()]
+    .filter((p) => p.program && p.program.by !== 'owner' && p.program.weeks >= c.MAX_RUN && !(cal.isBigShowWeek && p.program.weeks >= c.BLOWOFF_MIN_WEEKS))
+    .map((p) => ({ a: p.a, b: p.b, by: 'booker' as const }));
 }
 
 /** The booker's estimated match value: estimated base quality × alignment × heat (spec §4.3, §4.6), from his estimates only. */

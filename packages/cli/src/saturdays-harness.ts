@@ -188,10 +188,10 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
   throw new Error('too many decisions');
 }
 
-/** The scenario's start for a seed, once, under the rules New Game starts it with (Harbor City's style, the premise, town, ring-style and settled rules). */
+/** The scenario's start for a seed, once, under the rules New Game starts it with (Harbor City's style, the premise, town, ring-style and settled rules, and the switched ones). */
 export function saturdaysStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
   const identity = { seed, scenarioId: THREE_SATURDAYS.id, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}), ...(pageRules().halls ? { halls: true } : {}), ...(pageRules().admission ? { admission: true } : {}), ...(pageRules().finishes ? { finishes: true } : {}) });
+  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}), ...(pageRules().halls ? { halls: true } : {}), ...(pageRules().admission ? { admission: true } : {}), ...(pageRules().finishes ? { finishes: true } : {}), ...(pageRules().feuds ? { feuds: true } : {}) });
 }
 
 /** The start with his dates taken away: he never works, and the four Saturdays are the office's. */

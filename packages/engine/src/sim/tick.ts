@@ -12,7 +12,8 @@ import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBoo
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
-import { PREMISE_PAYOFF, openPremise, premiseProblems, readPremise, type PremiseSubject, type ProgramPremise } from '../rel/premise';
+import { PREMISE_PAYOFF, bookerPremise, openPremise, premiseProblems, readPremise, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
+import { FEUD_GROW_HEAT, cooling, feudProblems, feudWeek, type FeudCtx } from '../rel/feuds';
 import { REPEAT_BEAT, townWeek } from '../rel/towns';
 import { settledCost, settlementExpired, settlementOf } from '../rel/settled';
 import { billedWeight, ringStyleOf } from '../gen/profile';
@@ -832,8 +833,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const estBase = estimateHeatBase(book, bookerId, r, bookerGrades.matchMaking);
     // What a recent payoff settled (D187): the crowd pays less for the rematch while it lasts, and the booker knows it.
     const settled = settledShare(r);
-    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settled > 0 ? { settledCost: settled } : {}) }));
+    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settled > 0 ? { settledCost: settled } : {}), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) }));
   }
+  /** Who's in a running feud (D209), a partner out this week or not: the booker starts nothing with them. */
+  const feudingIds = new Set<string>();
+  for (const i of active) { const r = rels[i]!; if (r.program) feudingIds.add(r.a).add(r.b); }
   const view: BookerView = Object.freeze({
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
@@ -845,6 +849,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(styleOf(world) ? { style: styleOf(world)! } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     ...(world.premises ? { premises: true as const } : {}),
+    ...(world.feuds ? { feuds: true as const, feuding: Object.freeze([...feudingIds].sort()) } : {}),
     ...(world.townMemory ? { townMemory: true as const } : {}),
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
@@ -859,12 +864,24 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const shortOf = (kind: 'loop' | 'big') => legalPairCount(activeRoster.filter((id) => canWork(id, kind)).map((id) => divisionOf(characters[id]))) < c.MIN_CARD_MATCHES;
   const shortage = { loop: shortOf('loop'), big: shortOf('big') };
   const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
+/** Which pairs are cooling down (D209), for the week's declarations. */
+  const feudCtx: FeudCtx = {
+    programOf,
+    coolingOf: (a, b) => { const i = relIndex.get(pairKey(a, b)); return i !== undefined && cooling(rels[i]!, cal.week); },
+    feuding: (x) => feudingIds.has(x),
+    division: (x) => characters[x]?.division,
+  };
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
     validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes);
     // Premises for programs starting this week (D178).
     const bouts = [cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches : []));
-    const wrong = premiseProblems(cards.premises, world.premises !== undefined, bouts, programOf);
+    // Feuds declared and dropped this week (D209): the premise of an owner's declared pair needn't wait for a booking.
+    const declaredKeys = new Set((cards.feuds?.declare ?? []).filter((d) => d && typeof d.a === 'string' && typeof d.b === 'string').map((d) => pairKey(d.a, d.b)));
+    const wrong = [
+      ...feudProblems(cards.feuds, world.feuds !== undefined, bouts, feudCtx),
+      ...premiseProblems(cards.premises, world.premises !== undefined, bouts, programOf, world.feuds ? (a, b) => declaredKeys.has(pairKey(a, b)) : undefined),
+    ];
     if (wrong.length) throw cardRejected(`tick: ${wrong.join('; ')}`);
     // A visiting star's manager (D192): no loss he hasn't agreed, and the Saturday only on a Saturday week.
     const managed = managerProblems([cards.loop, cards.big].filter((cd): cd is Card => cd !== undefined), (id) => w(id)?.attraction, cal.week, cal.isBigShowWeek, (id) => w(id)?.ringName ?? w(id)?.name ?? id);
@@ -944,18 +961,24 @@ export function tick(world: World, ctx: TickContext): TickResult {
   };
   const loopCard = resolveRefusals(proposed.loop);
   const bigCard = proposed.big ? resolveRefusals(proposed.big) : undefined;
-  const cards: WeekCards = { loop: loopCard, ...(bigCard ? { big: bigCard } : {}), ...(proposed.premises?.length ? { premises: proposed.premises } : {}) };
+  const feudCards = world.feuds && (proposed.feuds?.declare?.length || proposed.feuds?.drop?.length) ? proposed.feuds : undefined;
+  const cards: WeekCards = { loop: loopCard, ...(bigCard ? { big: bigCard } : {}), ...(proposed.premises?.length ? { premises: proposed.premises } : {}), ...(feudCards ? { feuds: feudCards } : {}) };
   /**
    * The premises opening this week (D178), by pair key: who each favours and how well it fits, by the booker's read (his
    * estimates and the public record), fixed as the cards lock.
    */
   const opening = new Map<string, ProgramPremise>();
+  const rosterEntry = new Map(view.roster.map((r) => [r.id, r] as const));
+  /** A wrestler as the booker reads him for a premise (D178); null off the active roster. */
+  const premiseSubject = (id: string): PremiseSubject | null => {
+    const r = rosterEntry.get(id);
+    return r ? { id, alignment: r.alignment, starPower: r.starPower, careerMatches: r.careerMatches, est: r.est, ...(r.weightLb !== undefined ? { weightLb: r.weightLb } : {}), ...(r.division === 'women' ? { women: true } : {}) } : null;
+  };
   if (cards.premises?.length) {
-    const entry = new Map(view.roster.map((r) => [r.id, r] as const));
     const subject = (id: string): PremiseSubject => {
-      const r = entry.get(id);
-      if (!r) throw cardRejected(`tick: premise: ${id} isn't on the active roster`);
-      return { id, alignment: r.alignment, starPower: r.starPower, careerMatches: r.careerMatches, est: r.est, ...(r.weightLb !== undefined ? { weightLb: r.weightLb } : {}), ...(r.division === 'women' ? { women: true } : {}) };
+      const s = premiseSubject(id);
+      if (!s) throw cardRejected(`tick: premise: ${id} isn't on the active roster`);
+      return s;
     };
     for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b))));
   }
@@ -1353,6 +1376,37 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const staffForHeat = { longTermPlanning: promo0.staff.booker.grades.longTermPlanning, framing: promo0.staff.announcer.grades.framing };
   /** Pairs whose blowoff gave the crowd the premise's payoff this week (D178): the winner takes more Star Power. */
   const paidOff = new Set<string>();
+  // The feud rules (D209): the week's declarations and drops, who's feuding, and feuds a departure ended.
+  const feudRules = world.feuds;
+  const growHeat = feudRules?.growHeat ?? FEUD_GROW_HEAT;
+  const declaredOn = new Map((cards.feuds?.declare ?? []).map((d) => [pairKey(d.a, d.b), d.by] as const));
+  const droppedOn = new Set((cards.feuds?.drop ?? []).map((d) => pairKey(d.a, d.b)));
+  const feudingNow = new Set<string>();
+  if (feudRules) {
+    for (const i of active) { const r = rels[i]!; if (r.program && !droppedOn.has(r.key)) feudingNow.add(r.a).add(r.b); }
+    for (const d of cards.feuds?.declare ?? []) feudingNow.add(d.a).add(d.b);
+    rels.forEach((r, i) => {
+      if (!r.program || (employed.has(r.a) && employed.has(r.b))) return;
+      emit('program_end', null, [r.a, r.b], { key: r.key, reason: 'left', weeks: r.program.weeks });
+      rels[i] = { ...r, program: null, feudEnd: Object.freeze({ week: cal.week, reason: 'left' as const }) };
+    });
+  }
+  /** Premises in use, for the booker's pick when a feud grows (D182: the least used among equal fits). */
+  let premisesInUse: Map<PremiseKind, number> | undefined;
+  const grownPremise = (a: string, b: string): ProgramPremise | undefined => {
+    const x = premiseSubject(a), y = premiseSubject(b);
+    if (!world.premises || !x || !y) return undefined;
+    if (!premisesInUse) {
+      premisesInUse = new Map();
+      for (const r of rels) if (r.program?.premise) premisesInUse.set(r.program.premise.kind, (premisesInUse.get(r.program.premise.kind) ?? 0) + 1);
+    }
+    const read = bookerPremise(x, y, premisesInUse);
+    if (!read) return undefined;
+    premisesInUse.set(read.kind, (premisesInUse.get(read.kind) ?? 0) + 1);
+    return openPremise(read);
+  };
+  // A week he can't work doesn't count toward a declared feud's lapse (D209): suspended, away, or hurt out for the week.
+  const paused = (x: string) => { const s = w(x).status; return s === 'suspended' || s === 'away' || outForWeek.has(x); };
   for (const idx of active) {
     const r = rels[idx]!;
     if (!r.heat) continue;
@@ -1361,7 +1415,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // A wrestler back from being away gets a head start in his feuds while the return lasts (D150).
     const back = Math.max(frozen.wrestlers[r.a]?.returnFade ?? 0, frozen.wrestlers[r.b]?.returnFade ?? 0);
     const record: PairWeek | null = worked && back > 0 ? { ...worked, returnBoost: RETURN_HEAT * back } : worked;
-    const h0 = heatWeek(r, cal.week, record, staffForHeat, c, r.program?.premise ? undefined : opening.get(k));
+    const open = r.program?.premise ? undefined : opening.get(k);
+    const fw = feudRules ? feudWeek({
+      rel: r, week: cal.week, record, staff: staffForHeat, c, growHeat, ...(open ? { opening: open } : {}),
+      ...(declaredOn.has(k) ? { declared: declaredOn.get(k)! } : {}), ...(droppedOn.has(k) ? { dropped: true } : {}),
+      paused: paused(r.a) || paused(r.b), feudingElsewhere: !r.program && !declaredOn.has(k) && (feudingNow.has(r.a) || feudingNow.has(r.b)),
+    }) : null;
+    // A feud that grows is sold on the booker's premise when the cards named none (D209, D178).
+    const grownWith = fw?.grown && fw.program && !fw.program.premise ? grownPremise(r.a, r.b) : undefined;
+    if (fw?.grown) feudingNow.add(r.a).add(r.b);
+    const h0 = fw ? (grownWith ? { ...fw, program: { ...fw.program!, premise: grownWith } } : fw) : heatWeek(r, cal.week, record, staffForHeat, c, open);
     // A town remembers the feud (D182 release 2): a repeat of the beat it saw on its last visit costs a little heat.
     const tw = world.townMemory && (worked || r.townBeats) ? townWeek(r.townBeats, worked?.matches ?? [], worked?.promoTowns ?? [], cal.week) : null;
     const townCost = tw && tw.repeats > 0 ? Math.min(h0.heat.exponent, REPEAT_BEAT * tw.repeats) : 0;
@@ -1369,10 +1432,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const pair = [r.a, r.b];
     const pm = h.premise;
     if (pm?.paidOff) paidOff.add(k);
-    if (h.programStarted) emit('program_start', null, pair, { key: k, ...(pm?.opened ? { premise: pm.kind, favoured: opening.get(k)!.favoured, fit: opening.get(k)!.fit } : {}) });
+    const startPremise = pm?.opened ? opening.get(k)! : grownWith ?? (fw?.declaredNow && !record ? fw.program?.premise : undefined);
+    if (h.programStarted) emit('program_start', null, pair, { key: k, ...(startPremise ? { premise: startPremise.kind, favoured: startPremise.favoured, fit: startPremise.fit } : {}), ...(fw ? { how: fw.program?.how ?? 'declared', ...(fw.program?.by ? { by: fw.program.by } : {}) } : {}) });
     if (record) emit('heat', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, chapter: h.chapter, reset: h.reset, stale: h.stale, rated: h.rated, programWeeks: h.program?.weeks ?? null, ...(tw?.seen.length ? { townRepeats: tw.seen.map((x) => ({ townId: x.townId, winner: x.winner, kind: x.kind, count: x.count })), townCost } : {}), ...(pm ? { premise: pm.kind, verdict: pm.verdict, ...(pm.opened ? { opened: true } : {}), ...(pm.paidOff !== undefined ? { paidOff: pm.paidOff } : {}) } : {}) });
     if (h.programEnded === 'blowoff') emit('blowoff', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, reset: h.reset });
     if (h.programEnded === 'apart') emit('program_end', null, pair, { key: k, reason: 'apart', weeks: r.program?.weeks ?? 0 });
+    if (fw?.ended && fw.ended !== 'blowoff') emit('program_end', null, pair, { key: k, reason: fw.ended, weeks: r.program?.weeks ?? 0 });
     // The week's meeting (D165): the last night they worked, kept with the last few.
     const last = worked?.matches.at(-1);
     const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff, ...(last.falls ? { falls: last.falls } : {}) })].slice(-MEETINGS_KEPT) : r.meetings;
@@ -1383,7 +1448,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const settled = !world.settledMemory ? undefined
       : blow ? settlementOf(cal.week, blow.finish, blow.winner, title?.holder ?? null) ?? undefined
         : r.settled && !settlementExpired(r.settled, cal.week + 1, world.settledMemory) ? r.settled : undefined;
-    rels[idx] = { ...rest, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
+    const feudEnd = fw?.ended ? { feudEnd: Object.freeze({ week: cal.week, reason: fw.ended }) } : {};
+    rels[idx] = { ...rest, ...feudEnd, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
   }
   // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
   let stipLastRun = promo0.stipLastRun;

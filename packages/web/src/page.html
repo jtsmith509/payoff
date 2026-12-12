@@ -1382,6 +1382,8 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 /* ---- the end ---- */
 .verdict { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(30px, 6vw, 54px); line-height: .95; letter-spacing: .01em; overflow-wrap: anywhere; hyphens: auto; }
 .verdict.won { color: var(--ok); } .verdict.lost { color: var(--bad); }
+.verdict.headed .season-head { display: block; color: var(--ink); font-size: clamp(28px, 5vw, 46px); line-height: 1; }
+.verdict.headed .verdict-line { display: block; font-size: 16px; letter-spacing: .05em; margin-top: 8px; }
 .headline-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .headline-stats > div { display: grid; gap: 2px; padding: 10px 14px 10px 0; }
 .headline-stats > div + div { border-left: 1px solid var(--line); padding-left: 14px; }
@@ -1539,6 +1541,29 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .hl-steps li.now { font-weight: 600; }
 .badge.tag-draw, .badge.tag-spare { background: var(--accent-soft); color: var(--accent-text); }
 /* How a laid-out feud develops (D182): the three routes over the weeks, the booker's reason under them. */
+/* The Feuds table (D209): a row opened under it, Start a feud above it, Book this feud pinned at the right. */
+.sim-table tr.fold-row > td { background: var(--surface-2, var(--surface)); border-top: 0; padding: 10px 12px 14px; white-space: normal; }
+.feud-fold { position: sticky; left: 12px; max-width: min(calc(100vw - 56px), 780px); display: grid; gap: 6px; }
+.feud-fold p { margin: 0; }
+.feud-fold .fold-lines { font-size: 13px; }
+.feud-fold .fold-acts { gap: 8px; border-top: 1px solid var(--line-2); padding-top: 8px; }
+/* The shared feud row (D209): wherever a feud is chosen, the pair, its heat and built bars, and its status. */
+.feud-share { display: grid; grid-template-columns: auto minmax(200px, 320px) 140px 140px 150px auto; justify-content: start; gap: 6px 14px; align-items: center; }
+.feud-share > :first-child:not(.share-pair) { min-width: 84px; }
+.feud-ask-list { list-style: none; padding-left: 0; margin: 0; }
+.feud-ask-list li { padding: 6px 0; border-bottom: 1px solid var(--line-2); }
+@media (max-width: 640px) { .feud-share { grid-template-columns: 1fr 1fr; } .feud-share .share-pair { grid-column: 1 / -1; } }
+.feud-toggle { font-weight: 600; text-align: left; }
+.feud-toggle[aria-expanded="true"]::after { content: ' ▴'; }
+.feud-toggle[aria-expanded="false"]::after { content: ' ▾'; }
+.feud-labels .badge { font-size: 11px; }
+.feud-start { border: 1px solid var(--line-2); border-radius: 6px; padding: 12px 14px; margin: 0 0 14px; }
+.feud-start-form { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line-2); margin-bottom: 8px; }
+.feud-choices select { max-width: 100%; }
+@media (min-width: 641px) {
+  :is(#feuds-board-body, #feud-start-table-body) .sim-table tr:not(.fold-row) > td:first-child, :is(#feuds-board-body, #feud-start-table-body) .sim-table th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+  :is(#feuds-board-body, #feud-start-table-body) .sim-table .pin-act { position: sticky; right: 0; z-index: 1; background: var(--surface); box-shadow: -8px 0 8px -8px rgba(0, 0, 0, .45); }
+}
 .route-row { display: grid; gap: 4px; margin: 8px 0 4px; }
 .route-buttons { gap: 6px; flex-wrap: wrap; }
 .route-buttons button { min-height: 32px; }

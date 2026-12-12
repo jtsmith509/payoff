@@ -210,6 +210,23 @@ describe('feud scripts (D134 M2)', () => {
     // without its End plan (settled or unpinned) a script asks nothing
     expect(scriptConflicts([script()], [], cards({ plannedWinner: 'b' }), 44, ctx)).toEqual([]);
   });
+  it('a stray offers Re-plan from here, from the result booked (D209)', async () => {
+    const { scriptConflicts } = await import('../src/plans');
+    const [c] = scriptConflicts([script()], [companion], cards({ plannedWinner: 'b', finish: 'clean' }), 44, ctx);
+    expect(c?.fix).toMatchObject({ label: 'Book it as scripted' });
+    expect(c?.alt).toEqual({ label: 'Re-plan from here', replan: { script: 'bh', week: 44, beat: { winner: 'b', finish: 'clean' } } });
+    // unbooked has nothing to re-plan from
+    const [d] = scriptConflicts([script()], [companion], { loop: card('loop', [m('l1', 'c', 'd')]) }, 44, ctx);
+    expect(d?.alt).toBeUndefined();
+  });
+  it('replanScript keeps earlier weeks and the end, books this week as booked, and lays out the rest', async () => {
+    const { replanScript } = await import('../src/plans');
+    const s = script({ start: 43, beats: { 43: { winner: 'b', finish: 'dq' }, 44: { winner: 'h', finish: 'dirty' }, 45: { winner: 'b', finish: 'clean' }, 46: { winner: 'h', finish: 'clean' } } });
+    const out = replanScript(s, 44, { winner: 'b', finish: 'clean' }, { 45: { winner: 'h', finish: 'dq' }, 46: { winner: 'b', finish: 'clean' } });
+    expect(out.beats).toEqual({ 43: { winner: 'b', finish: 'dq' }, 44: { winner: 'b', finish: 'clean' }, 45: { winner: 'h', finish: 'dq' }, 46: { winner: 'b', finish: 'clean' } });
+    expect(out).toMatchObject({ id: 'bh', start: 43, end: 46, who: ['b', 'h'] });
+    expect(s.beats['44']).toEqual({ winner: 'h', finish: 'dirty' });
+  });
   it('keeps only well-formed scripts', async () => {
     const { validScripts } = await import('../src/plans');
     expect(validScripts([script()])).toBe(true);

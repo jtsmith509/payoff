@@ -440,7 +440,19 @@ export interface WeekCards {
    * the booker's pick. Each pair must be booked against each other this week, and a running program keeps its premise.
    */
   readonly premises?: readonly PremiseChoice[];
+  /**
+   * Under the feud rules (D209): feuds declared and dropped this week. An owner's declaration needn't be booked this
+   * week; a booker's names a pair booked against each other.
+   */
+  readonly feuds?: { readonly declare?: readonly FeudDeclaration[]; readonly drop?: readonly FeudDrop[] };
 }
+
+/** Why a feud ended under the feud rules (D209). */
+export type FeudEndReason = 'blowoff' | 'dropped' | 'lapsed' | 'faded' | 'left';
+/** A feud declared on the week's cards (D209). */
+export interface FeudDeclaration { readonly a: string; readonly b: string; readonly by: 'owner' | 'booker' }
+/** A feud dropped on the week's cards (D209). */
+export interface FeudDrop { readonly a: string; readonly b: string; readonly by: 'owner' | 'booker' }
 
 /** One wrestler's choice in each of the four phases (opening, heat, comeback, finish): true = cooperate. */
 export type PhaseChoices = readonly [boolean, boolean, boolean, boolean];
@@ -587,7 +599,18 @@ export interface Relationship {
    * The pair's current program: the week it started and how many weeks it has run, and the premise it's sold on under the
    * premise rules (D178; absent: none).
    */
-  readonly program: { readonly startWeek: number; readonly weeks: number; readonly premise?: ProgramPremise } | null;
+  readonly program: {
+    readonly startWeek: number;
+    readonly weeks: number;
+    readonly premise?: ProgramPremise;
+    /** Under the feud rules (D209): declared (by the owner or the booker) or grown from the pair's heat. Absent: the old rule. */
+    readonly how?: 'declared' | 'grown';
+    readonly by?: 'owner' | 'booker';
+    /** A declared feud's weeks in a row without a match between them (D209); it lapses at FEUD_LAPSE_WEEKS. */
+    readonly unbooked?: number;
+  } | null;
+  /** How the pair's last feud ended, under the feud rules (D209): a blowoff or a drop cools the pair down. */
+  readonly feudEnd?: { readonly week: number; readonly reason: FeudEndReason };
   /** Weeks left in a double-cross story angle (spec §4.13; step 9). */
   readonly storyAngleWeeksLeft: number;
   readonly lastWorkedWeek: number | null;

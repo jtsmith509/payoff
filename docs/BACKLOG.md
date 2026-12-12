@@ -466,7 +466,7 @@ A playtest of 0.41.0: close the places a player wonders what just happened, whet
 
 ## 56. Feuds that develop, and what the engine can see (raised 2026-12-05, D182)
 
-**Status:** partly built — releases 1–3 and the interaction map are built (I251–I254); title history in demand and the waiting items remain · D182, `docs/VARIETY-PLAN.md`
+**Status:** partly built — releases 1–3, the interaction map (I251–I254) and feuds that grow (I309) are built; title history in demand and the waiting items remain · D182, `docs/VARIETY-PLAN.md`
 
 Two reviews: the planner books every feud the same way, and the engine reads little of what a fan can see. Planned in `docs/VARIETY-PLAN.md`.
 
@@ -474,6 +474,7 @@ Two reviews: the planner books every feud the same way, and the engine reads lit
 - **Release 2 (built, I252):** a town's repeat cost on consecutive visits in a main event or semi-main, shown in the planner and the bout editor before it costs. Measured in docs/TOWNS-REPORT.md.
 - **Release 3 (built, I253):** ring styles that fit in one phase, with cooperation and time, named in the bout editor's forecast and the finish step. Measured in docs/STYLEFIT-REPORT.md.
 - **The interaction map (built, I254):** docs/INTERACTIONS.md, generated beside the registry and checked by a test; docs/MAP-REPORT.md (`sim map`) measures what decides the booker's card. Found: Star Power never changes his main event.
+- **Feuds that grow (built, D209, I309, engine 0.64.0):** a feud is declared or grows from a pair's heat; the Feuds tab is one table with Start a feud and Book this feud on every row. Measured in docs/FEUDS-REPORT.md. Open: the booker declares late toward December (26 of 100 Road runs reach the Classic with no feud ready).
 - **Then:** title history in demand.
 - **Waiting, each with a matched-seed test:** price sensitivity by town and card; short-term fatigue; a second route per premise; a town's familiarity-then-fatigue curve and per-town readiness.
 

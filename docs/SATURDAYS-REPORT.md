@@ -98,6 +98,15 @@ One more change was tried and reverted: dropping the star plan at the checkpoint
 
 Bar 2 moved from met to missed on both sets, each by under one seed; bar 3 is met again with the second-date route (with the last-date route it was missed). The designer chose to ship with bar 2 recorded as missed.
 
+**Under the feud rules (engine 0.64.0, D209).** A new game now starts with the feud rules too. On the tuning seeds 1–25 the best Millbrook route still meets the 2,400 bar 13 or 14 times (13 without, 14 with), so the bars are unchanged (docs/FEUDS-REPORT.md). Judged on both sets, the plans as they were:
+
+| Seeds | `advice` | Best fixed | Bar 1 | Bar 2 | Bar 3 (money · star · town) |
+|---|---:|---|---|---|---|
+| 401–500 | 65.0% | `town2` 66.0% | missed (71% needed) | 10 of 34: missed (11.3 needed) | 52 (52) · 35 (38) · 66 (66): star missed |
+| 501–600 | 70.0% | `town2` 73.0% | missed (78% needed) | 7 of 27: missed (9 needed) | 53 (53) · 41 (43) · 73 (73): star missed |
+
+Bars 1 and 2 are missed as under the finishes rules. Bar 3's star plan, tied with `local-loss` before, now trails it by three points and two; why was not looked into. Recorded, not tuned: a fix would be tuned on 1–40 and judged on fresh seeds, a designer's call.
+
 ## The run
 
 Engine 0.63.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926`. 100 territories (seeds 401–500), economy 1; weeks 23–28, his dates in weeks 25, 26, 27, judged on the final Saturday (week 28). His terms: $1,000 plus 15% of each gate over $7,000; the counter $250 plus 30%. His lift 1.5 (the touring giant's 0.125). His manager puts a local over at the last date for $500 after a first meeting of 1.6★ before 3,500. The shipped bars (the hall and admission rules' bars, without moves): money $4,500 over three full houses at the takeover's price without him; a local in the final main event 10 Star Power up on the takeover, before 3,000; Millbrook's final house 2,400.

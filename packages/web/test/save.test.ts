@@ -19,6 +19,12 @@ describe('checking a save', () => {
     const s = checkSave(whole(), id);
     expect(typeof s).toBe('object');
   });
+  it('keeps the owner\'s feud calls (D209), and drops damaged ones', () => {
+    const r = whole(); r.feudDesk = { week: 9, declare: [{ a: 'x', b: 'y' }], drop: [] };
+    expect((checkSave(r, id) as { feudDesk?: unknown }).feudDesk).toEqual({ week: 9, declare: [{ a: 'x', b: 'y' }], drop: [] });
+    const bad = whole(); bad.feudDesk = { week: 9, declare: [{ a: 'x' }], drop: [] };
+    expect((checkSave(bad, id) as { feudDesk?: unknown }).feudDesk).toBeUndefined();
+  });
   it('turns away a damaged report or verdict with a reason', () => {
     const r = whole(); r.reports = [{}];
     expect(checkSave(r, id)).toMatch(/week report 1 is damaged/);
@@ -65,6 +71,10 @@ describe('checking a save', () => {
   it('turns away an ended feud or a match missing its ratings (I114)', () => {
     const f = whole(); f.reports[0].feudsEnded = [null];
     expect(checkSave(f, id)).toMatch(/an ended feud/);
+    // The feud rules' endings (D209) are kept; an unknown one is turned away.
+    for (const how of ['lapsed', 'dropped', 'faded', 'left']) { const g = whole(); g.reports[0].feudsEnded = [{ a: 'A', b: 'B', how }]; expect(typeof checkSave(g, id), how).not.toBe('string'); }
+    const u = whole(); u.reports[0].feudsEnded = [{ a: 'A', b: 'B', how: 'vanished' }];
+    expect(checkSave(u, id)).toMatch(/an ended feud/);
     const m = whole(); delete m.reports[0].nights[0].matches[0].critic;
     expect(checkSave(m, id)).toMatch(/ratings/);
   });
@@ -171,6 +181,11 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
     const m = whole(); m.world.moves = { version: 2 };
     expect(checkSave(m, id)).toMatch(/booking rules/);
     expect(rulesProblem(world)).toBeNull();
+  });
+  it('the feud rules (D209) are read as version 1 only', () => {
+    expect(rulesProblem({ ...world, feuds: { version: 1 } })).toBeNull();
+    expect(rulesProblem({ ...world, feuds: { version: 1, growHeat: 1.3 } })).toBeNull();
+    expect(rulesProblem({ ...world, feuds: { version: 2 } })).toMatch(/booking rules/);
   });
   it('Saturday\'s own price (D199) needs the admission rules and a price on the steps', () => {
     const w = world as unknown as { promotion: object };

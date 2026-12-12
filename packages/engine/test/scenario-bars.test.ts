@@ -1,6 +1,6 @@
 /** A new game's bars under the finishes rules (D207): `barsOf` lays each scenario's `withFinishes` on today's bars. */
 import { describe, expect, it } from 'vitest';
-import { FIRST_CHAMPION, ROAD_TO_DECEMBER, barsOf } from '../src';
+import { CHANNEL_SIX, FIRST_CHAMPION, ROAD_TO_DECEMBER, THREE_SATURDAYS, TV_BIDS, VACANT_BELT, barsOf, cents } from '../src';
 
 const NEW_GAME = { halls: true, admission: true } as const;
 
@@ -16,3 +16,32 @@ describe('barsOf under the finishes rules', () => {
     expect(barsOf(FIRST_CHAMPION, { ...NEW_GAME, finishes: { version: 1 } }).defenseStars).toBe(3.25);
   });
 });
+
+describe('a new game under the feud rules (D209)', () => {
+  it('every start takes the rules when asked, and none otherwise', async () => {
+    const { constantsHash } = await import('@payoff/constants');
+    const { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, startFirstChampion, startChannelSix, startVacantBelt, startThreeSaturdays, startTelevisionBids } = await import('../src');
+    const { C } = await import('./fixtures/territory');
+    const id = { seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) };
+    for (const start of [startRoadToDecember, startFirstChampion, startChannelSix, startVacantBelt, startThreeSaturdays, startTelevisionBids]) {
+      expect(start(id, C, { feuds: true }).world.feuds, start.name).toEqual({ version: 1 });
+      expect(start(id, C, {}).world.feuds, start.name).toBeUndefined();
+    }
+  });
+  it('barsOf lays withFeuds on only under the rules', () => {
+    const x = { a: 1, b: 2, withFeuds: { a: 5 } };
+    expect(barsOf(x, { ...NEW_GAME, finishes: { version: 1 } }).a).toBe(1);
+    expect(barsOf(x, { ...NEW_GAME, finishes: { version: 1 }, feuds: { version: 1 } }).a).toBe(5);
+    expect(barsOf(x, { ...NEW_GAME, finishes: { version: 1 }, feuds: { version: 1 } }).b).toBe(2);
+  });
+  it('moves the goals the retune found had moved, and keeps the rest', () => {
+    const was = { ...NEW_GAME, finishes: { version: 1 } } as const;
+    const now = { ...was, feuds: { version: 1 } } as const;
+    expect(barsOf(ROAD_TO_DECEMBER, now)).toMatchObject({ blowoffStars: 3.25, houseShare: 1 });
+    expect(barsOf(FIRST_CHAMPION, now).defenseStars).toBe(3);
+    expect(barsOf(TV_BIDS, now).money).toBe(cents(2_600_000));
+    expect(barsOf(TV_BIDS, now).marketHouse).toBe(barsOf(TV_BIDS, was).marketHouse);
+    for (const x of [CHANNEL_SIX, VACANT_BELT, THREE_SATURDAYS] as readonly { readonly id: string; readonly withFeuds?: object }[]) expect(barsOf(x, now), x.id).toEqual(barsOf(x, was));
+  });
+});
+

@@ -149,6 +149,11 @@ export interface World {
    */
   readonly finishes?: FinishRules;
   /**
+   * The feud rules (D209): absent keeps every older world's hashes, where any pair that works together is a program and a
+   * week apart ends it; version 1 makes a feud something declared or grown past a heat line.
+   */
+  readonly feuds?: FeudRules;
+  /**
    * Saturdays a scenario added to the calendar (D192), oldest first: each a big card in its town that week. Absent: the
    * monthly calendar only.
    */
@@ -181,6 +186,12 @@ export interface HallRules {
 /** The finishes rules (D207). */
 export interface FinishRules {
   readonly version: 1;
+}
+
+/** The feud rules (D209). `growHeat`: the harness's sweep of the growth line only; absent uses FEUD_GROW_HEAT. */
+export interface FeudRules {
+  readonly version: 1;
+  readonly growHeat?: number;
 }
 
 export interface AdmissionRules {

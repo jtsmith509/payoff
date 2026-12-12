@@ -46,7 +46,7 @@ import {
   type BidsDecision, type BidsFigures, type BidsPlanId, type BroadcastPick, type OfferId, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
-import { harnessAdmission, harnessFinishes, harnessHalls, harnessMoves, pageRules, pageWorld, setHarnessAdmission, setHarnessFinishes, setHarnessHalls, setHarnessMoves } from './rules';
+import { harnessAdmission, harnessFeuds, harnessFinishes, harnessHalls, harnessMoves, pageRules, pageWorld, setHarnessAdmission, setHarnessFeuds, setHarnessFinishes, setHarnessHalls, setHarnessMoves } from './rules';
 
 export type AdvicePolicy = 'advice' | 'advice-money' | 'advice-face' | 'advice-market';
 export type BidsPolicy = 'local' | 'hour' | 'hour-prospect' | 'hour-giveaway' | 'hour-station' | 'late' | 'late-market' | 'late-stars' | 'late-slot' | 'forecast' | AdvicePolicy;
@@ -98,8 +98,8 @@ export interface BidsRun {
 }
 
 /**
- * The scenario as the page's New Game starts it (the 0.54.0 review): a new game's rules with the hall, admission and
- * finishes rules on unless a flag turned one off, the move rules parked, and Presence as Channel 6's.
+ * The scenario as the page's New Game starts it (the 0.54.0 review): a new game's rules with the hall, admission,
+ * finishes and feud rules on unless a flag turned one off, the move rules parked, and Presence as Channel 6's.
  */
 export function bidsStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
   // The page's New Game since 0.60.0 (D203): the hall and admission rules, the move rules parked.
@@ -108,6 +108,8 @@ export function bidsStart(seed: number, c: Constants): { world: World; scenario:
   if (harnessAdmission() === null) setHarnessAdmission(harnessHalls() === 'on');
   // And the finishes rules since 0.63.0 (D207).
   if (harnessFinishes() === null) setHarnessFinishes(true);
+  // And the feud rules since 0.64.0 (D209).
+  if (harnessFeuds() === null) setHarnessFeuds(true);
   const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
   return startTelevisionBids(id, c, { economy: { version: 1 }, ...pageRules(), presence: true });
 }
@@ -287,7 +289,7 @@ const MARKET_BARS = [1_200, 1_300, 1_500, 1_800, 2_100, 2_400];
 const FLOORS = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
 
 /** The rules the runs started under, as the report's first line says them (the 0.54.0 review). */
-export const rulesProfile = (): string => { const w = pageWorld(); return `moves ${w.moves ? 'on' : 'off'}, halls ${w.halls ? 'on' : 'off'}, admission ${w.admission ? 'on' : 'off'}, finishes ${w.finishes ? 'on' : 'off'}${!w.moves && w.halls && w.admission && w.finishes ? ' (the page\'s New Game)' : !w.moves && w.halls && w.admission ? ' (0.62.0\'s New Game)' : w.moves && w.halls && w.admission && !w.finishes ? ' (0.59.0\'s New Game)' : ''}`; };
+export const rulesProfile = (): string => { const w = pageWorld(); return `moves ${w.moves ? 'on' : 'off'}, halls ${w.halls ? 'on' : 'off'}, admission ${w.admission ? 'on' : 'off'}, finishes ${w.finishes ? 'on' : 'off'}, feuds ${w.feuds ? 'on' : 'off'}${!w.moves && w.halls && w.admission && w.finishes && w.feuds ? ' (the page\'s New Game)' : !w.moves && w.halls && w.admission && w.finishes ? ' (0.63.0\'s New Game)' : !w.moves && w.halls && w.admission ? ' (0.62.0\'s New Game)' : w.moves && w.halls && w.admission && !w.finishes ? ' (0.59.0\'s New Game)' : ''}`; };
 
 export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly number[]): string {
   const by = (p: BidsPolicy) => runs.filter((r) => r.policy === p);

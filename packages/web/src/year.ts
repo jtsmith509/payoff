@@ -85,7 +85,7 @@ export function recordWeek(facts: YearFacts | undefined, rep: WeekReport): YearF
     if (night) f.classic = { week: rep.week, town: night.town, attendance: night.attendance, capacity: night.capacity, main: main ? fact(rep.week, main) : null };
   }
   f.blowoffs += rep.feudsEnded.filter((e) => e.how === 'blowoff').length;
-  f.apart += rep.feudsEnded.filter((e) => e.how === 'apart').length;
+  f.apart += rep.feudsEnded.filter((e) => e.how !== 'blowoff').length; // every end but a blowoff (D209: lapsed, dropped, faded, left)
   for (const p of rep.plans ?? []) f.plans.push({ week: rep.week, text: p.text, met: p.met });
   if (rep.folded) f.folded = true;
   if (rep.payroll) {

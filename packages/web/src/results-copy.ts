@@ -2,6 +2,7 @@
  * An ordinary week's results (the text pilot, TEXT-PLAN §5): "Your calls" holds only what the owner set; the pointers
  * that aren't calls go to their own lines; each result is said once. Pure, so the wording can be tested on its own.
  */
+import { feudEndWhy, type FeudEndHow } from './plans';
 export type DecisionKind = 'call' | 'booker' | 'money' | 'territory';
 export interface DecisionLine { text: string; go?: 'books' | 'inbox'; bout?: string; kind?: DecisionKind }
 
@@ -43,12 +44,14 @@ export function rosterCallText(o: { hired: readonly string[]; released: readonly
   return parts.length ? parts.join(' ') : null;
 }
 
-/** The feuds that ended this week in one line: blown off first, then those that came apart. */
-export function feudEndLine(ends: ReadonlyArray<{ a: string; b: string; how: 'blowoff' | 'apart' }>): string | null {
+/** The feuds that ended this week in one line: blown off first, then the others by how they ended (D209). */
+export function feudEndLine(ends: ReadonlyArray<{ a: string; b: string; how: FeudEndHow }>): string | null {
   const pair = (e: { a: string; b: string }) => `${e.a}–${e.b}`;
-  const off = ends.filter((e) => e.how === 'blowoff').map(pair), apart = ends.filter((e) => e.how === 'apart').map(pair);
+  const off = ends.filter((e) => e.how === 'blowoff').map(pair);
+  const why = (how: Exclude<FeudEndHow, 'blowoff'>) => (how === 'apart' ? 'they stopped working together' : feudEndWhy(how));
+  const hows = [...new Set(ends.map((e) => e.how))].filter((h): h is Exclude<FeudEndHow, 'blowoff'> => h !== 'blowoff');
   const parts = [off.length ? `${list(off)} ${off.length === 1 ? 'was' : 'were'} blown off.` : null,
-    apart.length ? `${list(apart)} ${apart.length === 1 ? 'is' : 'are'} over: they stopped working together.` : null].filter(Boolean);
+    ...hows.map((h) => { const ps = ends.filter((e) => e.how === h).map(pair); return `${list(ps)} ${ps.length === 1 ? 'is' : 'are'} over: ${why(h)}.`; })].filter(Boolean);
   return parts.length ? parts.join(' ') : null;
 }
 

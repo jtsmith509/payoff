@@ -8,7 +8,7 @@
  *  - protect:   a wrestler doesn't lose, through that show;
  *  - clean-win: a wrestler wins clean at least once, by that show.
  */
-import { pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
+import { FEUD_LAPSE_WEEKS, pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
 
 export type PlanKind = 'keep' | 'end' | 'protect' | 'clean-win';
 export const PLAN_KINDS: readonly PlanKind[] = ['keep', 'end', 'protect', 'clean-win'];
@@ -54,7 +54,8 @@ export interface PlanContext {
 export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish' | 'minutes' | 'blowoff'>> }
 /** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
 export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
-  | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string };
+  | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string }
+  | { label: string; /** Keep this week's booked result and lay out the script's later weeks from it (D209). */ replan: { script: string; week: number; beat: ScriptBeat } };
 
 /** Apply a fix's bout edits to the cards as they are now; bouts the edits don't name are left exactly as they are. */
 export function applyEdits(cards: WeekCards, edits: readonly BoutEdit[]): WeekCards {
@@ -65,6 +66,8 @@ export interface PlanConflict {
   plan: Plan;
   text: string;
   fix?: PlanFix;
+  /** A second way out (D209): an off-script week's Re-plan from here, beside Book it as scripted. */
+  alt?: PlanFix;
 }
 
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -200,7 +203,26 @@ export interface PlayedMatch { a: string; b: string; winner: string | null; fini
  * Settle plans after week `week` ran: `played` is every match of the week, `ended` each feud that ended (by pair), and
  * `onRoster` who is still on the roster. Returns the plans with results set, and those settled this week.
  */
-export interface EndedFeud { a: string; b: string; how: 'blowoff' | 'apart'; /** A blowoff booked as a big show's main event (its last bout). */ main?: boolean }
+/** How a feud ended: a blowoff, a week apart (the old rule), or under the feud rules (D209) lapsed, dropped, faded or left. */
+export type FeudEndHow = 'blowoff' | 'apart' | 'lapsed' | 'dropped' | 'faded' | 'left';
+export const FEUD_END_HOWS: readonly FeudEndHow[] = ['blowoff', 'apart', 'lapsed', 'dropped', 'faded', 'left'];
+const NOT_BLOWOFF: readonly string[] = FEUD_END_HOWS.filter((h) => h !== 'blowoff');
+/** A week's event as a feud's end, or null: a blowoff, or a program's end by any reason but its blowoff. */
+export function feudEndOf(e: { readonly type: string; readonly payload: Readonly<Record<string, unknown>> }): FeudEndHow | null {
+  if (e.type === 'blowoff') return 'blowoff';
+  return e.type === 'program_end' && NOT_BLOWOFF.includes(String(e.payload.reason)) ? (e.payload.reason as FeudEndHow) : null;
+}
+/** Why a feud ended without its blowoff, as a clause. */
+export function feudEndWhy(how: Exclude<FeudEndHow, 'blowoff'>): string {
+  switch (how) {
+    case 'apart': return "they weren't booked together";
+    case 'lapsed': return `they went ${FEUD_LAPSE_WEEKS} weeks without a match`;
+    case 'dropped': return 'it was dropped';
+    case 'faded': return 'the heat ran out';
+    case 'left': return 'one of them left the roster';
+  }
+}
+export interface EndedFeud { a: string; b: string; how: FeudEndHow; /** A blowoff booked as a big show's main event (its last bout). */ main?: boolean }
 export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'pronouns'>): { plans: Plan[]; settled: Plan[] } {
   const settled: Plan[] = [];
   const next = plans.map((p) => {
@@ -211,14 +233,14 @@ export function settlePlans(plans: readonly Plan[], week: number, played: readon
     const end = p.who.length === 2 ? ended.find((e) => pairKey(e.a, e.b) === pairKey(p.who[0]!, p.who[1]!)) : undefined;
     const isEnded = end !== undefined;
     if (p.kind === 'keep') {
-      if (isEnded && week < p.until) return done(false, end.how === 'apart' ? `${x} vs ${y} ended early, because they weren't booked together.` : `${x} vs ${y} ended early.`);
+      if (isEnded && week < p.until) return done(false, end.how === 'apart' ? `${x} vs ${y} ended early, because they weren't booked together.` : end.how === 'blowoff' ? `${x} vs ${y} ended early.` : `${x} vs ${y} ended early: ${feudEndWhy(end.how)}.`);
       if (gone) return done(false, `${ctx.name(gone)} left the roster.`);
       if (week === p.until) return done(true, `${x} vs ${y} kept going to the show.`);
       return p;
     }
     if (p.kind === 'end') {
       // Only a blowoff at the show keeps it: a feud that went cold that week ended, but not as planned (Codex, I141).
-      if (isEnded && end.how === 'apart') return done(false, `${x} vs ${y} ended because they weren't booked together, not with a blowoff.`);
+      if (isEnded && end.how !== 'blowoff') return done(false, `${x} vs ${y} ended because ${feudEndWhy(end.how)}, not with a blowoff.`);
       if (isEnded && week === p.until && p.headliner && !end.main) return done(false, `${x} vs ${y} ended at the show, but not as its main event.`);
       if (isEnded) return done(week === p.until, week === p.until ? `${x} vs ${y} ended at the show${p.headliner ? ' as its main event' : ''}, as planned.` : `${x} vs ${y} ended early.`);
       if (gone) return done(false, `${ctx.name(gone)} left the roster.`);
@@ -286,6 +308,18 @@ const ROUTES: readonly unknown[] = ['escape', 'trade', 'hold'];
 /** A script still booking weeks. */
 export const scriptActive = (s: FeudScript): boolean => s.state === undefined;
 
+/**
+ * A script re-planned from a week (D209): the weeks before it as they were, `week` as it was booked, and the later weeks
+ * laid out afresh (`later`, by absolute week); its pairing, start and ending unchanged.
+ */
+export function replanScript(s: FeudScript, week: number, booked: ScriptBeat, later: Record<string, ScriptBeat>): FeudScript {
+  const beats: Record<string, ScriptBeat> = {};
+  for (const [k, v] of Object.entries(s.beats)) if (Number(k) < week) beats[k] = v;
+  beats[String(week)] = booked;
+  for (const [k, v] of Object.entries(later)) if (Number(k) > week) beats[k] = v;
+  return { ...s, beats };
+}
+
 /** The scripts with a beat in `week`, and whether it's the blowoff. */
 export function scriptBeats(scripts: readonly FeudScript[], week: number): Array<{ script: FeudScript; beat: ScriptBeat; blowoff: boolean }> {
   return scripts.filter((s) => scriptActive(s) && week >= s.start && week <= s.end && s.beats[String(week)]).map((s) => ({ script: s, beat: s.beats[String(week)]!, blowoff: week === s.end }));
@@ -321,7 +355,9 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
       continue;
     }
     const off = bouts.filter((m) => m.plannedWinner !== beat.winner || m.finish !== beat.finish || m.blowoff);
-    if (off.length) out.push({ plan, text: `The card strays from the script: ${said}.`, fix: { label: 'Book it as scripted', edits: off.map((m) => ({ id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false } })) } });
+    const booked = off[0];
+    if (booked) out.push({ plan, text: `The card strays from the script: ${said}.`, fix: { label: 'Book it as scripted', edits: off.map((m) => ({ id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false } })) },
+      ...(booked.blowoff ? {} : { alt: { label: 'Re-plan from here', replan: { script: script.id, week, beat: { winner: booked.plannedWinner, finish: booked.finish } } } }) });
   }
   return out;
 }
@@ -341,7 +377,7 @@ export function withScriptConflicts(plan: readonly PlanConflict[], script: reado
  * early, or whose wrestler left is `missed`; one blown off in its last week is `completed`, and one that reached its last
  * week without the blowoff is `missed`. Returns the scripts, changed where settled.
  */
-export function settleScripts(scripts: readonly FeudScript[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>): FeudScript[] {
+export function settleScripts(scripts: readonly FeudScript[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>, feudRules = false): FeudScript[] {
   return scripts.map((s) => {
     if (!scriptActive(s) || week < s.start || week > s.end) return s;
     const [x, y] = s.who.map(ctx.name);
@@ -355,6 +391,8 @@ export function settleScripts(scripts: readonly FeudScript[], week: number, play
     if (end?.how === 'blowoff') return week === s.end ? { ...s, state: 'completed', settled: { week, why: `${x} vs ${y} was blown off, as laid out.` } } : miss(`${x} vs ${y} was blown off early.`);
     if (gone) return miss(`${ctx.name(gone)} left the roster.`);
     if (week === s.end) return miss(`${x} vs ${y} wasn't blown off at its show.`);
+    // Under the feud rules (D209) a week apart doesn't end a feud: only the engine's own ending misses the script.
+    if (feudRules) return end && end.how !== 'apart' ? miss(`${x} vs ${y} ended: ${feudEndWhy(end.how)}.`) : s;
     if (end?.how === 'apart' || !worked) return miss(`${x} and ${y} weren't booked together, so the feud stopped.`);
     return s;
   });

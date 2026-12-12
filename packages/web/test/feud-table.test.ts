@@ -1,0 +1,199 @@
+/**
+ * The feud table (D209): each row's origin, the Ended filter's pairs, Start a feud's candidates, a row's fold (the next
+ * weeks' results), the off-script flag and the Feud column's labels.
+ */
+import { describe, expect, it } from 'vitest';
+import type { Relationship, WeekCards } from '@payoff/engine';
+import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, validFeudDesk } from '../src/feud-table';
+import type { FeudScript } from '../src/plans';
+
+const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship => ({
+  key: `${a}|${b}`, a, b, createdWeek: 1, heat: { base: 1.5, exponent: 1 }, affinity: { a: 0, b: 0 } as never, coopMemory: null,
+  program: null, storyAngleWeeksLeft: 0, lastWorkedWeek: null, ...o,
+} as Relationship);
+const prog = (o: Partial<NonNullable<Relationship['program']>> = {}): NonNullable<Relationship['program']> => ({ startWeek: 10, weeks: 3, ...o });
+
+describe('feudOrigin', () => {
+  it('names who started it', () => {
+    expect(feudOrigin(prog({ how: 'declared', by: 'owner' }))).toBe('owner');
+    expect(feudOrigin(prog({ how: 'declared', by: 'booker' }))).toBe('booker');
+    expect(feudOrigin(prog({ how: 'grown' }))).toBe('grown');
+  });
+  it('old-rule rows: a program without `how` is a program', () => {
+    expect(feudOrigin(prog())).toBe('program');
+  });
+});
+
+describe('endedPairs', () => {
+  it('lists feuds ended within the cooling weeks, newest first', () => {
+    const rels = [
+      rel('a', 'b', { feudEnd: { week: 20, reason: 'blowoff' } }),
+      rel('c', 'd', { feudEnd: { week: 25, reason: 'lapsed' } }),
+      rel('e', 'f', { feudEnd: { week: 12, reason: 'dropped' } }),
+    ];
+    expect(endedPairs(rels, 26)).toEqual([
+      { a: 'c', b: 'd', week: 25, reason: 'lapsed' },
+      { a: 'a', b: 'b', week: 20, reason: 'blowoff' },
+    ]);
+  });
+  it('leaves out a pair feuding again', () => {
+    expect(endedPairs([rel('a', 'b', { feudEnd: { week: 20, reason: 'blowoff' }, program: prog({ how: 'declared', by: 'owner' }) })], 22)).toEqual([]);
+  });
+  it('old-rule rows: relationships without feudEnd give none', () => {
+    expect(endedPairs([rel('a', 'b'), rel('c', 'd', { program: prog() })], 30)).toEqual([]);
+  });
+});
+
+describe('startCandidates', () => {
+  const roster = [
+    { id: 'a', division: 'm', available: true },
+    { id: 'b', division: 'm', available: true },
+    { id: 'c', division: 'm', available: true },
+    { id: 'd', division: 'm', available: false },
+    { id: 'e', division: 'w', available: true },
+    { id: 'f', division: 'm', available: true },
+  ];
+  it('lists legal, available, same-division pairs where neither is feuding, marking cooling pairs', () => {
+    const rels = [
+      rel('a', 'f', { program: prog({ how: 'grown' }) }),
+      rel('b', 'c', { feudEnd: { week: 20, reason: 'blowoff' } }),
+    ];
+    const out = startCandidates({ roster, rels, week: 22, legal: () => true });
+    expect(out).toEqual([{ a: 'b', b: 'c', cooling: true }]);
+  });
+  it('drops pairs the rules forbid', () => {
+    expect(startCandidates({ roster, rels: [], week: 22, legal: (x, y) => !(x === 'a' && y === 'b') })).toEqual([
+      { a: 'a', b: 'c' }, { a: 'a', b: 'f' }, { a: 'b', b: 'c' }, { a: 'b', b: 'f' }, { a: 'c', b: 'f' },
+    ]);
+  });
+});
+
+describe('foldLines', () => {
+  const script: FeudScript = {
+    id: 's1', who: ['k', 's'], start: 26, end: 30,
+    beats: { 26: { winner: 'k', finish: 'clean' }, 27: { winner: 's', finish: 'dq' }, 28: { winner: 'k', finish: 'dirty' }, 29: { winner: 's', finish: 'clean' }, 30: { winner: 'k', finish: 'clean' } },
+  };
+  const name = (id: string) => ({ k: 'Kane', s: 'Shadow' })[id] ?? id;
+  it('reads the next weeks of the script, then the payoff', () => {
+    expect(foldLines({ script, week: 28, ahead: 3, name, end: 30 })).toEqual(['Wk 28 Kane wins dirty', 'Wk 29 Shadow wins clean', 'Wk 30 payoff']);
+  });
+  it('names the weeks as it is told to (a later year\'s week, D209)', () => {
+    expect(foldLines({ script, week: 28, ahead: 1, name, end: 30, wk: (w) => `${w - 26} next year` })).toEqual(['Wk 2 next year Kane wins dirty', 'Wk 4 next year payoff']);
+  });
+  it('says a DQ and a draw', () => {
+    const s = { ...script, beats: { ...script.beats, 28: { winner: 'k', finish: 'draw' as const } } };
+    expect(foldLines({ script: s, week: 27, ahead: 2, name, end: 30 })).toEqual(['Wk 27 Shadow wins by DQ', 'Wk 28 Kane and Shadow draw', 'Wk 30 payoff']);
+  });
+  it('without a script, gives the payoff week alone, or nothing', () => {
+    expect(foldLines({ week: 27, ahead: 3, name, end: 30 })).toEqual(['Wk 30 payoff']);
+    expect(foldLines({ week: 27, ahead: 3, name, end: null })).toEqual([]);
+  });
+});
+
+describe('offScriptWeek', () => {
+  const script: FeudScript = { id: 's1', who: ['k', 's'], start: 26, end: 30, beats: {} };
+  it('flags this week when the cards stray', () => {
+    expect(offScriptWeek(script, 27, true)).toBe(27);
+    expect(offScriptWeek(script, 27, false)).toBeNull();
+  });
+  it('flags the week a missed script went off', () => {
+    expect(offScriptWeek({ ...script, state: 'missed', settled: { week: 25, why: 'x' } }, 27, false)).toBe(25);
+  });
+  it('does not flag a completed script', () => {
+    expect(offScriptWeek({ ...script, state: 'completed', settled: { week: 30, why: 'x' } }, 31, true)).toBeNull();
+  });
+});
+
+describe('labelsOf', () => {
+  it('gives the Feud column its labels', () => {
+    const tags = { hottest: 'a|b', paper: 'c|d', eligible: new Set(['a|b']) };
+    expect(labelsOf('a|b', tags)).toEqual(['Hottest feud', 'Eligible for a payoff']);
+    expect(labelsOf('c|d', tags)).toEqual(['Best match on paper']);
+    expect(labelsOf('e|f', tags)).toEqual([]);
+  });
+});
+
+describe('feudDeskCards', () => {
+  const base = { loop: { kind: 'loop', matches: [] }, feuds: { declare: [{ a: 'x', b: 'y', by: 'booker' as const }, { a: 'p', b: 'q', by: 'booker' as const }], drop: [{ a: 'm', b: 'n', by: 'booker' as const }] } } as unknown as WeekCards;
+  it('adds the owner declarations and drops, replacing the booker\'s that share a wrestler', () => {
+    const out = feudDeskCards(base, { week: 5, declare: [{ a: 'x', b: 'z' }], drop: [{ a: 'm', b: 'n' }] }, 5);
+    expect(out.feuds?.declare).toEqual([{ a: 'p', b: 'q', by: 'booker' }, { a: 'x', b: 'z', by: 'owner' }]);
+    expect(out.feuds?.drop).toEqual([{ a: 'm', b: 'n', by: 'owner' }]);
+  });
+  it('leaves the cards alone for another week or an empty desk', () => {
+    expect(feudDeskCards(base, { week: 4, declare: [{ a: 'x', b: 'z' }], drop: [] }, 5)).toBe(base);
+    expect(feudDeskCards(base, undefined, 5)).toBe(base);
+  });
+  it('a pair the owner drops is not declared by the booker', () => {
+    const out = feudDeskCards(base, { week: 5, declare: [], drop: [{ a: 'p', b: 'q' }] }, 5);
+    expect(out.feuds?.declare).toEqual([{ a: 'x', b: 'y', by: 'booker' }]);
+  });
+  it('a pair the owner declares is not dropped by the booker, in either order (taking over his feud)', () => {
+    const out = feudDeskCards(base, { week: 5, declare: [{ a: 'n', b: 'm' }], drop: [] }, 5);
+    expect(out.feuds?.declare).toContainEqual({ a: 'n', b: 'm', by: 'owner' });
+    expect(out.feuds?.drop).toBeUndefined();
+  });
+});
+
+describe('bookedDeclarations', () => {
+  const m = (a: string, b: string) => ({ wrestlers: [a, b] });
+  const cards = (loop: string[][], big: string[][] | null, declare: Array<{ a: string; b: string; by: 'owner' | 'booker' }>) =>
+    ({ loop: { kind: 'loop', matches: loop.map(([a, b]) => m(a!, b!)) }, ...(big ? { big: { kind: 'big', matches: big.map(([a, b]) => m(a!, b!)) } } : {}), feuds: { declare } }) as unknown as WeekCards;
+  it('drops a booker declaration whose pair the cards no longer book against each other', () => {
+    const out = bookedDeclarations(cards([['x', 'q'], ['y', 'r']], null, [{ a: 'x', b: 'y', by: 'booker' }]));
+    expect(out.feuds).toBeUndefined();
+  });
+  it('keeps a booker declaration booked on either card, in either order, and every owner declaration', () => {
+    const c = cards([['a', 'b']], [['d', 'c']], [{ a: 'b', b: 'a', by: 'booker' }, { a: 'c', b: 'd', by: 'booker' }, { a: 'x', b: 'y', by: 'owner' }]);
+    expect(bookedDeclarations(c)).toBe(c);
+  });
+  it('keeps the drops when it removes the last declaration', () => {
+    const c = { ...cards([], null, [{ a: 'x', b: 'y', by: 'booker' }]), feuds: { declare: [{ a: 'x', b: 'y', by: 'booker' }], drop: [{ a: 'm', b: 'n', by: 'owner' }] } } as unknown as WeekCards;
+    expect(bookedDeclarations(c).feuds).toEqual({ drop: [{ a: 'm', b: 'n', by: 'owner' }] });
+  });
+});
+
+describe('validFeudDesk', () => {
+  it('takes a week and pairs, and turns away anything else', () => {
+    expect(validFeudDesk({ week: 3, declare: [{ a: 'a', b: 'b' }], drop: [] })).toBe(true);
+    expect(validFeudDesk({ week: 3, declare: [{ a: 'a' }], drop: [] })).toBe(false);
+    expect(validFeudDesk({ declare: [], drop: [] })).toBe(false);
+    expect(validFeudDesk(null)).toBe(false);
+  });
+});
+
+describe('feudBlockers (one feud each, D209)', () => {
+  const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'booker' }) }), rel('c', 'r'), rel('r', 'x', { program: prog({ how: 'grown' }) }), rel('p', 'q')];
+  it('names each of the pair already in another feud, with that feud', () => {
+    expect(feudBlockers(rels, [], 'c', 'r')).toEqual([{ who: 'c', a: 'c', b: 't' }, { who: 'r', a: 'r', b: 'x' }]);
+    expect(feudBlockers(rels, [], 'p', 'q')).toEqual([]);
+  });
+  it("a feud dropped this week frees its wrestlers, and the pair's own feud is no block", () => {
+    expect(feudBlockers(rels, [{ a: 't', b: 'c' }], 'c', 'r')).toEqual([{ who: 'r', a: 'r', b: 'x' }]);
+    expect(feudBlockers([rel('c', 'r', { program: prog() })], [], 'r', 'c')).toEqual([]);
+  });
+});
+
+describe('blockedStarts', () => {
+  const script = (a: string, b: string, start: number, end: number, o: Partial<FeudScript> = {}): FeudScript => ({ id: `${a}-${b}-${end}`, who: [a, b], start, end, beats: {}, ...o });
+  const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'booker' }) }), rel('c', 'r')];
+  it("a storyline whose start has come, not yet running, that one feud each keeps from starting", () => {
+    expect(blockedStarts([script('c', 'r', 41, 51, { headliner: true })], rels, [], 41)).toEqual([{ a: 'c', b: 'r', headliner: true, blockers: [{ who: 'c', a: 'c', b: 't' }] }]);
+  });
+  it('not before its start, nor once missed, nor once running, nor when the block is dropped this week', () => {
+    expect(blockedStarts([script('c', 'r', 43, 51)], rels, [], 41)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51, { state: 'missed' } as Partial<FeudScript>)], rels, [], 41)).toEqual([]);
+    expect(blockedStarts([script('c', 't', 41, 51)], rels, [], 41)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51)], rels, [{ a: 'c', b: 't' }], 41)).toEqual([]);
+  });
+});
+
+describe('blockedWords', () => {
+  const nm = (x: string) => ({ c: 'Condor', t: 'Tully', r: 'Radford', x: 'Kane' })[x] ?? x;
+  it('names the feud in the way, and the one-click end', () => {
+    expect(blockedWords([{ who: 'c', a: 'c', b: 't' }], nm)).toEqual({ why: 'Condor is still feuding with Tully', act: 'End Condor vs Tully' });
+  });
+  it('both of them in the way', () => {
+    expect(blockedWords([{ who: 'c', a: 'c', b: 't' }, { who: 'r', a: 'r', b: 'x' }], nm)).toEqual({ why: 'Condor is still feuding with Tully, and Radford with Kane', act: 'End both feuds' });
+  });
+});
