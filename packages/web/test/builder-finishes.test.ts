@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { boutsToMatches, stipulationProblems, type BoutPlan, type FinishRules, type MatchBooking } from '@payoff/engine';
-import { asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
+import { askFor, asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
 import { checkBuild } from '../src/save';
 
 const RULES: FinishRules = { version: 1 };
@@ -33,6 +33,24 @@ describe('the Stipulation step', () => {
     // The owner's length holds: falls is closed below 20. The booker's length is lengthened when falls is picked.
     expect(stipOptions('loop', slot({ minutes: 15, minutesBy: 'owner' }), RULES).find((x) => x.kind === 'falls')).toMatchObject({ enabled: false, why: 'needs 20 minutes' });
     expect(stipOptions('loop', slot({ minutes: 15, minutesBy: 'booker' }), RULES).find((x) => x.kind === 'falls')!.enabled).toBe(true);
+  });
+});
+
+describe('what each step asks the booker (BACKLOG 77)', () => {
+  // He makes no finishes call over the owner's finish (D207), so a step's call is asked with the owner's choices before
+  // it: a stipulation and a length he'd book with the finish the owner chose, never a falls length the finish ruled out.
+  const chosen = slot({ finish: 'dirty', minutes: 20, minutesBy: 'owner', blowoff: true, blowoffBy: 'owner' });
+  it('the winner and the finish are compared against the bare pairing', () => {
+    expect(askFor('pairing', chosen)).toEqual({ wrestlers: pair });
+  });
+  it('the Stipulation step against the owner\'s winner, finish and blowoff, not his length', () => {
+    expect(askFor('stip', chosen)).toEqual({ wrestlers: pair, plannedWinner: 'C0001', finish: 'dirty', blowoff: true, blowoffBy: 'owner' });
+    expect(askFor('stip', slot({ blowoff: true, blowoffBy: 'booker' }))).toEqual({ wrestlers: pair, plannedWinner: 'C0001' });
+  });
+  it('the Time step against those and the owner\'s stipulation, with its score', () => {
+    expect(askFor('minutes', { ...chosen, stip: 'falls', falls: '2-0' })).toEqual({ wrestlers: pair, plannedWinner: 'C0001', finish: 'dirty', blowoff: true, blowoffBy: 'owner', stip: 'falls', falls: '2-0' });
+    expect(askFor('minutes', { ...chosen, stip: null })).toMatchObject({ stip: null });
+    expect(askFor('minutes', chosen)).not.toHaveProperty('stip');
   });
 });
 

@@ -1566,15 +1566,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // D146: the steps stay open; the choices stay pressed in place.
     const folded = !!(await page.$('#step-winner .step-opt[aria-pressed="true"]')) && !!(await page.$('#finish-dirty[aria-pressed="true"]'));
     const lengths = await page.$$eval('#step-minutes .step-opt', (els) => els.map((e) => e.textContent));
-    await why();
+    // His reasons follow the owner's choices (BACKLOG 77): before the finish he'd call falls and say what falls need;
+    // once the owner's finish is in, each step carries one reason.
+    const last = await page.$$eval('.booker-why', (els) => els.map((e) => e.textContent));
+    whys.push(...last);
     const pick = await page.$eval('#step-minutes .step-opt', (b) => b.id);
     await page.click('#' + pick);
     const ready = !(await page.$eval('#lock-bout', (b) => b.disabled));
     const calls = (await page.$$('.bout-step .booker-call')).length;
     const base = start.pressed === 0 && start.finishOpen && /Choose the winner/.test(start.why) && winners.length === 2 && finishes.length === 4 && /Time-limit draw/.test(finishes[3]) && steps === 'step-winner,step-stip,step-finish,step-minutes' && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
     if (lvl === 'hard') {
-      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && new Set(whys).size === 3,
-        `Hard: the three steps show no projections, only the booker's call and his reasons (${[...new Set(whys)].join(' | ').slice(0, 120)})`);
+      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && whys.length >= 3 && last.length === 3 && new Set(last).size === 3 && !whys.some((t) => /★/.test(t)),
+        `Hard: the three steps show no projections, only the booker's call and his reasons (${last.join(' | ').slice(0, 120)})`);
     } else {
       check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /Heat.+Star Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
         `${lvl}: winner, finish and minutes are chosen in turn, chosen steps fold to a line, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
@@ -8108,10 +8111,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` won each approach before the
   // finishes rules, each is played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
   // back to the takeover's price for the Saturday after. A local star: the prospect against him on each date
-  // (he wins dirty, the prospect by DQ, then clean with the loss asked), and on top of the Saturday after. The first date
-  // is a straight match at the pair's ideal length: the booker's call is two out of three falls, 20 minutes or more, where
-  // the prospect tires (1.4★, under the 1.6★ his manager asks before he'll put a local over). A town: his last
-  // date and the Saturday after in Millbrook.
+  // (he wins dirty, the prospect by DQ, then clean with the loss asked), and on top of the Saturday after. Each date
+  // takes the booker's length: once the owner picks the finish, his call is the length he'd book with it (BACKLOG 77), not
+  // the 20 minutes of the falls he'd have called on an open bout, which a straight match can't carry (1.4★, under the 1.6★
+  // his manager asks before he'll put a local over). A town: his last date and the Saturday after in Millbrook.
   for (const approach of ['money', 'star', 'town']) {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -8119,7 +8122,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#customize summary');
     await page.fill('#seed', '2');
     await page.click('#start-scenario');
-    const bookBig = async (winner, loser, finish, straight = false) => {
+    const bookBig = async (winner, loser, finish, first = false) => {
       await page.click('#card-tab-big');
       if (!(await page.$('#big-card.builder'))) { if (await page.$('#build-big')) await page.click('#build-big'); else if (await page.$('#book-main')) await page.click('#book-main'); }
       await page.waitForSelector('#bout-title');
@@ -8127,11 +8130,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.selectOption('#bout-a', winner);
       await page.selectOption('#bout-b', loser);
       await page.click(`#winner-${winner}`);
-      if (straight) { await page.click('#step-stip > summary'); await page.click('#stip-none'); }
       if (await page.$('#change-finish')) await page.click('#change-finish');
       await page.click(`#finish-${finish}`);
-      if (straight) await page.click('#step-minutes .step-opt:has-text("ideal")');
-      if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+      // The booker's length (a selector list would click whichever option comes first on the page).
+      const callOpt = await page.$('#step-minutes .step-opt:has(.booker-call)');
+      const call = callOpt ? await callOpt.getAttribute('id') : null;
+      if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click(call ? `#${call}` : '#step-minutes .step-opt');
+      // The stipulation the booker would leave with the owner's finish, and the length he'd book with it (BACKLOG 77).
+      if (first) seen.first = { call, ...(await page.evaluate(() => ({ stip: document.querySelector('#step-stip summary .note')?.textContent ?? '', minutes: document.querySelector('#step-minutes .step-opt[aria-pressed="true"]')?.id ?? '' }))) };
       await callFeud(page);
       await page.click('#lock-bout');
       await page.click('#complete-card');
@@ -8162,7 +8168,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
     const want = { money: /His dates net \$4,500 more/, star: /A local who faced him headlines/, town: /A Millbrook Saturday of its own/ }[approach];
     const heading = { money: /money/, star: /a local star/, town: /Millbrook crowd/ }[approach];
-    check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0,
+    const firstMin = Number((seen.first?.minutes ?? '').replace('minutes-', ''));
+    check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0
+      && (approach !== 'star' || (/the booker's call: None/.test(seen.first?.stip ?? '') && seen.first?.minutes === seen.first?.call && firstMin > 0 && firstMin < 20)),
       `Three Saturdays' ${approach} approach, played through the page on territory 2, meets its own ending and no other (${JSON.stringify({ top, end, seen })})`);
     await ctx.close();
   }

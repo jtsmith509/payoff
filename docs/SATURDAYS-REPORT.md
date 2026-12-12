@@ -105,7 +105,7 @@ Bar 2 moved from met to missed on both sets, each by under one seed; bar 3 is me
 | 401–500 | 65.0% | `town2` 66.0% | missed (71% needed) | 10 of 34: missed (11.3 needed) | 52 (52) · 35 (38) · 66 (66): star missed |
 | 501–600 | 70.0% | `town2` 73.0% | missed (78% needed) | 7 of 27: missed (9 needed) | 53 (53) · 41 (43) · 73 (73): star missed |
 
-Bars 1 and 2 are missed as under the finishes rules. Bar 3's star plan, tied with `local-loss` before, now trails it by three points and two; why was not looked into. Recorded, not tuned: a fix would be tuned on 1–40 and judged on fresh seeds, a designer's call.
+Bars 1 and 2 are missed as under the finishes rules. Bar 3's star plan, tied with `local-loss` before, now trails it by three points and two; why was not looked into. Recorded, not tuned: a fix would be tuned on 1–40 and judged on fresh seeds, a designer's call. The designer folded it into Parking lot entry 72 on 2026-12-12, so the redesign takes it with bars 1 and 2.
 
 ## The run
 

@@ -96,6 +96,24 @@ export function pickMinutes(slot: BoutPlan, minutes: number): Picked {
   return notes.length ? { slot: s, note: notes.join(' ') } : { slot: s };
 }
 
+/**
+ * What a step's booker's call is asked with (BACKLOG 77): the owner's choices before it. The Winner and Finish steps
+ * compare against the bare pairing; the Stipulation step against the owner's winner, finish and blowoff (the booker
+ * makes no finishes call over the owner's finish, D207); the Time step against those and the owner's stipulation. So a
+ * length marked his call is one he'd book with the finish the owner chose, never a falls length that finish ruled out.
+ */
+export function askFor(step: 'pairing' | 'stip' | 'minutes', s: BoutPlan): BoutPlan {
+  const out: BoutPlan = { wrestlers: s.wrestlers! };
+  if (step === 'pairing') return out;
+  return {
+    ...out,
+    ...(s.plannedWinner ? { plannedWinner: s.plannedWinner } : {}),
+    ...(s.finish ? { finish: s.finish } : {}),
+    ...(s.blowoffBy === 'owner' && s.blowoff !== undefined ? { blowoff: s.blowoff, blowoffBy: 'owner' as const } : {}),
+    ...(step === 'minutes' && s.stip !== undefined ? { stip: s.stip, ...(s.falls ? { falls: s.falls } : {}) } : {}),
+  };
+}
+
 /** The owner's finish: a draw runs to its time limit (at least DRAW_MIN_MINUTES); a falls bout's score follows the finish. */
 export function pickFinish(slot: BoutPlan, finish: FinishType): BoutPlan {
   let s: BoutPlan = { ...slot, finish };

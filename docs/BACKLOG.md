@@ -626,6 +626,8 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 
 Without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
 
+Also in scope (the designer, 2026-12-12): under the feud rules (0.64.0) bar 3's star plan, tied with `local-loss` before, trails it by three points and two (`docs/SATURDAYS-REPORT.md`); why was not looked into.
+
 ## 74. Into the 1960s (raised 2026-12-11)
 
 **Status:** raised — to explore after the 1950s universe (item 71) · ties items 19, 22, 26, 47
@@ -654,12 +656,6 @@ The owner pasted an art-direction review and a second opinion on polish against 
 - **Portraits first:** legible at 48px, a bust, a square headshot and a three-quarter pose per wrestler, with named looks (Condor's bird mask, Flash Radford's clean-cut smile, the Weasel's receding hair and grin, Kruger's neck and stillness, Steady Sam Calder's cauliflower ears, Sunny Sam Hale, the Phantom Terror's mask) and a portrait and fixed place for Stan Colter. Generated wrestlers need the same system (the universe, 71).
 - **Later in the same direction:** a ringside title screen, the Office as headquarters, a navigation hierarchy, a three-pane booking screen, phone layouts (roster table 1,525px in a 427px column; 18px targets), pacing tiers up to a finale sequence, a victory screen with a season retrospective, sound, records and collectibles.
 - **Second opinion's allocation for the cycle:** UI/UX 35%, art and portraits 25%, presentation and sound 15%, mechanics, balance and bugs 15%, groundwork for later depth 10%; major mechanics frozen meanwhile; then put the polished Road to December in front of 20–50 strangers.
-
-## 77. The booker's falls call sinks the local-star plan's first date in Three Saturdays (raised 2026-12-12)
-
-**Status:** raised. Found by browser check 129 during the UI polish pass (I311). On territory 2, in the local-star approach, the booker books the first of the visitor's dates (the prospect against him) as two out of three falls at 20 minutes or more. The prospect tires over that length, so the match comes out about 1.4★, under the 1.6★ the visitor's manager asks before he'll put a local over. A player who takes the booker's call loses the plan's first step. Check 129 now books that date as a straight match at the pair's ideal length: a test workaround, not a fix.
-
-What to settle: whether the booker's finishes pass should weigh a worker's stamina and the manager's star ask when it picks falls and length for that date (the likely fix), or whether the forecast should warn that this call falls short of the ask. Add a check that keeps the booker's call and meets the ask.
 
 ## Talent follow-ups (from D164, 2026-12-04)
 
@@ -772,3 +768,11 @@ In a year from scratch, when a man leaves without the player choosing it (a jump
 **Shipped:** built (D205, I304, 2026-12-11), engine 0.62.0: every piece of mail on 1952 paper, the pile, the wire for a jump, call letters no real station held. The interface wording outside the mail followed (D206, I305, 2026-12-11), engine 0.62.1: the page says broadcast, live, trial broadcasts and the station's fee, never episode, taped, auditions or pilot fee.
 
 The Channel 6 offer in a year from scratch reads like modern generated text on a bare page: no letter, telegram or memo around it, and wording no 1952 station manager would write ("pilot fee", "auditions", "you are free to take the show off the air whenever you like", one long run-on paragraph of terms). It should arrive as a period document (a letter on the station's letterhead, signed by a person, or a telegram), in the language of the time, with the terms set out the way a 1952 offer would set them out. Then sweep the rest of the Inbox the same way: every memo and letter, the hiring allowance's new refund memo included (I303), gets a period form and a period voice, and the plain facts the player needs stay findable.
+
+### 77. The booker's falls call sinks the local-star plan's first date in Three Saturdays (raised 2026-12-12)
+
+**Shipped:** fixed on the page (I313, 2026-12-12); engine 0.64.0, no rule change.
+
+Found by browser check 129 during the UI polish pass (I311): on territory 2, in the local-star approach, the first of the visitor's dates (the prospect against him) came out about 1.4★, under the 1.6★ his manager asks before he'll put a local over. It was first read as the booker's falls call being too long for the prospect, and the designer decided (2026-12-12) that the booker should weigh stamina and the manager's star ask and book straight when falls would fall short.
+
+The reproduction showed otherwise. The booker's call on that date is two out of three falls at 20 minutes, and worked as falls it rates about 2.0★ (a straight match at his 9 or 10 minutes about 1.95★). What sank the date was the page: it marked the booker's call on the Stipulation and Time steps from the bare pairing, so after the owner chose the finish it still showed falls and 20 minutes as his call. But the booker makes no finishes call over the owner's finish (D207), so the bout locked as a straight 20 minutes, which the pair can't carry (1.43★). Now each step's call is asked with the owner's choices before it: once the finish is chosen, the booker's stipulation is none and his length the straight one, and a falls call is forecast as the paced match it would be. The stamina and star-ask weighing wasn't needed. Check 129 keeps the booker's call on each date and meets the ask.
