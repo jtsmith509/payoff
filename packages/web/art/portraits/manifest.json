@@ -3,22 +3,92 @@
   "named": [
     {
       "file": "named/weasel.webp",
+      "pose": "named/weasel-pose.webp",
       "name": "The Weasel"
     },
     {
-      "file": "named/midnight-condor.webp",
-      "name": "The Midnight Condor"
+      "file": "named/sunny-sam-hale.webp",
+      "pose": "named/sunny-sam-hale-pose.webp",
+      "name": "\"Sunny\" Sam Hale"
+    },
+    {
+      "file": "named/phantom-terror.webp",
+      "pose": "named/phantom-terror-pose.webp",
+      "name": "The Phantom Terror"
+    },
+    {
+      "file": "named/lefty-logan.webp",
+      "pose": "named/lefty-logan-pose.webp",
+      "name": "Lefty Logan"
+    },
+    {
+      "file": "named/rocky-oakes.webp",
+      "pose": "named/rocky-oakes-pose.webp",
+      "name": "Rocky Oakes"
     },
     {
       "file": "named/abe-slade.webp",
+      "pose": "named/abe-slade-pose.webp",
       "name": "Abe Slade"
     },
     {
+      "file": "named/steady-sam-calder.webp",
+      "pose": "named/steady-sam-calder-pose.webp",
+      "name": "\"Steady\" Sam Calder"
+    },
+    {
+      "file": "named/otto-rourke.webp",
+      "pose": "named/otto-rourke-pose.webp",
+      "name": "Otto Rourke"
+    },
+    {
+      "file": "named/sid-tully.webp",
+      "pose": "named/sid-tully-pose.webp",
+      "name": "Sid Tully"
+    },
+    {
+      "file": "named/midnight-condor.webp",
+      "pose": "named/midnight-condor-pose.webp",
+      "name": "The Midnight Condor"
+    },
+    {
       "file": "named/flash-radford.webp",
+      "pose": "named/flash-radford-pose.webp",
       "name": "\"Flash\" Earl Radford"
     },
     {
+      "file": "named/red-gil-boyle.webp",
+      "pose": "named/red-gil-boyle-pose.webp",
+      "name": "\"Red\" Gil Boyle"
+    },
+    {
+      "file": "named/professor-kruger.webp",
+      "pose": "named/professor-kruger-pose.webp",
+      "name": "Professor Kruger"
+    },
+    {
+      "file": "named/ed-easton.webp",
+      "pose": "named/ed-easton-pose.webp",
+      "name": "Ed Easton"
+    },
+    {
+      "file": "named/sailor-pat-conley.webp",
+      "pose": "named/sailor-pat-conley-pose.webp",
+      "name": "Sailor Pat Conley"
+    },
+    {
+      "file": "named/cliff-calder.webp",
+      "pose": "named/cliff-calder-pose.webp",
+      "name": "Captain Cliff Calder"
+    },
+    {
+      "file": "named/vern-graves.webp",
+      "pose": "named/vern-graves-pose.webp",
+      "name": "Vern Graves"
+    },
+    {
       "file": "named/stan-colter.webp",
+      "pose": "named/stan-colter-pose.webp",
       "name": "Stan Colter"
     }
   ],
@@ -31,7 +101,8 @@
       "masked": false,
       "skin": "brown",
       "hair": "set",
-      "facial": "none"
+      "facial": "none",
+      "pose": "pool/w-strong-u30-01-pose.webp"
     }
   ]
 }
