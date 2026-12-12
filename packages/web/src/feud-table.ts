@@ -2,7 +2,7 @@
  * The feud table (D209), pure: who started each feud, the Ended filter's pairs, Start a feud's candidates, a row's fold
  * (the next weeks' results and the payoff), the off-script flag and the Feud column's labels.
  */
-import { cooling, FEUD_COOL_WEEKS, type FeudEndReason, type Relationship } from '@payoff/engine';
+import { cooling, FEUD_COOL_WEEKS, pairKey, type FeudEndReason, type Relationship, type WeekCards } from '@payoff/engine';
 import type { FeudScript } from './plans';
 
 /** Who started a feud: the owner, the booker, the pair's heat, or (the old rule) a program. */
@@ -52,8 +52,9 @@ export function startCandidates(x: StartCandidatesInput): Array<{ a: string; b: 
 }
 
 /** A row's fold: the next `ahead` weeks of its script ("Wk 28 Kane wins dirty"), then the payoff week ("Wk 30 payoff"). */
-export function foldLines(x: { script?: FeudScript; week: number; ahead: number; name(id: string): string; end: number | null }): string[] {
+export function foldLines(x: { script?: FeudScript; week: number; ahead: number; name(id: string): string; end: number | null; /** A week as the page says it (default: its number). */ wk?(w: number): string }): string[] {
   const out: string[] = [];
+  const wk = x.wk ?? String;
   const s = x.script;
   if (s) {
     for (let w = x.week; w < x.week + x.ahead && (x.end === null || w < x.end); w++) {
@@ -61,10 +62,10 @@ export function foldLines(x: { script?: FeudScript; week: number; ahead: number;
       if (!beat) continue;
       const winner = x.name(beat.winner);
       const loser = x.name(beat.winner === s.who[0] ? s.who[1] : s.who[0]);
-      out.push(`Wk ${w} ${beat.finish === 'draw' ? `${winner} and ${loser} draw` : `${winner} wins ${beat.finish === 'dq' ? 'by DQ' : beat.finish}`}`);
+      out.push(`Wk ${wk(w)} ${beat.finish === 'draw' ? `${winner} and ${loser} draw` : `${winner} wins ${beat.finish === 'dq' ? 'by DQ' : beat.finish}`}`);
     }
   }
-  if (x.end !== null && x.end >= x.week) out.push(`Wk ${x.end} payoff`);
+  if (x.end !== null && x.end >= x.week) out.push(`Wk ${wk(x.end)} payoff`);
   return out;
 }
 
@@ -82,4 +83,33 @@ export function labelsOf(key: string, tags: { hottest?: string; paper?: string; 
   if (tags.paper === key) out.push('Best match on paper');
   if (tags.eligible.has(key)) out.push('Eligible for a payoff');
   return out;
+}
+
+/** The owner's feud calls this week (D209): feuds he declares and drops, merged into the week's cards. */
+export interface FeudDesk { week: number; declare: Array<{ a: string; b: string }>; drop: Array<{ a: string; b: string }> }
+
+const isPair = (x: unknown): x is { a: string; b: string } => !!x && typeof x === 'object' && typeof (x as { a?: unknown }).a === 'string' && typeof (x as { b?: unknown }).b === 'string';
+export function validFeudDesk(x: unknown): x is FeudDesk {
+  if (!x || typeof x !== 'object') return false;
+  const d = x as { week?: unknown; declare?: unknown; drop?: unknown };
+  return typeof d.week === 'number' && Array.isArray(d.declare) && d.declare.every(isPair) && Array.isArray(d.drop) && d.drop.every(isPair);
+}
+
+/**
+ * The cards with the owner's feud calls for the week (D209): his declarations and drops join the booker's, and a booker
+ * declaration that names one of the owner's wrestlers, or a pair he drops, gives way (one feud each).
+ */
+export function feudDeskCards(cards: WeekCards, desk: FeudDesk | undefined, week: number): WeekCards {
+  if (!desk || desk.week !== week || (!desk.declare.length && !desk.drop.length)) return cards;
+  const mine = new Set(desk.declare.flatMap((d) => [d.a, d.b]));
+  const dropped = new Set(desk.drop.map((d) => pairKey(d.a, d.b)));
+  const declare = [
+    ...(cards.feuds?.declare ?? []).filter((d) => !mine.has(d.a) && !mine.has(d.b) && !dropped.has(pairKey(d.a, d.b))),
+    ...desk.declare.map((d) => ({ a: d.a, b: d.b, by: 'owner' as const })),
+  ];
+  const drop = [
+    ...(cards.feuds?.drop ?? []).filter((d) => !dropped.has(pairKey(d.a, d.b))),
+    ...desk.drop.map((d) => ({ a: d.a, b: d.b, by: 'owner' as const })),
+  ];
+  return { ...cards, feuds: { ...(declare.length ? { declare } : {}), ...(drop.length ? { drop } : {}) } };
 }

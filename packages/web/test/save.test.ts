@@ -19,6 +19,12 @@ describe('checking a save', () => {
     const s = checkSave(whole(), id);
     expect(typeof s).toBe('object');
   });
+  it('keeps the owner\'s feud calls (D209), and drops damaged ones', () => {
+    const r = whole(); r.feudDesk = { week: 9, declare: [{ a: 'x', b: 'y' }], drop: [] };
+    expect((checkSave(r, id) as { feudDesk?: unknown }).feudDesk).toEqual({ week: 9, declare: [{ a: 'x', b: 'y' }], drop: [] });
+    const bad = whole(); bad.feudDesk = { week: 9, declare: [{ a: 'x' }], drop: [] };
+    expect((checkSave(bad, id) as { feudDesk?: unknown }).feudDesk).toBeUndefined();
+  });
   it('turns away a damaged report or verdict with a reason', () => {
     const r = whole(); r.reports = [{}];
     expect(checkSave(r, id)).toMatch(/week report 1 is damaged/);
