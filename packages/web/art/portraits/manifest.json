@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "named": [
+    {
+      "file": "named/weasel.webp",
+      "name": "The Weasel"
+    },
+    {
+      "file": "named/midnight-condor.webp",
+      "name": "The Midnight Condor"
+    },
+    {
+      "file": "named/abe-slade.webp",
+      "name": "Abe Slade"
+    },
+    {
+      "file": "named/flash-radford.webp",
+      "name": "\"Flash\" Earl Radford"
+    },
+    {
+      "file": "named/stan-colter.webp",
+      "name": "Stan Colter"
+    }
+  ],
+  "pool": [
+    {
+      "file": "pool/w-strong-u30-01.webp",
+      "division": "women",
+      "build": "strong",
+      "age": "u30",
+      "masked": false,
+      "skin": "brown",
+      "hair": "set",
+      "facial": "none"
+    }
+  ]
+}
