@@ -45,3 +45,25 @@ describe('a new game under the feud rules (D209)', () => {
   });
 });
 
+
+describe('a new game under the promo rules (D211)', () => {
+  it('every start takes the rules when asked, and none otherwise; the draft world too', async () => {
+    const { constantsHash } = await import('@payoff/constants');
+    const { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, startFirstChampion, startChannelSix, startVacantBelt, startThreeSaturdays, startTelevisionBids, createDraftWorld, generateDraftPool, officeDraft } = await import('../src');
+    const { C } = await import('./fixtures/territory');
+    const id = { seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) };
+    for (const start of [startRoadToDecember, startFirstChampion, startChannelSix, startVacantBelt, startThreeSaturdays, startTelevisionBids]) {
+      expect(start(id, C, { promos: true }).world.promos, start.name).toEqual({ version: 1 });
+      expect(start(id, C, {}).world.promos, start.name).toBeUndefined();
+    }
+    const pool = generateDraftPool(id, C);
+    expect(createDraftWorld(pool, officeDraft(pool, 'booker'), C, { promos: true }).promos).toEqual({ version: 1 });
+    expect(createDraftWorld(pool, officeDraft(pool, 'booker'), C, {}).promos).toBeUndefined();
+  });
+  it('barsOf lays withPromos on only under the rules', () => {
+    const was = { ...NEW_GAME, finishes: { version: 1 }, feuds: { version: 1 } } as const;
+    const x = { a: 1, b: 2, withFeuds: { b: 3 }, withPromos: { a: 5 } };
+    expect(barsOf(x, was)).toMatchObject({ a: 1, b: 3 });
+    expect(barsOf(x, { ...was, promos: { version: 1 } })).toMatchObject({ a: 5, b: 3 });
+  });
+});

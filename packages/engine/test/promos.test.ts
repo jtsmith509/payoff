@@ -1,0 +1,154 @@
+/**
+ * The promo rules (D211), pure: a promo's focus (himself or the match), its tone (get over or get heat) and its place on
+ * the card (before or after a match), and what each does to the speaker's Star Power, the feud's heat and his grades.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  PROMO_AFTER_LOSS_TERM, PROMO_AFTER_WIN, PROMO_MATCH_EXPOSURE, PROMO_OFFSIDE_COST, PROMO_REPEAT_FADE, PROMO_SELF_EXPOSURE,
+  PROMO_TONE_DRIVER, cardShapeProblems, chapterValue, promoExposureMult, promoHeatPart, promoProblems, promoTerm, toneDrivers, withPromos,
+  type Card, type Division, type PromoCtx, type SegmentBooking,
+} from '../src/index';
+
+describe('promoExposureMult: what a promo gives its speaker', () => {
+  it('a self push pays PROMO_SELF_EXPOSURE, fading with each one in a row', () => {
+    expect(promoExposureMult({ focus: 'self', streak: 0, afterWin: false })).toBeCloseTo(PROMO_SELF_EXPOSURE);
+    expect(promoExposureMult({ focus: 'self', streak: 2, afterWin: false })).toBeCloseTo(PROMO_SELF_EXPOSURE * PROMO_REPEAT_FADE ** 2);
+  });
+  it('a winner pushing himself after his match gets PROMO_AFTER_WIN more', () => {
+    expect(promoExposureMult({ focus: 'self', streak: 0, afterWin: true })).toBeCloseTo(PROMO_SELF_EXPOSURE * PROMO_AFTER_WIN);
+  });
+  it('a match push pays a little, never nothing', () => {
+    const m = promoExposureMult({ focus: 'match', streak: 3, afterWin: true });
+    expect(m).toBeCloseTo(PROMO_MATCH_EXPOSURE);
+    expect(m).toBeGreaterThan(0);
+    expect(m).toBeLessThan(PROMO_SELF_EXPOSURE * PROMO_REPEAT_FADE ** 3);
+  });
+});
+
+describe('promoTerm: the promo part of the heat chapter', () => {
+  it('a match push counts in full, a self push not at all', () => {
+    expect(promoTerm({ focus: 'match', afterLoss: false, tone: 'over' })).toBe(1);
+    expect(promoTerm({ focus: 'self', afterLoss: false, tone: 'heat' })).toBe(0);
+    expect(promoTerm({ focus: 'self', afterLoss: true, tone: 'heat' })).toBe(0);
+  });
+  it('a loser selling the match with heat after it adds PROMO_AFTER_LOSS_TERM', () => {
+    expect(promoTerm({ focus: 'match', afterLoss: true, tone: 'heat' })).toBeCloseTo(1 + PROMO_AFTER_LOSS_TERM);
+    expect(promoTerm({ focus: 'match', afterLoss: true, tone: 'over' })).toBe(1);
+  });
+});
+
+describe('toneDrivers: the grades a promo builds', () => {
+  it('on-side tone builds his own grade', () => {
+    expect(toneDrivers({ side: 'face', tone: 'over', charisma: 100 })).toEqual({ face: PROMO_TONE_DRIVER, heel: 0 });
+    expect(toneDrivers({ side: 'heel', tone: 'heat', charisma: 100 })).toEqual({ face: 0, heel: PROMO_TONE_DRIVER });
+  });
+  it('off-side tone builds the other grade and costs a little of his own', () => {
+    expect(toneDrivers({ side: 'face', tone: 'heat', charisma: 100 })).toEqual({ face: -PROMO_OFFSIDE_COST, heel: PROMO_TONE_DRIVER });
+    expect(toneDrivers({ side: 'heel', tone: 'over', charisma: 100 })).toEqual({ face: PROMO_TONE_DRIVER, heel: -PROMO_OFFSIDE_COST });
+  });
+  it('scales with charisma', () => {
+    const d = toneDrivers({ side: 'face', tone: 'heat', charisma: 50 });
+    expect(d.heel).toBeCloseTo(PROMO_TONE_DRIVER / 2);
+    expect(d.face).toBeCloseTo(-PROMO_OFFSIDE_COST / 2);
+  });
+});
+
+describe('chapterValue with a promo term', () => {
+  const base = { avgStars: 2.5, framing: 60, speaker: 70 };
+  it('a zero term is no promo at all', () => {
+    expect(chapterValue({ ...base, segment: true, promoTerm: 0 })).toBe(chapterValue({ ...base, segment: false }));
+  });
+  it('without a term, the old chapter', () => {
+    const old = 0.4 + 0.6 * (2.5 / 5) + 0.3 * (0.8 + 0.4 * 0.6) * (1 + 0.5 * 0.2);
+    expect(chapterValue({ ...base, segment: true })).toBeCloseTo(old, 12);
+  });
+  it('a larger term builds more', () => {
+    expect(chapterValue({ ...base, segment: true, promoTerm: 1.5 })).toBeGreaterThan(chapterValue({ ...base, segment: true }));
+  });
+});
+
+describe('withPromos', () => {
+  it('sets the rules on a new world', () => {
+    const w = { week: 1 } as unknown as Parameters<typeof withPromos>[0];
+    const r = withPromos(w);
+    expect(r.promos).toEqual({ version: 1 });
+    expect(r).not.toBe(w);
+  });
+});
+
+describe('promoProblems', () => {
+  const div: Record<string, Division> = { A: 'men', B: 'men', C: 'men', D: 'men', E: 'men', F: 'men', W: 'women' };
+  const ctx = (out: string[] = []): PromoCtx => ({ bookable: (id) => id in div && !out.includes(id), division: (id) => div[id] });
+  const matches = [
+    { id: 'm1', wrestlers: ['A', 'B'] as const, plannedWinner: 'A' },
+    { id: 'm2', wrestlers: ['C', 'D'] as const, plannedWinner: 'C' },
+  ] as unknown as Card['matches'];
+  const card = (...segments: SegmentBooking[]) => ({ id: 'k', matches, segments });
+  const sg = (o: Partial<SegmentBooking> & { wrestlerId: string }): SegmentBooking => ({ id: `s-${o.wrestlerId}`, focus: 'match', tone: 'over', ...o });
+
+  it('without the rules, a promo has no focus, tone or place', () => {
+    expect(promoProblems(card(sg({ wrestlerId: 'A' })), false, ctx())).toEqual(["this world has no promo rules, so a promo can't choose its focus, tone or place"]);
+    expect(promoProblems(card({ id: 's', wrestlerId: 'A', targetId: 'B' }), false, ctx())).toEqual([]);
+  });
+  it('a promo-only speaker is allowed', () => {
+    expect(promoProblems(card(sg({ wrestlerId: 'E' })), true, ctx())).toEqual([]);
+  });
+  it('a speaker who can’t be booked is named', () => {
+    const p = promoProblems(card(sg({ wrestlerId: 'E' })), true, ctx(['E']));
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('E');
+  });
+  it('a target in another division', () => {
+    expect(promoProblems(card(sg({ wrestlerId: 'A', targetId: 'W' })), true, ctx())).toHaveLength(1);
+  });
+  it('a target neither wrestling nor speaking', () => {
+    expect(promoProblems(card(sg({ wrestlerId: 'A', targetId: 'F' })), true, ctx())).toHaveLength(1);
+    expect(promoProblems(card(sg({ wrestlerId: 'A', targetId: 'F' }), sg({ wrestlerId: 'F' })), true, ctx())).toEqual([]);
+  });
+  it('a before anchor must be a match on the card', () => {
+    expect(promoProblems(card(sg({ wrestlerId: 'A', at: { before: 'm9' } })), true, ctx())).toHaveLength(1);
+  });
+  it('before a match: the speaker is in it or targets one of its two', () => {
+    expect(promoProblems(card(sg({ wrestlerId: 'A', at: { before: 'm2' } })), true, ctx())).toHaveLength(1);
+    expect(promoProblems(card(sg({ wrestlerId: 'A', targetId: 'C', at: { before: 'm2' } })), true, ctx())).toEqual([]);
+    expect(promoProblems(card(sg({ wrestlerId: 'A', at: { before: 'm1' } })), true, ctx())).toEqual([]);
+  });
+  it('after a match: the speaker worked it', () => {
+    expect(promoProblems(card(sg({ wrestlerId: 'A', targetId: 'C', at: { after: 'm2' } })), true, ctx())).toHaveLength(1);
+    expect(promoProblems(card(sg({ wrestlerId: 'C', at: { after: 'm2' } })), true, ctx())).toEqual([]);
+  });
+  it('one speaker, one promo a card', () => {
+    expect(promoProblems(card(sg({ wrestlerId: 'A' }), { ...sg({ wrestlerId: 'A' }), id: 's2' }), true, ctx())).toHaveLength(1);
+  });
+  it('a speaker in a bout is a worker, fine', () => {
+    expect(promoProblems(card(sg({ wrestlerId: 'C', targetId: 'D' })), true, ctx())).toEqual([]);
+  });
+});
+
+describe('cardShapeProblems: the new fields', () => {
+  const card = (s: Record<string, unknown>) => ({ id: 'k', matches: [{ id: 'm1', wrestlers: ['A', 'B'], plannedWinner: 'A' }], segments: [{ id: 's', wrestlerId: 'A', ...s }] });
+  it('accepts them', () => {
+    expect(cardShapeProblems(card({ focus: 'self', tone: 'heat', at: { before: 'm1' } }))).toEqual([]);
+    expect(cardShapeProblems(card({ focus: 'match', tone: 'over', at: { after: 'm1' } }))).toEqual([]);
+  });
+  it('rejects bad ones', () => {
+    expect(cardShapeProblems(card({ focus: 'loud' }))).toHaveLength(1);
+    expect(cardShapeProblems(card({ tone: 1 }))).toHaveLength(1);
+    expect(cardShapeProblems(card({ at: { before: 3 } }))).toHaveLength(1);
+    expect(cardShapeProblems(card({ at: { before: 'm1', after: 'm1' } }))).toHaveLength(1);
+  });
+});
+
+describe('promoHeatPart: what one promo adds to its pair’s heat chapter (final review)', () => {
+  const matches = [{ id: 'm1', wrestlers: ['a', 'b'] as const, plannedWinner: 'b' }];
+  it('a self push at a rival adds nothing and shows him up', () => {
+    expect(promoHeatPart({ wrestlerId: 'a', focus: 'self' }, matches, 'face', true)).toEqual({ term: 0, showUp: 1 });
+  });
+  it('a self push at someone he isn’t feuding with costs no show-up', () => {
+    expect(promoHeatPart({ wrestlerId: 'a', focus: 'self' }, matches, 'face', false)).toEqual({ term: 0, showUp: 0 });
+  });
+  it('a match push counts in full; after his own loss with heat, it sells harder', () => {
+    expect(promoHeatPart({ wrestlerId: 'a' }, matches, 'face', true)).toEqual({ term: 1, showUp: 0 });
+    expect(promoHeatPart({ wrestlerId: 'a', tone: 'heat', at: { after: 'm1' } }, matches, 'face', true)).toEqual({ term: 1 + PROMO_AFTER_LOSS_TERM, showUp: 0 });
+  });
+});

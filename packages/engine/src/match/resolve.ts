@@ -81,7 +81,7 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   const face = wi.alignment === 'face' ? wi : wj;
   const heel = wi.alignment === 'heel' ? wi : wj;
   const ALIGN = alignMult(face.grades.face.value * (face.turnShare ?? 1), heel.grades.heel.value * (heel.turnShare ?? 1), same);
-  const HEAT = heatMult(rel.heat ?? 1, c);
+  const HEAT = ctx.heatLift === undefined ? heatMult(rel.heat ?? 1, c) : heatMult(rel.heat ?? 1, c) * ctx.heatLift;
   const BUILD = build({
     minutes: match.minutes,
     label: ctx.position,

@@ -1,0 +1,105 @@
+# sim promos: the promo rules measured (D211)
+
+Seeds 1–100; engine 0.64.0 with the promo rules. Each seed is a new sandbox year: a new game's rules (Harbor City's style, the premise, town, style-fit and settled rules, the hall, admission, finishes and feud rules), the office's draft, the booker booking every card. Each year is played under one owner policy, a wrapper over the booker's cards:
+
+- **off**: no promo rules (today's promo, the 0.3 `[segment]` term);
+- **booker**: his promos as booked (a feud's promo sells the match on its side's tone, placed after the pair's bout; at most one self push);
+- **match**: every promo switched to selling the match;
+- **self**: every promo switched to a self push;
+- **develop**: one wrestler with no feud (the median Star Power of those, picked in week 1) gets an off-side self promo every loop week for 8 weeks, then turns. His new side's grade over the 8 weeks after the turn is read against the same seed turned cold.
+
+`pnpm sim promos --seeds 1-100` (packages/cli/src/promos-harness.ts).
+
+**The constants** (packages/engine/src/rel/promos.ts): a self push's exposure `PROMO_SELF_EXPOSURE` = 5 (2.5 before the sweep), a match push's `PROMO_MATCH_EXPOSURE` 0.4, the repeat fade `PROMO_REPEAT_FADE` 0.6, the tone driver `PROMO_TONE_DRIVER` = 0.3 (0.05 before) and the off-side cost `PROMO_OFFSIDE_COST` = 0.12 (0.02 before), both × Charisma/100; the show-up costs (`PROMO_SHOWUP_COOL` 0.04, `PROMO_SHOWUP_SP` 0.5), the placement lifts (`PROMO_BEFORE_LIFT` 1.05, `PROMO_AFTER_WIN` 1.5, `PROMO_AFTER_LOSS_TERM` 0.5) and the booker's self-push gap (`BOOKER_SELF_PUSH_GAP` 10) as first set.
+
+## The year under each policy
+
+| Policy | Season money | Feud money | Speakers' Star Power | Promos | Self pushes | Tentpoles with a 5★ match |
+|---|---|---|---|---|---|---|
+| off | $24,686 | $75,046 | 442.3 | 0 | 0 | 0% (0/97) |
+| booker | $26,156 | $75,057 | 432.6 | 118 | 3 | 0% (0/97) |
+| match | $26,021 | $74,773 | 433.0 | 118 | 0 | 0% (0/97) |
+| self | $12,098 | $70,682 | 451.3 | 116 | 116 | 0% (0/94) |
+| develop | $23,787 | $75,533 | 431.5 | 124 | 10 | 0% (0/98) |
+
+Season money is the promotion's cash at the year's end less its start; feud money the big shows' gates in a week with a blowoff; the speakers' Star Power the year-end mean of everyone who gave a promo. Paired differences below are by seed, ± two standard errors.
+
+## The targets
+
+| Target (spec, Calibration) | Measure | Verdict |
+|---|---|---|
+| Neither always-match nor always-self beats the booker's mix on season money | match −$135 (±$363), self −$14,059 (±$2,142) against the booker | holds |
+| Always-self wins the speaker's Star Power and loses feud money | against always-match: Star Power +18.3 (±7.1); feud money −$4,091 (±$2,335) | holds |
+| An off-side build of about 6–8 weeks turns a wrestler with clearly less discount than a cold turn | the new side's grade over the 8 weeks after the turn: 26.4 against 22.7, +3.7 (±0.5), 70 runs of 8 promos each | holds |
+| The booker's default promos stay close to today's | season money +$1,471 (±$1,207) against no rules, inside a tenth of one season's spread ($4,550) | holds |
+| Today's calibration measures still meet | the 30-year calibration, below | see below |
+
+**Reading it.** The dilemma is real both ways. Selling himself every week makes the speakers bigger (+18 Star Power by December) and costs the feuds (−$4,091 at the blowoff gates) and the season much more (−$14,059): the heat a feud's promos build is what fills the big shows. Selling the match every week is the booker's own mix within $135. He adds a self push only three times in 100 years: a top-two-slot wrestler with no feud is rare once the feud rules keep two programs at the top of the card. Developing a wrestler off-side for 8 weeks before his turn starts him on his new side 3.7 grade points ahead of a cold turn (16% of the cold turn's grade). The turn's discount ramp (`turnShare`) is unchanged, so the gain reaches the gate as draw on the new side.
+
+The tentpole column reads 0% on every arm: a first year's tentpoles are not elite. The 10–25% target is the 30-year calibration's.
+
+## The sweeps
+
+Seeds 1–40, before the fix below (the booker's promos then came without their focus, tone and place, so `booker` and `match` read alike).
+
+**The self push's size.** At 2.5 a self push lost the speakers Star Power against always-match (429.7 against 434.6): it gives the feud nothing, and a cooler feud's matches pay its wrestlers less Star Power than the self push gave. The fade barely moves it: a self-pusher who works the main event or semi-main clears his count most weeks.
+
+| `PROMO_SELF_EXPOSURE` | Fade | Self: speakers' Star Power | Match: speakers' Star Power |
+|---|---|---|---|
+| 2.5 | 0.6 | 429.7 | 434.6 |
+| 2.5 | 0.8 | 429.9 | 434.6 |
+| 5 | 0.6 | 443.7 | 434.6 |
+| 5 | 0.8 | 444.5 | 434.6 |
+| 8 | 0.6 | 461.9 | 434.6 |
+
+5 is the smallest step that wins, and a self push still pays 12.5 times a match push.
+
+**The tone driver** (`PROMO_OFFSIDE_COST` kept at 0.4 of it). A match week drives its side's grade 0.06 × Charisma/100 per match.
+
+| `PROMO_TONE_DRIVER` | Develop: new side's grade | Cold turn | Booker's season money |
+|---|---|---|---|
+| 0.05 | 20.6 | 20.0 | $25,953 |
+| 0.15 | 22.6 | 20.7 | $25,629 |
+| 0.3 | 24.7 | 21.1 | $26,120 |
+
+At 0.05 eight promos of build were worth 0.6 of a grade point: no reason to plan a turn. At 0.3 they're worth 3.6. The booker's money doesn't move: on-side promos build a grade that is mostly at its ceiling.
+
+## Found on the way
+
+**The booker's promos in the week.** The first sweep showed the booker making no self pushes in 40 years, even with the gap condition removed. The week builds its own booker view, not `bookerViewOf`, and it lacked the promo rules and the self-push count. So in play his promos fell back to the old rule's defaults (match focus, his side's tone, no place): `promoPlan` never ran. Fixed with a test (`packages/engine/test/promos-tick.test.ts`, "the booker's view in the week"). The numbers above are after the fix.
+
+## The 30-year calibration under the rules
+
+`pnpm sim harness --seeds 1-100 --promos on --workers 3` against the same command without `--promos` (the command in `docs/CALIBRATION-REPORT.md`'s header), engine 0.64.0 with this branch's rules. The stock world's booker books every card's promos under the rules, so their focus, tone and place reach the whole world, not only the owner's promotion.
+
+| Measure | Target | Seeds 1–100, off | on |
+|---|---|---:|---:|
+| Measures meeting / missing | | 21 / 2 | 20 / 3 |
+| A 5★ match at an elite tentpole | 10–25% | 20.0% ✅ | 24.0% ✅ |
+| ≥ 4★ share, ordinary cards | 2–5% | 2.21% ✅ | 2.46% ✅ |
+| Star median, ordinary cards | 1.5–2.5★ | 2.00★ | 2.00★ |
+| Trustworthy wrestlers' refusals a wrestler-decade | < 1 | 0.986 ✅ | 1.000 ❌ |
+| In-ring double-crosses a territory-year | 0.10–0.20 | 0.203 ❌ | 0.212 ❌ |
+| Occupancy at launch, owner pricing | 40–80% | 80.2% ❌ | 80.6% ❌ |
+| Weak owners folding in years 3–15 | 20–50% | 23.1% ✅ | 25.6% ✅ |
+| Base runs folded | reported | 16/100 | 16/100 |
+| Territory-years | reported | 2,699 | 2,679 |
+
+The two misses are the baseline's own. The third is the trustworthy-refusal band, which the baseline met at its edge: 3,024 refusals in 30,231 wrestler-years against 3,004 in 30,467, a difference of about 20 refusals where one standard error is about 55. Folds are unchanged. Reported, not tuned.
+
+## The storylines under the rules (Task 5)
+
+A new game starts under the promo rules from 0.65.0. Each storyline's harness ran `--promos off` and `--promos on` (a new game's other rules either way) on the seeds and the strategy its last retune used (docs/FEUDS-REPORT.md). A goal whose win rate moved more than a seed or two would take a `withPromos` bar (`barsOf`, packages/engine/src/play/scenario.ts). None did, so no storyline has one.
+
+| Storyline | Seeds | Anchor | Off | On, today's bars |
+|---|---|---|---:|---:|
+| Road to December | 1–100 | the office, 3.25★ blowoff and a sellout | 35 | 36 |
+| The First Champion | 1–40 | `main`, the defense at 3★ | 19 | 21 |
+| Wrestling on Channel 6 | 1–40 | the booker, $9,500 | 9 | 10 |
+| The Vacant Belt | 1–40 | `veteran` at $1.75 | 21 | 21 |
+| Three Saturdays | 1–25 | `town2`, Millbrook 2,400 | 14 | 14 |
+| Television Bids | 1–40 | Easy's `advice` | 34 | 33 |
+
+The booker gives promos on the loop card only, so the big nights these goals are judged on change little. Channel 6's booker renews a little more often (35% to 43% of seeds).
+
+**A harness fix the rules needed.** The belt harness books its veteran on top by swapping wrestlers between the booker's bouts, and left his promos anchored to bouts their speakers no longer worked. Under the rules that card is refused, so its first `--promos on` run fell back to the office's card in 129 weeks against 2, and won 24. The harnesses' card edit (`withMatches`, now one helper in packages/cli/src/card-edit.ts, with a test) clears a place that no longer holds, so the promo runs at the old default, before the first match. The row above is from the rerun.

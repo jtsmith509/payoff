@@ -222,3 +222,18 @@ describe('feudProblems', () => {
     programs.clear();
   });
 });
+
+describe('heatWeek: a self push at the rival with no bout between them (D211, final review)', () => {
+  const selfPush: PairWeek = { matches: [], segment: true, promoTerm: 0, showUp: 1 };
+  it('the feud gets nothing from it and cools a little, yet the week counts as worked', () => {
+    const quiet = heatWeek({ ...rel(), program: null }, WEEK, null, staff, c);
+    const pushed = heatWeek({ ...rel(), program: null }, WEEK, selfPush, staff, c);
+    expect(heatOf(pushed)).toBeLessThan(heatOf(rel()));
+    expect(pushed.program?.weeks).toBe(1);
+    expect(quiet.program).toBeNull();
+  });
+  it('a match push with no bout still builds as a promo week did', () => {
+    const matchPush: PairWeek = { matches: [], segment: true, promoTerm: 1 };
+    expect(heatOf(heatWeek({ ...rel(), program: null }, WEEK, matchPush, staff, c))).toBeGreaterThan(heatOf(rel()));
+  });
+});

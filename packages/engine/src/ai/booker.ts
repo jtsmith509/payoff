@@ -1,4 +1,5 @@
 import { settledValue } from '../rel/settled';
+import { BOOKER_SELF_PUSH_GAP } from '../rel/promos';
 import type { Constants } from '@payoff/constants';
 import type { RngSource } from '../core/rng';
 import { clamp } from '../core/numeric';
@@ -257,7 +258,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       chosen.push(idea);
       return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: idea.winner, finish: idea.finish, minutes: idea.minutes, ...(blowoff ? { blowoff: true } : {}) };
     });
-    const segments: SegmentBooking[] = kind === 'loop'
+    let segments: SegmentBooking[] = kind === 'loop'
       ? loopBase.filter((p) => p.program && !p.blowoff).map((p, k) => {
           const x = byId.get(p.a)!, y = byId.get(p.b)!;
           // The better talker by the booker's read takes the microphone, even a face (D164); when they're close, the heel
@@ -279,6 +280,9 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     // His finishes habits (D207): draws, falls on the main event, a blowoff's stipulation; a draw the show can't fit goes back.
     const fin = finishesPass(view, kind, matches, chosen, c, view.finishes);
     if (fin.matches !== matches) matches = fitFinishes(fin.matches, matches, segments.length, kind, c);
+    // Under the promo rules (D211): each feud's promo sells the match in the speaker's side's tone, after the pair's bout;
+    // and at most one self push, for a top-slot wrestler with no feud who is well behind the others there.
+    if (view.promos && kind === 'loop') segments = promoPlan(view, matches, segments, loopBase.filter((p) => p.program).flatMap((p) => [p.a, p.b]), c);
     const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
     // The booker's one line for what his philosophy decided here (D158). A feud run on keeps its promo on the loop too.
     const styled = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))] });
@@ -313,6 +317,38 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const premises = view.feuds ? picked.filter((p) => declaredKeys.has(pairKey(p.a, p.b)) || view.pairs.get(pairKey(p.a, p.b))?.program) : picked;
   const feuds = declare.length || drops.length ? { feuds: { ...(declare.length ? { declare } : {}), ...(drops.length ? { drop: drops } : {}) } } : {};
   return { loop: loop.card, ...(big ? { big: big.card } : {}), ...(loop.note || big?.note ? { notes } : {}), ...(premises.length ? { premises } : {}), ...feuds };
+}
+
+/** The tone a wrestler's own side wants (D211): a face gets over, a heel gets heat. */
+const sideTone = (side: Alignment): 'over' | 'heat' => (side === 'face' ? 'over' : 'heat');
+
+/**
+ * The booker's promos under the promo rules (D211), on his loop card as it stands: each feud's promo sells the match in
+ * the speaker's side's tone, after the pair's bout; and at most one self push, before his own bout, for a wrestler in the
+ * main event or semi-main with no feud whose Star Power is at least BOOKER_SELF_PUSH_GAP below the mean of the other
+ * three there, when the show still fits every bout with one promo more (the furthest behind; the lower ID on a tie).
+ */
+export function promoPlan(view: BookerView, matches: readonly MatchBooking[], segments: readonly SegmentBooking[], feuding: readonly string[], c: Constants): SegmentBooking[] {
+  const side = (x: string) => view.roster.find((r) => r.id === x)?.alignment ?? 'face';
+  const boutOf = (x: string) => matches.find((m) => m.wrestlers.includes(x));
+  const out: SegmentBooking[] = segments.map((s) => {
+    const m = s.targetId === undefined ? undefined : matches.find((x) => x.wrestlers.includes(s.wrestlerId) && x.wrestlers.includes(s.targetId!));
+    return { ...s, focus: 'match', tone: sideTone(side(s.wrestlerId)), ...(m ? { at: { after: m.id } } : {}) };
+  });
+  const topTwo = matches.slice(-2).flatMap((m) => [...m.wrestlers]);
+  const sp = (x: string) => view.roster.find((r) => r.id === x)?.starPower ?? 0;
+  const speaking = new Set(out.map((s) => s.wrestlerId));
+  const behind = topTwo
+    .filter((x) => !feuding.includes(x) && !speaking.has(x))
+    .map((x) => { const others = topTwo.filter((y) => y !== x); return { x, gap: others.reduce((a, y) => a + sp(y), 0) / others.length - sp(x) }; })
+    .filter((o) => o.gap >= BOOKER_SELF_PUSH_GAP)
+    .sort((p, q) => q.gap - p.gap || (p.x < q.x ? -1 : 1));
+  const who = behind[0]?.x;
+  if (who === undefined || topTwo.length < 4) return out;
+  const fitted = fitToShow(matches, out.length + 1, 'loop', c);
+  if (fitted.reduce((a, m) => a + m.minutes, 0) + c.PROMO_MINUTES * (out.length + 1) > showMinutes('loop', c)) return out;
+  const cardId = matches[0]!.id.replace(/-\d+$/, '');
+  return [...out, { id: `${cardId}-SP`, wrestlerId: who, focus: 'self', tone: sideTone(side(who)), at: { before: boutOf(who)!.id } }];
 }
 
 /**

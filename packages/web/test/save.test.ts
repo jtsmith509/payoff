@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkSave, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo, settledKnown, settledTuneOf } from '../src/save';
+import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo, settledKnown, settledTuneOf } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -30,6 +30,13 @@ describe('checking a save', () => {
     expect(checkSave(r, id)).toMatch(/week report 1 is damaged/);
     const v = whole(); v.verdict = { won: true };
     expect(checkSave(v, id)).toMatch(/verdict is damaged/);
+  });
+  it('takes a night\'s promo lines (D211) only when each is whole', () => {
+    const promo = { segmentId: 'P1', cardId: 'c', wrestlerId: 'a', targetId: null, focus: 'self', tone: 'over', at: 'after', anchorId: 'm1', placed: true, ran: true, nights: 1, starPower: 1, targetStarPower: 0, feud: 'none', face: 0.5, heel: 0, who: 'A', target: null };
+    const withPromos = (ps: unknown) => { const r = whole(); r.reports[0].nights[0].promos = ps; return r; };
+    expect(typeof checkSave(withPromos([promo]), id)).toBe('object');
+    expect(checkSave(withPromos([{ ...promo, who: 3 }]), id)).toMatch(/promos/);
+    expect(checkSave(withPromos('x'), id)).toMatch(/promos/);
   });
   it('takes a report item\'s paper only when it is a whole paper (Parking lot 73)', () => {
     const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'HCW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
@@ -187,6 +194,25 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
     expect(rulesProblem({ ...world, feuds: { version: 1, growHeat: 1.3 } })).toBeNull();
     expect(rulesProblem({ ...world, feuds: { version: 2 } })).toMatch(/booking rules/);
   });
+  it('the promo rules (D211) are read as version 1 only', () => {
+    expect(rulesProblem({ ...world, promos: { version: 1 } })).toBeNull();
+    expect(rulesProblem({ ...world, promos: { version: 2 } })).toMatch(/booking rules/);
+    expect(rulesProblem({ ...world, promos: true })).toMatch(/booking rules/);
+  });
+  it('a saved card\'s promos may name their focus, tone, target and place (D211), and nothing else', () => {
+    const card = (x: object) => ({ loop: { id: 'c1', kind: 'loop', matches: [], segments: [{ wrestlerId: 'w1', minutes: 5, ...x }] } });
+    expect(draftValueOk('cards', card({}))).toBe(true);
+    expect(draftValueOk('cards', card({ focus: 'self', tone: 'heat', targetId: 'w2', at: { before: 'm1' } }))).toBe(true);
+    expect(draftValueOk('cards', card({ focus: 'match', tone: 'over', at: { after: 'm1' } }))).toBe(true);
+    expect(draftValueOk('cards', card({ focus: 'both' }))).toBe(false);
+    expect(draftValueOk('cards', card({ tone: 'cheer' }))).toBe(false);
+    expect(draftValueOk('cards', card({ targetId: 7 }))).toBe(false);
+    expect(draftValueOk('cards', card({ at: { during: 'm1' } }))).toBe(false);
+    expect(draftValueOk('cards', card({ at: 'm1' }))).toBe(false);
+  });
+  it('0.64.0\'s saves still load under 0.65.0 (D211)', () => {
+    expect(COMPATIBLE_ENGINES).toContain('0.64.0');
+  });
   it('Saturday\'s own price (D199) needs the admission rules and a price on the steps', () => {
     const w = world as unknown as { promotion: object };
     expect(rulesProblem({ ...world, admission: { version: 1 }, promotion: { ...w.promotion, saturdayPrice: 250 } })).toBeNull();
@@ -287,3 +313,17 @@ describe('save info for Load Game (D132 K1)', () => {
   });
 });
 
+
+describe('the week\'s promo drafts in a saved build (D211)', () => {
+  it('keeps whole drafts, even ones with steps open', () => {
+    const promos = { loop: [{ id: 'L-P1', wrestlerId: 'W1', targetId: 'W2', focus: 'match', tone: 'heat', at: { after: 'L-2' } }, { id: 'L-P2', at: { before: 'L-1' } }] };
+    const r = checkBuild({ week: 5, promos }, 5);
+    expect(r.damaged).toBe(false);
+    expect(r.build?.promos).toEqual(promos);
+  });
+  it('drops a damaged list and says so', () => {
+    const r = checkBuild({ week: 5, promos: { loop: [{ id: 'L-P1', focus: 'loud' }] } }, 5);
+    expect(r.damaged).toBe(true);
+    expect(r.build?.promos).toBeUndefined();
+  });
+});

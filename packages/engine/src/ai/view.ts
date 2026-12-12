@@ -50,6 +50,8 @@ export interface BookerRosterEntry {
   readonly weightLb?: number;
   /** His ring style, the program's (a public fact), under the style rules for the ring only (D182 release 3). */
   readonly ringStyle?: RingStyle;
+  /** Under the promo rules (D211): the weeks in a row he's talked himself up (his self-push streak); absent: none. */
+  readonly selfPromos?: number;
 }
 
 /** A Special Attraction as the booker sees him (D164 step 5). */
@@ -117,6 +119,8 @@ export interface BookerView {
   readonly premises?: true;
   /** The feud rules (D209): he declares the programs he starts and drops his stale ones; the owner's feuds come first. */
   readonly feuds?: true;
+  /** The promo rules (D211): his promos name their focus, tone and place, and he may book a self push. */
+  readonly promos?: true;
   /**
    * Under the feud rules: everyone in a running feud, including one whose partner is out this week (injured, away), whose
    * pair isn't in `pairs`. He starts nothing with any of them.
@@ -253,7 +257,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const est: Partial<Record<(typeof GRADES)[number], number>> = {};
     for (const gr of GRADES) { const r = idx.get(estimateKey(bookerId, id, gr)); if (r) est[gr] = estimateValue(x.grades[gr].value, r, skill); }
     if (GRADES.some((gr) => est[gr] === undefined)) continue;
-    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}), ...(att ? { attraction: att } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, world.characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: ringStyleOf(world.identity.seed, world.characters[id]!, x.attraction?.kind === 'giant') } : {}) });
+    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}), ...(att ? { attraction: att } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, world.characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: ringStyleOf(world.identity.seed, world.characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.promos && x.selfPromos ? { selfPromos: x.selfPromos } : {}) });
   }
   const here = new Set(roster.map((r) => r.id));
   const pairs = new Map<string, BookerPair>();
@@ -267,7 +271,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
   const onRoster = new Set(p.roster);
   const feuding = world.feuds ? [...new Set(world.relationships.filter((r) => r.program && onRoster.has(r.a) && onRoster.has(r.b)).flatMap((r) => [r.a, r.b]))].sort() : [];
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
 }
 
 /** The finishes rules' part of the booker's view (D207): empty without them. */

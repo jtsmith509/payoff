@@ -134,6 +134,8 @@ export interface WrestlerState {
   readonly grades: WrestlerGrades;
   /** Standing rating, ≥ 0 (spec §1.2, §6.5). */
   readonly starPower: number;
+  /** Under the promo rules (D211): weeks in a row he has pushed himself on the microphone; absent: none (never 0). */
+  readonly selfPromos?: number;
   /** Longevity grade (spec §6.4). Retirement below the F− edge (override O11). */
   readonly longevity: number;
   /** Longevity on entry; its soft ceiling is longevityStart + 5 (spec §6.4). */
@@ -412,11 +414,21 @@ export interface AllocationShare {
   readonly hype: number;
 }
 
-/** A promo segment: a wrestler, optionally aimed at a target (spec §4.11). Runs before the matches each night. */
+/**
+ * A promo segment: a wrestler, optionally aimed at a target (spec §4.11). Without the promo rules it runs before the
+ * matches each night. Under them (D211) the speaker need not wrestle that night, and the promo has a focus, a tone and a
+ * place on the card.
+ */
 export interface SegmentBooking {
   readonly id: string;
   readonly wrestlerId: string;
   readonly targetId?: string;
+  /** What it pushes (D211): the speaker himself (Star Power now) or the match (the feud's heat). Absent: the match. */
+  readonly focus?: 'self' | 'match';
+  /** Which way (D211): trying to get over (cheers) or to get heat (boos). Absent: his own side's. */
+  readonly tone?: 'over' | 'heat';
+  /** Its place (D211): before or after a match on this card, by the match's ID. Absent: before the first match. */
+  readonly at?: { readonly before: string } | { readonly after: string };
 }
 
 export interface Card {

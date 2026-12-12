@@ -152,15 +152,16 @@ export interface HeatForecast {
 /**
  * The feud's heat after the week, by the engine's own weekly update (§3.2) run on the booker's estimate of the heat
  * and the forecast stars of every booking the pair has this week (one per loop night, plus the big show).
- * Announcer Framing is unknown to the booker and taken as average.
+ * Announcer Framing is unknown to the booker and taken as average. Under the promo rules (D211) `promo` is the week's
+ * promo term on the pair (in place of [segment]) and the self pushes that show the rival up.
  */
-export function heatForecast(view: BookerView, a: string, b: string, bookings: readonly PairBooking[], segment: boolean, c: Constants, speaker?: string): HeatForecast | null {
+export function heatForecast(view: BookerView, a: string, b: string, bookings: readonly PairBooking[], segment: boolean, c: Constants, speaker?: string, promo?: { readonly term: number; readonly showUp: number }): HeatForecast | null {
   const pair = view.pairs.get(pairKey(a, b));
   if (!pair) return null;
   const r = heatWeek(
     { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program, storyAngleWeeksLeft: 0 },
     view.calendar.week,
-    bookings.length || segment ? { matches: bookings.map((m) => ({ stars: m.stars, finish: m.finish, blowoff: m.blowoff, townId: m.townId })), segment, ...(segment && talkOf(view, speaker) !== undefined ? { speaker: talkOf(view, speaker) } : {}) } : null,
+    bookings.length || segment ? { matches: bookings.map((m) => ({ stars: m.stars, finish: m.finish, blowoff: m.blowoff, townId: m.townId })), segment, ...(segment && talkOf(view, speaker) !== undefined ? { speaker: talkOf(view, speaker) } : {}), ...(promo ? { promoTerm: promo.term, ...(promo.showUp ? { showUp: promo.showUp } : {}) } : {}) } : null,
     { longTermPlanning: view.booker.longTermPlanning, framing: 50 },
     c,
   );

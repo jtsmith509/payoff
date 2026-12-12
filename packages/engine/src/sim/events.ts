@@ -42,6 +42,7 @@ export type EventType =
   | 'blowoff'
   | 'program_end'
   | 'segment'
+  | 'promo_effect'
   | 'blown_finish'
   | 'contact_call'
   | 'recovery_deferred'

@@ -2388,6 +2388,28 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .bout-promo { font-size: 12px; color: var(--ink-2); }
 .lineup .bout.main .versus .name { font: inherit; letter-spacing: inherit; text-transform: inherit; }
 .bout-promo.loose { display: block; margin: 0; padding: 6px 0 0 94px; }
+/* Promos as rows in the running order (D211): a quieter row than a bout, its actions beside it, the editor below. */
+.promo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 0 6px 70px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.promo-row .promo-words { margin: 0; flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.promo-row .promo-words .slot { display: inline-block; min-width: 0; margin-right: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.promo-row .warn-line { flex-basis: 100%; margin: 0; font-size: 12.5px; }
+.promo-row .promo-acts { gap: 6px; flex-wrap: wrap; }
+.promo-row .promo-acts button { min-height: 32px; padding: 4px 10px; font-size: 12.5px; }
+.promo-row.unready .promo-words { color: var(--ink); }
+.promo-row.open { box-shadow: inset 3px 0 0 var(--accent); }
+.promo-row .promo-editor { flex-basis: 100%; display: grid; gap: 10px; margin-top: 6px; padding: 10px 12px; background: var(--sunken); border-radius: 4px; }
+/* The speaker and target lists are long: as many boxes a row as fit, each wide enough for a billed name. */
+.promo-editor :is(#promo-step-1, #promo-step-2) .step-options { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+/* An add point sits on the line between two rows, in the slot column, and takes no line of its own (check 125). */
+.promo-add { position: relative; z-index: 1; height: 0; }
+.promo-add .link { position: absolute; left: 0; top: -12px; font-size: 12px; line-height: 16px; min-height: 24px; padding: 4px 6px 4px 0; background: var(--bg); background-clip: content-box; color: var(--muted); }
+.promo-add .link:focus-visible, .promo-add .link:hover { color: var(--ink); text-decoration: underline; }
+@container lineup (max-width: 840px) {
+  .promo-row { padding-left: 0; }
+  .promo-row .promo-acts { flex-basis: 100%; }
+  .promo-add { display: flex; justify-content: flex-end; height: auto; }
+  .promo-add .link { position: static; min-height: 32px; padding: 0 4px; background: none; }
+}
 .bout-says { margin: 5px 0 0; font-size: 13.5px; color: var(--ink-2); }
 .bout-says b { color: var(--ink); }
 .bout-forecasts { margin: 4px 0; display: grid; gap: 2px; }

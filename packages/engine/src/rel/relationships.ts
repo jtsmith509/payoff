@@ -7,6 +7,7 @@ import { PHASE_WEIGHTS } from '../sim/phases';
 import { DRAW_HEAT_BUILD, stipReset, type StipulationKind } from '../sim/stipulation';
 import type { FallScore } from '../model/types';
 import { PREMISE_OPEN, premiseFactor, premisePaidOff, premiseWeek, type PremiseKind, type PremiseVerdict, type ProgramPremise } from './premise';
+import { PROMO_SHOWUP_COOL } from './promos';
 
 /**
  * Relationships (spec §3): creation, heat, Affinity and private cooperation
@@ -159,6 +160,8 @@ export interface ChapterInput {
   readonly framing: number;
   /** The promo's speaker's Talk (Storytelling), 0–100 (D164); absent: an average speaker. */
   readonly speaker?: number;
+  /** Under the promo rules (D211): the promo term in place of [segment] (0 for a self push); absent: [segment]. */
+  readonly promoTerm?: number;
 }
 
 /**
@@ -174,9 +177,10 @@ export function speakerMult(talk: number | undefined): number {
  * chapter = clamp(0.4 + 0.6 × (avg_stars/5) + 0.3 × [segment] × framing_mult × speaker_mult, 0, 1.5);
  * framing_mult = 0.8 + 0.4 × Framing/100; speaker_mult = 1 + 0.5 × (Talk − 50)/100 (D164).
  */
-export function chapterValue({ avgStars, segment, framing, speaker }: ChapterInput): number {
+export function chapterValue({ avgStars, segment, framing, speaker, promoTerm }: ChapterInput): number {
   const framingMult = 0.8 + 0.4 * (clamp(framing, 0, 100) / 100);
-  return clamp(0.4 + 0.6 * (assertFinite(avgStars, 'avg stars') / 5) + 0.3 * (segment ? 1 : 0) * framingMult * speakerMult(speaker), 0, 1.5);
+  const term = promoTerm === undefined ? (segment ? 1 : 0) : assertFinite(promoTerm, 'promo term');
+  return clamp(0.4 + 0.6 * (assertFinite(avgStars, 'avg stars') / 5) + 0.3 * term * framingMult * speakerMult(speaker), 0, 1.5);
 }
 
 export interface BuildupInput {
@@ -348,6 +352,10 @@ export interface PairWeek {
   readonly speaker?: number;
   /** A returning wrestler's head start (D150): the week's buildup × (1 + this); absent: none. */
   readonly returnBoost?: number;
+  /** Under the promo rules (D211): the week's promo term on the pair (the sum of its promos' terms); absent: [segment]. */
+  readonly promoTerm?: number;
+  /** Under the promo rules (D211): self pushes aimed at this pair's rival this week, each cooling the heat a little. */
+  readonly showUp?: number;
 }
 
 export interface HeatWeekResult {
@@ -414,7 +422,7 @@ export function heatWeek(
   if (rated) {
     const stars = record.matches.map((m) => m.stars!);
     const avg = stars.length ? stars.reduce((x, y) => x + y, 0) / stars.length : 0;
-    chapter = chapterValue({ avgStars: avg, segment: record.segment, framing: staff.framing, ...(record.speaker !== undefined ? { speaker: record.speaker } : {}) });
+    chapter = chapterValue({ avgStars: avg, segment: record.segment, framing: staff.framing, ...(record.speaker !== undefined ? { speaker: record.speaker } : {}), ...(record.promoTerm !== undefined ? { promoTerm: record.promoTerm } : {}) });
     // The finish shapes an ongoing feud's buildup [override O106]; a blowoff week is judged by its spend instead.
     const ongoing = blow ? [] : record.matches;
     const fb = ongoing.length ? ongoing.reduce((x, m) => x + finishBuild(m.finish, c), 0) / ongoing.length : 1;
@@ -431,7 +439,12 @@ export function heatWeek(
       }
       if (opened) pf *= PREMISE_OPEN[p0.fit];
     }
-    e = buildup({ exponent: e, chapter: chapter * fb * pf * (1 + (record.returnBoost ?? 0)), longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
+    // A self push with no bout between the pair gives the feud nothing that week (D211, cost a): no chapter to build on.
+    const nothing = record.matches.length === 0 && record.promoTerm === 0;
+    if (nothing) chapter = 0;
+    else e = buildup({ exponent: e, chapter: chapter * fb * pf * (1 + (record.returnBoost ?? 0)), longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
+    // A self push at the rival shows him up (D211): the feud cools a little for each.
+    if (record.showUp) e *= (1 - PROMO_SHOWUP_COOL) ** record.showUp;
     if (blow) reset = blowoffReset(blow.stars!, blow.finish, c, blow.stip);
     else {
       const ms = record.matches.filter((m) => !m.blowoff);

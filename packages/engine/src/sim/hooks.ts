@@ -136,6 +136,8 @@ export interface MatchContext {
    * lifts his performance too). Absent: no move rules, or neither tried.
    */
   readonly moves?: { readonly lift: number; readonly perf: Readonly<Record<string, number>> };
+  /** A promo before this bout tonight (D211): the bout's heat multiplier × this. Absent: no promo sells it. */
+  readonly heatLift?: number;
 }
 
 /** One backstage refusal check (spec §4.12): the booked loser of a significant match. */

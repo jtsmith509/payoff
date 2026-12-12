@@ -123,7 +123,14 @@ export function cardShapeProblems(card: unknown): string[] {
     if (!Array.isArray(cd.segments)) p.push('the promos are not a list');
     else cd.segments.forEach((sg: unknown, k: number) => {
       const x = sg as Record<string, unknown> | null;
-      if (!x || typeof x !== 'object' || !isStr(x.id) || !isStr(x.wrestlerId) || (x.targetId !== undefined && !isStr(x.targetId))) p.push(`promo ${k + 1} is malformed`);
+      if (!x || typeof x !== 'object' || !isStr(x.id) || !isStr(x.wrestlerId) || (x.targetId !== undefined && !isStr(x.targetId))) { p.push(`promo ${k + 1} is malformed`); return; }
+      if (x.focus !== undefined && x.focus !== 'self' && x.focus !== 'match') p.push(`promo ${k + 1}'s focus must be himself or the match`);
+      if (x.tone !== undefined && x.tone !== 'over' && x.tone !== 'heat') p.push(`promo ${k + 1}'s tone must be to get over or to get heat`);
+      if (x.at !== undefined) {
+        const a = x.at as Record<string, unknown> | null;
+        const keys = a && typeof a === 'object' ? Object.keys(a) : [];
+        if (keys.length !== 1 || (keys[0] !== 'before' && keys[0] !== 'after') || !isStr(a![keys[0]!])) p.push(`promo ${k + 1}'s place must be before or after one bout`);
+      }
     });
   }
   if (cd.allocation !== undefined) {

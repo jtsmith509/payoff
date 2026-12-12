@@ -23,10 +23,11 @@ import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, VACANT_BELT, cents, judgeVacantBelt, startVacantBelt, stepWeek, takeProposal,
-  type Card, type MatchBooking, type RosterStyle, type SimEvent, type WeekAnswers, type World,
+  type MatchBooking, type RosterStyle, type SimEvent, type WeekAnswers, type World,
 } from '@payoff/engine';
 import { pageRules } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
+import { withMatches } from './card-edit';
 
 export type BeltPolicy = 'office' | 'veteran' | 'prospect' | 'prospect-may';
 export const BELT_POLICIES: readonly BeltPolicy[] = ['office', 'veteran', 'prospect', 'prospect-may'];
@@ -74,13 +75,6 @@ export function bookTop(matches: readonly MatchBooking[], a: string, b: string, 
   const { blowoff: _b, stip: _s, falls: _f, ...t } = matches[n]!;
   out[n] = { ...t, wrestlers: [a, b], plannedWinner: winner, finish } as MatchBooking;
   return out;
-}
-
-/** The card with its matches, its segments kept to wrestlers still on it. */
-function withMatches(card: Card, matches: MatchBooking[]): Card {
-  const on = new Set(matches.flatMap((m) => m.wrestlers));
-  const segments = card.segments?.filter((g) => on.has(g.wrestlerId) && (g.targetId === undefined || on.has(g.targetId)));
-  return { ...card, matches, ...(card.segments ? { segments } : {}) };
 }
 
 /** The card's title match moved to the top (`on`), or taken off the card (`off`). */

@@ -11,6 +11,7 @@ import type { BookerView } from './view';
 import type { MoveCall } from '../sim/moves';
 import { DRAW_MIN_MINUTES, STIPULATION_RULES, isFallScore, isStipulation, stipulationProblems } from '../sim/stipulation';
 import { finishBout } from './finishes';
+import { placeOf } from '../rel/promos';
 
 /**
  * The booker's help for an owner who builds a card himself (D122, I120), from the main event down. Pure and
@@ -71,6 +72,11 @@ export interface AssistCard {
    * premise is read from the view. A premise feud's bout is booked to its route where his two ideas allow.
    */
   readonly premises?: ReadonlyMap<string, ProgramPremise>;
+  /**
+   * Under the promo rules (D211), the owner's promo rows on this card: each takes PROMO_MINUTES whoever speaks, so the
+   * bouts are fitted to them in place of the segments' count. Absent, the segments' count stands.
+   */
+  readonly promoRows?: number;
 }
 
 export interface FeudOption {
@@ -255,10 +261,28 @@ function details(card: AssistCard, pair: readonly [string, string], index: numbe
   };
 }
 
-/** The promos that stay on a card with these pairings: both their speaker and target are booked. */
-export function keptSegments(segments: readonly SegmentBooking[] | undefined, slots: readonly (BoutPlan | null)[]): SegmentBooking[] {
+/**
+ * The promos that stay on a card with these pairings: both their speaker and target are booked. Given the card's ID,
+ * a promo placed by a bout (D211) is checked against the bouts as `boutsToMatches` will number them: one whose bout no
+ * longer has its speaker (or, before a bout, its target) moves to the same side of the speaker's own bout, else of the
+ * target's; with neither paired its place is dropped (it runs before the first bout).
+ */
+export function keptSegments(segments: readonly SegmentBooking[] | undefined, slots: readonly (BoutPlan | null)[], cardId?: string): SegmentBooking[] {
   const on = new Set(slots.flatMap((s) => [...(s?.wrestlers ?? []), ...(s?.one ? [s.one] : [])]));
-  return (segments ?? []).filter((x) => on.has(x.wrestlerId) && (x.targetId === undefined || on.has(x.targetId)));
+  const kept = (segments ?? []).filter((x) => on.has(x.wrestlerId) && (x.targetId === undefined || on.has(x.targetId)));
+  if (cardId === undefined) return kept;
+  const n = slots.length;
+  const bouts = slots.flatMap((s, k) => (s?.wrestlers ? [{ id: `${cardId}-${n - k}`, wrestlers: s.wrestlers }] : []));
+  return kept.map((x) => {
+    const p = placeOf(x);
+    if (!p) return x;
+    const has = (b: { wrestlers: readonly string[] }, who: string | undefined) => who !== undefined && b.wrestlers.includes(who);
+    const m = bouts.find((b) => b.id === p.matchId);
+    if (m && (has(m, x.wrestlerId) || (p.when === 'before' && has(m, x.targetId)))) return x;
+    const { at: _old, ...rest } = x;
+    const own = bouts.find((b) => has(b, x.wrestlerId)) ?? (p.when === 'before' ? bouts.find((b) => has(b, x.targetId)) : undefined);
+    return own ? { ...rest, at: p.when === 'after' ? { after: own.id } : { before: own.id } } : rest;
+  });
 }
 
 /**
@@ -267,6 +291,7 @@ export function keptSegments(segments: readonly SegmentBooking[] | undefined, sl
  * only the promos the pairings keep.
  */
 export function promoCount(card: AssistCard, slots: readonly (BoutPlan | null)[], final = false): number {
+  if (card.promoRows !== undefined) return card.promoRows;
   if (final || slots.every((s) => s?.wrestlers)) return keptSegments(card.segments, slots).length;
   return (card.segments ?? []).length;
 }
