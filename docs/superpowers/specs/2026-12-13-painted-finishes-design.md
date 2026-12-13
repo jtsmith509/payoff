@@ -1,5 +1,7 @@
 # Painted finishes in the game (design)
 
+**Approved (the owner, 2026-12-13): "Yes, that's good."**
+
 The owner, 2026-12-13: "More pixel art" (a screenshot of a big night's results, the pixel ring shot under the painted
 arena), then "Load them separately". This wires the approved finish paintings (D213, brief `docs/art/FINISH-BRIEF.md`,
 art on the branch `finishes-art`) into the results, in place of the pixel ring shot (D200, `packages/web/src/ringshot.ts`).
