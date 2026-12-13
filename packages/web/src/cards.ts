@@ -120,15 +120,18 @@ let texN = 0;
  * name, the line under it, and the number. `portrait` is the ink portrait's markup, drawn to fill 112×112; `belt`
  * draws the champion's belt across the portrait's shoulders.
  */
-export function cardFrontSvg(c: PictureCard, portrait: string, label: string): string {
-  const ink = seriesInk(c.series), id = `pc${++texN}`;
+export function cardFrontSvg(c: PictureCard, portrait: string, label: string, stock?: string): string {
+  const ink = seriesInk(c.series), id = `pc${++texN}`, sid = `pcs${texN}`;
   const name = c.name.toUpperCase();
   // The name fits the card's width: about .66em a capital in the bold serif, never wider than 112.
   const size = Math.max(7, Math.min(13, Math.floor((112 / (name.length * 0.66)) * 2) / 2));
   const fit = name.length * 0.66 * size > 112 ? ' textLength="112" lengthAdjust="spacingAndGlyphs"' : '';
   let s = `<svg class="pc-front" viewBox="0 0 128 176" role="img" aria-label="${esc(label)}">`;
-  s += `<defs><pattern id="${id}" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".55" fill="${CARD_CREAM}"/></pattern></defs>`;
-  s += `<rect width="128" height="176" rx="5" fill="${CARD_CREAM}"/>`;
+  s += `<defs><pattern id="${id}" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".55" fill="${CARD_CREAM}"/></pattern>`;
+  // the painted stock (BACKLOG 76, scenes batch 4), tiled, when the page passes it; plain cream otherwise
+  if (stock) s += `<pattern id="${sid}" width="256" height="256" patternUnits="userSpaceOnUse"><image href="${stock}" x="0" y="0" width="256" height="256" preserveAspectRatio="none"/></pattern>`;
+  s += '</defs>';
+  s += `<rect width="128" height="176" rx="5" fill="${stock ? `url(#${sid})` : CARD_CREAM}"/>`;
   s += `<rect x="6" y="6" width="116" height="116" fill="${ink}"/>`;
   s += `<g transform="translate(8 8)">${portrait}</g>`;
   // the coarse screen: the portrait carries the print texture, the lettering stays crisp

@@ -185,8 +185,8 @@ images as a 3 × 3 tile.
    the examples above (the frame's window and plate), the frame's belt layer is drawn at the frame's full size, and the
    cream skyline is meant for the dark sheet only. This completes the brief; no further batch is asked for.
 
-Batches 1–3 are in the game (D212, I315, 2026-12-12). Batch 4 is wired in the next release; until then the wall, the
-frame and the paper draw as today.
+Batches 1–3 are in the game (D212, I315, 2026-12-12), and batch 4 (I317, 2026-12-13). The game cuts the frame's painting
+to the frame and the nail and draws the wire, so the wall's own wallpaper shows around it.
 
 ## Delivery
 

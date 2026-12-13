@@ -89,8 +89,8 @@ const SITE_URL = (process.env.PAYOFF_SITE_URL ?? (process.env.PAYOFF_SITE_MODE =
  */
 const SITE_MODE = process.env.PAYOFF_SITE_MODE === 'demo' ? 'demo' : 'beta';
 const DESCRIPTION = 'Run a 1950s wrestling territory to its December tentpole. Every feud. Every card. Every crowd.';
-// The link-preview image (scripts/og-image.cjs renders it from the title screen).
-copyFileSync(join(here, 'public/og.png'), join(siteDir, 'og.png'));
+// The link-preview image (scripts/og-image.cjs renders one per site from the title screen; the demo's doesn't say Beta).
+copyFileSync(join(here, SITE_MODE === 'demo' ? 'public/og-demo.png' : 'public/og.png'), join(siteDir, 'og.png'));
 writeFileSync(join(siteDir, 'index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

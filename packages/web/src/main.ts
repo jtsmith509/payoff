@@ -1300,6 +1300,14 @@ setPaintedSource((id) => (game ? paintedRef(game.world, id, portraitsOnPage()) :
 let sceneData: ReadonlyMap<string, SceneEntry> | null = null;
 const scenesOnPage = () => (sceneData ??= readSceneData(document));
 setSceneSource((id) => scenesOnPage().get(id) ?? null);
+/**
+ * The office wall's pictures, papered (BACKLOG 76, scenes batch 4): the painted wallpaper tiled behind them at the
+ * pictures' own scale (a 128-unit tile on a 100-unit picture 112px wide), so the wall runs past the frames.
+ */
+const wallAttrs = (): Record<string, string> => {
+  const wp = scenesOnPage().get('wallpaper');
+  return wp ? { class: 'tw-wall papered', style: `background-image: url("${wp.base}")` } : { class: 'tw-wall' };
+};
 /** The booker's painted face beside his notes; nothing where he has none (his name is in the note). */
 function bookerFace(): HTMLElement | null {
   const id = game?.world.promotion?.staff.booker.id;
@@ -5652,7 +5660,7 @@ const wonLine = (x: Reign): string => `Won it ${nightLabel(x.won, x.day)} in ${t
  */
 function championPhoto(x: Reign, anim: boolean, cls: string): HTMLElement {
   const t = titleOf(game?.world);
-  return raw(championPhotoSvg(x.holder, { masked: isMaskedRingName(nameOf(x.holder)) }, `Photograph: ${nameOf(x.holder)}${t ? `, ${t.name}` : ''}, from ${nightLabel(x.won, x.day)}`), `champ-pic ${cls}${anim ? ' pv-anim' : ''}`);
+  return raw(championPhotoSvg(x.holder, { masked: isMaskedRingName(nameOf(x.holder)) }, `Photograph: ${nameOf(x.holder)}${t ? `, ${t.name}` : ''}, from ${nightLabel(x.won, x.day)}`, nameOf(x.holder)), `champ-pic ${cls}${anim ? ' pv-anim' : ''}`);
 }
 /** The Books' championship section, landed on from the wall. */
 function openLineage(): void {
@@ -5670,7 +5678,7 @@ function titleWall(r: WeekReport): HTMLElement | null {
   if (!x || !t) return null;
   const k = t.lineage.indexOf(x), before = t.lineage.slice(Math.max(0, k - 3), k);
   return h('figure', { class: 'title-wall', id: 'title-wall', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
-    h('div', { class: 'tw-wall' }, before.map((p) => championPhoto(p, false, 'tw-old')), championPhoto(x, firstReveal(`champ:${r.week}`), 'tw-new')),
+    h('div', wallAttrs(), before.map((p) => championPhoto(p, false, 'tw-old')), championPhoto(x, firstReveal(`champ:${r.week}`), 'tw-new')),
     h('figcaption', { class: 'tw-copy' },
       h('span', { class: 'label' }, `On the office wall · ${t.name}`),
       h('b', { id: 'tw-name' }, `${nameOf(x.holder)}, champion`),
@@ -6370,7 +6378,7 @@ function championPanel(): HTMLElement | null {
   const g = game!, now = g.world.week + 1, t = titleOf(g.world);
   if (screen !== 'play' || now > horizon()) return null;
   if (!t) return h('section', { class: 'headliner', id: 'champion', tabindex: -1, 'aria-labelledby': 'champion-title' },
-    h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', { class: 'tw-wall' }, raw(wallPlaceSvg(false, 'A bare place on the office wall, with a nail and a paler patch where a photograph would hang'), 'champ-pic tw-new')),
+    h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', wallAttrs(), raw(wallPlaceSvg(false, 'A bare place on the office wall, with a nail and a paler patch where a photograph would hang'), 'champ-pic tw-new')),
       h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'On the office wall'), h('b', { id: 'champion-title' }, 'No champion, ever'),
         h('span', { id: 'champion-none' }, `There's a bare place where a champion's photograph would hang. Announce the belt at the Office${now < FIRST_CHAMPION.announceWeek ? ` by week ${wkNo(FIRST_CHAMPION.announceWeek)}` : ''}, and the men who could be its first champion are listed here.`))));
   const holder = t.holder;
@@ -6395,7 +6403,7 @@ function championPanel(): HTMLElement | null {
   // While it waits for its first champion, the belt hangs on the office wall's nail (D168).
   const waiting = !holder && !t.lineage.length;
   return h('section', { class: 'headliner', id: 'champion', tabindex: -1, 'aria-labelledby': 'champion-title' },
-    waiting ? h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', { class: 'tw-wall' }, raw(wallPlaceSvg(true, `The ${t.name} hanging by its strap from the nail on the office wall, where its first champion's photograph will go`), 'champ-pic tw-new')),
+    waiting ? h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', wallAttrs(), raw(wallPlaceSvg(true, `The ${t.name} hanging by its strap from the nail on the office wall, where its first champion's photograph will go`), 'champ-pic tw-new')),
       h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, `On the office wall · ${t.name}`), h('b', { id: 'champion-title' }, head), h('span', { id: 'champion-lead', class: failed ? 'warn-line' : '' }, lead)))
       : [h('div', { class: 'fp-head' }, holder ? face(holder, 26) : ic('trophy', 16), h('b', { id: 'champion-title' }, head)),
         h('p', { class: failed ? 'warn-line' : 'note', id: 'champion-lead' }, lead)],
@@ -10307,7 +10315,7 @@ const cardsOf = (id: string): PictureCard[] => (game?.cards ?? []).filter((c) =>
 const cardLabel = (c: PictureCard): string => `Picture card No. ${c.no}: ${c.name}, ${c.kind === 'champion' ? `champion, ${c.line}` : c.kind === 'guest' ? 'guest star' : c.line}`;
 /** A card's front, drawn from what was printed: the portrait as it was then, in its series' ink. */
 const cardFront = (c: PictureCard, cls = 'pc-card'): HTMLElement =>
-  raw(cardFrontSvg(c, inkPortraitSvg(c.id, 112, c.portrait, seriesInk(c.series), CARD_CREAM), cardLabel(c)), cls);
+  raw(cardFrontSvg(c, inkPortraitSvg(c.id, 112, c.portrait, seriesInk(c.series), CARD_CREAM), cardLabel(c), scenesOnPage().get('card-stock')?.base), cls);
 /** A card's back, in the promotion's public voice: the billing, the pitch, the issue and the sponsor. */
 function cardBack(c: PictureCard): HTMLElement {
   const g = game!;
@@ -11969,7 +11977,7 @@ function championEnd(): HTMLElement[] {
       h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
       t ? h('p', { class: 'event-title', id: 'end-event' }, `${t.name} · ${g.world.promotion?.name ?? ''}`) : null,
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the spring'}.`) : null,
-      first ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', { class: 'tw-wall' }, championPhoto(first, false, 'tw-new')),
+      first ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', wallAttrs(), championPhoto(first, false, 'tw-new')),
         h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'The first photograph on the office wall'), h('b', {}, `${nameOf(first.holder)}, the first champion`), h('span', {}, wonLine(first)),
           t!.holder && t!.holder !== first.holder ? h('span', { class: 'note' }, `${nameOf(t!.holder)} holds it now.`) : !t!.holder ? h('span', { class: 'note' }, 'It\'s vacant now.') : null)) : null,
       !folded ? h('div', { class: 'headline-stats' },
@@ -12017,7 +12025,7 @@ function beltEnd(): HTMLElement[] {
       h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
       h('p', { class: 'event-title', id: 'end-event' }, `${t?.name ?? VACANT_BELT.title} · ${g.world.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the spring'}.`) : null,
-      reign && !folded ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', { class: 'tw-wall' }, championPhoto(reign, false, 'tw-new')),
+      reign && !folded ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', wallAttrs(), championPhoto(reign, false, 'tw-new')),
         h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'The newest photograph on the office wall'), h('b', {}, `${nameOf(reign.holder)}, champion${who ? `: ${who}` : ''}`), h('span', {}, wonLine(reign)))) : null,
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'May\'s Saturday'), may ? [h('b', { class: `num ${met('gate') ? 'good' : 'bad'}` }, gateText(may.gate)), h('span', { class: 'note num' }, `${may.attendance.toLocaleString('en-US')} of ${may.capacity.toLocaleString('en-US')}${before ? ` · March's: ${dollars(before.gate)}` : ''}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),

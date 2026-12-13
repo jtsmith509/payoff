@@ -26,9 +26,10 @@ const index = existsSync(join(DERIVED, 'index.json'))
 const entry = (id: string) => index?.scenes.find((s) => s.id === id);
 
 describe('the scene copies', () => {
-  it('packs the eleven scenes of batches 1–3, sorted', () => {
+  it('packs the eighteen scenes of batches 1–4, sorted', () => {
     expect([...SCENE_IDS].sort()).toEqual(['arena-inside', 'bld-cedar-falls-legion', 'bld-fairview-arena', 'bld-lone-pine-grange',
-      'bld-millbrook-armory', 'courier-ring', 'harbor-venue', 'marquee-close', 'road', 'small-hall', 'title']);
+      'bld-millbrook-armory', 'card-stock', 'champion-frame', 'classic-sheet', 'classic-skyline', 'clipping-apron', 'courier-ring',
+      'harbor-venue', 'marquee-close', 'road', 'small-hall', 'title', 'wall-bare', 'wallpaper']);
     expect(index?.version).toBe(1);
     expect(index?.scenes.map((s) => s.id)).toEqual([...SCENE_IDS].sort());
   });
@@ -70,8 +71,19 @@ describe('the scene copies', () => {
     }
   });
 
-  it('leaves out the references, the belt and batch 4, and leaves nothing stale', () => {
-    for (const id of ['harbor-venue-a', 'harbor-venue-b', 'belt', 'wall-bare', 'champion-frame']) expect(entry(id)).toBeUndefined();
+  it('keeps the frame\'s window, its plate and the belt across the print (batch 4)', () => {
+    const frame = entry('champion-frame')!;
+    expect(frame.units).toEqual([100, 134]);
+    expect((frame as Indexed & { window?: Box }).window).toEqual([20, 24, 60, 80]);
+    expect(frame.text.plate!.box).toEqual([31, 112.25, 38, 5]);
+    const [x, y, w, h] = frame.layers.belt!.bounds;
+    expect(x >= 0 && y >= 0 && x + w <= 100 && y + h <= 134 && w > 0 && h > 0).toBe(true);
+    expect(entry('wall-bare')!.variants).toEqual({ belt: 'wall-belt.webp' });
+    for (const id of ['wallpaper', 'classic-sheet', 'card-stock']) expect([id, entry(id)!.units[0] === entry(id)!.units[1]]).toEqual([id, true]);
+  });
+
+  it('leaves out the references and the belt master, and leaves nothing stale', () => {
+    for (const id of ['harbor-venue-a', 'harbor-venue-b', 'belt']) expect(entry(id)).toBeUndefined();
     const listed = new Set(['index.json', ...index!.scenes.flatMap((e) => [e.base, ...Object.values(e.variants), ...Object.values(e.layers).map((l) => l.file)])]);
     const onDisk = readdirSync(DERIVED);
     expect(onDisk.filter((f) => !listed.has(f))).toEqual([]);
@@ -83,14 +95,14 @@ describe('the packed scenes (the page carries them)', () => {
   it('is the empty set when nothing has been derived', () => {
     expect(packScenes(mkdtempSync(join(tmpdir(), 'scenes-')))).toBe('{"version":1,"scenes":[]}');
   });
-  it('holds the eleven scenes as WebP data URLs, inside the scene budget', () => {
+  it('holds the eighteen scenes as WebP data URLs, inside the scene budget', () => {
     expect(SCENE_BUDGET).toBe(1_310_720);
     const json = packScenes(DERIVED);
     expect(json.length).toBeLessThanOrEqual(SCENE_BUDGET);
     expect(json).not.toContain('</');
     const d = JSON.parse(json) as { version: number; scenes: { id: string; base: string; variants: Record<string, string>; layers: Record<string, { href: string; bounds: Box }>; text: Record<string, unknown> }[] };
     expect(d.version).toBe(1);
-    expect(d.scenes).toHaveLength(11);
+    expect(d.scenes).toHaveLength(18);
     const webp = /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/;
     for (const s of d.scenes) {
       expect(s.base).toMatch(webp);

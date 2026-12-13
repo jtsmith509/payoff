@@ -10,10 +10,14 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The scenes of batches 1–3 the page draws. The references (`harbor-venue-a`, `-b`) and the belt master aren't packed. */
+/**
+ * The scenes the page draws: batches 1–3 and batch 4 (the wall and the paper). The references (`harbor-venue-a`, `-b`)
+ * and the belt master aren't packed.
+ */
 export const SCENE_IDS = [
   'title', 'harbor-venue', 'arena-inside', 'marquee-close', 'road', 'small-hall',
   'bld-millbrook-armory', 'bld-fairview-arena', 'bld-cedar-falls-legion', 'bld-lone-pine-grange', 'courier-ring',
+  'wall-bare', 'wallpaper', 'champion-frame', 'clipping-apron', 'classic-skyline', 'classic-sheet', 'card-stock',
 ] as const;
 
 /** The copy's size as a share of the master's: the title is shown large but never past 680 units. */
