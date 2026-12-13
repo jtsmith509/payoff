@@ -181,10 +181,12 @@ images as a 3 × 3 tile.
    next, in the same look.
 4. **The wall and the paper:** `wall-bare`, `wall-belt`, `wallpaper`, `champion-frame` with its layer,
    `clipping-apron`, `classic-skyline`, `classic-sheet`, `card-stock` (and `courier-ring` again if batch 1 changed it).
-   **Delivered (b153725), in review:** wired in the release after batches 1–3.
+   **Approved (2026-12-13):** all of batch 4 as delivered (b153725). The manifest's boxes stand where they differ from
+   the examples above (the frame's window and plate), the frame's belt layer is drawn at the frame's full size, and the
+   cream skyline is meant for the dark sheet only. This completes the brief; no further batch is asked for.
 
-Batches 1–3 are in the game (D212, I315, 2026-12-12). Until batch 4 is wired, the wall, the frame and the paper draw as
-today.
+Batches 1–3 are in the game (D212, I315, 2026-12-12). Batch 4 is wired in the next release; until then the wall, the
+frame and the paper draw as today.
 
 ## Delivery
 
