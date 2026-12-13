@@ -10681,6 +10681,52 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(ok(normal) && ok(hard) && /^On the microphone: /.test(old.line) && old.adds === 0 && old.rows === 0 && old.errors.length === 0,
       `the promo editor on Normal and Hard: booked before the main event and after the opener, in reading order; flipped and back; needs a place when its bout leaves; costs a match; run, in the results and the Talent file; Hard without numbers; a 0.63.0 save keeps the old line (${JSON.stringify({ normal, hard, old })})`);
   }
+
+  // 172. A second tap does not run the week (the mobile playtest, High 01): on a 390px phone, Review cards and the
+  // cards' Run sit in the same place in the bar, so a quick second tap, or a mouse double-click, used to run the week.
+  // Both now stay on the cards; a deliberate tap a moment later runs the week once.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+    const week = async () => (await saved(page))?.world?.week;
+    const at = async (sel) => page.$eval(sel, (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    const runSel = '#run-booker:not([hidden]), #approve-run:not([hidden])';
+    const onCards = async () => !!(await page.$(runSel)) && !(await page.$('#results-continue'));
+    const w0 = await week();
+    // A quick second tap where Review cards was.
+    const p = await at('#confirm-owner');
+    await page.touchscreen.tap(p.x, p.y);
+    await page.waitForTimeout(220);
+    const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.id ?? '', p);
+    await page.touchscreen.tap(p.x, p.y);
+    await page.waitForTimeout(1500);
+    const tap = { under, cards: await onCards(), week: await week() };
+    // A mouse double-click on Review cards, from the Office again.
+    await page.click('#tab-week').catch(() => {});
+    const back = await page.$('#change-office');
+    if (back) await back.click();
+    let dbl = null;
+    if (await page.$('#confirm-owner')) {
+      const q = await at('#confirm-owner');
+      await page.mouse.dblclick(q.x, q.y);
+      await page.waitForTimeout(1500);
+      dbl = { cards: await onCards(), week: await week() };
+    }
+    // A deliberate tap on Run, after a moment, runs the week once.
+    await page.waitForTimeout(700);
+    let ran = null;
+    if (await onCards()) {
+      const r = await at(runSel);
+      await page.touchscreen.tap(r.x, r.y);
+      await page.waitForSelector('#results-continue, #refusal-card, #broadcast-air, #run-week', { timeout: 120000 });
+      ran = { results: !!(await page.$('#results-continue')), week: await week() };
+    }
+    await ctx.close();
+    check(/^(run-booker|approve-run)$/.test(tap.under) && tap.cards && tap.week === w0 && (dbl === null || (dbl.cards && dbl.week === w0)) && ran?.results && ran.week === w0 + 1 && errors.length === 0,
+      `a quick second tap or a double-click on Review cards stays on the cards; a deliberate Run runs the week once (${JSON.stringify({ w0, tap, dbl, ran, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -30,6 +30,7 @@ import { paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
+import { strayPress, type BarPress } from './tapguard';
 import { contractDue, markDetail, type MarkKind } from './marks';
 import { planStatus, sentences } from './plan-status';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
@@ -661,9 +662,28 @@ function actionBar(spec: BarSpec, id = 'action-bar'): HTMLElement {
   const note = c ? h('p', { class: `ab-commit${c.fresh ? ' fresh-commit' : ''}`, id: 'ab-commit' }, ic('check', 14), h('span', {}, c.text)) : null;
   if (c?.fresh) announce(c.text);
   if (c) c.fresh = false;
-  return h('div', { class: 'action-bar', id, role: 'region', 'aria-label': 'Actions' },
+  const bar = h('div', { class: 'action-bar', id, role: 'region', 'aria-label': 'Actions' },
     h('div', { class: 'ab-status' }, note, spec.status),
     h('div', { class: 'ab-actions' }, spec.actions));
+  guardBar(bar);
+  return bar;
+}
+/** The last press on any action bar that went through, and whether the pointer now down is a finger (the mobile playtest, High 01). */
+let lastBarPress: BarPress | null = null;
+let pressByTouch = false;
+/**
+ * Ignores the stray second half of a double tap or double-click on a bar's buttons (`strayPress`): heard while
+ * capturing, ahead of the button's own handler, since the bar is rebuilt between the two presses.
+ */
+function guardBar(bar: HTMLElement): void {
+  bar.addEventListener('pointerdown', (e) => { pressByTouch = e.pointerType === 'touch'; }, true);
+  bar.addEventListener('click', (e) => {
+    const btn = (e.target as Element | null)?.closest('button');
+    if (!btn) return;
+    const press: BarPress = { at: performance.now(), x: e.clientX, y: e.clientY, touch: pressByTouch, id: btn.id || (btn.textContent ?? '') };
+    if (strayPress(lastBarPress, press, e.detail)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    lastBarPress = press;
+  }, true);
 }
 /**
  * Says a commit once, from a live region that lives outside #app and so survives every render (Codex review of D146):
