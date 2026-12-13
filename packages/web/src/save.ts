@@ -169,7 +169,7 @@ function checkReport(r: unknown, k: number): void {
   if (r.call !== undefined && !(isObj(r.call) && isArr(r.call.lead) && r.call.lead.every(isStr) && (r.call.next === null || isStr(r.call.next)))) throw bad('the called main event');
 }
 /** A called main event as saved (BACKLOG 78): whole, or dropped (the week then leads as before). */
-function callRecordOk(c: unknown): c is CallRecord {
+export function callRecordOk(c: unknown): c is CallRecord {
   return isObj(c) && isNum(c.week) && (c.which === 'loop' || c.which === 'big') && isStr(c.a) && isStr(c.b) && (c.winner === null || isStr(c.winner)) && isStr(c.finish)
     && (c.crowd === null || (isObj(c.crowd) && isNum(c.crowd.lo) && isNum(c.crowd.hi))) && (c.heatBefore === null || isNum(c.heatBefore))
     && (c.level === 'easy' || c.level === 'normal' || c.level === 'hard');

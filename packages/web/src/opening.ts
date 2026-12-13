@@ -25,9 +25,14 @@ export function officeOwed(x: OfficeOwed): boolean {
   return x.firstWeek || x.budgetWeek || x.tvOffer || x.commission || x.visitor || x.bids || x.held;
 }
 
-/** The Office as one line on the call: the ticket price as it stands, or as the office changed it. */
-export function officeLine(x: { price: number; was: number }, money: (cents: number) => string): string {
-  return x.price === x.was ? `Ticket ${money(x.price)}, as last week` : `Ticket ${money(x.was)} → ${money(x.price)}, the office's suggestion`;
+/**
+ * The Office as one line on the call: the ticket price as it stands, or as the office changed it; a Saturday price the
+ * office changed; and the rest of what it took, in the Office's own words (BACKLOG 79: a signing, a turn, a budget).
+ */
+export function officeLine(x: { price: number; was: number; sat?: { price: number; was: number }; also?: readonly string[] }, money: (cents: number) => string): string {
+  const ticket = x.price === x.was ? `Ticket ${money(x.price)}, as last week` : `Ticket ${money(x.was)} → ${money(x.price)}, the office's suggestion`;
+  const sat = x.sat && x.sat.price !== x.sat.was ? `Saturday ${money(x.sat.was)} → ${money(x.sat.price)}` : null;
+  return [ticket, sat, ...(x.also ?? [])].filter(Boolean).join(' · ');
 }
 
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];

@@ -65,7 +65,7 @@ import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
-import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, splitDecisions, thinTake } from './results-copy';
@@ -1622,7 +1622,13 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const onCard = new Set([...(answers.cards?.loop.matches ?? []), ...(answers.cards?.big?.matches ?? [])].map((m) => m.id));
     const mineIds = rawMine?.week === thisWeek && Array.isArray(rawMine.ids) ? rawMine.ids.filter((x): x is string => typeof x === 'string' && onCard.has(x)) : [];
     const approved = rawMine?.week === thisWeek && rawMine.approved === true && !!answers.cards;
-    const mine = mineIds.length || approved ? { mine: { week: thisWeek, ids: mineIds, ...(approved ? { approved: true } : {}) } } : {};
+    // The main event the owner called, as it was going to run (BACKLOG 79): the Courier's lead comes through the rebuild.
+    const mineCall = rawMine?.week === thisWeek && !!answers.cards && callRecordOk((rawMine as { call?: unknown }).call) ? { call: (rawMine as { call: CallRecord }).call } : {};
+    const mine = mineIds.length || approved || mineCall.call ? { mine: { week: thisWeek, ids: mineIds, ...(approved ? { approved: true } : {}), ...mineCall } } : {};
+    // The Office taken as it stood, and the call locked this week (BACKLOG 79), when what they rest on came through.
+    const rawCalled = raw.called as { week?: unknown; which?: unknown; id?: unknown } | undefined;
+    const officeAuto = answers.owner && raw.officeAuto === thisWeek ? { officeAuto: thisWeek } : {};
+    const called = !reentry.length && rawCalled && rawCalled.week === thisWeek && (rawCalled.which === 'loop' || rawCalled.which === 'big') && typeof rawCalled.id === 'string' ? { called: { week: thisWeek, which: rawCalled.which as 'loop' | 'big', id: rawCalled.id } } : {};
     // The bouts the booker filled in a build this week (D166 polish 2): only well-formed entries are kept.
     const rawFilled = raw.filled as { week?: unknown; bouts?: unknown } | undefined;
     const sigs = (x: unknown): Record<string, string> => (rawFilled?.week === thisWeek && x && typeof x === 'object' ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string')) : {});
@@ -1630,7 +1636,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const filled = Object.keys(filledBouts).length || Object.keys(ownedBouts).length ? { filled: { week: thisWeek, bouts: filledBouts, ...(Object.keys(ownedBouts).length ? { owned: ownedBouts } : {}) } } : {};
     const turnsLog = Array.isArray(raw.turns) ? { turns: (raw.turns as unknown[]).filter(validTurn).slice(-12) as NonNullable<Save['turns']> } : {};
     const reveals = Array.isArray(raw.revealed) ? { revealed: (raw.revealed as unknown[]).filter((x): x is string => typeof x === 'string').slice(-REVEALS_KEPT) } : {};
-    const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, ...reveals, ...turnsLog, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...filled, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
+    const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, ...reveals, ...turnsLog, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...officeAuto, ...called, ...filled, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
     return out;
   } catch (e) {
     return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
@@ -7396,7 +7402,9 @@ function officePriorities(): Priority[] {
     const main = cards?.big?.matches.at(-1);
     out.push(main
       ? { tier: 1, kind: 'main-event', icon: 'ticket', text: `${show}: ${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])} is on the bill.`, go: { id: 'priority-go', label: `Book ${cal.isTentpole ? 'it' : 'Saturday\'s main event'}`, to: () => {
-        // On the call of the main event (BACKLOG 78) the booking is the call itself: land on its heading.
+        // On the call of the main event (BACKLOG 78) the booking is the call itself: land on its heading. From the loop
+        // card's tab, Saturday's call is on the big card's tab: open it there (BACKLOG 79).
+        if (builds.big?.call && cardTab !== 'big') { cardTab = 'big'; focusAfter = 'call-title'; render(); return; }
         const call = document.getElementById('call-title');
         if (call) { call.scrollIntoView({ block: 'start' }); call.focus({ preventScroll: true }); } else document.getElementById('book-main')?.click();
       } } }
@@ -7836,8 +7844,11 @@ let heldCards: { week: number; key: string; loop?: Build; big?: Build; draft?: W
 const admissionOf = (o: OwnerDecisions, where: 'cards' | 'receipt' | 'fold'): string =>
   admissionText(o.ticketPrice, game?.world.admission ? satPriceOf(o, game.world.promotion) : o.ticketPrice, where, price);
 function officeLine(o: OwnerDecisions, cards = false): string {
+  return [admissionOf(o, cards ? 'cards' : 'fold'), ...officeCalls(o, cards)].join(' · ');
+}
+/** The Office's calls after the admission, in words. */
+function officeCalls(o: OwnerDecisions, cards: boolean): string[] {
   return [
-    admissionOf(o, cards ? 'cards' : 'fold'),
     o.hire ? `sign ${nameOf(o.hire)}` : cards ? null : 'no signings',
     o.release ? `release ${nameOf(o.release)}` : null,
     o.turns?.length ? `turn ${listNames(o.turns.map((id) => nameOf(id)))}` : null,
@@ -7847,7 +7858,7 @@ function officeLine(o: OwnerDecisions, cards = false): string {
     o.television === 'accept' ? 'accept the pilot' : o.television === 'decline' ? 'decline the pilot' : o.television === 'off' ? 'take the show off the air' : null,
     visitorWords(o.visitor),
     bidsWords(o.bids),
-  ].filter(Boolean).join(' · ');
+  ].filter((x): x is string => !!x);
 }
 /** The Office folded to its line, with Change (D180), on every step after it until the week runs. */
 function officeFold(): HTMLElement | null {
@@ -7871,7 +7882,8 @@ function showLine(): Child {
   // The Office taken as it stood (BACKLOG 78): its ticket against last week's, with Change beside it.
   const auto = o && game!.officeAuto === game!.world.week + 1;
   return [h('div', { class: 'show-line', id: 'office-fold' },
-    auto ? h('span', { class: 'office-auto' }, h('span', { class: 'num', id: 'office-line' }, autoOfficeLine({ price: o.ticketPrice, was: game!.world.promotion?.ticketPrice ?? o.ticketPrice }, price)), ' · ',
+    auto ? h('span', { class: 'office-auto' }, h('span', { class: 'num', id: 'office-line' }, autoOfficeLine({ price: o.ticketPrice, was: game!.world.promotion?.ticketPrice ?? o.ticketPrice,
+      ...(game!.world.admission ? { sat: { price: satPriceOf(o, game!.world.promotion), was: satPriceOf(undefined, game!.world.promotion) } } : {}), also: officeCalls(o, true) }, price)), ' · ',
       h('button', { class: 'link', id: 'office-change', onclick: changeOffice }, 'Change', h('span', { class: 'sr-only' }, ' the office')))
       : o ? h('button', { class: 'link', id: 'change-office', onclick: changeOffice }, h('span', { class: 'num', id: 'office-line' }, officeLine(o, true)), h('span', { class: 'sr-only' }, ': change the office')) : null,
     short), p && !p.short ? officePriority() : null];
@@ -9716,7 +9728,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         if (whyNot()) return;
         guideTo('details', 'finish');
         const sl = b.slots[0]!, [x, y] = sl.wrestlers!, loser = sl.plannedWinner === x ? y : x;
-        setDraft('cards', { ...latest(), [which]: applyCall(cardOf(which), sl) }, false);
+        setDraft('cards', { ...latest(), [which]: applyCall(cardOf(which), sl, C) }, false);
         game!.called = { week: game!.world.week + 1, which, id: main.id };
         delete builds[which];
         clearBadMinutes(which);
