@@ -119,17 +119,18 @@
               "ink": "belt-1-b-heavy.webp",
               "skin": "belt-1-b-heavy-skin.webp",
               "trunks": "belt-1-b-heavy-trunks.webp",
+              "over": "belt-1-b-heavy-over.webp",
               "head": {
                 "chin": [
-                  246,
-                  615
+                  201,
+                  785
                 ],
                 "crown": [
-                  217,
-                  480
+                  80,
+                  712
                 ],
-                "rotate": -12,
-                "shade": 0.43,
+                "rotate": -59,
+                "shade": 0.68,
                 "light": "left"
               }
             }
@@ -194,17 +195,18 @@
               "ink": "belt-2-b-heavy.webp",
               "skin": "belt-2-b-heavy-skin.webp",
               "trunks": "belt-2-b-heavy-trunks.webp",
+              "over": "belt-2-b-heavy-over.webp",
               "head": {
                 "chin": [
-                  246,
-                  615
+                  201,
+                  785
                 ],
                 "crown": [
-                  217,
-                  480
+                  80,
+                  712
                 ],
-                "rotate": -12,
-                "shade": 0.43,
+                "rotate": -59,
+                "shade": 0.68,
                 "light": "left"
               }
             }
@@ -344,15 +346,15 @@
               "over": "tap-1-b-light-over.webp",
               "head": {
                 "chin": [
-                  542,
-                  898
+                  514,
+                  947
                 ],
                 "crown": [
-                  627,
-                  724
+                  368,
+                  852
                 ],
-                "rotate": 26,
-                "shade": 0.43,
+                "rotate": -57,
+                "shade": 0.63,
                 "light": "left"
               }
             },
@@ -363,15 +365,15 @@
               "over": "tap-1-b-heavy-over.webp",
               "head": {
                 "chin": [
-                  542,
-                  898
+                  510,
+                  933
                 ],
                 "crown": [
-                  627,
-                  723
+                  363,
+                  834
                 ],
-                "rotate": 26,
-                "shade": 0.43,
+                "rotate": -56,
+                "shade": 0.65,
                 "light": "left"
               }
             },
@@ -382,15 +384,15 @@
               "over": "tap-1-b-giant-over.webp",
               "head": {
                 "chin": [
-                  542,
-                  898
+                  496,
+                  929
                 ],
                 "crown": [
-                  622,
-                  734
+                  359,
+                  833
                 ],
-                "rotate": 26,
-                "shade": 0.43,
+                "rotate": -55,
+                "shade": 0.62,
                 "light": "left"
               }
             },
@@ -401,15 +403,15 @@
               "over": "tap-1-b-lean-over.webp",
               "head": {
                 "chin": [
-                  542,
-                  903
+                  546,
+                  943
                 ],
                 "crown": [
-                  625,
-                  733
+                  404,
+                  844
                 ],
-                "rotate": 26,
-                "shade": 0.43,
+                "rotate": -55,
+                "shade": 0.65,
                 "light": "left"
               }
             },
@@ -420,15 +422,15 @@
               "over": "tap-1-b-strong-over.webp",
               "head": {
                 "chin": [
-                  542,
-                  903
+                  544,
+                  936
                 ],
                 "crown": [
-                  625,
-                  733
+                  402,
+                  837
                 ],
-                "rotate": 26,
-                "shade": 0.43,
+                "rotate": -55,
+                "shade": 0.62,
                 "light": "left"
               }
             }
