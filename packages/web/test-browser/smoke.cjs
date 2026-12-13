@@ -10699,7 +10699,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const desk = await page.evaluate(() => { const s = document.querySelector('.detail .feature-art svg'); return { painted: s.classList.contains('painted'), webp: !!s.querySelector('image[href^="data:image/webp"]'), words: [...s.querySelectorAll('.scene-words')].map((t) => t.textContent).join(' ') }; });
     const decoded = await page.evaluate(async () => {
       const hrefs = [...new Set([...document.querySelectorAll('svg.painted image')].map((i) => i.getAttribute('href')))];
-      const ok = await Promise.all(hrefs.map((src) => new Promise((done) => { const im = new Image(); im.onload = () => done(im.naturalWidth > 0); im.onerror = () => done(false); im.src = src; })));
+      const ok = await Promise.all(hrefs.map((src) => new Promise((done) => { const im = new window.Image(); im.onload = () => done(im.naturalWidth > 0); im.onerror = () => done(false); im.src = src; })));
       return { n: hrefs.length, bad: ok.filter((x) => !x).length };
     });
     await page.setViewportSize({ width: 390, height: 844 });

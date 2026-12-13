@@ -181,6 +181,10 @@ images as a 3 × 3 tile.
    next, in the same look.
 4. **The wall and the paper:** `wall-bare`, `wall-belt`, `wallpaper`, `champion-frame` with its layer,
    `clipping-apron`, `classic-skyline`, `classic-sheet`, `card-stock` (and `courier-ring` again if batch 1 changed it).
+   **Delivered (b153725), in review:** wired in the release after batches 1–3.
+
+Batches 1–3 are in the game (D212, I315, 2026-12-12). Until batch 4 is wired, the wall, the frame and the paper draw as
+today.
 
 ## Delivery
 
