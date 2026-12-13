@@ -5,7 +5,7 @@
  */
 import {
   DRAW_MIN_MINUTES, STIPULATION_RULES, STIPULATIONS, drawLimits,
-  type BoutPlan, type CardKind, type FallScore, type FinishRules, type FinishType, type MatchBooking, type StipulationKind,
+  type BoutPlan, type Card, type CardKind, type FallScore, type FinishRules, type FinishType, type MatchBooking, type StipulationKind,
 } from '@payoff/engine';
 
 export interface StipOption {
@@ -68,6 +68,35 @@ export function guideSlot(m: MatchBooking): BoutPlan {
   return { wrestlers: [m.wrestlers[0], m.wrestlers[1]], minutes: m.minutes, minutesBy: 'booker',
     // A fall apiece belongs to his draw, which isn't carried: the score follows the player's finish (pickFinish).
     ...(m.stip ? { stip: m.stip, ...(m.falls && m.falls !== '1-1' ? { falls: m.falls } : {}) } : {}) };
+}
+
+/**
+ * The call's slot (BACKLOG 78): the booker's main event as the guided slot keeps it, with his planned blowoff marked his,
+ * and, when the main event is the player's own plan, its winner and finish already chosen.
+ */
+export function callSlot(m: MatchBooking, plan: { winner: string; finish: FinishType } | null): BoutPlan {
+  return { ...guideSlot(m), ...(m.blowoff ? { blowoff: true, blowoffBy: 'booker' as const } : {}), ...(plan ? { plannedWinner: plan.winner, finish: plan.finish } : {}) };
+}
+
+/**
+ * The call written onto the booker's card: his main event takes the player's winner, finish, fall score, blowoff and
+ * length (a draw at least its time limit); every other bout stays as he booked it.
+ */
+export function applyCall(card: Card, slot: BoutPlan): Card {
+  const main = card.matches.at(-1);
+  if (!main) return card;
+  const { falls: _f, blowoff: _b, ...rest } = main;
+  const finish = slot.finish ?? main.finish;
+  const minutes = Math.max(slot.minutes ?? main.minutes, finish === 'draw' ? DRAW_MIN_MINUTES : 0);
+  const next: MatchBooking = { ...rest, plannedWinner: slot.plannedWinner ?? main.plannedWinner, finish, minutes,
+    ...(slot.falls ? { falls: slot.falls } : {}), ...(slot.blowoff ? { blowoff: true } : {}) };
+  return { ...card, matches: [...card.matches.slice(0, -1), next] };
+}
+
+/** A pick on the call still stands when the main event's pairing is the same, either way round. */
+export function keepCall(prev: Pick<BoutPlan, 'wrestlers'>, main: MatchBooking): boolean {
+  const w = prev.wrestlers;
+  return !!w && ((w[0] === main.wrestlers[0] && w[1] === main.wrestlers[1]) || (w[0] === main.wrestlers[1] && w[1] === main.wrestlers[0]));
 }
 
 /** The finish table's rows: clean, dirty, DQ, and under the rules a time-limit draw; a falls bout's rows carry its score. */
