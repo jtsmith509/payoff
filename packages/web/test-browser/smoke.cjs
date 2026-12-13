@@ -10853,7 +10853,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // fronts print on the card stock; every painted image on those screens decodes.
   {
     const decodeAll = (page) => page.evaluate(async () => {
-      const papers = [...document.querySelectorAll('.tw-wall.papered')].map((w) => (getComputedStyle(w).backgroundImage.match(/url\("(.*)"\)/) ?? [])[1]);
+      const papers = [...document.querySelectorAll('.tw-wall.papered')].map((w) => (window.getComputedStyle(w).backgroundImage.match(/url\("(.*)"\)/) ?? [])[1]);
       const hrefs = [...new Set([...document.querySelectorAll('svg image')].map((i) => i.getAttribute('href')).concat(papers).filter((h) => h?.startsWith('data:image/webp')))];
       const ok = await Promise.all(hrefs.map((src) => new Promise((done) => { const im = new window.Image(); im.onload = () => done(im.naturalWidth > 0); im.onerror = () => done(false); im.src = src; })));
       return { n: hrefs.length, bad: ok.filter((x) => !x).length };
