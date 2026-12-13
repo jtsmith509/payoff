@@ -2073,12 +2073,13 @@ button:disabled .kbd-hint { opacity: .5; }
 .champ-pic > svg { display: block; width: 100%; height: auto; overflow: visible; }
 .title-wall .tw-new { width: 112px; }
 .title-wall .tw-old { width: 66px; opacity: .9; }
+.title-wall .tw-wall.papered { background-size: 143.36px 143.36px; background-position: right top; border-radius: 3px; box-shadow: inset 0 0 18px rgba(0, 0, 0, .35); }
 .title-wall .tw-copy { display: grid; gap: 4px; justify-items: start; }
 .title-wall .label, .title-wall .note { color: #dfe5d6; }
 .title-wall b { font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: .02em; text-transform: uppercase; color: #fff; }
 .title-wall .link { color: #ffd27a; }
 .title-wall .link:hover, .marquee-change .link:hover { color: #fff; }
-@media (max-width: 640px) { .title-wall { grid-template-columns: 1fr; } .title-wall .tw-old:nth-last-child(n + 3) { display: none; } }
+@media (max-width: 640px) { .title-wall { grid-template-columns: 1fr; } .title-wall .tw-old:nth-last-child(n + 3) { display: none; } .title-wall .tw-wall.papered { justify-self: start; } }
 /* The moment in the ring (D200): a close pixel shot of the big night's featured bout, its result in words beside it. Each
    pose shows for its own window (--a, --d) and the last holds; the house reacts at the impact (--hit, then each section's
    --at). Only with Motion on, only once (pv-anim), and only from when it's on screen (pv-wait holds it). */

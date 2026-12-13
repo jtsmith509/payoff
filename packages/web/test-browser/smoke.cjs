@@ -10848,6 +10848,78 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(before.inView && after.focus === 'finish-clean' && after.inView && !after.list && after.folded && errors.length === 0,
       `Continue opens on the finish just chosen, in view at 360px, with the matchups folded (${JSON.stringify({ before, after, errors })})`);
   }
+  // 175. Wall and paper (BACKLOG 76, batch 4, I317): the First Champion's bare place is the painted wall on papered
+  // wallpaper, the wall no wider than the picture at 390 px; a crowned champion's photograph hangs in the painted frame,
+  // which still swings, with the name on its brass plate; picture card
+  // fronts print on the card stock; every painted image on those screens decodes.
+  {
+    const decodeAll = (page) => page.evaluate(async () => {
+      const papers = [...document.querySelectorAll('.tw-wall.papered')].map((w) => (window.getComputedStyle(w).backgroundImage.match(/url\("(.*)"\)/) ?? [])[1]);
+      const hrefs = [...new Set([...document.querySelectorAll('svg image')].map((i) => i.getAttribute('href')).concat(papers).filter((h) => h?.startsWith('data:image/webp')))];
+      const ok = await Promise.all(hrefs.map((src) => new Promise((done) => { const im = new window.Image(); im.onload = () => done(im.naturalWidth > 0); im.onerror = () => done(false); im.src = src; })));
+      return { n: hrefs.length, bad: ok.filter((x) => !x).length };
+    });
+    const a = await fresh(browser);
+    await a.page.click('#new-game');
+    await a.page.click('#scenario-first-champion');
+    await a.page.click('#start-scenario');
+    await a.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await a.page.$('#intro-close')) await a.page.click('#intro-close');
+    await toWeek(a.page);
+    const bare = await a.page.evaluate(() => {
+      const w = document.querySelector('#champion-wall .tw-wall'), s = document.querySelector('#champion-wall svg.wall-place');
+      return { papered: !!w?.classList.contains('papered'), bg: /url\("data:image\/webp/.test(w?.getAttribute('style') ?? ''), painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]') };
+    });
+    const bareDecode = await decodeAll(a.page);
+    // at a phone width the papered wall stays the picture's width, so no tiled paper shows beside the painted place
+    await a.page.setViewportSize({ width: 390, height: 844 });
+    await a.page.waitForTimeout(100);
+    const phone = await a.page.evaluate(() => {
+      const w = document.querySelector('#champion-wall .tw-wall').getBoundingClientRect(), s = document.querySelector('#champion-wall svg.wall-place').getBoundingClientRect();
+      return { wall: Math.round(w.width), pic: Math.round(s.width) };
+    });
+    await a.ctx.close();
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await runCards(page);
+    await page.waitForSelector('#title-wall', { timeout: 120000 });
+    await page.keyboard.press('Escape');
+    const photo = await page.evaluate(() => {
+      const w = document.querySelector('#title-wall .tw-wall'), s = document.querySelector('#title-wall .tw-new svg.champion-photo');
+      return { papered: !!w?.classList.contains('papered'), painted: !!s?.classList.contains('painted'), frame: !!s?.querySelector('image[href^="data:image/webp"]'),
+        swing: !!s?.querySelector('.ch-frame'), plate: [...(s?.querySelectorAll('.scene-words') ?? [])].map((t) => t.textContent).join(' '), name: document.querySelector('#tw-name')?.textContent ?? '' };
+    });
+    const photoDecode = await decodeAll(page);
+    if (await page.$('#file-dialog[open]')) await page.keyboard.press('Escape');
+    await page.click('#tab-books');
+    await page.waitForSelector('#rec-cards');
+    await page.click('#rec-card-1-show');
+    await page.waitForSelector('#file-dialog.show-file[open] #sf-cards');
+    const card = await page.evaluate(() => {
+      const s = document.querySelector('.pc-item svg.pc-front'), pat = s?.querySelector('pattern[id^="pcs"]');
+      return { stock: !!pat?.querySelector('image[href^="data:image/webp"]'), filled: !!pat && !!s.querySelector(`rect[fill="url(#${pat.id})"]`) };
+    });
+    const cardDecode = await decodeAll(page);
+    await ctx.close();
+    const champ = photo.name.replace(/, champion$/, '');
+    check(bare.papered && bare.bg && bare.painted && bare.webp && Math.abs(phone.wall - phone.pic) <= 1 && photo.papered && photo.painted && photo.frame && photo.swing && champ && photo.plate === champ.toUpperCase()
+      && card.stock && card.filled && bareDecode.n >= 2 && bareDecode.bad === 0 && photoDecode.n >= 2 && photoDecode.bad === 0 && cardDecode.n >= 1 && cardDecode.bad === 0 && errors.length === 0,
+      `wall and paper: the bare place is painted on papered wallpaper, the champion's painted frame swings on the papered wall with the name on the plate, the cards print on the stock, every image decodes (${JSON.stringify({ bare, bareDecode, phone, photo, photoDecode, card, cardDecode, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -329,8 +329,12 @@ export function clippingPhotoSvg(_key: string, subjects: ReadonlyArray<{ id: str
   const pat = `ht${++clipCount}`;
   const two = subjects.slice(0, 2);
   const faces = two.map((s, k) => `<svg x="${k === 0 ? 26 : 104}" y="10" width="70" height="70" viewBox="0 0 64 64">${portraitSvg(s.id, 70, s).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`).join('');
-  return `<svg class="clip-photo" viewBox="0 0 200 110" aria-hidden="true" focusable="false"><defs><pattern id="${pat}" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><circle cx="1.6" cy="1.6" r="0.75" fill="#000"/></pattern></defs>`
-    + '<rect width="200" height="110" fill="#d9d4c8"/><path d="M0 84h200v26H0z" fill="#b9b2a3"/><path d="M0 74h200M0 80h200" stroke="#8d877b" stroke-width="1.6"/>'
+  const sc = sceneOf('clipping-apron');
+  // painted (BACKLOG 76, scenes batch 4): the apron, the bottom rope and the post, printed in the paper's greys
+  const backdrop = sc ? `<g style="filter: grayscale(1) contrast(1.1)"><image href="${sc.base}" x="0" y="0" width="200" height="110" preserveAspectRatio="none"/></g>`
+    : '<rect width="200" height="110" fill="#d9d4c8"/><path d="M0 84h200v26H0z" fill="#b9b2a3"/><path d="M0 74h200M0 80h200" stroke="#8d877b" stroke-width="1.6"/>';
+  return `<svg class="clip-photo${sc ? ' painted' : ''}" viewBox="0 0 200 110" aria-hidden="true" focusable="false"><defs><pattern id="${pat}" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><circle cx="1.6" cy="1.6" r="0.75" fill="#000"/></pattern></defs>`
+    + backdrop
     + `<g filter="grayscale(1)" style="filter: grayscale(1) contrast(1.15)">${faces}</g>`
     + `<rect width="200" height="110" fill="url(#${pat})" opacity=".22"/></svg>`;
 }
@@ -384,7 +388,16 @@ const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-we
  * sheet's own oxblood (viewBox 600×104). Decoration: the bill above it carries every fact.
  */
 export function classicSkylineSvg(): string {
+  const sc = sceneOf('classic-skyline');
+  // painted (BACKLOG 76, scenes batch 4): the letterpress skyline, cream and brass on alpha, at the strip's own size
+  if (sc) return `<svg class="sf-skyline painted" viewBox="0 0 600 104" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false"><image href="${sc.base}" x="0" y="0" width="600" height="104" preserveAspectRatio="none"/></svg>`;
   return `<svg class="sf-skyline" viewBox="0 0 600 104" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">${skyline(600, 78, 0.72)}${water(600, 78, 0.72)}</svg>`;
+}
+let sheetCount = 0;
+/** The painted skyline (600 × 104 units) set `h` high with its foot at `bottom`, centred between `x0` and `x1`. */
+function paintedSkyline(href: string, x0: number, x1: number, bottom: number, h: number): string {
+  const w = Math.min(x1 - x0, (h * 600) / 104), hh = (w * 104) / 600;
+  return `<image class="poster-skyline" href="${href}" x="${+(x0 + (x1 - x0 - w) / 2).toFixed(2)}" y="${+(bottom - hh).toFixed(2)}" width="${+w.toFixed(2)}" height="${+hh.toFixed(2)}" preserveAspectRatio="none"/>`;
 }
 
 /**
@@ -406,8 +419,13 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
   const tall = variant === 'tall';
   const W = tall ? 600 : 1000, H = tall ? 800 : 300;
   const id = `ht-${variant}`;
-  let s = `<svg class="poster-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${p.town} ${p.event} poster${p.main ? `: ${p.main[0]} vs ${p.main[1]}` : ''}${p.result ? `. Result: ${p.result.line}` : ''}`)}" focusable="false">${halftone(id)}`
-    + `<rect width="${W}" height="${H}" fill="${P_PAPER}"/><rect width="${W}" height="${H}" fill="url(#${id})"/>`
+  // painted (BACKLOG 76, scenes batch 4): the letterpress sheet as the paper, the painted skyline at the foot
+  const sheet = sceneOf('classic-sheet'), sky = sceneOf('classic-skyline');
+  const sid = `cs-${variant}-${++sheetCount}`;
+  const paper = sheet
+    ? `<defs><pattern id="${sid}" width="256" height="256" patternUnits="userSpaceOnUse"><image href="${sheet.base}" x="0" y="0" width="256" height="256" preserveAspectRatio="none"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#${sid})"/>`
+    : `${halftone(id)}<rect width="${W}" height="${H}" fill="${P_PAPER}"/><rect width="${W}" height="${H}" fill="url(#${id})"/>`;
+  let s = `<svg class="poster-svg${sheet ? ' painted' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${p.town} ${p.event} poster${p.main ? `: ${p.main[0]} vs ${p.main[1]}` : ''}${p.result ? `. Result: ${p.result.line}` : ''}`)}" focusable="false">${paper}`
     + `<rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="${P_INK}" stroke-width="3"/><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="none" stroke="${P_RED}" stroke-width="1.2"/>`;
   if (tall) {
     s += `<rect x="14" y="14" width="${W - 28}" height="44" fill="${P_RED}"/>`
@@ -424,7 +442,7 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
         + `<text x="${W / 2}" y="580" text-anchor="middle" ${F} font-size="${p.main[1].length > 18 ? 40 : 50}" fill="${P_INK}"${fit(p.main[1], p.main[1].length > 18 ? 40 : 50, W - 120)}>${esc(p.main[1].toUpperCase())}</text>`;
     }
     s += `<text x="${W / 2}" y="618" text-anchor="middle" ${F} font-size="18" fill="${P_INK}" letter-spacing="5">${esc(p.hall.toUpperCase())}</text>`
-      + skyline(W - 28, H - 70, 1).replace('<g ', '<g transform="translate(14 0)" ') + water(W, H - 70, 1);
+      + (sky ? paintedSkyline(sky.base, 14, W - 14, H - 14, 100) : skyline(W - 28, H - 70, 1).replace('<g ', '<g transform="translate(14 0)" ') + water(W, H - 70, 1));
     if (p.result) {
       // The stamp sits over the hall line and the skyline, below the bill, so the names stay readable.
       s += `<g transform="rotate(-6 ${W / 2} 676)"><rect x="${W / 2 - 230}" y="612" width="460" height="128" fill="${P_PAPER}" fill-opacity=".95" stroke="${P_RED}" stroke-width="6"/>`
@@ -448,7 +466,8 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
     } else {
       s += `<text x="${W - 60}" y="120" text-anchor="end" ${F} font-size="24" fill="${P_RED}" letter-spacing="4">MAIN EVENT TO BE ANNOUNCED</text>`;
     }
-    s += skyline(W - 74, H - 48, 0.62).replace('<g ', '<g transform="translate(44 0)" ') + water(W, H - 48, 0.6);
+    s += sky ? paintedSkyline(sky.base, 44, W - 14, H - 14, 96)
+      : skyline(W - 74, H - 48, 0.62).replace('<g ', '<g transform="translate(44 0)" ') + water(W, H - 48, 0.6);
   }
   return `${s}</svg>`;
 }
@@ -1170,7 +1189,9 @@ const CH = {
  * the same reign, so the wall, the lineage and the Show File agree. For the reveal the page swings `ch-frame` on its
  * nail and fires `ch-flash` once; the still hangs level.
  */
-export function championPhotoSvg(id: string, o: PortraitOptions, label: string): string {
+export function championPhotoSvg(id: string, o: PortraitOptions, label: string, plate = ''): string {
+  const frame = sceneOf('champion-frame');
+  if (frame) return paintedChampionPhoto(frame, id, o, label, plate);
   const portrait = inkPortraitSvg(id, 72, o, CH.ink, CH.paper).replace('<svg class="ink-portrait"', '<svg x="14" y="22"');
   let s = `<svg class="champion-photo" viewBox="0 0 100 134" role="img" aria-label="${esc(label)}">`;
   // the nail and the picture wire
@@ -1196,11 +1217,37 @@ export function championPhotoSvg(id: string, o: PortraitOptions, label: string):
 }
 
 /**
+ * The painted champion's photograph (BACKLOG 76, scenes batch 4): the sepia portrait filling the frame's window,
+ * cropped at the sides, the belt across the print, the frame over both and the champion's name engraved on the brass
+ * plate. The painting is cut to the frame (the drawn frame's box, 4, 12, 92 × 118, which the painting keeps) and to
+ * the nail's head, and the wire is drawn between them: so the painting's own wallpaper never shows, every frame hangs
+ * on the one papered wall whatever its size, and the frame swings from the nail on the first look as the drawn one does.
+ */
+let frameN = 0;
+function paintedChampionPhoto(sc: SceneEntry, id: string, o: PortraitOptions, label: string, plate: string): string {
+  const [x, y, w, h] = sc.window ?? [20, 24, 60, 80];
+  const n = ++frameN;
+  const portrait = inkPortraitSvg(id, 72, o, CH.ink, CH.paper)
+    .replace(/^<svg class="ink-portrait" (.*?) width="72" height="72"/, `<svg class="ink-portrait" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMin slice" $1`);
+  return `<svg class="champion-photo painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" role="img" aria-label="${esc(label)}">`
+    + `<defs><clipPath id="cf${n}"><rect x="4" y="12" width="92" height="118"/></clipPath><clipPath id="cn${n}"><circle cx="50" cy="3.85" r="1.9"/></clipPath></defs>`
+    + `<g class="ch-frame"><path class="ch-wire" d="M12.7 12.4 50 4.6 87.3 12.4" fill="none" stroke="#43473b" stroke-width=".6"/>`
+    + `<g style="filter: drop-shadow(0 1px 1.2px rgba(0, 0, 0, .45))">`
+    + `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${CH.studio}"/>${portrait}${sceneLayer(sc, 'belt')}`
+    + `<rect class="ch-flash" x="${x}" y="${y}" width="${w}" height="${h}" fill="#fffbe8" opacity="0"/>`
+    + `<g clip-path="url(#cf${n})">${sceneImage(sc.base, sc)}</g></g>${plate ? sceneWords(sc, 'plate', plate) : ''}</g>`
+    + `<g clip-path="url(#cn${n})">${sceneImage(sc.base, sc)}</g></svg>`;
+}
+
+/**
  * The place on the office wall where the first champion's photograph will hang (D168), the photograph's size (viewBox
  * 100×134) so it sits where the frame will: a nail, and a patch of wallpaper a shade paler than the rest. Once the belt
  * is announced it hangs from the nail by its strap, the plate at the bottom of the loop, waiting for its first champion.
  */
 export function wallPlaceSvg(belt: boolean, label: string): string {
+  const sc = sceneOf('wall-bare');
+  // painted (BACKLOG 76, scenes batch 4): the wallpaper, the nail and the paler patch; the belt hangs in its variant
+  if (sc) return `<svg class="wall-place painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" role="img" aria-label="${esc(label)}">${sceneImage(belt ? (sc.variants.belt ?? sc.base) : sc.base, sc)}</svg>`;
   let s = `<svg class="wall-place" viewBox="0 0 100 134" role="img" aria-label="${esc(label)}">`;
   s += `<rect x="4" y="12" width="92" height="118" fill="#fff" opacity=".07"/><rect x="4.5" y="12.5" width="91" height="117" fill="none" stroke="#000" stroke-opacity=".1"/>`;
   if (belt) {

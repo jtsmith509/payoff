@@ -175,6 +175,88 @@
    }
   },
   {
+   "id": "card-stock",
+   "units": [
+    256,
+    256
+   ],
+   "base": "card-stock.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "champion-frame",
+   "units": [
+    100,
+    134
+   ],
+   "base": "champion-frame.webp",
+   "variants": {},
+   "layers": {
+    "belt": {
+     "file": "champion-frame-belt.webp",
+     "bounds": [
+      28.75,
+      72,
+      46.5,
+      32
+     ]
+    }
+   },
+   "text": {
+    "plate": {
+     "box": [
+      31,
+      112.25,
+      38,
+      5
+     ],
+     "ink": "#142338",
+     "ground": "#C59A50"
+    }
+   },
+   "window": [
+    20,
+    24,
+    60,
+    80
+   ]
+  },
+  {
+   "id": "classic-sheet",
+   "units": [
+    256,
+    256
+   ],
+   "base": "classic-sheet.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "classic-skyline",
+   "units": [
+    600,
+    104
+   ],
+   "base": "classic-skyline.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "clipping-apron",
+   "units": [
+    200,
+    110
+   ],
+   "base": "clipping-apron.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
    "id": "courier-ring",
    "units": [
     240,
@@ -412,6 +494,30 @@
     180
    ],
    "base": "title.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "wall-bare",
+   "units": [
+    100,
+    134
+   ],
+   "base": "wall-bare.webp",
+   "variants": {
+    "belt": "wall-belt.webp"
+   },
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "wallpaper",
+   "units": [
+    128,
+    128
+   ],
+   "base": "wallpaper.webp",
    "variants": {},
    "layers": {},
    "text": {}

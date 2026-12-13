@@ -14,6 +14,8 @@ export interface SceneEntry {
   variants: Readonly<Record<string, string>>;
   layers: Readonly<Record<string, { href: string; bounds: readonly [number, number, number, number] }>>;
   text: Readonly<Record<string, SceneTextBox>>;
+  /** A frame's transparent window (the champion's frame), where the game sets a picture. */
+  window?: readonly [number, number, number, number];
 }
 
 /** The scenes the page carries, by id: none when the block is missing, broken or another version. */
