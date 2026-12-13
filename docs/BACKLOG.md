@@ -720,6 +720,20 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 - **The auto-taken Office line:** it names only the loop ticket; an old save's pending Office draft (turns, raises, a hire or release) and an office-set Saturday price are taken without being named.
 - **Rebuilt saves:** a save rebuilt by replaying its log drops `officeAuto`, `called` and `mine.call`, so a rebuilt locked call loses its Courier lead.
 
+## 80. Two voices: the TV commentator and the ring announcer (raised 2026-12-13)
+
+**Status:** open. The owner (2026-12-13): the commentator on television and the ring announcer in the arena should be
+distinct personalities, each with art.
+
+- **The ring announcer** works the house: introduces the bouts, reads the decisions and the time, and is heard by the
+  crowd in the building on every card.
+- **The commentator** calls the action for the viewers on the broadcast (Channel 6, the bids' stations): those words
+  belong to the televised hour, not the house.
+- Each is a named character of the era with a portrait in the game's painted style, a voice of its own in the copy (the
+  announcer formal and brief, the commentator conversational), and a place on the screens where each speaks: the announcer
+  in the arena and the results, the commentator in the broadcast rundown and the Courier's TV lines.
+- Not decided: whether either is hired or paid, changes over a career, or affects anything beyond the words.
+
 ### 42. Records: the promotion's record book (raised 2026-12-04, D162)
 
 **Shipped:** the record book's facts (I200) and the Records section with the paper's record line (I221).
