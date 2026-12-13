@@ -105,7 +105,7 @@ writeFileSync(join(siteDir, 'index.html'), `<!doctype html>
 <meta property="og:image" content="${SITE_URL}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Payoff: the title card, a wrestling ring under the words Every feud. Every card. Every crowd.">
+<meta property="og:image:alt" content="Payoff: a painted empty arena, the ring lit under the truss, beside the wordmark and the line Every feud. Every card. Every crowd.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121419" media="(prefers-color-scheme: dark)">

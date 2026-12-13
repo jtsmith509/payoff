@@ -10849,7 +10849,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `Continue opens on the finish just chosen, in view at 360px, with the matchups folded (${JSON.stringify({ before, after, errors })})`);
   }
   // 175. Wall and paper (BACKLOG 76, batch 4, I317): the First Champion's bare place is the painted wall on papered
-  // wallpaper; a crowned champion's photograph hangs in the painted frame with the name on its brass plate; picture card
+  // wallpaper, the wall no wider than the picture at 390 px; a crowned champion's photograph hangs in the painted frame,
+  // which still swings, with the name on its brass plate; picture card
   // fronts print on the card stock; every painted image on those screens decodes.
   {
     const decodeAll = (page) => page.evaluate(async () => {
@@ -10870,6 +10871,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { papered: !!w?.classList.contains('papered'), bg: /url\("data:image\/webp/.test(w?.getAttribute('style') ?? ''), painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]') };
     });
     const bareDecode = await decodeAll(a.page);
+    // at a phone width the papered wall stays the picture's width, so no tiled paper shows beside the painted place
+    await a.page.setViewportSize({ width: 390, height: 844 });
+    await a.page.waitForTimeout(100);
+    const phone = await a.page.evaluate(() => {
+      const w = document.querySelector('#champion-wall .tw-wall').getBoundingClientRect(), s = document.querySelector('#champion-wall svg.wall-place').getBoundingClientRect();
+      return { wall: Math.round(w.width), pic: Math.round(s.width) };
+    });
     await a.ctx.close();
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -10892,7 +10900,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.keyboard.press('Escape');
     const photo = await page.evaluate(() => {
       const w = document.querySelector('#title-wall .tw-wall'), s = document.querySelector('#title-wall .tw-new svg.champion-photo');
-      return { papered: !!w?.classList.contains('papered'), painted: !!s?.classList.contains('painted'), frame: !!s?.querySelector(':scope > image[href^="data:image/webp"]'),
+      return { papered: !!w?.classList.contains('papered'), painted: !!s?.classList.contains('painted'), frame: !!s?.querySelector('image[href^="data:image/webp"]'),
         swing: !!s?.querySelector('.ch-frame'), plate: [...(s?.querySelectorAll('.scene-words') ?? [])].map((t) => t.textContent).join(' '), name: document.querySelector('#tw-name')?.textContent ?? '' };
     });
     const photoDecode = await decodeAll(page);
@@ -10908,9 +10916,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const cardDecode = await decodeAll(page);
     await ctx.close();
     const champ = photo.name.replace(/, champion$/, '');
-    check(bare.papered && bare.bg && bare.painted && bare.webp && photo.papered && photo.painted && photo.frame && !photo.swing && champ && photo.plate === champ.toUpperCase()
+    check(bare.papered && bare.bg && bare.painted && bare.webp && Math.abs(phone.wall - phone.pic) <= 1 && photo.papered && photo.painted && photo.frame && photo.swing && champ && photo.plate === champ.toUpperCase()
       && card.stock && card.filled && bareDecode.n >= 2 && bareDecode.bad === 0 && photoDecode.n >= 2 && photoDecode.bad === 0 && cardDecode.n >= 1 && cardDecode.bad === 0 && errors.length === 0,
-      `wall and paper: the bare place is painted on papered wallpaper, the champion hangs in the painted frame with the name on the plate, the cards print on the stock, every image decodes (${JSON.stringify({ bare, bareDecode, photo, photoDecode, card, cardDecode, errors })})`);
+      `wall and paper: the bare place is painted on papered wallpaper, the champion's painted frame swings on the papered wall with the name on the plate, the cards print on the stock, every image decodes (${JSON.stringify({ bare, bareDecode, phone, photo, photoDecode, card, cardDecode, errors })})`);
   }
   await browser.close();
   server.close();
