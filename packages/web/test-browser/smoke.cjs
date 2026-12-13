@@ -4762,7 +4762,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#delegate-run');
     await page.waitForSelector('#night-scene', { timeout: 120000 });
     const night = await page.$eval('#night-scene', (e) => ({ state: e.dataset.state, text: e.textContent, label: e.querySelector('svg').getAttribute('aria-label'), anim: e.querySelector('.venue-pic').classList.contains('pv-anim'),
-      inside: !!e.querySelector('svg.arena-inside.ai-sellout .ai-sro'), empty: e.querySelectorAll('.ai-seats rect[height="1"][fill="#6a2d2e"]').length,
+      inside: !!e.querySelector('svg.arena-inside.ai-sellout .ai-sro'), shares: [...e.querySelectorAll('svg.arena-inside [data-share]')].map((x) => x.dataset.share),
       ring: window.getComputedStyle(e.querySelector('.ai-ring')).animationName, scale: e.querySelector('svg').getBoundingClientRect().width / e.querySelector('svg').viewBox.baseVal.width }));
     const photo = await page.$eval('#fp-photo figcaption', (e) => e.textContent).catch(() => '');
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -4777,7 +4777,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#night-scene', { timeout: 60000 });
     const again = await page.$eval('#night-scene .venue-pic', (e) => e.classList.contains('pv-anim'));
     check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /^Inside the .+ arena on the night.*4,000 of 4,000/.test(night.label)
-      && night.inside && night.empty === 0 && night.anim && night.ring === 'ai-in' && Number.isInteger(night.scale) && still === 'none' && !again && /(Oct\.|October) 25, 1952\./.test(photo) && errors.length === 0,
+      && night.inside && night.shares.length === 3 && night.shares.every((x) => Number(x) === 1) && night.anim && night.ring === 'ai-in' && Number.isInteger(night.scale) && still === 'none' && !again && /(Oct\.|October) 25, 1952\./.test(photo) && errors.length === 0,
       `a Harbor City Saturday: the arena before the show beside a bill with both faces, then inside it a sold-out house, every seat filled and a row standing at the rail, against the hall's seats; a dated photo; a still for reduced motion, and a still after a reload (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still, again })})`);
     await ctx.close();
   }
@@ -6060,13 +6060,19 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await page.goto(`${PAGE}?arena`);
     await page.waitForSelector('#arena-preview');
-    const houses = await page.$$eval('#arena-preview figure', (fs) => fs.map((f) => ({ fill: Number(f.dataset.fill), back: f.querySelectorAll('.ai-g3 rect').length, empty: f.querySelectorAll('.ai-seats rect[fill="#6a2d2e"]').length, sro: !!f.querySelector('.ai-sro'),
-      text: f.textContent, scale: f.querySelector('svg').getBoundingClientRect().width / f.querySelector('svg').viewBox.baseVal.width })));
-    const first = await page.$eval('#ap-a svg', (s) => s.outerHTML);
+    // The painted house (BACKLOG 76): each stand's crowd is a layer revealed to its share of the seats (data-share).
+    const houses = await page.$$eval('#arena-preview figure', (fs) => fs.map((f) => {
+      const share = (c) => Number(f.querySelector(`.${c}`)?.dataset.share ?? 0);
+      return { fill: Number(f.dataset.fill), far: share('ai-g3'), side: share('ai-g1'), ringside: share('ai-g0'), sro: !!f.querySelector('.ai-sro'),
+        text: f.textContent, scale: f.querySelector('svg').getBoundingClientRect().width / f.querySelector('svg').viewBox.baseVal.width };
+    }));
+    // Each painted copy names its own masks (so two on a screen never share one): the picture is the same, the IDs aren't.
+    const picture = (s) => s.outerHTML.replace(/\bs[fm]\d+/g, 's#');
+    const first = await page.$eval('#ap-a svg', picture);
     await page.keyboard.press('Escape');
     const skipped = await page.$$eval('#arena-preview .pv-anim', (e) => e.length);
     await page.click('#ap-replay');
-    const same = (await page.$eval('#ap-a svg', (s) => s.outerHTML)) === first;
+    const same = (await page.$eval('#ap-a svg', picture)) === first;
     await page.goto(PAGE);
     await page.waitForSelector('#motion-toggle');
     const on = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle') };
@@ -6079,7 +6085,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const stillAnim = await page.$eval('#ap-c .ai-g3', (e) => window.getComputedStyle(e).animationName);
     await ctx.close();
     const [light, , sold] = houses;
-    check(houses.length === 3 && light.back === 0 && light.empty > 100 && !light.sro && sold.empty === 0 && sold.sro && sold.back > 0 && houses.every((x) => !/\d/.test(x.text) && Number.isInteger(x.scale))
+    check(houses.length === 3 && light.far < sold.far && light.ringside > light.far && !light.sro && sold.far === 1 && sold.side === 1 && sold.ringside === 1 && sold.sro && houses.every((x) => !/\d/.test(x.text) && Number.isInteger(x.scale))
       && skipped === 0 && same && on.motion === 'on' && on.text === 'Motion: on' && off.motion === 'off' && off.text === 'Motion: off' && off.pressed === 'false' && stillAnim === 'none' && errors.length === 0,
       `the arena's house: three houses in one shot with no numbers, the back rows empty when light and a standing row when sold out, the same each time; Escape skips; Motion off holds every scene still through a reload (${JSON.stringify({ houses: houses.map((x) => ({ ...x, text: undefined })), skipped, same, on, off, stillAnim })})`);
   }
@@ -6099,7 +6105,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.waitForSelector('#results-continue', { timeout: 60000 });
       await page.click('#results-continue');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-      const t = await page.$eval('#week-turn', (e) => ({ kind: e.dataset.kind, text: e.textContent, anim: !!e.querySelector('.pv-anim') || e.classList.contains('pv-anim') })).catch(() => null);
+      // The text beside the picture (the painted road's sign words are the picture's own, BACKLOG 76).
+      const t = await page.$eval('#week-turn', (e) => ({ kind: e.dataset.kind, text: (() => { const c = e.cloneNode(true); c.querySelectorAll('svg').forEach((x) => x.remove()); return c.textContent; })(), anim: !!e.querySelector('.pv-anim') || e.classList.contains('pv-anim') })).catch(() => null);
       turns.push(t);
       if (t && t.kind === 'road' && skipped === null) { await page.keyboard.press('Escape'); skipped = await page.$$eval('#week-turn .pv-anim, #week-turn.pv-anim', (e) => e.length); }
       if (t && t.kind === 'program' && opened === null) {
@@ -10680,6 +10687,45 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(ok(normal) && ok(hard) && /^On the microphone: /.test(old.line) && old.adds === 0 && old.rows === 0 && old.errors.length === 0,
       `the promo editor on Normal and Hard: booked before the main event and after the opener, in reading order; flipped and back; needs a place when its bout leaves; costs a match; run, in the results and the Talent file; Hard without numbers; a 0.63.0 save keeps the old line (${JSON.stringify({ normal, hard, old })})`);
+  }
+  // 171. The painted scenes (BACKLOG 76): the title and the New Game's feature venue draw as the paintings (WebP images
+  // packed in the page), with the scenario's words on the marquee as type; every painted image decodes; at a phone width the
+  // words stay inside the frame; a new game's Fairview building on its world card is painted.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const title = await page.evaluate(() => { const s = document.querySelector('.title-art-wrap svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]') }; });
+    await page.click('#new-game');
+    const desk = await page.evaluate(() => { const s = document.querySelector('.detail .feature-art svg'); return { painted: s.classList.contains('painted'), webp: !!s.querySelector('image[href^="data:image/webp"]'), words: [...s.querySelectorAll('.scene-words')].map((t) => t.textContent).join(' ') }; });
+    const decoded = await page.evaluate(async () => {
+      const hrefs = [...new Set([...document.querySelectorAll('svg.painted image')].map((i) => i.getAttribute('href')))];
+      const ok = await Promise.all(hrefs.map((src) => new Promise((done) => { const im = new Image(); im.onload = () => done(im.naturalWidth > 0); im.onerror = () => done(false); im.src = src; })));
+      return { n: hrefs.length, bad: ok.filter((x) => !x).length };
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(100);
+    const phone = await page.evaluate(() => {
+      const frame = document.querySelector('.detail .feature-art'), s = frame.querySelector('svg');
+      const clip = (a, b) => ({ left: Math.max(a.left, b.left), right: Math.min(a.right, b.right), top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) });
+      const box = clip(frame.getBoundingClientRect(), s.getBoundingClientRect());
+      const ws = [...s.querySelectorAll('.scene-words')].map((t) => t.getBoundingClientRect());
+      return { n: ws.length, inside: ws.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5), width: document.documentElement.scrollWidth };
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.click('#start-scenario');
+    await page.waitForSelector('#mast-crest', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promotion-card');
+    await page.click('#promo-circuit');
+    await page.waitForSelector('#circuit-card');
+    await page.click('#circuit-T-C-venue');
+    await page.waitForSelector('#venue-card');
+    const fairview = await page.evaluate(() => { const s = document.querySelector('#venue-art svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]'), words: [...(s?.querySelectorAll('.scene-words') ?? [])].map((t) => t.textContent).join(' ') }; });
+    await ctx.close();
+    check(title.painted && title.webp && desk.painted && desk.webp && /LAMPLIGHT/.test(desk.words) && /CLASSIC/.test(desk.words) && decoded.n >= 2 && decoded.bad === 0
+      && phone.n >= 2 && phone.inside && phone.width <= 390 && fairview.painted && fairview.webp && /SPORTS ARENA/.test(fairview.words) && errors.length === 0,
+      `painted scenes: the title and the feature venue are the paintings with the Classic on the marquee as type, every image decodes, the words stay in the frame at 390 px, Fairview's building is painted (${JSON.stringify({ title, desk, decoded, phone, fairview, errors })})`);
   }
   await browser.close();
   server.close();
