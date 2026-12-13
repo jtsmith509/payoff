@@ -219,5 +219,10 @@ result's layers with another's.
    `decisive-2` may be `"same": "knee-2"`). They are the men's approved paintings' compositions, poses and referee,
    repainted for women's builds and period women's ring wear (one-piece suits, boots); `tap-1` is already done. Contact
    sheet `sheets/women.jpg`: each painting in two pairings, `w-strong-u30-01` over `w-lean-u30-01` and the reverse.
+
+   **Approved (the owner, 2026-12-13)** (`sheets/women.jpg`): every women's finish, `lean` and `strong` in both roles,
+   the losers' faces buried in an arm or turned to the mat, the period suits. One note for the game, not a repaint: on
+   the sheet the lean woman's tinted skin is warmer than her painted face; the game takes each wrestler's skin tint from
+   her own portrait, so face and body match.
 4. **The `-thin` houses and the cages** for every base (may ride with 2 and 3).
 5. **The head cutouts** for every remaining portrait.
