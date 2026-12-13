@@ -712,7 +712,7 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 
 ## 79. Call the main event: the final review's minors (raised 2026-12-13, I318)
 
-**Status:** open. Five small things the branch review of the call (BACKLOG 78) found and the release left as they are:
+**Status:** shipped (I319, 2026-12-13). Five small things the branch review of the call (BACKLOG 78) found, each fixed with a test that failed first:
 
 - **A called draw on a full card:** a draw needs 20 minutes, and `applyCall` raises the main event's length without refitting the undercard, so a card within five minutes of its limit goes over (about 1 card in 66 sampled); the bar names the overage and Run waits. Fit the undercard with the engine's `fitToShow` after the call.
 - **The Office priority from the loop tab:** "Book Saturday's main event" falls back to the full builder (`#book-main`) when the call isn't on screen; it should go to the call.

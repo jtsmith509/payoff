@@ -11457,6 +11457,63 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !credited && reopened && !resumed.called && errs.length === 0,
       `the week waits for the call from the other tab; loop edits survive the Office; a call the Office undid isn't credited; the office's proposals don't credit a call; a lost edit reopens the call (${JSON.stringify({ loopTab, edit, loopKept, released, callTruth, credited, reopened, called: !!resumed.called })}; ${errs.join(' | ').slice(0, 200)})`);
   }
+  // 182. The call's deferred minors (BACKLOG 79): on a big week, the Office's "Book Saturday's main event" from the loop
+  // card's tab goes to Saturday's call; a save rebuilt on a newer version keeps a locked call, the Office taken as it
+  // stood, and the Courier's lead.
+  {
+    const toResults = async (page) => {
+      for (let k = 0; k < 14; k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#results-continue')) return;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+    };
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+    await page.waitForSelector('#call', { timeout: 60000 });
+    await page.click('#card-tab-loop');
+    await page.waitForSelector('[id^="loop-"][id$="-minutes"]');
+    const go = await page.$('#priority-go');
+    const goText = go ? (await go.textContent()) : '';
+    if (go) await go.click();
+    await page.waitForTimeout(300);
+    const landed = await page.evaluate(() => ({ focus: document.activeElement?.id ?? '', big: document.querySelector('#card-tab-big')?.getAttribute('aria-pressed') === 'true', call: !!document.querySelector('#call-title') }));
+    await ctx.close();
+    // Week 2, opened on the call with the Office taken as it stood; the call locked; the save then rebuilt.
+    const r = await fresh(browser);
+    await newRun(r.page);
+    await r.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await r.page.$('#intro-close')) await r.page.click('#intro-close');
+    await r.page.click('#confirm-owner');
+    await toResults(r.page);
+    await r.page.click('#results-continue');
+    await r.page.waitForSelector('#call, #confirm-owner', { timeout: 60000 });
+    if (await r.page.$('#confirm-owner')) { await r.page.click('#confirm-owner'); await r.page.waitForSelector('#call', { timeout: 60000 }); }
+    await takeCall(r.page);
+    const before = await saved(r.page);
+    await r.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await r.page.reload();
+    await continueRun(r.page);
+    await r.page.waitForSelector('#approve-run:not([hidden]), #call-lock', { timeout: 60000 });
+    const after = await saved(r.page);
+    const rebuilt = { rebuilt: !!after.rebuilt, called: !!after.called && after.called.id === before.called?.id, auto: !before.officeAuto || after.officeAuto === before.officeAuto, autoLine: !before.officeAuto || !!(await r.page.$('#office-change')), locked: !(await r.page.$('#call-lock')) };
+    await toResults(r.page);
+    const lead = ((await r.page.textContent('#courier-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+    const errs = [...errors, ...r.errors];
+    await r.ctx.close();
+    check(/Book Saturday/.test(goText) && landed.big && landed.call && landed.focus === 'call-title'
+      && rebuilt.rebuilt && rebuilt.called && rebuilt.auto && rebuilt.autoLine && rebuilt.locked && /^You called /.test(lead) && errs.length === 0,
+      `the Office's Book Saturday's main event goes to Saturday's call from the loop tab; a rebuilt save keeps the locked call, the Office taken as it stood and the Courier's lead (${JSON.stringify({ goText, landed, rebuilt, lead: lead.slice(0, 80) })}; ${errs.join(' | ').slice(0, 200)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -4,9 +4,10 @@
  * stands and, when another choice had to give way, a note saying which. Without the rules nothing new is offered.
  */
 import {
-  DRAW_MIN_MINUTES, STIPULATION_RULES, STIPULATIONS, drawLimits,
+  DRAW_MIN_MINUTES, STIPULATION_RULES, STIPULATIONS, drawLimits, fitToShow,
   type BoutPlan, type Card, type CardKind, type FallScore, type FinishRules, type FinishType, type MatchBooking, type StipulationKind,
 } from '@payoff/engine';
+import type { Constants } from '@payoff/constants';
 
 export interface StipOption {
   /** null: no stipulation. */
@@ -80,19 +81,23 @@ export function callSlot(m: MatchBooking, plan: { winner: string; finish: Finish
 
 /**
  * The call written onto the booker's card: his main event takes the player's winner, finish, fall score, blowoff and
- * length (a draw at least its time limit); every other bout stays as he booked it.
+ * length (a draw at least its time limit); every other bout stays as he booked it, unless a called draw's length would run
+ * the show long: then, given the constants, his undercard is fitted to the show as he fits his own (fitToShow). The main
+ * event keeps his keys in his order, so a call identical to his reads as his card, not an edit (BACKLOG 79).
  */
-export function applyCall(card: Card, slot: BoutPlan): Card {
+export function applyCall(card: Card, slot: BoutPlan, c?: Constants): Card {
   const main = card.matches.at(-1);
   if (!main) return card;
-  const { falls: _f, blowoff: _b, stip: _s, ...rest } = main;
   const finish = slot.finish ?? main.finish;
   const minutes = Math.max(slot.minutes ?? main.minutes, finish === 'draw' ? DRAW_MIN_MINUTES : 0);
   // The slot's stipulation when it has one or dropped his (null: Keep it going on a loser-leaves-town blowoff), else his.
   const stip = slot.stip === undefined ? main.stip : slot.stip;
-  const next: MatchBooking = { ...rest, plannedWinner: slot.plannedWinner ?? main.plannedWinner, finish, minutes,
-    ...(stip ? { stip } : {}), ...(stip && slot.falls ? { falls: slot.falls } : {}), ...(slot.blowoff ? { blowoff: true } : {}) };
-  return { ...card, matches: [...card.matches.slice(0, -1), next] };
+  const next: { -readonly [K in keyof MatchBooking]: MatchBooking[K] } = { ...main, plannedWinner: slot.plannedWinner ?? main.plannedWinner, finish, minutes };
+  if (stip) next.stip = stip; else delete next.stip;
+  if (stip && slot.falls) next.falls = slot.falls; else delete next.falls;
+  if (slot.blowoff) next.blowoff = true; else delete next.blowoff;
+  const matches = [...card.matches.slice(0, -1), next];
+  return { ...card, matches: c ? fitToShow(matches, card.segments?.length ?? 0, card.kind, c) : matches };
 }
 
 /** A pick on the call still stands when the main event's pairing is the same, either way round. */
