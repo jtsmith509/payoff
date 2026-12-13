@@ -212,6 +212,12 @@ result's layers with another's.
    - **`belt-1` and `belt-2`, `a` giant:** his round, soft belly makes him a different man from the giant in `tap-1`
      and the other paintings. Repaint him to the same body: enormous, heavy, muscular, as in the approved `tap-1`.
    Deliver `sheets/men-2.jpg` (those three paintings in the same three pairings). Batch 3 waits for its approval.
-3. **The rest of the women's finishes.**
+
+   **Approved (the owner, 2026-12-13), with batch 2b** (`sheets/men.jpg`, `sheets/men-2.jpg`): every men's finish.
+3. **The rest of the women's finishes,** both paintings each, `lean` and `strong` for both figures: `belt` (for the
+   women's title to come, D138), `tap-2`, and `knee`, `slam`, `stoppage`, `decisive` and `called_off` (`slam-2` and
+   `decisive-2` may be `"same": "knee-2"`). They are the men's approved paintings' compositions, poses and referee,
+   repainted for women's builds and period women's ring wear (one-piece suits, boots); `tap-1` is already done. Contact
+   sheet `sheets/women.jpg`: each painting in two pairings, `w-strong-u30-01` over `w-lean-u30-01` and the reverse.
 4. **The `-thin` houses and the cages** for every base (may ride with 2 and 3).
 5. **The head cutouts** for every remaining portrait.
