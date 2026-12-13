@@ -31,7 +31,7 @@ const f = (n: number) => n.toFixed(2);
 /** The display face is condensed: a capital runs about this share of its size across. */
 const GLYPH = 0.48;
 const attrs = (t: SceneTextBox, size: number, cls = '') =>
-  `class="scene-words${cls ? ` ${cls}` : ''}" font-size="${f(size)}" fill="${t.ink}" font-family="var(--display)" font-weight="800" text-anchor="middle" dominant-baseline="central"`;
+  `class="scene-words${cls ? ` ${cls}` : ''}" font-size="${f(size)}" fill="${t.ink}" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800" text-anchor="middle" dominant-baseline="central"`;
 
 /**
  * Words on a sign: one `<text>` a line, stacked and centred in the box, each line squeezed to 92% of the box when it

@@ -82,3 +82,15 @@ describe('letterTiles', () => {
     expect(t[0]!.attrs).toContain('class="scene-words"');
   });
 });
+
+describe('the words\' face', () => {
+  // Safari and Firefox needn't resolve var() inside an SVG presentation attribute; the signs name the face outright,
+  // as the rest of the drawn art does, so no browser falls back to the wider body face and spills a sign.
+  const box: SceneTextBox = { box: [0, 0, 60, 10], ink: '#1a1a1a', ground: '#f3ebdd' };
+  it('names Big Shoulders Display literally on signs and tiles', () => {
+    for (const svg of [sceneText(box, 'LAMPLIGHT'), letterTiles(box, 'HALE', 'middle')]) {
+      expect(svg).toContain('font-family="Big Shoulders Display, Arial Narrow, sans-serif"');
+      expect(svg).not.toContain('var(');
+    }
+  });
+});
