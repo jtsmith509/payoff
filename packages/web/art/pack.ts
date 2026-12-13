@@ -22,3 +22,27 @@ export function packPortraits(derivedDir: string): string {
   const inline = (list: Entry[] = []) => list.map((e) => ({ ...e, head: url(e.head), bust: url(e.bust) }));
   return JSON.stringify({ version: 1, named: inline(index.named), pool: inline(index.pool), staff: inline(index.staff) }).replace(/<\//g, '<\\/');
 }
+
+/** The packed scenes' ceiling, 1.25 MiB (the scenes design's budget), inside the page's. */
+export const SCENE_BUDGET = 1_310_720;
+
+type Box = [number, number, number, number];
+interface SceneIndex {
+  version: 1;
+  scenes: (Record<string, unknown> & { base: string; variants: Record<string, string>; layers: Record<string, { file: string; bounds: Box }> })[];
+}
+
+/** The painted scenes (`derive-scenes.ts`) with every image as a WebP data URL; the empty set when nothing has been derived. */
+export function packScenes(derivedDir: string): string {
+  const path = join(derivedDir, 'index.json');
+  if (!existsSync(path)) return JSON.stringify({ version: 1, scenes: [] });
+  const index = JSON.parse(readFileSync(path, 'utf8')) as SceneIndex;
+  const url = (file: string) => `data:image/webp;base64,${readFileSync(join(derivedDir, file)).toString('base64')}`;
+  const scenes = index.scenes.map((s) => ({
+    ...s,
+    base: url(s.base),
+    variants: Object.fromEntries(Object.entries(s.variants).map(([k, f]) => [k, url(f)])),
+    layers: Object.fromEntries(Object.entries(s.layers).map(([k, l]) => [k, { href: url(l.file), bounds: l.bounds }])),
+  }));
+  return JSON.stringify({ version: 1, scenes }).replace(/<\//g, '<\\/');
+}

@@ -185,6 +185,9 @@ images as a 3 × 3 tile.
    the examples above (the frame's window and plate), the frame's belt layer is drawn at the frame's full size, and the
    cream skyline is meant for the dark sheet only. This completes the brief; no further batch is asked for.
 
+Batches 1–3 are in the game (D212, I315, 2026-12-12). Batch 4 is wired in the next release; until then the wall, the
+frame and the paper draw as today.
+
 ## Delivery
 
 Push each batch to the branch `scenes-art` (create it from `main`). Commit only files under

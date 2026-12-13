@@ -10,7 +10,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { packPortraits, PAGE_BUDGET } from './art/pack';
+import { packPortraits, packScenes, PAGE_BUDGET, SCENE_BUDGET } from './art/pack';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The commit this build is made from (D176): Workers Builds names it; locally, git does. Shown on the title and sent with reports. */
@@ -60,7 +60,11 @@ const shell = readFileSync(join(here, 'src/page.html'), 'utf8');
 if (!shell.includes('/* FONTS */')) throw new Error('page.html has no /* FONTS */ marker');
 // Each typeface's copyright notice and licence travel with it, as the OFL asks: inert text at the end of the page.
 const licences = FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`).join('\n\n----\n\n').replace(/<\//g, '<\\/');
-const page = shell.replace('/* FONTS */', () => fontFaces).replace('<!-- SCRIPT -->', () => `<script>${js}</script>`)
+// The painted scenes (BACKLOG 76): each base, variant and layer as a data URL, read once by the page (src/scenes.ts).
+// They go ahead of the script: the title screen draws them in the first render, while the page is still being read.
+const scenes = packScenes(join(here, 'art/scenes/derived'));
+if (scenes.length > SCENE_BUDGET) throw new Error(`packed scenes are ${scenes.length} bytes, over the 1.25 MiB budget (${SCENE_BUDGET})`);
+const page = shell.replace('/* FONTS */', () => fontFaces).replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes}</script>\n<script>${js}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
   // The painted portraits (BACKLOG 76): each head and bust as a data URL, read once by the page (src/portraits.ts).
   + `<script type="application/json" id="portrait-data">${packPortraits(join(here, 'art/portraits/derived'))}</script>\n`;
