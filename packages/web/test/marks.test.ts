@@ -18,7 +18,9 @@ describe('contractDue (the Office rule: a deal running out within four weeks)', 
 describe('markDetail (the six marks, UI polish §7)', () => {
   it('words each kind', () => {
     expect(markDetail('booked')).toEqual({ word: 'Booked', detail: 'booked on a card this week' });
-    expect(markDetail('locked', { winner: 'Ray Bell' })).toEqual({ word: 'Locked · Ray Bell', detail: 'locked in: Ray Bell wins' });
+    // The word stays short (the running order's row has room for it beside Change); the winner is in the detail.
+    expect(markDetail('locked', { winner: 'Ray Bell' })).toEqual({ word: 'Locked', detail: 'locked in: Ray Bell wins' });
+    expect(markDetail('locked')).toEqual({ word: 'Locked', detail: 'locked in' });
     expect(markDetail('winner')).toEqual({ word: 'Winner', detail: 'won the bout' });
     expect(markDetail('contract', { week: 45 })).toEqual({ word: 'W45', detail: 'deal runs out in week 45' });
     expect(markDetail('sides', { side: 'face' })).toEqual({ word: 'Two faces', detail: 'both work as faces' });
