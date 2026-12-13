@@ -146,6 +146,42 @@
                 "shade": 0.21,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "belt-1-a-lean.webp",
+              "skin": "belt-1-a-lean-skin.webp",
+              "trunks": "belt-1-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  927,
+                  326
+                ],
+                "crown": [
+                  941,
+                  165
+                ],
+                "rotate": 5,
+                "shade": 0.21,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "belt-1-a-strong.webp",
+              "skin": "belt-1-a-strong-skin.webp",
+              "trunks": "belt-1-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  927,
+                  326
+                ],
+                "crown": [
+                  941,
+                  165
+                ],
+                "rotate": 5,
+                "shade": 0.21,
+                "light": "left"
+              }
             }
           }
         },
@@ -211,6 +247,48 @@
                 ],
                 "rotate": 26,
                 "shade": 0.26,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "belt-1-b-lean.webp",
+              "skin": "belt-1-b-lean-skin.webp",
+              "trunks": "belt-1-b-lean-trunks.webp",
+              "over": "belt-1-b-lean-over.webp",
+              "overSkin": "belt-1-b-lean-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  209,
+                  828
+                ],
+                "crown": [
+                  124,
+                  711
+                ],
+                "rotate": -36,
+                "shade": 0.3,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "belt-1-b-strong.webp",
+              "skin": "belt-1-b-strong-skin.webp",
+              "trunks": "belt-1-b-strong-trunks.webp",
+              "over": "belt-1-b-strong-over.webp",
+              "overSkin": "belt-1-b-strong-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  204,
+                  832
+                ],
+                "crown": [
+                  134,
+                  705
+                ],
+                "rotate": -29,
+                "shade": 0.3,
                 "light": "left"
               }
             }
@@ -302,6 +380,42 @@
                 "shade": 0.21,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "belt-2-a-lean.webp",
+              "skin": "belt-2-a-lean-skin.webp",
+              "trunks": "belt-2-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  948,
+                  326
+                ],
+                "crown": [
+                  951,
+                  166
+                ],
+                "rotate": 1,
+                "shade": 0.21,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "belt-2-a-strong.webp",
+              "skin": "belt-2-a-strong-skin.webp",
+              "trunks": "belt-2-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  948,
+                  326
+                ],
+                "crown": [
+                  951,
+                  166
+                ],
+                "rotate": 1,
+                "shade": 0.21,
+                "light": "left"
+              }
             }
           }
         },
@@ -367,6 +481,48 @@
                 ],
                 "rotate": 26,
                 "shade": 0.26,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "belt-2-b-lean.webp",
+              "skin": "belt-2-b-lean-skin.webp",
+              "trunks": "belt-2-b-lean-trunks.webp",
+              "over": "belt-2-b-lean-over.webp",
+              "overSkin": "belt-2-b-lean-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  209,
+                  828
+                ],
+                "crown": [
+                  124,
+                  711
+                ],
+                "rotate": -36,
+                "shade": 0.3,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "belt-2-b-strong.webp",
+              "skin": "belt-2-b-strong-skin.webp",
+              "trunks": "belt-2-b-strong-trunks.webp",
+              "over": "belt-2-b-strong-over.webp",
+              "overSkin": "belt-2-b-strong-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  204,
+                  832
+                ],
+                "crown": [
+                  134,
+                  705
+                ],
+                "rotate": -29,
+                "shade": 0.3,
                 "light": "left"
               }
             }
@@ -696,6 +852,42 @@
                 "shade": 0.19,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "tap-2-a-lean.webp",
+              "skin": "tap-2-a-lean-skin.webp",
+              "trunks": "tap-2-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1237,
+                  310
+                ],
+                "crown": [
+                  1225,
+                  144
+                ],
+                "rotate": -4,
+                "shade": 0.19,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "tap-2-a-strong.webp",
+              "skin": "tap-2-a-strong-skin.webp",
+              "trunks": "tap-2-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1237,
+                  310
+                ],
+                "crown": [
+                  1225,
+                  144
+                ],
+                "rotate": -4,
+                "shade": 0.19,
+                "light": "left"
+              }
             }
           }
         },
@@ -760,6 +952,48 @@
                   332
                 ],
                 "rotate": 8,
+                "shade": 0.38,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "tap-2-b-lean.webp",
+              "skin": "tap-2-b-lean-skin.webp",
+              "trunks": "tap-2-b-lean-trunks.webp",
+              "over": "tap-2-b-lean-over.webp",
+              "overSkin": "tap-2-b-lean-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  410,
+                  608
+                ],
+                "crown": [
+                  421,
+                  453
+                ],
+                "rotate": 4,
+                "shade": 0.38,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "tap-2-b-strong.webp",
+              "skin": "tap-2-b-strong-skin.webp",
+              "trunks": "tap-2-b-strong-trunks.webp",
+              "over": "tap-2-b-strong-over.webp",
+              "overSkin": "tap-2-b-strong-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  403,
+                  612
+                ],
+                "crown": [
+                  414,
+                  460
+                ],
+                "rotate": 4,
                 "shade": 0.38,
                 "light": "left"
               }
@@ -848,6 +1082,42 @@
                 "shade": 0.19,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "knee-1-a-lean.webp",
+              "skin": "knee-1-a-lean-skin.webp",
+              "trunks": "knee-1-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  852,
+                  354
+                ],
+                "crown": [
+                  881,
+                  171
+                ],
+                "rotate": 9,
+                "shade": 0.19,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "knee-1-a-strong.webp",
+              "skin": "knee-1-a-strong-skin.webp",
+              "trunks": "knee-1-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  852,
+                  354
+                ],
+                "crown": [
+                  881,
+                  171
+                ],
+                "rotate": 9,
+                "shade": 0.19,
+                "light": "left"
+              }
             }
           }
         },
@@ -912,6 +1182,48 @@
                   685
                 ],
                 "rotate": -12,
+                "shade": 0.34,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "knee-1-b-lean.webp",
+              "skin": "knee-1-b-lean-skin.webp",
+              "trunks": "knee-1-b-lean-trunks.webp",
+              "over": "knee-1-b-lean-over.webp",
+              "overSkin": "knee-1-b-lean-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  645,
+                  885
+                ],
+                "crown": [
+                  553,
+                  779
+                ],
+                "rotate": -41,
+                "shade": 0.34,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "knee-1-b-strong.webp",
+              "skin": "knee-1-b-strong-skin.webp",
+              "trunks": "knee-1-b-strong-trunks.webp",
+              "over": "knee-1-b-strong-over.webp",
+              "overSkin": "knee-1-b-strong-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  645,
+                  887
+                ],
+                "crown": [
+                  571,
+                  768
+                ],
+                "rotate": -32,
                 "shade": 0.34,
                 "light": "left"
               }
@@ -1000,6 +1312,42 @@
                 "shade": 0.19,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "knee-2-a-lean.webp",
+              "skin": "knee-2-a-lean-skin.webp",
+              "trunks": "knee-2-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1067,
+                  316
+                ],
+                "crown": [
+                  1055,
+                  150
+                ],
+                "rotate": -4,
+                "shade": 0.19,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "knee-2-a-strong.webp",
+              "skin": "knee-2-a-strong-skin.webp",
+              "trunks": "knee-2-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1067,
+                  316
+                ],
+                "crown": [
+                  1055,
+                  150
+                ],
+                "rotate": -4,
+                "shade": 0.19,
+                "light": "left"
+              }
             }
           }
         },
@@ -1064,6 +1412,48 @@
                   560
                 ],
                 "rotate": -17,
+                "shade": 0.34,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "knee-2-b-lean.webp",
+              "skin": "knee-2-b-lean-skin.webp",
+              "trunks": "knee-2-b-lean-trunks.webp",
+              "over": "knee-2-b-lean-over.webp",
+              "overSkin": "knee-2-b-lean-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  273,
+                  881
+                ],
+                "crown": [
+                  192,
+                  777
+                ],
+                "rotate": -38,
+                "shade": 0.34,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "knee-2-b-strong.webp",
+              "skin": "knee-2-b-strong-skin.webp",
+              "trunks": "knee-2-b-strong-trunks.webp",
+              "over": "knee-2-b-strong-over.webp",
+              "overSkin": "knee-2-b-strong-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  271,
+                  879
+                ],
+                "crown": [
+                  213,
+                  760
+                ],
+                "rotate": -26,
                 "shade": 0.34,
                 "light": "left"
               }
@@ -1152,6 +1542,42 @@
                 "shade": 0.24,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "slam-1-a-lean.webp",
+              "skin": "slam-1-a-lean-skin.webp",
+              "trunks": "slam-1-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  752,
+                  527
+                ],
+                "crown": [
+                  792,
+                  366
+                ],
+                "rotate": 14,
+                "shade": 0.24,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "slam-1-a-strong.webp",
+              "skin": "slam-1-a-strong-skin.webp",
+              "trunks": "slam-1-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  752,
+                  527
+                ],
+                "crown": [
+                  792,
+                  366
+                ],
+                "rotate": 14,
+                "shade": 0.24,
+                "light": "left"
+              }
             }
           }
         },
@@ -1216,6 +1642,48 @@
                   662
                 ],
                 "rotate": -19,
+                "shade": 0.32,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "slam-1-b-lean.webp",
+              "skin": "slam-1-b-lean-skin.webp",
+              "trunks": "slam-1-b-lean-trunks.webp",
+              "over": "slam-1-b-lean-over.webp",
+              "overSkin": "slam-1-b-lean-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  360,
+                  891
+                ],
+                "crown": [
+                  301,
+                  774
+                ],
+                "rotate": -27,
+                "shade": 0.32,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "slam-1-b-strong.webp",
+              "skin": "slam-1-b-strong-skin.webp",
+              "trunks": "slam-1-b-strong-trunks.webp",
+              "over": "slam-1-b-strong-over.webp",
+              "overSkin": "slam-1-b-strong-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  357,
+                  904
+                ],
+                "crown": [
+                  298,
+                  788
+                ],
+                "rotate": -27,
                 "shade": 0.32,
                 "light": "left"
               }
@@ -1313,6 +1781,42 @@
                 "shade": 0.22,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "stoppage-1-a-lean.webp",
+              "skin": "stoppage-1-a-lean-skin.webp",
+              "trunks": "stoppage-1-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  951,
+                  317
+                ],
+                "crown": [
+                  932,
+                  141
+                ],
+                "rotate": -6,
+                "shade": 0.22,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "stoppage-1-a-strong.webp",
+              "skin": "stoppage-1-a-strong-skin.webp",
+              "trunks": "stoppage-1-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  951,
+                  317
+                ],
+                "crown": [
+                  932,
+                  141
+                ],
+                "rotate": -6,
+                "shade": 0.22,
+                "light": "left"
+              }
             }
           }
         },
@@ -1378,6 +1882,48 @@
                 ],
                 "rotate": -24,
                 "shade": 0.25,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "stoppage-1-b-lean.webp",
+              "skin": "stoppage-1-b-lean-skin.webp",
+              "trunks": "stoppage-1-b-lean-trunks.webp",
+              "over": "stoppage-1-b-lean-over.webp",
+              "overSkin": "stoppage-1-b-lean-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  604,
+                  988
+                ],
+                "crown": [
+                  553,
+                  867
+                ],
+                "rotate": -23,
+                "shade": 0.26,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "stoppage-1-b-strong.webp",
+              "skin": "stoppage-1-b-strong-skin.webp",
+              "trunks": "stoppage-1-b-strong-trunks.webp",
+              "over": "stoppage-1-b-strong-over.webp",
+              "overSkin": "stoppage-1-b-strong-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  604,
+                  982
+                ],
+                "crown": [
+                  550,
+                  856
+                ],
+                "rotate": -23,
+                "shade": 0.29,
                 "light": "left"
               }
             }
@@ -1473,6 +2019,42 @@
                 "shade": 0.19,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "stoppage-2-a-lean.webp",
+              "skin": "stoppage-2-a-lean-skin.webp",
+              "trunks": "stoppage-2-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1027,
+                  326
+                ],
+                "crown": [
+                  1015,
+                  160
+                ],
+                "rotate": -4,
+                "shade": 0.19,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "stoppage-2-a-strong.webp",
+              "skin": "stoppage-2-a-strong-skin.webp",
+              "trunks": "stoppage-2-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1027,
+                  326
+                ],
+                "crown": [
+                  1015,
+                  160
+                ],
+                "rotate": -4,
+                "shade": 0.19,
+                "light": "left"
+              }
             }
           }
         },
@@ -1538,6 +2120,48 @@
                 ],
                 "rotate": 26,
                 "shade": 0.26,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "stoppage-2-b-lean.webp",
+              "skin": "stoppage-2-b-lean-skin.webp",
+              "trunks": "stoppage-2-b-lean-trunks.webp",
+              "over": "stoppage-2-b-lean-over.webp",
+              "overSkin": "stoppage-2-b-lean-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  238,
+                  851
+                ],
+                "crown": [
+                  147,
+                  726
+                ],
+                "rotate": -36,
+                "shade": 0.3,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "stoppage-2-b-strong.webp",
+              "skin": "stoppage-2-b-strong-skin.webp",
+              "trunks": "stoppage-2-b-strong-trunks.webp",
+              "over": "stoppage-2-b-strong-over.webp",
+              "overSkin": "stoppage-2-b-strong-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  232,
+                  856
+                ],
+                "crown": [
+                  157,
+                  720
+                ],
+                "rotate": -29,
+                "shade": 0.3,
                 "light": "left"
               }
             }
@@ -1625,6 +2249,42 @@
                 "shade": 0.19,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "decisive-1-a-lean.webp",
+              "skin": "decisive-1-a-lean-skin.webp",
+              "trunks": "decisive-1-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  894,
+                  291
+                ],
+                "crown": [
+                  920,
+                  128
+                ],
+                "rotate": 9,
+                "shade": 0.19,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "decisive-1-a-strong.webp",
+              "skin": "decisive-1-a-strong-skin.webp",
+              "trunks": "decisive-1-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  894,
+                  291
+                ],
+                "crown": [
+                  920,
+                  128
+                ],
+                "rotate": 9,
+                "shade": 0.19,
+                "light": "left"
+              }
             }
           }
         },
@@ -1690,6 +2350,48 @@
                 ],
                 "rotate": 26,
                 "shade": 0.26,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "decisive-1-b-lean.webp",
+              "skin": "decisive-1-b-lean-skin.webp",
+              "trunks": "decisive-1-b-lean-trunks.webp",
+              "over": "decisive-1-b-lean-over.webp",
+              "overSkin": "decisive-1-b-lean-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  378,
+                  1001
+                ],
+                "crown": [
+                  287,
+                  876
+                ],
+                "rotate": -36,
+                "shade": 0.3,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "decisive-1-b-strong.webp",
+              "skin": "decisive-1-b-strong-skin.webp",
+              "trunks": "decisive-1-b-strong-trunks.webp",
+              "over": "decisive-1-b-strong-over.webp",
+              "overSkin": "decisive-1-b-strong-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  372,
+                  1006
+                ],
+                "crown": [
+                  297,
+                  870
+                ],
+                "rotate": -29,
+                "shade": 0.3,
                 "light": "left"
               }
             }
@@ -1782,6 +2484,42 @@
                 "shade": 0.19,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "called_off-1-a-lean.webp",
+              "skin": "called_off-1-a-lean-skin.webp",
+              "trunks": "called_off-1-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  516,
+                  289
+                ],
+                "crown": [
+                  545,
+                  126
+                ],
+                "rotate": 10,
+                "shade": 0.19,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "called_off-1-a-strong.webp",
+              "skin": "called_off-1-a-strong-skin.webp",
+              "trunks": "called_off-1-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  516,
+                  289
+                ],
+                "crown": [
+                  545,
+                  126
+                ],
+                "rotate": 10,
+                "shade": 0.19,
+                "light": "left"
+              }
             }
           }
         },
@@ -1835,6 +2573,42 @@
                 "crown": [
                   1470,
                   35
+                ],
+                "rotate": -8,
+                "shade": 0.22,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "called_off-1-b-lean.webp",
+              "skin": "called_off-1-b-lean-skin.webp",
+              "trunks": "called_off-1-b-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1379,
+                  288
+                ],
+                "crown": [
+                  1356,
+                  124
+                ],
+                "rotate": -8,
+                "shade": 0.22,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "called_off-1-b-strong.webp",
+              "skin": "called_off-1-b-strong-skin.webp",
+              "trunks": "called_off-1-b-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1379,
+                  288
+                ],
+                "crown": [
+                  1356,
+                  124
                 ],
                 "rotate": -8,
                 "shade": 0.22,
@@ -1929,6 +2703,42 @@
                 "shade": 0.19,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "called_off-2-a-lean.webp",
+              "skin": "called_off-2-a-lean-skin.webp",
+              "trunks": "called_off-2-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  420,
+                  289
+                ],
+                "crown": [
+                  432,
+                  123
+                ],
+                "rotate": 4,
+                "shade": 0.19,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "called_off-2-a-strong.webp",
+              "skin": "called_off-2-a-strong-skin.webp",
+              "trunks": "called_off-2-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  420,
+                  289
+                ],
+                "crown": [
+                  432,
+                  123
+                ],
+                "rotate": 4,
+                "shade": 0.19,
+                "light": "left"
+              }
             }
           }
         },
@@ -1982,6 +2792,42 @@
                 "crown": [
                   1487,
                   35
+                ],
+                "rotate": -8,
+                "shade": 0.22,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "called_off-2-b-lean.webp",
+              "skin": "called_off-2-b-lean-skin.webp",
+              "trunks": "called_off-2-b-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1490,
+                  288
+                ],
+                "crown": [
+                  1467,
+                  124
+                ],
+                "rotate": -8,
+                "shade": 0.22,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "called_off-2-b-strong.webp",
+              "skin": "called_off-2-b-strong-skin.webp",
+              "trunks": "called_off-2-b-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1490,
+                  288
+                ],
+                "crown": [
+                  1467,
+                  124
                 ],
                 "rotate": -8,
                 "shade": 0.22,
