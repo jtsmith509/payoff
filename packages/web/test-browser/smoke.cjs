@@ -10727,6 +10727,127 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && phone.n >= 2 && phone.inside && phone.width <= 390 && fairview.painted && fairview.webp && /SPORTS ARENA/.test(fairview.words) && errors.length === 0,
       `painted scenes: the title and the feature venue are the paintings with the Classic on the marquee as type, every image decodes, the words stay in the frame at 390 px, Fairview's building is painted (${JSON.stringify({ title, desk, decoded, phone, fairview, errors })})`);
   }
+
+  // 172. A second tap does not run the week (the mobile playtest, High 01): on a 390px phone, Review cards and the
+  // cards' Run sit in the same place in the bar, so a quick second tap, or a mouse double-click, used to run the week.
+  // Both now stay on the cards; a deliberate tap a moment later runs the week once.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+    const week = async () => (await saved(page))?.world?.week;
+    const at = async (sel) => page.$eval(sel, (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    const runSel = '#run-booker:not([hidden]), #approve-run:not([hidden])';
+    const onCards = async () => !!(await page.$(runSel)) && !(await page.$('#results-continue'));
+    const w0 = await week();
+    // A quick second tap where Review cards was.
+    const p = await at('#confirm-owner');
+    await page.touchscreen.tap(p.x, p.y);
+    await page.waitForTimeout(220);
+    const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.id ?? '', p);
+    await page.touchscreen.tap(p.x, p.y);
+    await page.waitForTimeout(1500);
+    const tap = { under, cards: await onCards(), week: await week() };
+    // A mouse double-click on Review cards, from the Office again.
+    await page.click('#tab-week').catch(() => {});
+    const back = await page.$('#change-office');
+    if (back) await back.click();
+    let dbl = null;
+    if (await page.$('#confirm-owner')) {
+      const q = await at('#confirm-owner');
+      await page.mouse.dblclick(q.x, q.y);
+      await page.waitForTimeout(1500);
+      dbl = { cards: await onCards(), week: await week() };
+    }
+    // A deliberate tap on Run, after a moment, runs the week once.
+    await page.waitForTimeout(700);
+    let ran = null;
+    if (await onCards()) {
+      const r = await at(runSel);
+      await page.touchscreen.tap(r.x, r.y);
+      await page.waitForSelector('#results-continue, #refusal-card, #broadcast-air, #run-week', { timeout: 120000 });
+      ran = { results: !!(await page.$('#results-continue')), week: await week() };
+    }
+    await ctx.close();
+    check(/^(run-booker|approve-run)$/.test(tap.under) && tap.cards && tap.week === w0 && (dbl === null || (dbl.cards && dbl.week === w0)) && ran?.results && ran.week === w0 + 1 && errors.length === 0,
+      `a quick second tap or a double-click on Review cards stays on the cards; a deliberate Run runs the week once (${JSON.stringify({ w0, tap, dbl, ran, errors })})`);
+  }
+  // 173. The guided main event keeps the booker's format (the mobile playtest, High 02): his proposal is two out of three
+  // falls, 20 minutes. Opened from the guide, the editor shows his stipulation and length as booked and marked his;
+  // taking his winner by DQ, locking and letting him finish the card runs it as two out of three falls.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    await newRun(page);
+    await page.waitForSelector('#guide-coach', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#guide-book');
+    const why = ((await page.textContent('#loop-card')) ?? '').replace(/\s+/g, ' ');
+    const proposed = /Two out of three falls for the main event/.test(why);
+    await page.click('#guide-book');
+    await page.waitForSelector('#step-winner');
+    const mine = (sel) => page.$eval(sel, (e) => ({ on: e.getAttribute('aria-pressed') === 'true', his: !!e.querySelector('.booker-call') })).catch(() => null);
+    const stip = { head: ((await page.textContent('#step-stip summary')) ?? '').replace(/\s+/g, ' '), falls: await mine('#stip-falls'), none: await mine('#stip-none') };
+    const time = await page.$$eval('#step-minutes .step-opt', (els) => ({ on: els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.id), his: els.filter((e) => e.querySelector('.booker-call')).map((e) => e.id) }));
+    await page.click('#step-winner .step-opt:has(.booker-call)');
+    await page.click('#finish-dq');
+    const summary = ((await page.textContent('#bout-summary')) ?? '').replace(/\s+/g, ' ');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    if (await page.$('#complete-card')) await page.click('#complete-card');
+    await page.waitForSelector('#run-booker, #approve-run');
+    const order = ((await page.textContent('#loop-card')) ?? '').replace(/\s+/g, ' ');
+    await runCards(page);
+    // A newcomer's results carry the guide's last step (Got it) in place of Continue.
+    for (let k = 0; k < 6 && !(await page.$('#results-continue, #guide-done')); k++) {
+      await page.waitForSelector('#refusal-card, #broadcast-air, #run-week, #results-continue, #guide-done', { timeout: 120000 });
+      if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+      else if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
+      else if (await page.$('#run-week')) await page.click('#run-week');
+    }
+    const results = ((await page.textContent('#app')) ?? '').replace(/\s+/g, ' ');
+    await ctx.close();
+    const r = { proposed, stip, time, summary, order: order.slice(0, 300), ranFalls: /fall/i.test(results), errors };
+    check(proposed && /Two out of three falls/.test(stip.head) && stip.falls?.on && stip.falls?.his && !stip.none?.his
+      && time.on.length === 1 && time.his.length === 1 && time.on[0] === time.his[0]
+      && /fall/i.test(summary) && /falls/i.test(order) && r.ranFalls && errors.length === 0,
+      `the guided main event keeps the booker's two out of three falls and his length, marked his, through Lock, his fill and the run (${JSON.stringify(r)})`);
+  }
+  // 174. Continue returns to the unfinished bout (the mobile playtest, Interruptions): on a 360px phone, a winner and
+  // finish chosen in the guided main event, then a reload and Continue, open on that finish, in view between the top
+  // and the bar, with the matchups folded away as they were.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true });
+    const page = shimResults(await ctx.newPage());
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(PAGE);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#guide-book');
+    await page.click('#guide-book');
+    await page.waitForSelector('#step-winner');
+    await page.click('#step-winner .step-opt:not(:has(.booker-call))');
+    await page.click('#finish-clean');
+    const where = () => page.evaluate(() => {
+      const f = document.getElementById('finish-clean')?.getBoundingClientRect();
+      const bar = document.getElementById('action-bar')?.getBoundingClientRect().top ?? window.innerHeight;
+      return { focus: document.activeElement?.id ?? '', top: f ? Math.round(f.top) : null, inView: !!f && f.top >= 0 && f.bottom <= bar,
+        list: !!document.querySelector('#matchups-body'), folded: !!document.getElementById('change-feud') };
+    });
+    const before = await where();
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#finish-clean', { timeout: 60000 });
+    await page.waitForTimeout(300);
+    const after = await where();
+    await ctx.close();
+    check(before.inView && after.focus === 'finish-clean' && after.inView && !after.list && after.folded && errors.length === 0,
+      `Continue opens on the finish just chosen, in view at 360px, with the matchups folded (${JSON.stringify({ before, after, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { boutsToMatches, stipulationProblems, type BoutPlan, type FinishRules, type MatchBooking } from '@payoff/engine';
-import { askFor, asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
+import { askFor, asBlowoff, drawMinutes, finishOptions, guideSlot, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
 import { checkBuild } from '../src/save';
 
 const RULES: FinishRules = { version: 1 };
@@ -132,5 +132,23 @@ describe('the running order keeps a card the engine takes (final review)', () =>
     expect(stipulationProblems(asBlowoff(bout({ finish: 'draw', minutes: 20 })), 'big')).toEqual([]);
     expect(asBlowoff(bout({ finish: 'draw', minutes: 20, stip: 'falls', falls: '1-1' }))).toEqual(bout({ finish: 'clean', minutes: 20, stip: 'falls', falls: '2-1', blowoff: true }));
     expect(asBlowoff(bout({ finish: 'dirty' }))).toEqual(bout({ finish: 'dirty', blowoff: true }));
+  });
+});
+
+describe('the guided main event starts from the booker\'s whole proposal (the mobile playtest, High 02)', () => {
+  const main: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'dq', minutes: 20, stip: 'falls', falls: '2-1' };
+  it('keeps his stipulation, fall score and length, and leaves the winner and finish to the player', () => {
+    expect(guideSlot(main)).toEqual({ wrestlers: ['logan', 'rourke'], minutes: 20, minutesBy: 'booker', stip: 'falls', falls: '2-1' });
+  });
+  it('leaves the stipulation unset, the booker\'s to call, when he booked none', () => {
+    const { stip: _s, falls: _f, ...plain } = main;
+    expect(guideSlot(plain)).toEqual({ wrestlers: ['logan', 'rourke'], minutes: 20, minutesBy: 'booker' });
+  });
+  it('leaves a fall apiece behind with his draw, so the slot stays legal until the player picks a finish', () => {
+    expect(guideSlot({ ...main, finish: 'draw', falls: '1-1' })).toEqual({ wrestlers: ['logan', 'rourke'], minutes: 20, minutesBy: 'booker', stip: 'falls' });
+  });
+  it('locks his format through the player\'s own winner and finish', () => {
+    const s = pickFinish({ ...guideSlot(main), plannedWinner: 'logan' }, 'dq');
+    expect([s.stip, s.falls, s.minutes]).toEqual(['falls', '2-1', 20]);
   });
 });

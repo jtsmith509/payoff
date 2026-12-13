@@ -31,6 +31,7 @@ import { readSceneData, type SceneEntry } from './scenes';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
+import { strayPress, type BarPress } from './tapguard';
 import { contractDue, markDetail, type MarkKind } from './marks';
 import { planStatus, sentences } from './plan-status';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
@@ -57,7 +58,7 @@ import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from 
 import { keptFalls, lineWords } from './finish-words';
 import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { bookerPromoCall, promoForecast } from '@payoff/engine';
-import { askFor, asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
+import { askFor, asBlowoff, drawMinutes, finishOptions, guideSlot, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
@@ -662,9 +663,29 @@ function actionBar(spec: BarSpec, id = 'action-bar'): HTMLElement {
   const note = c ? h('p', { class: `ab-commit${c.fresh ? ' fresh-commit' : ''}`, id: 'ab-commit' }, ic('check', 14), h('span', {}, c.text)) : null;
   if (c?.fresh) announce(c.text);
   if (c) c.fresh = false;
-  return h('div', { class: 'action-bar', id, role: 'region', 'aria-label': 'Actions' },
+  const bar = h('div', { class: 'action-bar', id, role: 'region', 'aria-label': 'Actions' },
     h('div', { class: 'ab-status' }, note, spec.status),
     h('div', { class: 'ab-actions' }, spec.actions));
+  guardBar(bar);
+  return bar;
+}
+/** The last press on any action bar that went through, and whether the pointer now down is a finger (the mobile playtest, High 01). */
+let lastBarPress: BarPress | null = null;
+let pressByTouch = false;
+/**
+ * Ignores the stray second half of a double tap or double-click on a bar's buttons (`strayPress`): heard while
+ * capturing, ahead of the button's own handler, since the bar is rebuilt between the two presses.
+ */
+function guardBar(bar: HTMLElement): void {
+  bar.addEventListener('pointerdown', (e) => { pressByTouch = e.pointerType === 'touch'; }, true);
+  bar.addEventListener('click', (e) => {
+    const btn = (e.target as Element | null)?.closest('button');
+    if (!btn) return;
+    // When the press happened, not when it was handled: a second tap waits while the first one's screen renders.
+    const press: BarPress = { at: e.timeStamp, x: e.clientX, y: e.clientY, touch: pressByTouch, id: btn.id || (btn.textContent ?? '') };
+    if (strayPress(lastBarPress, press, e.detail)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    lastBarPress = press;
+  }, true);
 }
 /**
  * Says a commit once, from a live region that lives outside #app and so survives every render (Codex review of D146):
@@ -1585,7 +1606,10 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     planAck = null;
     // A build in progress comes back with the save, for its own week only (I120).
     const sb = saved.build;
-    if (sb && sb.week === saved.world.week + 1) builds = { week: sb.week, ...(sb.started ? { started: true } : {}), ...(sb.keep?.length ? { keep: [...sb.keep] } : {}), ...(sb.promos ? { promos: structuredClone(sb.promos) } : {}), ...(sb.loop ? { loop: { ...sb.loop, problems: [], fixes: [] } } : {}), ...(sb.big ? { big: { ...sb.big, problems: [], fixes: [] } } : {}) };
+    // A bout with its pairing comes back with the matchups folded away, as they were once it was picked (the mobile
+    // playtest: Continue put the whole list between the player and the bout).
+    const restored = (c: NonNullable<typeof sb>['loop']): Build | undefined => c && { ...c, problems: [], fixes: [], ...(c.slots[c.active]?.wrestlers ? { listOpen: false } : {}) };
+    if (sb && sb.week === saved.world.week + 1) builds = { week: sb.week, ...(sb.started ? { started: true } : {}), ...(sb.keep?.length ? { keep: [...sb.keep] } : {}), ...(sb.promos ? { promos: structuredClone(sb.promos) } : {}), ...(sb.loop ? { loop: restored(sb.loop) } : {}), ...(sb.big ? { big: restored(sb.big) } : {}) };
     screen = saved.verdict ? 'end' : 'play';
     afterChange();
     // A restored build must fit this week's card and roster (I121); one that doesn't is dropped, and the game goes on.
@@ -1603,8 +1627,11 @@ function resume(saved: Save & { dropped?: Dropped }): void {
       save();
     }
     focusDesk = false;
-    // Continue lands on an unread paper's banner (Codex R12), else the decision's heading (D120), or the bout being built.
-    focusAfter = lastPaperDue() ? 'results-title' : builds[cardTab] && step?.kind === 'decision' && step.decision.kind === 'cards' ? 'bout-title' : 'desk-title';
+    // Continue lands on an unread paper's banner (Codex R12), else the decision's heading (D120), or the bout being built:
+    // on its last choice, the finish or the winner, where the player left it (the mobile playtest), else its title.
+    const cur = builds[cardTab]?.slots[builds[cardTab]!.active];
+    focusAfter = lastPaperDue() ? 'results-title' : builds[cardTab] && step?.kind === 'decision' && step.decision.kind === 'cards'
+      ? (cur?.wrestlers && cur.finish ? `finish-${cur.finish}` : cur?.wrestlers && cur.plannedWinner ? `winner-${cur.plannedWinner}` : 'bout-title') : 'desk-title';
     render();
   } catch (e) {
     game = null;
@@ -7314,7 +7341,7 @@ function guideBookMain(): void {
   }
   const main = step.decision.proposal.loop.matches.at(-1)!;
   const n = step.decision.proposal.loop.matches.length;
-  builds.loop = { slots: [{ wrestlers: [main.wrestlers[0], main.wrestlers[1]], minutes: main.minutes, minutesBy: 'booker' }, ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false };
+  builds.loop = { slots: [guideSlot(main), ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false };
   builds.started = true;
   cardTab = 'loop';
   guideTo('book', 'details');
@@ -9105,7 +9132,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       // The booker's call on each step, asked with the owner's choices before it (BACKLOG 77): the winner and finish against
       // the bare pairing; the stipulation against the owner's winner and finish; the length against those and his stipulation.
       const ask = (x: BoutPlan) => suggestBout(assist, b.slots.map((y, k) => (k === b.active ? x : y)), b.active, C) ?? null;
-      const call = ask(askFor('pairing', s)), stipCall = ask(askFor('stip', s)), minCall = ask(askFor('minutes', s));
+      const call = ask(askFor('pairing', s)), minCall = ask(askFor('minutes', s));
+      // His stipulation, kept from his card (the guided main event, the mobile playtest High 02), is marked his while the
+      // owner's winner and finish are his or not yet chosen; asked afresh for the bare pairing he could say none. A
+      // stipulation left open is asked of him as the fill will ask it.
+      const his = base.matches.find((x) => pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(pair[0], pair[1]));
+      const stipCall = his && s.stip !== undefined && (s.stip ?? null) === (his.stip ?? null)
+        && (!s.plannedWinner || s.plannedWinner === his.plannedWinner) && (!s.finish || s.finish === his.finish)
+        ? { stip: his.stip ?? null } : ask(askFor('stip', s));
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
       const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
       const swing = (winner: string, finish: FinishType) => nights * starPowerTransfer(sp.get(winner) ?? 0, sp.get(pair[0] === winner ? pair[1] : pair[0]) ?? 0, finish, base.kind, C);

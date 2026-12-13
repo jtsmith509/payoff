@@ -5,7 +5,7 @@
  */
 import {
   DRAW_MIN_MINUTES, STIPULATION_RULES, STIPULATIONS, drawLimits,
-  type BoutPlan, type CardKind, type FallScore, type FinishRules, type FinishType, type StipulationKind,
+  type BoutPlan, type CardKind, type FallScore, type FinishRules, type FinishType, type MatchBooking, type StipulationKind,
 } from '@payoff/engine';
 
 export interface StipOption {
@@ -57,6 +57,17 @@ export function stipOptions(kind: CardKind, slot: BoutPlan, rules: FinishRules |
     if (k === 'llt' && slot.finish === 'draw' && slot.blowoff) return { kind: k, enabled: false, why: 'a blowoff needs a winner' };
     return { kind: k, enabled: true };
   })];
+}
+
+/**
+ * The guided main event's slot (K2; the mobile playtest, High 02): the booker's pairing with his format as he proposed it,
+ * the stipulation, its fall score and the length, and the winner and finish left to the player. A stipulation left unset
+ * was asked of the booker again for the bare pairing, so his two-out-of-three falls could turn into a plain match.
+ */
+export function guideSlot(m: MatchBooking): BoutPlan {
+  return { wrestlers: [m.wrestlers[0], m.wrestlers[1]], minutes: m.minutes, minutesBy: 'booker',
+    // A fall apiece belongs to his draw, which isn't carried: the score follows the player's finish (pickFinish).
+    ...(m.stip ? { stip: m.stip, ...(m.falls && m.falls !== '1-1' ? { falls: m.falls } : {}) } : {}) };
 }
 
 /** The finish table's rows: clean, dirty, DQ, and under the rules a time-limit draw; a falls bout's rows carry its score. */
