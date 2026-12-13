@@ -1600,7 +1600,10 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     planAck = null;
     // A build in progress comes back with the save, for its own week only (I120).
     const sb = saved.build;
-    if (sb && sb.week === saved.world.week + 1) builds = { week: sb.week, ...(sb.started ? { started: true } : {}), ...(sb.keep?.length ? { keep: [...sb.keep] } : {}), ...(sb.promos ? { promos: structuredClone(sb.promos) } : {}), ...(sb.loop ? { loop: { ...sb.loop, problems: [], fixes: [] } } : {}), ...(sb.big ? { big: { ...sb.big, problems: [], fixes: [] } } : {}) };
+    // A bout with its pairing comes back with the matchups folded away, as they were once it was picked (the mobile
+    // playtest: Continue put the whole list between the player and the bout).
+    const restored = (c: NonNullable<typeof sb>['loop']): Build | undefined => c && { ...c, problems: [], fixes: [], ...(c.slots[c.active]?.wrestlers ? { listOpen: false } : {}) };
+    if (sb && sb.week === saved.world.week + 1) builds = { week: sb.week, ...(sb.started ? { started: true } : {}), ...(sb.keep?.length ? { keep: [...sb.keep] } : {}), ...(sb.promos ? { promos: structuredClone(sb.promos) } : {}), ...(sb.loop ? { loop: restored(sb.loop) } : {}), ...(sb.big ? { big: restored(sb.big) } : {}) };
     screen = saved.verdict ? 'end' : 'play';
     afterChange();
     // A restored build must fit this week's card and roster (I121); one that doesn't is dropped, and the game goes on.
@@ -1618,8 +1621,11 @@ function resume(saved: Save & { dropped?: Dropped }): void {
       save();
     }
     focusDesk = false;
-    // Continue lands on an unread paper's banner (Codex R12), else the decision's heading (D120), or the bout being built.
-    focusAfter = lastPaperDue() ? 'results-title' : builds[cardTab] && step?.kind === 'decision' && step.decision.kind === 'cards' ? 'bout-title' : 'desk-title';
+    // Continue lands on an unread paper's banner (Codex R12), else the decision's heading (D120), or the bout being built:
+    // on its last choice, the finish or the winner, where the player left it (the mobile playtest), else its title.
+    const cur = builds[cardTab]?.slots[builds[cardTab]!.active];
+    focusAfter = lastPaperDue() ? 'results-title' : builds[cardTab] && step?.kind === 'decision' && step.decision.kind === 'cards'
+      ? (cur?.wrestlers && cur.finish ? `finish-${cur.finish}` : cur?.wrestlers && cur.plannedWinner ? `winner-${cur.plannedWinner}` : 'bout-title') : 'desk-title';
     render();
   } catch (e) {
     game = null;

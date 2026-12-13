@@ -10768,6 +10768,40 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /fall/i.test(summary) && /falls/i.test(order) && r.ranFalls && errors.length === 0,
       `the guided main event keeps the booker's two out of three falls and his length, marked his, through Lock, his fill and the run (${JSON.stringify(r)})`);
   }
+  // 174. Continue returns to the unfinished bout (the mobile playtest, Interruptions): on a 360px phone, a winner and
+  // finish chosen in the guided main event, then a reload and Continue, open on that finish, in view between the top
+  // and the bar, with the matchups folded away as they were.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true });
+    const page = shimResults(await ctx.newPage());
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(PAGE);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#guide-book');
+    await page.click('#guide-book');
+    await page.waitForSelector('#step-winner');
+    await page.click('#step-winner .step-opt:not(:has(.booker-call))');
+    await page.click('#finish-clean');
+    const where = () => page.evaluate(() => {
+      const f = document.getElementById('finish-clean')?.getBoundingClientRect();
+      const bar = document.getElementById('action-bar')?.getBoundingClientRect().top ?? innerHeight;
+      return { focus: document.activeElement?.id ?? '', top: f ? Math.round(f.top) : null, inView: !!f && f.top >= 0 && f.bottom <= bar,
+        list: !!document.querySelector('#matchups-body'), folded: !!document.getElementById('change-feud') };
+    });
+    const before = await where();
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#finish-clean', { timeout: 60000 });
+    await page.waitForTimeout(300);
+    const after = await where();
+    await ctx.close();
+    check(before.inView && after.focus === 'finish-clean' && after.inView && !after.list && after.folded && errors.length === 0,
+      `Continue opens on the finish just chosen, in view at 360px, with the matchups folded (${JSON.stringify({ before, after, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
