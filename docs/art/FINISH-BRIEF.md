@@ -108,6 +108,14 @@ heavyweight's does on a giant. Men's builds meet only men's, women's only women'
   where the chin lands, and the cast shadow on the mat includes the head.
 - **No mirroring.** The portraits are likenesses; a mirrored face is a different man. Poses keep each head turned the
   way its portrait looks, or within the 35° above.
+- **The loser's face is hidden** (the owner, 2026-12-13, after the style frames). The portraits smile or stare at us,
+  and a calm or grinning face on a man caught in a hold or lying beaten reads as pasted on. In every painting where
+  `b` is down, held or beaten, the pose turns his face into the mat or the crook of his own arm, or the winner's arm,
+  leg or body (the `-over` layer) covers it, so at most a quarter of the face shows: hair, ear, the side of the jaw,
+  the mask. The head is still set by the game and still recorded in the manifest. Only `a`'s face, the referee's and
+  `called_off`'s two standing men show in full.
+- **A beaten man reads beaten:** slumped, head down or turned away, weight on the mat, not propped on an elbow looking
+  at the camera.
 
 ## The manifest
 
@@ -154,6 +162,17 @@ result's layers with another's.
    - **The submission, the moment, the women in both builds as both figures:** `w-strong-u30-01` and `w-lean-u30-01`.
    - The head cutouts for those five portraits, the manifest entries and the contact sheet.
    The owner reviews them at 200 px and 480 px. Nothing else is painted until they are approved.
+
+   **Review (2026-12-13):** the arena, the paint, the builds, the recolouring and the layering are approved. Two fixes
+   before batch 2, both under "The loser's face is hidden" above:
+   - **`tap-1`, every `b` build:** repaint the held man so his face turns into the mat or is covered by the winner's
+     arm or leg (`-over`), at most a quarter of it showing. Keep the hold, the grip and the hand slapping the mat
+     (the `grip`, `elbow` and `tap` contact points) where they are; the `a` figures, the referee and the shared layers
+     stay.
+   - **`belt-1` and `belt-2`, `b-heavy`:** repaint the beaten man slumped on his side or face down behind, head
+     down or turned away, not propped up looking at us. One layer may serve both paintings, as now.
+   Update the manifest's `b` head points for the new poses, and deliver `sheets/style-frames-2.jpg` the same way.
+   Nothing else is painted until these are approved.
 2. **The rest of the men's finishes,** both paintings each, all builds.
 3. **The rest of the women's finishes.**
 4. **The `-thin` houses and the cages** for every base (may ride with 2 and 3).

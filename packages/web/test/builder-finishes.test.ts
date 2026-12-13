@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { boutsToMatches, stipulationProblems, type BoutPlan, type Card, type FinishRules, type MatchBooking } from '@payoff/engine';
+import type { Constants } from '@payoff/constants';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, finishOptions, guideSlot, keepCall, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
 import { checkBuild } from '../src/save';
 
@@ -191,6 +192,22 @@ describe('the call (BACKLOG 78): the booker\'s main event with the player\'s win
   it('keeps his stipulation when the call leaves it unset', () => {
     const out = applyCall(card(main), { wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'clean' });
     expect(out.matches.at(-1)!.stip).toBe(main.stip);
+  });
+  it('fits his undercard to the show when a called draw lengthens the main event (BACKLOG 79)', () => {
+    const plain: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'clean', minutes: 15 };
+    const c = { SHOW_MINUTES_LOOP: 68, SHOW_MINUTES_BIG: 90, PROMO_MINUTES: 3 } as unknown as Constants;
+    const out = applyCall(card(plain), { wrestlers: ['logan', 'rourke'], finish: 'draw', minutes: 15, minutesBy: 'booker' }, c);
+    expect(out.matches.at(-1)).toMatchObject({ finish: 'draw', minutes: 20 });
+    expect(out.matches.reduce((a, m) => a + m.minutes, 0)).toBe(68);
+    // A card that already fits comes back with its undercard as he booked it.
+    const roomy = { ...c, SHOW_MINUTES_LOOP: 90 } as unknown as Constants;
+    expect(applyCall(card(plain), { wrestlers: ['logan', 'rourke'], finish: 'draw' }, roomy).matches.slice(0, 5)).toEqual(card(plain).matches.slice(0, 5));
+  });
+  it('keeps the main event\'s keys in his order, so a call like his reads as his card', () => {
+    const his: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], stip: 'falls', falls: '2-1', blowoff: true, plannedWinner: 'logan', finish: 'dq', minutes: 20 };
+    const out = applyCall(card(his), { ...callSlot(his, null), plannedWinner: his.plannedWinner, finish: his.finish, falls: his.falls });
+    expect(Object.keys(out.matches.at(-1)!)).toEqual(Object.keys(his));
+    expect(JSON.stringify(out.matches.at(-1))).toBe(JSON.stringify(his));
   });
   it('keeps a pick while the pairing is the same, either way round', () => {
     expect(keepCall({ wrestlers: ['logan', 'rourke'] }, { ...main, wrestlers: ['rourke', 'logan'] })).toBe(true);

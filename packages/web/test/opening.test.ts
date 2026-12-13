@@ -26,6 +26,13 @@ describe('officeLine', () => {
   it('says the office changed it', () => {
     expect(officeLine({ price: 175, was: 150 }, price)).toBe('Ticket $1.50 → $1.75, the office\'s suggestion');
   });
+  it('names a Saturday price the office changed (BACKLOG 79)', () => {
+    expect(officeLine({ price: 150, was: 150, sat: { price: 250, was: 200 } }, price)).toBe('Ticket $1.50, as last week · Saturday $2.00 → $2.50');
+    expect(officeLine({ price: 150, was: 150, sat: { price: 200, was: 200 } }, price)).toBe('Ticket $1.50, as last week');
+  });
+  it('names the rest of what the office took (BACKLOG 79)', () => {
+    expect(officeLine({ price: 150, was: 150, also: ['sign Ed Easton', 'turn Sid Tully'] }, price)).toBe('Ticket $1.50, as last week · sign Ed Easton · turn Sid Tully');
+  });
 });
 
 describe('callButton', () => {
