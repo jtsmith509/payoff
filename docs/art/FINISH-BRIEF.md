@@ -203,6 +203,15 @@ result's layers with another's.
    `called_off` both paintings (`slam-2` and `decisive-2` may be `"same": "knee-2"`). Contact sheet `sheets/men.jpg`:
    each painting in three pairings that put every build in both roles: Radford (`light`) over Slade (`giant`), Slade
    over Easton (`heavy`), Easton over Radford.
+
+   **Review (2026-12-13):** approved but for two repaints, batch **2b**:
+   - **`slam-1`, every build of both figures:** it doesn't read as a slam. The loser lies on his shoulders with his
+     legs flipped up, his boots across the kneeling referee's lap; at 200 px it is a tangle. Paint the throw: both men
+     in the air, or the loser's back just hitting the mat with the winner still holding him, a clear gap between the two
+     bodies and the referee (standing back, or kneeling well clear). The loser's face hidden as everywhere.
+   - **`belt-1` and `belt-2`, `a` giant:** his round, soft belly makes him a different man from the giant in `tap-1`
+     and the other paintings. Repaint him to the same body: enormous, heavy, muscular, as in the approved `tap-1`.
+   Deliver `sheets/men-2.jpg` (those three paintings in the same three pairings). Batch 3 waits for its approval.
 3. **The rest of the women's finishes.**
 4. **The `-thin` houses and the cages** for every base (may ride with 2 and 3).
 5. **The head cutouts** for every remaining portrait.
