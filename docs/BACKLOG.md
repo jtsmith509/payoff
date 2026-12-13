@@ -734,6 +734,17 @@ distinct personalities, each with art.
   in the arena and the results, the commentator in the broadcast rundown and the Courier's TV lines.
 - Not decided: whether either is hired or paid, changes over a career, or affects anything beyond the words.
 
+## 81. Promos that open and close the show earn something of their own (raised 2026-12-13)
+
+**Status:** open, after the promo card redesign. The owner (2026-12-13) chose that the show's opening and closing
+promos carry only a promo's own effects in their first release (option A), with their own effects later (option B):
+
+- **The opener warms the house:** a small lift to the night's first bout.
+- **The closer sells the next show:** a small lift to the next show's crowd in that town.
+
+Both are new rules, so they need the promo harness to size the lifts and a check that the booker's use of them doesn't
+move the season's calibration.
+
 ### 42. Records: the promotion's record book (raised 2026-12-04, D162)
 
 **Shipped:** the record book's facts (I200) and the Records section with the paper's record line (I221).
