@@ -10727,6 +10727,47 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(/^(run-booker|approve-run)$/.test(tap.under) && tap.cards && tap.week === w0 && (dbl === null || (dbl.cards && dbl.week === w0)) && ran?.results && ran.week === w0 + 1 && errors.length === 0,
       `a quick second tap or a double-click on Review cards stays on the cards; a deliberate Run runs the week once (${JSON.stringify({ w0, tap, dbl, ran, errors })})`);
   }
+  // 173. The guided main event keeps the booker's format (the mobile playtest, High 02): his proposal is two out of three
+  // falls, 20 minutes. Opened from the guide, the editor shows his stipulation and length as booked and marked his;
+  // taking his winner by DQ, locking and letting him finish the card runs it as two out of three falls.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    await newRun(page);
+    await page.waitForSelector('#guide-coach', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#guide-book');
+    const why = ((await page.textContent('#loop-card')) ?? '').replace(/\s+/g, ' ');
+    const proposed = /Two out of three falls for the main event/.test(why);
+    await page.click('#guide-book');
+    await page.waitForSelector('#step-winner');
+    const mine = (sel) => page.$eval(sel, (e) => ({ on: e.getAttribute('aria-pressed') === 'true', his: !!e.querySelector('.booker-call') })).catch(() => null);
+    const stip = { head: ((await page.textContent('#step-stip summary')) ?? '').replace(/\s+/g, ' '), falls: await mine('#stip-falls'), none: await mine('#stip-none') };
+    const time = await page.$$eval('#step-minutes .step-opt', (els) => ({ on: els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.id), his: els.filter((e) => e.querySelector('.booker-call')).map((e) => e.id) }));
+    await page.click('#step-winner .step-opt:has(.booker-call)');
+    await page.click('#finish-dq');
+    const summary = ((await page.textContent('#bout-summary')) ?? '').replace(/\s+/g, ' ');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    if (await page.$('#complete-card')) await page.click('#complete-card');
+    await page.waitForSelector('#run-booker, #approve-run');
+    const order = ((await page.textContent('#loop-card')) ?? '').replace(/\s+/g, ' ');
+    await runCards(page);
+    // A newcomer's results carry the guide's last step (Got it) in place of Continue.
+    for (let k = 0; k < 6 && !(await page.$('#results-continue, #guide-done')); k++) {
+      await page.waitForSelector('#refusal-card, #broadcast-air, #run-week, #results-continue, #guide-done', { timeout: 120000 });
+      if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+      else if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
+      else if (await page.$('#run-week')) await page.click('#run-week');
+    }
+    const results = ((await page.textContent('#app')) ?? '').replace(/\s+/g, ' ');
+    await ctx.close();
+    const r = { proposed, stip, time, summary, order: order.slice(0, 300), ranFalls: /fall/i.test(results), errors };
+    check(proposed && /Two out of three falls/.test(stip.head) && stip.falls?.on && stip.falls?.his && !stip.none?.his
+      && time.on.length === 1 && time.his.length === 1 && time.on[0] === time.his[0]
+      && /fall/i.test(summary) && /falls/i.test(order) && r.ranFalls && errors.length === 0,
+      `the guided main event keeps the booker's two out of three falls and his length, marked his, through Lock, his fill and the run (${JSON.stringify(r)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

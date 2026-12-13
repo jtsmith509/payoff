@@ -57,7 +57,7 @@ import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from 
 import { keptFalls, lineWords } from './finish-words';
 import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { bookerPromoCall, promoForecast } from '@payoff/engine';
-import { askFor, asBlowoff, drawMinutes, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
+import { askFor, asBlowoff, drawMinutes, finishOptions, guideSlot, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
@@ -7329,7 +7329,7 @@ function guideBookMain(): void {
   }
   const main = step.decision.proposal.loop.matches.at(-1)!;
   const n = step.decision.proposal.loop.matches.length;
-  builds.loop = { slots: [{ wrestlers: [main.wrestlers[0], main.wrestlers[1]], minutes: main.minutes, minutesBy: 'booker' }, ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false };
+  builds.loop = { slots: [guideSlot(main), ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false };
   builds.started = true;
   cardTab = 'loop';
   guideTo('book', 'details');
@@ -9120,7 +9120,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       // The booker's call on each step, asked with the owner's choices before it (BACKLOG 77): the winner and finish against
       // the bare pairing; the stipulation against the owner's winner and finish; the length against those and his stipulation.
       const ask = (x: BoutPlan) => suggestBout(assist, b.slots.map((y, k) => (k === b.active ? x : y)), b.active, C) ?? null;
-      const call = ask(askFor('pairing', s)), stipCall = ask(askFor('stip', s)), minCall = ask(askFor('minutes', s));
+      const call = ask(askFor('pairing', s)), minCall = ask(askFor('minutes', s));
+      // His stipulation for a pairing he booked, while the owner's winner and finish are his (or not yet chosen), is the
+      // one on his card (the mobile playtest, High 02): asked afresh for the bare pairing he could say none.
+      const his = base.matches.find((x) => pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(pair[0], pair[1]));
+      const stipCall = his && (!s.plannedWinner || s.plannedWinner === his.plannedWinner) && (!s.finish || s.finish === his.finish)
+        ? { stip: his.stip ?? null } : ask(askFor('stip', s));
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
       const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
       const swing = (winner: string, finish: FinishType) => nights * starPowerTransfer(sp.get(winner) ?? 0, sp.get(pair[0] === winner ? pair[1] : pair[0]) ?? 0, finish, base.kind, C);
