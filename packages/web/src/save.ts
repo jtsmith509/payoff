@@ -60,6 +60,10 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   pay?: PayBook;
   /** The week whose results screen is still to be read (D140): set when a week is run by hand, cleared by Continue. */
   resultsDue?: number;
+  /** The week the player reopened the Office with its Change (BACKLOG 78): that week the Office waits for an answer. */
+  officeOpen?: number;
+  /** The week the Office was taken as it stood (BACKLOG 78), so the Cards show its one line with Change. */
+  officeAuto?: number;
   /** Each wrestler's Star Power peak per season (D162), sampled at the takeover and after each committed week. */
   stars?: StarBook;
   /** The run record (D162): its ID, what it started from, its rules and the weeks it covers. */
@@ -367,6 +371,8 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(validFacts(raw.year) ? { year: raw.year } : {}),
       ...(isObj(raw.seen) && Object.values(raw.seen).every(isNum) ? { seen: raw.seen as Record<string, number> } : {}),
       ...(validPayBook(raw.pay) ? { pay: raw.pay } : {}),
+      ...(raw.officeOpen === thisWeek ? { officeOpen: thisWeek } : {}),
+      ...(answersFit && raw.officeAuto === thisWeek ? { officeAuto: thisWeek } : {}),
       ...(isInt(raw.resultsDue) && (reports as WeekReport[]).some((r) => r.week === raw.resultsDue) ? { resultsDue: raw.resultsDue } : {}),
       ...(validReviews(raw.reviews) && raw.reviews.length ? { reviews: raw.reviews } : {}),
       // Only a year the save has closed can have been read (Codex R9).

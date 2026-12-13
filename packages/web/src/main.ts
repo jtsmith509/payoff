@@ -59,6 +59,7 @@ import { keptFalls, lineWords } from './finish-words';
 import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { bookerPromoCall, promoForecast } from '@payoff/engine';
 import { askFor, asBlowoff, drawMinutes, finishOptions, guideSlot, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
+import { officeLine as autoOfficeLine, officeOwed } from './opening';
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
@@ -1795,9 +1796,46 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
   }, 30);
 }
 
+/** The Television Bids' letters or a new market open at the Office this week: the Bids section's own test, before any draft. */
+function bidsShown(): boolean {
+  const g = game, b = bidsOf();
+  if (!g || !b) return false;
+  const now = g.world.week + 1;
+  return bidsOpen(b, now) || marketOpen(b, undefined, g.world.market?.id, now);
+}
+/**
+ * Whether this week's Office still needs the player (BACKLOG 78): the opening week, December's budget, a station's offer,
+ * the championship's commission, Three Saturdays' visitor, the Bids' letters, an Office reopened with Change, or the
+ * guide's steps there (its opening price, and how the first week went until the guide moves it).
+ */
+function officeOwedNow(d: Extract<Decision, { kind: 'owner' }>): boolean {
+  const g = game!, gs = g.guide?.step;
+  return officeOwed({ firstWeek: g.reports.length === 0, budgetWeek: isEventBudgetWeek(d.view.calendar, C), tvOffer: tvOfferDue(g.world), commission: commissionDue(g.world),
+    visitor: !!satVisitor(), bids: bidsShown(), held: g.officeOpen === g.world.week + 1 || gs === 'price' || gs === 'result' });
+}
+/**
+ * An ordinary week's Office taken as it stands (BACKLOG 78): with nothing owed, the Office's own draft is its answer, so
+ * the week opens on the Cards with the Office as one line. Part of afterChange: it never saves or renders.
+ */
+function settleOffice(): void {
+  const g = game!;
+  if (step?.kind !== 'decision' || step.decision.kind !== 'owner' || g.answers.owner) return;
+  const d = step.decision;
+  if (officeOwedNow(d)) return;
+  const owner = ownerDecisionOf(d, weekOfficeDraft(d));
+  const next = stepScripted(g.world, { ...g.answers, owner });
+  if (next.kind === 'invalid') return;
+  lastOwnerView = d.view;
+  for (const r of [...d.view.roster, ...d.view.pool]) if (r.name) viewNames.set(r.id, r.name);
+  g.answers = { ...g.answers, owner };
+  g.officeAuto = g.world.week + 1;
+  step = next;
+}
+
 function afterChange(): void {
   if (!game) return;
   step = stepScripted(game.world, game.answers);
+  settleOffice();
   if (step.kind === 'decision') {
     const d = step.decision;
     if (d.kind === 'cards') { lastBookerView = { week: d.view.calendar.week, view: d.view }; for (const r of d.view.roster) viewNames.set(r.id, r.name); }
@@ -7655,6 +7693,8 @@ function changeAnswer(key: string): void {
   if (!game) return;
   const kept = key === 'cards' ? game.answers.cards : undefined;
   const office = key === 'owner' ? game.answers.owner : undefined;
+  // Reopened, the Office waits for the player this week rather than being taken as it stands again (BACKLOG 78).
+  if (key === 'owner') { game.officeOpen = game.world.week + 1; delete game.officeAuto; }
   answer((a) => clearKey(a, key));
   // The Office reopens as it was set, not as the office suggested (D180): changing it starts from your choices.
   if (office && step?.kind === 'decision' && step.decision.kind === 'owner') { setDraft(step.decision.key, ownerDraftOf(office), false); render(); }
@@ -7707,8 +7747,12 @@ function showLine(): Child {
   if (!o && !p) return null;
   const short = p?.short ? h('span', { class: `office-priority short tier-${p.tier}`, id: 'office-priority', 'data-kind': p.kind },
     p.go ? h('button', { class: 'link', id: p.go.id, onclick: p.go.to }, p.short, h('span', { class: 'sr-only' }, `: ${p.text} ${p.go.label}`)) : h('span', { title: p.text }, p.short)) : null;
+  // The Office taken as it stood (BACKLOG 78): its ticket against last week's, with Change beside it.
+  const auto = o && game!.officeAuto === game!.world.week + 1;
   return [h('div', { class: 'show-line', id: 'office-fold' },
-    o ? h('button', { class: 'link', id: 'change-office', onclick: changeOffice }, h('span', { class: 'num', id: 'office-line' }, officeLine(o, true)), h('span', { class: 'sr-only' }, ': change the office')) : null,
+    auto ? h('span', { class: 'office-auto' }, h('span', { class: 'num', id: 'office-line' }, autoOfficeLine({ price: o.ticketPrice, was: game!.world.promotion?.ticketPrice ?? o.ticketPrice }, price)), ' · ',
+      h('button', { class: 'link', id: 'office-change', onclick: changeOffice }, 'Change', h('span', { class: 'sr-only' }, ' the office')))
+      : o ? h('button', { class: 'link', id: 'change-office', onclick: changeOffice }, h('span', { class: 'num', id: 'office-line' }, officeLine(o, true)), h('span', { class: 'sr-only' }, ': change the office')) : null,
     short), p && !p.short ? officePriority() : null];
 }
 /** Reopen the Office from a later step, holding the owner's bouts on the Cards for when they come back. */

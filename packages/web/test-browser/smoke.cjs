@@ -10920,6 +10920,75 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && card.stock && card.filled && bareDecode.n >= 2 && bareDecode.bad === 0 && photoDecode.n >= 2 && photoDecode.bad === 0 && cardDecode.n >= 1 && cardDecode.bad === 0 && errors.length === 0,
       `wall and paper: the bare place is painted on papered wallpaper, the champion's painted frame swings on the papered wall with the name on the plate, the cards print on the stock, every image decodes (${JSON.stringify({ bare, bareDecode, phone, photo, photoDecode, card, cardDecode, errors })})`);
   }
+  // 176. Call the main event (BACKLOG 78): an ordinary week opens past the Office, taken as it stands, with the Office's
+  // one line and Change at the head of the Cards; the opening week, an Office reopened with Change (through a reload)
+  // and December's budget week still stop at it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const current = () => page.$eval('[aria-label="This week"] [aria-current="step"]', (e) => e.textContent).catch(() => '');
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const opening = !!(await page.$('#confirm-owner'));
+    await page.click('#confirm-owner');
+    for (let k = 0; k < 14; k++) {
+      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) break;
+      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+      if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+      await runCards(page);
+    }
+    await page.click('#results-continue');
+    for (let k = 0; k < 8; k++) {
+      await page.waitForSelector('#renewal-accept, #office-line, #confirm-owner', { timeout: 120000 });
+      if (!(await page.$('#renewal-accept'))) break;
+      await page.click('#renewal-accept');
+    }
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await toWeek(page);
+    const wk2 = { office: !!(await page.$('#confirm-owner')), at: await current(), line: ((await page.textContent('#office-line').catch(() => '')) ?? '').trim() };
+    // Change reopens the Office, and it stays open: no wait or reload takes it as it stands again.
+    await page.click('#office-change');
+    await page.waitForSelector('#confirm-owner');
+    await page.waitForTimeout(500);
+    const held = !!(await page.$('#confirm-owner'));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner, #office-line', { timeout: 60000 });
+    const heldReload = !!(await page.$('#confirm-owner'));
+    // Answered by hand, the Cards come back with the Office's usual line, not the one it took as it stood.
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run, #loop-card', { timeout: 60000 });
+    const back = await current(), ownLine = !(await page.$('#office-change'));
+    await ctx.close();
+    // The Road to December opens on its budget week; a sandbox year reaches one by playing ahead, and stops at the Office.
+    const y = await fresh(browser);
+    await y.page.click('#new-game');
+    await y.page.click('#scenario-sandbox-year');
+    await y.page.click('#start-scenario');
+    await y.page.waitForSelector('#draft-start', { timeout: 60000 });
+    await y.page.click('#draft-start');
+    await y.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await y.page.$('#intro-close')) await y.page.click('#intro-close');
+    let stop = '';
+    for (let k = 0; k < 14; k++) {
+      await toWeek(y.page);
+      if (!(await y.page.$('#play-ahead[open]'))) await y.page.click('#play-ahead summary');
+      await y.page.selectOption('#play-target', await y.page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await y.page.click((await y.page.$('#play-go')) ? '#play-go' : '#play-keep');
+      await y.page.waitForSelector('#recap', { timeout: 120000 });
+      stop = (await y.page.textContent('#recap')).replace(/\s+/g, ' ');
+      if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(stop)) { await toWeek(y.page); await y.page.click('#tv-decline'); await y.page.click('#confirm-owner'); continue; }
+      if (/December's budget is committed/.test(stop)) break;
+    }
+    const budget = /December's budget is committed/.test(stop) && !!(await y.page.$('#confirm-owner'));
+    errors.push(...y.errors);
+    await y.ctx.close();
+    check(opening && !wk2.office && /Cards/.test(wk2.at) && /^Ticket \$\d\.\d\d(, as last week| → \$\d\.\d\d, the office's suggestion)/.test(wk2.line) && held && heldReload
+      && /Cards/.test(back) && ownLine && budget && errors.length === 0,
+      `ordinary weeks open past the Office; owed weeks and Change stop at it (opening ${opening}, week 2 ${JSON.stringify(wk2)}, held ${held}/${heldReload}, back ${back}, own line ${ownLine}, budget ${budget}: ${stop.slice(0, 120)}; ${errors.join(' | ').slice(0, 200)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
