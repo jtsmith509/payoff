@@ -81,7 +81,12 @@ Stacked bottom to top:
      shadow), alpha the coverage. The game multiplies each by the wrestler's own skin tone and trunks colour.
    - **`-<figure>-<build>-over`** (only where needed): what passes **in front of that figure's own head**, a hand
      gripping the face, a forearm across the throat, the opponent's leg. The game sets the head between the body and
-     this layer.
+     this layer. Like the bodies it splits: **`-over`** holds the ink (outline, knuckles, a boot, a kneepad) at full
+     colour, and **`-over-skin`** and **`-over-trunks`** (each only where needed) hold the bare arm or leg and any
+     trunks in grey values, alpha the coverage. The manifest's `"tone"` says whose skin and trunks they take, `"a"` or
+     `"b"` (the loser's own arm is `"b"`, the winner's forearm `"a"`); the game multiplies them by that wrestler's
+     colours, so the arm in front of the head matches the body it belongs to. Never paint hair, a scalp, a cap or a
+     generic head in `-over`: only arms, hands, legs, the mat's shadow.
    - The referee is one painted layer (`-ref`), not recoloured.
 4. **`-ropes`**: the near ropes and post across the front.
 5. **`-cage`**: the steel cage mesh and frame, in front of everything; the game shows it for a cage match.
@@ -114,6 +119,11 @@ heavyweight's does on a giant. Men's builds meet only men's, women's only women'
   leg or body (the `-over` layer) covers it, so at most a quarter of the face shows: hair, ear, the side of the jaw,
   the mask. The head is still set by the game and still recorded in the manifest. Only `a`'s face, the referee's and
   `called_off`'s two standing men show in full.
+- **The real head shows above the cover** (the owner, after batch 1b). The cutouts face the camera, so there is no back
+  of a head to paint around: the face is buried in an arm, not turned away. Set the head low and tilted toward the mat
+  (about 45° or less, so it still reads as that portrait), cover the face from the brow down with an arm (the loser's
+  own crook of the elbow, folded forearms, or the winner's forearm), and let the top of the portrait's head (its hair,
+  its bald dome, its mask) show above. A bald man stays bald and a blonde stays blonde.
 - **A beaten man reads beaten:** slumped, head down or turned away, weight on the mat, not propped on an elbow looking
   at the camera.
 
@@ -132,7 +142,7 @@ heavyweight's does on a giant. Men's builds meet only men's, women's only women'
         "a": { "builds": { "giant": { "ink": "tap-1-a-giant.webp", "skin": "tap-1-a-giant-skin.webp", "trunks": "tap-1-a-giant-trunks.webp",
                                       "head": { "chin": [900, 520], "crown": [905, 330], "rotate": -12, "shade": 0.35, "light": "left" } } } },
         "b": { "builds": { "light": { "ink": "tap-1-b-light.webp", "skin": "tap-1-b-light-skin.webp", "trunks": "tap-1-b-light-trunks.webp",
-                                      "over": "tap-1-b-light-over.webp",
+                                      "over": "tap-1-b-light-over.webp", "overSkin": "tap-1-b-light-over-skin.webp", "tone": "b",
                                       "head": { "chin": [1010, 760], "crown": [1180, 700], "rotate": 68, "shade": 0.6, "light": "left" } } } },
         "ref": { "ink": "tap-1-ref.webp" } },
       "contacts": { "grip": [980, 700] } }
@@ -172,6 +182,17 @@ result's layers with another's.
    - **`belt-1` and `belt-2`, `b-heavy`:** repaint the beaten man slumped on his side or face down behind, head
      down or turned away, not propped up looking at us. One layer may serve both paintings, as now.
    Update the manifest's `b` head points for the new poses, and deliver `sheets/style-frames-2.jpg` the same way.
+   Nothing else is painted until these are approved.
+
+   **Review of 1b (2026-12-13):** the poses are approved: Easton face down reads beaten, and the held men lie flat.
+   The cover is not: every `-over` is the same painted cap of dark hair, which puts hair on bald Abe Slade and would
+   darken a blonde. Batch **1c**, under "The real head shows above the cover" and the split `-over` above:
+   - **`tap-1`, every `b` build:** replace the cap with an arm across the face: the held man's free arm folded under
+     his face, or the winner's forearm, as `-over` + `-over-skin` (+ `-over-trunks` if any) with its `"tone"`. Re-set
+     the head points so the top of the real head shows above the arm. Keep the body poses and contact points.
+   - **`belt-1` and `belt-2`, `b-heavy`:** Easton's face buried in his folded forearms, the same way; the top of his
+     head showing. Keep the face-down pose.
+   Deliver `sheets/style-frames-3.jpg`, set with the real heads and tones (Slade bald, the lean woman blonde).
    Nothing else is painted until these are approved.
 2. **The rest of the men's finishes,** both paintings each, all builds.
 3. **The rest of the women's finishes.**
