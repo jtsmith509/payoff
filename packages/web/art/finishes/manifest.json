@@ -120,17 +120,19 @@
               "skin": "belt-1-b-heavy-skin.webp",
               "trunks": "belt-1-b-heavy-trunks.webp",
               "over": "belt-1-b-heavy-over.webp",
+              "overSkin": "belt-1-b-heavy-over-skin.webp",
+              "tone": "b",
               "head": {
                 "chin": [
-                  201,
-                  785
+                  137,
+                  827
                 ],
                 "crown": [
-                  80,
-                  712
+                  207,
+                  684
                 ],
-                "rotate": -59,
-                "shade": 0.68,
+                "rotate": 26,
+                "shade": 0.26,
                 "light": "left"
               }
             }
@@ -196,17 +198,19 @@
               "skin": "belt-2-b-heavy-skin.webp",
               "trunks": "belt-2-b-heavy-trunks.webp",
               "over": "belt-2-b-heavy-over.webp",
+              "overSkin": "belt-2-b-heavy-over-skin.webp",
+              "tone": "b",
               "head": {
                 "chin": [
-                  201,
-                  785
+                  137,
+                  827
                 ],
                 "crown": [
-                  80,
-                  712
+                  207,
+                  684
                 ],
-                "rotate": -59,
-                "shade": 0.68,
+                "rotate": 26,
+                "shade": 0.26,
                 "light": "left"
               }
             }
@@ -344,17 +348,19 @@
               "skin": "tap-1-b-light-skin.webp",
               "trunks": "tap-1-b-light-trunks.webp",
               "over": "tap-1-b-light-over.webp",
+              "overSkin": "tap-1-b-light-over-skin.webp",
+              "tone": "b",
               "head": {
                 "chin": [
-                  514,
-                  947
+                  457,
+                  995
                 ],
                 "crown": [
-                  368,
-                  852
+                  397,
+                  853
                 ],
-                "rotate": -57,
-                "shade": 0.63,
+                "rotate": -23,
+                "shade": 0.3,
                 "light": "left"
               }
             },
@@ -363,17 +369,19 @@
               "skin": "tap-1-b-heavy-skin.webp",
               "trunks": "tap-1-b-heavy-trunks.webp",
               "over": "tap-1-b-heavy-over.webp",
+              "overSkin": "tap-1-b-heavy-over-skin.webp",
+              "tone": "b",
               "head": {
                 "chin": [
-                  510,
-                  933
+                  465,
+                  990
                 ],
                 "crown": [
-                  363,
+                  395,
                   834
                 ],
-                "rotate": -56,
-                "shade": 0.65,
+                "rotate": -24,
+                "shade": 0.29,
                 "light": "left"
               }
             },
@@ -382,17 +390,19 @@
               "skin": "tap-1-b-giant-skin.webp",
               "trunks": "tap-1-b-giant-trunks.webp",
               "over": "tap-1-b-giant-over.webp",
+              "overSkin": "tap-1-b-giant-over-skin.webp",
+              "tone": "b",
               "head": {
                 "chin": [
-                  496,
-                  929
+                  461,
+                  993
                 ],
                 "crown": [
-                  359,
-                  833
+                  387,
+                  828
                 ],
-                "rotate": -55,
-                "shade": 0.62,
+                "rotate": -24,
+                "shade": 0.25,
                 "light": "left"
               }
             },
@@ -401,17 +411,19 @@
               "skin": "tap-1-b-lean-skin.webp",
               "trunks": "tap-1-b-lean-trunks.webp",
               "over": "tap-1-b-lean-over.webp",
+              "overSkin": "tap-1-b-lean-over-skin.webp",
+              "tone": "b",
               "head": {
                 "chin": [
-                  546,
-                  943
+                  473,
+                  994
                 ],
                 "crown": [
-                  404,
-                  844
+                  415,
+                  858
                 ],
-                "rotate": -55,
-                "shade": 0.65,
+                "rotate": -23,
+                "shade": 0.23,
                 "light": "left"
               }
             },
@@ -420,17 +432,19 @@
               "skin": "tap-1-b-strong-skin.webp",
               "trunks": "tap-1-b-strong-trunks.webp",
               "over": "tap-1-b-strong-over.webp",
+              "overSkin": "tap-1-b-strong-over-skin.webp",
+              "tone": "b",
               "head": {
                 "chin": [
-                  544,
-                  936
+                  470,
+                  992
                 ],
                 "crown": [
-                  402,
-                  837
+                  405,
+                  847
                 ],
-                "rotate": -55,
-                "shade": 0.62,
+                "rotate": -24,
+                "shade": 0.29,
                 "light": "left"
               }
             }
