@@ -364,16 +364,24 @@ function withDesk(world: World, answers: WeekAnswers, s: Extract<StepResult, { k
   // The owner's feud calls (D209), and a storyline of his whose start has come with no feud running yet: his declaration.
   if (world.feuds) {
     const desk = game.feudDesk?.week === wk ? game.feudDesk : { week: wk, declare: [], drop: [] };
-    const running = new Set(world.relationships.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
-    const due = (game.scripts ?? []).filter((x) => scriptActive(x) && x.start <= wk && x.end >= wk && !running.has(pairKey(x.who[0], x.who[1]))
-      && ![...desk.declare, ...desk.drop].some((y) => pairKey(y.a, y.b) === pairKey(x.who[0], x.who[1]))
-      // One feud each (the 0.64.0 playtest): a storyline whose pair is still in another feud can't start; the page says so.
-      && !feudBlockers(world.relationships, desk.drop, x.who[0], x.who[1]).length).map((x) => ({ a: x.who[0], b: x.who[1] }));
-    const withDue = { ...desk, declare: [...desk.declare, ...due] };
-    for (const t of due.length ? [withDue, desk] : [desk]) { const p = feudDeskCards(proposal, t, wk); if (p === proposal) break; if (ok(p)) { proposal = p; break; } }
+    for (const t of deskTries(world, desk)) { const p = feudDeskCards(proposal, t, wk); if (p === proposal) break; if (ok(p)) { proposal = p; break; } }
   }
   if (proposal === d.proposal) return s;
   return { ...s, decision: { ...d, proposal } };
+}
+/**
+ * The owner's feud calls for the week as the cards take them (D209): with his storylines whose start has come and no feud
+ * running yet declared too, then without them should that card be turned away. The proposal and a draft of the cards
+ * read the same calls (BACKLOG 78: the call locks from the draft).
+ */
+function deskTries(world: World, desk: FeudDesk): FeudDesk[] {
+  const wk = world.week + 1;
+  const running = new Set(world.relationships.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
+  const due = (game!.scripts ?? []).filter((x) => scriptActive(x) && x.start <= wk && x.end >= wk && !running.has(pairKey(x.who[0], x.who[1]))
+    && ![...desk.declare, ...desk.drop].some((y) => pairKey(y.a, y.b) === pairKey(x.who[0], x.who[1]))
+    // One feud each (the 0.64.0 playtest): a storyline whose pair is still in another feud can't start; the page says so.
+    && !feudBlockers(world.relationships, desk.drop, x.who[0], x.who[1]).length).map((x) => ({ a: x.who[0], b: x.who[1] }));
+  return due.length ? [{ ...desk, declare: [...desk.declare, ...due] }, desk] : [desk];
 }
 /**
  * The owner's premise for a pair this week (D178): a kind, 'none' to sell it on nothing, or null to leave it to the
@@ -616,6 +624,12 @@ function openCall(d: CardsDecision): void {
   builds[which] = { slots: [callSlot(main, planOf(main)), ...new Array<BoutPlan | null>(card.matches.length - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false, call: true };
   builds.started = true;
   cardTab = which;
+}
+/** Back to the call after a builder is dropped with the cards still the booker's (BACKLOG 78); focus lands on its heading. */
+function backToCall(): void {
+  if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return;
+  openCall(step.decision);
+  if (builds.loop?.call || builds.big?.call) focusAfter = 'call-title';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
 let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; back?: string } | WorldCard | null = null;
@@ -1652,7 +1666,10 @@ function resume(saved: Save & { dropped?: Dropped }): void {
       for (const which of ['loop', 'big'] as const) {
         const b = builds[which];
         if (!b) continue;
-        const problem = which === 'big' && !d.proposal.big ? 'there is no Saturday card this week' : buildProblem(assistOf(d, which), b.slots, C);
+        // A call comes back only on the main event it was made on (BACKLOG 78): Lock writes onto the card as it stands.
+        const onCard = (game!.draft?.key === 'cards' ? (game!.draft.value as WeekCards)[which] : undefined) ?? d.proposal[which], callMain = onCard?.matches.at(-1);
+        const problem = which === 'big' && !d.proposal.big ? 'there is no Saturday card this week'
+          : b.call && b.slots[0] && callMain && !keepCall(b.slots[0], callMain) ? 'its main event changed' : buildProblem(assistOf(d, which), b.slots, C);
         if (problem) { delete builds[which]; startNotice = [startNotice, `The ${which === 'loop' ? 'loop' : 'Saturday'} card you were building couldn't be restored (${problem.replace(/\.$/, '')}), so it starts again from the booker's proposal.`].filter(Boolean).join(' '); }
       }
       // Continue opens the card and the bout being built (D126 F2).
@@ -1664,8 +1681,9 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     // Continue lands on an unread paper's banner (Codex R12), else the decision's heading (D120), or the bout being built:
     // on its last choice, the finish or the winner, where the player left it (the mobile playtest), else its title.
     const cur = builds[cardTab]?.slots[builds[cardTab]!.active];
+    // The call of the main event (BACKLOG 78) is the same: its finish or winner once picked, else the call's heading.
     focusAfter = lastPaperDue() ? 'results-title' : builds[cardTab] && step?.kind === 'decision' && step.decision.kind === 'cards'
-      ? (cur?.wrestlers && cur.finish ? `finish-${cur.finish}` : cur?.wrestlers && cur.plannedWinner ? `winner-${cur.plannedWinner}` : 'bout-title') : 'desk-title';
+      ? (cur?.wrestlers && cur.finish ? `finish-${cur.finish}` : cur?.wrestlers && cur.plannedWinner ? `winner-${cur.plannedWinner}` : builds[cardTab]!.call ? 'call-title' : 'bout-title') : 'desk-title';
     render();
   } catch (e) {
     game = null;
@@ -3424,7 +3442,12 @@ function advancePosition(p: Position, stuck: number): void {
     return;
   }
   // One decision at a time, as in play: each is shown to the page (its views kept) before the office's answer, and the
-  // booker's forecast is kept as at an approval, which the desk's outlooks read.
+  // booker's forecast is kept as at an approval, which the desk's outlooks read. A position at the Office holds it open,
+  // as Change does, so it isn't taken as it stands (BACKLOG 78); Play ahead's last step may already have taken it.
+  if (p.stop === 'owner') {
+    game.officeOpen = game.world.week + 1;
+    if (game.officeAuto === game.world.week + 1) { const { owner: _o, ...rest } = game.answers; game.answers = rest; delete game.officeAuto; }
+  }
   for (let k = 0; k < 24; k++) {
     afterChange();
     if (step?.kind !== 'decision' || step.decision.kind === p.stop) break;
@@ -4005,7 +4028,10 @@ function setFeudCall(kind: 'declare' | 'drop', a: string, b: string, on: boolean
   if (g.draft?.key === 'cards') {
     const { feuds: _f, ...bare } = g.draft.value as WeekCards;
     const base = bookerFeuds.week === wk && bookerFeuds.feuds ? { ...bare, feuds: bookerFeuds.feuds } : bare;
-    g.draft = { ...g.draft, value: feudDeskCards(base, d, wk) };
+    // A storyline his call frees to start is declared in the draft too, as in the proposal (BACKLOG 78).
+    const tries = g.world.feuds ? deskTries(g.world, d) : [d];
+    const fits = tries.map((t) => feudDeskCards(base, t, wk)).find((p) => stepWeek(g.world, C, { ...g.answers, cards: p }).kind !== 'invalid');
+    g.draft = { ...g.draft, value: fits ?? feudDeskCards(base, d, wk) };
   }
   step = stepScripted(g.world, g.answers);
 }
@@ -7358,7 +7384,11 @@ function officePriorities(): Priority[] {
     const cards = atCards ? (g.draft?.key === 'cards' ? g.draft.value as WeekCards : (step as Extract<StepResult, { kind: 'decision' }>).decision.proposal as WeekCards) : null;
     const main = cards?.big?.matches.at(-1);
     out.push(main
-      ? { tier: 1, kind: 'main-event', icon: 'ticket', text: `${show}: ${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])} is on the bill.`, go: { id: 'priority-go', label: `Book ${cal.isTentpole ? 'it' : 'Saturday\'s main event'}`, to: () => document.getElementById('book-main')?.click() } }
+      ? { tier: 1, kind: 'main-event', icon: 'ticket', text: `${show}: ${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])} is on the bill.`, go: { id: 'priority-go', label: `Book ${cal.isTentpole ? 'it' : 'Saturday\'s main event'}`, to: () => {
+        // On the call of the main event (BACKLOG 78) the booking is the call itself: land on its heading.
+        const call = document.getElementById('call-title');
+        if (call) { call.scrollIntoView({ block: 'start' }); call.focus({ preventScroll: true }); } else document.getElementById('book-main')?.click();
+      } } }
       : { tier: 1, kind: 'main-event', icon: 'ticket', text: `${cal.isTentpole ? Cap(classicShort()) : 'A big show'} this Saturday in ${homeTown()}: once the office is settled, book its main event.` });
   }
   // December's budget is committed at this week's Office.
@@ -7774,6 +7804,9 @@ function changeAnswer(key: string): void {
   if (office && step?.kind === 'decision' && step.decision.kind === 'owner') { setDraft(step.decision.key, ownerDraftOf(office), false); render(); }
   if (kept && step?.kind === 'decision' && step.decision.kind === 'cards' && JSON.stringify(kept) !== JSON.stringify(step.decision.proposal)) {
     cardsNotice = 'Your cards are back as you submitted them.';
+    // The call opened as the step came back, before the cards did (BACKLOG 78): the submitted cards are the week's now.
+    if (builds.loop?.call) delete builds.loop;
+    if (builds.big?.call) delete builds.big;
     setDraft(step.decision.key, kept);
   }
 }
@@ -9682,6 +9715,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           h('p', { class: 'note num', id: 'call-format' }, format),
           blowoff),
         ...steps,
+        // His warnings on the main event and his crowd note, as his running order shows them (the 0.64.0 playtest).
+        ...warnNodes(cardWarnings(which).get(cardOf(which).matches.length - 1)),
+        ((cr) => (cr ? h('div', { class: 'style-call crowd-call', id: 'crowd-call' },
+          h('p', { class: 'bout-says', id: 'booker-crowds' }, h('b', {}, `${Cap(bookerName())}: `), `"${cr.at === main.id ? cr.say : cr.town}"`),
+          cr.figs.length ? detailsBox('crowd-details', 'Crowd forecast', cr.figs) : null) : null))(cardCrowds(which)),
         idea ? h('p', { class: 'note booker-why', id: 'call-why' }, h('b', {}, `${jobTitle(idea.job, name(idea.winner))}: `), ideaReason(idea.why, idea.finish, name, pro, level() as IdeaLevel)) : null,
         est.length ? h('p', { class: 'note num', id: 'call-estimate' }, est.join(' · ')) : null,
         h('button', { class: 'link', id: 'call-change', onclick: () => { delete b.call; b.listOpen = false; focusAfter = 'bout-title'; save(); render(); } }, 'Different pairing or format'));
@@ -9742,9 +9780,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         confirmDiscard === which
           ? h('span', { class: 'row discard-confirm', id: 'discard-confirm', role: 'group', 'aria-label': 'Discard this build?' },
             h('span', { class: 'note' }, `Discard ${((n) => (n ? `${n} locked bout${n === 1 ? '' : 's'} and ` : ''))(b.slots.filter((x) => x?.locked).length)}your build for the booker's card?`),
-            h('button', { class: 'ghost', id: 'discard-yes', onclick: () => { confirmDiscard = null; delete builds[which]; clearBadMinutes(which); save(); render(); } }, 'Discard'),
+            h('button', { class: 'ghost', id: 'discard-yes', onclick: () => { confirmDiscard = null; delete builds[which]; clearBadMinutes(which); backToCall(); save(); render(); } }, 'Discard'),
             h('button', { id: 'discard-no', onclick: () => { confirmDiscard = null; focusAfter = 'use-proposal'; render(); } }, 'Keep building'))
-          : h('button', { class: 'link', id: 'use-proposal', onclick: () => { if (touched(b)) { confirmDiscard = which; focusAfter = 'discard-no'; render(); return; } delete builds[which]; clearBadMinutes(which); save(); render(); } }, 'Use the booker\'s proposal instead'))),
+          : h('button', { class: 'link', id: 'use-proposal', onclick: () => { if (touched(b)) { confirmDiscard = which; focusAfter = 'discard-no'; render(); return; } delete builds[which]; clearBadMinutes(which); backToCall(); save(); render(); } }, 'Use the booker\'s proposal instead'))),
       // The active bout.
       h('section', { class: 'bout-editor', 'aria-labelledby': 'bout-title' },
         h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
@@ -9904,7 +9942,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
    * One card's crowds (D191): the booker's note on the towns its nights play, for the bout it's about (the highest DQ when
    * he names one, else the highest screwy finish), and the figures behind it for the card's Forecast details.
    */
-  const cardCrowds = (which: 'loop' | 'big'): { say: string; at: string | null; figs: HTMLElement[] } | null => {
+  const cardCrowds = (which: 'loop' | 'big'): { say: string; town: string; at: string | null; figs: HTMLElement[] } | null => {
     const g = game!;
     if (!g.world.style) return null;
     const card = cardOf(which), dc = g.world.promotion?.staff.announcer.grades.damageControl ?? 50, lv = level();
@@ -9926,7 +9964,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     // His own finish, which the town won't like (the 0.64.0 playtest): he says why he keeps it.
     const idea = at ? hisIdea(card, at, positionLabel(card.matches.indexOf(at), card.matches.length)) : null;
     const keep = idea ? ` I'm keeping it anyway: ${ideaReason(idea.why, idea.finish, nameOf, pro, level() as IdeaLevel)}` : '';
-    return { say: say + keep, at: at?.id ?? null, figs };
+    return { say: say + keep, town: say, at: at?.id ?? null, figs };
   };
   const weekChoice = (): HTMLElement | null => {
     if (builds.loop || builds.big) return null;
@@ -11987,7 +12025,10 @@ function continueFromResults(): void {
   const wasOpen = resultsOpen && game.resultsDue === undefined;
   delete game.resultsDue;
   resultsOpen = false;
-  if (!wasOpen) commitNote(`Results filed. ${weekLabel(game.world.week + 1).replace(/^Year \d+ · /, '')} opens on the office.`, 'owner');
+  // The week ahead opens on the Office, or, with nothing owed there, on the call of its main event (BACKLOG 78).
+  const wk = weekLabel(game.world.week + 1).replace(/^Year \d+ · /, '');
+  const calling = game.officeAuto === game.world.week + 1 && (builds.big?.call || builds.loop?.call);
+  if (!wasOpen) commitNote(calling ? `Results filed. ${wk} opens on the call of ${builds.big?.call ? 'Saturday\'s' : 'its'} main event.` : `Results filed. ${wk} opens on the office.`, calling ? 'cards' : 'owner');
   if (!wasOpen && !dueReview() && screen !== 'end') pickTurn();
   focusDesk = true;
   save();

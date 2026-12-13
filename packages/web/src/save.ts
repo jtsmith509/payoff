@@ -469,6 +469,8 @@ function bookingStage(r: Record<string, unknown>): string | null {
   if (b && (b.week === r.answersWeek || r.answersWeek === undefined)) {
     const tab = b.tab === 'big' ? 'big' : 'loop';
     const card = isObj(b[tab]) ? b[tab] : null;
+    // The call of the main event (BACKLOG 78) is the week's one decision, not a build in progress.
+    if (card && card.call === true) return tab === 'big' ? 'Calling Saturday\'s main event' : 'Calling the main event';
     if (card && Array.isArray(card.slots)) {
       const slots = card.slots as unknown[], n = slots.length;
       const locked = slots.filter((x) => isObj(x) && x.locked === true).length;
