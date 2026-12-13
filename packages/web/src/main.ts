@@ -680,7 +680,8 @@ function guardBar(bar: HTMLElement): void {
   bar.addEventListener('click', (e) => {
     const btn = (e.target as Element | null)?.closest('button');
     if (!btn) return;
-    const press: BarPress = { at: performance.now(), x: e.clientX, y: e.clientY, touch: pressByTouch, id: btn.id || (btn.textContent ?? '') };
+    // When the press happened, not when it was handled: a second tap waits while the first one's screen renders.
+    const press: BarPress = { at: e.timeStamp, x: e.clientX, y: e.clientY, touch: pressByTouch, id: btn.id || (btn.textContent ?? '') };
     if (strayPress(lastBarPress, press, e.detail)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     lastBarPress = press;
   }, true);
@@ -9127,10 +9128,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       // the bare pairing; the stipulation against the owner's winner and finish; the length against those and his stipulation.
       const ask = (x: BoutPlan) => suggestBout(assist, b.slots.map((y, k) => (k === b.active ? x : y)), b.active, C) ?? null;
       const call = ask(askFor('pairing', s)), minCall = ask(askFor('minutes', s));
-      // His stipulation for a pairing he booked, while the owner's winner and finish are his (or not yet chosen), is the
-      // one on his card (the mobile playtest, High 02): asked afresh for the bare pairing he could say none.
+      // His stipulation, kept from his card (the guided main event, the mobile playtest High 02), is marked his while the
+      // owner's winner and finish are his or not yet chosen; asked afresh for the bare pairing he could say none. A
+      // stipulation left open is asked of him as the fill will ask it.
       const his = base.matches.find((x) => pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(pair[0], pair[1]));
-      const stipCall = his && (!s.plannedWinner || s.plannedWinner === his.plannedWinner) && (!s.finish || s.finish === his.finish)
+      const stipCall = his && s.stip !== undefined && (s.stip ?? null) === (his.stip ?? null)
+        && (!s.plannedWinner || s.plannedWinner === his.plannedWinner) && (!s.finish || s.finish === his.finish)
         ? { stip: his.stip ?? null } : ask(askFor('stip', s));
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
       const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;

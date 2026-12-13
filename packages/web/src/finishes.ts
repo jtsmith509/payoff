@@ -66,7 +66,8 @@ export function stipOptions(kind: CardKind, slot: BoutPlan, rules: FinishRules |
  */
 export function guideSlot(m: MatchBooking): BoutPlan {
   return { wrestlers: [m.wrestlers[0], m.wrestlers[1]], minutes: m.minutes, minutesBy: 'booker',
-    ...(m.stip ? { stip: m.stip, ...(m.falls ? { falls: m.falls } : {}) } : {}) };
+    // A fall apiece belongs to his draw, which isn't carried: the score follows the player's finish (pickFinish).
+    ...(m.stip ? { stip: m.stip, ...(m.falls && m.falls !== '1-1' ? { falls: m.falls } : {}) } : {}) };
 }
 
 /** The finish table's rows: clean, dirty, DQ, and under the rules a time-limit draw; a falls bout's rows carry its score. */

@@ -22,6 +22,9 @@ describe('a stray second press on the action bar (the mobile playtest, High 01)'
     expect(strayPress(mouse, run({ touch: false }), 1)).toBe(false);
     expect(strayPress(mouse, run({ touch: false }), 2)).toBe(true);
   });
+  it('lets a keyboard or assistive press through (no pointer, so no click count)', () => {
+    expect(strayPress(review, run(), 0)).toBe(false);
+  });
   it('lets the first press through', () => {
     expect(strayPress(null, run(), 1)).toBe(false);
   });

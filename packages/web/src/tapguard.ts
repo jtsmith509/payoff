@@ -15,7 +15,8 @@ export const STRAY_TAP_PX = 24;
 
 /** Whether `cur` is the stray second half of a double press that began with `prev` on a different button. */
 export function strayPress(prev: BarPress | null, cur: BarPress, clicks: number): boolean {
-  if (!prev || prev.id === cur.id) return false;
+  // A keyboard or assistive press has no pointer and no click count: it is always meant.
+  if (!prev || prev.id === cur.id || clicks === 0) return false;
   // The browser already counted a double-click: its second click is never meant for the button that replaced the first.
   if (clicks >= 2) return true;
   return (prev.touch || cur.touch) && cur.at - prev.at < STRAY_TAP_MS

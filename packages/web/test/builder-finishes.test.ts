@@ -144,6 +144,9 @@ describe('the guided main event starts from the booker\'s whole proposal (the mo
     const { stip: _s, falls: _f, ...plain } = main;
     expect(guideSlot(plain)).toEqual({ wrestlers: ['logan', 'rourke'], minutes: 20, minutesBy: 'booker' });
   });
+  it('leaves a fall apiece behind with his draw, so the slot stays legal until the player picks a finish', () => {
+    expect(guideSlot({ ...main, finish: 'draw', falls: '1-1' })).toEqual({ wrestlers: ['logan', 'rourke'], minutes: 20, minutesBy: 'booker', stip: 'falls' });
+  });
   it('locks his format through the player\'s own winner and finish', () => {
     const s = pickFinish({ ...guideSlot(main), plannedWinner: 'logan' }, 'dq');
     expect([s.stip, s.falls, s.minutes]).toEqual(['falls', '2-1', 20]);
