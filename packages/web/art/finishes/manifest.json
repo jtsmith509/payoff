@@ -1,0 +1,457 @@
+{
+  "version": 1,
+  "heads": [
+    {
+      "file": "heads/midnight-condor.webp",
+      "portrait": "named/midnight-condor.webp",
+      "chin": [
+        145,
+        468
+      ],
+      "crown": [
+        145,
+        5
+      ]
+    },
+    {
+      "file": "heads/ed-easton.webp",
+      "portrait": "named/ed-easton.webp",
+      "chin": [
+        164,
+        425
+      ],
+      "crown": [
+        164,
+        6
+      ]
+    },
+    {
+      "file": "heads/abe-slade.webp",
+      "portrait": "named/abe-slade.webp",
+      "chin": [
+        158,
+        372
+      ],
+      "crown": [
+        158,
+        6
+      ]
+    },
+    {
+      "file": "heads/flash-radford.webp",
+      "portrait": "named/flash-radford.webp",
+      "chin": [
+        186,
+        457
+      ],
+      "crown": [
+        186,
+        6
+      ]
+    },
+    {
+      "file": "heads/w-strong-u30-01.webp",
+      "portrait": "pool/w-strong-u30-01.webp",
+      "chin": [
+        206,
+        440
+      ],
+      "crown": [
+        206,
+        6
+      ]
+    },
+    {
+      "file": "heads/w-lean-u30-01.webp",
+      "portrait": "pool/w-lean-u30-01.webp",
+      "chin": [
+        155,
+        408
+      ],
+      "crown": [
+        155,
+        23
+      ]
+    }
+  ],
+  "finishes": [
+    {
+      "id": "belt-1",
+      "size": [
+        1920,
+        1152
+      ],
+      "base": "belt-1.webp",
+      "react": "belt-1-react.webp",
+      "ropes": "belt-1-ropes.webp",
+      "hit": 0.3,
+      "order": [
+        "b",
+        "a",
+        "ref"
+      ],
+      "figures": {
+        "a": {
+          "builds": {
+            "light": {
+              "ink": "belt-1-a-light.webp",
+              "skin": "belt-1-a-light-skin.webp",
+              "trunks": "belt-1-a-light-trunks.webp",
+              "head": {
+                "chin": [
+                  927,
+                  326
+                ],
+                "crown": [
+                  941,
+                  171
+                ],
+                "rotate": 5,
+                "shade": 0.21,
+                "light": "left"
+              }
+            }
+          }
+        },
+        "b": {
+          "builds": {
+            "heavy": {
+              "ink": "belt-1-b-heavy.webp",
+              "skin": "belt-1-b-heavy-skin.webp",
+              "trunks": "belt-1-b-heavy-trunks.webp",
+              "head": {
+                "chin": [
+                  246,
+                  615
+                ],
+                "crown": [
+                  217,
+                  480
+                ],
+                "rotate": -12,
+                "shade": 0.43,
+                "light": "left"
+              }
+            }
+          }
+        },
+        "ref": {
+          "ink": "belt-1-ref.webp"
+        }
+      },
+      "contacts": {
+        "belt": [
+          1103,
+          545
+        ],
+        "grip": [
+          942,
+          564
+        ]
+      }
+    },
+    {
+      "id": "belt-2",
+      "size": [
+        1920,
+        1152
+      ],
+      "base": "belt-2.webp",
+      "react": "belt-2-react.webp",
+      "ropes": "belt-2-ropes.webp",
+      "hit": 0.3,
+      "order": [
+        "b",
+        "a",
+        "ref"
+      ],
+      "figures": {
+        "a": {
+          "builds": {
+            "light": {
+              "ink": "belt-2-a-light.webp",
+              "skin": "belt-2-a-light-skin.webp",
+              "trunks": "belt-2-a-light-trunks.webp",
+              "head": {
+                "chin": [
+                  946,
+                  326
+                ],
+                "crown": [
+                  949,
+                  170
+                ],
+                "rotate": 1,
+                "shade": 0.21,
+                "light": "left"
+              }
+            }
+          }
+        },
+        "b": {
+          "builds": {
+            "heavy": {
+              "ink": "belt-2-b-heavy.webp",
+              "skin": "belt-2-b-heavy-skin.webp",
+              "trunks": "belt-2-b-heavy-trunks.webp",
+              "head": {
+                "chin": [
+                  246,
+                  615
+                ],
+                "crown": [
+                  217,
+                  480
+                ],
+                "rotate": -12,
+                "shade": 0.43,
+                "light": "left"
+              }
+            }
+          }
+        },
+        "ref": {
+          "ink": "belt-2-ref.webp"
+        }
+      },
+      "contacts": {
+        "belt": [
+          792,
+          58
+        ],
+        "grip": [
+          1153,
+          150
+        ]
+      }
+    },
+    {
+      "id": "tap-1",
+      "size": [
+        1920,
+        1152
+      ],
+      "base": "tap-1.webp",
+      "react": "tap-1-react.webp",
+      "ropes": "tap-1-ropes.webp",
+      "hit": 0.55,
+      "order": [
+        "ref",
+        "a",
+        "b"
+      ],
+      "figures": {
+        "a": {
+          "builds": {
+            "light": {
+              "ink": "tap-1-a-light.webp",
+              "skin": "tap-1-a-light-skin.webp",
+              "trunks": "tap-1-a-light-trunks.webp",
+              "head": {
+                "chin": [
+                  865,
+                  241
+                ],
+                "crown": [
+                  843,
+                  32
+                ],
+                "rotate": -6,
+                "shade": 0.22,
+                "light": "left"
+              }
+            },
+            "heavy": {
+              "ink": "tap-1-a-heavy.webp",
+              "skin": "tap-1-a-heavy-skin.webp",
+              "trunks": "tap-1-a-heavy-trunks.webp",
+              "head": {
+                "chin": [
+                  865,
+                  241
+                ],
+                "crown": [
+                  843,
+                  36
+                ],
+                "rotate": -6,
+                "shade": 0.22,
+                "light": "left"
+              }
+            },
+            "giant": {
+              "ink": "tap-1-a-giant.webp",
+              "skin": "tap-1-a-giant-skin.webp",
+              "trunks": "tap-1-a-giant-trunks.webp",
+              "head": {
+                "chin": [
+                  865,
+                  241
+                ],
+                "crown": [
+                  845,
+                  51
+                ],
+                "rotate": -6,
+                "shade": 0.22,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "tap-1-a-lean.webp",
+              "skin": "tap-1-a-lean-skin.webp",
+              "trunks": "tap-1-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  865,
+                  241
+                ],
+                "crown": [
+                  844,
+                  41
+                ],
+                "rotate": -6,
+                "shade": 0.22,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "tap-1-a-strong.webp",
+              "skin": "tap-1-a-strong-skin.webp",
+              "trunks": "tap-1-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  865,
+                  241
+                ],
+                "crown": [
+                  844,
+                  41
+                ],
+                "rotate": -6,
+                "shade": 0.22,
+                "light": "left"
+              }
+            }
+          }
+        },
+        "b": {
+          "builds": {
+            "light": {
+              "ink": "tap-1-b-light.webp",
+              "skin": "tap-1-b-light-skin.webp",
+              "trunks": "tap-1-b-light-trunks.webp",
+              "over": "tap-1-b-light-over.webp",
+              "head": {
+                "chin": [
+                  542,
+                  898
+                ],
+                "crown": [
+                  627,
+                  724
+                ],
+                "rotate": 26,
+                "shade": 0.43,
+                "light": "left"
+              }
+            },
+            "heavy": {
+              "ink": "tap-1-b-heavy.webp",
+              "skin": "tap-1-b-heavy-skin.webp",
+              "trunks": "tap-1-b-heavy-trunks.webp",
+              "over": "tap-1-b-heavy-over.webp",
+              "head": {
+                "chin": [
+                  542,
+                  898
+                ],
+                "crown": [
+                  627,
+                  723
+                ],
+                "rotate": 26,
+                "shade": 0.43,
+                "light": "left"
+              }
+            },
+            "giant": {
+              "ink": "tap-1-b-giant.webp",
+              "skin": "tap-1-b-giant-skin.webp",
+              "trunks": "tap-1-b-giant-trunks.webp",
+              "over": "tap-1-b-giant-over.webp",
+              "head": {
+                "chin": [
+                  542,
+                  898
+                ],
+                "crown": [
+                  622,
+                  734
+                ],
+                "rotate": 26,
+                "shade": 0.43,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "tap-1-b-lean.webp",
+              "skin": "tap-1-b-lean-skin.webp",
+              "trunks": "tap-1-b-lean-trunks.webp",
+              "over": "tap-1-b-lean-over.webp",
+              "head": {
+                "chin": [
+                  542,
+                  903
+                ],
+                "crown": [
+                  625,
+                  733
+                ],
+                "rotate": 26,
+                "shade": 0.43,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "tap-1-b-strong.webp",
+              "skin": "tap-1-b-strong-skin.webp",
+              "trunks": "tap-1-b-strong-trunks.webp",
+              "over": "tap-1-b-strong-over.webp",
+              "head": {
+                "chin": [
+                  542,
+                  903
+                ],
+                "crown": [
+                  625,
+                  733
+                ],
+                "rotate": 26,
+                "shade": 0.43,
+                "light": "left"
+              }
+            }
+          }
+        },
+        "ref": {
+          "ink": "tap-1-ref.webp"
+        }
+      },
+      "contacts": {
+        "grip": [
+          818,
+          544
+        ],
+        "elbow": [
+          845,
+          640
+        ],
+        "tap": [
+          205,
+          1024
+        ]
+      }
+    }
+  ]
+}
