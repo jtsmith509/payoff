@@ -1,0 +1,66 @@
+/**
+ * The Courier's lead after a called main event (BACKLOG 78): the call, the result, the forecast at lock time against
+ * the house, and the feud's heat, then one next decision. Pure: the page records the call when the week runs and hands
+ * over the outcome once it's applied. On Hard the lead is words only.
+ */
+import type { FinishType } from '@payoff/engine';
+
+/** A called main event as the week ran it: the pair and the call by name, and the forecast going in. */
+export interface CallRecord {
+  week: number;
+  which: 'loop' | 'big';
+  a: string;
+  b: string;
+  /** null: a draw. */
+  winner: string | null;
+  finish: FinishType;
+  /** The card's crowd a night, as forecast (the loop on Easy and Normal); null when there's no figure to compare. */
+  crowd: { lo: number; hi: number } | null;
+  /** The pair's heat going in, as the Feuds view reads it; null when not known. */
+  heatBefore: number | null;
+  level: 'easy' | 'normal' | 'hard';
+}
+
+/** What happened: the main event's result, the card's average paid a night, and the pair's heat after the week. */
+export interface CallOutcome {
+  winner: string | null;
+  finish: FinishType;
+  crowd: number | null;
+  heatAfter: number | null;
+  ended: boolean;
+}
+
+const n = (x: number) => Math.round(x).toLocaleString('en-US');
+
+/** The lead's lines, in order. */
+export function callLead(r: CallRecord, o: CallOutcome, words: { finish: (f: FinishType) => string }): string[] {
+  const out: string[] = [];
+  const called = r.winner === null ? `You called a draw between ${r.a} and ${r.b}.` : `You called ${r.winner} over ${r.winner === r.a ? r.b : r.a} ${words.finish(r.finish)}.`;
+  const same = o.winner === r.winner;
+  const result = o.winner === null ? (same ? 'It went to the time limit.' : 'It went to a draw instead.') : same ? `${o.winner} won.` : `${o.winner} won instead.`;
+  out.push(`${called} ${result}`);
+  if (r.level !== 'hard' && o.crowd !== null) {
+    out.push(r.crowd ? `Forecast ${n(r.crowd.lo)}–${n(r.crowd.hi)} a night; they drew ${n(o.crowd)}.` : `They drew ${n(o.crowd)} a night.`);
+  }
+  if (r.heatBefore !== null) {
+    if (o.ended) out.push('Their feud is over.');
+    else if (o.heatAfter !== null) {
+      const d = o.heatAfter - r.heatBefore;
+      out.push(r.level === 'hard'
+        ? (d > 0.05 ? 'Their feud heated up.' : d < -0.05 ? 'Their feud cooled.' : 'Their feud\'s heat held.')
+        : `Their feud's heat went from ${r.heatBefore.toFixed(2)} to ${o.heatAfter.toFixed(2)}.`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The one decision the call leaves for next week, in order: a feud that ended needs a new opponent for its winner, a
+ * headliner plan names its next need, a feud ready for its blowoff is run back or ended, else it keeps building.
+ */
+export function nextCall(x: { a: string; b: string; winner: string | null; ended: boolean; ready: boolean; need: string | null }): string | null {
+  if (x.ended) return x.winner ? `Next week: find ${x.winner} a new opponent.` : `Next week: find ${x.a} and ${x.b} new opponents.`;
+  if (x.need) return `Next week: ${x.need}${/[.!?]$/.test(x.need) ? '' : '.'}`;
+  if (x.ready) return `Next week: run ${x.a}–${x.b} back or end it.`;
+  return `Next week: keep building ${x.a}–${x.b}.`;
+}

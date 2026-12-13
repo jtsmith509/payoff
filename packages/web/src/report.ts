@@ -105,6 +105,8 @@ export interface WeekReport {
   title?: string[];
   /** The week's last change to the championship, as a fact (Codex R12): a new champion (by name) or a vacancy. */
   champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
+  /** The Courier's lead when the owner called the main event (BACKLOG 78): the call against what happened, and next week's decision. */
+  call?: { lead: string[]; next: string | null };
   /**
    * Each time a belt changed hands this week, as the title result settled it (absent in older saves and archived weeks):
    * the bout by its match ID and night, the new holder and the one he beat by wrestler ID (null: it was vacant). Only a

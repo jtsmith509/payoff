@@ -59,6 +59,7 @@ import { keptFalls, lineWords } from './finish-words';
 import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { bookerPromoCall, promoForecast } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
+import { callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
@@ -776,6 +777,17 @@ function crowdRange(x: { low: number; mid: number; high: number }): string {
  * no money (D127 G2). On Hard, words: a bigger draw, a smaller one, or about the same.
  */
 function cardCrowdLine(d: CardsDecision, mine: Card): string { return cardCrowd(d, mine).line; }
+/** The loop card's crowd a night as `cardCrowd` shows it (BACKLOG 78), in figures; null on Hard or with no forecast. */
+function cardCrowdFigures(d: CardsDecision, mine: Card): { lo: number; hi: number } | null {
+  const ov = lastOwnerView && lastOwnerView.calendar.week === d.view.calendar.week ? lastOwnerView : null;
+  const pr = (game!.answers.owner?.ticketPrice ?? game!.world.promotion?.ticketPrice) as Cents | undefined;
+  if (!ov || pr === undefined || blind()) return null;
+  const f = priceForecast(ov, pr, C, loopTowns(ov.calendar), drawFactor(d.view, mine, d.proposal.loop, C));
+  if (!f || !f.towns.length) return null;
+  // The forecast is the week's loop, summed over its towns; the lead sets it against the house a night.
+  const n = f.towns.length, x = { low: f.crowd.low / n, mid: f.crowd.mid / n, high: f.crowd.high / n };
+  return level() === 'easy' ? { lo: Math.round(x.mid - (x.mid - x.low) * EASY_NARROW), hi: Math.round(x.mid + (x.high - x.mid) * EASY_NARROW) } : { lo: Math.round(x.low), hi: Math.round(x.high) };
+}
 /**
  * The same, twice (D183): `line` the whole statement for the card's Forecast details, `short` the figure for the card's
  * one summary line (" · 8,500–9,226 expected"), empty when there's nothing to say.
@@ -1893,7 +1905,47 @@ function noteMine(at: StepResult | null, cards: WeekCards | undefined = game?.an
   const his = (m: MatchBooking) => filled.bouts[m.id] === bookingSig(m);
   const owned = (m: MatchBooking) => filled.owned?.[m.id] === bookingSig(m);
   const same = (x: MatchBooking, y?: MatchBooking) => !!y && bookingSig(x) === bookingSig(y);
-  game.mine = { week: wk, ids: [...cards.loop.matches, ...(cards.big?.matches ?? [])].filter((m) => owned(m) || (!same(m, pm.get(m.id)) && !his(m))).map((m) => m.id), ...(approvingCards ? { approved: true } : {}) };
+  const call = callRecordOf(at.decision, cards, wk);
+  game.mine = { week: wk, ids: [...cards.loop.matches, ...(cards.big?.matches ?? [])].filter((m) => owned(m) || (!same(m, pm.get(m.id)) && !his(m))).map((m) => m.id), ...(approvingCards ? { approved: true } : {}), ...(call ? { call } : {}) };
+}
+/**
+ * The main event the owner called this week (BACKLOG 78), as the cards will run it, with the forecast going in: the
+ * loop card's crowd a night and the pair's heat as the Feuds view reads it. A pairing, winner or finish changed after
+ * the lock is still the owner's call, so it is read from the cards, not from the lock.
+ */
+function callRecordOf(d: CardsDecision, cards: WeekCards, wk: number): CallRecord | null {
+  const c = game?.called;
+  const card = c?.week === wk ? (c.which === 'big' ? cards.big : cards.loop) : undefined;
+  const m = card?.matches.at(-1);
+  if (!c || !card || !m) return null;
+  const [x, y] = m.wrestlers, lv = level();
+  return { week: wk, which: c.which, a: nameOf(x), b: nameOf(y), winner: m.finish === 'draw' || !m.plannedWinner ? null : nameOf(m.plannedWinner), finish: m.finish ?? 'clean',
+    crowd: c.which === 'loop' ? cardCrowdFigures(d, card) : null, heatBefore: bookerOf(game!.world)?.pairs.get(pairKeyOf(x, y))?.estHeat ?? null, level: lv === 'standard' ? 'normal' : lv };
+}
+const CALL_FINISH: Record<string, string> = { clean: 'by pinfall', dirty: 'with a dirty finish', dq: 'by DQ', draw: 'to a draw', no_contest: 'to a no contest' };
+/**
+ * The Courier's lead for a called main event (BACKLOG 78): the call against the main event as it ran on the called
+ * card's nights (a night that went otherwise is the one told), the card's average house, and the pair's heat after the
+ * week; then the one decision it leaves for next week. Null when the bout didn't run.
+ */
+function callLeadOf(call: CallRecord, rep: WeekReport, world: World, used: WeekAnswers): WeekReport['call'] | null {
+  const m = (call.which === 'big' ? used.cards?.big : used.cards?.loop)?.matches.at(-1);
+  if (!m) return null;
+  const key = pairKeyOf(m.wrestlers[0], m.wrestlers[1]);
+  const nights = rep.nights.filter((n) => (call.which === 'loop' ? n.kind === 'loop' : n.kind !== 'loop'));
+  const lines = nights.flatMap((n) => n.matches.filter((x) => x.id === m.id || (x.ids && pairKeyOf(x.ids[0], x.ids[1]) === key)));
+  if (!lines.length) return null;
+  const ran = lines.find((x) => x.winner !== call.winner) ?? lines[0]!;
+  const names = new Set([call.a, call.b]);
+  const ended = (rep.feudsEnded ?? []).some((f) => names.has(f.a) && names.has(f.b));
+  const crowd = nights.length ? nights.reduce((t, n) => t + n.attendance, 0) / nights.length : null;
+  const heatAfter = bookerOf(world)?.pairs.get(key)?.estHeat ?? null;
+  const lead = callLead(call, { winner: ran.winner, finish: ran.finish as FinishType, crowd, heatAfter, ended }, { finish: (f) => CALL_FINISH[f] ?? f });
+  // The headliner plan's next milestone: its blowoff, when that is next week's.
+  const head = (game!.plans ?? []).find((p) => p.headliner && pairKeyOf(p.who[0]!, p.who[1]!) === key && p.until === rep.week + 1);
+  const built = world.relationships.find((r) => pairKey(r.a, r.b) === key)?.program?.weeks ?? 0;
+  const next = nextCall({ a: call.a, b: call.b, winner: ran.winner ?? call.winner, ended, ready: built >= C.BLOWOFF_MIN_WEEKS, need: head ? `the blowoff at ${showWords(head.until)}` : null });
+  return { lead, next };
 }
 /** A booking as the owner sees it: the pair, the winner, the finish, the length and the blowoff call. */
 const bookingSig = (m: MatchBooking): string => [pairKeyOf(m.wrestlers[0], m.wrestlers[1]), m.plannedWinner, m.finish, m.minutes, m.blowoff ? 'b' : ''].join('|');
@@ -2302,6 +2354,9 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   const rep: WeekReport = { ...weekReport(g.world, result), ...(forecast ? { forecast } : {}) };
   const lines = decisionLines(g, result, rep, used);
   if (lines.length) rep.decisions = lines;
+  const call = g.mine?.week === g.world.week + 1 ? g.mine.call : undefined;
+  const lead = call ? callLeadOf(call, rep, result.world, used) : null;
+  if (lead) rep.call = lead;
   delete g.mine;
   delete g.filled;
   if (g.plans?.length || g.scripts?.length) {
@@ -11655,6 +11710,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   const misses = townRows.filter((x) => x.verdict === 'below' || x.verdict === 'above').length;
   const headline = weekHeadline(r, blind() || !fcTowns ? null : misses);
   return h('section', { class: 'summary review week-head', id: 'week-review', 'aria-labelledby': 'review-title' },
+    callLeadView(r, 'review-call', opts.headline === false ? 'next' : 'all'),
     opts.headline === false ? null : h('p', { class: 'headline', id: 'week-headline' }, headline),
     opts.headline === false ? null : callLines(r),
     opts.headline === false ? null : titleLines(r, 'title-lines'),
@@ -11873,6 +11929,16 @@ function boutFile(week: number, id: string): HTMLElement {
         h('td', { class: 'r stars' }, starText(m.critic)))),
       runs.length > 1 ? h('tr', { class: 'bg-total' }, h('td', {}, 'All nights'), h('td', { class: 'r num' }, paid.toLocaleString('en-US')), h('td', { colspan: final ? 5 : 4 })) : null)));
 }
+/**
+ * The called main event's lead (BACKLOG 78); nothing on a week not called. The Courier leads with the call, and the
+ * week in review under it opens on next week's decision; the review alone (the guide's last step) carries both.
+ */
+function callLeadView(r: WeekReport, id: string, part: 'all' | 'lead' | 'next' = 'all'): HTMLElement | null {
+  if (!r.call?.lead.length) return null;
+  const next = part !== 'lead' && r.call.next ? h('p', { class: 'call-next' }, r.call.next) : null;
+  if (part === 'next') return next ? h('div', { class: 'call-lead', id }, next) : null;
+  return h('div', { class: 'call-lead', id }, r.call.lead.map((l, k) => h('p', { class: k ? 'note' : 'call-lead-first' }, k ? l : h('b', {}, l))), next);
+}
 function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
   const home = game!.world.towns[0]?.name ?? 'Harbor City';
   const big = r.nights.find((n) => n.kind !== 'loop');
@@ -11882,6 +11948,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
   return h('article', { class: 'front-page', id: 'front-page', 'aria-labelledby': 'results-title' },
     h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${dayName(morningAfter(r.week))}, ${dateFull(morningAfter(r.week))} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
     h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, frontHeadline(r)),
+    callLeadView(r, 'courier-call', 'lead'),
     ((photo) => h('div', { class: `fp-lede${photo ? ' with-photo' : ''}` }, h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, forecastMisses(r))), photo))(big ? courierPhoto(r) : null),
     // The owner's calls on the first screen of the paper (D159): what he decided, and what came of it.
     callLines(r, true),

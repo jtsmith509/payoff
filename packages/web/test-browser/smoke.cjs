@@ -11191,6 +11191,55 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && desk.turn?.shown && desk.last?.shown && desk.folds === 0 && errors.length === 0,
       `on a phone the week turn and last week fold to one line each and open in place; on a desk both show whole (${JSON.stringify(r)})`);
   }
+  // 180. Call the main event (BACKLOG 78): the Courier leads with the call: what was called, what happened, the house
+  // and the heat; the week in review under it opens on next week's decision. A delegated week keeps today's paper.
+  {
+    const toResults = async (page) => {
+      for (let k = 0; k < 14; k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#results-continue')) return;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+    };
+    const a = await fresh(browser);
+    await newRun(a.page);
+    await a.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await a.page.$('#intro-close')) await a.page.click('#intro-close');
+    await a.page.click('#confirm-owner');
+    await a.page.waitForSelector('#call', { timeout: 60000 });
+    const pair = await a.page.$$eval('#call .fo-side', (es) => es.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+    await toResults(a.page);
+    const courier = ((await a.page.textContent('#courier-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+    const review = ((await a.page.textContent('#review-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+    // Reloaded, the paper still leads with the call: the lead is kept with the week's report.
+    await a.page.reload();
+    await continueRun(a.page);
+    await a.page.waitForSelector('#see-results, #results-continue', { timeout: 60000 });
+    if (await a.page.$('#see-results')) await a.page.click('#see-results');
+    const kept = await a.page.waitForSelector('#courier-call', { timeout: 30000 }).then(() => true, () => false);
+    const errA = a.errors;
+    await a.ctx.close();
+    const b = await fresh(browser);
+    await newRun(b.page);
+    await b.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await b.page.$('#intro-close')) await b.page.click('#intro-close');
+    await b.page.click('#confirm-owner');
+    await b.page.waitForSelector('#call', { timeout: 60000 });
+    await b.page.click('#delegate-run');
+    await toResults(b.page);
+    const delegated = !(await b.page.$('#courier-call')) && !(await b.page.$('#review-call'));
+    const errs = [...errA, ...b.errors];
+    await b.ctx.close();
+    // The forecast is the card's crowd a night, the same unit as the house it's set against (not the week's total).
+    const fc = /Forecast ([\d,]+)–([\d,]+) a night; they drew ([\d,]+)\./.exec(courier);
+    const num = (x) => Number(x.replace(/,/g, ''));
+    const sameUnit = !fc || (num(fc[1]) <= 2 * num(fc[3]) && num(fc[2]) >= num(fc[3]) / 2);
+    check(/^You called /.test(courier) && pair.length === 2 && pair.every((n) => courier.includes(n)) && /^Next week: /.test(review) && kept && delegated && sameUnit && errs.length === 0,
+      `the Courier leads with the call and the review with next week's decision; a delegated week doesn't (${JSON.stringify({ pair, courier, review, kept, delegated })}; ${errs.join(' | ').slice(0, 200)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
