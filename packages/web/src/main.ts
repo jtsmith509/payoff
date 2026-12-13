@@ -7808,13 +7808,16 @@ function changeAnswer(key: string): void {
   if (!game) return;
   const kept = key === 'cards' ? game.answers.cards : undefined;
   const office = key === 'owner' ? game.answers.owner : undefined;
+  // A locked call comes back with the cards it was locked into (the final review), even when they match the booker's.
+  const called = key === 'cards' && game.called?.week === game.world.week + 1 ? game.called : undefined;
   // Reopened, the Office waits for the player this week rather than being taken as it stands again (BACKLOG 78).
   if (key === 'owner') { game.officeOpen = game.world.week + 1; delete game.officeAuto; }
   answer((a) => clearKey(a, key));
   // The Office reopens as it was set, not as the office suggested (D180): changing it starts from your choices.
   if (office && step?.kind === 'decision' && step.decision.kind === 'owner') { setDraft(step.decision.key, ownerDraftOf(office), false); render(); }
-  if (kept && step?.kind === 'decision' && step.decision.kind === 'cards' && JSON.stringify(kept) !== JSON.stringify(step.decision.proposal)) {
+  if (kept && step?.kind === 'decision' && step.decision.kind === 'cards' && (called || JSON.stringify(kept) !== JSON.stringify(step.decision.proposal))) {
     cardsNotice = 'Your cards are back as you submitted them.';
+    if (called) game.called = called;
     // The call opened as the step came back, before the cards did (BACKLOG 78): the submitted cards are the week's now.
     if (builds.loop?.call) delete builds.loop;
     if (builds.big?.call) delete builds.big;

@@ -311,7 +311,9 @@ async function openList(page) {
 /** Run the week's cards: the week's own Run button while the booker's card stands, else the bar's Approve and run (D131 J1). */
 async function runCards(page) {
   await page.waitForSelector('#run-booker, #approve-run, #call-lock');
-  // The week opens on the call of its main event (BACKLOG 78): take Stan's call, then run.
+  // The week opens on the call of its main event (BACKLOG 78): take Stan's call, then run. From the loop card's tab on a
+  // big week, Saturday's open call holds the week (the final review): back to it first.
+  if (await page.$('#back-to-call')) { await page.click('#back-to-call'); await page.waitForSelector('#call-lock'); }
   if (await page.$('#call-lock')) await takeCall(page);
   if (await page.isVisible('#run-booker').catch(() => false)) await page.click('#run-booker');
   else await page.click('#approve-run');
