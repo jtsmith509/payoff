@@ -1,0 +1,160 @@
+# Finish brief (BACKLOG 76, the wrestling itself)
+
+The brief for the painted match finishes that replace the pixel ring shot: the picture of the main event's decisive
+moment that opens the results on a big night. The images are generated outside this repo (by Codex) and delivered here;
+the game code that shows them is written separately. This file is the contract between the two: what each image shows,
+its size, its layers, its name and the facts recorded about it. Read the portrait brief (`docs/art/PORTRAIT-BRIEF.md`)
+and the scene brief (`docs/art/SCENE-BRIEF.md`) first: the period, the people, the palette and treatment B come from
+them.
+
+## What the finishes are for
+
+The finish is the payoff of the whole game: the week's booking, the feud, the crowd, settled in one picture. Today it is
+the last thing still in pixel art, and it sits under the painted arena. It must be some of the best artwork in the game.
+
+The finish shows **these** wrestlers: the champion the player built, the giant they booked to look like a giant. So
+it is **composited**: the bodies are painted in layers, and the game sets each wrestler's own painted portrait head on
+them, colours their skin and trunks, and stacks the layers. The pixel version (`packages/web/src/ringshot.ts`) shows
+the poses each finish needs; keep what happens, not the look.
+
+**The biggest risk is the pasted-on head**, above all in a hold or with a man on the mat. Every rule under
+"Compositing" exists to prevent it, and the style frames exist to prove it before anything else is painted.
+
+## The look
+
+- **Treatment B** (the scene brief's program-cover illustration): painted gouache and poster paint, four or five flat
+  inks from the game's palette, slight misregistration and paper grain. Full colour, not halftone.
+- **The same arena.** The ring and the house are the painted `arena-inside`: the same ring ropes and posts, the lights
+  overhead, the house in shadow behind the ropes, moonlight and lamplight falling as in the scenes. The light on the
+  bodies comes from the ring lights above and a little to the left, and every head's lighting in the manifest matches it.
+- **Readable at 200 px and fine at 480 px.** The picture is shown 200–480 px wide. Big shapes, clear silhouettes, the
+  two bodies apart in value from the mat and the house. Check every image at both sizes.
+- **Builds read without faces.** A giant fills the frame; a light heavyweight is lean and quick. Abe Slade must look
+  enormous with his head covered.
+- **Period-true, 1950–52.** Trunks and boots, the referee's white shirt and bow tie, no modern gear, no logos.
+
+## Never
+
+- No real person's likeness, no real promotion, arena, belt, brand or logo.
+- No text, numbers or lettering anywhere: the game sets every word.
+- No faces painted on the wrestlers' bodies: the head is always left out for the game to set (see below). The referee's
+  face and the crowd are painted, small and unnamed.
+- No borders or rounded corners.
+
+## The canvas
+
+- **5 : 3.** Game units 480 × 288; masters at 4×, **1920 × 1152**, WebP quality 90, sRGB. The game derives the small
+  copies.
+- **Bases are opaque; layers are full-canvas WebP with alpha,** the same pixel size, holding only their part at its
+  final position. Every layer lines up with its base when stacked.
+- One camera for every finish: ringside, a little above the mat, the near ropes low across the foot of the frame.
+
+## What each finish shows
+
+Two paintings per finish (the owner, 2026-12-13): **the moment**, then **the result**. The game shows the moment with
+the crowd rising on the impact, then cuts to the result and holds it.
+
+| Id | The moment (`-1`) | The result (`-2`) |
+|---|---|---|
+| `belt` | The referee hands the belt to the new champion, the beaten man down behind | The champion holds the belt overhead, the referee raising the other arm |
+| `knee` | The winner drops a knee across the loser on the mat | The referee raises the winner's hand over the loser on the mat |
+| `slam` | The winner slams the loser, both in the air or just landing | As `knee`'s result |
+| `tap` | The winner holds the loser in a submission on the mat; the loser's hand slaps the mat | The referee raises the winner's hand, the loser sitting up holding the hurt arm |
+| `stoppage` | The same hold; the referee lifts the loser's limp arm | The referee waves it off and raises the winner's hand |
+| `decisive` | The loser flat on the mat, the winner standing over, the referee signalling for the bell | As `knee`'s result |
+| `called_off` | No winner (a draw, a disqualification, a finish that broke down): the referee steps between the two, both on their feet | The referee waves it off, both men held apart, no hand raised |
+
+Where two results read "as `knee`'s", one painting may serve them; say so in the manifest (`"same": "knee-2"`).
+
+## The layers of one painting
+
+Stacked bottom to top:
+
+1. **`<id>-<n>`, the base** (opaque): the house, the ring, the mat, the ropes behind. Two variants of the house: the base
+   is a full house; **`-thin`** a sparse one (the game picks by the night's attendance).
+2. **`-react`**: the people in the front rows who rise on the impact, arms up (the game fades it in on the hit).
+3. **The figures, back to front** (in the manifest's order for that painting). For each figure (`a`, `b`, and the
+   referee `ref`):
+   - **`-<figure>-<build>`**, the ink layer: everything but the skin and trunks (boots, kneepads, outline, cast
+     shadow on the mat, a hand's knuckles where shading matters), painted at full colour.
+   - **`-<figure>-<build>-skin`** and **`-trunks`**: the skin and the trunks painted **in grey values only** (light to
+     shadow), alpha the coverage. The game multiplies each by the wrestler's own skin tone and trunks colour.
+   - **`-<figure>-<build>-over`** (only where needed): what passes **in front of that figure's own head**, a hand
+     gripping the face, a forearm across the throat, the opponent's leg. The game sets the head between the body and
+     this layer.
+   - The referee is one painted layer (`-ref`), not recoloured.
+4. **`-ropes`**: the near ropes and post across the front.
+5. **`-cage`**: the steel cage mesh and frame, in front of everything; the game shows it for a cage match.
+
+**Figures and builds.** `a` is the winner (in `called_off`, the man on the left), `b` the loser. Every pose is painted
+in **every build for both figures**, so any winner can meet any loser: men `light` (light heavyweight, 170–205 lb),
+`heavy` (heavyweight, 205–280 lb) and `giant` (6′4″ and over, 300 lb and up); women `lean` and `strong`. The builds of
+one figure share the pose's **contact points** (where hands meet the opponent, where a knee lands, where the hold
+locks), recorded in the manifest, so a giant's arm reaches the same place on a light heavyweight that a light
+heavyweight's does on a giant. Men's builds meet only men's, women's only women's.
+
+## Compositing: the heads
+
+- **Heads are cut from the existing portraits,** not repainted: Codex delivers a cutout of every portrait's head and
+  neck with alpha, `heads/<portrait stem>.webp` (the named cast but Stan, the pool), at the portrait master's
+  resolution, cropped to the head and neck with a little collar, the mask included for a masked man.
+- **Each body leaves its head out** and records, in the manifest, where the head goes: the chin and crown points, the
+  rotation in degrees, and the lighting (a shade from 0 to 1 and the side the light falls from). The game scales the
+  cutout to the chin and crown, rotates it, and shades it to match.
+- **The face stays within about 35° of the camera.** The portraits are painted facing us; a head turned further looks
+  pasted on. Where the action turns a face away (face down on the mat, buried in a hold), the `-over` layer or the
+  other body covers most of it, so only hair, mask or ear shows.
+- **Shadows join the head to the body:** each body's ink layer carries the neck's shadow and the collar's line under
+  where the chin lands, and the cast shadow on the mat includes the head.
+- **No mirroring.** The portraits are likenesses; a mirrored face is a different man. Poses keep each head turned the
+  way its portrait looks, or within the 35° above.
+
+## The manifest
+
+`packages/web/art/finishes/manifest.json`, one entry per painting:
+
+```json
+{ "version": 1,
+  "heads": [{ "file": "heads/abe-slade.webp", "portrait": "named/abe-slade.webp", "chin": [380, 610], "crown": [384, 120] }],
+  "finishes": [
+    { "id": "tap-1", "size": [1920, 1152], "base": "tap-1.webp", "thin": "tap-1-thin.webp", "react": "tap-1-react.webp",
+      "ropes": "tap-1-ropes.webp", "cage": "tap-1-cage.webp", "hit": 0.55,
+      "order": ["b", "a", "ref"],
+      "figures": {
+        "a": { "builds": { "giant": { "ink": "tap-1-a-giant.webp", "skin": "tap-1-a-giant-skin.webp", "trunks": "tap-1-a-giant-trunks.webp",
+                                      "head": { "chin": [900, 520], "crown": [905, 330], "rotate": -12, "shade": 0.35, "light": "left" } } } },
+        "b": { "builds": { "light": { "ink": "tap-1-b-light.webp", "skin": "tap-1-b-light-skin.webp", "trunks": "tap-1-b-light-trunks.webp",
+                                      "over": "tap-1-b-light-over.webp",
+                                      "head": { "chin": [1010, 760], "crown": [1180, 700], "rotate": 68, "shade": 0.6, "light": "left" } } } },
+        "ref": { "ink": "tap-1-ref.webp" } },
+      "contacts": { "grip": [980, 700] } }
+  ] }
+```
+
+Points are `[x, y]` in the master's pixels. `hit` is the moment of impact in seconds for the crowd (the pixel shot's
+timings: belt 0.3, knee 0.45, slam 0.35, tap and stoppage 0.55, decisive and called_off 0.35). `same` replaces a
+result's layers with another's.
+
+## Delivery and review
+
+- **Folder:** `packages/web/art/finishes/` (heads in `heads/`). Push to the branch `finishes-art` (create it from
+  `main`). Commit only files under that folder. One commit per batch, its message naming the batch.
+- **A contact sheet per batch** (`packages/web/art/finishes/sheets/<batch>.jpg`, JPEG quality 85): each painting
+  flattened with the named heads set, at 200 px and 480 px wide, so the look can be judged before the game composites
+  it. The game then composites the real layers for review at the same sizes.
+
+## Batches
+
+1. **Style frames (first, and nothing else until they're approved):**
+   - **The belt, both paintings:** The Midnight Condor (`light`) is handed the belt and raises it; the beaten man
+     `heavy`. Tests a masked head, an arm overhead and the referee.
+   - **The submission, the moment (`tap-1`), the men in all three builds as both figures:** reviewed first as Abe Slade
+     (`giant`) holding "Flash" Earl Radford (`light`), then Radford holding Slade, then the heavyweight with each. Tests
+     builds, a head angled on the mat, the `-over` layer and overlapping bodies.
+   - **The submission, the moment, the women in both builds as both figures:** `w-strong-u30-01` and `w-lean-u30-01`.
+   - The head cutouts for those five portraits, the manifest entries and the contact sheet.
+   The owner reviews them at 200 px and 480 px. Nothing else is painted until they are approved.
+2. **The rest of the men's finishes,** both paintings each, all builds.
+3. **The rest of the women's finishes.**
+4. **The `-thin` houses and the cages** for every base (may ride with 2 and 3).
+5. **The head cutouts** for every remaining portrait.
