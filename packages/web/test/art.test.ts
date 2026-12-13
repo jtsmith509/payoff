@@ -2,7 +2,7 @@
  * Harbor City on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { arenaInsideSvg, courierPhotoSvg, harborVenueSvg, marqueeSwapSvg, sectionShares, setSceneSource, titleArtSvg, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
+import { arenaInsideSvg, roadSceneSvg, courierPhotoSvg, harborVenueSvg, marqueeSwapSvg, sectionShares, setSceneSource, titleArtSvg, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
 import { archiveWeek } from '../src/year';
 import { fakeSource } from './scene-fixture';
 import type { WeekReport } from '../src/report';
@@ -262,5 +262,54 @@ describe('the Saturday night, painted (BACKLOG 76, scenes)', () => {
     expect(arena(2100, true)).toMatch(/<image class="ai-belt"/);
     const ids = [arena(2100), arena(2100), arena(2100)].map((s) => /<mask id="([\w-]+)"/.exec(s)![1]);
     expect(new Set(ids).size).toBe(3);
+  });
+});
+
+describe('the road and the hall, painted (BACKLOG 76, scenes)', () => {
+  afterEach(() => setSceneSource(null));
+  const road = (snow: boolean) => roadSceneSvg({ key: 'w50', day: 'Wednesday', town: 'Cedar Falls', label: 'x', snow });
+  const hall = (snow: boolean, width = 400) => smallHallSvg({ key: 'sb', label: 'x', width, snow });
+  const photo = () => courierPhotoSvg([{ id: 'W-1' }, { id: 'W-2' }], 'x');
+
+  it('draws today\'s pixels without a source', () => {
+    const ids = (svg: string) => svg.replace(/\b(cp|ink|pc)\d+/g, '$1#');
+    const before = [road(true), hall(true), photo()].map(ids);
+    expect([road(true), hall(true), photo()].map(ids)).toEqual(before);
+    for (const svg of before) expect(svg).not.toContain('painted');
+  });
+
+  it('drives the car up to the route sign in December snow', () => {
+    setSceneSource(fakeSource);
+    const svg = road(true);
+    expect(svg).toContain('road-scene painted');
+    expect(svg).toContain('viewBox="0 0 200 48"');
+    expect(svg).toContain('href="data:snow"');
+    expect(svg).toMatch(/<g class="rd-car"><image class="rd-beam" href="data:beam"[^>]*\/><image href="data:car"/);
+    expect(svg).toMatch(/>WEDNESDAY</);
+    expect(svg).toMatch(/>CEDAR FALLS</);
+    expect(road(false)).toContain('href="data:base"');
+  });
+
+  it('puts the civic hall\'s words on its sign and board, snow only in December', () => {
+    setSceneSource(fakeSource);
+    const svg = hall(true);
+    expect(svg).toContain('hall-scene painted');
+    for (const w of ['CIVIC HALL', 'OPENING', 'NIGHT']) expect(svg).toContain(`>${w}</text>`);
+    expect(svg).toContain('href="data:snow"');
+    expect(svg).toContain('class="pv-snow"');
+    expect(hall(false)).not.toContain('pv-snow');
+    expect(hall(false, 401)).not.toContain('painted');
+  });
+
+  it('sets the Courier\'s two faces over the painted ring, without the drawn ropes', () => {
+    setSceneSource(fakeSource);
+    const svg = photo();
+    expect(svg).toContain('courier-photo painted');
+    const ring = svg.indexOf('href="data:base"'), first = svg.indexOf('<svg x=');
+    expect(ring).toBeGreaterThan(-1);
+    expect(first).toBeGreaterThan(ring);
+    expect(svg.match(/<svg x=|scale\(-1 1\)/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(svg).not.toContain('stroke-width="2"');
+    expect(svg).toContain('url(#cp');
   });
 });

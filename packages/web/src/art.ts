@@ -912,6 +912,14 @@ export interface RoadSceneInfo {
  * the still has the car pulled up by the sign).
  */
 export function roadSceneSvg(v: RoadSceneInfo): string {
+  const sc = sceneOf('road');
+  if (sc) {
+    // painted (BACKLOG 76, scenes): the car and its beam drive in together, as the pixels' `rd-car` group does
+    return `<svg class="venue-scene road-scene painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(v.label)}">`
+      + sceneImage(v.snow ? sc.variants.snow ?? sc.base : sc.base, sc)
+      + `<g class="rd-car">${sceneLayer(sc, 'beam', 'rd-beam')}${sceneLayer(sc, 'car')}</g>`
+      + `${sceneWords(sc, 'route', [v.day, v.town])}</svg>`;
+  }
   const r = seeded(`road:${v.key}`);
   const W = 200, H = 48;
   let s = `<svg class="venue-scene road-scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
@@ -1084,8 +1092,16 @@ const SH = {
  * than the Harbor City arena, and drawn in the same pixels, so it can be a second venue later.
  */
 export function smallHallSvg(v: { key: string; label: string; width?: number; snow?: boolean }): string {
-  const r = seeded(`hall:${v.key}`);
   const W = v.width ?? 160;
+  const sc = sceneOf('small-hall');
+  if (sc && W <= sc.units[0]) {
+    // painted (BACKLOG 76, scenes): the same frame and crop, its sign and letter board set by the game
+    return `<svg class="venue-scene hall-scene painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`
+      + sceneImage(v.snow ? sc.variants.snow ?? sc.base : sc.base, sc)
+      + sceneWords(sc, 'sign', 'CIVIC HALL') + sceneWords(sc, 'letter-board', ['OPENING', 'NIGHT'])
+      + `${v.snow ? softSnow(seeded(`hall-snow:${v.key}`), W, 90) : ''}</svg>`;
+  }
+  const r = seeded(`hall:${v.key}`);
   let s = `<svg class="venue-scene hall-scene" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
   s += `<rect width="${W}" height="90" fill="${SH.sky[0]}"/><rect y="26" width="${W}" height="20" fill="${SH.sky[1]}"/><rect y="46" width="${W}" height="26" fill="${SH.sky[2]}"/>`;
   for (let k = 0; k < Math.round((8 * W) / 160); k++) s += `<rect x="${Math.floor(r() * W)}" y="${Math.floor(r() * 24)}" width="1" height="1" fill="${SH.star}" opacity="${(0.3 + r() * 0.4).toFixed(2)}"/>`;
@@ -1211,9 +1227,13 @@ export function courierPhotoSvg(subjects: ReadonlyArray<{ id: string } & Portrai
     const svg = inkPortraitSvg(s.id, 104, s, INK, PAPER).replace('<svg class="ink-portrait"', `<svg x="${flip ? 0 : x}" y="20"`);
     return flip ? `<g transform="translate(${x + 104} 0) scale(-1 1)">${svg}</g>` : svg;
   };
-  return `<svg class="courier-photo" viewBox="0 0 240 140" role="img" aria-label="${esc(label)}"><defs><pattern id="${pat}" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".7" fill="${INK}"/></pattern></defs>`
-    + `<rect width="240" height="140" fill="${INK}"/><path d="M70 0h30l40 140H40zM150 0h20l50 140h-60z" fill="${PAPER}" opacity=".16"/>`
-    + `<path d="M0 108h240M0 116h240M0 124h240" stroke="${PAPER}" stroke-width="2" opacity=".55"/>`
+  const sc = sceneOf('courier-ring');
+  // painted (BACKLOG 76, scenes): the ring photograph replaces the drawn backdrop, the lights and the ropes
+  const backdrop = sc ? `<image href="${sc.base}" x="0" y="0" width="240" height="140" preserveAspectRatio="xMidYMid slice"/>`
+    : `<rect width="240" height="140" fill="${INK}"/><path d="M70 0h30l40 140H40zM150 0h20l50 140h-60z" fill="${PAPER}" opacity=".16"/>`
+      + `<path d="M0 108h240M0 116h240M0 124h240" stroke="${PAPER}" stroke-width="2" opacity=".55"/>`;
+  return `<svg class="courier-photo${sc ? ' painted' : ''}" viewBox="0 0 240 140" role="img" aria-label="${esc(label)}"><defs><pattern id="${pat}" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".7" fill="${INK}"/></pattern></defs>`
+    + backdrop
     + (a ? face(a, 10, false) : '') + (b ? face(b, 126, true) : '')
     + `<rect width="240" height="140" fill="url(#${pat})" opacity=".18"/><rect x=".5" y=".5" width="239" height="139" fill="none" stroke="${INK}"/></svg>`;
 }
@@ -1244,6 +1264,13 @@ function board(x: number, y: number, w: number, lines: readonly string[], fill: 
   return s;
 }
 
+/** The circuit's painted buildings (BACKLOG 76, scenes): each town's scene and the words on its signs. */
+const PAINTED_BUILDINGS: Readonly<Record<string, { scene: string; words: Readonly<Record<string, string | readonly string[]>> }>> = {
+  'T-B': { scene: 'bld-millbrook-armory', words: { sign: 'ARMORY' } },
+  'T-C': { scene: 'bld-fairview-arena', words: { sign: 'SPORTS ARENA', 'skating-board': ['SKATING', 'SUN 2PM'] } },
+  'T-D': { scene: 'bld-cedar-falls-legion', words: { sign: 'LEGION HALL' } },
+  'T-E': { scene: 'bld-lone-pine-grange', words: { sign: 'GRANGE' } },
+};
 /**
  * One of the circuit's buildings at dusk (D161 world cards), in the pixel world's frame (viewBox 160×90): each a
  * different silhouette and one detail to remember. The Millbrook Armory's crenellated towers and its drill-hall arch;
@@ -1254,6 +1281,14 @@ function board(x: number, y: number, w: number, lines: readonly string[], fill: 
 export function buildingSvg(townId: string, label: string, width = 160): string {
   const W = Math.max(160, width), dx = Math.floor((W - 160) / 2), r = seeded(`building:${townId}`);
   if (!['T-B', 'T-C', 'T-D', 'T-E'].includes(townId)) return smallHallSvg({ key: townId, label, width: W });
+  const painted = PAINTED_BUILDINGS[townId];
+  const sc = painted ? sceneOf(painted.scene) : null;
+  if (sc && painted) {
+    // painted (BACKLOG 76, scenes): the building centred in the frame, its signs set by the game
+    return `<svg class="venue-scene building-scene b-${townId} painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${esc(label)}">`
+      + `<g transform="translate(${(W - sc.units[0]) / 2} 0)">${sceneImage(sc.base, sc)}`
+      + `${Object.entries(painted.words).map(([sign, lines]) => sceneWords(sc, sign, lines)).join('')}</g></svg>`;
+  }
   let s = `<svg class="venue-scene building-scene b-${townId}" viewBox="0 0 ${W} 90" preserveAspectRatio="xMidYMax meet" shape-rendering="crispEdges" role="img" aria-label="${esc(label)}">` + duskStreet(r, W) + `<g transform="translate(${dx} 0)">`;
   const course = (x: number, y0: number, w: number, y1: number, fill: string, line: string, step: number, bond: number) => {
     let t = `<rect x="${x}" y="${y0}" width="${w}" height="${y1 - y0}" fill="${fill}"/>`;

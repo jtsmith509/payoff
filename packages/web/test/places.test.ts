@@ -3,11 +3,12 @@
  * plain card for any other town, Harbor City Wrestling's history against a sandbox's new company, and each building's
  * pixel front, the same every time.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { HARBOR_CITY_PROFILE, STANDARD_LOOP } from '@payoff/engine';
 import { BUILDINGS, buildingOf, companyOf } from '../src/places';
 import { VENUES } from '../src/bill';
-import { buildingSvg } from '../src/art';
+import { buildingSvg, setSceneSource } from '../src/art';
+import { fakeSource } from './scene-fixture';
 
 describe('the circuit\'s buildings', () => {
   it('has a hand-written card for each of the five, by the same IDs as their halls', () => {
@@ -48,5 +49,28 @@ describe('the promotion\'s card', () => {
     expect(c.history).toContain('opened in 1952');
     expect(c.history).not.toContain('1946');
     expect(c.knownFor[0]).toMatch(/Nothing yet/);
+  });
+});
+
+describe('the circuit\'s buildings, painted (BACKLOG 76, scenes)', () => {
+  afterEach(() => setSceneSource(null));
+  it('draws today\'s pixels without a source', () => {
+    expect(buildingSvg('T-C', 'x', 280)).not.toContain('painted');
+  });
+  it('paints each named hall with its own sign, and the small hall for any other town', () => {
+    setSceneSource(fakeSource);
+    const fairview = buildingSvg('T-C', 'x', 280);
+    expect(fairview).toContain('building-scene b-T-C painted');
+    expect(fairview).toContain('<image href="data:base" x="0" y="0" width="280" height="90"');
+    expect(fairview).toContain('>SPORTS ARENA</text>');
+    expect(fairview).toContain('>SKATING</text>');
+    expect(fairview).toContain('>SUN 2PM</text>');
+    for (const [id, word] of [['T-B', 'ARMORY'], ['T-D', 'LEGION HALL'], ['T-E', 'GRANGE']] as const) expect(buildingSvg(id, 'x', 280)).toContain(`>${word}</text>`);
+    const narrow = buildingSvg('T-B', 'x', 160);
+    expect(narrow).toContain('viewBox="0 0 160 90"');
+    expect(narrow).toContain('translate(-60 0)');
+    const other = buildingSvg('T-Z', 'x', 280);
+    expect(other).toContain('hall-scene');
+    expect(other).toContain('painted');
   });
 });
