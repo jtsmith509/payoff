@@ -1093,8 +1093,8 @@
       "hit": 0.35,
       "order": [
         "ref",
-        "a",
-        "b"
+        "b",
+        "a"
       ],
       "figures": {
         "a": {
@@ -1105,15 +1105,15 @@
               "trunks": "slam-1-a-light-trunks.webp",
               "head": {
                 "chin": [
-                  943,
-                  326
+                  752,
+                  527
                 ],
                 "crown": [
-                  973,
-                  156
+                  792,
+                  366
                 ],
-                "rotate": 10,
-                "shade": 0.2,
+                "rotate": 14,
+                "shade": 0.24,
                 "light": "left"
               }
             },
@@ -1123,15 +1123,15 @@
               "trunks": "slam-1-a-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  932,
-                  279
+                  740,
+                  489
                 ],
                 "crown": [
-                  963,
-                  101
+                  782,
+                  321
                 ],
-                "rotate": 10,
-                "shade": 0.2,
+                "rotate": 14,
+                "shade": 0.24,
                 "light": "left"
               }
             },
@@ -1141,15 +1141,15 @@
               "trunks": "slam-1-a-giant-trunks.webp",
               "head": {
                 "chin": [
-                  922,
-                  232
+                  732,
+                  419
                 ],
                 "crown": [
-                  954,
-                  52
+                  776,
+                  242
                 ],
-                "rotate": 10,
-                "shade": 0.2,
+                "rotate": 14,
+                "shade": 0.24,
                 "light": "left"
               }
             }
@@ -1166,15 +1166,15 @@
               "tone": "b",
               "head": {
                 "chin": [
-                  447,
-                  739
+                  400,
+                  847
                 ],
                 "crown": [
-                  398,
-                  589
+                  351,
+                  705
                 ],
-                "rotate": -18,
-                "shade": 0.29,
+                "rotate": -19,
+                "shade": 0.32,
                 "light": "left"
               }
             },
@@ -1187,15 +1187,15 @@
               "tone": "b",
               "head": {
                 "chin": [
-                  410,
-                  758
+                  389,
+                  832
                 ],
                 "crown": [
-                  373,
-                  596
+                  337,
+                  682
                 ],
-                "rotate": -13,
-                "shade": 0.29,
+                "rotate": -19,
+                "shade": 0.32,
                 "light": "left"
               }
             },
@@ -1208,15 +1208,15 @@
               "tone": "b",
               "head": {
                 "chin": [
-                  410,
-                  826
+                  375,
+                  822
                 ],
                 "crown": [
-                  370,
-                  651
+                  320,
+                  662
                 ],
-                "rotate": -13,
-                "shade": 0.29,
+                "rotate": -19,
+                "shade": 0.32,
                 "light": "left"
               }
             }
@@ -1228,12 +1228,12 @@
       },
       "contacts": {
         "shoulder": [
-          580,
-          657
+          563,
+          810
         ],
         "thigh": [
-          1285,
-          514
+          935,
+          786
         ]
       }
     },
