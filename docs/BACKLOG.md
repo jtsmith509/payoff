@@ -710,6 +710,16 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 - **The booker's one voice:** the October-versus-November finish (he calls for October 25 and preselects November 22); the Condor–Tully conflict disclosed beside the December recommendation, with "Pin for later" and "End Condor–Tully and start"; a repaired plan kept through an edit and a fill, or the footer's success line replaced at once with "2 plans need review".
 - **Next test:** five new players on real iOS Safari and Android Chrome book a finish and explain it; four of five unaided within three minutes; no unintended week advances; again after a phone lock and with larger text.
 
+## 79. Call the main event: the final review's minors (raised 2026-12-13, I318)
+
+**Status:** open. Five small things the branch review of the call (BACKLOG 78) found and the release left as they are:
+
+- **A called draw on a full card:** a draw needs 20 minutes, and `applyCall` raises the main event's length without refitting the undercard, so a card within five minutes of its limit goes over (about 1 card in 66 sampled); the bar names the overage and Run waits. Fit the undercard with the engine's `fitToShow` after the call.
+- **The Office priority from the loop tab:** "Book Saturday's main event" falls back to the full builder (`#book-main`) when the call isn't on screen; it should go to the call.
+- **Key order:** `applyCall` re-adds the main event's falls, blowoff and stipulation at the end, so a call identical to Stan's on such a main event reads as an edit (Restore enabled, "Keep my edits" offered).
+- **The auto-taken Office line:** it names only the loop ticket; an old save's pending Office draft (turns, raises, a hire or release) and an office-set Saturday price are taken without being named.
+- **Rebuilt saves:** a save rebuilt by replaying its log drops `officeAuto`, `called` and `mine.call`, so a rebuilt locked call loses its Courier lead.
+
 ### 42. Records: the promotion's record book (raised 2026-12-04, D162)
 
 **Shipped:** the record book's facts (I200) and the Records section with the paper's record line (I221).

@@ -1663,6 +1663,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     // A restored build must fit this week's card and roster (I121); one that doesn't is dropped, and the game goes on.
     if (step?.kind === 'decision' && step.decision.kind === 'cards') {
       const d = step.decision;
+      let dropped = false;
       for (const which of ['loop', 'big'] as const) {
         const b = builds[which];
         if (!b) continue;
@@ -1670,8 +1671,10 @@ function resume(saved: Save & { dropped?: Dropped }): void {
         const onCard = (game!.draft?.key === 'cards' ? (game!.draft.value as WeekCards)[which] : undefined) ?? d.proposal[which], callMain = onCard?.matches.at(-1);
         const problem = which === 'big' && !d.proposal.big ? 'there is no Saturday card this week'
           : b.call && b.slots[0] && callMain && !keepCall(b.slots[0], callMain) ? 'its main event changed' : buildProblem(assistOf(d, which), b.slots, C);
-        if (problem) { delete builds[which]; startNotice = [startNotice, `The ${which === 'loop' ? 'loop' : 'Saturday'} card you were building couldn't be restored (${problem.replace(/\.$/, '')}), so it starts again from the booker's proposal.`].filter(Boolean).join(' '); }
+        if (problem) { delete builds[which]; dropped = true; startNotice = [startNotice, `The ${which === 'loop' ? 'loop' : 'Saturday'} card you were building couldn't be restored (${problem.replace(/\.$/, '')}), so it starts again from the booker's proposal.`].filter(Boolean).join(' '); }
       }
+      // A dropped build leaves the booker's cards, so the week opens on the call again (the final review).
+      if (dropped) openCall(d);
       // Continue opens the card and the bout being built (D126 F2).
       const open = sb?.tab && builds[sb.tab] ? sb.tab : builds.big ? 'big' : builds.loop ? 'loop' : null;
       if (open) cardTab = open;
@@ -1900,6 +1903,9 @@ function afterChange(): void {
   if (builds.week !== game.world.week + 1) builds = { week: game.world.week + 1 };
   if (heldCards && (heldCards.week !== game.world.week + 1 || step.kind === 'invalid' || (step.kind === 'decision' && step.decision.kind !== 'cards' && step.decision.kind !== 'owner'))) heldCards = null;
   if (heldCards && step.kind === 'decision' && step.decision.kind === 'cards') cardsNotice = restoreHeld(step.decision);
+  // A call stands only on the cards it was locked into (the final review): with no cards edit of the player's left (a
+  // save whose edit was dropped, an Office change that brought the booker's cards back), the call opens afresh.
+  if (step.kind === 'decision' && step.decision.kind === 'cards' && game.called?.week === game.world.week + 1 && game.draft?.key !== 'cards') delete game.called;
   if (step.kind === 'decision' && step.decision.kind === 'cards') openCall(step.decision);
   snapshotForecast(game.answers);
   // A refused week keeps the builds, so going back to the cards finds them (D126 F2).
@@ -2026,6 +2032,11 @@ function officeRest(start: WeekAnswers): { answers: WeekAnswers; step: StepResul
  * Hand the rest of the week to the office (D119 items 3, 4): `prep` keeps or drops the player's unsaved edit first. With
  * `run`, a finished week runs at once; otherwise the Ready screen shows the receipt.
  */
+/** The office's proposals in place of the player's edits (the final review): a call locked into those edits goes with them. */
+function officeCards(a: WeekAnswers): WeekAnswers {
+  if (game) delete game.called;
+  return a;
+}
 function delegate(prep: (a: WeekAnswers) => WeekAnswers, run: boolean): void {
   if (!game) return;
   const r = officeRest(prep(game.answers));
@@ -7653,7 +7664,7 @@ function delegationBox(): HTMLElement {
     edit
       ? h('div', { class: 'row' },
         h('button', { id: 'keep-delegate', disabled: !edit.valid, onclick: () => delegate(edit.apply, false) }, 'Keep my edits and delegate the rest'),
-        h('button', { class: 'ghost', id: 'accept-rest', onclick: () => delegate((a) => a, false) }, 'Use the office\'s proposals'))
+        h('button', { class: 'ghost', id: 'accept-rest', onclick: () => delegate(officeCards, false) }, 'Use the office\'s proposals'))
       : h('div', { class: 'row' },
         h('button', { id: 'delegate-run', onclick: () => delegate((a) => a, true) }, 'Delegate and run this week'),
         h('button', { class: 'ghost', id: 'accept-rest', onclick: () => delegate((a) => a, false) }, 'Delegate, then review')),
@@ -7731,7 +7742,7 @@ function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { fin
         : edit
         ? h('div', { class: 'row' },
           h('button', { id: 'play-keep', disabled: !edit.valid, onclick: go(edit.apply) }, 'Keep my edits and play ahead'),
-          h('button', { class: 'ghost', id: 'play-office', onclick: go((a) => a) }, 'Use the office\'s proposals and play ahead'))
+          h('button', { class: 'ghost', id: 'play-office', onclick: go(officeCards) }, 'Use the office\'s proposals and play ahead'))
         : h('button', { id: 'play-go', onclick: go((a) => a) }, 'Play ahead')));
 }
 
@@ -7870,7 +7881,7 @@ function changeOffice(): void {
   if (d.kind === 'cards') {
     const draft = game.draft?.key === d.key && game.draft.week === wk ? game.draft.value as WeekCards : undefined;
     const b = builds.week === wk ? builds : { week: wk };
-    heldCards = { week: wk, key: d.key, proposal: d.proposal, ...(b.loop ? { loop: b.loop } : {}), ...(b.big ? { big: b.big } : {}), ...(draft && JSON.stringify(draft) !== JSON.stringify(d.proposal) ? { draft } : {}) };
+    heldCards = { week: wk, key: d.key, proposal: d.proposal, ...(b.loop ? { loop: b.loop } : {}), ...(b.big ? { big: b.big } : {}), ...(draft && (game!.called?.week === wk || JSON.stringify(draft) !== JSON.stringify(d.proposal)) ? { draft } : {}) };
     if (!heldCards.loop && !heldCards.big && !heldCards.draft) heldCards = null;
   }
   focusAfter = 'price';
@@ -7881,6 +7892,17 @@ function changeOffice(): void {
  * booker's cleared for him to book again, and a line that says which.
  */
 function restoreHeld(d: CardsDecision): string {
+  const held = heldCards!, line = restoreHeldCards(d);
+  // A locked call stays only while the cards that came back still carry its main event as locked (the final review):
+  // the booker's new main event isn't the player's call, so the call opens again on it.
+  const c = game!.called;
+  if (c?.week === game!.world.week + 1) {
+    const was = held.draft?.[c.which]?.matches.at(-1), now = game!.draft?.key === d.key ? (game!.draft.value as WeekCards)[c.which]?.matches.at(-1) : undefined;
+    if (!was || !now || bookingSig(was) !== bookingSig(now)) delete game!.called;
+  }
+  return line;
+}
+function restoreHeldCards(d: CardsDecision): string {
   const held = heldCards!;
   heldCards = null;
   const can = new Set(d.view.roster.map((r) => r.id));
@@ -7913,7 +7935,8 @@ function restoreHeld(d: CardsDecision): string {
     if (slots.some((x) => x)) { builds[which] = { ...b, slots, suggested: [], problems: [], fixes: [], choose: false }; builds.started = true; }
   }
   if (builds.big && !builds.loop) cardTab = 'big';
-  if (held.draft && !held.loop && !held.big) {
+  // A call being made (BACKLOG 78) isn't a build: the player's edits to the other card are merged as before (the final review).
+  if (held.draft && (!held.loop || held.loop.call) && (!held.big || held.big.call)) {
     // An edited card: his changed bouts stay, the ones he left as the booker had them are the booker's new ones.
     const merge = (mine: Card | undefined, was: Card | undefined, now: Card | undefined): Card | null => {
       if (!mine || !now) return now ?? null;
@@ -9849,7 +9872,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   };
   const building = () => (['loop', 'big'] as const).filter((x) => touched(builds[x]) && (x === 'loop' || latest().big));
   /** One approval rule (Codex, I126): no card over its time or with a flagged length, and no card still being built. Used at render, after inline edits, and again inside both handlers. */
-  const approvalBlocked = () => anyOver() || building().length > 0 || promoBlock() !== null;
+  /** A call still open (BACKLOG 78; the final review): the week waits for it, from either card's tab. */
+  const calling = (): 'loop' | 'big' | null => (builds.big?.call && latest().big ? 'big' : builds.loop?.call ? 'loop' : null);
+  const approvalBlocked = () => anyOver() || building().length > 0 || calling() !== null || promoBlock() !== null;
   const approve = (run: boolean) => () => { if (approvalBlocked()) return; approvingCards = true; try { (run ? answerAndRun : answer)((a) => ({ ...a, cards: latest() })); } finally { approvingCards = false; } };
   const tabs = latest().big ? h('div', { class: 'tabs card-tabs' }, (['loop', 'big'] as const).map((which) => {
     const cd = cardOf(which), over = timeOf(cd).over;
@@ -9979,7 +10004,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const unchanged = JSON.stringify(latest()) === JSON.stringify(d.proposal) && !badMinutes.size && !builds.promos;
   const anyBuild = building().length > 0;
   /** The call is on screen (BACKLOG 78): it stands alone, without the builder's notes around it. */
-  const calling = !!builds[active]?.call;
+  const callShown = !!builds[active]?.call, callOpen = calling();
   const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', disabled: unchanged, onclick: () => { game!.draft = null; delete game!.called; delete builds.promos; openPromo = null; badMinutes.clear(); cardsNotice = ''; openCall(d); commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, `Restore ${bookerName()}'s card${latest().big ? 's' : ''}`);
   const approveRun = (primary: boolean, hide: boolean) => h('button', { class: primary ? 'primary' : '', id: 'approve-run', disabled: approvalBlocked(), hidden: hide, onclick: approve(true) }, ic('play', 15), 'Run week');
   /** The bar's secondary actions in one menu (D191): review the changes, or put his cards back. */
@@ -9987,6 +10012,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   if (builderBar) {
     const bb = builderBar as Pick<BarSpec, 'status' | 'actions'>;
     deskBar = { where: 'cards', status: cardsNotice ? [h('p', { class: 'ab-next', id: 'cards-notice' }, cardsNotice), bb.status] : bb.status, actions: [...bb.actions, approveRun(false, true)] };
+  } else if (callOpen) {
+    // The other card's tab while the call is open (the final review): the week runs once the main event is called.
+    const night = callOpen === 'big' ? (latest().big!.kind === 'tentpole' ? `${classicShort().replace(/^the /, 'the ')}'s` : 'Saturday\'s') : 'the';
+    deskBar = { where: 'cards', status: h('p', { class: 'ab-next', id: 'card-status' }, `Call ${night} main event first, or delegate it, to run the week.`), actions: [
+      h('button', { class: 'primary', id: 'back-to-call', onclick: () => { cardTab = callOpen; focusAfter = 'call-title'; render(); } }, 'Back to the call'), approveRun(false, false)] };
   } else if (anyBuild) {
     deskBar = { where: 'cards', status: h('p', { class: 'ab-next', id: 'card-status' }, `Finish building the ${building().map((x) => cardName(x).toLowerCase()).join(' and ')} card, or let the booker complete it, to approve.`), actions: [
       moreMenu(h('button', { id: 'approve-cards', disabled: true, onclick: approve(false) }, 'Review changes')), approveRun(true, false)] };
@@ -10009,15 +10039,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     premiseDeskBox(d),
     ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
     satPlanCard(),
-    (builds.loop || builds.big) && !calling ? h('p', { class: 'note' }, 'Build from the main event down, or let the booker finish the card.') : null,
+    (builds.loop || builds.big) && !callShown ? h('p', { class: 'note' }, 'Build from the main event down, or let the booker finish the card.') : null,
     // His proposal breaks a rule (I245): the week stays open, so the owner builds or changes the cards.
     d.fault ? h('div', { class: 'msg bad', id: 'cards-fault', role: 'alert' }, `${Cap(bookerName())} couldn't book cards the rules allow this week, so his proposal can't run as it stands. Change the cards until they can: build the card yourself, or add a bout.`, h('span', { class: 'note num' }, ` (${d.fault})`)) : null,
     tabs,
     cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
     // The crowds stay in view while the owner builds (I245): the finishes he picks are what they react to.
-    (builds.loop || builds.big) && !calling ? crowdCall() : null,
+    (builds.loop || builds.big) && !callShown ? crowdCall() : null,
     shown,
-    (builds.loop || builds.big) && !calling ? plannedEnds() : null);
+    (builds.loop || builds.big) && !callShown ? plannedEnds() : null);
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */

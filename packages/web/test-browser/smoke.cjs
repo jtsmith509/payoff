@@ -11369,6 +11369,92 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(/^You called /.test(courier) && pair.length === 2 && pair.every((n) => courier.includes(n)) && /^Next week: /.test(review) && kept && delegated && sameUnit && errs.length === 0,
       `the Courier leads with the call and the review with next week's decision; a delegated week doesn't (${JSON.stringify({ pair, courier, review, kept, delegated })}; ${errs.join(' | ').slice(0, 200)})`);
   }
+  // 181. Call the main event, the final review (BACKLOG 78): on a big week the loop card's tab doesn't run the week past
+  // Saturday's open call; the player's loop edits survive a change of the Office while the call is open; a call locked
+  // and then undone by the Office (its wrestler released) isn't the player's call any more; the office's proposals in
+  // place of a locked call don't credit the call; and a save whose edit is gone opens on the call again.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+    await page.waitForSelector('#call', { timeout: 60000 });
+    await page.click('#card-tab-loop');
+    await page.waitForSelector('[id^="loop-"][id$="-minutes"]');
+    const loopTab = await page.evaluate(() => { const b = document.querySelector('#approve-run'); return { run: b ? { disabled: b.disabled, hidden: b.hidden } : null, back: !!document.querySelector('#back-to-call') }; });
+    // A loop bout's length edited while Saturday's call is open, then the Office changed.
+    const edit = await page.evaluate(() => {
+      const el = [...document.querySelectorAll('[id^="loop-"][id$="-minutes"]')].find((e) => document.getElementById(e.id.replace(/-minutes$/, '-finish'))?.value !== 'draw' && !/falls|cage|disqualification|leaves town/i.test(e.closest('li, tr, .bout')?.textContent ?? ''));
+      return el ? { id: el.id, to: String(Math.max(5, Number(el.value) - 1)) } : null;
+    });
+    if (edit) await page.fill(`#${edit.id}`, edit.to);
+    const boutId = edit?.id.replace(/^loop-/, '').replace(/-minutes$/, '');
+    await page.click('#office-change, #change-office');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call', { timeout: 60000 });
+    const loopKept = (await saved(page)).draft?.value?.loop?.matches.find((m) => m.id === boutId)?.minutes;
+    // Saturday's call locked as Stan marked it, then one of its wrestlers released at the Office.
+    if (await page.$('#card-tab-big')) await page.click('#card-tab-big');
+    await page.waitForSelector('#call-lock');
+    await takeCall(page);
+    const locked = (await saved(page)).draft.value.big.matches.at(-1).wrestlers;
+    await page.click('#office-change, #change-office');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#open-talent');
+    await page.click('#talent-tab-roster');
+    let released = null;
+    for (const id of locked) if (await page.$eval(`#release-${id}`, (b) => !b.disabled).catch(() => false)) { await page.click(`#release-${id}`); released = id; break; }
+    await page.keyboard.press('Escape');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call, #approve-run:not([hidden])', { timeout: 60000 });
+    const after = await saved(page);
+    const nowMain = after.draft?.value?.big?.matches.at(-1);
+    const sameMain = !!nowMain && nowMain.wrestlers.every((x) => locked.includes(x));
+    const callTruth = { called: !!after.called, sameMain, mark: await page.evaluate(() => !!document.querySelector('#call-mark')), call: await page.evaluate(() => !!document.querySelector('#call')) };
+    await ctx.close();
+    // A call different from Stan's, then "Use the office's proposals": the paper doesn't credit a call the cards don't carry.
+    const q = await fresh(browser);
+    await newRun(q.page);
+    await q.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await q.page.$('#intro-close')) await q.page.click('#intro-close');
+    await q.page.click('#confirm-owner');
+    await q.page.waitForSelector('#call', { timeout: 60000 });
+    await q.page.click('#step-winner .step-opt:not(:has(.booker-call))');
+    if (!(await q.page.$('#step-finish .step-opt[aria-pressed="true"]'))) await q.page.click('#step-finish .step-opt:has(.booker-call)');
+    await q.page.click('#call-lock');
+    await q.page.waitForSelector('#approve-run:not([hidden])');
+    if (await q.page.$('#delegate-menu:not([open])')) await q.page.click('#delegate-menu > summary');
+    await q.page.click('#accept-rest');
+    await q.page.waitForFunction(() => !document.querySelector('#accept-rest'));
+    const officeRun = await saved(q.page);
+    const credited = !!officeRun.mine?.call;
+    // A save whose cards edit is gone, with the call still marked: Continue opens on the call.
+    await q.ctx.close();
+    const r = await fresh(browser);
+    await newRun(r.page);
+    await r.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await r.page.$('#intro-close')) await r.page.click('#intro-close');
+    await r.page.click('#confirm-owner');
+    await r.page.waitForSelector('#call', { timeout: 60000 });
+    await takeCall(r.page);
+    await r.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.draft = null; delete s.build; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await r.page.reload();
+    await continueRun(r.page);
+    const reopened = await r.page.waitForSelector('#call', { timeout: 30000 }).then(() => true, () => false);
+    const resumed = await saved(r.page);
+    const errs = [...errors, ...q.errors, ...r.errors];
+    await r.ctx.close();
+    check(!!loopTab.run && (loopTab.run.disabled || loopTab.run.hidden) && loopTab.back
+      && !!edit && loopKept === Number(edit.to)
+      && !!released && (!callTruth.called || callTruth.sameMain) && (callTruth.mark === callTruth.called)
+      && !credited && reopened && !resumed.called && errs.length === 0,
+      `the week waits for the call from the other tab; loop edits survive the Office; a call the Office undid isn't credited; the office's proposals don't credit a call; a lost edit reopens the call (${JSON.stringify({ loopTab, edit, loopKept, released, callTruth, credited, reopened, called: !!resumed.called })}; ${errs.join(' | ').slice(0, 200)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

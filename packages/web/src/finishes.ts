@@ -85,11 +85,13 @@ export function callSlot(m: MatchBooking, plan: { winner: string; finish: Finish
 export function applyCall(card: Card, slot: BoutPlan): Card {
   const main = card.matches.at(-1);
   if (!main) return card;
-  const { falls: _f, blowoff: _b, ...rest } = main;
+  const { falls: _f, blowoff: _b, stip: _s, ...rest } = main;
   const finish = slot.finish ?? main.finish;
   const minutes = Math.max(slot.minutes ?? main.minutes, finish === 'draw' ? DRAW_MIN_MINUTES : 0);
+  // The slot's stipulation when it has one or dropped his (null: Keep it going on a loser-leaves-town blowoff), else his.
+  const stip = slot.stip === undefined ? main.stip : slot.stip;
   const next: MatchBooking = { ...rest, plannedWinner: slot.plannedWinner ?? main.plannedWinner, finish, minutes,
-    ...(slot.falls ? { falls: slot.falls } : {}), ...(slot.blowoff ? { blowoff: true } : {}) };
+    ...(stip ? { stip } : {}), ...(stip && slot.falls ? { falls: slot.falls } : {}), ...(slot.blowoff ? { blowoff: true } : {}) };
   return { ...card, matches: [...card.matches.slice(0, -1), next] };
 }
 

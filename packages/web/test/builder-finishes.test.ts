@@ -181,6 +181,17 @@ describe('the call (BACKLOG 78): the booker\'s main event with the player\'s win
     const out = applyCall(card({ ...main, blowoff: true }), { ...guideSlot(main), plannedWinner: 'logan', finish: 'clean', blowoff: false });
     expect(out.matches.at(-1)!.blowoff).toBeUndefined();
   });
+  it('drops his stipulation when the call drops it (Keep it going on a loser-leaves-town blowoff)', () => {
+    const llt: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'clean', minutes: 20, stip: 'llt', blowoff: true };
+    const kept = pickStip(callSlot(llt, null), null).slot;
+    const out = applyCall(card(llt), { ...kept, plannedWinner: 'rourke', finish: 'clean', blowoff: false, blowoffBy: 'owner' });
+    expect(out.matches.at(-1)!.stip).toBeUndefined();
+    expect(out.matches.at(-1)!.blowoff).toBeUndefined();
+  });
+  it('keeps his stipulation when the call leaves it unset', () => {
+    const out = applyCall(card(main), { wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'clean' });
+    expect(out.matches.at(-1)!.stip).toBe(main.stip);
+  });
   it('keeps a pick while the pairing is the same, either way round', () => {
     expect(keepCall({ wrestlers: ['logan', 'rourke'] }, { ...main, wrestlers: ['rourke', 'logan'] })).toBe(true);
     expect(keepCall({ wrestlers: ['logan', 'rourke'] }, { ...main, wrestlers: ['logan', 'vance'] })).toBe(false);
