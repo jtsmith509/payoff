@@ -198,8 +198,15 @@ async function continueRun(page) {
 }
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')));
 /** Tests of the lineup editor start from the booker's proposal (the week opens on it, D131 J1; a loop builder is left). */
+/** The week opens on the call of its main event (BACKLOG 78): take Stan's winner and finish and lock, leaving his card. */
+async function takeCall(page) {
+  for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:has(.booker-call)`);
+  await page.click('#call-lock');
+  await page.waitForSelector('#approve-run:not([hidden])');
+}
 async function lineup(page) {
-  await page.waitForSelector('#use-proposal, [id^="loop-"][id$="-minutes"]', { timeout: 60000 });
+  await page.waitForSelector('#use-proposal, [id^="loop-"][id$="-minutes"], #call-lock', { timeout: 60000 });
+  if (await page.$('#call-lock')) await takeCall(page);
   if (await page.$('#loop-card.builder #use-proposal')) await page.click('#use-proposal');
 }
 /** Open the loop card's builder: the week's "Book the main event" on an ordinary week, or the loop card's own button (D131 J1). */
@@ -236,7 +243,9 @@ async function openList(page) {
 }
 /** Run the week's cards: the week's own Run button while the booker's card stands, else the bar's Approve and run (D131 J1). */
 async function runCards(page) {
-  await page.waitForSelector('#run-booker, #approve-run');
+  await page.waitForSelector('#run-booker, #approve-run, #call-lock');
+  // The week opens on the call of its main event (BACKLOG 78): take Stan's call, then run.
+  if (await page.$('#call-lock')) await takeCall(page);
   if (await page.isVisible('#run-booker').catch(() => false)) await page.click('#run-booker');
   else await page.click('#approve-run');
 }
@@ -255,7 +264,7 @@ async function playOfficeWeek(page) {
 async function finishWeek(page) {
   let receipt = '';
   for (let k = 0; k < 14; k++) {
-    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
     if (await page.$('#results-continue, #end-goals')) break;
     if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
     if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
@@ -333,7 +342,7 @@ async function feudMain(page) {
 async function untilResults(page) {
   let receipt = '';
   for (let k = 0; k < 14; k++) {
-    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
     if (await page.$('#results-continue')) break;
     if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
     if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
@@ -8490,7 +8499,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         if (await page.$('#end-goals')) break;
         await page.click('#confirm-owner');
         for (let k = 0; k < 12; k++) {
-          await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+          await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
           if (await page.$('#results-continue, #end-goals')) break;
           // A refusal: the booker's advice, as the harness's owner policy answers.
           if (await page.$('#refusal-card')) { refused.push(wk); await page.click('button[id^="refusal-"].suggested'); continue; }
@@ -9095,7 +9104,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       seen.lines.push(...await page.$$eval('.office-priority[data-kind="bids-plan"]', (els, wk) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('button').forEach((b) => b.remove()); return [wk, c.textContent.trim(), !!document.querySelector('#bids')]; }), wk));
       await page.click('#confirm-owner');
       for (let k = 0; k < 12; k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
         if (await page.$('#results-continue, #end-goals')) break;
         if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
@@ -9563,7 +9572,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await bids.page.click('#confirm-owner');
     let desk = null;
     for (let k = 0; k < 12 && !desk; k++) {
-      await bids.page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      await bids.page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
       if (await bids.page.$('#broadcast-air')) { desk = await bids.page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? null, outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) })); break; }
       if (await bids.page.$('#results-continue')) break;
       if (await bids.page.$('#refusal-card')) { await bids.page.click('button[id^="refusal-"].suggested'); continue; }
@@ -9668,10 +9677,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     // past the Office step the tab still says what's left, not the room to hire (the branch review)
-    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
     const offStep = await freeText();
     for (let k = 0; k < 14; k++) {
-      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
       if (await page.$('#results-continue')) break;
       if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
       if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
@@ -10068,7 +10077,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     const runTheWeek = async () => {
       for (let k = 0; k < 14; k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #plan-anyway', { timeout: 120000 });
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #plan-anyway', { timeout: 120000 });
         if (await page.$('#results-continue')) break;
         if (await page.$('#plan-anyway')) return 'plan check';
         if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
@@ -10932,7 +10941,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const opening = !!(await page.$('#confirm-owner'));
     await page.click('#confirm-owner');
     for (let k = 0; k < 14; k++) {
-      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
       if (await page.$('#results-continue')) break;
       if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
       if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
@@ -10959,7 +10968,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const heldReload = !!(await page.$('#confirm-owner'));
     // Answered by hand, the Cards come back with the Office's usual line, not the one it took as it stood.
     await page.click('#confirm-owner');
-    await page.waitForSelector('#run-booker, #approve-run, #loop-card', { timeout: 60000 });
+    await page.waitForSelector('#run-booker, #approve-run, #loop-card, #call', { timeout: 60000 });
     const back = await current(), ownLine = !(await page.$('#office-change'));
     await ctx.close();
     // The Road to December opens on its budget week; a sandbox year reaches one by playing ahead, and stops at the Office.
@@ -10988,6 +10997,86 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(opening && !wk2.office && /Cards/.test(wk2.at) && /^Ticket \$\d\.\d\d(, as last week| → \$\d\.\d\d, the office's suggestion)/.test(wk2.line) && held && heldReload
       && /Cards/.test(back) && ownLine && budget && errors.length === 0,
       `ordinary weeks open past the Office; owed weeks and Change stop at it (opening ${opening}, week 2 ${JSON.stringify(wk2)}, held ${held}/${heldReload}, back ${back}, own line ${ownLine}, budget ${budget}: ${stop.slice(0, 120)}; ${errors.join(' | ').slice(0, 200)})`);
+  }
+  // 177. Call the main event (BACKLOG 78): an ordinary week opens on the call of its main event, nothing ticked and Stan's
+  // choices marked; a pick survives a reload and a trip to the Office; Lock writes it onto Stan's card and keeps his
+  // other bouts; on a phone the call's controls are thumb-sized and fit the screen.
+  {
+    const toWeek2 = async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      for (let k = 0; k < 14; k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#results-continue')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+      await page.click('#results-continue');
+      for (let k = 0; k < 8; k++) {
+        await page.waitForSelector('#renewal-accept, #call, #confirm-owner', { timeout: 120000 });
+        if (!(await page.$('#renewal-accept'))) break;
+        await page.click('#renewal-accept');
+      }
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await toWeek(page);
+      await page.waitForSelector('#call', { timeout: 60000 });
+    };
+    const marks = (page) => page.$$eval('#step-winner .step-opt, #step-finish .step-opt', (es) => es.filter((e) => e.querySelector('.booker-call')).map((e) => ({ id: e.id, text: e.querySelector('.booker-call').textContent.trim() })));
+    const pressed = (page) => page.$$eval('#step-winner .step-opt[aria-pressed="true"], #step-finish .step-opt[aria-pressed="true"]', (es) => es.map((e) => e.id).sort().join(','));
+    const a = await fresh(browser);
+    await toWeek2(a.page);
+    const opened = { call: await a.page.isVisible('#call'), pressed: await pressed(a.page) };
+    const m = await marks(a.page);
+    const stanW = m.filter((x) => x.id.startsWith('winner-')), stanF = m.filter((x) => x.id.startsWith('finish-'));
+    const lock0 = await a.page.$eval('#call-lock', (e) => ({ disabled: e.disabled, text: e.textContent.trim() }));
+    const noRun = !(await a.page.$('#run-booker'));
+    const other = await a.page.$$eval('#step-winner .step-opt', (es, w) => es.map((e) => e.id).find((id) => id !== w), stanW[0]?.id);
+    await a.page.click(`#${other}`);
+    await a.page.click(`#${stanF[0].id}`);
+    const want = [other, stanF[0].id].sort().join(',');
+    await a.page.reload();
+    await continueRun(a.page);
+    await a.page.waitForSelector('#call', { timeout: 60000 });
+    const afterReload = await pressed(a.page);
+    await a.page.click('#office-change');
+    await a.page.click('#confirm-owner');
+    await a.page.waitForSelector('#call', { timeout: 60000 });
+    const afterOffice = await pressed(a.page);
+    await a.page.click('#call-lock');
+    await a.page.waitForSelector('#loop-card .bout.main', { timeout: 60000 });
+    const primary = await a.page.$eval('#approve-run', (e) => e.classList.contains('primary') && !e.hidden);
+    const yourCall = /your call/.test(await a.page.textContent('#loop-card .bout.main'));
+    const cardA = (await saved(a.page)).draft?.value?.loop;
+    const errors0 = a.errors;
+    await a.ctx.close();
+    // On a phone, a fresh week 2: the call's controls fit at 360 × 800, every option at least 44 px tall; Stan's picks
+    // locked leave his main event as he booked it.
+    const p = await fresh(browser, undefined, { touch: true });
+    await p.page.setViewportSize({ width: 360, height: 800 });
+    await toWeek2(p.page);
+    // The masthead's height is the later fit release's (the spec, §2a): the call itself, from its title, fits above the bar.
+    await p.page.evaluate(() => { document.getElementById('call-title')?.scrollIntoView({ block: 'start' }); });
+    const fit = await p.page.evaluate(() => ['#step-winner', '#step-finish', '#call-lock'].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth; }));
+    const small = await p.page.$$eval('#call .step-opt', (es) => es.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.id));
+    const mp = await marks(p.page);
+    for (const x of mp) await p.page.click(`#${x.id}`);
+    await p.page.click('#call-lock');
+    await p.page.waitForSelector('#loop-card .bout.main', { timeout: 60000 });
+    const cardB = (await saved(p.page)).draft?.value?.loop;
+    const errs = [...errors0, ...p.errors];
+    await p.ctx.close();
+    const mainA = cardA?.matches.at(-1), mainB = cardB?.matches.at(-1);
+    const pairs = (c) => JSON.stringify(c?.matches.slice(0, -1).map((x) => x.wrestlers));
+    check(opened.call && opened.pressed === '' && stanW.length === 1 && stanF.length === 1 && m.every((x) => /^Stan\b.*'s call$/.test(x.text)) && JSON.stringify(mp) === JSON.stringify(m)
+      && lock0.disabled && /^Lock & fill \w+ bouts?$/.test(lock0.text) && noRun && afterReload === want && afterOffice === want
+      && primary && yourCall && mainA && `winner-${mainA.plannedWinner}` === other && `finish-${mainA.finish}` === stanF[0].id
+      && mainB && `winner-${mainB.plannedWinner}` === stanW[0].id && `finish-${mainB.finish}` === stanF[0].id && pairs(cardA) === pairs(cardB)
+      && fit.every(Boolean) && small.length === 0 && errs.length === 0,
+      `the week opens on the call (opened ${JSON.stringify(opened)}, marks ${JSON.stringify(m)}, lock ${JSON.stringify(lock0)}, no run ${noRun}, kept ${afterReload}/${afterOffice} vs ${want}, primary ${primary}, your call ${yourCall}, main ${mainA?.plannedWinner}/${mainA?.finish} and ${mainB?.plannedWinner}/${mainB?.finish}, undercard ${pairs(cardA) === pairs(cardB)}, fit ${fit}, small ${small}; ${errs.join(' | ').slice(0, 200)})`);
   }
   await browser.close();
   server.close();

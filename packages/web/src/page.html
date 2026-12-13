@@ -1808,6 +1808,13 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 .step-opt .so-detail.so-rows { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; width: 100%; -webkit-line-clamp: none; overflow: visible; min-height: 0; }
 /* The face-off: one wrestler left, one right, "vs" between, each name clipped to its half. */
 .versus.face-off { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; max-width: 480px; }
+/* The call of the main event (BACKLOG 78): one decision, the builder's own winner and finish steps; every option a full tap target. */
+#call .call-head { display: grid; gap: 4px; }
+#call .call-head h3 { margin: 0; }
+#call .call-blowoff { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 0; }
+#call .call-goal { margin: 0; }
+#call .step-opt { min-height: 44px; }
+#call .link { min-height: 44px; }
 .versus.face-off .fo-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .versus.face-off .fo-side:last-child { justify-content: flex-end; text-align: right; }
 .versus.face-off .fo-side .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

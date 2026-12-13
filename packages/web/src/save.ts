@@ -26,7 +26,7 @@ import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './
 export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
-export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean; /** A size chosen by the owner (I138). */ resized?: boolean; /** Slots holding the booker's suggestion as he made it (D166 polish 2): his, not the owner's, unless locked. */ suggested?: number[] }
+export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean; /** A size chosen by the owner (I138). */ resized?: boolean; /** Slots holding the booker's suggestion as he made it (D166 polish 2): his, not the owner's, unless locked. */ suggested?: number[]; /** The call of the main event (BACKLOG 78): the builder in its compact mode on the main event. */ call?: true }
 export interface SavedBuild { week: number; /** The week's promos as the owner is booking them (D211), by card, steps open or not. */ promos?: { loop?: PromoDraft[]; big?: PromoDraft[] }; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; /** Feuds the owner told the booker to keep going (D131 J1). */ keep?: string[]; loop?: SavedBuildCard; big?: SavedBuildCard }
 /** What the page shows (D128 H3): the simulation is the same at every level. */
 export type Difficulty = 'easy' | 'standard' | 'hard';
@@ -64,6 +64,8 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   officeOpen?: number;
   /** The week the Office was taken as it stood (BACKLOG 78), so the Cards show its one line with Change. */
   officeAuto?: number;
+  /** The main event the player called this week (BACKLOG 78): its card and match. */
+  called?: { week: number; which: 'loop' | 'big'; id: string };
   /** Each wrestler's Star Power peak per season (D162), sampled at the takeover and after each committed week. */
   stars?: StarBook;
   /** The run record (D162): its ID, what it started from, its rules and the weeks it covers. */
@@ -203,7 +205,7 @@ export function checkBuild(b: unknown, week: number): { build?: SavedBuild; dama
     if (!ok) { damaged = true; return undefined; }
     // Typed text is a convenience: when it doesn't fit (too long, the wrong shape), only it is dropped, never the card (I126).
     const typed = isObj(c.typed) && isInt(c.typed.slot) && isStr(c.typed.text) && c.typed.text.length <= 40 ? c.typed as SavedBuildCard['typed'] : undefined;
-    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}), ...(c.choose === true ? { choose: true } : {}), ...(c.resized === true ? { resized: true } : {}), ...(isArr(c.suggested) && c.suggested.length ? { suggested: c.suggested as number[] } : {}) };
+    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}), ...(c.choose === true ? { choose: true } : {}), ...(c.resized === true ? { resized: true } : {}), ...(isArr(c.suggested) && c.suggested.length ? { suggested: c.suggested as number[] } : {}), ...(c.call === true ? { call: true as const } : {}) };
   };
   const loop = card(b.loop), big = card(b.big);
   const tab = b.tab === 'loop' || b.tab === 'big' ? { tab: b.tab as 'loop' | 'big' } : {};
@@ -373,6 +375,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(validPayBook(raw.pay) ? { pay: raw.pay } : {}),
       ...(raw.officeOpen === thisWeek ? { officeOpen: thisWeek } : {}),
       ...(answersFit && raw.officeAuto === thisWeek ? { officeAuto: thisWeek } : {}),
+      ...(isObj(raw.called) && raw.called.week === thisWeek && (raw.called.which === 'loop' || raw.called.which === 'big') && isStr(raw.called.id) ? { called: { week: thisWeek, which: raw.called.which as 'loop' | 'big', id: raw.called.id } } : {}),
       ...(isInt(raw.resultsDue) && (reports as WeekReport[]).some((r) => r.week === raw.resultsDue) ? { resultsDue: raw.resultsDue } : {}),
       ...(validReviews(raw.reviews) && raw.reviews.length ? { reviews: raw.reviews } : {}),
       // Only a year the save has closed can have been read (Codex R9).

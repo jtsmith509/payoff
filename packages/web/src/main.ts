@@ -58,8 +58,8 @@ import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from 
 import { keptFalls, lineWords } from './finish-words';
 import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { bookerPromoCall, promoForecast } from '@payoff/engine';
-import { askFor, asBlowoff, drawMinutes, finishOptions, guideSlot, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
-import { officeLine as autoOfficeLine, officeOwed } from './opening';
+import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, guideSlot, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
+import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
@@ -264,7 +264,7 @@ let openPromo: { which: 'loop' | 'big'; id: string } | null = null;
 interface MatchupRow { a: string; b: string; f: BoutForecast; minutes: number; prog: FeudOption | null; hf: HeatForecast | null; same: boolean }
 /** How many pairings the Matchups table shows by projected stars (running feuds are always added). */
 const MATCHUPS_SHOWN = 25;
-interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[]; /** Phone flow (D126 F6): the feud list folds away once a feud is tapped. */ listOpen?: boolean; /** After a lock, the next empty slot first asks: book it, or let the booker complete the card (D126 F1). */ choose?: boolean; /** What the owner typed for the active bout's length, kept on screen when it isn't a valid length. */ typed?: { slot: number; text: string }; /** The owner chose a size other than the booker's (Codex, I138): an edit even with nothing booked. */ resized?: boolean; /** A chosen step the owner reopened to change (D131 J2); otherwise chosen steps fold to a line. */ stepOpen?: 'winner' | 'finish'; /** Slots holding the booker's suggestion as he made it (D166 polish 2). */ suggested?: number[] }
+interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[]; /** Phone flow (D126 F6): the feud list folds away once a feud is tapped. */ listOpen?: boolean; /** After a lock, the next empty slot first asks: book it, or let the booker complete the card (D126 F1). */ choose?: boolean; /** What the owner typed for the active bout's length, kept on screen when it isn't a valid length. */ typed?: { slot: number; text: string }; /** The owner chose a size other than the booker's (Codex, I138): an edit even with nothing booked. */ resized?: boolean; /** A chosen step the owner reopened to change (D131 J2); otherwise chosen steps fold to a line. */ stepOpen?: 'winner' | 'finish'; /** Slots holding the booker's suggestion as he made it (D166 polish 2). */ suggested?: number[]; /** The call of the main event (BACKLOG 78): the builder in its compact mode on the main event; still the booker's card. */ call?: true }
 let builds: { week: number; loop?: Build; big?: Build; /** The week's promos as the owner books them (D211), by card: absent while he hasn't touched a card's promos. */ promos?: { loop?: PromoDraft[]; big?: PromoDraft[] }; /** The big Saturday's builder has been opened for this week (D126 F1). */ started?: boolean; /** Feuds (pair keys) the owner told the booker to keep going when he finishes a card (D131 J1). */ keep?: string[] } = { week: -1 };
 type CardsDecision = Extract<Decision, { kind: 'cards' }>;
 const SLOT_TITLES: Record<string, string> = { main: 'Main event', semi: 'Semi-main', third: 'Third bout', fourth: 'Fourth bout', fifth: 'Fifth bout', opener: 'Opener' };
@@ -589,19 +589,32 @@ function completeBuilds(d: CardsDecision, base: WeekCards): WeekCards | null {
   return null;
 }
 /** A build with anything booked in it; an untouched builder (opened for a big Saturday) still means the booker's card. */
-const touched = (b?: Build): b is Build => !!b && (b.slots.some((x) => x !== null) || b.resized === true);
+const touched = (b?: Build): b is Build => !!b && !b.call && (b.slots.some((x) => x !== null) || b.resized === true);
 /** The week's builds cleared, remembering that its Saturday builder was already opened (D126 F1). */
 const settled = (): typeof builds => ({ week: builds.week, ...(builds.started ? { started: true } : {}), ...(builds.keep?.length ? { keep: builds.keep } : {}) });
 const hasBuilds = () => (touched(builds.loop) || touched(builds.big)) && step?.kind === 'decision' && step.decision.kind === 'cards';
+/** The player's own plan for a main event this week (BACKLOG 78): a feud script's beat for its pair, or null. */
+function planOf(m: MatchBooking): { winner: string; finish: FinishType } | null {
+  if (!game) return null;
+  const hit = scriptBeats(game.scripts ?? [], game.world.week + 1).find(({ script }) => pairKeyOf(script.who[0], script.who[1]) === pairKeyOf(m.wrestlers[0], m.wrestlers[1]));
+  return hit ? { winner: hit.beat.winner, finish: hit.beat.finish } : null;
+}
+/** Why a pick on the call was dropped (the Office changed the main event), shown over the call until the next change. */
+let callNote = '';
 /**
- * The Cards step opens straight into the builder at the main event, once a week (D126 F1, D128 H6): the loop card every
- * week, and on a big-show week Saturday's too, which comes first. "Use the booker's proposal instead" leaves either.
+ * The week opens on the call of its main event (BACKLOG 78): the builder in its compact mode on the booker's main event,
+ * Saturday's on a big week. Only while nothing is called this week, no build is open and his cards are untouched.
  */
-function autoOpenBuilder(d: CardsDecision): void {
-  // D131 J1: nothing opens by itself; the week opens on the booker's running order, Saturday's first on a big week.
-  if (builds.started || builds.loop || builds.big || game?.draft?.key === d.key) return;
+function openCall(d: CardsDecision): void {
+  if (!game || game.called?.week === game.world.week + 1 || builds.loop || builds.big) return;
+  if (game.draft?.key === d.key && JSON.stringify(game.draft.value) !== JSON.stringify(d.proposal)) return;
+  const which = d.proposal.big ? 'big' : 'loop';
+  const card = which === 'big' ? d.proposal.big! : d.proposal.loop;
+  const main = card.matches.at(-1);
+  if (!main) return;
+  builds[which] = { slots: [callSlot(main, planOf(main)), ...new Array<BoutPlan | null>(card.matches.length - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false, call: true };
   builds.started = true;
-  cardTab = d.proposal.big ? 'big' : 'loop';
+  cardTab = which;
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
 let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; back?: string } | WorldCard | null = null;
@@ -1348,7 +1361,7 @@ function save(keep: ReadonlySet<string> = new Set()): boolean {
   if (!game) return false;
   if (otherTab) return false;
   const live = builds.week === game.world.week + 1 && (builds.loop || builds.big || builds.started || builds.keep?.length || builds.promos);
-  const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}), ...(b.choose ? { choose: true } : {}), ...(b.resized ? { resized: true } : {}), ...(b.suggested?.length ? { suggested: b.suggested } : {}) });
+  const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}), ...(b.choose ? { choose: true } : {}), ...(b.resized ? { resized: true } : {}), ...(b.suggested?.length ? { suggested: b.suggested } : {}), ...(b.call ? { call: true as const } : {}) });
   game.build = live ? { week: builds.week, tab: cardTab, ...(builds.started ? { started: true } : {}), ...(builds.keep?.length ? { keep: [...builds.keep] } : {}), ...(builds.promos ? { promos: structuredClone(builds.promos) } : {}), ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
   if (!game.build) delete game.build;
   const data = saveText(game!);
@@ -1850,13 +1863,14 @@ function afterChange(): void {
   }
   if (game.draft && (step.kind !== 'decision' || step.decision.key !== game.draft.key)) game.draft = null;
   cardsNotice = '';
+  callNote = '';
   cardsAlert = '';
   if (step.kind !== 'decision' || step.decision.kind !== 'cards') { badMinutes.clear(); cardTab = 'loop'; openBout = null; }
   delegateOpen = false;
   if (builds.week !== game.world.week + 1) builds = { week: game.world.week + 1 };
   if (heldCards && (heldCards.week !== game.world.week + 1 || step.kind === 'invalid' || (step.kind === 'decision' && step.decision.kind !== 'cards' && step.decision.kind !== 'owner'))) heldCards = null;
   if (heldCards && step.kind === 'decision' && step.decision.kind === 'cards') cardsNotice = restoreHeld(step.decision);
-  if (step.kind === 'decision' && step.decision.kind === 'cards') autoOpenBuilder(step.decision);
+  if (step.kind === 'decision' && step.decision.kind === 'cards') openCall(step.decision);
   snapshotForecast(game.answers);
   // A refused week keeps the builds, so going back to the cards finds them (D126 F2).
   if (step.kind !== 'invalid' && (step.kind !== 'decision' || step.decision.kind !== 'cards')) { if (builds.loop || builds.big) builds = settled(); }
@@ -4597,6 +4611,10 @@ function introPanel(): HTMLElement {
 function weekFeudPanels(): HTMLElement | null {
   const parts = [bidsRun() ? bidsPanel() : null, headlinerPanel(), classicStrip()].filter((x): x is HTMLElement => x !== null);
   return parts.length ? h('section', { class: 'panel week-feuds' }, parts) : null;
+}
+/** The run's first goal in a line (BACKLOG 78), for the call. */
+function goalLine(): string | null {
+  return goalsPanel().querySelector('.goal span')?.textContent ?? null;
 }
 function goalsPanel(): HTMLElement {
   if (scorecard()) return yearPanel();
@@ -7784,6 +7802,17 @@ function restoreHeld(d: CardsDecision): string {
     const b = held[which];
     if (!b) continue;
     if (which === 'big' && !d.proposal.big) continue;
+    if (b.call) {
+      // The call (BACKLOG 78): the pick stands while the main event is the same pairing; otherwise it's dropped, with a line.
+      const card = which === 'big' ? d.proposal.big! : d.proposal.loop, main = card.matches.at(-1), pick = b.slots[0];
+      if (main && pick && keepCall(pick, main)) {
+        const slot: BoutPlan = { ...callSlot(main, planOf(main)), ...(pick.plannedWinner ? { plannedWinner: pick.plannedWinner } : {}), ...(pick.finish ? { finish: pick.finish } : {}),
+          ...(pick.falls ? { falls: pick.falls } : {}), ...(pick.finish === 'draw' ? { minutes: pick.minutes } : {}), ...(pick.blowoffBy === 'owner' ? { blowoff: pick.blowoff, blowoffBy: 'owner' as const } : {}) };
+        builds[which] = { ...b, slots: [slot, ...new Array<BoutPlan | null>(card.matches.length - 1).fill(null)], problems: [], fixes: [] };
+        builds.started = true;
+      } else if (pick?.wrestlers && (pick.plannedWinner || pick.finish)) callNote = `${nameOf(pick.wrestlers[0])} vs ${nameOf(pick.wrestlers[1])} is no longer the main event; ${bookerName()}'s new pairing is below.`;
+      continue;
+    }
     const slots = b.slots.map((x, k) => {
       if (!x) return null;
       if (!ownerSlot(b, k)) { again++; return null; }
@@ -8640,8 +8669,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
    * primary on a loop week; on a big night booking the main event is); once they differ, Approve and run is the one
    * primary. The same rule at render and after every inline edit, both ways, so restoring the cards restores the bar.
    */
-  const weekBarRule = (same: boolean, bigNight: boolean): { book: string; runBooker: string | null; approve: string | null } =>
-    same ? { book: bigNight ? 'primary' : 'secondary', runBooker: bigNight ? 'secondary' : 'primary', approve: null } : { book: 'secondary', runBooker: null, approve: 'primary' };
+  // The week opens on the call (BACKLOG 78): running his card untouched is the delegate menu's, so the bar's primary is
+  // Run week once the main event is called or the cards changed.
+  const weekBarRule = (_same: boolean, _bigNight: boolean): { book: string; runBooker: string | null; approve: string | null } => ({ book: 'secondary', runBooker: null, approve: 'primary' });
   const runBookerButton = (bigNight: boolean, cls: string) => h('button', { class: cls, id: 'run-booker', disabled: approvalBlocked(), onclick: approve(true) }, ic('play', 15), bigNight ? 'Run the booker\'s cards' : 'Run the booker\'s card');
   const syncWeekBar = (same: boolean) => {
     const bigNight = !!latest().big, rule = weekBarRule(same, bigNight);
@@ -8819,6 +8849,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           return h('div', { class: `bout${slot === 'main' ? ' main' : ''}${open ? ' open' : ''}` },
             h('div', { class: 'c-slot slot' }, SLOT_NAMES[slot] ?? slot),
             h('div', { class: 'c-match' }, h('div', { class: 'versus' }, who(a), m.plannedWinner === a ? mark('winner', {}, true) : null, h('em', {}, 'vs'), who(b), m.plannedWinner === b ? mark('winner', {}, true) : null),
+              game!.called?.week === game!.world.week + 1 && game!.called.which === which && game!.called.id === m.id ? h('span', { class: 'badge mine', id: 'call-mark' }, 'your call') : null,
               ((sa, sb) => (sa && sa === sb ? mark('sides', { side: sa }) : null))(game!.world.wrestlers[a]?.alignment, game!.world.wrestlers[b]?.alignment),
               belt && carriesTitle(m, belt) ? h('span', { class: 'badge title-badge', id: id('title-badge') }, ic('trophy', 12), belt.holder === null ? `For the vacant ${belt.name}` : `${nameOf(belt.holder)} defends the ${belt.name}`) : null,
               belt && carriesTitle(m, belt) && m.finish === 'dq' ? h('span', { class: 'note', id: id('title-dq') }, belt.holder === null ? ' A DQ leaves the title vacant.' : ' A DQ keeps the title with the champion.') : null,
@@ -8984,7 +9015,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       if (!validMin(s.minutes)) return 'Book it in whole minutes, 1 to 60.';
       if (s.stip && s.minutes! < STIPULATION_RULES[s.stip].minMinutes) return `${STIPULATION_RULES[s.stip].name} needs ${STIPULATION_RULES[s.stip].minMinutes} minutes.`;
       if (s.finish === 'draw' && s.minutes! < DRAW_MIN_MINUTES) return `A time-limit draw needs ${DRAW_MIN_MINUTES} minutes.`;
-      if (eligibleOf(s) && s.blowoffBy !== 'owner') return 'Choose whether the feud continues or ends tonight.';
+      if (eligibleOf(s) && s.blowoffBy !== 'owner' && !b.call) return 'Choose whether the feud continues or ends tonight.';
       if (otherMin + s.minutes! > hardRoom) return `That puts ${otherMin + s.minutes!} minutes in the ring; the show has ${hardRoom}${sure ? ` after the ${sure} promo${sure === 1 ? '' : 's'} already set` : ''}. Shorten this bout or an earlier one.`;
       return null;
     };
@@ -9185,6 +9216,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       // the bare pairing; the stipulation against the owner's winner and finish; the length against those and his stipulation.
       const ask = (x: BoutPlan) => suggestBout(assist, b.slots.map((y, k) => (k === b.active ? x : y)), b.active, C) ?? null;
       const call = ask(askFor('pairing', s)), minCall = ask(askFor('minutes', s));
+      // On the call (BACKLOG 78) the marks are his proposed main event's winner and finish, or the player's own plan.
+      const callMain = b.call ? base.matches.at(-1) : undefined, planned = callMain ? planOf(callMain) : null;
+      const markText = !b.call ? 'booker\'s call' : planned ? 'your plan' : `${bookerName()}'s call`;
+      const markWinner = callMain ? planned?.winner ?? callMain.plannedWinner : call?.plannedWinner;
+      const markFinish = callMain ? planned?.finish ?? callMain.finish : call?.finish;
       // His stipulation, kept from his card (the guided main event, the mobile playtest High 02), is marked his while the
       // owner's winner and finish are his or not yet chosen; asked afresh for the bare pairing he could say none. A
       // stipulation left open is asked of him as the fill will ask it.
@@ -9198,7 +9234,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const spText = (x: number) => (level() === 'easy' ? x.toFixed(1) : String(Math.round(x)));
       const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true, body?: HTMLElement) =>
         h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick, title: detail ? `${label}: ${detail}` : undefined },
-          h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null),
+          h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, markText) : null),
           body ?? h('span', { class: 'note so-detail' }, detail ?? ''));
       const step = (n: number, id: string, title: string, open: boolean, waiting: string, body: Array<HTMLElement | null>, why: string | null) =>
         h('fieldset', { class: `bout-step${open ? '' : ' waiting'}`, id }, h('legend', {}, h('span', { class: 'step-n' }, String(n)), title),
@@ -9222,7 +9258,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
           : `${t >= 0.05 ? `takes about ${spText(t)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
         const mark = premMark(w, s.finish ?? 'clean');
-        return opt(`winner-${w}`, s.plannedWinner === w, call?.plannedWinner === w, name(w), detail, () => { focusAfter = s.finish ? `winner-${w}` : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); }, true,
+        return opt(`winner-${w}`, s.plannedWinner === w, markWinner === w, name(w), detail, () => { focusAfter = s.finish ? `winner-${w}` : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); }, true,
           mark ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'note so-detail' }, detail ?? ''), mark) : undefined);
       });
       // The Hard level's reasons are the booker's judgment in words (D165).
@@ -9260,7 +9296,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             set(next);
           } },
           h('span', { class: 'so-top ft-name' }, h('b', {}, label), falls ? h('span', { class: 'note ft-falls num' }, ` ${FALL_WORDS[falls]}`) : null,
-            call?.finish === f ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null, premMark(s.plannedWinner, f === 'draw' ? undefined : f),
+            markFinish === f ? h('span', { class: 'badge booker-call' }, markText) : null, premMark(s.plannedWinner, f === 'draw' ? undefined : f),
             off ? h('span', { class: 'note ft-off' }, off) : null),
           rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `),
             k === 'Star Power' ? h('span', { class: 'sp-bar', 'aria-hidden': 'true', 'data-w': spW[fi]!.toFixed(3), style: `--w: ${spW[fi]!.toFixed(3)}` }) : null,
@@ -9332,7 +9368,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
         stipStep,
         note ? h('p', { class: 'note pick-note', id: 'pick-note', role: 'status' }, note) : null,
-        h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, stipStep ? '3' : '2'), 'Finish'),
+        h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, stipStep && !b.call ? '3' : '2'), 'Finish'),
           // The guide's finish lesson sits beside the comparison it's about (D180).
           guideStep() === 'details' && game?.guide ? h('p', { class: 'coach-note', id: 'guide-finish' }, h('b', {}, 'Finish: '), 'a dirty finish or a DQ protects the loser. Keep the booker\'s time, then press Lock & next in the bar below.') : null,
           finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
@@ -9526,6 +9562,69 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const titled = (el: HTMLElement): HTMLElement => { const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim(); if (t) el.title = t; return el; };
     const choosing = !!b.choose && !cur.wrestlers && !cur.one;
     const lastOpen = !b.slots.some((s, k) => k !== b.active && !s?.locked);
+    /**
+     * The call (BACKLOG 78): the week's one decision, the main event's winner and finish, on the builder's own steps. Lock
+     * writes the pick onto the booker's main event and keeps his other bouts as he proposed them.
+     */
+    const callView = (): HTMLElement => {
+      const main = base.matches.at(-1)!, s = live(), pair = s.wrestlers!;
+      const steps = boutSteps(h('input', { type: 'hidden' })).filter((x): x is HTMLElement => !!x && ['premise-bout', 'step-winner', 'pick-note', 'step-finish'].includes(x.id));
+      const mins = s.minutes !== main.minutes || s.minutesBy === 'owner' ? 'yours' : `${bookerName()}'s`;
+      const format = `${s.stip ? STIPULATION_RULES[s.stip].name : 'One fall'} · ${s.minutes} min, ${mins}`;
+      const keepOn = () => { const x = live(), llt = x.stip === 'llt'; set({ ...(llt ? pickStip(x, null).slot : x), blowoff: false, blowoffBy: 'owner' }, true, llt ? 'Loser leaves town is a feud\'s blowoff, so it\'s off.' : undefined); };
+      const endIt = () => { const { finish: f, ...x } = live(); set({ ...x, ...(f && f !== 'draw' ? { finish: f } : {}), blowoff: true, blowoffBy: 'booker' }); };
+      const blowoff = s.blowoff && s.blowoffBy === 'booker'
+        ? h('p', { class: 'call-blowoff', id: 'call-blowoff' }, ic('trophy', 13), `${Cap(bookerName())} ends the feud tonight · `, h('button', { class: 'link', id: 'call-keep', onclick: keepOn }, 'Keep it going'))
+        : main.blowoff && s.blowoffBy === 'owner' && !s.blowoff
+        ? h('p', { class: 'call-blowoff', id: 'call-blowoff' }, 'The feud keeps going · ', h('button', { class: 'link', id: 'call-end', onclick: endIt }, 'End it tonight'))
+        : null;
+      const idea = hisIdea(base, main, positionLabel(size - 1, size));
+      const est: string[] = [];
+      const crowd = cardCrowd(d, cardOf(which)).short.replace(/^ · /, '');
+      if (crowd) est.push(crowd[0]!.toUpperCase() + crowd.slice(1));
+      if (s.plannedWinner && s.finish && !blind()) {
+        const hf = pairHeat(s.blowoff === true, s.finish);
+        if (hf) est.push(hf.ends ? 'ends the feud' : `heat ${hf.after.toFixed(2)}`);
+        if (s.finish !== 'draw') {
+          const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const)), loser = pair[0] === s.plannedWinner ? pair[1] : pair[0];
+          const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
+          const t = nights * starPowerTransfer(sp.get(s.plannedWinner) ?? 0, sp.get(loser) ?? 0, s.finish, base.kind, C);
+          est.push(`${level() === 'easy' ? t.toFixed(1) : Math.round(t)} star power to ${name(s.plannedWinner)}`);
+        }
+      }
+      const goal = goalLine();
+      const callLock = () => {
+        if (whyNot()) return;
+        const sl = b.slots[0]!, [x, y] = sl.wrestlers!, loser = sl.plannedWinner === x ? y : x;
+        setDraft('cards', { ...latest(), [which]: applyCall(cardOf(which), sl) }, false);
+        game!.called = { week: game!.world.week + 1, which, id: main.id };
+        delete builds[which];
+        clearBadMinutes(which);
+        const how: Record<string, string> = { clean: ', clean', dirty: ' with a dirty finish', dq: ' by DQ' };
+        commitNote(sl.finish === 'draw' ? `You called the main event: a draw between ${name(x)} and ${name(y)}.` : `You called the main event: ${name(sl.plannedWinner!)} over ${name(loser)}${how[sl.finish!] ?? ''}.`, 'cards');
+        focusAfter = `${which}-card-title`; save(); render();
+      };
+      builderBar = {
+        status: h('p', { class: 'tray-line' }, h('span', { id: 'call-status', class: why ? 'note' : 'note good' }, why ?? 'Ready to lock.')),
+        actions: [
+          h('button', { id: 'call-book-all', onclick: () => startBuild(which) }, ic('edit', 14), 'Book every bout myself'),
+          h('button', { class: 'primary', id: 'call-lock', disabled: why !== null, onclick: callLock }, ic('lock', 14), callButton(!!latest().big, size - 1)),
+        ],
+      };
+      return h('section', { class: 'stack call', id: 'call', 'aria-labelledby': 'call-title' },
+        callNote ? h('p', { class: 'msg warn', id: 'call-note', role: 'status' }, callNote) : null,
+        goal ? h('p', { class: 'note call-goal', id: 'call-goal' }, goal) : null,
+        h('header', { class: 'call-head' },
+          h('h3', { id: 'call-title', tabindex: -1 }, 'Call the main event'),
+          h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(pair[0], 60), who(pair[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(pair[1]), face(pair[1], 60))),
+          h('p', { class: 'note num', id: 'call-format' }, format),
+          blowoff),
+        ...steps,
+        idea ? h('p', { class: 'note booker-why', id: 'call-why' }, h('b', {}, `${jobTitle(idea.job, name(idea.winner))}: `), ideaReason(idea.why, idea.finish, name, pro, level() as IdeaLevel)) : null,
+        est.length ? h('p', { class: 'note num', id: 'call-estimate' }, est.join(' · ')) : null,
+        h('button', { class: 'link', id: 'call-change', onclick: () => { delete b.call; b.listOpen = false; focusAfter = 'bout-title'; save(); render(); } }, 'Different pairing or format'));
+    };
+    if (b.call) return callView();
     // The bar (D146): Suggest this bout, Booker finishes card, and Lock & next, always in that order and place.
     builderBar = {
       status: h('p', { class: 'tray-line num' },
@@ -9779,7 +9878,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const shown = builds[active] ? builderView(active) : cardEditor(active);
   const unchanged = JSON.stringify(latest()) === JSON.stringify(d.proposal) && !badMinutes.size && !builds.promos;
   const anyBuild = building().length > 0;
-  const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', disabled: unchanged, onclick: () => { game!.draft = null; delete builds.promos; openPromo = null; badMinutes.clear(); cardsNotice = ''; commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, `Restore ${bookerName()}'s card${latest().big ? 's' : ''}`);
+  /** The call is on screen (BACKLOG 78): it stands alone, without the builder's notes around it. */
+  const calling = !!builds[active]?.call;
+  const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', disabled: unchanged, onclick: () => { game!.draft = null; delete game!.called; delete builds.promos; openPromo = null; badMinutes.clear(); cardsNotice = ''; openCall(d); commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, `Restore ${bookerName()}'s card${latest().big ? 's' : ''}`);
   const approveRun = (primary: boolean, hide: boolean) => h('button', { class: primary ? 'primary' : '', id: 'approve-run', disabled: approvalBlocked(), hidden: hide, onclick: approve(true) }, ic('play', 15), 'Run week');
   /** The bar's secondary actions in one menu (D191): review the changes, or put his cards back. */
   const moreMenu = (review: HTMLElement) => h('details', { class: 'bar-more', id: 'cards-more' }, h('summary', {}, 'More…'), h('div', { class: 'bm-panel' }, review, resetCards()));
@@ -9808,15 +9909,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     premiseDeskBox(d),
     ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
     satPlanCard(),
-    builds.loop || builds.big ? h('p', { class: 'note' }, 'Build from the main event down, or let the booker finish the card.') : null,
+    (builds.loop || builds.big) && !calling ? h('p', { class: 'note' }, 'Build from the main event down, or let the booker finish the card.') : null,
     // His proposal breaks a rule (I245): the week stays open, so the owner builds or changes the cards.
     d.fault ? h('div', { class: 'msg bad', id: 'cards-fault', role: 'alert' }, `${Cap(bookerName())} couldn't book cards the rules allow this week, so his proposal can't run as it stands. Change the cards until they can: build the card yourself, or add a bout.`, h('span', { class: 'note num' }, ` (${d.fault})`)) : null,
     tabs,
     cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
     // The crowds stay in view while the owner builds (I245): the finishes he picks are what they react to.
-    builds.loop || builds.big ? crowdCall() : null,
+    (builds.loop || builds.big) && !calling ? crowdCall() : null,
     shown,
-    builds.loop || builds.big ? plannedEnds() : null);
+    (builds.loop || builds.big) && !calling ? plannedEnds() : null);
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
