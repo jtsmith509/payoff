@@ -74,8 +74,8 @@ export interface BillSource {
   title: (m: MatchBooking) => string | undefined;
   /** Whether a wrestler is billed as a special attraction that week. */
   attraction: (id: string) => boolean;
-  /** The tagline of the feud's premise, if the pair is sold on one (D178). */
-  premise?: (a: string, b: string) => string | undefined;
+  /** The lines the feud's premise can be sold on, best first, if the pair is sold on one (D178, I324). */
+  premise?: (a: string, b: string) => readonly string[] | undefined;
   /** The signature move the town knows him for going in, if any (D196). */
   move?: (id: string) => string | undefined;
 }
@@ -85,11 +85,13 @@ export interface BillSource {
  * finishes, lengths or blowoffs.
  */
 export function billOf(matches: readonly Pick<MatchBooking, 'id' | 'wrestlers' | 'title' | 'stip'>[], src: BillSource, advertised = true): ShowBill {
+  const used = new Set<string>();
   return {
     v: 1, week: src.week, kind: src.kind, date: isoDay(saturdayOf(src.week)), townId: src.townId, town: src.town, venue: venueOf(src.townId, src.town), capacity: src.capacity,
     price: src.price, promotion: src.promotion, short: src.short, ...(src.event ? { event: src.event } : {}), ...(src.slogan ? { slogan: src.slogan } : {}), advertised,
     bouts: matches.slice().reverse().map((m) => {
-      const title = src.title(m as MatchBooking), premise = src.premise?.(m.wrestlers[0], m.wrestlers[1]);
+      const title = src.title(m as MatchBooking), premise = src.premise?.(m.wrestlers[0], m.wrestlers[1])?.find((l) => !used.has(l));
+      if (premise) used.add(premise);
       const moves = Object.fromEntries(m.wrestlers.flatMap((id) => ((x) => (x ? [[id, x] as const] : []))(src.move?.(id))));
       return {
         id: m.id, a: src.name(m.wrestlers[0]), b: src.name(m.wrestlers[1]), ids: [m.wrestlers[0], m.wrestlers[1]],

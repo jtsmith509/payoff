@@ -10,7 +10,7 @@ import {
   type PremiseSubject, type WeekCards, type World,
 } from '@payoff/engine';
 import {
-  deskCards, fitWhy, markWords, openingWords, optionMark, premiseGuide, premiseHeadline, premiseOpened, premiseTagline, validDesk,
+  deskCards, fitWhy, markWords, openingWords, optionMark, premiseGuide, premiseHeadline, premiseOpened, premiseTagline, premiseTaglines, validDesk,
 } from '../src/premise';
 import { premisesOf, weekReport, type WeekReport } from '../src/report';
 import { premiseFeuds } from '../src/records';
@@ -44,9 +44,26 @@ describe("the booker's words", () => {
   });
   it('put the tagline on the poster and the headline in the Courier', () => {
     expect(premiseTagline(size, 'G', 'K', name)).toBe('Can anyone cut the Giant down to size?');
-    expect(premiseTagline({ kind: 'lastWord', favoured: 'A' }, 'A', 'B', name)).toBe('Ace and Bo: who gets the last word?');
+    expect(premiseTagline({ kind: 'lastWord', favoured: 'A' }, 'A', 'B', name)).toBe('Who gets the last word?');
     expect(premiseTagline({ kind: 'oldGuard', favoured: 'K' }, 'V', 'K', name)).toBe('Can Kid Nolan get past the old guard?');
     expect(premiseHeadline(size, 'G', 'K', { paidOff: true, winner: 'K' }, name).headline).toBe('Kid Nolan cuts the Giant down to size');
+  });
+  it('give each premise four different lines, the first being the tagline (the owner\'s screenshot, 2026-12-13)', () => {
+    expect(premiseTaglines(size, 'G', 'K', name)).toEqual([
+      'Can anyone cut the Giant down to size?', 'Who finally stops the Giant?',
+      'The Giant has run through everyone. Is Kid Nolan the one?', 'Kid Nolan says the Giant\'s luck runs out tonight.']);
+    expect(premiseTaglines({ kind: 'lastWord', favoured: 'A' }, 'A', 'B', name)).toEqual([
+      'Who gets the last word?', 'They\'ve said plenty. Tonight it\'s settled in the ring.',
+      'Words are cheap. Who backs them up?', 'One of them eats those words tonight.']);
+    expect(premiseTaglines({ kind: 'oldGuard', favoured: 'K' }, 'V', 'K', name)).toEqual([
+      'Can Kid Nolan get past the old guard?', 'Old Hank has seen kids like Kid Nolan before.',
+      'The young lion against the old pro.', 'Has Old Hank got one more good night left?']);
+    for (const p of [size, { kind: 'lastWord' as const, favoured: 'A' }, { kind: 'oldGuard' as const, favoured: 'K' }]) {
+      const [a, b] = p.kind === 'size' ? ['G', 'K'] : p.kind === 'lastWord' ? ['A', 'B'] : ['V', 'K'];
+      expect(premiseTaglines(p, a, b, name)[0]).toBe(premiseTagline(p, a, b, name));
+    }
+  });
+  it('say how a premise feud ended in the Courier', () => {
     expect(premiseHeadline(size, 'G', 'K', { paidOff: false, winner: 'G' }, name).headline).toMatch(/not the ending/);
     expect(premiseHeadline(size, 'G', 'K', 'stall', name).headline).toMatch(/cut the Giant down to size/);
   });
@@ -143,11 +160,19 @@ describe('a played run under the premise rules', () => {
 describe('the bill', () => {
   it('carries the tagline for a premise feud, and keeps it on reload', () => {
     const src: BillSource = { week: 10, kind: 'big', townId: 'T-A', town: 'Harbor City', capacity: 4000, price: 150, promotion: 'P', short: 'P', name, title: () => undefined, attraction: () => false,
-      premise: (a, b) => (a === 'G' || b === 'G' ? 'Can anyone cut the Giant down to size?' : undefined) };
+      premise: (a, b) => (a === 'G' || b === 'G' ? ['Can anyone cut the Giant down to size?'] : undefined) };
     const bill = billOf([{ id: 'm1', wrestlers: ['A', 'B'] }, { id: 'm2', wrestlers: ['G', 'K'] }], src);
     expect(bill.bouts[0]).toMatchObject({ a: 'the Giant', premise: 'Can anyone cut the Giant down to size?' });
     expect(bill.bouts[1]!.premise).toBeUndefined();
     expect(validShowBill(JSON.parse(JSON.stringify(bill)))).toBe(true);
     expect(validShowBill({ ...bill, bouts: [{ ...bill.bouts[0]!, premise: 3 }] })).toBe(false);
+  });
+  it('never prints the same line twice on one bill: each bout takes its first line not yet used, or none', () => {
+    const lines = ['Line one?', 'Line two?'];
+    const src: BillSource = { week: 10, kind: 'big', townId: 'T-A', town: 'Harbor City', capacity: 4000, price: 150, promotion: 'P', short: 'P', name, title: () => undefined, attraction: () => false,
+      premise: () => lines };
+    const bill = billOf([{ id: 'm1', wrestlers: ['A', 'B'] }, { id: 'm2', wrestlers: ['C', 'D'] }, { id: 'm3', wrestlers: ['G', 'K'] }], src);
+    // main event first: it gets the first line, the semi-main the second, the opener none
+    expect(bill.bouts.map((b) => b.premise)).toEqual(['Line one?', 'Line two?', undefined]);
   });
 });
