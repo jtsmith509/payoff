@@ -226,3 +226,7 @@ result's layers with another's.
    her own portrait, so face and body match.
 4. **The `-thin` houses and the cages** for every base (may ride with 2 and 3).
 5. **The head cutouts** for every remaining portrait.
+6. **How the sheets were composited** (asked 2026-12-13, for the game to match the approved sheets exactly): the
+   script, or the formula, behind setting a head (the pivot for scaling and `rotate`, what `shade` and `light` do to the
+   cutout) and behind tinting a grey layer (is white the full colour?), committed as `finishes/COMPOSITE.md` or a script
+   beside it. Can ride with 4 and 5.
