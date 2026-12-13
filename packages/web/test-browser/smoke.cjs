@@ -305,6 +305,8 @@ async function toCards(page) {
 /** On a big-show week, open Saturday's builder: the week's "Book Saturday's main event", or the card's own button (D131 J1). */
 async function openBig(page) {
   await page.click('#card-tab-big');
+  // A week that opens on the call (BACKLOG 78): booking every bout opens the builder.
+  if (await page.$('#call-book-all')) await page.click('#call-book-all');
   if (!(await page.$('#big-card.builder'))) {
     if (await page.$('#build-big')) await page.click('#build-big');
     else if (await page.$('#book-main')) await page.click('#book-main');
@@ -913,7 +915,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
     await page.click('#play-go');
     await page.waitForSelector('#recap');
-    await page.click('#confirm-owner');
+    // The Office is taken as it stands on a week with nothing owed (BACKLOG 78).
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
     await openBig(page);
     const atMain = (await page.textContent('#bout-title')) === 'Main event';
@@ -1060,7 +1063,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#play-target', { index: 2 });
     await page.click('#play-go');
     await page.waitForSelector('#recap');
-    await page.click('#confirm-owner');
+    // The Office is taken as it stands on a week with nothing owed (BACKLOG 78).
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
     await page.click('#card-tab-loop');
     await buildLoop(page);
@@ -1095,7 +1099,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#play-target', { index: 2 });
     await page.click('#play-go');
     await page.waitForSelector('#recap');
-    await page.click('#confirm-owner');
+    // The Office is taken as it stands on a week with nothing owed (BACKLOG 78).
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
     const week = await page.textContent('.ticker b');
     await page.click('#card-tab-loop');
@@ -1283,7 +1288,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
     await page.click('#play-go');
     await page.waitForSelector('#recap');
-    await page.click('#confirm-owner');
+    // The Office is taken as it stands on a week with nothing owed (BACKLOG 78).
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
     await openBig(page);
     // Under the feud rules (D209) the booker blows The Grim Spectre vs Mike Zeller off at week 43, so the Classic's
@@ -2038,8 +2044,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
-  // 38. D132 K2: a newcomer's first week is guided: the office's price, the main event's winner and finish, the booker
-  // finishes the card, then the result. Each step outlines its control; on Easy each says why. Skip ends it at any step,
+  // 38. D132 K2: a newcomer's first week is guided: the office's price, the call of the main event's winner and finish
+  // (BACKLOG 78), the run, then the result. Each step outlines its control; on Easy each says why. Skip ends it at any step,
   // and New Game doesn't offer it again.
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
@@ -2051,20 +2057,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const s1 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#price', (e) => e.classList.contains('coach-target')) };
     await page.click('#confirm-owner');
-    await page.waitForSelector('#guide-book');
-    const s2 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#guide-book', (e) => e.classList.contains('coach-target')) };
-    await page.click('#guide-book');
-    await page.waitForSelector('#step-winner');
-    const s3 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#step-winner', (e) => e.classList.contains('coach-target')), title: await page.textContent('#bout-title') };
-    await pickDetails(page);
-    await callFeud(page);
-    await page.click('#lock-bout');
-    await page.waitForSelector('#guide-coach');
+    // The guide's main-event step is the call itself (BACKLOG 78): its winner outlined, then its finish, then Lock.
+    await page.waitForSelector('#call #step-winner');
+    const s2 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#step-winner', (e) => e.classList.contains('coach-target')), inCall: !!(await page.$('#call #guide-coach')) };
+    await page.click('#step-winner .step-opt:has(.booker-call)');
+    await page.click('#step-finish .step-opt:has(.booker-call)');
+    const s3 = { target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) };
+    await page.click('#call-lock');
+    await page.waitForSelector('#approve-run:not([hidden])');
     const s4 = { text: await page.textContent('#guide-coach'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) };
-    await page.click('#' + s4.target);
-    // Once the booker has finished the card, the step moves on to the run (the 0.64.0 playtest: it kept asking).
-    const filled = /^complete-/.test(s4.target ?? '');
-    const s4b = filled ? { text: await page.textContent('#guide-coach'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) } : null;
     await runCards(page);
     await page.waitForSelector('#guide-done', { timeout: 60000 });
     const s5 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#week-headline', (e) => e.classList.contains('coach-target')) };
@@ -2072,12 +2073,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const gone = !(await page.$('#guide-coach'));
     const flagged = await page.evaluate(() => localStorage.getItem('payoff-guide-done'));
     check(offered && /Step 1 of 4/.test(s1.text) && /Why:/.test(s1.text) && s1.target
-      && /Step 2 of 4 · Your main event/.test(s2.text) && s2.target
-      && /Winner and finish/.test(s3.text) && /Why:/.test(s3.text) && s3.target && s3.title === 'Main event'
-      && /Step 3 of 4/.test(s4.text) && /^(complete-rest|complete-card|run-booker|approve-run)$/.test(s4.target ?? '')
-      && (!s4b || (/Step 3 of 4 · Run the week/.test(s4b.text) && !/Booker finishes card/.test(s4b.text) && /^(run-booker|approve-run)$/.test(s4b.target ?? '')))
+      && /Step 2 of 4 · Call the main event/.test(s2.text) && /Why:/.test(s2.text) && s2.target && s2.inCall
+      && s3.target === 'call-lock'
+      && /Step 3 of 4 · Run the week/.test(s4.text) && s4.target === 'approve-run'
       && /Step 4 of 4/.test(s5.text) && s5.target && gone && flagged === '1' && errors.length === 0,
-      `a newcomer's first week is guided step by step with the control outlined, and says why on Easy (${s4.target}; ${JSON.stringify(s4b)}; ${errors.join('; ')})`);
+      `a newcomer's first week is guided step by step with the control outlined, and says why on Easy (${JSON.stringify({ s2, s3, s4 })}; ${errors.join('; ')})`);
     await ctx.close();
   }
   {
@@ -2088,7 +2088,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#guide-skip');
     const gone = !(await page.$('#guide-coach'));
     await page.click('#confirm-owner');
-    await page.waitForSelector('#run-booker, #approve-run');
+    await page.waitForSelector('#call-lock, #run-booker, #approve-run');
     const stillGone = !(await page.$('#guide-coach'));
     await page.click('#to-menu');
     await page.click('#new-game');
@@ -2105,7 +2105,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
     await page.click('#play-go');
     await page.waitForSelector('#recap');
-    await page.click('#confirm-owner');
+    // The Office is taken as it stands on a week with nothing owed (BACKLOG 78).
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
     await openBig(page);
     // Under the feud rules (D209) the opening's Grim Spectre and Mike Zeller are no longer a feud there; the first pair on
@@ -10783,30 +10784,23 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `a quick second tap or a double-click on Review cards stays on the cards; a deliberate Run runs the week once (${JSON.stringify({ w0, tap, dbl, ran, errors })})`);
   }
   // 173. The guided main event keeps the booker's format (the mobile playtest, High 02): his proposal is two out of three
-  // falls, 20 minutes. Opened from the guide, the editor shows his stipulation and length as booked and marked his;
-  // taking his winner by DQ, locking and letting him finish the card runs it as two out of three falls.
+  // falls, 20 minutes. The guide's call (BACKLOG 78) shows his stipulation and length as booked and marked his; taking
+  // his winner by DQ and locking runs it as two out of three falls.
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
     await newRun(page);
     await page.waitForSelector('#guide-coach', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
-    await page.waitForSelector('#guide-book');
-    const why = ((await page.textContent('#loop-card')) ?? '').replace(/\s+/g, ' ');
-    const proposed = /Two out of three falls for the main event/.test(why);
-    await page.click('#guide-book');
-    await page.waitForSelector('#step-winner');
-    const mine = (sel) => page.$eval(sel, (e) => ({ on: e.getAttribute('aria-pressed') === 'true', his: !!e.querySelector('.booker-call') })).catch(() => null);
-    const stip = { head: ((await page.textContent('#step-stip summary')) ?? '').replace(/\s+/g, ' '), falls: await mine('#stip-falls'), none: await mine('#stip-none') };
-    const time = await page.$$eval('#step-minutes .step-opt', (els) => ({ on: els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.id), his: els.filter((e) => e.querySelector('.booker-call')).map((e) => e.id) }));
+    // The guided main event is the call (BACKLOG 78): the format line carries his stipulation and length, marked his.
+    await page.waitForSelector('#call #step-winner');
+    const format = ((await page.textContent('#call-format')) ?? '').replace(/\s+/g, ' ').trim();
     await page.click('#step-winner .step-opt:has(.booker-call)');
     await page.click('#finish-dq');
-    const summary = ((await page.textContent('#bout-summary')) ?? '').replace(/\s+/g, ' ');
-    await callFeud(page);
-    await page.click('#lock-bout');
-    if (await page.$('#complete-card')) await page.click('#complete-card');
-    await page.waitForSelector('#run-booker, #approve-run');
+    await page.click('#call-lock');
+    await page.waitForSelector('#approve-run:not([hidden])');
     const order = ((await page.textContent('#loop-card')) ?? '').replace(/\s+/g, ' ');
+    const proposed = /Two out of three falls for the main event/.test(order);
     await runCards(page);
     // A newcomer's results carry the guide's last step (Got it) in place of Continue.
     for (let k = 0; k < 6 && !(await page.$('#results-continue, #guide-done')); k++) {
@@ -10817,11 +10811,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }
     const results = ((await page.textContent('#app')) ?? '').replace(/\s+/g, ' ');
     await ctx.close();
-    const r = { proposed, stip, time, summary, order: order.slice(0, 300), ranFalls: /fall/i.test(results), errors };
-    check(proposed && /Two out of three falls/.test(stip.head) && stip.falls?.on && stip.falls?.his && !stip.none?.his
-      && time.on.length === 1 && time.his.length === 1 && time.on[0] === time.his[0]
-      && /fall/i.test(summary) && /falls/i.test(order) && r.ranFalls && errors.length === 0,
-      `the guided main event keeps the booker's two out of three falls and his length, marked his, through Lock, his fill and the run (${JSON.stringify(r)})`);
+    const r = { proposed, format, order: order.slice(0, 300), ranFalls: /fall/i.test(results), errors };
+    check(proposed && /^Two out of three falls · 20 min, Stan( Colter)?'s$/.test(format)
+      && /falls/i.test(order) && r.ranFalls && errors.length === 0,
+      `the guided main event keeps the booker's two out of three falls and his length, marked his, through Lock and the run (${JSON.stringify(r)})`);
   }
   // 174. Continue returns to the unfinished bout (the mobile playtest, Interruptions): on a 360px phone, a winner and
   // finish chosen in the guided main event, then a reload and Continue, open on that finish, in view between the top
@@ -11157,6 +11150,46 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && plan.winner === 'true' && plan.finish === 'true' && plan.marks.length === 2 && plan.marks.every((m) => m === 'your plan') && plan.lock
       && errors.length === 0,
       `a big week calls Saturday's main event; Stan's blowoff can be kept going; a plan opens ticked (head ${head.slice(0, 80)}, lock ${lockText}, both ${both}, blowoff ${JSON.stringify(blow)}, plan ${JSON.stringify(plan)}; ${errors.join(' | ').slice(0, 200)})`);
+  }
+  // 179. Call the main event (BACKLOG 78): on a phone the week turn and last week's results fold to one line each above
+  // the call, and a tap opens one in place; on a desk both show whole and no fold line does.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    for (let k = 0; k < 14; k++) {
+      await page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) break;
+      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+      if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+      await runCards(page);
+    }
+    await page.click('#results-continue');
+    for (let k = 0; k < 8; k++) {
+      await page.waitForSelector('#renewal-accept, #call, #confirm-owner', { timeout: 120000 });
+      if (!(await page.$('#renewal-accept'))) break;
+      await page.click('#renewal-accept');
+    }
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await toWeek(page);
+    await page.waitForSelector('#call', { timeout: 60000 });
+    const box = (sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { h: Math.round(r.height), shown: !!e.offsetParent && r.height > 0, text: e.textContent.replace(/\s+/g, ' ').trim(), expanded: e.getAttribute('aria-expanded') }; }).catch(() => null);
+    const phone = { turn: await box('#week-turn-fold'), last: await box('#last-week-line-fold'), turnFull: await box('#week-turn'), lastFull: await box('#last-week-line') };
+    await page.click('#week-turn-fold');
+    const opened = { fold: await box('#week-turn-fold'), full: await box('#week-turn') };
+    await page.setViewportSize({ width: 1100, height: 900 });
+    const desk = { turn: await box('#week-turn'), last: await box('#last-week-line'), folds: await page.$$eval('.fold-line', (es) => es.filter((e) => e.offsetParent && e.getBoundingClientRect().height > 0).length) };
+    await ctx.close();
+    const r = { phone, opened, desk, errors };
+    check(phone.turn?.shown && phone.turn.h <= 48 && phone.last?.shown && phone.last.h <= 48 && phone.turn.expanded === 'false'
+      && /^Week \d+: .+ · [+−]\$[\d,]+ · See the results$/.test(phone.last.text ?? '') && !phone.turnFull?.shown && !phone.lastFull?.shown
+      && opened.fold?.expanded === 'true' && opened.full?.shown
+      && desk.turn?.shown && desk.last?.shown && desk.folds === 0 && errors.length === 0,
+      `on a phone the week turn and last week fold to one line each and open in place; on a desk both show whole (${JSON.stringify(r)})`);
   }
   await browser.close();
   server.close();

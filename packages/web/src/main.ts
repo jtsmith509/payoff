@@ -58,7 +58,7 @@ import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from 
 import { keptFalls, lineWords } from './finish-words';
 import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { bookerPromoCall, promoForecast } from '@payoff/engine';
-import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, guideSlot, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
+import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
@@ -3188,9 +3188,9 @@ function playScreen(): HTMLElement[] {
       // The week's results screen (D140) comes before the next week's desk, and before the year's review.
       : last && (resultsOpen || game!.resultsDue === last.week) ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, resultsScreen(last)))
       : dueReview() ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, reviewPanel(dueReview()!))) : h('div', { class: 'layout', 'data-view': 'week' },
-      h('main', {}, weekTurn(), !introDismissed && !game!.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null,
+      h('main', {}, folded(weekTurn()), !introDismissed && !game!.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null,
         // While the first-week guide shows how it went, the full review stays on the desk; otherwise one line (D140).
-        last ? (game!.guide?.step === 'result' && step?.kind === 'decision' && step.decision.kind === 'owner' ? [weekReview(last, recap), guideCoach('results')] : lastWeekLine(last)) : null, desk(), weekFeudPanels(), goalsPanel()),
+        last ? (game!.guide?.step === 'result' && step?.kind === 'decision' && step.decision.kind === 'owner' ? [weekReview(last, recap), guideCoach('results')] : folded(lastWeekLine(last))) : null, desk(), weekFeudPanels(), goalsPanel()),
     )].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -3636,15 +3636,37 @@ function firstStop(week: number): { day: Weekday; town: string; venue: string; r
   return { day: first.day as Weekday, town: t0.name, venue: venueOf(t0.id, t0.name).name, rest: nights.slice(1).filter((n) => n.card === 'loop').map((n) => town(n.townIndex)?.name ?? ''),
     big: bigN && bt ? { day: bigN.day as Weekday, town: bt.name } : null };
 }
+/** The fold lines a tap has opened this week (BACKLOG 78), by element id and week. */
+const foldOpen = new Set<string>();
+/**
+ * A phone's one-line stand-in for an element above the call (BACKLOG 78): a button that opens the element in place. Both
+ * are rendered; the page's 640 px rule shows the line and hides the folded element, and wider screens never see the line.
+ * The text's last " · " part is the action, kept in view when the rest is cut.
+ */
+function foldLine(id: string, text: string, open: () => HTMLElement): HTMLElement {
+  const key = `${id}:${game?.world.week ?? 0}`, on = foldOpen.has(key), cut = text.lastIndexOf(' · ');
+  const full = open();
+  if (!on) full.classList.add('folded');
+  return h('div', { class: `fold-wrap${on ? ' open' : ''}` },
+    h('button', { class: 'fold-line', id: `${id}-fold`, 'aria-expanded': String(on), 'aria-controls': id, onclick: () => { if (on) foldOpen.delete(key); else foldOpen.add(key); render(); } },
+      h('span', { class: 'fold-text' }, cut > 0 ? text.slice(0, cut) : text), cut > 0 ? h('span', { class: 'fold-act' }, text.slice(cut)) : null),
+    full);
+}
+/** An element that carries its fold line's text, through `foldLine`. */
+const folded = (el: HTMLElement | null): HTMLElement | null => (el?.dataset.fold ? foldLine(el.id, el.dataset.fold, () => el) : el);
 /** The turn at the top of the Office: the road, or the program's page. Skipped by a click or Escape; it never blocks. */
 function weekTurn(): HTMLElement | null {
   const g = game!, t = turnFor;
-  if (!t || t.week !== g.world.week + 1 || step?.kind !== 'decision' || step.decision.kind !== 'owner') return null;
+  // The week opens on the call when the Office was taken as it stands (BACKLOG 78): the turn shows above it instead.
+  const calling = step?.kind === 'decision' && step.decision.kind === 'cards' && !!(builds.loop?.call || builds.big?.call) && g.officeAuto === g.world.week + 1;
+  if (!t || t.week !== g.world.week + 1 || step?.kind !== 'decision' || (step.decision.kind !== 'owner' && !calling)) return null;
   const anim = firstReveal(`turn:${t.week}`) ? ' pv-anim' : '';
   const wk = `Week ${calendarWeek(t.week).weekOfYear}`;
   if (t.kind === 'program' && t.who && g.world.wrestlers[t.who]) {
     const id = t.who, rec = cardRecord(id);
-    return h('aside', { class: `week-turn turn-program${anim}`, id: 'week-turn', 'data-kind': 'program', 'aria-labelledby': 'turn-title', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+    const head = (t.line ?? '').split(':')[0]!.replace(/\.$/, '');
+    return h('aside', { class: `week-turn turn-program${anim}`, id: 'week-turn', 'data-kind': 'program', 'aria-labelledby': 'turn-title',
+      'data-fold': `From the program: ${nameOf(id)}${head ? `, ${head[0]!.toLowerCase()}${head.slice(1)}` : ''} · Open`, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
       raw(portraitSvg(id, 72, portraitOpts(id), `Portrait of ${nameOf(id)}`), 'tp-face'),
       h('div', { class: 'tp-copy' },
         h('p', { class: 'tp-kicker' }, `From the program · ${wk}`),
@@ -3657,7 +3679,7 @@ function weekTurn(): HTMLElement | null {
   if (!stop) return null;
   const label = `On the road: ${dayName(nightDate(t.week, stop.day))} in ${stop.town}`;
   const svg = roadSceneSvg({ key: `w${t.week}`, day: dayName(nightDate(t.week, stop.day)), town: stop.town, label, snow: nightDate(t.week, stop.day).getUTCMonth() === 11 });
-  return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+  return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', 'data-fold': `${label} · Open`, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
     raw(svg, `venue-pic${anim}`),
     h('figcaption', {},
       h('span', { class: 'label' }, `On the road · ${wk} · ${weekSpan(t.week)}`),
@@ -7392,35 +7414,14 @@ function guideEnd(): void {
   focusAfter = 'desk-title';
   save(); render();
 }
-/** Open the loop main event the booker picked, with his length set, for the player to choose its winner and finish. */
-function guideBookMain(): void {
-  if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return;
-  // A loop card already being built is the player's work: the guide picks it up where it is, never replaces it (Codex, I141).
-  if (touched(builds.loop)) {
-    cardTab = 'loop';
-    guideTo('book', 'details');
-    focusAfter = 'bout-title';
-    save(); render();
-    return;
-  }
-  const main = step.decision.proposal.loop.matches.at(-1)!;
-  const n = step.decision.proposal.loop.matches.length;
-  builds.loop = { slots: [guideSlot(main), ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false };
-  builds.started = true;
-  cardTab = 'loop';
-  guideTo('book', 'details');
-  focusAfter = 'step-winner';
-  save(); render();
-}
 /** The element the guide's current step is about, outlined on the page. */
 function guideTarget(): string | null {
   const st = guideStep();
   if (!st || step?.kind !== 'decision' && st !== 'finish') return null;
   if (st === 'price') return 'price';
-  if (st === 'book') return 'guide-book';
-  // The first of the bout's direct controls (D146) still without a choice, then Lock.
-  if (st === 'details') return !document.querySelector('#step-winner [aria-pressed="true"]') ? 'step-winner' : !document.querySelector('#step-finish [aria-pressed="true"]') ? 'step-finish' : 'lock-bout';
-  if (st === 'finish') return document.getElementById('complete-rest') ? 'complete-rest' : document.getElementById('complete-card') ? 'complete-card' : document.getElementById('run-booker') && !document.getElementById('approve-run')?.offsetParent ? 'run-booker' : 'approve-run';
+  // The call's controls (BACKLOG 78), or a bout the player opened themselves: the first without a choice, then Lock.
+  if (st === 'details') return !document.querySelector('#step-winner [aria-pressed="true"]') ? 'step-winner' : !document.querySelector('#step-finish [aria-pressed="true"]') ? 'step-finish' : document.getElementById('call-lock') ? 'call-lock' : 'lock-bout';
+  if (st === 'finish') return document.getElementById('complete-rest') ? 'complete-rest' : document.getElementById('complete-card') ? 'complete-card' : 'approve-run';
   return 'week-headline';
 }
 /**
@@ -7436,15 +7437,20 @@ function reconcileGuide(): void {
   if (!g?.guide || !step) return;
   const at = step.kind === 'decision' ? step.decision.kind : null;
   const st = g.guide.step;
-  if (st === 'price' && at === 'cards') g.guide = { step: 'book' };
+  // The call is the main-event step (BACKLOG 78); an older save's "book" step is it too.
+  if ((st === 'price' || st === 'book') && at === 'cards') g.guide = { step: 'details' };
   else if ((st === 'book' || st === 'details' || st === 'finish') && at === 'owner') g.guide = { step: g.reports.length ? 'result' : 'price' };
   else if (st === 'result' && at !== 'owner' && step.kind !== 'done') { delete g.guide; setFlag(GUIDE_KEY); }
 }
-/** The guide's step as shown: "details" with no loop card being built shows the booking step again. */
-const guideStep = (): GuideStep | null => { const st = game?.guide?.step ?? null; return st === 'details' && !builds.loop ? 'book' : st; };
+/** The guide's step as shown: the call, or a main event the player opened, is "details"; with neither open, the run. */
+const guideStep = (): GuideStep | null => {
+  const st = game?.guide?.step ?? null;
+  if (st === 'book') return 'details';
+  return st === 'details' && !builds.loop && !builds.big ? 'finish' : st;
+};
 /** Where each guide step sits (D180): at the control it's about, not at the head of the desk. */
 type GuidePlace = 'head' | 'office' | 'bout' | 'results';
-const GUIDE_PLACE: Record<GuideStep, GuidePlace> = { price: 'office', book: 'head', details: 'bout', finish: 'head', result: 'results' };
+const GUIDE_PLACE: Record<GuideStep, GuidePlace> = { price: 'office', book: 'bout', details: 'bout', finish: 'head', result: 'results' };
 function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
   const g0 = game?.guide;
   if (!g0 || !step) return null;
@@ -7459,17 +7465,12 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
       ? 'Set your opening ticket price, then select Review cards.'
       : `Your office has filled in a ticket price${noClassic() ? '' : ' and a December budget'}. A higher price earns more a seat but draws fewer people. Keep the suggestion${noClassic() ? '' : 's'} and select Review cards.`;
     why = scorecard() && !game!.reports.length ? 'A higher price earns more a seat but draws fewer people. After a month of crowds the office sets its price from them, balancing the house against the gate.' : 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
-  } else if (g.step === 'book' && at === 'cards') {
-    const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
-    title = 'Step 2 of 4 · Your main event';
-    text = `Your booker has picked ${main ? `${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])}` : 'a main event'} to headline the loop. You decide who wins and how.`;
-    why = 'The main event draws the crowd and carries the most production, so it\'s where your choices move the most.';
-    action = h('button', { class: 'primary', id: 'guide-book', onclick: guideBookMain }, 'Choose its winner and finish');
   } else if (g.step === 'details' && at === 'cards') {
-    title = 'Step 2 of 4 · Winner and finish';
-    text = 'Pick a winner: a win moves star power to the winner, most of all a clean one. The finish comes next, beside its comparison.';
-    why = 'The booker\'s calls are marked. He usually puts the bigger draw over, and a dirty finish keeps a young feud\'s heat building toward a blowoff later.';
-  } else if (g.step === 'finish' && at === 'cards' && !builds.loop) {
+    const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
+    title = 'Step 2 of 4 · Call the main event';
+    text = `${Cap(bookerName())} has picked ${main ? `${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])}` : 'a main event'} to headline the loop. You decide who wins and how: pick a winner, then a finish, then Lock.`;
+    why = `The main event draws the crowd and carries the most production, so it's where your choices move the most. ${Cap(bookerName())}'s calls are marked: he usually puts the bigger draw over, and a dirty finish keeps a young feud's heat building.`;
+  } else if (g.step === 'finish' && at === 'cards' && !builds.loop && !builds.big) {
     // The card is set (the 0.64.0 playtest: the step still asked for Booker finishes card): what's left is the run.
     title = 'Step 3 of 4 · Run the week';
     text = 'The card is set: your main event and the booker\'s undercard. Run the week from the bar below.';
@@ -8222,7 +8223,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // Review cards commits nothing (D180): the Office stays open to change until the week runs.
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
-      h('button', { class: 'secondary', id: 'confirm-owner', 'data-main': 'true', disabled: over() || unanswered(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
+      h('button', { class: 'secondary', id: 'confirm-owner', 'data-main': 'true', disabled: over() || unanswered(), onclick: () => { guideTo('price', 'details'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },
@@ -9370,7 +9371,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         note ? h('p', { class: 'note pick-note', id: 'pick-note', role: 'status' }, note) : null,
         h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, stipStep && !b.call ? '3' : '2'), 'Finish'),
           // The guide's finish lesson sits beside the comparison it's about (D180).
-          guideStep() === 'details' && game?.guide ? h('p', { class: 'coach-note', id: 'guide-finish' }, h('b', {}, 'Finish: '), 'a dirty finish or a DQ protects the loser. Keep the booker\'s time, then press Lock & next in the bar below.') : null,
+          guideStep() === 'details' && game?.guide ? h('p', { class: 'coach-note', id: 'guide-finish' }, h('b', {}, 'Finish: '), 'a dirty finish or a DQ protects the loser. Keep the booker\'s time, then press Lock in the bar below.') : null,
           finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
           ((f) => (f ? h('p', { class: 'note', id: 'fit-finish' }, `${fitWords(f, name)}, whichever finish you choose, if they both work it together.`) : null))(pairFit(d.view, pair))),
         ((fs) => {
@@ -9568,7 +9569,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
      */
     const callView = (): HTMLElement => {
       const main = base.matches.at(-1)!, s = live(), pair = s.wrestlers!;
-      const steps = boutSteps(h('input', { type: 'hidden' })).filter((x): x is HTMLElement => !!x && ['premise-bout', 'step-winner', 'pick-note', 'step-finish'].includes(x.id));
+      const steps = boutSteps(h('input', { type: 'hidden' })).filter((x): x is HTMLElement => !!x && ['premise-bout', 'guide-coach', 'step-winner', 'pick-note', 'step-finish'].includes(x.id));
       const mins = s.minutes !== main.minutes || s.minutesBy === 'owner' ? 'yours' : `${bookerName()}'s`;
       const format = `${s.stip ? STIPULATION_RULES[s.stip].name : 'One fall'} · ${s.minutes} min, ${mins}`;
       const pk = pairKeyOf(pair[0], pair[1]);
@@ -9599,6 +9600,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const show = base.kind === 'loop' ? null : base.kind === 'tentpole' ? classic() : `Saturday, ${townAtIndex(game!.world, night?.townIndex ?? 0)?.name ?? ''}`;
       const callLock = () => {
         if (whyNot()) return;
+        guideTo('details', 'finish');
         const sl = b.slots[0]!, [x, y] = sl.wrestlers!, loser = sl.plannedWinner === x ? y : x;
         setDraft('cards', { ...latest(), [which]: applyCall(cardOf(which), sl) }, false);
         game!.called = { week: game!.world.week + 1, which, id: main.id };
@@ -11958,7 +11960,8 @@ function lastWeekLine(r: WeekReport): HTMLElement {
   const net = r.cashAfter - r.cashBefore, paid = r.nights.reduce((a, n) => a + n.attendance, 0);
   const thin = r.nights.filter((n) => n.kind === 'loop' && n.capacity > 0 && n.attendance * 3 < n.capacity);
   const open = (n: Night) => () => { resultsOpen = true; render(); showNight(nightId(r, n.day)); };
-  return h('section', { class: 'last-week-line', id: 'last-week-line', 'aria-label': 'Last week' },
+  return h('section', { class: 'last-week-line', id: 'last-week-line', 'aria-label': 'Last week',
+    'data-fold': `${weekLabel(r.week, false).split(' · ')[0]}: ${resultsHeadline(r)} · ${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))} · See the results` },
     h('p', { class: 'lw-head' }, h('span', { class: 'label' }, weekLabel(r.week, false)), ' ', h('b', { id: 'lw-headline' }, resultsHeadline(r)), ' ',
       h('button', { class: 'link', id: 'see-results', onclick: () => { resultsOpen = true; render(); window.scrollTo({ top: 0 }); } }, 'See the results')),
     h('p', { class: 'lw-figures num', id: 'lw-figures' }, `${paid.toLocaleString('en-US')} paid · `, h('b', { class: net >= 0 ? '' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))} net`)),
