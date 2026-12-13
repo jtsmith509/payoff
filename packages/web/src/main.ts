@@ -27,6 +27,7 @@ import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { paintedRef, readPortraitData, type PortraitData } from './portraits';
+import { readSceneData, type SceneEntry } from './scenes';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
@@ -78,7 +79,7 @@ import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { ringMoment, ringRevealKey } from './moment';
 import { lookOf, ringShotSvg } from './ringshot';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -1295,6 +1296,10 @@ const face = (id: string, size = 28) => raw(portraitSvg(id, size, portraitOpts(i
 let portraitData: PortraitData | null = null;
 const portraitsOnPage = () => (portraitData ??= readPortraitData(document));
 setPaintedSource((id) => (game ? paintedRef(game.world, id, portraitsOnPage()) : null));
+/** The painted scenes packed into the page (BACKLOG 76), read once; a scene missing from them draws as the pixel art. */
+let sceneData: ReadonlyMap<string, SceneEntry> | null = null;
+const scenesOnPage = () => (sceneData ??= readSceneData(document));
+setSceneSource((id) => scenesOnPage().get(id) ?? null);
 /** The booker's painted face beside his notes; nothing where he has none (his name is in the note). */
 function bookerFace(): HTMLElement | null {
   const id = game?.world.promotion?.staff.booker.id;

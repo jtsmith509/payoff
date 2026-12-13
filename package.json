@@ -20,6 +20,7 @@
     "sim": "tsx packages/cli/src/sim.ts",
     "build:web": "pnpm --filter @payoff/web build",
     "art:portraits": "pnpm --filter @payoff/web art",
+    "art:scenes": "pnpm --filter @payoff/web art:scenes",
     "test:web": "pnpm build:web && node packages/web/test-browser/smoke.cjs"
   },
   "devDependencies": {

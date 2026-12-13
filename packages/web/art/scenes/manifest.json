@@ -1,0 +1,351 @@
+{
+  "version": 1,
+  "scenes": [
+    {
+      "id": "harbor-venue-a",
+      "file": "harbor-venue-a.webp",
+      "size": [1600, 360],
+      "text": [
+        {
+          "id": "marquee-1",
+          "box": [193, 161, 248, 18],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "marquee-2",
+          "box": [193, 183, 248, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "blade",
+          "box": [408, 31, 30, 106],
+          "ink": "#F3EBDD",
+          "ground": "#142338",
+          "vertical": true
+        }
+      ]
+    },
+    {
+      "id": "harbor-venue-b",
+      "file": "harbor-venue-b.webp",
+      "size": [1600, 360],
+      "text": [
+        {
+          "id": "marquee-1",
+          "box": [190, 167, 250, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "marquee-2",
+          "box": [190, 192, 250, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "blade",
+          "box": [405, 34, 34, 108],
+          "ink": "#C59A50",
+          "ground": "#142338",
+          "vertical": true
+        }
+      ]
+    },
+    {
+      "id": "courier-ring",
+      "file": "courier-ring.webp",
+      "size": [960, 560]
+    },
+    {
+      "id": "belt",
+      "file": "belt.webp",
+      "size": [1600, 640]
+    },
+    {
+      "id": "title",
+      "file": "title.webp",
+      "size": [2720, 720]
+    },
+    {
+      "id": "harbor-venue",
+      "file": "harbor-venue.webp",
+      "size": [1600, 360],
+      "variants": {
+        "snow": "harbor-venue-snow.webp"
+      },
+      "layers": [
+        {
+          "id": "bulbs",
+          "file": "harbor-venue-bulbs.webp"
+        },
+        {
+          "id": "walker-1",
+          "file": "harbor-venue-walker-1.webp"
+        },
+        {
+          "id": "walker-2",
+          "file": "harbor-venue-walker-2.webp"
+        }
+      ],
+      "text": [
+        {
+          "id": "marquee-1",
+          "box": [191, 156, 248, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "marquee-2",
+          "box": [191, 178, 248, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "blade",
+          "box": [406, 32, 32, 100],
+          "ink": "#C59A50",
+          "ground": "#142338",
+          "vertical": true
+        }
+      ]
+    },
+    {
+      "id": "arena-inside",
+      "file": "arena-inside.webp",
+      "size": [800, 360],
+      "layers": [
+        {
+          "id": "ringside",
+          "file": "arena-inside-ringside.webp"
+        },
+        {
+          "id": "side",
+          "file": "arena-inside-side.webp"
+        },
+        {
+          "id": "far",
+          "file": "arena-inside-far.webp"
+        },
+        {
+          "id": "sro",
+          "file": "arena-inside-sro.webp"
+        },
+        {
+          "id": "cheer",
+          "file": "arena-inside-cheer.webp"
+        },
+        {
+          "id": "ringlight",
+          "file": "arena-inside-ringlight.webp"
+        },
+        {
+          "id": "belt",
+          "file": "arena-inside-belt.webp"
+        }
+      ]
+    },
+    {
+      "id": "marquee-close",
+      "file": "marquee-close.webp",
+      "size": [600, 240],
+      "layers": [
+        {
+          "id": "ladder",
+          "file": "marquee-close-ladder.webp"
+        },
+        {
+          "id": "crate",
+          "file": "marquee-close-crate.webp"
+        },
+        {
+          "id": "arm",
+          "file": "marquee-close-arm.webp"
+        }
+      ],
+      "text": [
+        {
+          "id": "top",
+          "box": [22, 47, 554, 33],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "name-left",
+          "box": [22, 89, 237, 35],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "name-right",
+          "box": [341, 89, 235, 35],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        }
+      ]
+    },
+    {
+      "id": "road",
+      "file": "road.webp",
+      "size": [800, 192],
+      "variants": {
+        "snow": "road-snow.webp"
+      },
+      "layers": [
+        {
+          "id": "beam",
+          "file": "road-beam.webp"
+        },
+        {
+          "id": "car",
+          "file": "road-car.webp"
+        }
+      ],
+      "text": [
+        {
+          "id": "route",
+          "box": [501, 40, 232, 46],
+          "ink": "#F3EBDD",
+          "ground": "#315D45"
+        }
+      ]
+    },
+    {
+      "id": "small-hall",
+      "file": "small-hall.webp",
+      "size": [1600, 360],
+      "variants": {
+        "snow": "small-hall-snow.webp"
+      },
+      "text": [
+        {
+          "id": "sign",
+          "box": [254, 148, 133, 22],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "letter-board",
+          "box": [503, 233, 106, 31],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        }
+      ]
+    },
+    {
+      "id": "bld-millbrook-armory",
+      "file": "bld-millbrook-armory.webp",
+      "size": [1120, 360],
+      "text": [
+        {
+          "id": "sign",
+          "box": [495, 153, 128, 20],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        }
+      ]
+    },
+    {
+      "id": "bld-fairview-arena",
+      "file": "bld-fairview-arena.webp",
+      "size": [1120, 360],
+      "text": [
+        {
+          "id": "sign",
+          "box": [460, 178, 207, 32],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        },
+        {
+          "id": "skating-board",
+          "box": [771, 228, 97, 32],
+          "ink": "#142338",
+          "ground": "#F3EBDD"
+        }
+      ]
+    },
+    {
+      "id": "bld-cedar-falls-legion",
+      "file": "bld-cedar-falls-legion.webp",
+      "size": [1120, 360],
+      "text": [
+        {
+          "id": "sign",
+          "box": [491, 182, 138, 18],
+          "ink": "#F3EBDD",
+          "ground": "#142338"
+        }
+      ]
+    },
+    {
+      "id": "bld-lone-pine-grange",
+      "file": "bld-lone-pine-grange.webp",
+      "size": [1120, 360],
+      "text": [
+        {
+          "id": "sign",
+          "box": [520, 149, 80, 20],
+          "ink": "#F3EBDD",
+          "ground": "#8B302B"
+        }
+      ]
+    },
+    {
+      "id": "wall-bare",
+      "file": "wall-bare.webp",
+      "size": [400, 536],
+      "variants": {
+        "belt": "wall-belt.webp"
+      }
+    },
+    {
+      "id": "wallpaper",
+      "file": "wallpaper.webp",
+      "size": [512, 512],
+      "tile": true
+    },
+    {
+      "id": "champion-frame",
+      "file": "champion-frame.webp",
+      "size": [400, 536],
+      "window": [80, 96, 240, 320],
+      "layers": [
+        {
+          "id": "belt",
+          "file": "champion-frame-belt.webp"
+        }
+      ],
+      "text": [
+        {
+          "id": "plate",
+          "box": [124, 449, 152, 20],
+          "ink": "#142338",
+          "ground": "#C59A50"
+        }
+      ]
+    },
+    {
+      "id": "clipping-apron",
+      "file": "clipping-apron.webp",
+      "size": [800, 440]
+    },
+    {
+      "id": "classic-skyline",
+      "file": "classic-skyline.webp",
+      "size": [2400, 416]
+    },
+    {
+      "id": "classic-sheet",
+      "file": "classic-sheet.webp",
+      "size": [1024, 1024],
+      "tile": true
+    },
+    {
+      "id": "card-stock",
+      "file": "card-stock.webp",
+      "size": [1024, 1024],
+      "tile": true
+    }
+  ]
+}
