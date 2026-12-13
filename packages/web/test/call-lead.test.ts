@@ -1,0 +1,49 @@
+/**
+ * The Courier's lead after a called main event (BACKLOG 78): the call, the result, the forecast against the house, the
+ * feud's heat, then one next decision.
+ */
+import { describe, expect, it } from 'vitest';
+import type { FinishType } from '@payoff/engine';
+import { callLead, nextCall, type CallOutcome, type CallRecord } from '../src/call-lead';
+
+const words = { finish: (f: FinishType) => ({ clean: 'by pinfall', dirty: 'with a dirty finish', dq: 'by DQ', draw: 'to a draw' } as Record<string, string>)[f] ?? f };
+const rec: CallRecord = { week: 2, which: 'loop', a: 'Condor', b: 'Tully', winner: 'Condor', finish: 'clean', crowd: { lo: 1900, hi: 2300 }, heatBefore: 1.2, level: 'easy' };
+const out: CallOutcome = { winner: 'Condor', finish: 'clean', crowd: 2140, heatAfter: 1.6, ended: false };
+
+describe('callLead', () => {
+  it('says the call, the result, the forecast against the house and the heat on Easy', () => {
+    expect(callLead(rec, out, words)).toEqual([
+      'You called Condor over Tully by pinfall. Condor won.',
+      'Forecast 1,900–2,300 a night; they drew 2,140.',
+      'Their feud\'s heat went from 1.20 to 1.60.',
+    ]);
+  });
+  it('says so when the result differs from the call', () => {
+    expect(callLead(rec, { ...out, winner: 'Tully' }, words)[0]).toMatch(/Tully won instead\.$/);
+  });
+  it('uses words only on Hard', () => {
+    const lines = callLead({ ...rec, crowd: null, level: 'hard' }, out, words);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect(l).not.toMatch(/\d/);
+    expect(lines.join(' ')).toMatch(/heated up|cooled|held/);
+  });
+  it('has no heat line without the heat going in', () => {
+    expect(callLead({ ...rec, heatBefore: null }, out, words).some((l) => /heat/.test(l))).toBe(false);
+  });
+});
+
+describe('nextCall', () => {
+  const base = { a: 'Condor', b: 'Tully', winner: 'Condor', ended: false, ready: false, need: null };
+  it('finds the winner a new opponent when the feud ended', () => {
+    expect(nextCall({ ...base, ended: true, ready: true, need: 'a title match by week 50' })).toBe('Next week: find Condor a new opponent.');
+  });
+  it('names the headliner plan\'s next need', () => {
+    expect(nextCall({ ...base, ready: true, need: 'a title match by week 50' })).toBe('Next week: a title match by week 50.');
+  });
+  it('offers the run-back or the end when the feud is ready', () => {
+    expect(nextCall({ ...base, ready: true })).toBe('Next week: run Condor–Tully back or end it.');
+  });
+  it('keeps building otherwise', () => {
+    expect(nextCall(base)).toBe('Next week: keep building Condor–Tully.');
+  });
+});

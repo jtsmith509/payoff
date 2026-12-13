@@ -20,13 +20,14 @@ import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import type { Drafted } from './scenarios';
+import type { CallRecord } from './call-lead';
 import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './records';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
 export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
-export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean; /** A size chosen by the owner (I138). */ resized?: boolean; /** Slots holding the booker's suggestion as he made it (D166 polish 2): his, not the owner's, unless locked. */ suggested?: number[] }
+export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean; /** A size chosen by the owner (I138). */ resized?: boolean; /** Slots holding the booker's suggestion as he made it (D166 polish 2): his, not the owner's, unless locked. */ suggested?: number[]; /** The call of the main event (BACKLOG 78): the builder in its compact mode on the main event. */ call?: true }
 export interface SavedBuild { week: number; /** The week's promos as the owner is booking them (D211), by card, steps open or not. */ promos?: { loop?: PromoDraft[]; big?: PromoDraft[] }; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; /** Feuds the owner told the booker to keep going (D131 J1). */ keep?: string[]; loop?: SavedBuildCard; big?: SavedBuildCard }
 /** What the page shows (D128 H3): the simulation is the same at every level. */
 export type Difficulty = 'easy' | 'standard' | 'hard';
@@ -45,7 +46,7 @@ export interface WeekLog {
 /** The Office's plans in Three Saturdays (D202) and the Television Bids (D201). */
 export type PlanId = 'money' | 'face' | 'market' | 'star' | 'town';
 const PLAN_IDS: readonly string[] = ['money', 'face', 'market', 'star', 'town'];
-export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Feuds laid out week by week (D134 M2). */ scripts?: FeudScript[]; /** This week's bouts that are the owner's, not the booker's (D133 L3); `approved` when he approved the cards himself (D166 polish 2). */ mine?: { week: number; ids: string[]; approved?: boolean }; /** The loop bout the owner marked Consider for TV this week (the Channel 6 review): the desk preselects it as his. */ tvFlag?: { week: number; pair: [string, string] }; /** Easy's advice in the Television Bids (D201): the plan the owner chose to follow (before 0.58.0, the plan the advice recommended) and its face, as it stood when the last week was played. */ bidsAdvice?: { plan: 'money' | 'face' | 'market'; face?: string }; /** Easy's advice in Three Saturdays (D202): the plan the owner chose to follow, as it stood when the last week was played (before 0.58.0, the plan the advice recommended). */ satAdvice?: { plan: 'money' | 'star' | 'town' }; /** A plan of the Office's the owner chose at this week's Office, kept with the save until the week runs (the 0.57.0 review); `set` once it was set into the Office's draft (the 0.58.0 review). */ planPick?: { week: number; plan: PlanId; set?: true }; /** The owner's premise choices this week (D178): merged into the cards. */ premiseDesk?: PremiseDesk; /** The owner's feud calls this week (D209): declarations and drops, merged into the cards. */ feudDesk?: FeudDesk; /** This week's bouts the booker filled in a build, as he booked them (D166 polish 2): his, though they differ from his proposal. */ filled?: { week: number; bouts: Record<string, string>; /** The bouts he locked in a build, as booked: his though they match the proposal. */ owned?: Record<string, string> }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean; /** This week's decisions kept through the upgrade (Codex R13). */ kept?: number; /** Keys of this week's decisions the player must make again. */ reentry?: string[] }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast };
+export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Feuds laid out week by week (D134 M2). */ scripts?: FeudScript[]; /** This week's bouts that are the owner's, not the booker's (D133 L3); `approved` when he approved the cards himself (D166 polish 2). */ mine?: { week: number; ids: string[]; approved?: boolean; /** The main event the owner called this week (BACKLOG 78), as it was going to run, with its forecast. */ call?: CallRecord }; /** The loop bout the owner marked Consider for TV this week (the Channel 6 review): the desk preselects it as his. */ tvFlag?: { week: number; pair: [string, string] }; /** Easy's advice in the Television Bids (D201): the plan the owner chose to follow (before 0.58.0, the plan the advice recommended) and its face, as it stood when the last week was played. */ bidsAdvice?: { plan: 'money' | 'face' | 'market'; face?: string }; /** Easy's advice in Three Saturdays (D202): the plan the owner chose to follow, as it stood when the last week was played (before 0.58.0, the plan the advice recommended). */ satAdvice?: { plan: 'money' | 'star' | 'town' }; /** A plan of the Office's the owner chose at this week's Office, kept with the save until the week runs (the 0.57.0 review); `set` once it was set into the Office's draft (the 0.58.0 review). */ planPick?: { week: number; plan: PlanId; set?: true }; /** The owner's premise choices this week (D178): merged into the cards. */ premiseDesk?: PremiseDesk; /** The owner's feud calls this week (D209): declarations and drops, merged into the cards. */ feudDesk?: FeudDesk; /** This week's bouts the booker filled in a build, as he booked them (D166 polish 2): his, though they differ from his proposal. */ filled?: { week: number; bouts: Record<string, string>; /** The bouts he locked in a build, as booked: his though they match the proposal. */ owned?: Record<string, string> }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean; /** This week's decisions kept through the upgrade (Codex R13). */ kept?: number; /** Keys of this week's decisions the player must make again. */ reentry?: string[] }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast };
   /** This year's facts so far (D135 S1), recorded as each week commits. */
   year?: YearFacts;
   /** Closed years, oldest first (D135 S1): the year-end checkpoints. */
@@ -60,6 +61,12 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   pay?: PayBook;
   /** The week whose results screen is still to be read (D140): set when a week is run by hand, cleared by Continue. */
   resultsDue?: number;
+  /** The week the player reopened the Office with its Change (BACKLOG 78): that week the Office waits for an answer. */
+  officeOpen?: number;
+  /** The week the Office was taken as it stood (BACKLOG 78), so the Cards show its one line with Change. */
+  officeAuto?: number;
+  /** The main event the player called this week (BACKLOG 78): its card and match. */
+  called?: { week: number; which: 'loop' | 'big'; id: string };
   /** Each wrestler's Star Power peak per season (D162), sampled at the takeover and after each committed week. */
   stars?: StarBook;
   /** The run record (D162): its ID, what it started from, its rules and the weeks it covers. */
@@ -159,6 +166,13 @@ function checkReport(r: unknown, k: number): void {
   if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');
   if (r.payroll !== undefined && !payrollOk(r.payroll)) throw bad('the payroll');
   if (r.tv !== undefined && !tvOk(r.tv)) throw bad('the broadcast');
+  if (r.call !== undefined && !(isObj(r.call) && isArr(r.call.lead) && r.call.lead.every(isStr) && (r.call.next === null || isStr(r.call.next)))) throw bad('the called main event');
+}
+/** A called main event as saved (BACKLOG 78): whole, or dropped (the week then leads as before). */
+function callRecordOk(c: unknown): c is CallRecord {
+  return isObj(c) && isNum(c.week) && (c.which === 'loop' || c.which === 'big') && isStr(c.a) && isStr(c.b) && (c.winner === null || isStr(c.winner)) && isStr(c.finish)
+    && (c.crowd === null || (isObj(c.crowd) && isNum(c.crowd.lo) && isNum(c.crowd.hi))) && (c.heatBefore === null || isNum(c.heatBefore))
+    && (c.level === 'easy' || c.level === 'normal' || c.level === 'hard');
 }
 
 function checkVerdict(v: unknown): void {
@@ -199,7 +213,7 @@ export function checkBuild(b: unknown, week: number): { build?: SavedBuild; dama
     if (!ok) { damaged = true; return undefined; }
     // Typed text is a convenience: when it doesn't fit (too long, the wrong shape), only it is dropped, never the card (I126).
     const typed = isObj(c.typed) && isInt(c.typed.slot) && isStr(c.typed.text) && c.typed.text.length <= 40 ? c.typed as SavedBuildCard['typed'] : undefined;
-    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}), ...(c.choose === true ? { choose: true } : {}), ...(c.resized === true ? { resized: true } : {}), ...(isArr(c.suggested) && c.suggested.length ? { suggested: c.suggested as number[] } : {}) };
+    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}), ...(c.choose === true ? { choose: true } : {}), ...(c.resized === true ? { resized: true } : {}), ...(isArr(c.suggested) && c.suggested.length ? { suggested: c.suggested as number[] } : {}), ...(c.call === true ? { call: true as const } : {}) };
   };
   const loop = card(b.loop), big = card(b.big);
   const tab = b.tab === 'loop' || b.tab === 'big' ? { tab: b.tab as 'loop' | 'big' } : {};
@@ -357,7 +371,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(!LEGACY_ADVICE.includes(raw.engine as string) && isObj(raw.satAdvice) && (raw.satAdvice.plan === 'money' || raw.satAdvice.plan === 'star' || raw.satAdvice.plan === 'town') ? { satAdvice: { plan: raw.satAdvice.plan } } : {}),
       ...(!LEGACY_ADVICE.includes(raw.engine as string) && isObj(raw.bidsAdvice) && (raw.bidsAdvice.plan === 'money' || raw.bidsAdvice.plan === 'face' || raw.bidsAdvice.plan === 'market') && (raw.bidsAdvice.face === undefined || isStr(raw.bidsAdvice.face)) ? { bidsAdvice: { plan: raw.bidsAdvice.plan, ...(isStr(raw.bidsAdvice.face) ? { face: raw.bidsAdvice.face } : {}) } } : {}),
       ...(isObj(raw.tvFlag) && isNum(raw.tvFlag.week) && isArr(raw.tvFlag.pair) && raw.tvFlag.pair.length === 2 && raw.tvFlag.pair.every(isStr) ? { tvFlag: { week: raw.tvFlag.week, pair: [raw.tvFlag.pair[0], raw.tvFlag.pair[1]] as [string, string] } } : {}),
-      ...(isObj(raw.mine) && isNum(raw.mine.week) && isArr(raw.mine.ids) && raw.mine.ids.every(isStr) ? { mine: { week: raw.mine.week, ids: raw.mine.ids as string[], ...(raw.mine.approved === true ? { approved: true } : {}) } } : {}),
+      ...(isObj(raw.mine) && isNum(raw.mine.week) && isArr(raw.mine.ids) && raw.mine.ids.every(isStr) ? { mine: { week: raw.mine.week, ids: raw.mine.ids as string[], ...(raw.mine.approved === true ? { approved: true } : {}), ...(callRecordOk(raw.mine.call) ? { call: raw.mine.call } : {}) } } : {}),
       ...(isObj(raw.filled) && isNum(raw.filled.week) && isObj(raw.filled.bouts) && Object.values(raw.filled.bouts).every(isStr) ? { filled: { week: raw.filled.week, bouts: raw.filled.bouts as Record<string, string>, ...(isObj(raw.filled.owned) && Object.values(raw.filled.owned).every(isStr) ? { owned: raw.filled.owned as Record<string, string> } : {}) } } : {}),
       ...(validPlans(raw.plans) ? { plans: raw.plans.filter((p) => p.who.every((x) => x in (w.wrestlers as object))) } : {}),
       ...(validScripts(raw.scripts) ? { scripts: raw.scripts.filter((x) => x.who.every((id) => id in (w.wrestlers as object))) } : {}),
@@ -367,6 +381,9 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(validFacts(raw.year) ? { year: raw.year } : {}),
       ...(isObj(raw.seen) && Object.values(raw.seen).every(isNum) ? { seen: raw.seen as Record<string, number> } : {}),
       ...(validPayBook(raw.pay) ? { pay: raw.pay } : {}),
+      ...(raw.officeOpen === thisWeek ? { officeOpen: thisWeek } : {}),
+      ...(answersFit && raw.officeAuto === thisWeek ? { officeAuto: thisWeek } : {}),
+      ...(isObj(raw.called) && raw.called.week === thisWeek && (raw.called.which === 'loop' || raw.called.which === 'big') && isStr(raw.called.id) ? { called: { week: thisWeek, which: raw.called.which as 'loop' | 'big', id: raw.called.id } } : {}),
       ...(isInt(raw.resultsDue) && (reports as WeekReport[]).some((r) => r.week === raw.resultsDue) ? { resultsDue: raw.resultsDue } : {}),
       ...(validReviews(raw.reviews) && raw.reviews.length ? { reviews: raw.reviews } : {}),
       // Only a year the save has closed can have been read (Codex R9).
@@ -452,6 +469,8 @@ function bookingStage(r: Record<string, unknown>): string | null {
   if (b && (b.week === r.answersWeek || r.answersWeek === undefined)) {
     const tab = b.tab === 'big' ? 'big' : 'loop';
     const card = isObj(b[tab]) ? b[tab] : null;
+    // The call of the main event (BACKLOG 78) is the week's one decision, not a build in progress.
+    if (card && card.call === true) return tab === 'big' ? 'Calling Saturday\'s main event' : 'Calling the main event';
     if (card && Array.isArray(card.slots)) {
       const slots = card.slots as unknown[], n = slots.length;
       const locked = slots.filter((x) => isObj(x) && x.locked === true).length;

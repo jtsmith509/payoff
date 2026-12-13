@@ -247,6 +247,15 @@ describe('save info for Load Game (D132 K1)', () => {
     delete r.build;
     expect(saveInfo(r, id, woy).stage).toBe('Office done');
   });
+  it('names a call of the main event as the call, not an edit (BACKLOG 78)', () => {
+    const r = whole(); const wk = r.answersWeek;
+    r.answers = { owner: { price: 100 } };
+    const bout = { wrestlers: ['a', 'b'], plannedWinner: 'a', finish: 'clean', minutes: 19 };
+    r.build = { week: wk, tab: 'loop', loop: { slots: [{ ...bout }, null, null, null, null, null], active: 0, pick: 'feuds', call: true } };
+    expect(saveInfo(r, id, woy).stage).toBe('Calling the main event');
+    r.build = { week: wk, tab: 'big', big: { slots: [{ ...bout }, null, null], active: 0, pick: 'feuds', call: true } };
+    expect(saveInfo(r, id, woy).stage).toBe("Calling Saturday's main event");
+  });
   it('restarts a mixed save from before 0.21.0 from its draft: never loaded, rebuilt or continued (D144)', () => {
     const drafted = { picks: ['C0001', 'C0002'], poolVersion: 3, fingerprint: 'abc', title: true };
     const old = whole(); old.engine = '0.20.1'; old.drafted = drafted; old.log = [{ week: 40, answers: {} }];

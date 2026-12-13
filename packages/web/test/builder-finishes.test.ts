@@ -3,8 +3,8 @@
  * draw's time limits, and how the choices keep each other legal. Without the rules nothing new is offered.
  */
 import { describe, expect, it } from 'vitest';
-import { boutsToMatches, stipulationProblems, type BoutPlan, type FinishRules, type MatchBooking } from '@payoff/engine';
-import { askFor, asBlowoff, drawMinutes, finishOptions, guideSlot, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
+import { boutsToMatches, stipulationProblems, type BoutPlan, type Card, type FinishRules, type MatchBooking } from '@payoff/engine';
+import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, finishOptions, guideSlot, keepCall, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
 import { checkBuild } from '../src/save';
 
 const RULES: FinishRules = { version: 1 };
@@ -150,5 +150,50 @@ describe('the guided main event starts from the booker\'s whole proposal (the mo
   it('locks his format through the player\'s own winner and finish', () => {
     const s = pickFinish({ ...guideSlot(main), plannedWinner: 'logan' }, 'dq');
     expect([s.stip, s.falls, s.minutes]).toEqual(['falls', '2-1', 20]);
+  });
+});
+
+describe('the call (BACKLOG 78): the booker\'s main event with the player\'s winner and finish', () => {
+  const main: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'dq', minutes: 20, stip: 'falls', falls: '2-1' };
+  it('starts from the guided slot, nothing picked', () => {
+    expect(callSlot(main, null)).toEqual(guideSlot(main));
+    expect(callSlot(main, null).plannedWinner).toBeUndefined();
+  });
+  it('keeps his blowoff as his', () => {
+    expect(callSlot({ ...main, blowoff: true }, null)).toMatchObject({ blowoff: true, blowoffBy: 'booker' });
+  });
+  it('starts ticked from the player\'s own plan', () => {
+    expect(callSlot(main, { winner: 'rourke', finish: 'clean' })).toMatchObject({ plannedWinner: 'rourke', finish: 'clean' });
+  });
+  const bouts = (n: number): MatchBooking[] => Array.from({ length: n }, (_, k) => ({ id: `m${k}`, wrestlers: [`a${k}`, `b${k}`] as const, plannedWinner: `a${k}`, finish: 'clean' as const, minutes: 10 }));
+  const card = (main: MatchBooking): Card => ({ id: 'C1-L', kind: 'loop', matches: [...bouts(5), main] }) as unknown as Card;
+  it('writes the pick onto his main event and leaves his other bouts alone', () => {
+    const plain: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'clean', minutes: 15 };
+    const out = applyCall(card(plain), { wrestlers: ['logan', 'rourke'], finish: 'draw', minutes: 15, minutesBy: 'booker' });
+    expect(out.matches.at(-1)).toMatchObject({ finish: 'draw', minutes: 20 });
+    expect(out.matches.slice(0, 5)).toEqual(card(plain).matches.slice(0, 5));
+  });
+  it('takes the winner, finish and fall score', () => {
+    const out = applyCall(card(main), { ...guideSlot(main), plannedWinner: 'rourke', finish: 'clean', falls: '2-0' });
+    expect(out.matches.at(-1)).toMatchObject({ plannedWinner: 'rourke', finish: 'clean', falls: '2-0', stip: 'falls', minutes: 20 });
+  });
+  it('clears his blowoff when the player keeps the feud going', () => {
+    const out = applyCall(card({ ...main, blowoff: true }), { ...guideSlot(main), plannedWinner: 'logan', finish: 'clean', blowoff: false });
+    expect(out.matches.at(-1)!.blowoff).toBeUndefined();
+  });
+  it('drops his stipulation when the call drops it (Keep it going on a loser-leaves-town blowoff)', () => {
+    const llt: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'clean', minutes: 20, stip: 'llt', blowoff: true };
+    const kept = pickStip(callSlot(llt, null), null).slot;
+    const out = applyCall(card(llt), { ...kept, plannedWinner: 'rourke', finish: 'clean', blowoff: false, blowoffBy: 'owner' });
+    expect(out.matches.at(-1)!.stip).toBeUndefined();
+    expect(out.matches.at(-1)!.blowoff).toBeUndefined();
+  });
+  it('keeps his stipulation when the call leaves it unset', () => {
+    const out = applyCall(card(main), { wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'clean' });
+    expect(out.matches.at(-1)!.stip).toBe(main.stip);
+  });
+  it('keeps a pick while the pairing is the same, either way round', () => {
+    expect(keepCall({ wrestlers: ['logan', 'rourke'] }, { ...main, wrestlers: ['rourke', 'logan'] })).toBe(true);
+    expect(keepCall({ wrestlers: ['logan', 'rourke'] }, { ...main, wrestlers: ['logan', 'vance'] })).toBe(false);
   });
 });
