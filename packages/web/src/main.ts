@@ -9571,8 +9571,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const steps = boutSteps(h('input', { type: 'hidden' })).filter((x): x is HTMLElement => !!x && ['premise-bout', 'step-winner', 'pick-note', 'step-finish'].includes(x.id));
       const mins = s.minutes !== main.minutes || s.minutesBy === 'owner' ? 'yours' : `${bookerName()}'s`;
       const format = `${s.stip ? STIPULATION_RULES[s.stip].name : 'One fall'} · ${s.minutes} min, ${mins}`;
-      const keepOn = () => { const x = live(), llt = x.stip === 'llt'; set({ ...(llt ? pickStip(x, null).slot : x), blowoff: false, blowoffBy: 'owner' }, true, llt ? 'Loser leaves town is a feud\'s blowoff, so it\'s off.' : undefined); };
-      const endIt = () => { const { finish: f, ...x } = live(); set({ ...x, ...(f && f !== 'draw' ? { finish: f } : {}), blowoff: true, blowoffBy: 'booker' }); };
+      const pk = pairKeyOf(pair[0], pair[1]);
+      const keepOn = () => { const x = live(), llt = x.stip === 'llt'; builds.keep = [...new Set([...(builds.keep ?? []), pk])]; set({ ...(llt ? pickStip(x, null).slot : x), blowoff: false, blowoffBy: 'owner' }, true, llt ? 'Loser leaves town is a feud\'s blowoff, so it\'s off.' : undefined); };
+      const endIt = () => { const { finish: f, ...x } = live(); builds.keep = (builds.keep ?? []).filter((k) => k !== pk); set({ ...x, ...(f && f !== 'draw' ? { finish: f } : {}), blowoff: true, blowoffBy: 'booker' }); };
       const blowoff = s.blowoff && s.blowoffBy === 'booker'
         ? h('p', { class: 'call-blowoff', id: 'call-blowoff' }, ic('trophy', 13), `${Cap(bookerName())} ends the feud tonight · `, h('button', { class: 'link', id: 'call-keep', onclick: keepOn }, 'Keep it going'))
         : main.blowoff && s.blowoffBy === 'owner' && !s.blowoff
@@ -9593,6 +9594,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         }
       }
       const goal = goalLine();
+      // A big week calls Saturday's main event: the heading names the night, or the Classic.
+      const night = weekNights(d.view.calendar).find((n) => n.card === which);
+      const show = base.kind === 'loop' ? null : base.kind === 'tentpole' ? classic() : `Saturday, ${townAtIndex(game!.world, night?.townIndex ?? 0)?.name ?? ''}`;
       const callLock = () => {
         if (whyNot()) return;
         const sl = b.slots[0]!, [x, y] = sl.wrestlers!, loser = sl.plannedWinner === x ? y : x;
@@ -9615,6 +9619,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         callNote ? h('p', { class: 'msg warn', id: 'call-note', role: 'status' }, callNote) : null,
         goal ? h('p', { class: 'note call-goal', id: 'call-goal' }, goal) : null,
         h('header', { class: 'call-head' },
+          show ? h('p', { class: 'call-show bill', id: 'call-show' }, show) : null,
           h('h3', { id: 'call-title', tabindex: -1 }, 'Call the main event'),
           h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(pair[0], 60), who(pair[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(pair[1]), face(pair[1], 60))),
           h('p', { class: 'note num', id: 'call-format' }, format),

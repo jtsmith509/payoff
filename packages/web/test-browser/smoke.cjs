@@ -11078,6 +11078,86 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && fit.every(Boolean) && small.length === 0 && errs.length === 0,
       `the week opens on the call (opened ${JSON.stringify(opened)}, marks ${JSON.stringify(m)}, lock ${JSON.stringify(lock0)}, no run ${noRun}, kept ${afterReload}/${afterOffice} vs ${want}, primary ${primary}, your call ${yourCall}, main ${mainA?.plannedWinner}/${mainA?.finish} and ${mainB?.plannedWinner}/${mainB?.finish}, undercard ${pairs(cardA) === pairs(cardB)}, fit ${fit}, small ${small}; ${errs.join(' | ').slice(0, 200)})`);
   }
+  // 178. Call the main event (BACKLOG 78): a big week calls Saturday's main event and Lock fills both cards, the loop as
+  // Stan proposed it; Stan's blowoff shows on the call with Keep it going (a blowoff needs a winner, so the draw opens
+  // only once it's kept going); a feud the player laid out opens ticked as their plan.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+    await page.waitForSelector('#call', { timeout: 60000 });
+    const head = (await page.textContent('#call header')).replace(/\s+/g, ' ');
+    const lockText = (await page.textContent('#call-lock')).trim();
+    await page.click('#step-winner .step-opt:has(.booker-call)');
+    const before = (await saved(page)).draft.value;
+    if (!(await page.$('#step-finish .step-opt[aria-pressed="true"]'))) await page.click('#step-finish .step-opt:has(.booker-call)');
+    await page.click('#call-lock');
+    await page.waitForSelector('#approve-run:not([hidden])');
+    const after = (await saved(page)).draft.value;
+    const bigMain = after.big.matches.at(-1), wasMain = before.big.matches.at(-1);
+    const both = JSON.stringify(after.loop) === JSON.stringify(before.loop) && bigMain.plannedWinner === wasMain.plannedWinner && bigMain.finish === wasMain.finish
+      && JSON.stringify(after.big.matches.slice(0, -1)) === JSON.stringify(before.big.matches.slice(0, -1));
+    // On to a week where Stan's main event ends a feud: one week at a time, Stan's cards, until the call shows it.
+    let blow = null;
+    for (let k = 0; k < 12; k++) {
+      await page.waitForSelector('#call, #confirm-owner, #approve-run:not([hidden]), .verdict', { timeout: 120000 });
+      if (await page.$('.verdict')) break;
+      if (await page.$('#call-blowoff')) {
+        const line = (await page.textContent('#call-blowoff')).replace(/\s+/g, ' ');
+        const drawShut = await page.$eval('#finish-draw', (b) => b.disabled).catch(() => null);
+        await page.click('#call-keep');
+        await page.waitForSelector('#call-end');
+        const drawOpen = await page.$eval('#finish-draw', (b) => !b.disabled).catch(() => null);
+        for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:has(.booker-call)`);
+        await page.click('#call-lock');
+        await page.waitForSelector('#approve-run:not([hidden])');
+        const v = (await saved(page)).draft.value, card = v.big ?? v.loop;
+        blow = { line, drawShut, drawOpen, ended: card.matches.at(-1).blowoff === true };
+        break;
+      }
+      if ((await page.$('#confirm-owner')) && !(await page.$('#call'))) { await page.click('#confirm-owner'); continue; }
+      if (await page.$('#delegate-menu:not([open])')) await page.click('#delegate-menu > summary');
+      if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[0].value));
+      await page.click((await page.$('#play-go')) ? '#play-go' : '#play-keep');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+    }
+    await ctx.close();
+    // A feud laid out by the player, booked in this week's main event: the call opens on their plan, ticked.
+    const q = await fresh(browser);
+    await newRun(q.page);
+    await q.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await q.page.click('#confirm-owner');
+    await q.page.waitForSelector('#call', { timeout: 60000 });
+    const pair = await q.page.$$eval('#call header button.name', (bs) => bs.map((b) => b.dataset.wrestler));
+    const stan = await q.page.$eval('#step-winner .step-opt:has(.booker-call)', (b) => b.id.replace(/^winner-/, ''));
+    const mine = pair.find((x) => x !== stan);
+    await q.page.evaluate(([who, winner]) => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december')), wk = s.world.week + 1;
+      s.scripts = [{ id: 'check-178', who, start: wk, end: wk + 4, beats: { [wk]: { winner, finish: 'dirty' } }, headliner: true }];
+      delete s.build; s.draft = null;
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    }, [pair, mine]);
+    await q.page.reload();
+    await continueRun(q.page);
+    await q.page.waitForSelector('#call', { timeout: 60000 });
+    const plan = { winner: await q.page.$eval(`#winner-${mine}`, (b) => b.getAttribute('aria-pressed')).catch(() => null),
+      finish: await q.page.$eval('#finish-dirty', (b) => b.getAttribute('aria-pressed')).catch(() => null),
+      marks: await q.page.$$eval('#call .booker-call', (bs) => bs.map((b) => b.textContent.trim())),
+      lock: await q.page.$eval('#call-lock', (b) => !b.disabled) };
+    errors.push(...q.errors);
+    await q.ctx.close();
+    check(/Saturday, [A-Z]/.test(head) && lockText === 'Lock & fill both cards' && both
+      && !!blow && /ends the feud tonight/.test(blow.line) && blow.drawShut === true && blow.drawOpen === true && blow.ended === false
+      && plan.winner === 'true' && plan.finish === 'true' && plan.marks.length === 2 && plan.marks.every((m) => m === 'your plan') && plan.lock
+      && errors.length === 0,
+      `a big week calls Saturday's main event; Stan's blowoff can be kept going; a plan opens ticked (head ${head.slice(0, 80)}, lock ${lockText}, both ${both}, blowoff ${JSON.stringify(blow)}, plan ${JSON.stringify(plan)}; ${errors.join(' | ').slice(0, 200)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
