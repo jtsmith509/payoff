@@ -194,7 +194,15 @@ result's layers with another's.
      head showing. Keep the face-down pose.
    Deliver `sheets/style-frames-3.jpg`, set with the real heads and tones (Slade bald, the lean woman blonde).
    Nothing else is painted until these are approved.
-2. **The rest of the men's finishes,** both paintings each, all builds.
+
+   **Approved (the owner, 2026-12-13), as batch 1c** (`sheets/style-frames-3.jpg`): the look, the layering, the split
+   `-over` with its `tone`, and the loser's face buried in an arm with the real head's top showing. Every later batch
+   follows these frames.
+2. **The rest of the men's finishes,** both paintings each, all builds: `belt` completed in every build for both
+   figures (batch 1 painted only `a` light and `b` heavy), `tap-2`, and `knee`, `slam`, `stoppage`, `decisive` and
+   `called_off` both paintings (`slam-2` and `decisive-2` may be `"same": "knee-2"`). Contact sheet `sheets/men.jpg`:
+   each painting in three pairings that put every build in both roles: Radford (`light`) over Slade (`giant`), Slade
+   over Easton (`heavy`), Easton over Radford.
 3. **The rest of the women's finishes.**
 4. **The `-thin` houses and the cages** for every base (may ride with 2 and 3).
 5. **The head cutouts** for every remaining portrait.
