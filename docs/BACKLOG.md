@@ -698,6 +698,18 @@ Book a Feud opens on the roster: pick either wrestler, compare opponents the way
 - *Status:* built: the wrestler card (I196, I201) and the world cards (I222).
 Click a name to open its card; close it to return exactly where you were. A wrestler's card reads like a program over the office file; the promotion, the circuit and each of the five buildings share the same frame. Planned in `docs/PROFILES-PLAN.md`: the wrestler card with Book a Feud (item 40), the world cards second. Item 36's next venue art and item 38's style meet the circuit and venue cards.
 
+## 78. The mobile milestone (raised 2026-12-13, from the mobile playtest of 0.65.0 · a3945f4)
+
+**Status:** partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. The rest needs the owner's design decisions, one at a time, before the universe (71)
+
+The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) found the short session good but the player's own decision hard to find and its effect unsaid. Its release plan, after the fixes above:
+
+- **The first three minutes:** the December goal above one main-event choice ("Call the main event": the booker's pairing, each finish naming its format), a compact estimate and one primary action ("Lock & fill five bouts", with "Book every bout myself"); the Courier after the run leads with the player's call, the forecast against the result, the feud's heat change and one next decision. The opening Office is 3,748 px tall at 390 px: Review cards at 803 px, the first instruction at 888, the headliner pick at 2,726, the goals at 3,573.
+- **Management at 360 px:** Underpaid and Feuds as rows of a portrait, the deal or the heat, and the action (Raise, Book), the full table kept as Compare; no horizontal pan to an action (Roster 1,526 px wide, Underpaid 1,468, Feuds 1,039, Free agents 880 in 372 visible); a feud's plan in a full-width sheet.
+- **Fit:** repeated targets at least 44 × 44 px (Review cards 30 px, Lock & next and Run week 34); the bar and tabs take 32% of a 360 × 800 screen; "Time-limit draw" overlaps the heat change; More widens the page to 382 px; at 667 × 375 the December headliner grid widens the page to 860 px; card backs' 7–8 px text gets a tap-to-read view; browser Back from a Talent File should close the file first.
+- **The booker's one voice:** the October-versus-November finish (he calls for October 25 and preselects November 22); the Condor–Tully conflict disclosed beside the December recommendation, with "Pin for later" and "End Condor–Tully and start"; a repaired plan kept through an edit and a fill, or the footer's success line replaced at once with "2 plans need review".
+- **Next test:** five new players on real iOS Safari and Android Chrome book a finish and explain it; four of five unaided within three minutes; no unintended week advances; again after a phone lock and with larger text.
+
 ### 42. Records: the promotion's record book (raised 2026-12-04, D162)
 
 **Shipped:** the record book's facts (I200) and the Records section with the paper's record line (I221).

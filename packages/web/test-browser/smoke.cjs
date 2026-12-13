@@ -10788,7 +10788,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#finish-clean');
     const where = () => page.evaluate(() => {
       const f = document.getElementById('finish-clean')?.getBoundingClientRect();
-      const bar = document.getElementById('action-bar')?.getBoundingClientRect().top ?? innerHeight;
+      const bar = document.getElementById('action-bar')?.getBoundingClientRect().top ?? window.innerHeight;
       return { focus: document.activeElement?.id ?? '', top: f ? Math.round(f.top) : null, inView: !!f && f.top >= 0 && f.bottom <= bar,
         list: !!document.querySelector('#matchups-body'), folded: !!document.getElementById('change-feud') };
     });
