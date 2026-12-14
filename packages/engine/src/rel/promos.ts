@@ -46,8 +46,12 @@ export const PROMO_AFTER_LOSS_TERM = 0.5;
 /** The booker's self push goes to a top-two-slot wrestler this far behind the others' Star Power. */
 export const BOOKER_SELF_PUSH_GAP = 10;
 
-/** The promo ends (D218): a promo before the night's first bout multiplies that bout's rating by this, tonight. */
-export const PROMO_OPENER_LIFT = 1.03;
+/**
+ * The promo ends (D218): a promo before the night's first bout multiplies that bout's rating by this, tonight. Sized to be
+ * noticed (the owner's ruling, 2026-12-14: "Make it noticeable"): +0.05★ or more on a typical first bout, which on an
+ * opener is more than one step of a feud's heat.
+ */
+export const PROMO_OPENER_LIFT = 1.08;
 /** The promo ends (D218): a promo after the main event lifts its town's next show's demand by this share. */
 export const PROMO_CLOSER_LIFT = 0.02;
 
@@ -75,11 +79,14 @@ export function promoSpot(s: Pick<SegmentBooking, 'at'>, matches: readonly { rea
   return null;
 }
 
-/** The stars a rating lift adds to a bout expected at `stars` (the rating read back from the star scale, then lifted). */
+/**
+ * The stars a rating lift adds to a bout expected at `stars` (the rating read back from the star scale, then lifted).
+ * Below about 0.82★ the scale reads back a negative rating, which no bout has (its rating is never below 0): none there.
+ */
 export function openerStars(stars: number, lift: number, c: Pick<Constants, 'STAR_MID' | 'STAR_WIDTH'>): number {
   if (!(stars > 0) || stars >= 5) return 0;
   const m = c.STAR_MID - c.STAR_WIDTH * Math.log(5.3 / stars - 1);
-  return starsFrom(m * lift, c as Constants) - stars;
+  return Math.max(0, starsFrom(m * lift, c as Constants) - stars);
 }
 
 /** A promo's focus, with the old rule's default. */

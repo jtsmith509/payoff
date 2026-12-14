@@ -186,6 +186,13 @@ describe('the promo ends (D218)', () => {
     expect(PROMO_CLOSER_LIFT).toBeGreaterThan(0);
     expect(PROMO_CLOSER_LIFT).toBeLessThan(0.1);
   });
+  it('the opener is noticeable (the owner, 2026-12-14: "Make it noticeable"): +0.05★ or more on a typical first bout', () => {
+    const c = loadPinnedConstants();
+    // The median night's first bout reads about 1.5★ (`sim promos --policy ends`, seeds 1–40: at ×1.06, a lift that adds
+    // +0.050★ at 1.5★, 49% of 10,400 first bouts gained +0.05★ or more).
+    expect(openerStars(1.5, PROMO_OPENER_LIFT, c)).toBeGreaterThanOrEqual(0.05);
+    expect(openerStars(2, PROMO_OPENER_LIFT, c)).toBeGreaterThanOrEqual(0.1);
+  });
   it('openerStars: what a rating lift adds at a star level', () => {
     const c = loadPinnedConstants();
     expect(openerStars(2.5, 1, c)).toBeCloseTo(0, 12);
@@ -195,6 +202,9 @@ describe('the promo ends (D218)', () => {
     expect(openerStars(4.9, 1.05, c)).toBeLessThan(mid);
     expect(openerStars(5, 1.05, c)).toBe(0);
     expect(openerStars(0, 1.05, c)).toBe(0);
+    // Below about 0.82★ the star scale's inverse reads a negative rating, which no bout has: never a negative lift.
+    expect(openerStars(0.5, 1.05, c)).toBe(0);
+    expect(openerStars(0.8, PROMO_OPENER_LIFT, c)).toBeGreaterThanOrEqual(0);
   });
 });
 const PROMO_BEFORE_LIFT_MAX = 1.2;

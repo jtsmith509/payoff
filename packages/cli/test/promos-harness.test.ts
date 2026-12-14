@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { promosRun } from '../src/promos-harness';
+import { OPENER_NOTICE, promosRun } from '../src/promos-harness';
 
 const C = loadPinnedConstants();
 
@@ -54,5 +54,19 @@ describe('the promo ends in the harness (D218)', () => {
   it('takes the sweep\'s sizes', () => {
     const big = promosRun(2, 'ends', C, 12, { opener: 1.2, closer: 0.08 });
     expect(big.ends!.lifts).toEqual({ opener: 1.2, closer: 0.08 });
+  });
+  it('reads the opener on typical openers: every night\'s first bout, and how many a lift there clears a noticeable +0.05★', () => {
+    const e = ends.ends!;
+    expect(OPENER_NOTICE).toBe(0.05);
+    expect(e.firstBouts).toBeGreaterThan(0);
+    expect(e.firstStars).toBeGreaterThan(0);
+    expect(e.firstClear).toBeGreaterThanOrEqual(0);
+    expect(e.firstClear).toBeLessThanOrEqual(e.firstBouts);
+    expect(e.openerClear).toBeGreaterThanOrEqual(0);
+    expect(e.openerClear).toBeLessThanOrEqual(e.openerBouts);
+    // A bigger lift adds more on the same first bouts (the booker's cards differ only where he opens the show).
+    const big = promosRun(2, 'ends', C, 12, { opener: 1.2 }).ends!;
+    expect(big.firstStars).toBeGreaterThan(e.firstStars);
+    expect(big.firstClear / big.firstBouts).toBeGreaterThanOrEqual(e.firstClear / e.firstBouts);
   });
 });
