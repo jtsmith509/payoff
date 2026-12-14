@@ -4718,14 +4718,32 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
   const hit = fade?.op === 'layer' && fade.fadeAt !== undefined ? fade.fadeAt : HIT[m.kind];
   const frame = h('div', { class: 'ring-pic finish-frame', role: 'img', 'aria-label': alt, style: `--hit:${hit}s;--cut:${LENGTH[m.kind]}s` }, cs);
   let seen = false, done = false;
-  const painted = (images: ReadonlyMap<string, CanvasImageSource>) => {
+  // The visit's fallback: the shot stays pixel until a reload, with one note for us.
+  const fallBack = (reason: string) => {
     done = true;
-    kinds.forEach((k, i) => {
-      const c = cs[i]!, ctx = c.getContext('2d');
-      if (c.dataset.drawn || !ctx) return;
-      drawPainting(ctx, k === 'result' ? plan.result : plan.moment, images, { react: k === 'moment' ? 0 : 1 });
-      c.dataset.drawn = '1';
-    });
+    finishPixel.add(key);
+    finishNote(key, reason);
+    fig.dataset.art = 'pixel';
+    if (finishCanvases?.key === key) finishCanvases = null;
+  };
+  /** Paints the canvases; false when the painting can't be drawn (its pixels unreadable, say). */
+  const draw = (images: ReadonlyMap<string, CanvasImageSource>): boolean => {
+    try {
+      kinds.forEach((k, i) => {
+        const c = cs[i]!, ctx = c.getContext('2d');
+        if (c.dataset.drawn) return;
+        if (!ctx) throw new Error('no 2d canvas');
+        drawPainting(ctx, k === 'result' ? plan.result : plan.moment, images, { react: k === 'moment' ? 0 : 1 });
+        c.dataset.drawn = '1';
+      });
+      return true;
+    } catch (e) {
+      fallBack(`the painting could not be drawn (${e instanceof Error ? e.message : String(e)})`);
+      return false;
+    }
+  };
+  const painted = () => {
+    done = true;
     frame.classList.add('fp-drawn');
     fig.dataset.art = 'painted';
     if (!play) return;
@@ -4734,25 +4752,37 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
     else frame.classList.add('pv-wait');
   };
   const toPixel = (reason: string) => {
-    done = true;
-    finishPixel.add(key);
-    finishNote(key, reason);
-    fig.dataset.art = 'pixel';
+    fallBack(reason);
     frame.replaceWith(pixel(seen));
   };
   const ready = loadedImages(plan.files, base);
-  if (ready) painted(ready);
-  else {
+  if (ready) {
+    // Not in the page yet: a painting that can't be drawn hands back the pixel shot in its place.
+    if (!draw(ready)) return pixel(false);
+    painted();
+  } else {
     fig.dataset.art = 'waiting';
     // A frame the player has left (the page redrawn without it) does nothing: no paint, no pixel for the visit.
-    loadImages(plan.files, base).then((images) => { if (!done && frame.isConnected) painted(images); },
-      (e: unknown) => { if (!done && frame.isConnected) toPixel(e instanceof Error ? e.message : 'a finish file failed to load'); });
+    loadImages(plan.files, base).then((images) => {
+      if (done || !frame.isConnected) return;
+      if (draw(images)) painted();
+      else frame.replaceWith(pixel(seen));
+    }, (e: unknown) => { if (!done && frame.isConnected) toPixel(e instanceof Error ? e.message : 'a finish file failed to load'); });
   }
+  // The wait runs only while the picture can be seen: not behind the Show File or another modal dialog over it.
   startWhenSeen(frame, () => {
     seen = true;
     if (!done) setTimeout(() => { if (!done && frame.isConnected) toPixel(`no art ${WAIT_MS / 1000} s after it came into view`); }, WAIT_MS);
-  });
+  }, coveredBy);
   return frame;
+}
+/**
+ * What covers the page from the player, so a picture "in view" behind it isn't seen yet: the open modal dialog, or
+ * true while the Show File is due over the results (I225) before its dialog is up. Null when nothing does.
+ */
+function coveredBy(): HTMLDialogElement | true | null {
+  const d = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].find((x) => { try { return x.matches(':modal'); } catch { return true; } });
+  return d ?? (showFileFirst ? true : null);
 }
 /** The heads of a big night's main event, fetched ahead (I323): known when the card is locked, whatever the finish. */
 function prefetchHeads(ids: readonly (string | undefined)[] | undefined): void {
@@ -4774,7 +4804,7 @@ function leadIn(shown: number): string {
  * A scene that waits to be seen (D200): its animation is held until most of it is on screen, so a shot below the fold
  * plays when the player scrolls to it. While the arena's own reveal is still filling the house, it waits for that.
  */
-function startWhenSeen(el: HTMLElement, then?: () => void): void {
+function startWhenSeen(el: HTMLElement, then?: () => void, covered?: () => HTMLDialogElement | true | null): void {
   const shown = Date.now();
   const go = () => {
     el.style.setProperty('--rs0', leadIn(shown));
@@ -4782,8 +4812,19 @@ function startWhenSeen(el: HTMLElement, then?: () => void): void {
     then?.();
   };
   if (typeof IntersectionObserver === 'undefined') { go(); return; }
-  const io = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.5 });
-  requestAnimationFrame(() => io.observe(el));
+  // On screen behind something that covers it (`covered`): watched again once a dialog over it closes; under the Show
+  // File not at all, as the page is redrawn when it closes.
+  const watch = () => {
+    const io = new IntersectionObserver((xs) => {
+      if (!xs.some((x) => x.isIntersecting)) return;
+      io.disconnect();
+      const over = covered?.() ?? null;
+      if (over === null) go();
+      else if (over !== true) over.addEventListener('close', () => { if (el.isConnected) watch(); }, { once: true });
+    }, { threshold: 0.5 });
+    requestAnimationFrame(() => io.observe(el));
+  };
+  watch();
 }
 /**
  * The bout the paper photographs (D152): the main event, unless another match on the big card beat it by half a star
