@@ -214,3 +214,16 @@ women.
 4. **The women's wide beats,** `lean` and `strong` for both figures, the men's approved compositions repainted for
    women's builds and ring wear. Contact sheet `sheets/women.jpg`, `w-strong-u30-01` over `w-lean-u30-01` and the
    reverse.
+
+   **Approved (2026-12-14):** batch 4 as delivered (7793cfe): `lockup`, `hold`, `nearfall`, `comeback` and `cheat` in
+   `lean` and `strong` for both figures, with their manifest entries and `sheets/women.jpg`. Each suit is wholly in its
+   trunks layer and takes her colour everywhere; no ink layer carries suit colour.
+
+   **Missing: the women's `strike`.** Every wide beat must work for any two women (see "The two kinds of frame"), and
+   `strike` has only the men's builds. It is batch 5.
+5. **The women's `strike`,** `lean` and `strong` for both figures, the approved men's composition (`a` lands a forearm,
+   `b` bent back by it, speed lines across the swing, the burst at the contact) repainted for women's builds and ring
+   wear, on the same layer rules as batch 4: the whole suit in the trunks layer in light greys, skin in the skin layer,
+   no suit colour in the ink layer. Its manifest entries under `strike`'s `figures`, every file 1920×1152. Add its rows
+   to `sheets/women.jpg`: `w-strong-u30-01` over `w-lean-u30-01` and the reverse, in suit colours `#6b4c35` and
+   `#1f3a6b`.
