@@ -14311,6 +14311,31 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && back === 'results-bill' && errors.length === 0,
       `after a big show the results open at the top with the finish in view and described as painted; a File reopened from its link returns to it (${JSON.stringify({ top, back, errors })})`);
   }
+  // 225. The week's money adds up (the 0.66.0 playtest (proposal A)): after a week's results the nights' working ends in one
+  // line, "Nights +$X · [the week's guarantees, staff and office -$Y · ]week +$Z", and the three figures satisfy nights + other = week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    for (let k = 0; k < 12; k++) {
+      await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) break;
+      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+      await runCards(page);
+    }
+    await page.waitForSelector('#results-continue', { timeout: 120000 });
+    const lines = await page.evaluate(() => [...document.querySelectorAll('.week-money')].map((e) => e.textContent ?? ''));
+    await ctx.close();
+    const num = (t) => { const m = /([+−])\$([\d,]+)/.exec(t); return m ? (m[1] === '−' ? -1 : 1) * Number(m[2].replace(/,/g, '')) : NaN; };
+    const sums = lines.map((t) => {
+      const m = /^Nights ([+−]\$[\d,]+)(?: · the week's guarantees, staff and office ([+−]\$[\d,]+))? · week ([+−]\$[\d,]+)\.$/.exec(t);
+      return m ? num(m[1]) + (m[2] ? num(m[2]) : 0) === num(m[3]) : false;
+    });
+    check(lines.length > 0 && sums.every(Boolean) && errors.length === 0, `the week's money line adds up on the results (${JSON.stringify({ lines, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -37,6 +37,7 @@ import { readSceneData, type SceneEntry } from './scenes';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
 import { classicChips } from './crowd-scope';
+import { weekMoneyLine } from './week-money';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
 import { strayPress, type BarPress } from './tapguard';
 import { contractDue, markDetail, type MarkKind } from './marks';
@@ -12125,7 +12126,7 @@ function marqueeChange(r: WeekReport): HTMLElement | null {
  * travel, production and a visiting star's terms, and what the night made or lost. The week's guarantees, staff and the
  * office are the weekly books'.
  */
-function nightBooks(n: Night, id: string): HTMLElement | null {
+function nightBooks(n: Night, id: string, r: WeekReport): HTMLElement | null {
   const m = n.money;
   if (!m) return null;
   const usd = sumDollars(n.gate, m.concessions, m.payoffs, m.rent, m.travel, m.production, m.fee, m.net);
@@ -12133,7 +12134,15 @@ function nightBooks(n: Night, id: string): HTMLElement | null {
   return h('p', { class: 'note night-books', id },
     `Gate ${usd(n.gate)} + concessions ${usd(m.concessions)}`,
     out('payoffs', 'nb-payoffs', m.payoffs), out('hall', 'nb-rent', m.rent), out('travel', 'nb-travel', m.travel), out('production', 'nb-production', m.production), out('the star\'s terms', 'nb-fee', m.fee),
-    ' = ', h('b', { class: `nb-net ${m.net < 0 ? 'bad' : 'good'}` }, `${m.net >= 0 ? '+' : '−'}${usd(Math.abs(m.net))} on the night`), '. The week\'s guarantees, staff and office are in the Books.');
+    ' = ', h('b', { class: `nb-net ${m.net < 0 ? 'bad' : 'good'}` }, `${m.net >= 0 ? '+' : '−'}${usd(Math.abs(m.net))} on the night`), '. ', weekMoney(r, `${id}-week`));
+}
+/**
+ * The week's money as one line that adds up (the 0.66.0 playtest (proposal A)): the nights' net, the week's other costs
+ * and the week's net. A week saved before the nights carried their money has no nights' net to add, so it keeps the old sentence.
+ */
+function weekMoney(r: WeekReport, id: string): HTMLElement | string {
+  if (!r.nights.every((x) => x.money)) return 'The week\'s guarantees, staff and office are in the Books.';
+  return h('span', { class: 'week-money', id }, weekMoneyLine(r.nights.reduce((s, x) => s + x.money!.net, 0), r.cashAfter - r.cashBefore), '.');
 }
 /** A night's hall rent (D198), as the books settled it, or by the run's rules for a night the history let go. */
 function nightRent(week: number, night: Night): number {
@@ -13376,7 +13385,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
         n.capacity > 0 ? h('p', { class: 'night-house' }, fillStrip(n.capacity, n.attendance, null, stripLabel(n.attendance, n.capacity), r.week)) : null,
         // The promo ends (D218): the crowd a closing promo on the town's last show brought in.
         n.closerLift !== undefined ? h('p', { class: 'note night-closer', id: `${nightId(r, n.day, prefix)}-closer` }, `${closerNightLine(n.closerLift, level(), n.attendance, n.capacity)}.`) : null,
-        n.money ? nightBooks(n, `${nightId(r, n.day, prefix)}-books`) : null,
+        n.money ? nightBooks(n, `${nightId(r, n.day, prefix)}-books`, r) : null,
         h('div', { class: 'scroll' }, h('table', {},
           h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
           nightRows(n).reverse().map((row) => row.kind === 'promo' ? promoResultRow(row.p, final && !r.folded ? 5 : 4) : ((m: MatchLine) => h('tr', m.id ? { 'data-bout': m.id } : {},
