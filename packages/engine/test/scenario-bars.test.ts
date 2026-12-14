@@ -93,6 +93,6 @@ describe('a new game under the promo ends (D218)', () => {
     const now = { ...was, promoEnds: { version: 1 } } as const;
     expect(barsOf(TV_BIDS, now).money).toBe(cents(2_650_000));
     expect({ ...barsOf(TV_BIDS, now), money: 0 }).toEqual({ ...barsOf(TV_BIDS, was), money: 0 });
-    for (const x of [ROAD_TO_DECEMBER, FIRST_CHAMPION, CHANNEL_SIX, VACANT_BELT, THREE_SATURDAYS] as readonly { readonly id: string }[]) expect(barsOf(x, now), x.id).toEqual(barsOf(x, was));
+    for (const x of [ROAD_TO_DECEMBER, FIRST_CHAMPION, CHANNEL_SIX, VACANT_BELT, THREE_SATURDAYS] as readonly { readonly id: string; readonly withPromoEnds?: object }[]) expect(barsOf(x, now), x.id).toEqual(barsOf(x, was));
   });
 });
