@@ -10,7 +10,7 @@ import type { FlashFrame } from './flash-index';
 import { isWomen, type DrawStep, type Fighter, type FinishIndex, type Head, type Layer, type PaintingPlan } from './finish-plan';
 
 export type FlashPlan =
-  | { ok: true; plan: PaintingPlan; burst: Layer | null; files: string[]; heads: string[] }
+  | { ok: true; plan: PaintingPlan; burst: Layer | null; files: string[]; heads: string[]; /** The hit as a fraction of the frame's time. */ hit?: number }
   | { ok: false; reason: string };
 
 interface Dressed { fighter: Fighter; head: Head; trunks: string }
@@ -73,5 +73,5 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
   }
   if (frame.burst) files.add(frame.burst.file);
   if (o.cage) files.delete(o.cage.file);
-  return { ok: true, plan: { id: frame.id, steps }, burst: frame.burst ?? null, files: [...files], heads: [...headFiles] };
+  return { ok: true, plan: { id: frame.id, steps }, burst: frame.burst ?? null, files: [...files], heads: [...headFiles], hit: frame.hit };
 }
