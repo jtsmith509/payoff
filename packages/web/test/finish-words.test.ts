@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { lineWords, resultPose, resultWords } from '../src/finish-words';
+import { joinSaid, lineWords, resultPose, resultWords } from '../src/finish-words';
 
 const names = (id: string) => ({ a: 'Gus Kowalski', b: 'Tom Reyes' })[id] ?? id;
 const won = { winner: 'a', loser: 'b', minutes: 24 } as const;
@@ -93,5 +93,21 @@ describe('the referee in each painted result frame (the 0.66.0 playtest, proposa
     const slam = index.paintings['slam-2'] as { same?: string }, decisive = index.paintings['decisive-2'] as { same?: string };
     expect(resultPose(slam.same!)).toBe("the referee raises the winner's hand");
     expect(resultPose(decisive.same!)).toBe("the referee raises the winner's hand");
+  });
+});
+
+describe('joinSaid: the referee is named once', () => {
+  it('a called-off bout reads as one sentence', () => {
+    expect(joinSaid('the referee steps between A and B', '; ', resultPose('called_off-2')!)).toBe("the referee steps between A and B and waves it off; no one's hand is raised");
+  });
+  it('a decisive finish reads as one sentence', () => {
+    expect(joinSaid('X down on the mat; the referee signals for the bell', ' and ', resultPose('knee-2')!)).toBe("X down on the mat; the referee signals for the bell and raises the winner's hand");
+  });
+  it('a stoppage keeps its order', () => {
+    expect(joinSaid("W holds L on the mat; the referee lifts L's arm and it drops", ', then ', resultPose('stoppage-2')!)).toBe("W holds L on the mat; the referee lifts L's arm and it drops, then waves it off and raises the winner's hand");
+  });
+  it('an act with another subject keeps the pose whole', () => {
+    expect(joinSaid('W drops a knee onto L', ', then ', resultPose('knee-2')!)).toBe("W drops a knee onto L, then the referee raises the winner's hand");
+    expect(joinSaid('the bell rings at the limit with A and B still on their feet', '; ', resultPose('called_off-2')!)).toBe("the bell rings at the limit with A and B still on their feet; the referee waves it off; no one's hand is raised");
   });
 });

@@ -62,7 +62,7 @@ import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, c
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
-import { keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
+import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
@@ -5518,7 +5518,7 @@ function ringScene(r: WeekReport): HTMLElement | null {
   // action before it is the moment, the ending is what the picture on the page shows. The pixel shot keeps the kind's own.
   const pose = plan.ok ? resultPose(plan.result.id) : null;
   if (pose) end = pose;
-  const said = `${act}${tie}${end}`;
+  const said = joinSaid(act, tie, end);
   const alt = `In the ring: ${said}; ${houseWords}${crowdWords}.`;
   const svg = ringShotSvg({ key: m.key, kind: m.kind, winner: look(wid), ...(lid ? { loser: look(lid) } : {}), house: m.house, fill: m.fill, reaction: m.reaction, label: alt });
   const key = ringRevealKey(m), anim = firstReveal(key), shown = Date.now();

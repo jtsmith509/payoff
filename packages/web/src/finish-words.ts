@@ -86,3 +86,14 @@ export const RESULT_POSE: Readonly<Record<string, string>> = {
 };
 /** The referee's pose in the painted result frame, or null when the frame is not one the art brief lists. */
 export const resultPose = (paintingId: string): string | null => RESULT_POSE[paintingId] ?? null;
+
+/**
+ * The ring shot's words: what happens (`act`), a joint, and the referee's last pose (`end`). When the act's last clause
+ * already has the referee as its subject, the pose drops its own "the referee" so the sentence names the referee once
+ * (the 0.66.0 playtest (proposal A)): "the referee steps between A and B and waves it off", not "...; the referee waves it off".
+ */
+export function joinSaid(act: string, tie: string, end: string): string {
+  const cut = act.lastIndexOf('; '), lastClause = cut < 0 ? act : act.slice(cut + 2);
+  if (lastClause.startsWith('the referee ') && end.startsWith('the referee ')) return `${act}${tie === '; ' ? ' and ' : tie}${end.slice('the referee '.length)}`;
+  return `${act}${tie}${end}`;
+}

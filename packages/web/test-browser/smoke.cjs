@@ -14306,7 +14306,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForTimeout(300);
     const back = await page.evaluate(() => document.activeElement?.id ?? '');
     await ctx.close();
-    const ref = top.kind === 'called_off' ? /waves it off; no one's hand is raised/ : /the referee (waves it off and )?raises the winner's hand/;
+    const ref = top.kind === 'called_off' ? /waves it off; no one's hand is raised/ : /the referee [^;]*raises the winner's hand/;
     check(top.picTop !== null && top.scrollY < top.picTop && top.picVisible && top.focus === 'results-title' && ref.test(top.label) && !/\b(his|her)\b/i.test(top.label)
       && back === 'results-bill' && errors.length === 0,
       `after a big show the results open at the top with the finish in view and described as painted; a File reopened from its link returns to it (${JSON.stringify({ top, back, errors })})`);
