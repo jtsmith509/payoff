@@ -236,3 +236,13 @@
 - [ ] **Step 3: Run** the new checks with the shard pattern (`wrapsub3.py` with their numbers) — Expected: all pass.
 - [ ] **Step 4: Docs:** a decision entry (next D number) recording the owner's four answers (2026-12-14) and the calls marked "my call" in the spec; an I-entry with where the code lives and its checks; BACKLOG 83 status "shipped" with what's still open (commentary, Watch again); FLASH-BRIEF "Wired".
 - [ ] **Step 5: Run** the full browser suite (three shards) and `pnpm -s check` — Expected: all pass. Remove `zz-*` files one per call. **Commit.**
+
+### Task 8: After the show, the results from the top (spec amendment, proposal C)
+
+**Files:**
+- Modify: `packages/web/src/show-after.ts` (remove `nextAfterShow`), `packages/web/test/show-after.test.ts`, `packages/web/src/main.ts` (`matchShowEnded`), `packages/web/test-browser/smoke.cjs` (checks 211–217 that expect the Show File after the show)
+
+- [ ] **Step 1: Unit test:** delete `nextAfterShow`'s tests; no replacement (the rule is now "always the results"). Keep `showDue`, `guardedShow`, `guardedPlay` tests.
+- [ ] **Step 2:** In `matchShowEnded`, drop the Show File branch: after a show, always `focusAfter = 'results-title'`, render, and scroll to the top. Remove `nextAfterShow` and its import. The automatic Show File in `commitWeek` is unchanged for weeks with no show (Motion off, test switch off); proposal A sets its return target to the top of the results.
+- [ ] **Step 3: Browser checks:** wherever 211–217 wait for `#file-dialog` after the show and close it, assert instead that no `#file-dialog` opened, that `document.activeElement.id === 'results-title'`, that `window.scrollY` is near 0, and that `#results-bill` (the Show File link) is present. Check 215 (Motion off) keeps the Show File. Update each check's message text to match.
+- [ ] **Step 4:** Run `pnpm vitest run packages/web/test/show-after.test.ts`, then checks 211–217 with the shard pattern; remove `zz-t.cjs` with its own `rm -f`; `pnpm -s check`; commit.
