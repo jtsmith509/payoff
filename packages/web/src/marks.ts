@@ -14,7 +14,7 @@ export const contractDue = (endsWeek: number, now: number, status?: string): boo
 export function markDetail(kind: MarkKind, x: { week?: number | string; winner?: string; side?: 'face' | 'heel'; count?: number } = {}): { word: string; detail: string } {
   switch (kind) {
     case 'booked': return { word: 'Booked', detail: 'booked on a card this week' };
-    case 'locked': return x.winner ? { word: `Locked · ${x.winner}`, detail: `locked in: ${x.winner} wins` } : { word: 'Locked', detail: 'locked in' };
+    case 'locked': return { word: 'Locked', detail: x.winner ? `locked in: ${x.winner} wins` : 'locked in' };
     case 'winner': return { word: 'Winner', detail: 'won the bout' };
     case 'contract': return { word: `W${x.week ?? '?'}`, detail: `deal runs out in week ${x.week ?? '?'}` };
     case 'sides': return x.side === 'heel' ? { word: 'Two heels', detail: 'both work as heels' } : { word: 'Two faces', detail: 'both work as faces' };

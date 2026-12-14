@@ -22,11 +22,14 @@ import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feu
 import { seasonHead } from './season-head';
 import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
-import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
+import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
-import { paintedRef, readPortraitData, type PortraitData } from './portraits';
+import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
+import { drawnKey, fightersOf, planFinish, readFinishIndex, type FinishIndex, type FinishInput, type PaintingPlan } from './finish-plan';
+import { drawPainting } from './finish-draw';
+import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
 import { readSceneData, type SceneEntry } from './scenes';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
@@ -79,8 +82,8 @@ import { activePlans, applyEdits, feudEndOf, unavailableConflict, pairKey, planC
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
-import { ringMoment, ringRevealKey } from './moment';
-import { lookOf, ringShotSvg } from './ringshot';
+import { ringMoment, ringRevealKey, type RingMoment } from './moment';
+import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
@@ -2500,6 +2503,8 @@ function render(): void {
   applyMotion();
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
+  // A screen without the ring shot ends the results visit: the next one tries the painted finish afresh (a pixel fallback, a failed file).
+  if (!app.querySelector('#ring-moment')) { finishPixel.clear(); finishNoted.clear(); retryFailed(); }
   watchBar();
   if (feedback) {
     const dlg = feedbackDialog();
@@ -4644,32 +4649,207 @@ function ringScene(r: WeekReport): HTMLElement | null {
   if (wd) line = `${Cap(wd.long)}${b.finish === 'draw' ? '.' : `, ${min}`}`;
   const look = (id: string) => lookOf(id, portraitOpts(id));
   const [wid, lid] = m.winner ? [m.winner, m.loser] : [m.ids[0], m.ids[1]];
-  const svg = ringShotSvg({ key: m.key, kind: m.kind, winner: look(wid), ...(lid ? { loser: look(lid) } : {}), house: m.house, fill: m.fill, reaction: m.reaction, label: `In the ring: ${said}; ${houseWords}${crowdWords}.` });
-  const anim = firstReveal(ringRevealKey(m));
-  const pic = raw(svg, `ring-pic${anim ? ' pv-anim pv-wait' : ''}`);
-  if (anim) startWhenSeen(pic);
-  return h('figure', { class: 'ring-moment', id: 'ring-moment', 'data-kind': m.kind, 'data-key': m.key, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
-    pic,
+  const alt = `In the ring: ${said}; ${houseWords}${crowdWords}.`;
+  const svg = ringShotSvg({ key: m.key, kind: m.kind, winner: look(wid), ...(lid ? { loser: look(lid) } : {}), house: m.house, fill: m.fill, reaction: m.reaction, label: alt });
+  const key = ringRevealKey(m), anim = firstReveal(key), shown = Date.now();
+  // The pixel shot: held until it's on screen, or, when it takes over from a painted frame already in view, played now.
+  const pixel = (seen: boolean): HTMLElement => {
+    const pic = raw(svg, `ring-pic${anim ? ` pv-anim${seen ? '' : ' pv-wait'}` : ''}`);
+    if (anim && seen) pic.style.setProperty('--rs0', leadIn(shown));
+    else if (anim) startWhenSeen(pic);
+    return pic;
+  };
+  const fig = h('figure', { class: 'ring-moment', id: 'ring-moment', 'data-kind': m.kind, 'data-key': m.key, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
     h('figcaption', { class: 'rm-copy' },
       h('span', { class: 'label' }, label),
       h('b', { id: 'rm-head' }, head),
       h('span', { id: 'rm-line' }, line),
       m.kind === 'belt' && m.reaction === 'mixed' ? h('span', { class: 'note' }, 'A dirty finish: the house split between cheers and fists.') : null));
+  // The painted finish (I323) where its two wrestlers are painted and its files load; otherwise the pixel shot.
+  const plan = finishPlanOf(m), base = finishBase(location);
+  // What is drawn, not the reveal key alone: another game, a replay or a re-run week can share the key and not the picture.
+  const dkey = plan.ok ? drawnKey(key, [plan.moment, plan.result]) : key;
+  const failed = plan.ok && anyFailed(plan.files, base);
+  if (!plan.ok || failed || finishPixel.has(dkey)) {
+    if (!plan.ok) finishNote(dkey, plan.reason);
+    else if (failed) { finishPixel.add(dkey); finishNote(dkey, 'a finish file failed to load'); }
+    fig.dataset.art = 'pixel';
+    fig.prepend(pixel(false));
+    return fig;
+  }
+  fig.dataset.fighters = plan.fighters.join(' ');
+  fig.prepend(finishFrame(fig, m, dkey, plan, base, anim, alt, shown, pixel));
+  return fig;
+}
+/** The painted finishes' index, shipped in the page (`#finish-data`), read once. */
+let finishIdx: FinishIndex | null | undefined;
+const finishIndex = (): FinishIndex | null => (finishIdx === undefined ? (finishIdx = readFinishIndex(document)) : finishIdx);
+/**
+ * The owner's review sheet (painted-finishes plan, Task 6): with `?sheet` on the address, `window.__finishSheet.render`
+ * composites a painting for any two fighters through the game's own planner and compositor and answers a PNG data URL
+ * (or the planner's reason). Never defined on a normal page.
+ */
+if (/[?&]sheet\b/.test(location.search)) {
+  (window as unknown as { __finishSheet: unknown }).__finishSheet = {
+    async render(input: FinishInput, which: 'moment' | 'result'): Promise<{ ok: true; url: string } | { ok: false; reason: string }> {
+      const index = finishIndex();
+      if (!index) return { ok: false, reason: 'no finish index on the page' };
+      const p = planFinish(input, index);
+      if (!p.ok) return p;
+      const base = finishBase(location);
+      const images = await loadImages(p.files, base);
+      const c = document.createElement('canvas');
+      c.width = 720; c.height = 432;
+      drawPainting(c.getContext('2d')!, which === 'moment' ? p.moment : p.result, images, { react: 1 });
+      return { ok: true, url: c.toDataURL('image/png') };
+    },
+  };
+}
+/** Ring shots that fell back to pixels this results visit (a file failed, or came past the wait), by what is drawn: pixel until the results are left; the next visit tries the art again. */
+const finishPixel = new Set<string>();
+/** One console note a shot a visit (by what is drawn) for why it plays in pixels (I323): for us, never shown to the player. */
+const finishNoted = new Set<string>();
+const finishNote = (key: string, reason: string) => { if (!finishNoted.has(key)) { finishNoted.add(key); console.info(`finish: ${reason}`); } };
+/** The last shot's canvases, kept across the page's redraws so each is painted once a visit (drawPainting recolours per call). */
+let finishCanvases: { key: string; moment?: HTMLCanvasElement; react?: HTMLCanvasElement; result?: HTMLCanvasElement } | null = null;
+type FinishReady = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan; fighters: [string, string] };
+/** The painted finish for a ring moment: its files and draw steps, the two wrestlers by ID as the bout was wrestled, or why not. */
+function finishPlanOf(m: RingMoment): FinishReady | { ok: false; reason: string } {
+  const index = finishIndex();
+  if (!index || !game) return { ok: false, reason: 'no finish index on the page' };
+  const world = game.world, data = portraitsOnPage();
+  // m.winner, m.loser and m.ids only: a substitute's own figure, never the billed name's.
+  const f = fightersOf(m, (id) => {
+    const ch = world.characters[id];
+    return { build: ch ? buildOf(world.identity.seed, ch) : 'light', head: ch ? paintedRef(world, id, data)?.key ?? null : null, trunks: lookOf(id, portraitOpts(id)).trunks };
+  });
+  if (!f) return { ok: false, reason: 'a wrestler without a painted portrait' };
+  const p = planFinish({ kind: m.kind, a: f.a, b: f.b, house: m.house, cage: m.bout.stip === 'cage' }, index);
+  return p.ok ? { ...p, fighters: [f.a.id, f.b.id] } : p;
+}
+/**
+ * The painted finish in the ring shot's 5:3 place (the painted-finishes plan, I323), dark while its files load. Once
+ * it's in view it waits up to WAIT_MS for them: then the moment plays (the front rows rising at the impact, a cut to the
+ * result at the pixel shot's length), or, past the wait or on a failed file, the pixel shot, for the rest of the visit.
+ * Nothing swaps once something has played in view. Each canvas is painted once: the moment, the moment with the rows
+ * up, and the result, crossfaded by CSS; a second visit and reduced motion paint the result only.
+ */
+function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishReady, base: string, anim: boolean, alt: string, shown: number, pixel: (seen: boolean) => HTMLElement): HTMLElement {
+  const play = anim && motionOn();
+  const kinds = play ? (['moment', 'react', 'result'] as const) : (['result'] as const);
+  const kept = finishCanvases?.key === key ? finishCanvases : (finishCanvases = { key });
+  const cs = kinds.map((k) => (kept[k] ??= h('canvas', { class: `finish-paint fp-${k}`, width: '720', height: '432' }) as HTMLCanvasElement));
+  const fade = plan.moment.steps.find((x) => x.op === 'layer' && x.fadeAt !== undefined);
+  const hit = fade?.op === 'layer' && fade.fadeAt !== undefined ? fade.fadeAt : HIT[m.kind];
+  const frame = h('div', { class: 'ring-pic finish-frame', role: 'img', 'aria-label': alt, style: `--hit:${hit}s;--cut:${LENGTH[m.kind]}s` }, cs);
+  let seen = false, done = false;
+  // The visit's fallback: the shot stays pixel until a reload, with one note for us.
+  const fallBack = (reason: string) => {
+    done = true;
+    finishPixel.add(key);
+    finishNote(key, reason);
+    fig.dataset.art = 'pixel';
+    if (finishCanvases?.key === key) finishCanvases = null;
+  };
+  /** Paints the canvases; false when the painting can't be drawn (its pixels unreadable, say). */
+  const draw = (images: ReadonlyMap<string, CanvasImageSource>): boolean => {
+    try {
+      kinds.forEach((k, i) => {
+        const c = cs[i]!, ctx = c.getContext('2d');
+        if (c.dataset.drawn) return;
+        if (!ctx) throw new Error('no 2d canvas');
+        drawPainting(ctx, k === 'result' ? plan.result : plan.moment, images, { react: k === 'moment' ? 0 : 1 });
+        c.dataset.drawn = '1';
+      });
+      return true;
+    } catch (e) {
+      fallBack(`the painting could not be drawn (${e instanceof Error ? e.message : String(e)})`);
+      return false;
+    }
+  };
+  const painted = () => {
+    done = true;
+    frame.classList.add('fp-drawn');
+    fig.dataset.art = 'painted';
+    if (!play) return;
+    frame.classList.add('pv-anim');
+    if (seen) frame.style.setProperty('--rs0', leadIn(shown));
+    else frame.classList.add('pv-wait');
+  };
+  const toPixel = (reason: string) => {
+    fallBack(reason);
+    frame.replaceWith(pixel(seen));
+  };
+  const ready = loadedImages(plan.files, base);
+  if (ready) {
+    // Not in the page yet: a painting that can't be drawn hands back the pixel shot in its place.
+    if (!draw(ready)) return pixel(false);
+    painted();
+  } else {
+    fig.dataset.art = 'waiting';
+    // A frame the player has left (the page redrawn without it) does nothing: no paint, no pixel for the visit.
+    loadImages(plan.files, base).then((images) => {
+      if (done || !frame.isConnected) return;
+      if (draw(images)) painted();
+      else frame.replaceWith(pixel(seen));
+    }, (e: unknown) => { if (!done && frame.isConnected) toPixel(e instanceof Error ? e.message : 'a finish file failed to load'); });
+  }
+  // The wait runs only while the picture can be seen: not behind the Show File or another modal dialog over it.
+  startWhenSeen(frame, () => {
+    seen = true;
+    if (!done) setTimeout(() => { if (!done && frame.isConnected) toPixel(`no art ${WAIT_MS / 1000} s after it came into view`); }, WAIT_MS);
+  }, coveredBy);
+  return frame;
+}
+/**
+ * What covers the page from the player, so a picture "in view" behind it isn't seen yet: the open modal dialog, or
+ * true while the Show File is due over the results (I225) before its dialog is up. Null when nothing does.
+ */
+function coveredBy(): HTMLDialogElement | true | null {
+  const d = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].find((x) => { try { return x.matches(':modal'); } catch { return true; } });
+  return d ?? (showFileFirst ? true : null);
+}
+/** The heads of a big night's main event, fetched ahead (I323): known when the card is locked, whatever the finish. */
+function prefetchHeads(ids: readonly (string | undefined)[] | undefined): void {
+  const index = finishIndex();
+  if (!index || !game || !ids) return;
+  const files = ids.flatMap((id) => {
+    const k = id ? paintedRef(game!.world, id, portraitsOnPage())?.key : undefined;
+    const head = k ? index.heads[k] : undefined;
+    return head ? [head.file] : [];
+  });
+  if (files.length) prefetch(files, finishBase(location));
+}
+/** A scene's lead-in once seen: while the arena's own reveal is still filling the house (from `shown`), what's left of it. */
+function leadIn(shown: number): string {
+  const filling = !!document.querySelector('.night-scene .pv-anim') && Date.now() - shown < 1400;
+  return filling ? `${(1400 - (Date.now() - shown)) / 1000}s` : '.15s';
 }
 /**
  * A scene that waits to be seen (D200): its animation is held until most of it is on screen, so a shot below the fold
  * plays when the player scrolls to it. While the arena's own reveal is still filling the house, it waits for that.
  */
-function startWhenSeen(el: HTMLElement): void {
+function startWhenSeen(el: HTMLElement, then?: () => void, covered?: () => HTMLDialogElement | true | null): void {
   const shown = Date.now();
   const go = () => {
-    const filling = !!document.querySelector('.night-scene .pv-anim') && Date.now() - shown < 1400;
-    el.style.setProperty('--rs0', filling ? `${(1400 - (Date.now() - shown)) / 1000}s` : '.15s');
+    el.style.setProperty('--rs0', leadIn(shown));
     el.classList.remove('pv-wait');
+    then?.();
   };
   if (typeof IntersectionObserver === 'undefined') { go(); return; }
-  const io = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.5 });
-  requestAnimationFrame(() => io.observe(el));
+  // On screen behind something that covers it (`covered`): watched again once a dialog over it closes; under the Show
+  // File not at all, as the page is redrawn when it closes.
+  const watch = () => {
+    const io = new IntersectionObserver((xs) => {
+      if (!xs.some((x) => x.isIntersecting)) return;
+      io.disconnect();
+      const over = covered?.() ?? null;
+      if (over === null) go();
+      else if (over !== true) over.addEventListener('close', () => { if (el.isConnected) watch(); }, { once: true });
+    }, { threshold: 0.5 });
+    requestAnimationFrame(() => io.observe(el));
+  };
+  watch();
 }
 /**
  * The bout the paper photographs (D152): the main event, unless another match on the big card beat it by half a star
@@ -9638,6 +9818,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       b.slots[b.active] = { ...b.slots[b.active]!, locked: true };
       b.problems = []; b.fixes = [];
       justLocked = { which, k: b.active };
+      // The big card's main event locked: its two heads are fetched ahead for the painted finish (I323).
+      if (which === 'big' && b.active === 0) prefetchHeads(b.slots[0]!.wrestlers);
       commitNote(`Locked the ${slotTitle(b.active, size).toLowerCase()}: ${((sl) => `${name(sl.wrestlers![0])} vs ${name(sl.wrestlers![1])}, ${name(sl.plannedWinner!)} wins, ${FINISH_WORDS[sl.finish!]}, ${sl.minutes} min`)(b.slots[b.active]!)}.`, 'cards');
       const next = b.slots.findIndex((s) => !s?.locked);
       if (next < 0) { const res = completeCard(assist, b.slots, C); if (res.problems.length) { b.problems = [...res.problems]; b.fixes = [...res.fixes]; focusAfter = 'build-problems'; save(); render(); return; } finishBuild(which, keepGoing(res.slots)); return; }
@@ -9804,7 +9986,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       h('ol', { class: 'slots', 'aria-label': 'The card so far' }, b.slots.map((s, k) => {
         const state = k === b.active ? 'active' : s?.locked ? 'locked' : s && (s.wrestlers || s.one) ? 'draft' : 'open';
         return h('li', { class: `slot-row ${state}${k === flash ? ' just-locked' : ''}`, id: `slot-${k}`, tabindex: -1, 'aria-current': state === 'active' ? 'step' : undefined },
-          h('span', { class: 'slot-name' }, slotTitle(k, size), state === 'locked' ? mark('locked', s?.plannedWinner ? { winner: name(s.plannedWinner) } : {}) : null, state === 'draft' ? h('span', { class: 'badge warn' }, 'Draft') : null, state === 'active' ? h('span', { class: 'now-tag' }, 'Booking now') : null),
+          h('span', { class: 'slot-name' }, slotTitle(k, size), state === 'locked' ? mark('locked', s?.plannedWinner && s.finish !== 'draw' ? { winner: name(s.plannedWinner) } : {}) : null, state === 'draft' ? h('span', { class: 'badge warn' }, 'Draft') : null, state === 'active' ? h('span', { class: 'now-tag' }, 'Booking now') : null),
           titled(state === 'active' ? h('span', { class: 'now slot-what' }, s?.wrestlers ? h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`) : s?.one ? h('b', { class: 'slot-pair' }, `${name(s.one)} vs …`) : h('span', { class: 'note' }, 'Pick a matchup')) : h('span', { class: 'slot-what' }, s ? slotLine(s) : h('span', { class: 'note' }, 'Open'))),
           state === 'locked' || state === 'draft' ? h('span', { class: 'row', style: 'gap: 4px' },
             h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Change the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s!, locked: false }; b.active = k; focusAfter = 'bout-title'; commitNote(`Reopened the ${slotTitle(k, size).toLowerCase()}: it's unlocked until you lock it again.`, 'cards'); save(); render(); } }, ic('edit', 13), 'Change'),
@@ -9890,7 +10072,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   /** A call still open (BACKLOG 78; the final review): the week waits for it, from either card's tab. */
   const calling = (): 'loop' | 'big' | null => (builds.big?.call && latest().big ? 'big' : builds.loop?.call ? 'loop' : null);
   const approvalBlocked = () => anyOver() || building().length > 0 || calling() !== null || promoBlock() !== null;
-  const approve = (run: boolean) => () => { if (approvalBlocked()) return; approvingCards = true; try { (run ? answerAndRun : answer)((a) => ({ ...a, cards: latest() })); } finally { approvingCards = false; } };
+  const approve = (run: boolean) => () => { if (approvalBlocked()) return; prefetchHeads(latest().big?.matches.at(-1)?.wrestlers); approvingCards = true; try { (run ? answerAndRun : answer)((a) => ({ ...a, cards: latest() })); } finally { approvingCards = false; } };
   const tabs = latest().big ? h('div', { class: 'tabs card-tabs' }, (['loop', 'big'] as const).map((which) => {
     const cd = cardOf(which), over = timeOf(cd).over;
     return h('button', { id: `card-tab-${which}`, class: 'tab', 'aria-pressed': String(active === which), 'aria-controls': `${which}-card`, onclick: () => { cardTab = which; render(); } },
@@ -10524,7 +10706,7 @@ function billSource(week: number, kind: 'big' | 'tentpole', price: number, premi
     // A belt that has never had a champion bills its crowning (D168).
     title: (m) => (belt && carriesTitle(m, belt) ? (belt.holder === null && !belt.lineage.length ? `${belt.name}: First Champion to Be Crowned` : `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}`) : undefined),
     attraction: (id) => { const a = g.world.wrestlers[id]?.attraction; return !!a && attractionOpen(a, week); },
-    ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); return p ? premiseTagline(p, a, b, (id) => nameIn(g.world, id)) : undefined; } } : {}),
+    ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); return p ? premiseTaglines(p, a, b, (id) => nameIn(g.world, id)) : undefined; } } : {}),
   };
 }
 /**
