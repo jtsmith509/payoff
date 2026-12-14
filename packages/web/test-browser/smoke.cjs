@@ -13674,7 +13674,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.waitForFunction((was) => (document.querySelector('#ms-live')?.textContent ?? '') !== was && /^Bout/.test(document.querySelector('#ms-live')?.textContent ?? ''), lines.at(-1), { timeout: 15000 });
       if (!cut) {
         const blank = await page.evaluate(() => { const c = document.querySelector('#ms-canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return false; return true; });
-        if (blank) { cut = await page.locator('#match-show').screenshot({ path: '/tmp/claude-0/-home-user-payoff/0c8c0043-164d-57f3-a845-c0af69538437/scratchpad/ms-between-bouts.png' }).then(() => true); }
+        if (blank) { cut = await page.locator('#match-show').screenshot({ path: path.join(require('os').tmpdir(), 'ms-between-bouts.png') }).then(() => true); }
       }
       lines.push(await live());
       names.push(await page.evaluate(() => document.querySelector('#ms-bout').textContent));
