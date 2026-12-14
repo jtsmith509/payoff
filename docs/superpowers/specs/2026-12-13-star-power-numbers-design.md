@@ -18,6 +18,8 @@ each wrestler gains or loses.
   "Star Power, if Reilly wins". Picking a winner switches the label and the numbers to that winner.
 - Each Winner card adds that wrestler's star power now and after a clean win: "Star power 38 → 48.5 with a clean win"
   (or the chosen finish, "with a dirty win"), beside today's "takes about 10.5 star power from …".
+  *Changed 2026-12-14 (the owner, "Keep only the new line"):* the new line replaces that sentence on the card, which
+  keeps the call within a 360-px phone; the sentence stays in the card's tooltip.
 - One note under the table: "Star power before what the match itself earns them."
 
 ## Non-goals
