@@ -27,7 +27,7 @@ import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
-import { fightersOf, planFinish, readFinishIndex, type FinishIndex, type PaintingPlan } from './finish-plan';
+import { fightersOf, planFinish, readFinishIndex, type FinishIndex, type FinishInput, type PaintingPlan } from './finish-plan';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, WAIT_MS } from './finish-load';
 import { readSceneData, type SceneEntry } from './scenes';
@@ -4680,6 +4680,27 @@ function ringScene(r: WeekReport): HTMLElement | null {
 /** The painted finishes' index, shipped in the page (`#finish-data`), read once. */
 let finishIdx: FinishIndex | null | undefined;
 const finishIndex = (): FinishIndex | null => (finishIdx === undefined ? (finishIdx = readFinishIndex(document)) : finishIdx);
+/**
+ * The owner's review sheet (painted-finishes plan, Task 6): with `?sheet` on the address, `window.__finishSheet.render`
+ * composites a painting for any two fighters through the game's own planner and compositor and answers a PNG data URL
+ * (or the planner's reason). Never defined on a normal page.
+ */
+if (/[?&]sheet\b/.test(location.search)) {
+  (window as unknown as { __finishSheet: unknown }).__finishSheet = {
+    async render(input: FinishInput, which: 'moment' | 'result'): Promise<{ ok: true; url: string } | { ok: false; reason: string }> {
+      const index = finishIndex();
+      if (!index) return { ok: false, reason: 'no finish index on the page' };
+      const p = planFinish(input, index);
+      if (!p.ok) return p;
+      const base = finishBase(location);
+      const images = await loadImages(p.files, base);
+      const c = document.createElement('canvas');
+      c.width = 720; c.height = 432;
+      drawPainting(c.getContext('2d')!, which === 'moment' ? p.moment : p.result, images, { react: 1 });
+      return { ok: true, url: c.toDataURL('image/png') };
+    },
+  };
+}
 /** Ring shots that fell back to pixels this visit (a file failed, or came past the wait), by reveal key: pixel until a reload. */
 const finishPixel = new Set<string>();
 /** One console note a shot a visit for why it plays in pixels (I323): for us, never shown to the player. */
