@@ -329,7 +329,8 @@ async function pressWeek(page) {
     const el = document.activeElement, r = el?.getBoundingClientRect();
     const bar = document.querySelector('header.topbar'), dock = document.querySelector('.week-dock');
     const top = bar && window.getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
-    const bottom = dock && window.getComputedStyle(dock).display !== 'none' ? dock.getBoundingClientRect().top : window.innerHeight;
+    // An open panel is a sheet over the dock on a phone (hub T5, as check 177 measures it): its own edge is the bound.
+    const bottom = dock && window.getComputedStyle(dock).display !== 'none' && !document.querySelector('dialog.panel[open]') ? dock.getBoundingClientRect().top : window.innerHeight;
     return { id: el?.id || null, in: el?.closest('fieldset[id], #action-bar')?.id ?? null, onScreen: !!r && r.width > 0 && r.top >= top && r.bottom <= bottom && r.left >= 0 && r.right <= window.innerWidth };
   });
 }
@@ -12886,7 +12887,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // prices, then the price inside the Office's panel; the week button at Call the main event, then the winner step inside
   // the call's panel; the week button at Run the week ▶. The guided week's results are its own (the guide's result, in
   // place of the results screen): Run lands on Home with the week's review, its headline outlined and the last step's
-  // coach line beside it, where Got it ends the guide for good.
+  // coach line beside it, where Got it ends the guide for good, the focus on Home's heading (hub T8).
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
     const at = () => page.evaluate(() => ({
@@ -12922,7 +12923,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     s.push(await at());
     await page.raw.click('#guide-done');
     await page.waitForTimeout(300);
-    const done = { coach: !!(await page.raw.$('#guide-coach')), home: !!(await page.raw.$('#home')), flag: await page.evaluate(() => localStorage.getItem('payoff-guide-done')) };
+    const done = { coach: !!(await page.raw.$('#guide-coach')), home: !!(await page.raw.$('#home')), flag: await page.evaluate(() => localStorage.getItem('payoff-guide-done')),
+      focus: await page.evaluate(() => document.activeElement?.id ?? null) };
     await ctx.close();
     const [a, b, c, d, e, f] = s;
     const ok = a.wb === 'Answer: Opening prices' && a.target.join() === a.wbId && !a.panel
@@ -12931,7 +12933,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && d.target.join() === 'step-winner' && d.inPanel && /^Step 2 of 4/.test(d.coach ?? '')
       && e.wb === 'Run the week ▶' && e.wbId === 'approve-run' && e.target.join() === 'approve-run'
       && f.home && !f.results && !f.panel && f.review && f.target.join() === 'week-headline' && /^Step 4 of 4/.test(f.coach ?? '')
-      && !done.coach && done.home && done.flag === '1';
+      && !done.coach && done.home && done.flag === '1' && done.focus === 'home-title';
     check(ok && errors.length === 0, `the newcomer's first week walks the hub: the week button, the panels, the results and Home (${JSON.stringify({ s, done, errors })})`);
   }
   // 200. Old saves land on Home (hub T7, spec §10): a save stopped at a contract renewal continues onto Home with the
@@ -12996,6 +12998,149 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok3 = !!b && b.home && b.homeTab && !b.panel && b.focus === 'home-title' && /Card in progress/.test(b.big ?? '') && b.cont && !!b.winner && b.back?.winner === b.winner && b.back?.focus === 'step-finish';
     check(ok1 && ok2 && ok3 && errs.length === 0,
       `old saves land on Home: a renewal owed ${ok1}, the results unread ${ok2}, a bout being built ${ok3} (${JSON.stringify({ out, errs })})`);
+  }
+  // 201. The hub on a 360 × 800 phone (hub T8, spec Goals, §1, §3, §9): on an ordinary week after the Office, with
+  // touch, the big panel's night line, both face-off portraits and the first call's title sit wholly on screen above
+  // the week button, which sits above the bottom bar; nothing scrolls sideways; every button and tab of the frame, the
+  // call cards and the panel's header is at least 44 × 44; the call's panel opens as a bottom sheet, full width and no
+  // taller than 92% of the screen, its header whole (the sheet itself never scrolls when its body brings a step into view).
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    const R = page.raw;
+    await page.setViewportSize({ width: 360, height: 800 });
+    await newRun(page);
+    await R.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+    if (await R.$('#intro-close')) await R.click('#intro-close');
+    await R.click('[data-week-button]');
+    await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
+    await page.waitForTimeout(700);
+    await R.click('dialog.panel[open] #confirm-owner');
+    await R.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 10000 }).catch(() => {});
+    await R.waitForSelector('#home .face-off', { timeout: 10000 }).catch(() => {});
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    // The page's boxes and its targets under 44 × 44, measured in the page.
+    const measure = (where) => page.evaluate((w) => {
+      const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
+      const small = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).map((e) => [e, e.getBoundingClientRect()])
+        .filter(([, b]) => b.width < 44 || b.height < 44).map(([e, b]) => `${e.id || e.className || e.tagName}:${Math.round(b.width)}x${Math.round(b.height)}`);
+      const q = (s) => document.querySelector(s), page = document.documentElement.scrollWidth;
+      if (w === 'sheet') { const d = q('dialog.panel[open]'); return d ? { kind: d.dataset.kind, at: box(d), head: box(d.querySelector('.panel-head')), scroll: d.scrollTop, small: small('dialog.panel[open] .panel-head button'), page } : null; }
+      return { wb: box(q('[data-week-button]')), nav: box(q('nav.bottombar')), night: box(q('#home #big-night')), busts: [...document.querySelectorAll('#home .face-off .fo-bust')].map(box),
+        first: box(q('#home .call-card .call-name')), firstTitle: q('#home .call-card .call-name')?.textContent ?? null, label: q('[data-week-button] .week-label')?.textContent ?? null,
+        page, small: small('header.topbar button, header.topbar summary, .week-dock button, .week-dock summary, #home .call-card button') };
+    }, where);
+    const hub = await measure('hub');
+    await R.click('[data-week-button]');
+    await R.waitForSelector('dialog.panel[open]', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const sheet = await measure('sheet');
+    await ctx.close();
+    const wb = hub.wb, above = (b) => !!b && !!wb && b.top >= 0 && b.bottom <= wb.top;
+    const ok1 = above(hub.night) && hub.busts.length === 2 && hub.busts.every(above) && above(hub.first) && !!hub.nav && wb.bottom <= hub.nav.top + 1 && hub.label === 'Call the main event';
+    const ok2 = hub.page <= 360 && hub.small.length === 0;
+    const ok3 = !!sheet && sheet.kind === 'call' && sheet.at.left === 0 && sheet.at.w === 360 && Math.abs(sheet.at.bottom - 800) <= 1 && sheet.at.h <= 0.92 * 800 && sheet.scroll === 0 && sheet.head.top >= sheet.at.top && sheet.small.length === 0 && sheet.page <= 360;
+    check(ok1 && ok2 && ok3 && errors.length === 0,
+      `the hub at 360 × 800: the night, the face-off and the first call above the week button ${ok1}, no sideways scroll and every target 44 × 44 ${ok2}, the panel a bottom sheet ${ok3} (${JSON.stringify({ hub, sheet, errors })})`);
+  }
+  // 202. The keyboard and motion (hub T8, spec §8, §9): from the top of Home, Tab reaches the crest, then the week button
+  // (the first stop after the brand), then the tabs, then the big panel's buttons, the calls and the tiles, in that
+  // order, each of them. A panel opened by the keyboard from its call's Open puts the focus on the panel's title, Tab
+  // stays inside it (or passes to the browser's own controls, never the page behind), and Escape gives the focus back
+  // to that Open. The panel slides in over 0.18s, and not at all with
+  // Motion off or with the system's reduced motion (Motion on). The heat changes, where the frame shows them (the
+  // Feuds), carry ▲ or ▼, and every call's stamp is in words.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const R = page.raw;
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock', { timeout: 60000 });
+    await takeCall(page);
+    await toWeek(page);
+    await R.click('[data-week-button]');
+    await R.waitForSelector('#results-screen', { timeout: 120000 });
+    await R.click('[data-week-button]');
+    await R.waitForSelector('#home', { timeout: 60000 });
+    await page.waitForTimeout(300);
+    // From the top of the page, Tab by Tab to the last tile.
+    await page.evaluate(() => { window.scrollTo(0, 0); const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); });
+    const stops = [];
+    for (let k = 0; k < 120; k++) {
+      await page.keyboard.press('Tab');
+      const s = await page.evaluate(() => {
+        const e = document.activeElement;
+        if (!e || e === document.body) return { id: null, kind: 'none' };
+        const kind = e.id === 'mast-crest' ? 'crest' : e.hasAttribute('data-week-button') ? 'week' : e.closest('nav.frame-tabs') ? 'tab' : e.closest('#home .big-panel') ? 'big'
+          : e.closest('#home .call-card') ? 'call' : e.closest('#home .tile') ? 'tile' : e.closest('header.topbar .tb-brand, header.topbar .tb-next') ? 'brand' : 'other';
+        return { id: e.id || e.className || e.tagName, kind };
+      });
+      stops.push(s);
+      if (s.kind !== 'tile' && stops.some((x) => x.kind === 'tile')) break;
+    }
+    const want = await page.evaluate(() => ({
+      tabs: [...document.querySelectorAll('nav.frame-tabs .tab')].map((e) => e.id),
+      calls: [...document.querySelectorAll('#home .call-card button')].filter((e) => e.checkVisibility()).map((e) => e.id),
+      tiles: [...document.querySelectorAll('#home button.tile')].map((e) => e.id),
+      stamps: [...document.querySelectorAll('#home .call-stamp')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+    }));
+    const kinds = stops.map((s) => s.kind).filter((k) => k !== 'other' && k !== 'none').filter((k, i, a) => k !== a[i - 1]);
+    const i0 = stops.findIndex((s) => s.kind === 'crest'), i1 = stops.findIndex((s) => s.kind === 'week');
+    const between = i0 >= 0 && i1 > i0 ? stops.slice(i0 + 1, i1).map((s) => s.kind) : null;
+    const ids = (k) => stops.filter((s) => s.kind === k).map((s) => s.id);
+    const order = { kinds, between, tabs: ids('tab').join() === want.tabs.join(), calls: want.calls.every((x) => ids('call').includes(x)) && want.calls.length > 0,
+      tiles: want.tiles.every((x) => ids('tile').includes(x)) && want.tiles.length >= 4 };
+    // A panel by the keyboard, from a call that isn't the main event's (whose panel opens on the call's own heading,
+    // hub T6): its title, Tab inside it, Escape back to the Open.
+    const open = want.calls.find((x) => x !== 'call-open-call') ?? want.calls[0];
+    await page.evaluate((id) => document.getElementById(id)?.focus(), open);
+    await page.keyboard.press('Enter');
+    await R.waitForSelector('dialog.panel[open]', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const panel = { opened: await page.evaluate(() => document.activeElement?.id ?? null), inside: [] };
+    for (let k = 0; k < 40; k++) {
+      await page.keyboard.press('Tab');
+      // Past the dialog's last control a native modal dialog hands Tab to the browser's own controls (the page's body
+      // here), never to the page behind it.
+      panel.inside.push(await page.evaluate(() => { const e = document.activeElement; return !e || e === document.body ? 'browser' : e.closest('dialog.panel[open]') ? 'in' : e.id || e.className || e.tagName; }));
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    Object.assign(panel, await page.evaluate(() => ({ closed: !document.querySelector('dialog.panel[open]'), back: document.activeElement?.id ?? null })));
+    // The panel's motion: as it is, with Motion off, and with the system's reduced motion while Motion is on.
+    const motion = {};
+    const slide = async (name) => {
+      await R.waitForSelector('#' + open, { timeout: 60000 }).catch(() => {});
+      await R.click('#' + open);
+      await R.waitForSelector('dialog.panel[open]', { timeout: 10000 }).catch(() => {});
+      motion[name] = await page.evaluate(() => { const d = document.querySelector('dialog.panel[open]'); if (!d) return null; const s = window.getComputedStyle(d);
+        return { setting: document.documentElement.dataset.motion, name: s.animationName, anim: s.animationDuration, trans: s.transitionDuration }; });
+      await R.click('#panel-close').catch(() => {});
+      await page.waitForTimeout(200);
+    };
+    const toggle = async () => { await page.reload(); await page.click('#motion-toggle'); await page.waitForTimeout(100); await page.click('#continue'); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
+    await slide('on');
+    await toggle();
+    await slide('off');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await toggle();
+    await slide('reduced');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // The heat changes on the Feuds tab, and the calls' stamps.
+    await R.click('#tab-feuds');
+    await R.waitForSelector('#view-feuds', { timeout: 10000 }).catch(() => {});
+    const marks = await page.evaluate(() => [...document.querySelectorAll('#view-feuds .bar-cell > .good, #view-feuds .bar-cell > .bad')].map((e) => e.textContent.trim()));
+    await ctx.close();
+    const still = (m) => !!m && (m.name === 'none' || m.anim === '0s') && /^0s(, 0s)*$/.test(m.trans);
+    const ok1 = order.kinds.slice(0, 6).join() === 'crest,week,tab,big,call,tile' || order.kinds.slice(0, 7).join() === 'crest,brand,week,tab,big,call,tile';
+    const ok2 = !!order.between && order.between.every((k) => k === 'brand') && order.tabs && order.calls && order.tiles;
+    const ok3 = panel.opened === 'panel-title' && panel.inside.length === 40 && panel.inside.every((x, i, a) => x === 'in' || (x === 'browser' && a[i - 1] !== 'browser')) && panel.inside.includes('in') && panel.closed && panel.back === open;
+    const ok4 = motion.on?.setting === 'on' && motion.on.name !== 'none' && motion.on.anim === '0.18s' && motion.off?.setting === 'off' && still(motion.off) && motion.reduced?.setting === 'on' && still(motion.reduced);
+    const ok5 = marks.length > 0 && marks.every((t) => /[▲▼]/.test(t)) && want.stamps.length > 0 && want.stamps.every((t) => /^(Needs an answer|Your call|Waiting|Optional)$/.test(t));
+    check(ok1 && ok2 && ok3 && ok4 && ok5 && errors.length === 0,
+      `the keyboard and motion: Tab from the top in order ${ok1}, the week button first after the brand and every tab, call and tile reached ${ok2}, a panel holds the focus and gives it back ${ok3}, the slide only with motion ${ok4}, changes and stamps in words ${ok5} (${JSON.stringify({ order, stops: stops.map((s) => `${s.kind}:${s.id}`), panel, motion, marks, stamps: want.stamps, errors }).slice(0, 2400)})`);
   }
   await browser.close();
   server.close();

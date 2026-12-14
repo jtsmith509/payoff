@@ -170,12 +170,16 @@ function TopBar(p: FrameProps & { phone: boolean }) {
         {p.phone ? null : <Countdown frame={p.frame} />}
         <Stat stat="prestige" id="mast-prestige" label="Prestige" value={p.frame.prestige.replace(/^Prestige /, '')} />
       </div>
+      {/* The week button comes first after the brand in the tab order (spec §9), so the menu sits after it, at the end;
+          the two wrap together when the bar runs to two rows. */}
       {p.phone ? null : (
-        <Sheet id="tb-menu" buttonId="menu-open" sheetId="menu-sheet" label="Menu" summary={<><span aria-hidden="true">☰</span><span class="tb-menu-word">Menu</span></>}>
-          <Legacy nodes={p.brand.menu} />
-        </Sheet>
+        <div class="tb-act">
+          {p.week ? <WeekButton week={p.week} onWeek={p.onWeek} guard={p.guard} /> : null}
+          <Sheet id="tb-menu" buttonId="menu-open" sheetId="menu-sheet" label="Menu" summary={<><span aria-hidden="true">☰</span><span class="tb-menu-word">Menu</span></>}>
+            <Legacy nodes={p.brand.menu} />
+          </Sheet>
+        </div>
       )}
-      {!p.phone && p.week ? <WeekButton week={p.week} onWeek={p.onWeek} guard={p.guard} /> : null}
     </header>
   );
 }

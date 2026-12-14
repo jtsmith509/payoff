@@ -8192,7 +8192,8 @@ function guideEnd(): void {
   if (game) delete game.guide;
   setFlag(GUIDE_KEY);
   setup.guide = false;
-  focusAfter = 'desk-title';
+  // On Home (the guide's last step, or a skip there) the focus goes to Home's heading; Home has no desk title (hub T8).
+  focusAfter = view === 'home' && panel === null ? 'home-title' : 'desk-title';
   save(); render();
 }
 /**

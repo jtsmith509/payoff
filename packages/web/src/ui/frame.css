@@ -4,7 +4,7 @@
 header.topbar {
   --ink: var(--p-on-band); --ink-2: var(--p-on-band); --muted: color-mix(in srgb, var(--p-on-band) 75%, transparent);
   --line-2: color-mix(in srgb, var(--p-on-band) 40%, transparent); --accent-text: var(--p-on-band); --focus: #f2c46b;
-  position: relative; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 12px 0;
+  position: relative; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 0;
   color: var(--p-on-band); border-bottom: 7px solid transparent;
   /* The band and its two rules, painted past the page's gutters without widening it. */
   border-image: linear-gradient(to bottom, var(--p-band) calc(100% - 7px), var(--p-gold) calc(100% - 7px) calc(100% - 3px), var(--p-red) calc(100% - 3px)) fill 0 / 0 / 0 100vmax;
@@ -21,14 +21,17 @@ header.topbar button.crest:focus-visible { outline: 2px solid var(--focus); outl
 #mast-dates::before { content: '· '; }
 .tb-next .stat, .more-facts .stat { white-space: normal; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; }
 .tb-next .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
+/* The next show's label over its date, as the stats' labels sit over their figures, so the bar keeps one row at 1280 px. */
+.tb-next { flex: 0 1 auto; min-width: 0; max-width: 210px; }
 .tb-stats { display: flex; align-items: flex-end; gap: 22px; margin-left: auto; }
 .tb-stat { display: grid; gap: 1px; white-space: nowrap; }
 .tb-stat small { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
 .tb-stat b { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.05; font-variant-numeric: tabular-nums; }
 
 /* ---- the week button (spec §4): the frame's one primary; rust red, a gold edge, a hard shadow, stamped capitals ---- */
-/* When the bar wraps, the button keeps to the right-hand end of its row. Its live region sits inside it, not past its edge. */
-header.topbar .week-button { margin-left: auto; }
+/* When the bar wraps, the button keeps to the right-hand end of its row, the menu after it (spec §9: the week button is
+   the first stop after the brand). Its live region sits inside it, not past its edge. */
+header.topbar .tb-act { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .week-button { position: relative; }
 .week-button > .visually-hidden { left: 0; top: 0; }
 .week-button button.primary { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 8px 22px; border: 2px solid var(--p-gold); border-radius: 0;
@@ -72,7 +75,6 @@ nav.frame-tabs .mark, nav.bottombar .mark { font-family: var(--body); letter-spa
   .tb-stats { gap: 16px; }
   .tb-stat small { font-size: 10px; }
   .tb-stat b { font-size: 20px; }
-  .tb-menu { margin-left: auto; }
   .week-button button.primary { font-size: 16px; padding: 9px 16px; min-height: 44px; }
   nav.frame-tabs .tab { padding: 8px 10px; font-size: 14px; }
 }
@@ -90,13 +92,14 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); 
 @media (max-width: 760px) {
   html { scroll-padding-top: 0; scroll-padding-bottom: calc(var(--dock-h, 0px) + 12px); }
   #app:has(.week-dock) { padding-bottom: calc(var(--dock-h, 0px) + 24px); }
-  header.topbar { gap: 8px 12px; padding: 10px 0; margin-bottom: 12px; flex-wrap: nowrap; }
+  header.topbar { gap: 8px 12px; padding: 10px 0; margin-bottom: 8px; flex-wrap: nowrap; }
   /* Until the frame re-renders for the new width (a media change is heard at the next frame), the desktop's own pieces keep out of the way. */
-  header.topbar .tb-next, header.topbar [data-stat="countdown"], header.topbar .tb-menu, header.topbar .week-button, nav.frame-tabs { display: none; }
-  header.topbar .crest { width: 40px; min-width: 40px; height: 40px; font-size: 13px; }
+  header.topbar .tb-next, header.topbar [data-stat="countdown"], header.topbar .tb-act, nav.frame-tabs { display: none; }
+  /* Spec §1: the bar shrinks to the crest, the week, cash and Prestige (the crest's name says the promotion); the crest a thumb's size (§9). */
+  header.topbar .tb-title .promo, header.topbar #mast-dates { display: none; }
+  header.topbar .crest { width: 44px; min-width: 44px; height: 44px; font-size: 13px; }
   .tb-brand { flex: 1 1 auto; gap: 12px; }
-  .tb-title .promo { font-size: 16px; }
-  .tb-when { font-size: 12px; }
+  .tb-when { font-size: 15px; opacity: 1; }
   .tb-stats { gap: 12px; flex: none; }
   .tb-stat small { font-size: 10px; }
   .tb-stat b { font-size: 18px; }
@@ -229,14 +232,25 @@ button.tile:hover { background: var(--p-paper); }
 @media (max-width: 760px) {
   .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .home-grid > .big-panel, .home-grid > .home-calls, .home-grid > .tile-courier { grid-column: 1 / -1; }
+  /* Spec Goals: at 360 × 800 the night line, the face-off and the first call's title clear the week button. The
+     caption overlaps the foot of its portrait, as on the approved phone mock, and the chips run on one line. */
   .big-panel { min-height: 0; }
-  .big-night { font-size: 14px; padding: 12px 14px 0; }
-  .face-off { padding: 8px 10px 0; gap: 4px; }
-  .fo-bust { width: 124px; }
+  .big-night { font-size: 14px; padding: 10px 14px 0; }
+  .face-off { padding: 6px 10px 0; gap: 4px; }
+  .fo-bust { width: 108px; }
+  .fo-side figcaption { position: relative; margin-top: -18px; padding: 3px 8px; }
+  .fo-meta { font-size: 10px; letter-spacing: .06em; }
   .fo-name { font-size: 17px; }
-  .fo-vs { font-size: 34px; margin-bottom: 30px; }
-  .big-foot { padding: 10px 14px; }
+  .fo-vs { font-size: 32px; margin-bottom: 34px; }
+  .big-foot { gap: 8px 14px; padding: 8px 14px 10px; }
+  .big-chips { gap: 4px 16px; }
+  .big-chip dt { font-size: 10px; }
+  .big-chip dd { font-size: 17px; }
   .big-acts { margin-left: 0; width: 100%; }
+  .home-strips { gap: 6px; margin-bottom: 10px; }
+  .home-calls { margin-bottom: 12px; }
+  .calls-box { gap: 8px; padding: 8px 12px 12px; }
+  .calls-head { font-size: 18px; }
   .tile { min-height: 170px; padding: 12px; }
   .tile-figure { font-size: 30px; }
 }
@@ -257,7 +271,9 @@ dialog.panel::backdrop { background: rgba(5, 8, 15, .5); }
 .panel-head h2:focus-visible { outline: 2px solid #f2c46b; outline-offset: 4px; }
 .panel-close { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 1px solid color-mix(in srgb, var(--p-on-band) 50%, transparent); border-radius: 0; background: none; color: var(--p-on-band); font-size: 18px; }
 .panel-close:focus-visible { outline: 2px solid #f2c46b; outline-offset: 2px; }
-.panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 14px; align-content: start; padding: 16px 20px 28px; }
+/* The body is the containing block of what's positioned inside it (visually hidden text among them), so nothing escapes
+   its scroll to make the dialog scroll under its header when a control is scrolled into view (hub T8). */
+.panel-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 14px; align-content: start; padding: 16px 20px 28px; }
 .panel-body > * { min-width: 0; }
 .off-step .receipt { margin: 0; }
 :root[data-motion="on"] dialog.panel[open] { animation: panel-in .18s ease-out; }
