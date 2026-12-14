@@ -47,9 +47,9 @@ export const PROMO_AFTER_LOSS_TERM = 0.5;
 export const BOOKER_SELF_PUSH_GAP = 10;
 
 /** The promo ends (D218): a promo before the night's first bout multiplies that bout's rating by this, tonight. */
-export const PROMO_OPENER_LIFT = 1.04;
+export const PROMO_OPENER_LIFT = 1.03;
 /** The promo ends (D218): a promo after the main event lifts its town's next show's demand by this share. */
-export const PROMO_CLOSER_LIFT = 0.03;
+export const PROMO_CLOSER_LIFT = 0.02;
 
 /** The promo rules' version 1 (D211). */
 export const withPromos = (world: World): World => ({ ...world, promos: { version: 1 } });

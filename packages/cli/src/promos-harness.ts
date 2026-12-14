@@ -8,12 +8,15 @@
  *   match    every promo switched to selling the match, in its side's tone;
  *   self     every promo switched to a self push, in its side's tone;
  *   develop  one wrestler with no feud gets an off-side self push every loop week for DEVELOP_WEEKS weeks, then a turn;
- *            his new side's grade over the next DEVELOP_WEEKS weeks is read against the same seed turned cold.
+ *            his new side's grade over the next DEVELOP_WEEKS weeks is read against the same seed turned cold;
+ *   ends     the promo ends on top (D218): his promos as booked, opening and closing the show when it pays. Read: the
+ *            spots used, the stars the opener's lift adds against one step of a feud's heat on the same bout, and the
+ *            crowd the closer's lift brings to the town's next show.
  *
  * Read: the season's money (the promotion's cash, end less start), the feud money (big-show gates in a week with a
  * blowoff), the speakers' mean Star Power at the year's end, and the tentpole's 5★ rate.
  *
- *   pnpm sim promos --seeds 1-40 [--policy off|booker|match|self|develop] [--weeks 52] [--out out/promos]
+ *   pnpm sim promos --seeds 1-40 [--policy off|booker|match|self|develop|ends] [--weeks 52] [--opener 1.04] [--closer 0.03] [--out out/promos]
  *
  * Writes promos.csv (a row per run) and promos-report.md.
  */
@@ -22,12 +25,30 @@ import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, cardMinutes, createDraftWorld, fitToShow, generateDraftPool,
-  officeDraft, showMinutes, tick, withPromos, type PromoEffect, type SegmentBooking, type SimEvent, type SimHooks, type WeekCards, type World,
+  ADVERTISED_MATCHES, cardAppeals, heatValue, officeDraft, pairKey, promoLifts, showMinutes, starsFrom, tick, withPromos, type PromoEffect, type SegmentBooking, type SimEvent, type SimHooks, type WeekCards, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
 
-export type PromoPolicy = 'off' | 'booker' | 'match' | 'self' | 'develop';
-export const PROMO_POLICIES: readonly PromoPolicy[] = ['off', 'booker', 'match', 'self', 'develop'];
+export type PromoPolicy = 'off' | 'booker' | 'match' | 'self' | 'develop' | 'ends';
+export const PROMO_POLICIES: readonly PromoPolicy[] = ['off', 'booker', 'match', 'self', 'develop', 'ends'];
+/** The promo ends' sizes for a sweep (D218); absent: the engine's constants. */
+export interface EndsSweep { opener?: number; closer?: number }
+
+/** What the promo ends did in a year (D218). */
+export interface EndsRead {
+  /** The lifts the run played with. */
+  lifts: { opener: number; closer: number };
+  /** Promos that opened the show (a promo_effect with `opened`) and that closed it. */
+  opened: number; closed: number;
+  /** Lifted first bouts: the mean stars the lift added, and one step of a feud's heat on the same bouts, in stars. */
+  openerBouts: number; openerStars: number; stepStars: number;
+  /** One step of a feud's heat: the mean heat ratio over the loop weeks a running feud's heat rose, and that on the rating (^HEAT_MULT_EXP). */
+  heatRatio: number; heatStep: number;
+  /** Shows that spent a closer's lift, the extra house it drew there on average (expected, before the night's noise), and that as a share. */
+  crowdShows: number; crowdExtra: number; crowdShare: number;
+  /** One step of a feud's heat on the same shows' main events, as a share of their demand (its appeal ^HEAT_APPEAL_EXP, the show's top three ^0.8). */
+  crowdStep: number;
+}
 /** The develop arm's weeks of off-side promos before the turn, and the weeks after it that are read. */
 export const DEVELOP_WEEKS = 8;
 
@@ -44,13 +65,16 @@ export interface PromosRun {
   tentpoles: number; tentpole5: number;
   /** The develop arm: his promos, and his new side's mean grade over the weeks after the turn, warm and cold. */
   developed?: { id: string; promos: number; newSide: number; coldNewSide: number };
+  /** The ends arm (D218). */
+  ends?: EndsRead;
 }
 
-const newGame = (seed: number, c: Constants, promos: boolean): World => {
+const newGame = (seed: number, c: Constants, promos: boolean, ends?: EndsSweep): World => {
   const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
   const pool = generateDraftPool(id, c);
   const w: World = { ...createDraftWorld(pool, officeDraft(pool, 'booker'), c, { title: true, economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, halls: true, admission: true, finishes: true }), feuds: { version: 1 } };
-  return promos ? withPromos(w) : w;
+  const p = promos ? withPromos(w) : w;
+  return ends ? { ...p, promoEnds: { version: 1, ...(ends.opener !== undefined ? { opener: ends.opener } : {}), ...(ends.closer !== undefined ? { closer: ends.closer } : {}) } } : p;
 };
 
 const sideTone = (side: 'face' | 'heel'): 'over' | 'heat' => (side === 'face' ? 'over' : 'heat');
@@ -61,14 +85,19 @@ function switched(cards: WeekCards, focus: 'self' | 'match', side: (id: string) 
   return { ...cards, loop: { ...cards.loop, ...(cards.loop.segments ? { segments: cards.loop.segments.map(sw) } : {}) } };
 }
 
-interface Played { w: World; events: SimEvent[]; startCash: number; weekly: Array<readonly SimEvent[]>; developed?: { id: string; promos: number; grades: number[] } }
+interface Played {
+  w: World; events: SimEvent[]; startCash: number; weekly: Array<readonly SimEvent[]>; developed?: { id: string; promos: number; grades: number[] };
+  /** The ends arm: each lifted first bout's rating and stars, each lifted show's expected house with and without the lift, each rising feud week's heat step. */
+  lifted?: { bouts: Array<{ lift: number; mOut: number; stars: number }>; crowds: Array<{ lift: number; demand: number; capacity: number; appeals: number[] }>; steps: number[] };
+}
 
 /**
  * One year. `develop`: 'warm' gives the chosen wrestler his off-side promos and then the turn; 'cold' only the turn,
  * in the same week.
  */
-function play(seed: number, policy: PromoPolicy, c: Constants, weeks: number, develop?: 'warm' | 'cold'): Played {
-  let w = newGame(seed, c, policy !== 'off');
+function play(seed: number, policy: PromoPolicy, c: Constants, weeks: number, develop?: 'warm' | 'cold', sweep: EndsSweep = {}): Played {
+  let w = newGame(seed, c, policy !== 'off', policy === 'ends' ? sweep : undefined);
+  const lifted: NonNullable<Played['lifted']> = { bouts: [], crowds: [], steps: [] };
   const startCash = w.promotion!.cash;
   let dev: string | undefined;
   let devPromos = 0;
@@ -78,6 +107,20 @@ function play(seed: number, policy: PromoPolicy, c: Constants, weeks: number, de
   let turned = false;
   const hooks: SimHooks = {
     ...DEFAULT_HOOKS,
+    // The ends arm reads what the lifts did, night by night.
+    ...(policy === 'ends' ? {
+      resolveMatch: (ctx) => {
+        const o = DEFAULT_HOOKS.resolveMatch(ctx);
+        if (ctx.openerLift !== undefined && typeof o.mOut === 'number' && o.starsRaw !== null) lifted.bouts.push({ lift: ctx.openerLift, mOut: o.mOut, stars: o.starsRaw });
+        return o;
+      },
+      attendance: (ctx) => {
+        const o = DEFAULT_HOOKS.attendance(ctx);
+        const d = typeof o === 'number' ? undefined : o.demand;
+        if (ctx.crowdLift !== undefined && d !== undefined) lifted.crowds.push({ lift: ctx.crowdLift, demand: d, capacity: ctx.town.capacity, appeals: cardAppeals({ ...ctx, townId: ctx.town.id, tentpole: ctx.night.cardKind === 'tentpole', cardKind: ctx.night.cardKind }) });
+        return o;
+      },
+    } satisfies Partial<SimHooks> : {}),
     // The turn, the week after his promos, if he's still with the promotion and active (else the run reads nothing).
     ownerDecisions: (i) => ({ ...DEFAULT_HOOKS.ownerDecisions(i), ...(develop && dev && k === DEVELOP_WEEKS && here(dev) ? { turns: [dev] } : {}) }),
     bookCards: (ctx) => {
@@ -105,19 +148,30 @@ function play(seed: number, policy: PromoPolicy, c: Constants, weeks: number, de
   const grades: number[] = [];
   for (; k < weeks && w.status === 'running'; k++) {
     const r = tick(w, { constants: c, hooks });
+    // One step of a feud's heat (D218): a running feud that worked the loop this week, and whose heat rose over it.
+    if (policy === 'ends') {
+      const loopId = r.events.find((e) => e.type === 'show' && e.payload.kind === 'loop')?.payload.cardId;
+      const worked = new Set(r.events.filter((e) => e.type === 'match_result' && e.payload.cardId === loopId && e.participants.length === 2).map((e) => pairKey(e.participants[0]!, e.participants[1]!)));
+      for (const rel of r.world.relationships) {
+        const was = w.relationships.find((x) => x.key === rel.key);
+        if (!rel.program || !was?.program || !worked.has(rel.key) || !rel.heat || !was.heat) continue;
+        const ratio = heatValue(rel.heat.base, rel.heat.exponent) / heatValue(was.heat.base, was.heat.exponent);
+        if (ratio > 1) lifted.steps.push(ratio);
+      }
+    }
     events.push(...r.events);
     weekly.push(r.events);
     w = r.world;
     if (dev && k === DEVELOP_WEEKS) turned = r.events.some((e) => e.type === 'turn' && e.payload.wrestlerId === dev);
     if (dev && turned && k >= DEVELOP_WEEKS && k < 2 * DEVELOP_WEEKS && w.wrestlers[dev]) { const x = w.wrestlers[dev]!; grades.push(x.grades[x.alignment].value); }
   }
-  return { w, events, startCash, weekly, ...(dev ? { developed: { id: dev, promos: devPromos, grades } } : {}) };
+  return { w, events, startCash, weekly, ...(dev ? { developed: { id: dev, promos: devPromos, grades } } : {}), ...(policy === 'ends' ? { lifted } : {}) };
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 
-export function promosRun(seed: number, policy: PromoPolicy, c: Constants, weeks = 52): PromosRun {
-  const p = play(seed, policy, c, weeks, policy === 'develop' ? 'warm' : undefined);
+export function promosRun(seed: number, policy: PromoPolicy, c: Constants, weeks = 52, sweep: EndsSweep = {}): PromosRun {
+  const p = play(seed, policy, c, weeks, policy === 'develop' ? 'warm' : undefined, sweep);
   const { w, events } = p;
   const effects = events.filter((e) => e.type === 'promo_effect').map((e) => e.payload as unknown as PromoEffect);
   const speakers = [...new Set(events.filter((e) => e.type === 'segment').map((e) => e.payload.wrestlerId as string))].filter((id) => w.wrestlers[id]);
@@ -140,6 +194,7 @@ export function promosRun(seed: number, policy: PromoPolicy, c: Constants, weeks
     speakerStarPower: mean(speakers.map((id) => w.wrestlers[id]!.starPower)),
     promos: effects.length, selfPushes: effects.filter((e) => e.focus === 'self').length,
     tentpoles: tentpoleIds.size, tentpole5,
+    ...(p.lifted ? { ends: endsRead(p.lifted, effects, promoLifts(newGame(seed, c, true, sweep))!, c) } : {}),
   };
   if (policy !== 'develop' || !p.developed?.grades.length) return run;
   const cold = play(seed, 'develop', c, weeks, 'cold');
@@ -147,17 +202,38 @@ export function promosRun(seed: number, policy: PromoPolicy, c: Constants, weeks
   return { ...run, developed: { id: p.developed.id, promos: p.developed.promos, newSide: mean(p.developed.grades), coldNewSide: mean(cold.developed?.grades ?? []) } };
 }
 
-export const PROMOS_COLUMNS = ['seed', 'policy', 'weeks', 'money', 'feudMoney', 'speakerStarPower', 'promos', 'selfPushes', 'tentpoles', 'tentpole5', 'devId', 'devPromos', 'devNewSide', 'devColdNewSide'] as const;
+/** The ends arm's read (D218): each lifted first bout's stars against the same bout lifted by one step of a feud's heat instead. */
+function endsRead(l: NonNullable<Played['lifted']>, effects: readonly PromoEffect[], lifts: { opener: number; closer: number }, c: Constants): EndsRead {
+  const heatRatio = l.steps.length ? mean(l.steps) : 1, heatStep = heatRatio ** c.HEAT_MULT_EXP;
+  // The show's top three, with its main event (the last in running order) lifted by one step, against as it was.
+  const top = (xs: readonly number[]) => [...xs].sort((a, b) => b - a).slice(0, ADVERTISED_MATCHES).reduce((a, b) => a + b, 0);
+  const stepped = l.crowds.map((x) => (top(x.appeals.map((a, k) => (k === x.appeals.length - 1 ? a * heatRatio ** c.HEAT_APPEAL_EXP : a))) / top(x.appeals)) ** 0.8 - 1);
+  const bare = l.bouts.map((b) => starsFrom(b.mOut / b.lift, c));
+  const extra = l.crowds.map((x) => Math.min(x.capacity, x.demand) - Math.min(x.capacity, x.demand / (1 + x.lift)));
+  const base = l.crowds.map((x) => Math.min(x.capacity, x.demand / (1 + x.lift)));
+  return {
+    lifts,
+    opened: effects.filter((e) => e.opened !== undefined).length, closed: effects.filter((e) => e.closed !== undefined).length,
+    openerBouts: l.bouts.length,
+    openerStars: mean(l.bouts.map((b, k) => starsFrom(b.mOut, c) - bare[k]!)),
+    stepStars: mean(l.bouts.map((b, k) => starsFrom((b.mOut / b.lift) * heatStep, c) - bare[k]!)),
+    heatRatio, heatStep, crowdStep: mean(stepped),
+    crowdShows: l.crowds.length, crowdExtra: mean(extra), crowdShare: base.reduce((a, b) => a + b, 0) > 0 ? extra.reduce((a, b) => a + b, 0) / base.reduce((a, b) => a + b, 0) : 0,
+  };
+}
 
-export function runPromosHarness(seeds: readonly number[], out: string, c: Constants, opts: { policies?: readonly PromoPolicy[]; weeks?: number } = {}): { report: string; runs: PromosRun[] } {
+export const PROMOS_COLUMNS = ['seed', 'policy', 'weeks', 'money', 'feudMoney', 'speakerStarPower', 'promos', 'selfPushes', 'tentpoles', 'tentpole5', 'devId', 'devPromos', 'devNewSide', 'devColdNewSide', 'opened', 'closed', 'openerBouts', 'openerStars', 'stepStars', 'heatRatio', 'heatStep', 'crowdShows', 'crowdExtra', 'crowdShare', 'crowdStep'] as const;
+
+export function runPromosHarness(seeds: readonly number[], out: string, c: Constants, opts: { policies?: readonly PromoPolicy[]; weeks?: number; sweep?: EndsSweep } = {}): { report: string; runs: PromosRun[] } {
   ensureDir(out);
   const csv = new CsvWriter(out, 'promos.csv', PROMOS_COLUMNS, `promos: one row per run; seeds ${seeds.length}; engine ${ENGINE_VERSION}`);
   const runs: PromosRun[] = [];
   for (const s of seeds) for (const pol of opts.policies ?? PROMO_POLICIES) {
-    const r = promosRun(s, pol, c, opts.weeks ?? 52);
+    const r = promosRun(s, pol, c, opts.weeks ?? 52, opts.sweep ?? {});
     runs.push(r);
-    const { developed: d, ...row } = r;
-    csv.row({ ...row, devId: d?.id ?? '', devPromos: d?.promos ?? '', devNewSide: d?.newSide ?? '', devColdNewSide: d?.coldNewSide ?? '' });
+    const { developed: d, ends: e, ...row } = r;
+    const { lifts: _l, ...er } = e ?? ({} as Partial<EndsRead>);
+    csv.row({ ...row, devId: d?.id ?? '', devPromos: d?.promos ?? '', devNewSide: d?.newSide ?? '', devColdNewSide: d?.coldNewSide ?? '', ...Object.fromEntries(['opened', 'closed', 'openerBouts', 'openerStars', 'stepStars', 'heatRatio', 'heatStep', 'crowdShows', 'crowdExtra', 'crowdShare', 'crowdStep'].map((k) => [k, (er as Record<string, number | undefined>)[k] ?? ''])) });
   }
   csv.close();
   const report = promosReport(runs, seeds);
@@ -200,6 +276,23 @@ export function promosReport(runs: readonly PromosRun[], seeds: readonly number[
     const warm = mean(dv.map((r) => r.developed!.newSide)), cold = mean(dv.map((r) => r.developed!.coldNewSide));
     const dd = dv.map((r) => r.developed!.newSide - r.developed!.coldNewSide);
     out.push(`- Developing before the turn clearly beats a cold turn on the new side's grade over the ${DEVELOP_WEEKS} weeks after it (the turn's draw follows that grade): ${warm.toFixed(1)} vs ${cold.toFixed(1)}, ${sign(mean(dd))}${mean(dd).toFixed(1)} ±${swing(dd).toFixed(1)} paired by seed (${dv.length} runs, ${mean(dv.map((r) => r.developed!.promos)).toFixed(1)} promos each). ${verdict(mean(dd) > swing(dd))}.`);
+  }
+  const en = of('ends').filter((r) => r.ends);
+  if (en.length) {
+    const L = en[0]!.ends!.lifts, sumOf = (k: keyof EndsRead) => en.reduce((a, r) => a + (r.ends![k] as number), 0);
+    const bouts = sumOf('openerBouts');
+    // Means over every lifted bout and every lifted show, weighting each run by its count.
+    const wmean = (k: keyof EndsRead, w: keyof EndsRead) => { const n = sumOf(w); return n ? en.reduce((a, r) => a + (r.ends![k] as number) * (r.ends![w] as number), 0) / n : 0; };
+    const step = mean(en.map((r) => r.ends!.heatStep));
+    out.push('', '## The promo ends (D218)', '',
+      `Lifts: the opener ×${L.opener} on the first bout's rating, the closer +${(100 * L.closer).toFixed(1)}% on the town's next show's demand.`, '',
+      `- Spots a year: ${(sumOf('opened') / en.length).toFixed(1)} promos opened the show, ${(sumOf('closed') / en.length).toFixed(1)} closed it.`,
+      `- The opener: ${bouts} first bouts lifted (${(bouts / en.length).toFixed(1)} a year), +${wmean('openerStars', 'openerBouts').toFixed(3)}★ a bout on average; one step of a feud's heat on the same bouts (×${step.toFixed(3)} on the rating, a running feud's rising loop week) is +${wmean('stepStars', 'openerBouts').toFixed(3)}★. Under one step: ${verdict(L.opener < step)}.`,
+      `- The closer: ${sumOf('crowdShows')} shows spent a lift (${(sumOf('crowdShows') / en.length).toFixed(1)} a year), ${wmean('crowdExtra', 'crowdShows').toFixed(0)} more in the house each on average, +${(100 * wmean('crowdShare', 'crowdShows')).toFixed(1)}% (a full house can't grow); one step of a feud's heat on the same shows' main events would lift their demand +${(100 * wmean('crowdStep', 'crowdShows')).toFixed(1)}%. Under one step: ${verdict(L.closer < wmean('crowdStep', 'crowdShows'))}.`);
+    if (b.length) {
+      const d = paired(en, b, 'money'), dt = paired(en, b, 'feudMoney');
+      out.push(`- Against the booker's arm without the ends, paired by seed: season money ${$(mean(d))} (±${$(swing(d))}), feud money ${$(mean(dt))} (±${$(swing(dt))}).`);
+    }
   }
   if (b.length && o.length) {
     const d = paired(b, o, 'money');

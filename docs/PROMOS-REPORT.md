@@ -103,3 +103,23 @@ A new game starts under the promo rules from 0.65.0. Each storyline's harness ra
 The booker gives promos on the loop card only, so the big nights these goals are judged on change little. Channel 6's booker renews a little more often (35% to 43% of seeds).
 
 **A harness fix the rules needed.** The belt harness books its veteran on top by swapping wrestlers between the booker's bouts, and left his promos anchored to bouts their speakers no longer worked. Under the rules that card is refused, so its first `--promos on` run fell back to the office's card in 129 weeks against 2, and won 24. The harnesses' card edit (`withMatches`, now one helper in packages/cli/src/card-edit.ts, with a test) clears a place that no longer holds, so the promo runs at the old default, before the first match. The row above is from the rerun.
+
+## The promo ends (D218)
+
+`pnpm sim promos --seeds 1-100 --policy booker,ends` (engine 0.65.0 with this branch's rules, before the 0.66.0 stamp). The `ends` arm is the `booker` arm with the promo ends on top: a promo before the night's first bout multiplies that bout's rating by `PROMO_OPENER_LIFT`; one after the main event lifts its town's next show's demand by `PROMO_CLOSER_LIFT`, spent at that show (packages/engine/src/rel/promos.ts). The booker opens the show with a feud's promo when its pair works the opener and the spot reads worth more than after the bout (`openingWorth`); a main-event feud's promo, after its bout as before, is in the closing spot.
+
+**The yardstick** (the spec: a lift a player notices, smaller than one step of a feud's heat on the same bout). One step is a running feud's heat over a loop week it rose, a ratio of 1.088 on the heat on average: ×1.035 on a bout's rating (`HEAT_MULT_EXP` 0.41), and, on a show's main event, +2.6% on the show's demand (its appeal ^`HEAT_APPEAL_EXP` 0.69 among the show's top three, ^0.8). Each lift is read on the bouts and shows it actually lifted.
+
+| `PROMO_OPENER_LIFT` | `PROMO_CLOSER_LIFT` | Seeds | Opener: stars a lifted bout | Step on the same bouts | Closer: crowd a lifted show | Step on the same shows' demand | Season money against `booker` |
+|---|---|---|---|---|---|---|---|
+| 1.04 | 0.03 | 1–40 | +0.028★ | +0.023★ (×1.035) | +1.7% (25) | +2.6% | +$5,115 (±$2,254) |
+| 1.03 | 0.03 | 1–40 | +0.021★ | +0.023★ | +1.7% (25) | +2.6% | +$5,113 (±$2,254) |
+| 1.02 | 0.02 | 1–40 | +0.012★ | +0.020★ | +1.1% (17) | +2.6% | +$3,598 (±$1,864) |
+| **1.03** | **0.02** | 1–40 | +0.018★ | +0.020★ | +1.1% (17) | +2.6% | +$3,599 (±$1,865) |
+| **1.03** | **0.02** | **1–100** | **+0.022★** | **+0.026★ (×1.035)** | **+1.1% (17)** | **+2.6%** | **+$4,056 (±$984)** |
+
+The chosen sizes are the largest round ones under one step: ×1.04 on the opener passes the step (×1.035), and a 3% closer passes it on demand. The closer is a share of demand; a full house can't grow, so the crowd it brings is about half its size (+1.1% at 2%).
+
+**The year under the ends** (seeds 1–100, against `booker` paired by seed): 0.7 promos a year opened the show and 44.2 closed it; 3.5 first bouts a year were lifted and 211 shows spent a closer's lift. Season money $30,213 against $26,156 (+$4,056 ±$984), feud money $76,778 against $75,057 (+$1,721 ±$1,453).
+
+**Reading it.** The closer is the one that pays: the booker's feuds are at the top of the card, so most weeks his main event's feud promo closes the show and every loop town's next show draws a little more. Seventeen more a show over 211 shows is about 3,600 tickets, which is the season's +$4,056: the season money moves by about a sixth, and every storyline was rerun for it (below). The opener is rare for the booker (his feuds seldom work the opener) and small by the yardstick: on an opener, one step of a feud's heat is itself only +0.026★, so its lift is a few hundredths of a star a night; it is the owner's to use. Neither lift reaches the tentpole: the booker gives no promos on a big card, and the Classic's 5★ column reads 0% on both arms (a first year's tentpoles are not elite).

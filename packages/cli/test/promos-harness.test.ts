@@ -34,3 +34,25 @@ describe('the promos harness', () => {
     expect(Number.isFinite(d.developed!.coldNewSide)).toBe(true);
   });
 });
+
+describe('the promo ends in the harness (D218)', () => {
+  const ends = promosRun(2, 'ends', C, 12);
+  it('reads the spots, the opener\'s stars against a feud\'s heat step, and the closer\'s crowds', () => {
+    expect(ends.ends).toBeDefined();
+    const e = ends.ends!;
+    expect(e.opened + e.closed).toBeGreaterThan(0);
+    expect(e.crowdShows).toBeGreaterThan(0);
+    expect(e.crowdShare).toBeGreaterThan(0);
+    expect(e.heatStep).toBeGreaterThan(1);
+    expect(Number.isFinite(e.openerStars)).toBe(true);
+    expect(Number.isFinite(e.stepStars)).toBe(true);
+  });
+  it('plays the same way every time, and the booker\'s arm has no ends', () => {
+    expect(promosRun(2, 'ends', C, 12)).toEqual(ends);
+    expect(promosRun(2, 'booker', C, 12).ends).toBeUndefined();
+  });
+  it('takes the sweep\'s sizes', () => {
+    const big = promosRun(2, 'ends', C, 12, { opener: 1.2, closer: 0.08 });
+    expect(big.ends!.lifts).toEqual({ opener: 1.2, closer: 0.08 });
+  });
+});
