@@ -154,13 +154,17 @@ export function promoResultLine(e: PromoEffect, nameOf: (id: string) => string, 
   if (e.feud !== 'none') parts.push(`the feud ${e.feud}`);
   if (e.targetId && e.targetStarPower !== 0) parts.push(`${nameOf(e.targetId)} ${hard ? muchly(e.targetStarPower) : `${signed(e.targetStarPower)} Star Power`}`);
   // The promo ends (D218): the lift where it landed.
-  if (e.opened !== undefined) parts.push(`opened the show, ${hard ? 'warmed the house for the first bout' : `first bout ${liftStars(e.opened)}`}`);
+  if (e.opened !== undefined) parts.push(`opened the show, ${hard ? 'warmed the house for the first bout' : `first bout ${openerText(e.opened)}`}`);
   if (e.closed && e.closed.towns.length) parts.push(`closed the show, ${hard ? 'sent the crowd home wanting the next show' : `next crowd ${liftShare(e.closed.lift)} in ${andList(e.closed.towns.map(townOf))}`}`);
   return `${who}'s promo: ${parts.join('; ')}`;
 }
 
 /** A first bout's lift in stars, to the hundredth (the opener's lift is a few hundredths of a star). */
-const liftStars = (x: number): string => `${x < -0.005 ? '−' : '+'}${Math.abs(x).toFixed(2)}★`;
+const liftStars = (x: number): string => `${x < -0.005 ? '−' : '+'}${(Math.round(Math.abs(x) * 100) / 100).toFixed(2)}★`;
+/** Under this an opener's lift would read "+0.00★" or "+0.01★": a weak first bout, which the lift barely moves (D218). */
+const OPENER_SHOWN = 0.015;
+/** An opener's lift: to the hundredth from +0.02★, "under +0.02★" below it (never "+0.00★" for a lift that counts). */
+const openerText = (x: number): string => (x < OPENER_SHOWN ? 'under +0.02★' : liftStars(x));
 /** A crowd's lift as a whole percent. */
 const liftShare = (x: number): string => `+${Math.round(x * 100)}%`;
 /** "A", "A and B", "A, B and C". */
@@ -178,15 +182,26 @@ export function spotLine(spot: 'opens' | 'closes', level: Difficulty, o: { reado
   if (o.counts === false) return spot === 'opens' ? 'At the top of the show: opens it only with the speaker or his target in the first bout' : 'At the end of the show: closes it only with the speaker in the main event';
   if (spot === 'opens') {
     if (level === 'hard' || !o.opener) return 'Opens the show: warms the house for the first bout';
-    return `Opens the show: first bout ${level === 'easy' ? `${liftStars(o.opener.low)} to ${liftStars(o.opener.high)}` : liftStars(o.opener.mid)}`;
+    const { low, mid, high } = o.opener;
+    // A weak first bout gains little: the line says so rather than "+0.00★".
+    if (level === 'easy' ? high < OPENER_SHOWN : mid < OPENER_SHOWN) return 'Opens the show: first bout under +0.02★ (a weak bout gains little)';
+    if (level !== 'easy') return `Opens the show: first bout ${liftStars(mid)}`;
+    return `Opens the show: first bout ${low < OPENER_SHOWN ? `up to ${liftStars(high)}` : `${liftStars(low)} to ${liftStars(high)}`}`;
   }
   if (level === 'hard') return 'Closes the show: sends the crowd home wanting the next show';
   const where = o.towns.length ? `in ${andList(o.towns)}` : 'here';
   return `Closes the show: next crowd ${where} ${level === 'easy' ? `+0% to ${liftShare(o.closer)}` : liftShare(o.closer)}`;
 }
 
-/** The promo ends (D218): the line of a night whose crowd a closing promo lifted. */
-export function closerNightLine(lift: number, level: Difficulty): string {
+/**
+ * The promo ends (D218): the line of a night whose crowd a closing promo lifted. The lift is on demand, before the house
+ * cap: a night already full held no more, so its line claims no extra crowd and gives the house as it was.
+ */
+export function closerNightLine(lift: number, level: Difficulty, attendance?: number, capacity?: number): string {
+  if (attendance !== undefined && capacity !== undefined && capacity > 0 && attendance >= capacity) {
+    return level === 'hard' ? 'A full house: the last closing promo here had no room to bring more'
+      : `A full house, ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}: the last closing promo here lifted demand ${liftShare(lift)}, but the hall held no more`;
+  }
   return level === 'hard' ? 'The last closing promo here brought them back' : `Crowd ${liftShare(lift)} from the last closing promo here`;
 }
 

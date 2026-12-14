@@ -11831,7 +11831,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 205. The promo ends (D218): a new game books a promo below the opener (before the first bout: it opens the show)
   // and one above the main event (after it: it closes the show). On Normal, on a 390px phone, the promo editor says
   // what each end does in numbers, the page stays inside the phone, and after the week the results name the lift where
-  // it landed; the next week a town the closer played says its crowd came in. On Hard the editor has words only.
+  // it landed; the next week a town the closer played says its crowd came in, or, where the house was already full, says
+  // so with the night's house (a full hall held no more, so it claims no extra crowd). The opener never reads "+0.00★" or
+  // "+0.01★" (the owner's ruling: noticeable). On Hard the editor has words only.
   {
     const ends = async (page) => {
       await page.waitForSelector('#loop-card .promo-add button');
@@ -11900,7 +11902,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await n.page.click('#confirm-owner');
     await lineup(n.page);
     await toResults(n.page);
-    normal.closer = await n.page.$$eval('.night-closer', (ps) => ps.map((p) => p.textContent));
+    // Each closer line with its night's house as the summary shows it ("1,234 / 1,800").
+    normal.closer = await n.page.$$eval('.night-closer', (ps) => ps.map((p) => ({ line: p.textContent, house: p.closest('details.night')?.querySelector('summary .num')?.textContent ?? '' })));
     normal.errors = n.errors;
     await n.ctx.close();
     // Hard: words only.
@@ -11910,11 +11913,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await hd.ctx.close();
     // Before a speaker the place doesn't count yet: the line says what it needs.
     const okNormal = /^At the top of the show: opens it only with/.test(normal.opens.before) && /^At the end of the show: closes it only with/.test(normal.closes.before)
-      && /^Opens the show: first bout \+0\.\d\d★$/.test(normal.opens.line) && /before /.test(normal.opens.words)
+      && /^Opens the show: first bout (\+0\.(0[2-9]|[1-9]\d)★|under \+0\.02★ \(a weak bout gains little\))$/.test(normal.opens.line) && /before /.test(normal.opens.words)
       && /^Closes the show: next crowd in .+ \+2%$/.test(normal.closes.line) && /after /.test(normal.closes.words)
       && normal.width <= 390 && normal.resultsWidth <= 390
-      && normal.rows.some((x) => /opened the show, first bout \+0\.\d\d★/.test(x)) && normal.rows.some((x) => /closed the show, next crowd \+2% in /.test(x))
-      && normal.closer.length > 0 && normal.closer.every((x) => /^Crowd \+2% from the last closing promo here\.$/.test(x))
+      && normal.rows.some((x) => /opened the show, first bout (\+0\.(0[2-9]|[1-9]\d)★|under \+0\.02★)/.test(x)) && normal.rows.some((x) => /closed the show, next crowd \+2% in /.test(x))
+      && normal.closer.length > 0 && normal.closer.every((x) => {
+        const [att, cap] = x.house.split('/').map((t) => Number((t.match(/[\d,]+/) ?? ['0'])[0].replace(/,/g, '')));
+        const full = cap > 0 && att >= cap;
+        const m = x.line.match(/^A full house, ([\d,]+) of ([\d,]+): the last closing promo here lifted demand \+2%, but the hall held no more\.$/);
+        return full ? !!m && m[1] === att.toLocaleString('en-US') && m[2] === cap.toLocaleString('en-US') : /^Crowd \+2% from the last closing promo here\.$/.test(x.line);
+      })
       && normal.errors.length === 0;
     const okHard = hard.opens.line === 'Opens the show: warms the house for the first bout' && hard.closes.line === 'Closes the show: sends the crowd home wanting the next show'
       && !/\d/.test(hard.opens.line + hard.closes.line) && hard.errors.length === 0;
