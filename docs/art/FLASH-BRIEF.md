@@ -204,6 +204,31 @@ women.
 
    Deliver it in the batch 3 commit.
 3. **The rest of the inserts:** `bell`, `mat` (and `mat-w`), `count`.
+
+   **Approved (2026-12-14):** batch 3 as delivered (920320d). The inserts `bell`, `mat` (with `mat-w`) and `count`, with
+   their bursts, manifest entries and `sheets/inserts.jpg`. The women's chop repaint (`chop-b-w`, `chop-b-w-skin`,
+   `chop-b-w-trunks`): the whole suit is in the trunks layer and takes each of the four suit colours, and the hand
+   reads through its rim and burst, the brown suit included. In `count` the referee's arm stays in the base painting;
+   the tinted parts are the pinning wrestler's hand (`a`) and the pinned wrestler's leg (`b`). When inserts are wired,
+   the striking part draws over the struck one (the chop's `a` over `b`).
 4. **The women's wide beats,** `lean` and `strong` for both figures, the men's approved compositions repainted for
    women's builds and ring wear. Contact sheet `sheets/women.jpg`, `w-strong-u30-01` over `w-lean-u30-01` and the
    reverse.
+
+   **Approved (2026-12-14):** batch 4 as delivered (7793cfe): `lockup`, `hold`, `nearfall`, `comeback` and `cheat` in
+   `lean` and `strong` for both figures, with their manifest entries and `sheets/women.jpg`. Each suit is wholly in its
+   trunks layer and takes her colour everywhere; no ink layer carries suit colour.
+
+   **Missing: the women's `strike`.** Every wide beat must work for any two women (see "The two kinds of frame"), and
+   `strike` has only the men's builds. It is batch 5.
+5. **The women's `strike`,** `lean` and `strong` for both figures, the approved men's composition (`a` lands a forearm,
+   `b` bent back by it, speed lines across the swing, the burst at the contact) repainted for women's builds and ring
+   wear, on the same layer rules as batch 4: the whole suit in the trunks layer in light greys, skin in the skin layer,
+   no suit colour in the ink layer. Its manifest entries under `strike`'s `figures`, every file 1920×1152. Add its rows
+   to `sheets/women.jpg`: `w-strong-u30-01` over `w-lean-u30-01` and the reverse, in suit colours `#6b4c35` and
+   `#1f3a6b`.
+
+   **Approved (the owner, 2026-12-14, acd73a1).** Every file 1920×1152; `lean` and `strong` for both figures in the
+   manifest; no suit colour in the ink; the suits tint fully in `#6b4c35` and `#1f3a6b`; `b`'s `-over` fist and arm sit
+   in front of her own head (`"tone": "b"`); the referee is the beat's one shared `strike-ref`. Every beat now has men's
+   and women's builds: the flash art is complete.
