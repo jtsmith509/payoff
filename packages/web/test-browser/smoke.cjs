@@ -13664,6 +13664,97 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(bad.length === 0 && errors.length === 0,
       `the title page: PAYOFF on the painting's plain right side in light ink at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
   }
+  // 210. The title on one screen (D222): with a game to continue, at 1280×800 and 1440×900 the title has no vertical
+  // scroll, the menu sits in the painting's cover column, nothing is printed under a button and nothing but the beta's
+  // panels follows the painting. Continue opens the card naming your game (focus on Resume; labelled and described;
+  // Escape back to Continue); Settings & info opens the panel with Motion, feedback, the build, privacy and Credits in
+  // that order (focus on Motion, which toggles in place; Escape back to the link); Other saves goes to Load Game. On a
+  // 390×844 phone the buttons sit under the painting, the card fits, and nothing scrolls sideways; Resume enters the
+  // game, and the title it leaves to has no dialog open.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const bad = [];
+    const layout = () => page.evaluate(() => {
+      const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+      const sec = document.querySelector('.title-screen'), hero = sec?.querySelector('.title-hero');
+      const kids = sec ? [...sec.children] : [];
+      return {
+        sh: document.scrollingElement.scrollHeight, ih: window.innerHeight, sw: document.scrollingElement.scrollWidth, iw: window.innerWidth,
+        hero: r(hero), art: r(document.querySelector('.title-art-wrap svg')), cont: r(document.getElementById('continue')), info: r(document.getElementById('title-info')),
+        load: r(document.getElementById('load-game')), ng: r(document.getElementById('new-game')),
+        after: kids.slice(kids.indexOf(hero) + 1).filter((e) => !e.matches('.title-beta')).map((e) => e.outerHTML.slice(0, 80)),
+        notes: [...document.querySelectorAll('.title-screen .menu .note, #continue-detail, .title-screen footer, .title-foot')].filter((e) => !e.closest('dialog')).length,
+      };
+    });
+    const inside = (a, b) => !!a && !!b && a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1;
+    for (const [width, height] of [[1280, 800], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await page.waitForSelector('#continue');
+      const m = await layout();
+      if (m.sh > m.ih || m.sw > m.iw || !inside(m.cont, m.hero) || !inside(m.info, m.hero) || !inside(m.load, m.hero) || !inside(m.ng, m.hero) || m.cont.l < m.hero.l + 0.58 * (m.hero.r - m.hero.l) - 1 || m.after.length || m.notes)
+        bad.push({ where: `${width}×${height}`, m });
+    }
+    // The card: your game, Resume first.
+    await page.click('#continue');
+    await page.waitForSelector('#continue-menu[open]');
+    const card = await page.evaluate(() => {
+      const d = document.getElementById('continue-menu');
+      const by = (a) => (d.getAttribute(a) ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+      return { focus: document.activeElement?.id, label: by('aria-labelledby'), desc: by('aria-describedby'), resume: document.getElementById('resume')?.textContent ?? '', other: !!d.querySelector('#other-saves'), modal: d.matches(':modal') };
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#continue-menu', { state: 'detached' });
+    const cardBack = await page.evaluate(() => document.activeElement?.id);
+    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Harbor City Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December · Normal/.test(card.desc)
+      || card.resume.trim() !== 'Resume' || !card.other || cardBack !== 'continue') bad.push({ card, cardBack });
+    // The panel: the fine print, in order of use; Motion toggles without closing it.
+    await page.click('#title-info');
+    await page.waitForSelector('#title-info-dialog[open]');
+    const ids = ['motion-toggle', 'feedback-note', 'build-stamp', 'privacy-note', 'credits'];
+    const panel = await page.evaluate((ids) => {
+      const d = document.getElementById('title-info-dialog'), els = ids.map((id) => document.getElementById(id));
+      return { focus: document.activeElement?.id, foot: !!d.querySelector('#title-foot'), inside: els.map((e) => !!e && d.contains(e)), ordered: els.every((e, k) => k === 0 || (els[k - 1] && e && (els[k - 1].compareDocumentPosition(e) & 4 /* follows */))),
+        text: d.textContent, label: document.getElementById(d.getAttribute('aria-labelledby') ?? '')?.textContent ?? '' };
+    }, ids);
+    const motionWas = await page.textContent('#motion-toggle');
+    await page.click('#motion-toggle');
+    const toggled = await page.evaluate(() => ({ open: !!document.querySelector('#title-info-dialog[open]'), focus: document.activeElement?.id, text: document.getElementById('motion-toggle')?.textContent ?? '' }));
+    await page.click('#motion-toggle');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#title-info-dialog', { state: 'detached' });
+    const panelBack = await page.evaluate(() => document.activeElement?.id);
+    if (panel.focus !== 'motion-toggle' || !panel.foot || !panel.inside.every(Boolean) || !panel.ordered || !/© 2026/.test(panel.text) || !/Settings & info/.test(panel.label)
+      || !toggled.open || toggled.focus !== 'motion-toggle' || toggled.text === motionWas || panelBack !== 'title-info') bad.push({ panel: { ...panel, text: panel.text.slice(0, 200) }, toggled, panelBack });
+    // Other saves: Load Game.
+    await page.click('#continue');
+    await page.click('#other-saves');
+    await page.waitForSelector('#load-title');
+    const load = { focus: await page.evaluate(() => document.activeElement?.id), dialogs: await page.evaluate(() => document.querySelectorAll('dialog[open]').length) };
+    if (load.focus !== 'load-title' || load.dialogs) bad.push({ load });
+    // A phone: painting, cover, buttons stacked; the card fits.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await page.waitForSelector('#continue');
+    const ph = await layout();
+    if (ph.sw > ph.iw || ph.cont.t < ph.art.b - 1 || ph.notes || ph.after.length) bad.push({ where: 'phone', ph });
+    await page.click('#continue');
+    await page.waitForSelector('#continue-menu[open]');
+    const phCard = await page.evaluate(() => { const b = document.getElementById('continue-menu').getBoundingClientRect(); return { l: b.left, r: b.right, sw: document.scrollingElement.scrollWidth }; });
+    if (phCard.l < 0 || phCard.r > 390 || phCard.sw > 390) bad.push({ phCard });
+    // Resume enters the game; back on the title, nothing is open.
+    await page.click('#resume');
+    await page.raw.waitForSelector('#home', { timeout: 60000 });
+    await page.click('#to-menu');
+    await page.waitForSelector('#continue');
+    const left = await page.evaluate(() => document.querySelectorAll('dialog[open]').length);
+    if (left) bad.push({ left });
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0,
+      `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings & info (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

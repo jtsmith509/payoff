@@ -243,6 +243,8 @@ const EASY_NARROW = 0.674 / 1.2816;
 let setupError = '';
 /** Asking before a new run replaces a game in progress. */
 let confirmReplace = false;
+/** The title's open dialog (D222): Continue's card for your game, or Settings & info. */
+let titleMenu: 'continue' | 'info' | null = null;
 /** An element to focus after the next render (navigation between screens). */
 let focusAfter: string | null = null;
 /** Set when a matchup is picked: the render that follows scrolls the whole bout into view where it fits (the desk review). */
@@ -2551,6 +2553,19 @@ function render(): void {
     return;
   }
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
+  // The title's card or panel (D222), drawn afresh with the page: focus on its first action, or where a control inside it asked.
+  if (screen === 'title' && titleMenu) {
+    const dlg = titleMenuDialog(titleMenu);
+    if (dlg) {
+      app.append(dlg);
+      dlg.showModal();
+      const to = focusAfter && dlg.querySelector(`#${CSS.escape(focusAfter)}`) ? focusAfter : titleMenu === 'continue' ? 'resume' : 'motion-toggle';
+      focusAfter = null;
+      document.getElementById(to)?.focus();
+      return;
+    }
+    titleMenu = null;
+  }
   // The guide's control is outlined on every render, before any early return (D132 K2).
   // The frame keeps its elements across renders (the week button among them), so last render's outline comes off first.
   document.querySelectorAll('.coach-target').forEach((e) => e.classList.remove('coach-target'));
@@ -2647,62 +2662,104 @@ function autosaveProblem(): string | null {
   const i = infoOf(parsed);
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
-function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); }
 function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
-/** The title (D120): the wordmark, one line, and the menu framed by a thin rule. Continue leads when there is a game to resume. */
+/**
+ * The title (D120, D217, D222): the painting with the cover on its plain right side, and the menu under PAYOFF in that
+ * column; on a phone, a narrow window or over the flat art, painting, cover and menu stacked. Continue leads when there is
+ * a game to resume and opens its card; nothing is printed under a button, and the fine print is behind Settings & info.
+ */
 function titleScreen(): HTMLElement[] {
   const saved = rejectedSave === null ? resumableSave() : null;
+  const old = saved || rejectedSave !== null ? null : oldAutosave();
+  const draft = storedDraft();
+  const why = discardStuck === null ? rejectedSave ?? autosaveProblem() : null;
+  // The rare states (the last game can't be continued, the draft's notice, a damaged autosave): warnings under the menu,
+  // in the same column, below the painting where the menu sits on it.
+  const rare = [
+    old ? h('div', { class: 'stack', id: 'autosave-old', style: 'gap: 6px' },
+      h('p', { class: 'note' }, h('b', {}, 'Your last game: '), infoLine(old.info)),
+      h('p', { class: 'note', id: 'autosave-old-why' }, oldSaveText(old.info)),
+      h('div', { class: 'row', style: 'justify-content: center' },
+        h('button', { id: 'autosave-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(old.text, null), fileName(old.info), (m) => { titleNotice = m; render(); }) }, 'Export original'),
+        old.info.territory !== null ? h('button', { id: 'autosave-restart', onclick: () => startOver(old.info, old.parsed) }, startOverLabel(old.info)) : null),
+      titleNotice ? h('p', { class: 'msg', role: 'status', id: 'title-notice' }, titleNotice) : null) : null,
+    !draft && draftNotice ? h('p', { class: 'msg', role: 'status', id: 'draft-notice' }, draftNotice) : null,
+    discardStuck !== null ? discardStuckPanel(discardStuck)
+      : why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
+        h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null,
+  ].filter((x): x is HTMLElement => x !== null);
+  const beta = [SITE_MODE === 'demo' ? null : playtestsMenu(), repliesPanel()].filter((x): x is HTMLElement => x !== null);
   return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
-    // The painting opens the page with the cover on its plain right side; on a phone, or over the flat art, under it (D217).
     h('div', { class: sceneOf('title') ? 'title-hero painted' : 'title-hero' },
       raw(titleArtSvg(), 'title-art-wrap'),
-      h('div', { class: 'cover' },
-        h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
-        h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
-        h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.'))),
-    h('nav', { class: 'menu', 'aria-label': 'Main menu' },
-      // The public demo (D176 B4): one action into a game, until there's one to continue.
-      SITE_MODE === 'demo' && !saved ? h('div', { class: 'menu-item' },
-        h('button', { class: 'primary', id: 'play-demo', 'aria-describedby': 'play-demo-detail', onclick: playDemo }, ic('play', 16), 'Play Demo'),
-        h('p', { class: 'note', id: 'play-demo-detail' }, `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`)) : null,
-      saved ? h('div', { class: 'menu-item' },
-        h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: continueAuto }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue'),
-        h('p', { class: 'note', id: 'continue-detail' }, `${infoLine(saved.info)}${saved.info.status === 'rebuild' ? ' · rebuilt on this version when you continue' : ''}`))
-        : ((old) => old ? h('div', { class: 'menu-item stack', id: 'autosave-old', style: 'gap: 6px' },
-          h('p', { class: 'note' }, h('b', {}, 'Your last game: '), infoLine(old.info)),
-          h('p', { class: 'note', id: 'autosave-old-why' }, oldSaveText(old.info)),
-          h('div', { class: 'row', style: 'justify-content: center' },
-            h('button', { id: 'autosave-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(old.text, null), fileName(old.info), (m) => { titleNotice = m; render(); }) }, 'Export original'),
-            old.info.territory !== null ? h('button', { id: 'autosave-restart', onclick: () => startOver(old.info, old.parsed) }, startOverLabel(old.info)) : null),
-          titleNotice ? h('p', { class: 'msg', role: 'status', id: 'title-notice' }, titleNotice) : null) : null)(rejectedSave === null ? oldAutosave() : null),
-      // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
-      ((dr) => dr ? h('div', { class: 'menu-item' },
-        h('button', { class: saved ? '' : 'primary', id: 'resume-draft', 'aria-describedby': 'resume-draft-detail', onclick: resumeDraft }, ic('play', 16), 'Resume roster draft'),
-        h('p', { class: 'note', id: 'resume-draft-detail' }, `${scenarioDef(dr.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${dr.seed} · ${dr.picks.length} pick${dr.picks.length === 1 ? '' : 's'} · ${dr.left >= 0 ? `${dollars(dr.left)} left` : `${dollars(-dr.left)} over`} · ${Cap(dr.setup.difficulty)}`))
-        : draftNotice ? h('p', { class: 'msg', role: 'status', id: 'draft-notice' }, draftNotice) : null)(storedDraft()),
-      // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
-      h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')),
-      h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || storedDraft() ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
-      SITE_MODE === 'demo' ? null : playtestsMenu(),
-      repliesPanel()),
-    discardStuck !== null ? discardStuckPanel(discardStuck)
-      : ((why) => (why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
-        h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null))(rejectedSave ?? autosaveProblem()),
-    // Ownership, privacy and the typefaces' licence (I146).
-    h('footer', { class: 'title-foot', id: 'title-foot' },
-      h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
-      h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')]),
-      betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
-        betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: openOwner }, 'Reports and testers')] : null) : null,
-      h('p', { class: 'note num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
-      h('p', { id: 'privacy-note' }, betaMe
-        ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
-        : 'Payoff collects nothing: your games are saved only in this browser.'),
+      h('div', { class: 'cover-col' },
+        h('div', { class: 'cover' },
+          h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
+          h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
+          h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.')),
+        h('nav', { class: 'menu', 'aria-label': 'Main menu' },
+          // The public demo (D176 B4): one action into a game, until there's one to continue.
+          SITE_MODE === 'demo' && !saved ? h('div', { class: 'menu-item lead' },
+            h('button', { class: 'primary', id: 'play-demo', title: `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`, onclick: playDemo }, ic('play', 16), 'Play Demo')) : null,
+          saved ? h('div', { class: 'menu-item lead' },
+            h('button', { class: 'primary', id: 'continue', 'aria-haspopup': 'dialog', onclick: () => { titleMenu = 'continue'; render(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue')) : null,
+          // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
+          draft ? h('div', { class: 'menu-item lead' },
+            h('button', { class: saved ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draft.left >= 0 ? `${dollars(draft.left)} left` : `${dollars(-draft.left)} over`} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
+          // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
+          h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: goLoad }, 'Load Game')),
+          h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || draft ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
+          h('div', { class: 'menu-item title-more' }, h('button', { class: 'link', id: 'title-info', 'aria-haspopup': 'dialog', onclick: () => { titleMenu = 'info'; render(); } }, 'Settings & info'))))),
+    rare.length ? h('div', { class: 'title-rare' }, rare) : null,
+    // Beta testers' playtests and replies stay below the title.
+    beta.length ? h('div', { class: 'title-beta' }, beta) : null)];
+}
+/**
+ * The title's dialogs (D222), like the page's others: Escape or Close shuts them, and focus goes back to what opened
+ * them. Continue's card names your game, read from the autosave as it is now, with Resume (which reads it again when
+ * pressed) and Other saves; Settings & info holds the Motion setting, feedback, and the build, privacy, copyright and
+ * credits that were the title's fine print (`#title-foot`, I146).
+ */
+function titleMenuDialog(which: 'continue' | 'info'): HTMLDialogElement | null {
+  const shut = () => { focusAfter = which === 'continue' ? 'continue' : 'title-info'; titleMenu = null; render(); };
+  const head = (id: string, text: string) => h('div', { class: 'row', style: 'justify-content: space-between' }, h('h2', { class: 'label', id }, text),
+    h('button', { class: 'ghost', id: `${which === 'continue' ? 'continue-menu' : 'title-info'}-close`, onclick: shut }, 'Close'));
+  if (which === 'continue') {
+    const saved = rejectedSave === null ? resumableSave() : null;
+    if (!saved) return null;
+    const p = infoParts(saved.info);
+    return h('dialog', { class: 'file-dialog title-dialog', id: 'continue-menu', 'aria-labelledby': 'continue-menu-title', 'aria-describedby': 'continue-menu-detail', oncancel: (e: Event) => { e.preventDefault(); shut(); } },
+      head('continue-menu-title', 'Your game'),
+      h('div', { class: 'cm-detail', id: 'continue-menu-detail' },
+        h('p', { class: 'cm-promo' }, p.promotion),
+        h('p', {}, [p.scenario, p.difficulty].join(' · ')),
+        h('p', {}, [p.when, p.stage, p.territory].filter(Boolean).join(' · ')),
+        saved.info.status === 'rebuild' ? h('p', { class: 'note', id: 'continue-rebuild' }, 'Rebuilt on this version when you resume.') : null),
+      h('div', { class: 'row cm-actions' },
+        h('button', { class: 'link', id: 'other-saves', onclick: goLoad }, 'Other saves'),
+        h('button', { class: 'primary', id: 'resume', onclick: () => { titleMenu = null; continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Resume'))) as HTMLDialogElement;
+  }
+  return h('dialog', { class: 'file-dialog title-dialog', id: 'title-info-dialog', 'aria-labelledby': 'title-info-title', oncancel: (e: Event) => { e.preventDefault(); shut(); } },
+    head('title-info-title', 'Settings & info'),
+    // In order of use (D222): the setting, feedback, then the fine print. Ownership, privacy and the typefaces' licence (I146).
+    h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', {}, h('button', { class: 'link', id: 'motion-toggle', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); focusAfter = 'motion-toggle'; render(); } },
         `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
-      h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
-        h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))];
+      // Feedback and Reports open their own form or page: the panel closes first, one dialog at a time.
+      h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => { titleMenu = null; openFeedback('title-info'); } }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')]),
+      betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
+        betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: () => { titleMenu = null; openOwner(); } }, 'Reports and testers')] : null) : null,
+      h('div', { class: 'foot-fine' },
+        h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
+        h('p', { id: 'privacy-note' }, betaMe
+          ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
+          : 'Payoff collects nothing: your games are saved only in this browser.'),
+        h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
+        h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
+          h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))) as HTMLDialogElement;
 }
 /** Continue: the autosave as it is now, read when the button is pressed, never as the title found it (Codex R8). */
 function continueAuto(): void {
@@ -2762,7 +2819,13 @@ let titleNotice = '';
 /** An export's file name, with the save's own name first so two branches of one week download apart (save test, 0.46.0). */
 const fileName = (i: SaveInfo, name?: string | null) => { const n = (name ?? i.name)?.trim(); return safeFileName(`payoff-${n ? `${n}-` : ''}${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}${i.finished ? '-final' : ''}`); };
 function infoLine(i: SaveInfo): string {
-  return [i.promotion ?? 'A promotion', scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal', whenText(i), i.stage, i.territory !== null ? `Territory ${i.territory}` : null].filter(Boolean).join(' · ');
+  const p = infoParts(i);
+  return [p.promotion, p.scenario, p.difficulty, p.when, p.stage, p.territory].filter(Boolean).join(' · ');
+}
+/** The facts infoLine joins, for the title's card (D222), which sets them out a line or two at a time. */
+function infoParts(i: SaveInfo): { promotion: string; scenario: string; difficulty: string; when: string | null; stage: string | null; territory: string | null } {
+  return { promotion: i.promotion ?? 'A promotion', scenario: scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', difficulty: DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal',
+    when: whenText(i), stage: i.stage, territory: i.territory !== null ? `Territory ${i.territory}` : null };
 }
 const savedWhen = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 /**

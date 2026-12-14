@@ -1147,13 +1147,32 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 /* The title's banner (D217): the painting whole, the cover on its plain right 42% above 640px; on a phone the ring, the cover under it. */
 .title-hero { display: grid; justify-items: center; gap: 12px; width: min(100%, 1100px); container-type: inline-size; }
 .title-hero.painted .title-art-wrap svg { display: block; aspect-ratio: 400 / 180; height: auto; border-radius: 4px; }
+/* The cover's column (D222) lays out as its cover and menu until the menu joins the cover on the painting. */
+.cover-col { display: contents; }
 @media (min-width: 641px) {
-  .title-hero.painted > * { grid-area: 1 / 1; }
+  .title-hero.painted > *, .title-hero.painted .cover { grid-area: 1 / 1; }
   .title-hero.painted .title-art-wrap svg { aspect-ratio: 680 / 180; }
   .title-hero.painted .cover { justify-self: end; align-self: center; width: 42%; border: 0; padding: 0 8px; gap: 1cqw; }
   .title-hero.painted .title-word { font-size: 13cqw; color: #e4e6eb; }
   .title-hero.painted .tagline { font-size: max(11px, 1.6cqw); color: #c2c6cf; margin: 0; }
   .title-hero.painted .kicker { font-size: max(9px, 1.15cqw); letter-spacing: .25em; color: #dc9273; white-space: nowrap; }
+}
+/* The title on one screen (D222): where the painting is 880px wide or more, the menu sits under PAYOFF and the tagline in
+   the plain right column, sized with the painting so the column fits it; narrower, it stays under the painting. */
+@container (min-width: 880px) {
+  .title-hero.painted .cover-col { display: grid; grid-area: 1 / 1; justify-self: end; align-self: center; justify-items: center; width: 42%; padding: 0 8px; gap: 2cqw; }
+  .title-hero.painted .cover { width: 100%; }
+  .title-hero.painted .title-word { font-size: 11cqw; }
+  /* One row: Continue, Load Game, New Game (a longer label wraps the row), then Settings & info under it. */
+  .title-hero.painted .menu { width: min(100%, 37cqw); display: flex; flex-wrap: wrap; margin: 0; gap: .8cqw; }
+  .title-hero.painted .menu > .menu-item { flex: 1 1 auto; }
+  .title-hero.painted .menu > .title-more { flex: 1 0 100%; }
+  .title-hero.painted .menu button { padding: .65cqw 10px; font-size: max(13px, 1.3cqw); white-space: nowrap; }
+  .title-hero.painted .menu button:not(.primary, .link) { background: rgba(228, 230, 235, .06); border-color: rgba(228, 230, 235, .4); color: #e4e6eb; box-shadow: none; }
+  .title-hero.painted .menu button:not(.primary, .link):hover { background: rgba(228, 230, 235, .14); border-color: #e4e6eb; }
+  .title-hero.painted .menu button.link { padding: 2px 0; color: #c2c6cf; text-decoration-color: rgba(194, 198, 207, .55); font-size: max(12px, 1.15cqw); }
+  .title-hero.painted .menu button.link:hover { color: #fff; text-decoration-color: currentColor; }
+  .title-hero.painted .menu :focus-visible { outline-color: #e8c37a; }
 }
 .clip-photo-wrap { display: block; line-height: 0; margin: 6px 0; max-width: 260px; border: 1px solid var(--line-2); }
 .clip-photo-wrap svg { display: block; width: 100%; height: auto; }
@@ -1445,19 +1464,33 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 button.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--accent-ink); }
 
 /* ---- the title: a fight program's cover ---- */
-.title-screen { min-height: min(calc(100svh - 32px), 780px); display: grid; align-content: start; justify-items: center; text-align: center; gap: 12px; padding: 12px 0 24px; }
+.title-screen { min-height: min(calc(100svh - 64px), 900px); display: grid; align-content: center; justify-items: center; text-align: center; gap: 16px; padding: 12px 0; }
 .cover { display: grid; justify-items: center; gap: 12px; padding: 22px 8px 26px; border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); width: min(100%, 40rem); }
 .kicker { margin: 0; font-size: 11.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--accent-text); font-weight: 700; }
 .title-word { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(92px, 27vw, 200px); line-height: .8; letter-spacing: -.01em; margin: 0; }
 .tagline { font-size: clamp(15px, 4.2vw, 18px); color: var(--ink-2); }
-.menu { width: min(100%, 19rem); display: grid; gap: 10px; margin-top: 6px; }
+.menu { width: min(100%, 19rem); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.menu > .lead, .menu > .title-more { grid-column: 1 / -1; }
 .menu-item { display: grid; gap: 5px; }
-.menu button { width: 100%; padding: 11px 16px; font-size: 15px; }
+.menu button, .title-beta button { width: 100%; padding: 11px 16px; font-size: 15px; }
+.menu .title-more { justify-self: center; }
+.menu button.link { width: auto; padding: 2px 0; font-size: 13px; text-align: center; }
 .menu-item .note { font-size: 12.5px; }
-.title-foot { display: grid; gap: 2px; justify-items: center; margin-top: 10px; font-size: 12px; color: var(--muted); }
-.title-foot p { margin: 0; }
-.title-foot details { max-width: 34rem; }
+/* Under the menu, in its column: the rare states (D222), then the beta's playtests and replies. */
+.title-rare { width: min(100%, 1100px); display: grid; justify-items: center; gap: 12px; container-type: inline-size; }
+.title-rare > * { width: min(100%, 26rem); }
+.title-beta { width: min(100%, 19rem); display: grid; gap: 10px; }
+@container (min-width: 880px) { .title-hero.painted ~ .title-rare > * { justify-self: end; width: 42%; padding: 0 8px; } }
+/* The title's card and Settings & info (D222): the page's dialog, narrower. */
+.file-dialog.title-dialog { width: min(400px, calc(100vw - 32px)); gap: 14px; }
+.title-dialog p { margin: 0; }
+.cm-detail { display: grid; gap: 3px; color: var(--ink-2); }
+.cm-detail .cm-promo { font: 800 30px/1 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--ink); margin-bottom: 6px; }
+.cm-actions { justify-content: flex-end; gap: 18px; }
+.title-foot { display: grid; gap: 10px; font-size: 13.5px; color: var(--ink-2); }
+.title-foot .foot-fine { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
 .title-foot summary { cursor: pointer; }
+.title-foot details p { margin-top: 4px; }
 
 /* ---- New Game (D154): scenarios as text on the left, one featured scene with its setup and Start on the right ---- */
 .setup { display: grid; gap: 16px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
