@@ -1278,10 +1278,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(results.every((r) => r.stayed && /needs a length/.test(r.msg) && r.approve), `Complete keeps the builder open on an invalid length (${JSON.stringify(results)})`);
     await page.fill('#bout-minutes', '');
     await page.click('#complete-card');
+    // Completion returns Home with the commit line, the focus on the week button (spec §5; it landed on the card's
+    // heading before the hub): read there before the card's own reads go back to the Card tab.
+    await page.raw.waitForSelector('#home-commit', { timeout: 10000 }).catch(() => {});
+    const focus1 = await page.evaluate(() => ({ focus: document.activeElement?.id ?? null, wb: document.querySelector('[data-week-button]')?.id ?? null, commit: document.getElementById('home-commit')?.textContent ?? '' }));
     await page.waitForSelector('#loop-card .bout');
     const cleared = !(await runHeld(page)) && !/Cut/.test(await page.textContent('#loop-time'));
-    const focus1 = await page.evaluate(() => document.activeElement?.id);
-    check(cleared && focus1 === 'loop-card-title', `an empty length is the booker's to set; completion lands on the card's heading (${focus1})`);
+    check(cleared && !!focus1.wb && focus1.focus === focus1.wb && /bouts set/.test(focus1.commit), `an empty length is the booker's to set; completion returns Home, the focus on the week button (${JSON.stringify(focus1)})`);
     // One wrestler picked: the booker finds his opponent.
     await buildLoop(page);
     await page.click('#pick-wrestlers');
@@ -13431,6 +13434,86 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok5 = marks.length > 0 && marks.every((t) => /[▲▼]/.test(t)) && want.stamps.length > 0 && want.stamps.every((t) => /^(Needs an answer|Your call|Waiting|Optional)$/.test(t));
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errors.length === 0,
       `the keyboard and motion: Tab from the top in order ${ok1}, the week button first after the brand and every tab, call and tile reached ${ok2}, a panel holds the focus and gives it back ${ok3}, the slide only with motion ${ok4}, changes and stamps in words ${ok5} (${JSON.stringify({ order, stops: stops.map((s) => `${s.kind}:${s.id}`), panel, motion, marks, stamps: want.stamps, errors }).slice(0, 2400)})`);
+  }
+  // 209. Links into the big date's panels, and the Card tab's answers, lead Home (hub final review; spec §2, §5): at
+  // week 1 (December's headliner season) the priority "Choose a headliner" (#plan-december), from the call's panel and
+  // from the Card tab, opens the headliner's panel with the focus on its #headliner section; the call locked on the Card
+  // tab returns to Home with the commit line, no panel open, the focus on the week button (as the panel's lock does);
+  // and a card finished in the builder (slot 1 locked, Booker finishes card) does the same with "bouts set".
+  {
+    const out = {}, errs = [];
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 200) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    // A new game's Office answered in its panel; the call's panel open.
+    const R0 = async (page) => {
+      await newRun(page);
+      await page.raw.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
+      await page.raw.click('dialog.panel[open] #confirm-owner');
+      await page.waitForTimeout(400);
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('dialog.panel[open] #call-lock', { timeout: 10000 });
+    };
+    const landed = (page) => page.evaluate(() => {
+      const p = document.querySelector('dialog.panel[open]'), a = document.activeElement;
+      return { panel: p?.getAttribute('data-kind') ?? null, focus: a?.id ?? null, inPanel: !!(p && a && p.contains(a)), inHeadliner: !!a?.closest('#headliner'), headliners: document.querySelectorAll('#headliner').length };
+    });
+    const home = async (page) => ({ wb: await weekButton(page), ...(await page.evaluate(() => ({ tab: document.querySelector('#tab-home[aria-pressed="true"]') !== null, card: document.querySelector('#tab-card[aria-pressed="true"]') !== null, panel: !!document.querySelector('dialog.panel[open]'), commit: document.getElementById('home-commit')?.textContent ?? '', focus: document.activeElement?.id ?? null }))) });
+    await part('link', async (page) => {
+      await R0(page);
+      const r = {};
+      for (const where of ['panel', 'card']) {
+        if (where === 'card') {
+          if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+          await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 10000 }).catch(() => {});
+          await page.raw.click('#tab-card');
+          await page.raw.waitForSelector('#view-card', { timeout: 10000 });
+        }
+        const sel = where === 'panel' ? 'dialog.panel[open] #plan-december' : '#view-card #plan-december';
+        const there = !!(await page.raw.$(sel));
+        if (there) { await page.raw.click(sel); await page.waitForTimeout(400); }
+        r[where] = { there, ...(await landed(page)) };
+      }
+      return r;
+    });
+    await part('lock', async (page) => {
+      await R0(page);
+      await page.raw.click('#panel-close');
+      await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 10000 }).catch(() => {});
+      await page.raw.click('#tab-card');
+      await page.raw.waitForSelector('#view-card #call-lock', { timeout: 10000 });
+      await page.raw.click('#view-card #step-winner .step-opt');
+      for (const st of ['finish', 'stip', 'minutes']) if (await page.raw.$(`#view-card #step-${st} .step-opt:has(.booker-call)`) && !(await page.raw.$(`#view-card #step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#view-card #step-${st} .step-opt:has(.booker-call)`);
+      await page.raw.click('#view-card #call-lock');
+      await page.waitForTimeout(400);
+      return { called: !!(await saved(page)).called, ...(await home(page)) };
+    });
+    await part('build', async (page) => {
+      await R0(page);
+      await page.raw.click('dialog.panel[open] #call-book-all');
+      await page.raw.waitForSelector('#view-card #bout-title', { timeout: 10000 });
+      await page.raw.click('#suggest-bout');
+      await callFeud(page);
+      await page.raw.click('#lock-bout');
+      await page.waitForTimeout(200);
+      await page.raw.click('#complete-card');
+      await page.waitForTimeout(400);
+      return home(page);
+    });
+    const { link: l, lock: k, build: b } = out;
+    const lands = (x) => !!x?.there && x.panel === 'headliner' && x.inPanel && x.inHeadliner && x.focus === 'headliner' && x.headliners === 1;
+    const ok1 = lands(l?.panel) && lands(l?.card);
+    const homed = (x, line) => !!x && x.tab && !x.card && !x.panel && line.test(x.commit) && !!x.wb && x.focus === x.wb.id;
+    const ok2 = !!k?.called && homed(k, /You called the main event/) && k.wb.label === 'Run the week ▶';
+    const ok3 = homed(b, /bouts set/);
+    check(ok1 && ok2 && ok3 && errs.length === 0,
+      `the headliner's link opens its panel at #headliner ${ok1}; the call locked on the Card tab ${ok2} and a card finished there ${ok3} return Home with the commit line (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
   // 203. The title page: PAYOFF on the painting (D217). Above 640px the whole painting opens the page at full strength
   // with the kicker, PAYOFF and the tagline inside its plain right 42% in fixed light ink, whatever the theme; at the

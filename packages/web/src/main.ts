@@ -3539,6 +3539,13 @@ function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus 
   focusAfter = focus;
   render();
 }
+/**
+ * This week's sections that live in the big date's panels now (hub final review): the headliner's shortlist in the
+ * headliner's panel, the belt's and the station's in the goals' (the date tile's own choice, `hubModel`).
+ */
+const SECTION_PANEL: Record<'headliner' | 'champion' | 'station', PanelKey> = { headliner: 'headliner', champion: 'goals', station: 'goals' };
+/** A link to one of those sections (an Office priority): its panel over Home, the focus on the section; closed, back to `opener`. */
+function toSection(id: keyof typeof SECTION_PANEL, opener: string): void { openPanel(SECTION_PANEL[id], opener, null, id); }
 /** ✕ or Escape: the panel closes without an answer, and focus goes back to the call that opened it (spec §3, §9). */
 function closePanel(): void {
   if (!panel) return;
@@ -3562,8 +3569,23 @@ function settlePanel(): void {
   dropPanel();
   view = 'home';
   if (away) return;
-  const wf = weekFacts(), next = nextAction(wf, callsFor(wf));
-  focusAfter = next?.id ?? 'home-title';
+  focusAfter = nextFocus();
+}
+/** The week button's control for what the week needs next, else Home's heading: where an answer's focus goes on Home. */
+function nextFocus(): string {
+  const wf = weekFacts();
+  return nextAction(wf, callsFor(wf))?.id ?? 'home-title';
+}
+/**
+ * The Card tab's answer given (spec §5: its lock, a card finished): Home, the commit line said there, the focus on the
+ * week button, the one press on, as a panel closed by its answer leaves it (hub final review). The caller has saved.
+ */
+function homeFromCard(): void {
+  dropPanel();
+  view = 'home';
+  dialogFor = null;
+  focusAfter = nextFocus();
+  render();
 }
 /** The Card tab at what the week needs there: the call on the Card tab, the bout being built, or the card itself. */
 function toCard(): void {
@@ -7483,7 +7505,7 @@ function knownOnAir(tv: Television): Array<{ id: string; v: number; where: strin
 function tvPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, tv = g.world.tv, out: Priority[] = [];
   if (!tv) return out;
-  const toStation = tvRun() ? { id: 'priority-go', label: 'See the station', to: () => { openFile('home'); const el = document.getElementById('station'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } }
+  const toStation = tvRun() ? { id: 'priority-go', label: 'See the station', to: () => toSection('station', 'priority-go') }
     : { id: 'priority-go', label: 'See the station', to: () => { openFile('books'); focusAfter = 'books-tv'; render(); } };
   const toOffer = { id: 'priority-go', label: 'Answer it', to: () => { const el = document.getElementById('tv-offer'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('tv-accept') as HTMLElement | null)?.focus({ preventScroll: true }); } };
   if (g.world.tvMarket && tv.status === 'offered' && now === tv.offered) {
@@ -7863,7 +7885,7 @@ function beltPair(): HTMLElement | null {
 /** The Vacant Belt's line at the Office (D177): the Saturdays the belt can be won on, and May's bars. */
 function beltPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, t = titleOf(g.world), out: Priority[] = [];
-  const toBelt = (label: string) => ({ id: 'priority-go', label, to: () => { openFile('home'); const el = document.getElementById('champion'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } });
+  const toBelt = (label: string) => ({ id: 'priority-go', label, to: () => toSection('champion', 'priority-go') });
   if (!t) return out;
   const may = VACANT_BELT.endWeek, next = [VACANT_BELT.aprilWeek, may].find((wk) => wk >= now);
   if (!t.holder && next !== undefined) {
@@ -8213,7 +8235,7 @@ function placePlanMain(a: string, b: string, winner: string, finish: FinishType)
 function championPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, t = titleOf(g.world), out: Priority[] = [];
   const toCommission = { id: 'priority-go', label: 'Announce it', to: () => { const el = document.getElementById('commission'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('commission-on') as HTMLElement | null)?.focus({ preventScroll: true }); } };
-  const toChampion = (label: string) => ({ id: 'priority-go', label, to: () => { openFile('home'); const el = document.getElementById('champion'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } });
+  const toChampion = (label: string) => ({ id: 'priority-go', label, to: () => toSection('champion', 'priority-go') });
   if (!t) {
     if (officeStep()) out.push(now >= FIRST_CHAMPION.announceWeek
       ? { tier: 1, kind: 'commission', icon: 'trophy', text: 'The championship is announced this week: name the belt and set its crowning night.', go: toCommission }
@@ -8283,7 +8305,7 @@ function officePriorities(): Priority[] {
   }
   const december = !headlinerPlan() && now < end && decemberOpen() ? headlinerCandidates()[0] : undefined;
   const due = december ? (december.running ? end : Math.max(now, december.start)) : null;
-  const plan = { id: 'plan-december', label: 'Choose a headliner', to: () => { openFile('home'); document.getElementById('headliner')?.scrollIntoView({ block: 'start' }); } };
+  const plan = { id: 'plan-december', label: 'Choose a headliner', to: () => toSection('headliner', 'plan-december') };
   if (december && due !== null && due <= now + 4) out.push({ tier: 2, kind: 'december', icon: 'flag', go: plan,
     text: december.running ? `${Cap(classicShort())} is ${end - now === 0 ? 'this week' : `${end - now} week${end - now === 1 ? '' : 's'} away`}: choose its headliner.` : `December's headliner: ${nameOf(december.a)} vs ${nameOf(december.b)} ${due === now ? 'should start this week' : `should start in week ${wkNo(due)}`} to be ready for ${classicShort()}.` });
   // 3. A warning from last week: towns under a third full at the price, a feud going stale.
@@ -9959,7 +9981,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     setDraft('cards', which === 'loop' ? { ...all, loop: card } : { ...all, big: card }, false);
     // What the card is now, in a word (D191): "Six bouts set", and whose when it's shared.
     commitNote(`${Cap(countWord(slots.length))} bouts set${mine && mine < slots.length ? `: ${countWord(mine)} yours, ${countWord(slots.length - mine)} ${bookerName()}'s` : ''}.`, 'cards');
-    focusAfter = `${which}-card-title`; save(); render();
+    save();
+    // The card finished on the Card tab: Home with the commit line (spec §5), as the call's lock.
+    if (view === 'card') { homeFromCard(); return; }
+    focusAfter = `${which}-card-title`; render();
   };
   /** The builder's bar (D146), set while the card on screen is being built. */
   let builderBar: Pick<BarSpec, 'status' | 'actions'> | null = null;
@@ -10637,7 +10662,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         clearBadMinutes(which);
         const how: Record<string, string> = { clean: ', clean', dirty: ' with a dirty finish', dq: ' by DQ' };
         commitNote(sl.finish === 'draw' ? `You called the main event: a draw between ${name(x)} and ${name(y)}.` : `You called the main event: ${name(sl.plannedWinner!)} over ${name(loser)}${how[sl.finish!] ?? ''}.`, 'cards');
-        focusAfter = `${which}-card-title`; save(); render();
+        save();
+        // Locked on the Card tab, Home with the commit line (spec §5); in the call's panel, the panel closes there itself.
+        if (view === 'card') { homeFromCard(); return; }
+        focusAfter = `${which}-card-title`; render();
       };
       builderBar = {
         status: h('p', { class: 'tray-line' }, h('span', { id: 'call-status', class: why ? 'note' : 'note good' }, why ?? 'Ready to lock.')),
