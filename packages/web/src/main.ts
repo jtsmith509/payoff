@@ -16,6 +16,7 @@ import {
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
   DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  managerProblems,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
@@ -193,6 +194,11 @@ const satVisitor = (): { id: string; a: Attraction } | null => {
   const g = game, id = g?.scenario.visitor, a = id ? g!.world.wrestlers[id]?.attraction : undefined;
   return satRun() && id && a?.deal && g!.world.promotion?.roster.includes(id) ? { id, a } : null;
 };
+/**
+ * The Office owes the player his dates only while one is still to come (the 0.66.0 playtest: "The visitor's dates" led
+ * the final week after he had gone home).
+ */
+const visitorOwed = (): boolean => !!satVisitor() && satSaturdays().some((s) => s.week >= game!.world.week + 1);
 /** The engine's word on him from the Office's draft, or null. */
 const visitorAsk = (d?: VisitorDraft) => { const x = satVisitor(); return x ? visitorAskOf(x.id, d, x.a, game!.world.saturdays, game!.world.week + 1) : null; };
 /** The Saturdays as they'll run (D192): the world's, with this week's Office moves already answered laid over them. */
@@ -1892,7 +1898,7 @@ function bidsShown(): boolean {
 function officeOwedNow(d: Extract<Decision, { kind: 'owner' }>): boolean {
   const g = game!, gs = g.guide?.step;
   return officeOwed({ firstWeek: g.reports.length === 0, budgetWeek: isEventBudgetWeek(d.view.calendar, C), tvOffer: tvOfferDue(g.world), commission: commissionDue(g.world),
-    visitor: !!satVisitor(), bids: bidsShown(), held: g.officeOpen === g.world.week + 1 || gs === 'price' || gs === 'result' });
+    visitor: visitorOwed(), bids: bidsShown(), held: g.officeOpen === g.world.week + 1 || gs === 'price' || gs === 'result' });
 }
 /**
  * An ordinary week's Office taken as it stands (BACKLOG 78): with nothing owed, the Office's own draft is its answer, so
@@ -3462,7 +3468,7 @@ function officeReason(cal: Parameters<typeof isEventBudgetWeek>[0]): OfficeReaso
   if (isEventBudgetWeek(cal, C)) return 'budget';
   if (tvOfferDue(g.world)) return 'tv';
   if (commissionDue(g.world)) return 'commission';
-  if (satVisitor()) return 'visitor';
+  if (visitorOwed()) return 'visitor';
   if (bidsShown()) return 'bids';
   return gs === 'price' || gs === 'result' ? 'held' : null;
 }
@@ -5690,7 +5696,13 @@ function weekFeudPanels(noHeadliner = false): HTMLElement | null {
 }
 /** The run's first goal in a line (BACKLOG 78), for the call. */
 function goalLine(): string | null {
-  return goalsPanel().querySelector('.goal span')?.textContent ?? null;
+  const panel = goalsPanel();
+  // Three Saturdays: the ending still in play (the 0.66.0 playtest: Home led with the money ending after it was out of
+  // reach, while the local star needed one more headline): the advice's pick while it's open, else the first open one.
+  const sa = satAdvice(), plans = sa?.adv.plans;
+  const live = plans ? (plans[sa!.adv.recommended].open ? sa!.adv.recommended : SATURDAYS_PLANS.find((p) => plans[p].open)) : undefined;
+  const el = (live ? panel.querySelector(`#sat-goal-${live} > span`) : null) ?? panel.querySelector('.goal span');
+  return el?.textContent ?? null;
 }
 function goalsPanel(): HTMLElement {
   if (scorecard()) return yearPanel();
@@ -9488,7 +9500,19 @@ function cardsRules(d: CardsDecision, fallback: WeekCards = d.proposal as WeekCa
   const building = () => (['loop', 'big'] as const).filter((x) => touched(builds[x]) && (x === 'loop' || latest().big));
   /** A call still open (BACKLOG 78; the final review): the week waits for it, from either card's tab. */
   const calling = (): 'loop' | 'big' | null => (builds.big?.call && latest().big ? 'big' : builds.loop?.call ? 'loop' : null);
-  const blocked = () => anyOver() || building().length > 0 || calling() !== null || promoBlock() !== null;
+  /**
+   * A bout a visiting star's manager won't allow (D192; the 0.66.0 playtest: the card locked and ran, and "That won't
+   * work" came only after Run the week): the engine's own rule, read before the week runs.
+   */
+  const managerBlock = (): { which: 'loop' | 'big'; text: string } | null => {
+    const w = game!.world, all = latest(), cards = [all.loop, all.big].filter((cd): cd is Card => cd !== undefined);
+    const p = managerProblems(cards, (id) => w.wrestlers[id]?.attraction, w.week + 1, d.view.calendar.isBigShowWeek, nameOf)[0];
+    if (!p) return null;
+    const id = p.slice(0, p.indexOf(':')), which = all.big?.matches.some((m) => m.id === id) ? 'big' : 'loop';
+    const text = p.slice(p.indexOf(':') + 2);
+    return { which, text: /hasn't agreed to a loss/.test(text) ? `${text}: book a win, a DQ or a draw for him, or ask his manager at the Office.` : `${text}.` };
+  };
+  const blocked = () => anyOver() || building().length > 0 || calling() !== null || promoBlock() !== null || managerBlock() !== null;
   /**
    * What the card rules refuse, as the bar's status says it (#card-status), and the row to go to: a length to fix, the
    * minutes over, or a promo short of what it needs. Null when the card fits (a call or a build says so itself).
@@ -9499,9 +9523,11 @@ function cardsRules(d: CardsDecision, fallback: WeekCards = d.proposal as WeekCa
     const pb = promoBlock();
     if (badMinutes.size) return { reason: `${badMinutes.size} length${badMinutes.size === 1 ? '' : 's'} to fix`, focus: [...badMinutes.keys()][0]! };
     if (over.length) return { reason: over.map((x) => `${minutesOver(cardOf(x))} min over on the ${cardName(x).toLowerCase()} card`).join(' · '), focus: `${over[0]}-time` };
-    return pb ? { reason: pb.text, focus: `${pb.which}-promo-${pb.id}` } : null;
+    if (pb) return { reason: pb.text, focus: `${pb.which}-promo-${pb.id}` };
+    const mb = managerBlock();
+    return mb ? { reason: mb.text, focus: `${mb.which}-order` } : null;
   };
-  return { latest, cardOf, cardName, promoRules, refsOf, draftsOf, promoBlock, promoCountOf, whichOf, anyOver, building, calling, blocked, problem };
+  return { latest, cardOf, cardName, promoRules, refsOf, draftsOf, promoBlock, managerBlock, promoCountOf, whichOf, anyOver, building, calling, blocked, problem };
 }
 /** Approve the cards and run the week (the bar's Run week, now the week button's): nothing while the approval rule holds it. */
 function cardsApproval(d: CardsDecision, fallback?: WeekCards): { run: () => void; readonly blocked: boolean } {
