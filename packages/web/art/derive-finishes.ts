@@ -81,7 +81,7 @@ export function skinRamp(L: number): string {
   return hex(SKIN_RAMP[SKIN_RAMP.length - 1]![1]);
 }
 
-/** Fewer low-chroma or saturated pixels than this and a masked head falls back to the neutral colours. */
+/** Fewer saturated pixels than this and a mask falls back to a grey. */
 const MIN_PIXELS = 200;
 
 /** Writes every copy and the index; removes anything in `derived/` the index doesn't list. */
@@ -169,10 +169,10 @@ export async function deriveFinishes(root: string): Promise<{ files: number; byt
     let L: number;
     let mask: string | undefined;
     if (isMasked) {
-      // Skin: the halftone showing in the lower half of the cutout (mouth, chin, jaw, neck). Mask: the saturated pixels of the mask band, crown to chin
-      // (10-90 %), middle 60 % of the width: the 55-75 % face band is mostly eye holes and mouth.
-      const lower = lows(pixelsIn(full, box.x, box.y + box.h / 2, box.x + box.w, box.y + box.h));
-      L = lower.length >= MIN_PIXELS ? median(lower) : 125;
+      // Skin: a masked man's lower half is collar and shadow, not skin, so the mid ramp stands in (colours.json overrides).
+      // Mask: the saturated pixels of the mask band, crown to chin (10-90 %), middle 60 % of the width: the 55-75 % face band
+      // is mostly eye holes and mouth.
+      L = 125;
       const mband = pixelsIn(full, box.x + box.w * 0.2, h.crown[1] + span * 0.1, box.x + box.w * 0.8, h.crown[1] + span * 0.9);
       const sat = mband.filter((c) => chroma(c) > CHROMA_LIMIT);
       mask = sat.length >= MIN_PIXELS ? hex([0, 1, 2].map((k) => median(sat.map((c) => c[k]!)))) : hex(Array<number>(3).fill(round(median(mband.map(luma)))));

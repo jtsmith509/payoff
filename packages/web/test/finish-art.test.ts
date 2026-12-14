@@ -21,6 +21,7 @@ interface Index { version: 1; size: [number, number]; paintings: Record<string, 
 const idx = JSON.parse(readFileSync(join(DIR, 'index.json'), 'utf8')) as Index;
 const manifest = JSON.parse(readFileSync(join(ART, 'finishes/manifest.json'), 'utf8')) as { heads: { portrait: string }[] };
 const portraits = JSON.parse(readFileSync(join(ART, 'portraits/derived/index.json'), 'utf8')) as { pool: { key: string; masked: boolean }[] };
+const overrides = JSON.parse(readFileSync(join(ART, 'finishes/colours.json'), 'utf8')) as Record<string, { skin?: string }>;
 const stem = (p: string) => p.replace(/^.*\//, '').replace(/\.webp$/, '');
 
 /** Every layer the index lists, painting figures and shared layers alike, with a label for failures. */
@@ -99,7 +100,7 @@ describe('the painted finishes\' derived copies', () => {
     expect(masked.size).toBe(14);
     for (const [k, h] of Object.entries(idx.heads)) {
       expect(h.skin, k).toMatch(/^#[0-9a-f]{6}$/);
-      if (masked.has(k)) expect(h.mask, k).toMatch(/^#[0-9a-f]{6}$/);
+      if (masked.has(k)) { expect(h.mask, k).toMatch(/^#[0-9a-f]{6}$/); if (!overrides[k]?.skin) expect(h.skin, k).toBe('#9a6a48'); }
       else expect(h.mask, k).toBeUndefined();
     }
   });
