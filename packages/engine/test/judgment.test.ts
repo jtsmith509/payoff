@@ -57,6 +57,18 @@ describe('the booker\'s judgment of a bout (D165)', () => {
     expect([escaped.winner, beaten.winner]).toEqual(['W14', 'W13']);
   });
 
+  it('never calls a visiting star the better prospect: the star leaves when the dates are done (the 0.66.0 playtest)', () => {
+    const over: BoutContext = { label: 'semi', kind: 'loop', program: false, blowoff: false };
+    // W13 is the better prospect of W13 and W16; make W13 a visitor with terms.
+    const visit = (lossAgreed: boolean): BookerView => ({ ...base, roster: base.roster.map((r) => (r.id === 'W13' ? { ...r, attraction: { hook: 'a visiting star', from: 5, to: 15, datesLeft: 1, terms: true as const, ...(lossAgreed ? { lossAgreed: true as const } : {}) } } : r)) });
+    // His manager agreed the loss: the local wrestler is the one to build.
+    const [agreed] = boutIdeas(visit(true), 'W13', 'W16', over, C);
+    expect(agreed).toMatchObject({ winner: 'W16', finish: 'clean', why: { code: 'over_better', winner: 'W16' } });
+    // No agreement: the visitor wins on the manager's terms, and the reason says so.
+    const [terms] = boutIdeas(visit(false), 'W13', 'W16', over, C);
+    expect(terms).toMatchObject({ winner: 'W13', why: { manager: true } });
+  });
+
   it('changes its advice when the opponent changes: a close rematch goes back to last week\'s loser, a wide one doesn\'t', () => {
     const over: BoutContext = { label: 'semi', kind: 'loop', program: false, blowoff: false };
     const close = withMeetings('W13', 'W15', [met(9, 'W13', 'clean')]);
