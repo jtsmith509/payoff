@@ -121,6 +121,25 @@ by subject so a card doesn't have to search every report.
 To keep a headliner's line readable (my call), a run of consecutive weeks with the same mark (main event after main
 event) draws as one band with a count, not a mark per week; title changes, turns and feud ends always get their own mark.
 
+**The owner's decisions** (added 2026-12-14 with the 0.66.0 playtest review, proposal C, approved by the owner): the
+reports hold what happened in the ring but not what the owner decided in the office, and those are the turning points
+both playtesters named. The record stores them when they are made, keyed by subject and week:
+
+- a renewal accepted, declined (let go) or countered, and its answer;
+- a release;
+- a plan made, changed, ended or repaired (a script, a headliner plan, a protection), and which pair it names;
+- the headliner set or changed;
+- a ticket price changed (road or Saturday), with the old and new price;
+- a Play ahead stop and how it was resolved (booked as scripted, re-planned, or run anyway).
+
+They draw as marks on the cards like the others, and they are the season story's raw material (section 7 and the
+verdict's turning points below). Stored, not derived, because no report or save field keeps their history.
+
+**The run's goals:** the record keeps the goals the run was judged against as they stood at its start (the bars
+`barsOf` gave the new game), once. The verdict, Continue and the goal lines read them from there; a save without them
+falls back to `barsOf` as today. (The 0.66.0 playtest saw 4★ in an older save and 3.25★ in a new one, with nothing
+saying why.)
+
 ### 2. What each difficulty shows
 
 The record holds true values. Each card shows them through the lens the card already uses today:
@@ -159,7 +178,7 @@ CAPT. CLIFF CALDER                                   ▲ rising
  Face   C → B → A−   ▲  (turned face Wk 18)
  (Easy: Ring ▁▁▂▂▃▃▃▄ 54 → 61 ▲, Talk steady 48, Face ▂▃▄▅▅▆▆▇ 38 → 71 ▲)
 
-─ His bouts ───────────────────────────────────────────
+─ Bouts this season ─────────────────────────────────
  ★★½ ★★★ ★★ ★★★½ ★★★★ ★★★ ...   best: ★★★★ vs. Vic Sutter, Wk 27
 ```
 
@@ -245,7 +264,7 @@ The Books keep their ledger and trend charts; the promotion card links to them r
 ├────────────────────────────────────────────────────────┤
 │  CALDER'S YEAR: FROM THE OPENER TO THE BELT            │
 │  Star Power 560 → 650. Won the belt from Sutter in     │
-│  Week 31 before 3,800 at the Armory.   [his card →]    │
+│  Week 31 before 3,800 at the Armory.   [the card →]    │
 ├───────────────────────────┬────────────────────────────┤
 │ FEUD OF THE YEAR          │ TOWN OF THE YEAR           │
 │ Calder vs. Sutter         │ Millbrook: 1,200 → 2,100   │
@@ -283,6 +302,19 @@ The Books keep their ledger and trend charts; the promotion card links to them r
 - **The index:** the roster ranked by how far each rose or fell this season, every feud, every town, and a link to the
   Records boards. Every name links to its card.
 
+### 7b. The verdict's turning points (written scenarios)
+
+At a written scenario's finale, the verdict leads with up to three turning points, each one line in fixed wording with
+its week, picked by rule from the owner's decision marks and the reports:
+
+1. the decision that made the judged match possible: the headliner set or changed to its pair, else the feud declared;
+2. the last repair before the date: a plan repaired or a Play ahead stop resolved on that pair;
+3. a contract call on either wrestler of the pair: a renewal or a release.
+
+A slot with nothing behind it is left out. Example: "Week 45: you let The Weasel go. Week 46: you put Terror and
+Radford together, one week to spare. Week 48: you stepped in to keep their finish." Hard quotes no hidden number.
+This ships after release 1 (it needs the decision marks), with the match show's verdict change.
+
 ### 8. Filling in older saves (release 2)
 
 When a save made before the record first opens, and it has a complete decision log, the page replays the log from
@@ -303,8 +335,9 @@ week one and fills in the record. Requirements:
 
 ## Releases
 
-1. **The record and the wrestler card:** the weekly record, its save field and validation, the difficulty lens, the
-   wrestler card section, the direction marks. Ships on its own.
+1. **The record and the wrestler card:** the weekly record (with the owner's decisions and the run's goals), its save
+   field and validation, the difficulty lens, the wrestler card section, the direction marks. Ships on its own.
+   The verdict's turning points (7b) follow it.
 2. **Filling in older saves:** measure, then the replay backfill.
 3. **Towns, feuds and the promotion:** the three card sections and the town direction marks.
 4. **The year-end edition:** the story rules, the edition, the index, replacing the year review.
