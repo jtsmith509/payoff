@@ -13886,6 +13886,78 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(bad.length === 0 && errors.length === 0,
       `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings & info (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
   }
+  // 218. A time-limit draw has no winner (BACKLOG 91, the 0.66.0 playtest): two wrestlers picked by hand, Draw chosen with
+  // no winner, and the bout locks; the winner step closes and says why.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#pick-wrestlers');
+    const a = await page.$$eval('#bout-a option', (os) => os.find((o) => o.value && !o.disabled)?.value);
+    await page.selectOption('#bout-a', a);
+    const b = await page.$$eval('#bout-b option', (os, x) => os.find((o) => o.value && !o.disabled && o.value !== x)?.value, a);
+    await page.selectOption('#bout-b', b);
+    await page.waitForSelector('#finish-draw');
+    const before = await page.evaluate(() => ({ winner: !!document.querySelector('#step-winner [aria-pressed="true"]'), lock: document.querySelector('#lock-bout')?.disabled ?? null }));
+    await page.click('#finish-draw');
+    await page.waitForTimeout(200);
+    const after = await page.evaluate(() => ({ winner: !!document.querySelector('#step-winner [aria-pressed="true"]'), waiting: document.querySelector('#step-winner')?.classList.contains('waiting') ?? false,
+      note: document.querySelector('#step-winner .note')?.textContent ?? '', lock: document.querySelector('#lock-bout')?.disabled ?? null, why: document.querySelector('#lock-why')?.textContent?.trim() ?? '' }));
+    await page.click('#lock-bout');
+    await page.waitForTimeout(300);
+    const slot = await page.evaluate(() => (document.querySelector('#slot-0')?.innerText ?? '').replace(/\s+/g, ' '));
+    await ctx.close();
+    check(!before.winner && before.lock === true && !after.winner && after.waiting && /^None: a draw goes to the time limit/.test(after.note) && after.lock === false && !/Choose the winner/.test(after.why)
+      && /locked/i.test(slot) && /\d+-minute draw/.test(slot) && errors.length === 0,
+      `a time-limit draw locks with no winner chosen (${JSON.stringify({ before, after, slot, errors }).slice(0, 1200)})`);
+  }
+  // 219. Three Saturdays' Home through the dates (BACKLOG 91): a Saturday shows its own house and gate and calls the road
+  // apart; wrestlers who want more money come as one call; the visitor's call is gone once his dates are done.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-three-saturdays');
+    await page.click('#customize summary');
+    await page.fill('#seed', '2');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const seen = [];
+    for (let k = 0; k < 8; k++) {
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      // The Office's call is read before the Office is answered; the week's chips after, on the week's card.
+      await toWeek(page);
+      await page.waitForSelector('#home .big-panel', { timeout: 10000 }).catch(() => {});
+      const office = await page.$$eval('#home .call-card', (cs) => cs.filter((c) => c.dataset.key === 'office').map((c) => c.querySelector('.call-name')?.textContent ?? ''));
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      await toWeek(page);
+      await page.waitForSelector('#home .big-panel', { timeout: 10000 }).catch(() => {});
+      const sv = await saved(page);
+      seen.push(await page.evaluate((x) => ({ ...x,
+        week: Number(document.querySelector('#mast-week')?.textContent ?? 0),
+        chips: Object.fromEntries([...document.querySelectorAll('#home .big-chip')].map((c) => [c.dataset.chip, [c.querySelector('dt')?.textContent ?? '', c.querySelector('dd')?.textContent ?? '']])),
+        calls: [...document.querySelectorAll('#home .call-card')].map((c) => ({ key: c.dataset.key, name: c.querySelector('.call-name')?.textContent ?? '', open: c.querySelector('.call-open')?.id ?? null })),
+      }), { office, ww: sv.world.week, sats: (sv.world.saturdays ?? []).map((x) => x.week) }));
+      await page.click('#tab-card');
+      await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      await page.click((await page.isVisible('#approve-run')) ? '#approve-run' : '#run-booker');
+      await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+    }
+    await ctx.close();
+    const sats = seen.filter((w) => w.chips.house);
+    const opens = seen.map((w) => w.calls.map((c) => c.open).filter(Boolean));
+    const grouped = seen.flatMap((w) => w.calls.filter((c) => c.key === 'underpaid'));
+    check(seen.length >= 5 && sats.length >= 1 && sats.every((w) => w.chips.take && /^Road a night$/.test(w.chips.crowd?.[0] ?? 'Road a night'))
+      && opens.every((ids) => new Set(ids).size === ids.length) && grouped.every((c) => c.open === 'call-open-underpaid' && /^[A-Z][a-z]+ wrestlers want more money$/.test(c.name))
+      && seen.every((w) => w.calls.filter((c) => c.key.startsWith('underpaid')).length <= 2)
+      && seen.every((w) => !w.office.some((n) => /visitor/i.test(n)) || w.sats.some((x) => x >= w.ww + 1)) && seen.some((w) => w.office.some((n) => /visitor/i.test(n))) && errors.length === 0,
+      `Three Saturdays' Home: a Saturday's house and gate, the road apart, one call for the underpaid, no visitor call after his dates (${JSON.stringify({ seen, errors }).slice(0, 2400)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

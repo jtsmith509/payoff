@@ -3797,7 +3797,7 @@ function panelProps(): FrameProps['panel'] {
 }
 /** A call's portrait: the wrestler it's about, when one is named (the underpaid by id, a renewal or refusal by name). */
 function callFace(c: Call): Node | null {
-  const id = c.kind === 'underpaid' ? c.key.slice('underpaid:'.length) : c.who ? idByName(c.who) : null;
+  const id = c.key.startsWith('underpaid:') ? c.key.slice('underpaid:'.length) : c.who ? idByName(c.who) : null;
   return id ? face(id, 48) : null;
 }
 /**
@@ -8514,7 +8514,7 @@ function guideTarget(): string | null {
   if (!st || step?.kind !== 'decision' && st !== 'finish') return null;
   const t = st === 'price' ? 'price'
     // The call's controls (BACKLOG 78), or a bout the player opened themselves: the first without a choice, then Lock.
-    : st === 'details' ? (!document.querySelector('#step-winner [aria-pressed="true"]') ? 'step-winner' : !document.querySelector('#step-finish [aria-pressed="true"]') ? 'step-finish' : document.getElementById('call-lock') ? 'call-lock' : 'lock-bout')
+    : st === 'details' ? (!document.querySelector('#step-winner [aria-pressed="true"], #step-winner.waiting') ? 'step-winner' : !document.querySelector('#step-finish [aria-pressed="true"]') ? 'step-finish' : document.getElementById('call-lock') ? 'call-lock' : 'lock-bout')
     : st === 'finish' ? (document.getElementById('complete-rest') ? 'complete-rest' : document.getElementById('complete-card') ? 'complete-card' : 'approve-run')
     : 'week-headline';
   if (document.getElementById(t)) return t;
@@ -10177,7 +10177,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     /** The next thing this bout needs from the owner (D133 L2): winner, finish, length, the feud call, then Lock. */
     const nextDecision = (sl: BoutPlan): string | null => {
       if (!sl.wrestlers) return null;
-      if (!sl.plannedWinner) return 'step-winner';
+      if (!sl.plannedWinner && sl.finish !== 'draw') return 'step-winner';
       if (!sl.finish) return 'step-finish';
       if (!validMin(sl.minutes)) return 'step-minutes';
       const prog = feuds.find((f) => pairKeyOf(f.a, f.b) === pairKeyOf(sl.wrestlers![0], sl.wrestlers![1]));
@@ -10204,7 +10204,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const s = b.slots[b.active];
       if (s?.one && !s.wrestlers) return 'Pick an opponent, or let the booker suggest one.';
       if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return 'Pick a matchup or two wrestlers first.';
-      if (!s.plannedWinner) return 'Choose the winner.';
+      // A time-limit draw has no winner to choose (the 0.66.0 playtest).
+      if (!s.plannedWinner && s.finish !== 'draw') return 'Choose the winner.';
       if (!s.finish) return 'Choose the finish.';
       if (s.minutes === undefined && b.typed?.slot !== b.active) return 'Choose the length.';
       if (!validMin(s.minutes)) return 'Book it in whole minutes, 1 to 60.';
@@ -10575,7 +10576,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
         prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, `Sold as ${PREMISE_TITLE[prem.premise.kind]}. `), premLine!.replace(/^Sold as [^:]+: /, '').replace(/^./, (c) => c.toUpperCase())) : null,
         guideCoach('bout'),
-        step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
+        step(1, 'step-winner', 'Winner', s.finish !== 'draw', 'None: a draw goes to the time limit with both still standing.', winnerOpts, winWhy),
         stipStep,
         note ? h('p', { class: 'note pick-note', id: 'pick-note', role: 'status' }, note) : null,
         h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, stipStep && !b.call ? '3' : '2'), 'Finish'),
@@ -10723,7 +10724,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       justLocked = { which, k: b.active };
       // The big card's main event locked: its two heads are fetched ahead for the painted finish (I323).
       if (which === 'big' && b.active === 0) prefetchHeads(b.slots[0]!.wrestlers);
-      commitNote(`Locked the ${slotTitle(b.active, size).toLowerCase()}: ${((sl) => `${name(sl.wrestlers![0])} vs ${name(sl.wrestlers![1])}, ${name(sl.plannedWinner!)} wins, ${FINISH_WORDS[sl.finish!]}, ${sl.minutes} min`)(b.slots[b.active]!)}.`, 'cards');
+      commitNote(`Locked the ${slotTitle(b.active, size).toLowerCase()}: ${((sl) => `${name(sl.wrestlers![0])} vs ${name(sl.wrestlers![1])}, ${sl.finish === 'draw' ? 'a draw' : `${name(sl.plannedWinner!)} wins, ${FINISH_WORDS[sl.finish!]}`}, ${sl.minutes} min`)(b.slots[b.active]!)}.`, 'cards');
       const next = b.slots.findIndex((s) => !s?.locked);
       if (next < 0) { const res = completeCard(assist, b.slots, C); if (res.problems.length) { b.problems = [...res.problems]; b.fixes = [...res.fixes]; focusAfter = 'build-problems'; save(); render(); return; } finishBuild(which, keepGoing(res.slots)); return; }
       b.active = next; b.listOpen = undefined; b.choose = !b.slots[next]; focusAfter = 'bout-title'; save(); render();
