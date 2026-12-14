@@ -618,7 +618,8 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 - **A long run is about change:** television grows and then oversaturates, what the fans want shifts, and the work after a few years is keeping the shows fresh.
 - **History's calendar plus the player's choices:** national events happen on schedule in every run (the TV boom, the networks dropping wrestling, the 1956 antitrust decree, the mid-50s slump); the player's choices decide how the territory rides them. Names stay invented; the broad history is real.
 - **The order, approved:** (1) history's calendar, in four phases (Expansion to 1952, Consolidation 1953–55, Disruption 1956–57, Restructuring 1958–59), with homes with a set, stations on the air, the networks' appetite and each town's own path; (2) television's life cycle in the sandbox (Channel 6, more stations, the networks, overexposure); (3) a national promoters' alliance that develops over the run, and a storyline of its own: joining, its politics, the player's rising role, control of talent, its touring champion against a regional one, the decree; (4) crowd taste and freshness (tag teams, juniors, masked men and other attractions; the crowd's memory of predictable finishes, item 14); (5) founding a championship as a sandbox moment.
-- **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed) and when a sandbox starts (January 1952, 1950, or a choice of start year).
+- **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed). The start year is settled: January 1952, for eight years (item 86, 2026-12-14).
+- **The owner's redesign (2026-12-14), item 86:** the sandbox as an eight-year game ending on January 1, 1960; storylines in an area of their own; every feature an Evolution.
 
 ## 72. Easy's Three Saturdays advice without the move rules (raised 2026-12-10)
 
@@ -758,6 +759,38 @@ but it is not era-agnostic, and the owner asked for that to go on the list.
   stays as it is.
 - Not decided: which reference to normalise by; whether old saves are rescaled or keep their number; and whether the
   top bar's figure changes scale when it lands.
+
+## 86. The sandbox as an eight-year game, storylines on their own shelf, and Evolutions (raised 2026-12-14)
+
+**Status:** raised. Extends item 71 (the universe) with the owner's answers of 2026-12-14; ties item 84 (events) and
+item 74 (into the 1960s).
+
+- **Eight years, 1952 to 1960:** the sandbox runs from January 1952 to January 1, 1960. That day the game ends on a
+  painted closing scene and the line "[Promoter Name] will return in Payoff: The Next Era." The 1960s game (item 74)
+  takes over from there later; for now the run simply ends.
+- **The default game, with a better name:** the sandbox is what a new player starts, ahead of the storylines. It needs
+  a better name than "sandbox" (today's card reads "A year from scratch", badge "Sandbox"). Not decided.
+- **Storylines on their own shelf:** the title screen offers two choices, the sandbox and Storylines; choosing
+  Storylines shows the list. Today's six (Road to December, The First Champion, Wrestling on Channel 6, The Vacant
+  Belt, Three Saturdays, The Television Bids) sit side by side with the sandbox in one list (`packages/web/src/scenarios.ts`).
+  A storyline is for focusing on one thing or learning it.
+- **Every storyline also plays out in the sandbox:** each one happens in the eight-year run as part of the world, not
+  only as a separate scenario.
+- **Paced for people who stop early:** the storylines land over the first few years, not all at once and not evenly
+  spaced; front-loaded, because not everyone plays eight years.
+- **Evolutions (the owner's working name):** every feature (championships, women wrestlers, television, travelling
+  attractions, rival promotions, and so on) becomes both a storyline and a first-order type in the game: an Evolution,
+  which changes the game's mechanics when it arrives (the world gains television, a title, a women's division, a rival)
+  and stays changed. Whether an Evolution is a kind of event (item 84) or its own thing is open; the owner noted it may be its
+  own thing, because it changes the rules, where an event is a moment.
+- **What it touches:** item 71's calendar (the four phases become the eight years' frame, with Evolutions placed on
+  it); the run's end (a fixed last date in place of "year after year"); the title screen and scenario registry
+  (`scenarios.ts`, `packages/engine/src/model/run-identity.ts`, `gen/world.ts`); each storyline rebuilt so it can start
+  as an Evolution inside a running sandbox as well as on its own; the closing art (a new painted scene).
+- Not decided: the sandbox's name; the Evolutions' list and which year each lands in; whether the player can turn an
+  Evolution down or delay it; how a storyline's goals read when it arrives inside the sandbox (a goal, a headline, or
+  nothing); what the closing screen shows beyond the line (a retrospective of the eight years, item 76's victory
+  screen); and how Evolutions relate to item 84's events.
 
 ## Talent follow-ups (from D164, 2026-12-04)
 
