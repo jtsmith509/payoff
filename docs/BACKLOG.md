@@ -853,6 +853,35 @@ fun things: hiring a giant, or a bunch of talent at once.
   how wide the free-agent list should be and how often it changes; how a big signing's cost is balanced against what
   he draws (a harness first).
 
+## 89. Sound: the crowd, the bell, the bodies hitting the mat (raised 2026-12-14)
+
+**Status:** raised. The owner (2026-12-14) wants sound worked into the game: crowd noise, cheering, the bell, grunting
+and the like. The game has no audio today (no sound files, no Web Audio).
+
+- **What it covers, first ideas:**
+  - **The building:** the house's murmur before the bell, sized by the crowd (a thin house sounds thin); cheers for a
+    face's comeback, boos for a heel, the pop on a finish, the groan on a DQ or a draw, the hush before a fall.
+  - **The ring:** the bell (opening, the fall, the finish), the referee's count, bodies on the mat, slaps and chops,
+    grunts and effort, the ropes.
+  - **The period's own sounds:** the ring announcer (item 80), an organ or a band on big nights (item 21), a 1950s
+    television hum and the station's sign-on for the broadcast (item 82), the typewriter and the telegram for the
+    office and the inbox.
+  - **Where it plays:** the result reveal and the painted finishes (the pop on the hit, the bell on the result), the
+    week played out live (item 83), the arena crowd reveal, the big Saturday's marquee, the title change.
+- **How it should behave:** off until the player turns it on, or on after their first tap (browsers block sound before
+  a gesture); one sound switch and a volume, remembered; never in the way on a phone in a quiet room; reduced motion
+  and the screen reader unaffected; the sound follows what the simulation decided (a bigger crowd and a bigger pop for a
+  hotter match), never made up.
+- **Making it:** recorded or synthesised effects with clear rights (made for the game, or public-domain/CC0 with the
+  source recorded in the licences block), small files loaded beside the page like the painted finishes (not inside the
+  6 MiB page), period-plausible (no modern arena music).
+- **Ties:** item 83 (the week played live), item 80 (the announcer and commentator), item 82 (the television show),
+  item 21 (production budgets: an organist or band), item 84 (events: a sound for an interruption), the painted
+  finishes (I323 when shipped), the arena crowd reveal (D167).
+- Not decided: on or off by default; synthesised (Web Audio) or recorded; how many sounds the first release has; whether
+  the crowd's sound carries information (a cold house you can hear) or is only atmosphere; voices (a recorded announcer
+  saying names is a large job; a generic call is small).
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
