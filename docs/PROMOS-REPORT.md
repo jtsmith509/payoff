@@ -123,3 +123,21 @@ The chosen sizes are the largest round ones under one step: ×1.04 on the opener
 **The year under the ends** (seeds 1–100, against `booker` paired by seed): 0.7 promos a year opened the show and 44.2 closed it; 3.5 first bouts a year were lifted and 211 shows spent a closer's lift. Season money $30,213 against $26,156 (+$4,056 ±$984), feud money $76,778 against $75,057 (+$1,721 ±$1,453).
 
 **Reading it.** The closer is the one that pays: the booker's feuds are at the top of the card, so most weeks his main event's feud promo closes the show and every loop town's next show draws a little more. Seventeen more a show over 211 shows is about 3,600 tickets, which is the season's +$4,056: the season money moves by about a sixth, and every storyline was rerun for it (below). The opener is rare for the booker (his feuds seldom work the opener) and small by the yardstick: on an opener, one step of a feud's heat is itself only +0.026★, so its lift is a few hundredths of a star a night; it is the owner's to use. Neither lift reaches the tentpole: the booker gives no promos on a big card, and the Classic's 5★ column reads 0% on both arms (a first year's tentpoles are not elite).
+
+### The storylines under the ends (D218)
+
+A new game takes the promo ends from 0.66.0. Each storyline's harness ran `--promo-ends off` and `--promo-ends on` (a new game's other rules either way, the promo rules included) on the seeds and anchors of the table above. A goal whose win rate moved more than 2 points takes a `withPromoEnds` bar (`barsOf`, packages/engine/src/play/scenario.ts) back to its old rate, where a bar can reach it.
+
+| Storyline | Seeds | Anchor | Off | On, 0.65.0's bars | On, retuned |
+|---|---|---|---:|---:|---:|
+| Road to December | 1–100 | the office, 3.25★ blowoff and a sellout | 36 | 36 | — |
+| The First Champion | 1–40 | `main`, the defense at 3★ | 21 | 22 | 22 (kept) |
+| The First Champion | 1–100 | `main`, the defense at 3★ | 37 | 39 | 39 (kept) |
+| Wrestling on Channel 6 | 1–40 | the booker, $9,500 | 10 | 10 | — |
+| The Vacant Belt | 1–40 | `veteran` at $1.75 | 21 | 21 | — |
+| Three Saturdays | 1–25 | `town2`, Millbrook 2,400 | 14 | 14 | — |
+| Television Bids | 1–40 | Easy's `advice` | 33 | 34 | 33 (money $26,500) |
+
+- **Television Bids** moved one seed (seed 21: the closer's crowds took the office's net from $25,486 to $26,338, over the $26,000 money bar). `withPromoEnds: { money: $26,500 }` puts `advice` back at 33 of 40 (82.5%); the pass bar's first test still holds (82.5% against late-slot 75.0%).
+- **The First Champion** moved one seed on 1–40 (seed 18: the title match rated 3★ either way; the closer's crowds put the run's cash above the takeover's) and two on 1–100 (37 to 39, exactly 2 points). Its only star bar can't bring it back: at 3.25★ `main` wins 16 of 40 against today's 22, further from the old 21 than 3★ is. The bar stays at 3★.
+- Neither lift reaches the goals' big nights: the booker gives no promos on a big card, so the moves come from the loop's crowds, through cash.

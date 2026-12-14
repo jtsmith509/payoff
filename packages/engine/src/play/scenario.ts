@@ -1037,6 +1037,11 @@ export const TV_BIDS = {
   withAdmission: { marketHouse: 1_300 },
   /** Under the feud rules too (D209): Easy's `advice` won 32 of 40 at $28,000 against 36 without them; at $26,000, 34. */
   withFeuds: { money: cents(2_600_000) },
+  /**
+   * Under the promo ends too (D218): the closer's crowds add to the office's net, and Easy's `advice` won 34 of 40 at
+   * $26,000 against 33 without them; at $26,500, 33.
+   */
+  withPromoEnds: { money: cents(2_650_000) },
   /** The Classic's gate over its line (a full house at the letters' price). */
   classicFloor: 1,
 } as const;

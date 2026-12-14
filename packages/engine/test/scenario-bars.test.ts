@@ -88,4 +88,11 @@ describe('a new game under the promo ends (D218)', () => {
     expect(barsOf(x, was)).toMatchObject({ a: 1, b: 3 });
     expect(barsOf(x, { ...was, promoEnds: { version: 1 } })).toMatchObject({ a: 5, b: 3 });
   });
+  it('moves the goal the storyline runs found had moved, and keeps the rest', () => {
+    const was = { ...NEW_GAME, finishes: { version: 1 }, feuds: { version: 1 }, promos: { version: 1 } } as const;
+    const now = { ...was, promoEnds: { version: 1 } } as const;
+    expect(barsOf(TV_BIDS, now).money).toBe(cents(2_650_000));
+    expect({ ...barsOf(TV_BIDS, now), money: 0 }).toEqual({ ...barsOf(TV_BIDS, was), money: 0 });
+    for (const x of [ROAD_TO_DECEMBER, FIRST_CHAMPION, CHANNEL_SIX, VACANT_BELT, THREE_SATURDAYS] as readonly { readonly id: string }[]) expect(barsOf(x, now), x.id).toEqual(barsOf(x, was));
+  });
 });
