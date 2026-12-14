@@ -425,7 +425,7 @@ tests in vitest. main.ts only gathers facts and calls these functions.
 - `nextAction(f, calls)` takes the first owed row other than the main event's call. If there is none, it takes the
   step's own action: Fix the card, Call the main event, Finish the card, Approve, or Run. The separate `f.planAsk`
   branch in `nextAction` goes.
-- **Invariant, tested over every fixture in `test/hub/`:** when the button reads "Answer…", the row it opens is in the
+- **Invariant, tested over the week matrix (§11.8, 7):** when the button reads "Answer…", the row it opens is in the
   list with stamp `owed`. No row the list calls `threat`, `waiting` or `optional` ever puts its title on the button.
 - Home's badge counts `owed` rows (except the call, as now). A `threat` row carries an amber "Plan at risk" stamp, in
   text with an icon, never colour alone.
@@ -556,6 +556,47 @@ const noticesFor: (all: readonly Notice[], career: string, week: number) => Noti
   rows to it.
 - New browser checks are numbered after whatever the trust pass and match-show use when this is planned. The DECISIONS
   entry and implementation note take the next free numbers at that time.
+
+#### 11.8 The builder check's questions, settled *(my calls)*
+
+1. **Base.** This is planned and built after the trust pass is merged to main, on a branch from that main. The plan
+   reads the trust pass's shipped code, not its plan.
+2. **Name.** The new function is `planHealth(plan, ctx, now) → PlanHealth`. `plan-status.ts`'s `planStatus` is the
+   scenario goal's checkpoint line on Easy ("Money · on track"), which is a different thing, and it stays as it is.
+   Where §11.3 says `planStatus` or `PlanStatus`, read `planHealth` and `PlanHealth`.
+3. **Contracts.**
+   - A plan is at risk when a wrestler's deal ends before the show's week (`deal.endsWeek < plan.until`).
+   - The latest safe week is `endsWeek`, the last week the renewal can be answered.
+   - `contractEnds(id)` reads the wrestler's personal deal. It returns null when there is no deal or the deal is
+     open-ended, and then there's no contract risk.
+   - When the renewal is already an owed row, the plan's row is dropped and the renewal's line adds "A plan depends on
+     this deal". The supersession rule in §11.2 is general: a row of lower rank that has the same focus as a row of
+     higher rank is dropped.
+4. **The arithmetic.**
+   - A feud's built weeks are its completed weeks (`program.weeks`, counted after each week runs). The show's own card
+     needs `built ≥ minWeeks`, as `canBlowoff` checks.
+   - An `end` plan's feud that isn't running yet must start by week `until − minWeeks`. On that week it is at risk,
+     with that week as the latest safe week. After it, it can't run.
+   - A running feud can't run when `built + (until − now) < minWeeks`.
+   - Worked example: with `minWeeks` 4 and the show in week 48, the feud must start by week 44. Weeks 44 to 47 make
+     four. A unit test pins both rules on this example.
+5. **One row per plan.**
+   - A plan that can't run is a `threat` row: the week can still run, and the player's answer is to end or replace the
+     plan.
+   - When Play ahead has stopped on that plan, it is the `owed` plan row instead, and the threat row is dropped by the
+     rule in 3.
+6. **Rows that are waiting.** A row is a `threat` only when it can be answered now. A plan put at risk by something
+   the step order hasn't reached is `waiting`, and its line says "Plan at risk".
+7. **Fixtures.** `test/hub/week-matrix.ts` generates `WeekFacts` across step × call × office × planAsk × fault ×
+   results × plan health. The invariant test runs over that matrix and over the existing hand-written cases.
+8. **Facts.** `WeekFacts` gains `plans: readonly { id: string; text: string; health: PlanHealth }[]`.
+   `planWarnings` is replaced by a count of these, worked out in `callsFor`.
+9. **Hard.** Reasons name facts only: who, which week, and what happened (a deal ending, a release, weeks needed).
+   They never cite heat or Star Power, so no new grade helper is needed.
+10. **Career.** The page keeps a counter, `careerSeq`, in memory. New Game, Load, Import and Resume each bump it, and a
+    notice's `career` is that number. Notices are never saved, so the save format doesn't change.
+11. **Numbers.** Browser checks, the DECISIONS entry and the implementation note take the next free numbers after the
+    trust pass and match-show have shipped.
 
 ## Constraints
 
