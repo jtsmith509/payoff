@@ -42,6 +42,13 @@ export interface EndsRead {
   opened: number; closed: number;
   /** Lifted first bouts: the mean stars the lift added, and one step of a feud's heat on the same bouts, in stars. */
   openerBouts: number; openerStars: number; stepStars: number;
+  /** Lifted first bouts the lift added a noticeable OPENER_NOTICE or more to. */
+  openerClear: number;
+  /**
+   * Typical openers: every night's first bout of the year, lifted or not, read without any lift; the mean stars the arm's
+   * opener lift adds there, and how many it adds OPENER_NOTICE or more to.
+   */
+  firstBouts: number; firstStars: number; firstClear: number;
   /** One step of a feud's heat: the mean heat ratio over the loop weeks a running feud's heat rose, and that on the rating (^HEAT_MULT_EXP). */
   heatRatio: number; heatStep: number;
   /** Shows that spent a closer's lift, the extra house it drew there on average (expected, before the night's noise), and that as a share. */
@@ -49,6 +56,8 @@ export interface EndsRead {
   /** One step of a feud's heat on the same shows' main events, as a share of their demand (its appeal ^HEAT_APPEAL_EXP, the show's top three ^0.8). */
   crowdStep: number;
 }
+/** A noticeable opener (the owner's ruling, D218): a lifted first bout gains this many stars or more. */
+export const OPENER_NOTICE = 0.05;
 /** The develop arm's weeks of off-side promos before the turn, and the weeks after it that are read. */
 export const DEVELOP_WEEKS = 8;
 
@@ -88,7 +97,7 @@ function switched(cards: WeekCards, focus: 'self' | 'match', side: (id: string) 
 interface Played {
   w: World; events: SimEvent[]; startCash: number; weekly: Array<readonly SimEvent[]>; developed?: { id: string; promos: number; grades: number[] };
   /** The ends arm: each lifted first bout's rating and stars, each lifted show's expected house with and without the lift, each rising feud week's heat step. */
-  lifted?: { bouts: Array<{ lift: number; mOut: number; stars: number }>; crowds: Array<{ lift: number; demand: number; capacity: number; appeals: number[] }>; steps: number[] };
+  lifted?: { bouts: Array<{ lift: number; mOut: number; stars: number }>; firsts: number[]; crowds: Array<{ lift: number; demand: number; capacity: number; appeals: number[] }>; steps: number[] };
 }
 
 /**
@@ -97,7 +106,7 @@ interface Played {
  */
 function play(seed: number, policy: PromoPolicy, c: Constants, weeks: number, develop?: 'warm' | 'cold', sweep: EndsSweep = {}): Played {
   let w = newGame(seed, c, policy !== 'off', policy === 'ends' ? sweep : undefined);
-  const lifted: NonNullable<Played['lifted']> = { bouts: [], crowds: [], steps: [] };
+  const lifted: NonNullable<Played['lifted']> = { bouts: [], firsts: [], crowds: [], steps: [] };
   const startCash = w.promotion!.cash;
   let dev: string | undefined;
   let devPromos = 0;
@@ -112,6 +121,8 @@ function play(seed: number, policy: PromoPolicy, c: Constants, weeks: number, de
       resolveMatch: (ctx) => {
         const o = DEFAULT_HOOKS.resolveMatch(ctx);
         if (ctx.openerLift !== undefined && typeof o.mOut === 'number' && o.starsRaw !== null) lifted.bouts.push({ lift: ctx.openerLift, mOut: o.mOut, stars: o.starsRaw });
+        // Every night's first bout, its rating without any lift: what a lift would add on a typical opener.
+        if (ctx.indexFromOpener === 0 && typeof o.mOut === 'number' && o.starsRaw !== null) lifted.firsts.push(o.mOut / (ctx.openerLift ?? 1));
         return o;
       },
       attendance: (ctx) => {
@@ -209,20 +220,23 @@ function endsRead(l: NonNullable<Played['lifted']>, effects: readonly PromoEffec
   const top = (xs: readonly number[]) => [...xs].sort((a, b) => b - a).slice(0, ADVERTISED_MATCHES).reduce((a, b) => a + b, 0);
   const stepped = l.crowds.map((x) => (top(x.appeals.map((a, k) => (k === x.appeals.length - 1 ? a * heatRatio ** c.HEAT_APPEAL_EXP : a))) / top(x.appeals)) ** 0.8 - 1);
   const bare = l.bouts.map((b) => starsFrom(b.mOut / b.lift, c));
+  const added = l.bouts.map((b, k) => starsFrom(b.mOut, c) - bare[k]!);
+  const firstAdded = l.firsts.map((m) => starsFrom(m * lifts.opener, c) - starsFrom(m, c));
   const extra = l.crowds.map((x) => Math.min(x.capacity, x.demand) - Math.min(x.capacity, x.demand / (1 + x.lift)));
   const base = l.crowds.map((x) => Math.min(x.capacity, x.demand / (1 + x.lift)));
   return {
     lifts,
     opened: effects.filter((e) => e.opened !== undefined).length, closed: effects.filter((e) => e.closed !== undefined).length,
     openerBouts: l.bouts.length,
-    openerStars: mean(l.bouts.map((b, k) => starsFrom(b.mOut, c) - bare[k]!)),
+    openerStars: mean(added), openerClear: added.filter((x) => x >= OPENER_NOTICE).length,
+    firstBouts: firstAdded.length, firstStars: mean(firstAdded), firstClear: firstAdded.filter((x) => x >= OPENER_NOTICE).length,
     stepStars: mean(l.bouts.map((b, k) => starsFrom((b.mOut / b.lift) * heatStep, c) - bare[k]!)),
     heatRatio, heatStep, crowdStep: mean(stepped),
     crowdShows: l.crowds.length, crowdExtra: mean(extra), crowdShare: base.reduce((a, b) => a + b, 0) > 0 ? extra.reduce((a, b) => a + b, 0) / base.reduce((a, b) => a + b, 0) : 0,
   };
 }
 
-export const PROMOS_COLUMNS = ['seed', 'policy', 'weeks', 'money', 'feudMoney', 'speakerStarPower', 'promos', 'selfPushes', 'tentpoles', 'tentpole5', 'devId', 'devPromos', 'devNewSide', 'devColdNewSide', 'opened', 'closed', 'openerBouts', 'openerStars', 'stepStars', 'heatRatio', 'heatStep', 'crowdShows', 'crowdExtra', 'crowdShare', 'crowdStep'] as const;
+export const PROMOS_COLUMNS = ['seed', 'policy', 'weeks', 'money', 'feudMoney', 'speakerStarPower', 'promos', 'selfPushes', 'tentpoles', 'tentpole5', 'devId', 'devPromos', 'devNewSide', 'devColdNewSide', 'opened', 'closed', 'openerBouts', 'openerStars', 'openerClear', 'firstBouts', 'firstStars', 'firstClear', 'stepStars', 'heatRatio', 'heatStep', 'crowdShows', 'crowdExtra', 'crowdShare', 'crowdStep'] as const;
 
 export function runPromosHarness(seeds: readonly number[], out: string, c: Constants, opts: { policies?: readonly PromoPolicy[]; weeks?: number; sweep?: EndsSweep } = {}): { report: string; runs: PromosRun[] } {
   ensureDir(out);
@@ -233,7 +247,7 @@ export function runPromosHarness(seeds: readonly number[], out: string, c: Const
     runs.push(r);
     const { developed: d, ends: e, ...row } = r;
     const { lifts: _l, ...er } = e ?? ({} as Partial<EndsRead>);
-    csv.row({ ...row, devId: d?.id ?? '', devPromos: d?.promos ?? '', devNewSide: d?.newSide ?? '', devColdNewSide: d?.coldNewSide ?? '', ...Object.fromEntries(['opened', 'closed', 'openerBouts', 'openerStars', 'stepStars', 'heatRatio', 'heatStep', 'crowdShows', 'crowdExtra', 'crowdShare', 'crowdStep'].map((k) => [k, (er as Record<string, number | undefined>)[k] ?? ''])) });
+    csv.row({ ...row, devId: d?.id ?? '', devPromos: d?.promos ?? '', devNewSide: d?.newSide ?? '', devColdNewSide: d?.coldNewSide ?? '', ...Object.fromEntries(['opened', 'closed', 'openerBouts', 'openerStars', 'openerClear', 'firstBouts', 'firstStars', 'firstClear', 'stepStars', 'heatRatio', 'heatStep', 'crowdShows', 'crowdExtra', 'crowdShare', 'crowdStep'].map((k) => [k, (er as Record<string, number | undefined>)[k] ?? ''])) });
   }
   csv.close();
   const report = promosReport(runs, seeds);
@@ -287,7 +301,7 @@ export function promosReport(runs: readonly PromosRun[], seeds: readonly number[
     out.push('', '## The promo ends (D218)', '',
       `Lifts: the opener ×${L.opener} on the first bout's rating, the closer +${(100 * L.closer).toFixed(1)}% on the town's next show's demand.`, '',
       `- Spots a year: ${(sumOf('opened') / en.length).toFixed(1)} promos opened the show, ${(sumOf('closed') / en.length).toFixed(1)} closed it.`,
-      `- The opener: ${bouts} first bouts lifted (${(bouts / en.length).toFixed(1)} a year), +${wmean('openerStars', 'openerBouts').toFixed(3)}★ a bout on average; one step of a feud's heat on the same bouts (×${step.toFixed(3)} on the rating, a running feud's rising loop week) is +${wmean('stepStars', 'openerBouts').toFixed(3)}★. Under one step: ${verdict(L.opener < step)}.`,
+      `- The opener: ${bouts} first bouts lifted (${(bouts / en.length).toFixed(1)} a year), +${wmean('openerStars', 'openerBouts').toFixed(3)}★ a bout on average, ${pct(sumOf('openerClear') / Math.max(1, bouts))} of them +${OPENER_NOTICE.toFixed(2)}★ or more. On typical openers (every night's first bout, ${sumOf('firstBouts')} of them) the lift would add +${wmean('firstStars', 'firstBouts').toFixed(3)}★ on average, ${pct(sumOf('firstClear') / Math.max(1, sumOf('firstBouts')))} of them +${OPENER_NOTICE.toFixed(2)}★ or more. One step of a feud's heat on the same bouts (×${step.toFixed(3)} on the rating, a running feud's rising loop week) is +${wmean('stepStars', 'openerBouts').toFixed(3)}★. Under one step: ${verdict(L.opener < step)}.`,
       `- The closer: ${sumOf('crowdShows')} shows spent a lift (${(sumOf('crowdShows') / en.length).toFixed(1)} a year), ${wmean('crowdExtra', 'crowdShows').toFixed(0)} more in the house each on average, +${(100 * wmean('crowdShare', 'crowdShows')).toFixed(1)}% (a full house can't grow); one step of a feud's heat on the same shows' main events would lift their demand +${(100 * wmean('crowdStep', 'crowdShows')).toFixed(1)}%. Under one step: ${verdict(L.closer < wmean('crowdStep', 'crowdShows'))}.`);
     if (b.length) {
       const d = paired(en, b, 'money'), dt = paired(en, b, 'feudMoney');
