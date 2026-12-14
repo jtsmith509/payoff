@@ -283,6 +283,48 @@
               "over": "lockup-a-giant-over.webp",
               "overSkin": "lockup-a-giant-over-skin.webp",
               "tone": "b"
+            },
+            "lean": {
+              "ink": "lockup-a-lean.webp",
+              "skin": "lockup-a-lean-skin.webp",
+              "trunks": "lockup-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  641,
+                  345
+                ],
+                "crown": [
+                  690,
+                  131
+                ],
+                "rotate": 13,
+                "shade": 0.29,
+                "light": "left"
+              },
+              "over": "lockup-a-lean-over.webp",
+              "overSkin": "lockup-a-lean-over-skin.webp",
+              "tone": "b"
+            },
+            "strong": {
+              "ink": "lockup-a-strong.webp",
+              "skin": "lockup-a-strong-skin.webp",
+              "trunks": "lockup-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  641,
+                  345
+                ],
+                "crown": [
+                  692,
+                  123
+                ],
+                "rotate": 13,
+                "shade": 0.29,
+                "light": "left"
+              },
+              "over": "lockup-a-strong-over.webp",
+              "overSkin": "lockup-a-strong-over-skin.webp",
+              "tone": "b"
             }
           }
         },
@@ -336,6 +378,42 @@
                 "crown": [
                   1171,
                   143
+                ],
+                "rotate": -14,
+                "shade": 0.29,
+                "light": "left"
+              }
+            },
+            "lean": {
+              "ink": "lockup-b-lean.webp",
+              "skin": "lockup-b-lean-skin.webp",
+              "trunks": "lockup-b-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1233,
+                  351
+                ],
+                "crown": [
+                  1180,
+                  138
+                ],
+                "rotate": -14,
+                "shade": 0.29,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "lockup-b-strong.webp",
+              "skin": "lockup-b-strong-skin.webp",
+              "trunks": "lockup-b-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1233,
+                  351
+                ],
+                "crown": [
+                  1178,
+                  132
                 ],
                 "rotate": -14,
                 "shade": 0.29,
@@ -434,6 +512,42 @@
                 "shade": 0.29,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "hold-a-lean.webp",
+              "skin": "hold-a-lean-skin.webp",
+              "trunks": "hold-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  663,
+                  338
+                ],
+                "crown": [
+                  691,
+                  138
+                ],
+                "rotate": 8,
+                "shade": 0.29,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "hold-a-strong.webp",
+              "skin": "hold-a-strong-skin.webp",
+              "trunks": "hold-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  655,
+                  309
+                ],
+                "crown": [
+                  685,
+                  98
+                ],
+                "rotate": 8,
+                "shade": 0.29,
+                "light": "left"
+              }
             }
           }
         },
@@ -500,6 +614,48 @@
               },
               "over": "hold-b-giant-over.webp",
               "overSkin": "hold-b-giant-over-skin.webp",
+              "tone": "a"
+            },
+            "lean": {
+              "ink": "hold-b-lean.webp",
+              "skin": "hold-b-lean-skin.webp",
+              "trunks": "hold-b-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  870,
+                  609
+                ],
+                "crown": [
+                  853,
+                  418
+                ],
+                "rotate": -5,
+                "shade": 0.49,
+                "light": "left"
+              },
+              "over": "hold-b-lean-over.webp",
+              "overSkin": "hold-b-lean-over-skin.webp",
+              "tone": "a"
+            },
+            "strong": {
+              "ink": "hold-b-strong.webp",
+              "skin": "hold-b-strong-skin.webp",
+              "trunks": "hold-b-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  870,
+                  609
+                ],
+                "crown": [
+                  853,
+                  415
+                ],
+                "rotate": -5,
+                "shade": 0.49,
+                "light": "left"
+              },
+              "over": "hold-b-strong-over.webp",
+              "overSkin": "hold-b-strong-over-skin.webp",
               "tone": "a"
             }
           }
@@ -594,6 +750,42 @@
                 "shade": 0.34,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "nearfall-a-lean.webp",
+              "skin": "nearfall-a-lean-skin.webp",
+              "trunks": "nearfall-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1013,
+                  710
+                ],
+                "crown": [
+                  1071,
+                  506
+                ],
+                "rotate": 16,
+                "shade": 0.34,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "nearfall-a-strong.webp",
+              "skin": "nearfall-a-strong-skin.webp",
+              "trunks": "nearfall-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1013,
+                  646
+                ],
+                "crown": [
+                  1074,
+                  434
+                ],
+                "rotate": 16,
+                "shade": 0.34,
+                "light": "left"
+              }
             }
           }
         },
@@ -660,6 +852,48 @@
               },
               "over": "nearfall-b-giant-over.webp",
               "overSkin": "nearfall-b-giant-over-skin.webp",
+              "tone": "b"
+            },
+            "lean": {
+              "ink": "nearfall-b-lean.webp",
+              "skin": "nearfall-b-lean-skin.webp",
+              "trunks": "nearfall-b-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1423,
+                  840
+                ],
+                "crown": [
+                  1450,
+                  688
+                ],
+                "rotate": 10,
+                "shade": 0.53,
+                "light": "left"
+              },
+              "over": "nearfall-b-lean-over.webp",
+              "overSkin": "nearfall-b-lean-over-skin.webp",
+              "tone": "b"
+            },
+            "strong": {
+              "ink": "nearfall-b-strong.webp",
+              "skin": "nearfall-b-strong-skin.webp",
+              "trunks": "nearfall-b-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1423,
+                  844
+                ],
+                "crown": [
+                  1450,
+                  690
+                ],
+                "rotate": 10,
+                "shade": 0.53,
+                "light": "left"
+              },
+              "over": "nearfall-b-strong-over.webp",
+              "overSkin": "nearfall-b-strong-over-skin.webp",
               "tone": "b"
             }
           }
@@ -754,6 +988,42 @@
                 "shade": 0.32,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "comeback-a-lean.webp",
+              "skin": "comeback-a-lean-skin.webp",
+              "trunks": "comeback-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  890,
+                  517
+                ],
+                "crown": [
+                  918,
+                  339
+                ],
+                "rotate": 9,
+                "shade": 0.32,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "comeback-a-strong.webp",
+              "skin": "comeback-a-strong-skin.webp",
+              "trunks": "comeback-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  879,
+                  518
+                ],
+                "crown": [
+                  908,
+                  330
+                ],
+                "rotate": 9,
+                "shade": 0.32,
+                "light": "left"
+              }
             }
           }
         },
@@ -820,6 +1090,48 @@
               },
               "over": "comeback-b-giant-over.webp",
               "overSkin": "comeback-b-giant-over-skin.webp",
+              "tone": "b"
+            },
+            "lean": {
+              "ink": "comeback-b-lean.webp",
+              "skin": "comeback-b-lean-skin.webp",
+              "trunks": "comeback-b-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1551,
+                  415
+                ],
+                "crown": [
+                  1644,
+                  253
+                ],
+                "rotate": 30,
+                "shade": 0.47,
+                "light": "left"
+              },
+              "over": "comeback-b-lean-over.webp",
+              "overSkin": "comeback-b-lean-over-skin.webp",
+              "tone": "b"
+            },
+            "strong": {
+              "ink": "comeback-b-strong.webp",
+              "skin": "comeback-b-strong-skin.webp",
+              "trunks": "comeback-b-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1589,
+                  402
+                ],
+                "crown": [
+                  1689,
+                  229
+                ],
+                "rotate": 30,
+                "shade": 0.47,
+                "light": "left"
+              },
+              "over": "comeback-b-strong-over.webp",
+              "overSkin": "comeback-b-strong-over-skin.webp",
               "tone": "b"
             }
           }
@@ -910,6 +1222,42 @@
                 "shade": 0.32,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "cheat-a-lean.webp",
+              "skin": "cheat-a-lean-skin.webp",
+              "trunks": "cheat-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  535,
+                  278
+                ],
+                "crown": [
+                  582,
+                  89
+                ],
+                "rotate": 14,
+                "shade": 0.32,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "cheat-a-strong.webp",
+              "skin": "cheat-a-strong-skin.webp",
+              "trunks": "cheat-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  554,
+                  273
+                ],
+                "crown": [
+                  604,
+                  75
+                ],
+                "rotate": 14,
+                "shade": 0.32,
+                "light": "left"
+              }
             }
           }
         },
@@ -976,6 +1324,48 @@
               },
               "over": "cheat-b-giant-over.webp",
               "overSkin": "cheat-b-giant-over-skin.webp",
+              "tone": "a"
+            },
+            "lean": {
+              "ink": "cheat-b-lean.webp",
+              "skin": "cheat-b-lean-skin.webp",
+              "trunks": "cheat-b-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  695,
+                  752
+                ],
+                "crown": [
+                  714,
+                  599
+                ],
+                "rotate": 7,
+                "shade": 0.52,
+                "light": "left"
+              },
+              "over": "cheat-b-lean-over.webp",
+              "overSkin": "cheat-b-lean-over-skin.webp",
+              "tone": "a"
+            },
+            "strong": {
+              "ink": "cheat-b-strong.webp",
+              "skin": "cheat-b-strong-skin.webp",
+              "trunks": "cheat-b-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  695,
+                  752
+                ],
+                "crown": [
+                  714,
+                  593
+                ],
+                "rotate": 7,
+                "shade": 0.52,
+                "light": "left"
+              },
+              "over": "cheat-b-strong-over.webp",
+              "overSkin": "cheat-b-strong-over-skin.webp",
               "tone": "a"
             }
           }
