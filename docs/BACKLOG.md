@@ -820,6 +820,39 @@ mechanically, in the spirit of a football game's schemes, playbooks, coaches and
   of the bonuses and costs (a harness first, as with every rule change); which problems a misfit causes; how a wrestler's
   fit is shown on the roster and in signing.
 
+## 88. Success buys talent: money, a run of good weeks, the budget and hiring linked (raised 2026-12-14)
+
+**Status:** raised. The owner (2026-12-14): there are only three levels of pay, doing well doesn't feel like it lets you
+hire new and better wrestlers, and the way free agents work makes it worse. Doing well locally should pay off early with
+fun things: hiring a giant, or a bunch of talent at once.
+
+- **How it works today:**
+  - A year from scratch opens with a hiring allowance of $35,000 that the draft and signings through week 8 draw on.
+    Every wrestler costs one of three fixed charges by card rank: star $5,000, regular $2,500, prospect $1,000
+    (`gen/draft.ts` `DRAFT`, `econ/allowance.ts`). After week 8 the allowance closes.
+  - Each wrestler's deal is priced by his Star Power, temperament and a market factor (`econ/payroll.ts`). That market
+    factor rises with the loop shows' gate, so a promotion that draws well finds every wrestler asking more. Success
+    raises the price of talent rather than opening doors to it.
+  - The free agents are this week's arrivals (prospects, and in a mixed world a woman prospect every six weeks), a thin
+    list with nobody you would build around. Touring attractions (the giant) come by scenario or offer, not by hiring.
+- **What the owner wants:** a visible chain from a good week, or a good run of weeks, to money in a budget, to talent you
+  can go out and get. Early wins should unlock something fun and soon: a giant, a masked attraction, a name from
+  another territory, or several new hands at once.
+- **What to explore:**
+  - a talent budget that grows with profit or with a run of strong weeks (a share of the gate set aside, or a backer's
+    money that follows results), shown on the books and in the Office;
+  - a deeper free-agent market: wrestlers of every level, names from other territories who come at a price, touring
+    attractions for hire for a run of dates, and who is available changing with the promotion's standing (Prestige,
+    item 85) as well as its money, so success opens doors and doesn't only raise prices;
+  - more than three levels of pay, or pay that follows each wrestler's own worth when you sign him, not only at renewal;
+  - the moment of signing as a reward: an offer that arrives because you did well, the paper announcing a big signing.
+- **Ties:** item 70 (the allowance's refunds), item 85 (Prestige), item 86 (Evolutions: travelling attractions as a
+  feature), item 87 (fit: a giant suits a spectacle promotion), item 84 (offers as events), the salary plan
+  (`docs/SALARY-PLAN.md`, D156–D157), D135 (the allowance), the touring giant (Attraction step 5).
+- Not decided: where the money comes from and how fast it builds; whether the market factor keeps rising with the gate;
+  how wide the free-agent list should be and how often it changes; how a big signing's cost is balanced against what
+  he draws (a harness first).
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
