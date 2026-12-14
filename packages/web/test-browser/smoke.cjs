@@ -14094,7 +14094,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
       const call = await callLine(page);
-      return { call, ...(await home(page)) };
+      const homed = await home(page);
+      // The Card tab's loop summary says its nights too, as the call's line does (final review of the trust pass).
+      await callLine(page);
+      let expectLine = null;
+      if (await page.raw.$('#call-book-all')) {
+        await page.raw.click('#call-book-all');
+        await page.raw.waitForSelector('#loop-expect', { timeout: 30000 }).catch(() => {});
+        expectLine = (await page.raw.$('#loop-expect')) ? (await page.textContent('#loop-expect')).trim() : null;
+      }
+      return { call, expectLine, ...homed };
     });
     const classicAt = async (page, level) => {
       if (typeof week51 !== 'string') return { noSave: true };
@@ -14111,7 +14120,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { loop: l, classic: c, hard: hd } = out;
     const chip = (x, key) => x?.chips?.find((k) => k.key === key);
     const ok1 = /^The loop · /.test(l?.night ?? '') && chip(l, 'crowd')?.label === 'Road crowd' && / · 5 nights$/.test(chip(l, 'crowd')?.value ?? '')
-      && !l.chips.some((k) => /a night/i.test(`${k.label} ${k.value}`)) && / · 5 nights( · |$)/.test(l.call ?? '') && !/a night/i.test(l.call ?? '');
+      && !l.chips.some((k) => /a night/i.test(`${k.label} ${k.value}`)) && / · 5 nights( · |$)/.test(l.call ?? '') && !/a night/i.test(l.call ?? '')
+      && / expected · 5 nights$/.test(l.expectLine ?? '');
     // A number above the hall's seats with "expected" after it, on a chip or the call's line.
     const over = (t) => [...(t ?? '').matchAll(/(\d[\d,]*)(?=[^·]*expected)/g)].some((m) => Number(m[1].replace(/,/g, '')) > 4000);
     // The sellout's take is the seats at Saturday's price, as the Tickets chip shows it.
@@ -14312,12 +14322,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `after a big show the results open at the top with the finish in view and described as painted; a File reopened from its link returns to it (${JSON.stringify({ top, back, errors })})`);
   }
   // 225. The week's money adds up (the 0.66.0 playtest (proposal A)): after a week's results the nights' working ends in one
-  // line, "Nights +$X · [the week's guarantees, staff and office -$Y · ]week +$Z", and the three figures satisfy nights + other = week.
+  // line, "Nights +$X · [the December budget -$B · ][the week's other costs -$Y · ]week +$Z", and the figures satisfy nights + parts = week. The
+  // first week is December's budget week (final review of the trust pass): $3,000 is committed, and the line names it and never
+  // calls the week's costs "guarantees, staff and office".
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.fill('#prod', '3000');
+    await page.fill('#promo', '0');
     await page.click('#confirm-owner');
     for (let k = 0; k < 12; k++) {
       await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
@@ -14335,10 +14349,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     });
     await ctx.close();
     const num = (t) => { const m = /([+−])\$([\d,]+(?:\.\d+)?)/.exec(t); return m ? (m[1] === '−' ? -1 : 1) * Math.round(Number(m[2].replace(/,/g, ''))) : NaN; };
-    const m = /^Nights ([+−]\$[\d,]+)(?: · (?:the week's guarantees, staff and office|the week's other money) ([+−]\$[\d,]+))? · week ([+−]\$[\d,]+)\.$/.exec(got.lines[0] ?? '');
+    const m = /^Nights ([+−]\$[\d,]+)((?: · [^·]+? [+−]\$[\d,]+)*) · week ([+−]\$[\d,]+)\.$/.exec(got.lines[0] ?? '');
+    const parts = m ? [...m[2].matchAll(/ · ([^·]+?) ([+−]\$[\d,]+)/g)].map((x) => ({ label: x[1], v: num(x[2]) })) : [];
     const nightsSum = got.nets.reduce((a, t) => a + num(t), 0);
+    const budgetPart = parts.find((x) => x.label === 'the December budget');
     const ok = got.lines.length === 1 && !!m && got.nets.length > 0 && Math.abs(num(m[1]) - nightsSum) <= got.nets.length
-      && num(m[3]) === num(got.head) && num(m[1]) + (m[2] ? num(m[2]) : 0) === num(m[3]);
+      && num(m[3]) === num(got.head) && num(m[1]) + parts.reduce((a, x) => a + x.v, 0) === num(m[3])
+      && !/guarantees, staff and office/.test(got.lines[0]) && !!budgetPart && budgetPart.v === -3000
+      && parts.every((x) => /^(the December budget|the week's other (costs|money)|television, rights less production)$/.test(x.label));
     check(ok && errors.length === 0, `the week's money is one line at the head of the results and it adds up: nights = the nights' nets, week = the head's net (${JSON.stringify({ got, nightsSum, errors })})`);
   }
   await browser.close();

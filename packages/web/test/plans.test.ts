@@ -308,6 +308,10 @@ describe('headlinerOut', () => {
     expect(headlinerOut(['b', 'h'], name, why({ b: 'has left the promotion' }))).toBe('B has left');
     expect(headlinerOut(['b', 'h'], name, why({ h: 'has retired' }))).toBe('H has left');
     expect(headlinerOut(['b', 'h'], name, why({ b: 'was released' }))).toBe('B has left');
+    // A touring attraction gone home has left; one who has only worked all the dates is still in the territory (final review).
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'has finished his tour of the territory' }))).toBe('B has left');
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'has finished their tour of the territory' }))).toBe('B has left');
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'has worked all her dates' }))).toBeNull();
     expect(headlinerOut(['b', 'h'], name, why({ b: 'is leaving the promotion this week' }))).toBe('B is leaving');
     expect(headlinerOut(['b', 'h'], name, why({ h: 'is being released this week' }))).toBe('H is leaving');
     expect(headlinerOut(['b', 'h'], name, why({ b: 'has left the promotion', h: 'has retired' }))).toBe('B and H can no longer be booked');

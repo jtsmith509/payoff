@@ -11,14 +11,14 @@ const OFFICE_TITLE: Record<OfficeReason, string> = {
   changing: 'Office changes not confirmed',
 };
 
-/**
- * The week's calls, ordered: owed, then waiting, then optional, each group in the order the week reaches them. A refused
- * answer comes first and stands for its own step, so that step's card isn't owed twice.
- */
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const countWord = (n: number) => WORDS[n] ?? String(n);
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
+/**
+ * The week's calls, ordered: owed, then waiting, then optional, each group in the order the week reaches them. A refused
+ * answer comes first and stands for its own step, so that step's card isn't owed twice.
+ */
 export function callsFor(f: WeekFacts): Call[] {
   const owed: Call[] = [];
   const waiting: Call[] = [];

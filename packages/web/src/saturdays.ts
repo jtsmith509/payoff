@@ -87,8 +87,8 @@ export function visitorEventLine(p: { wrestlerId?: string; towns?: readonly Sat[
 
 /** His date, as the week's results tell it: the house, the gate, his cut and what the office kept before production and
  * travel (the measure of the money ending; the night's own result takes them too, so the line says where it stops). */
-export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }): string =>
-  `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; his cut ${dollars(d.fee)}, and the office kept ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} before production and travel.`;
+export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }, his: string): string =>
+  `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; ${his} cut ${dollars(d.fee)}, and the office kept ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} before production and travel.`;
 
 /** A Star Power gain as the page says it: whole points, signed ("+4", "−16"); a gain that rounds to nothing is "+0". */
 export const gainWords = (gain: number): string => { const g = Math.round(gain); return `${g < 0 ? '−' : '+'}${Math.abs(g)}`; };
@@ -101,7 +101,7 @@ export interface SettlementRow { readonly key: string; readonly label: string; r
  * hall, his guarantee, his share over the line and any fee for the finish out; what the office kept. The same sum the
  * engine nets in `visitorDates`.
  */
-export function settlementRows(show: { gate: number; concessions: number; payoffPool: number; rent: number }, deal: AttractionDeal, lossFee: number, who: string): SettlementRow[] {
+export function settlementRows(show: { gate: number; concessions: number; payoffPool: number; rent: number }, deal: AttractionDeal, lossFee: number, who: string, his: string): SettlementRow[] {
   const share = feeFor(deal, show.gate) - deal.guarantee || 0;
   const over = Math.max(0, show.gate - deal.over);
   const rows: SettlementRow[] = [
@@ -112,7 +112,7 @@ export function settlementRows(show: { gate: number; concessions: number; payoff
     { key: 'guarantee', label: `${who}'s guarantee`, cents: -deal.guarantee },
     { key: 'share', label: over > 0 ? `${who}'s share: ${Math.round(deal.share * 100)}% of ${dollars(over)} over ${dollars(deal.over)}` : `${who}'s share: the gate didn't pass ${dollars(deal.over)}`, cents: share ? -share : 0 },
   ];
-  if (lossFee > 0) rows.push({ key: 'loss', label: 'His manager\'s fee for the finish', cents: -lossFee });
+  if (lossFee > 0) rows.push({ key: 'loss', label: `${his[0]!.toUpperCase()}${his.slice(1)} manager's fee for the finish`, cents: -lossFee });
   rows.push({ key: 'net', label: 'The office kept, before production and travel', cents: rows.reduce((s, r) => s + r.cents, 0) });
   return rows;
 }

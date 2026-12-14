@@ -678,6 +678,10 @@ function dropStaleCall(d: CardsDecision): void {
     const main = (which === 'big' ? cards.big : cards.loop)?.matches.at(-1), pick = b.slots[0];
     if (main && pick && keepCall(pick, main)) continue;
     delete builds[which];
+    // An untouched builder beside it (Book every bout myself, then nothing booked) would stop openCall reopening the call
+    // on the new pair, with the note saying it is below; it holds nothing, so it goes too (final review of the trust pass).
+    const other = which === 'big' ? 'loop' : 'big';
+    if (builds[other] && !builds[other]!.call && !touched(builds[other])) delete builds[other];
     if (pick?.wrestlers && (pick.plannedWinner || pick.finish)) callNote = `${nameOf(pick.wrestlers[0])} vs ${nameOf(pick.wrestlers[1])} is no longer the main event; ${bookerName()}'s new pairing is below.`;
   }
 }
@@ -3451,7 +3455,7 @@ function countdown(): FrameFacts['countdown'] {
   return to('mast-classic', { label: `To ${classicShort()}`, week: classicWeek() });
 }
 
-/** The next big show, linking to the Calendar (D119 item 12). */
+/** The next big show; its link opens the Feuds page at its heading (the old calendar lives there now; D119 item 12). */
 function nextShowLink(now: number): HTMLElement | null {
   let wk = now;
   while (wk <= horizon() && !calendarWeek(wk).isBigShowWeek) wk++;
@@ -7066,10 +7070,10 @@ function attractionLine(card: Card, week: number): string {
  */
 function unavailableWhy(id: string, available: ReadonlySet<string>): string | null {
   const w = game!.world, x = w.wrestlers[id];
-  if (!x || !(w.promotion?.roster ?? []).includes(id)) return x?.status === 'retired' ? 'has retired' : x?.status === 'released' ? 'was released' : x?.attraction ? 'has finished his tour of the territory' : 'has left the promotion';
+  if (!x || !(w.promotion?.roster ?? []).includes(id)) return x?.status === 'retired' ? 'has retired' : x?.status === 'released' ? 'was released' : x?.attraction ? `has finished ${pro(id).his} tour of the territory` : 'has left the promotion';
   const week = w.week + 1, ov = lastOwnerView && lastOwnerView.calendar.week === week ? lastOwnerView : null;
   // A Special Attraction outside his window, or with his dates spent (D164 step 5).
-  if (x.attraction && !attractionOpen(x.attraction, week)) return week < x.attraction.from ? `is a special attraction, in the territory from week ${x.attraction.from}` : 'has worked all his dates';
+  if (x.attraction && !attractionOpen(x.attraction, week)) return week < x.attraction.from ? `is a special attraction, in the territory from week ${x.attraction.from}` : `has worked all ${pro(id).his} dates`;
   if (ov && !ov.roster.some((r) => r.id === id)) return 'is leaving the promotion this week';
   if (game!.answers.owner?.release === id) return 'is being released this week';
   if (x.status === 'suspended' || ov?.roster.find((r) => r.id === id)?.status === 'suspended') return 'is suspended';
@@ -9893,7 +9897,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     return [prog ? `Feud, ${prog.weeks} wk` : null, f?.length === 'long' ? `long for this pair (he'd book ${f.recommended})` : f?.length === 'short' ? `rushed (he'd book ${f.recommended})` : null].filter(Boolean).join(' · ');
   };
   /** The card's crowd on its summary line, without the comparison with his card (that's in the details, D191). */
-  const expectShort = () => cardCrowd(d, cardOf('loop')).short.replace(/ \([^()]*\)$/, '');
+  // It says what it covers, as the call's line does (final review of the trust pass): "6,345–7,495 expected · 5 nights".
+  const expectShort = () => {
+    const short = cardCrowd(d, cardOf('loop')).short.replace(/ \([^()]*\)$/, ''), r = cardCrowdRange(d, cardOf('loop'));
+    return short && r ? `${short} · ${r.nights} ${r.nights === 1 ? 'night' : 'nights'}` : short;
+  };
   /** Easy's precise forecast for a bout, in its Edit panel (D183): the row keeps the range. */
   const centreLine = (which: 'loop' | 'big', i: number): string => {
     const f = boutForecastOf(which, i);
@@ -12143,7 +12151,12 @@ function nightBooks(n: Night, id: string): HTMLElement | null {
  */
 function weekMoney(r: WeekReport, id: string): HTMLElement | null {
   if (!r.nights.length || !r.nights.every((x) => x.money)) return null;
-  return h('p', { class: 'note week-money', id }, weekMoneyLine(r.nights.reduce((s, x) => s + x.money!.net, 0), r.cashAfter - r.cashBefore), '.');
+  return h('p', { class: 'note week-money', id }, weekMoneyLine(r.nights.reduce((s, x) => s + x.money!.net, 0), r.cashAfter - r.cashBefore, {
+    // Named only where the report carries the figure and the tick pays it whole: a committed budget (not an adjustment,
+    // which pays a raise and refunds a cut), and a broadcast week's rights less production (final review of the trust pass).
+    ...(r.budget && !r.budget.adjusted ? { budget: r.budget.production + r.budget.promotion } : {}),
+    ...(r.tv?.episode ? { tv: r.tv.episode.rights - r.tv.episode.production } : {}),
+  }), '.');
 }
 /** A night's hall rent (D198), as the books settled it, or by the run's rules for a night the history let go. */
 function nightRent(week: number, night: Night): number {
@@ -12206,7 +12219,7 @@ function visitorCourier(week: number, town: string, attendance: number): string 
 function settlementSlip(week: number): HTMLElement | null {
   const v = visitorWeek(week);
   if (!v || v.k < 0 || !v.show) return null;
-  const rows = settlementRows(v.show, v.a.deal!, v.a.lossAgreed?.week === week ? v.a.lossAgreed.fee : 0, nameOf(v.id));
+  const rows = settlementRows(v.show, v.a.deal!, v.a.lossAgreed?.week === week ? v.a.lossAgreed.fee : 0, nameOf(v.id), pro(v.id).his);
   const money = (c: number) => `${c < 0 ? '−' : ''}${dollars(Math.abs(c))}`;
   return h('section', { class: 'sf-tally sf-settle', id: 'sf-settlement', 'aria-labelledby': 'sf-settle-title' },
     h('h3', { id: 'sf-settle-title' }, ic('books', 14), 'The accountant\'s settlement'),
@@ -13581,7 +13594,7 @@ function satEnd(): HTMLElement[] {
       h('p', { class: 'event-title', id: 'end-event' }, `${x.title} · ${nameOf(sc.visitor)} · ${g.world.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the summer'}.`) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'His dates, after his cut, before production and travel'), h('b', { class: `num ${met('money') ? 'good' : 'bad'}` }, `${over >= 0 ? '+' : '−'}${dollars(Math.abs(over))}`), h('span', { class: 'note num' }, `over full houses without him; ${dollars(x.money)} wanted`)),
+        h('div', { id: 'end-money' }, h('span', { class: 'label' }, `${Cap(pro(sc.visitor ?? '').his)} dates, after ${pro(sc.visitor ?? '').his} cut, before production and travel`), h('b', { class: `num ${met('money') ? 'good' : 'bad'}` }, `${over >= 0 ? '+' : '−'}${dollars(Math.abs(over))}`), h('span', { class: 'note num' }, `over full houses without him; ${dollars(x.money)} wanted`)),
         h('div', { id: 'end-final' }, h('span', { class: 'label' }, 'The Saturday after'), final ? [h('b', { class: 'num' }, final.attendance.toLocaleString('en-US')), h('span', { class: 'note num' }, `in ${final.town}, ${dollars(final.gate)}`)] : h('span', { class: 'note' }, 'not run')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
       final ? ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'end-courier' }, h('b', {}, `${paperName(g.world.towns[0]?.name ?? 'Harbor City')}: `), x) : null))(visitorCourier(x.endWeek, final.town, final.attendance)) : null,

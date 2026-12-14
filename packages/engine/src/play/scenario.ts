@@ -5,6 +5,7 @@ import { withPromoEnds, withPromos } from '../rel/promos';
 import { cents, type Cents } from '../core/money';
 import { dealFor, isShort, marketOf, nextSigning, payrollOf, shortfall, worthOf } from '../econ/payroll';
 import { calendarWeek } from '../sim/calendar';
+import { pronounsOf } from '../gen/profile';
 import type { SimEvent } from '../sim/events';
 import { DEFAULT_HOOKS } from '../sim/hooks';
 import { tick } from '../sim/tick';
@@ -989,8 +990,9 @@ export function judgeThreeSaturdays(scenario: ScenarioState, world: World, lastW
   const town = world.towns[x.townIndex];
   const wentThere = !!town && dates.some((d) => d.townId === town.id);
   const finalThere = !!town && show?.payload.townId === town.id;
+  const vp = pronounsOf(scenario.visitor ? world.characters[scenario.visitor] : undefined);
   const goals: GoalResult[] = [
-    { id: 'money', label: `His dates net ${money(x.money)} more after his cut than ${x.dates.length} full houses without him`, met: !folded && dates.length > 0 && net - without >= x.money, detail: dates.length ? `${money(net)} from ${dates.length} date${dates.length === 1 ? '' : 's'} before production and travel, against ${money(without)} without him (${net >= without ? '+' : '−'}${money(Math.abs(net - without))})` : 'he worked no dates' },
+    { id: 'money', label: `${vp.His} dates net ${money(x.money)} more after ${vp.his} cut than ${x.dates.length} full houses without ${vp.him}`, met: !folded && dates.length > 0 && net - without >= x.money, detail: dates.length ? `${money(net)} from ${dates.length} date${dates.length === 1 ? '' : 's'} before production and travel, against ${money(without)} without him (${net >= without ? '+' : '−'}${money(Math.abs(net - without))})` : 'he worked no dates' },
     { id: 'star', label: `A local who faced him headlines ${x.starGain} Star Power better than at the takeover, before ${x.starHouse.toLocaleString('en-US')}`, met: !folded && !!headliner && up >= x.starGain && house >= x.starHouse, detail: headliner ? `${name(headliner)}: ${signed(up)} Star Power (now ${Math.round(sp)}), before ${house.toLocaleString('en-US')}` : show ? 'no one who faced him is in the main event' : 'the final Saturday did not run' },
     { id: 'town', label: `A ${town?.name ?? 'second'} Saturday of its own, ${x.townHouse.toLocaleString('en-US')} or more`, met: !folded && wentThere && finalThere && house >= x.townHouse, detail: !wentThere ? `none of his dates was in ${town?.name ?? 'the second town'}` : finalThere ? `${house.toLocaleString('en-US')} in ${town!.name}` : `the final Saturday wasn't in ${town!.name}` },
   ];

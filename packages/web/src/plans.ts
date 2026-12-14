@@ -97,7 +97,7 @@ export function planText(p: Plan, ctx: Pick<PlanContext, 'name'>, show: (week: n
 }
 
 /** Leaving or gone for good, as a one-wrestler plan reads it; anything else is a week out. */
-const DEPARTED = /left|leaving|retired|released/;
+const DEPARTED = /left|leaving|retired|released|finished/;
 /**
  * A plan a wrestler can't work for this week (Codex R10): a feud plan can't be kept, and a wrestler who has left can't be
  * protected or given a win. Known at the Office as well as the Cards.
