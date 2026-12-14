@@ -229,3 +229,7 @@ result's layers with another's.
    **Approved (the owner, 2026-12-14)** (`compare.png` review, commit `32e1cc6` on `finishes-art`): the thin house
    lined up with the full house, one shared `-thin` plate for every base and one shared `cage.webp` for every finish.
 5. **The head cutouts** for every remaining portrait.
+
+   **Approved (the owner, 2026-12-14)** (`sheets/heads.jpg`, `sheets/heads-dark.jpg`, `sheets/heads-set.jpg`, commit
+   `9db92de` on `finishes-art`): 89 new heads, 95 in all, one for every named and pool portrait (Stan Colter has none),
+   each with its `portrait`, `chin` and `crown` in the manifest; clean edges on light and dark grounds.
