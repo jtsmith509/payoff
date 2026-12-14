@@ -9048,8 +9048,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // Show File that opens after a big show it waits as its still; closed, it plays once, from when it's on screen: the
   // referee raises the hand, then the belt goes up and a glint crosses it, the house reacting at the raise. Continue is
   // there throughout; a click settles it to its last pose; a reload shows the still, recorded in the save; with reduced
-  // motion it's the still from the start.
+  // motion it's the still from the start. This is the pixel shot: the painted finish's files are held back (a 404 from
+  // the test server), so it falls back as a missing file would (check 188 has the painted one).
   {
+    globalThis.__finishBlock = 'block';
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-sandbox-year');
@@ -9072,6 +9074,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#sf-continue');
     await page.waitForSelector('#file-dialog', { state: 'detached' });
     await page.waitForSelector('#ring-moment');
+    await page.waitForFunction(() => !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
     const shot = await page.evaluate(() => {
       const f = document.querySelector('#ring-moment');
       return { kind: f.dataset.kind, key: f.dataset.key, anim: !!f.querySelector('.ring-pic.pv-anim'), label: f.querySelector('svg').getAttribute('aria-label'), head: f.querySelector('#rm-head')?.textContent ?? '',
@@ -9095,6 +9098,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#ring-moment', { timeout: 60000 });
+    await page.waitForFunction(() => !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
     const again = await page.evaluate(() => ({ anim: document.querySelectorAll('#ring-moment .pv-anim').length, final: Number(window.getComputedStyle(document.querySelector('#ring-moment .rs-final')).opacity) }));
     const rec = (await saved(page)).revealed ?? [];
     await ctx.close();
@@ -9118,9 +9122,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await rm.page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
     await runCards(rm.page);
     await rm.page.waitForSelector('#ring-moment', { timeout: 120000 });
+    await rm.page.waitForFunction(() => !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
     const still = await rm.page.evaluate(() => ({ motion: document.documentElement.dataset.motion, running: document.querySelector('#ring-moment .ring-pic').getAnimations({ subtree: true }).length,
       poses: [...document.querySelectorAll('#ring-moment .rs-pose')].map((e) => Number(window.getComputedStyle(e).opacity)) }));
     await rm.ctx.close();
+    globalThis.__finishBlock = undefined;
     const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
     check(behind.there && !behind.anim && shot.kind === 'belt' && /^\d+:Sat:/.test(shot.key) && shot.anim && shot.poses === 3 && shot.continueOn && !waiting
       && /holds the Heavyweight Championship over (his|her) head while the referee raises (his|her) hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^Won the vacant title against .+, clean, \d+ min\.$/.test(shot.line)
@@ -9132,8 +9138,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 141. A finish the referee calls off (D200): the same crowning night booked as a disqualification keeps the belt
   // vacant, so there is no belt raise; the ring shows the main event's finish as it was settled: the referee steps in and
   // waves it off, no one's hand raised, the house in short bursts with fists among the cheers. Its words beside it say
-  // what happened. At a phone's width it sits under its words' column without pushing the page sideways.
+  // what happened. At a phone's width it sits under its words' column without pushing the page sideways. The pixel shot,
+  // the painted finish's files held back as in check 140.
   {
+    globalThis.__finishBlock = 'block';
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.click('#new-game');
@@ -9157,6 +9165,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#sf-continue');
     await page.waitForSelector('#file-dialog', { state: 'detached' });
     await page.waitForSelector('#ring-moment');
+    await page.waitForFunction(() => !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
     await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
     await page.waitForFunction(() => !document.querySelector('#ring-moment .pv-wait'), null, { timeout: 5000 }).catch(() => {});
     const shot = await page.evaluate(() => {
@@ -9172,6 +9181,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     });
     const champ = (await saved(page)).world.promotion?.title?.holder ?? null;
     await ctx.close();
+    globalThis.__finishBlock = undefined;
     const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
     check(shot.kind === 'called_off' && champ === null && shot.poses === 3 && shot.fists > 0 && /^Saturday's main event$/.test(shot.lab)
       && / and /.test(shot.head) && !/ beat /.test(shot.head) && /won by disqualification, \d+ min\.$|^A disqualification, \d+ min\.$/.test(shot.line)
@@ -11562,6 +11572,158 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(rows.length === 4 && rows.every((r) => r.word === 'Locked' && r.clear && (/draw$/.test(r.what) ? r.title === 'Locked in' : /^Locked in: .+ wins$/.test(r.title) && / wins/.test(r.what))) && errors.length === 0,
       `the running order's locked rows read "Locked", clear of Change, the winner beneath (${JSON.stringify(rows)}; ${errors.join(' | ').slice(0, 200)})`);
+  }
+  // 188. The painted finish (the painted-finishes plan, Task 5; I323): check 140's crowning night, its two wrestlers
+  // painted, shows the painted moment, the front rows rising at the impact, then a cut to its result, on canvases in the
+  // pixel shot's 5:3 place; the figures are the bout's own wrestlers by ID (the new champion first), not the billed
+  // names. A reload shows the result still, the moment not replayed. With the finish files missing (a pinned build whose
+  // hashed file is gone), the pixel shot and no error, one console note; with them slower than 4 s once the picture is in
+  // view, the pixel shot, and no swap when they arrive. Reduced motion draws the result only. Leaving the results before
+  // the art arrives and opening them again shows the painted result, never a swap while in view.
+  {
+    const hook = (v) => { globalThis.__finishBlock = v; };
+    // Waits that must not take the harness's way past the results (shimResults continues when a selector is absent).
+    const until = (page, sel, ms) => page.waitForFunction((x) => !!document.querySelector(x), sel, { timeout: ms }).catch(() => {});
+    // The page's own console: errors (the browser's line for a missing file apart, which no page code writes) and notes.
+    const watch = (page) => {
+      const out = { errors: [], notes: [], loads: 0 };
+      page.on('console', (m) => { const t = m.text(); if (m.type() === 'error') { if (/^Failed to load resource/.test(t)) out.loads++; else out.errors.push(t); } else if (/^finish: /.test(t)) out.notes.push(t); });
+      return out;
+    };
+    const toRing = async (page, reduced) => {
+      if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.click('#new-game');
+      await page.click('#scenario-sandbox-year');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#draft-start', { timeout: 60000 });
+      await page.click('#draft-start');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#intro-close');
+      await page.click('#play-ahead summary');
+      await page.click('#play-go');
+      await page.waitForSelector('#recap');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+      await page.click('#card-tab-big');
+      await page.waitForSelector('#big-card .bout.main');
+      await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+      await runCards(page);
+      await page.waitForSelector('#sf-continue', { timeout: 120000 });
+      await page.click('#sf-continue');
+      await page.waitForSelector('#file-dialog', { state: 'detached' });
+      await page.waitForSelector('#ring-moment', { timeout: 120000 });
+      await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
+    };
+    const state = (page) => page.evaluate(() => {
+      const f = document.querySelector('#ring-moment');
+      if (!f) return null;
+      const cs = [...f.querySelectorAll('canvas.finish-paint')], res = f.querySelector('canvas.fp-result');
+      let paint = false;
+      try { if (res) { const d = res.getContext('2d').getImageData(0, 0, res.width, res.height).data; for (let i = 3; i < d.length; i += 4 * 101) if (d[i] > 0) { paint = true; break; } } } catch { paint = 'unreadable'; }
+      const r = res?.getBoundingClientRect();
+      return { art: f.dataset.art ?? null, fighters: f.dataset.fighters ?? '', canvases: cs.map((c) => [...c.classList].filter((k) => k !== 'finish-paint').join(' ')),
+        anim: !!f.querySelector('.finish-frame.pv-anim'), svg: !!f.querySelector('svg.ring-shot'), paint,
+        visible: !!res && res.checkVisibility() && r.width >= 200 && Math.abs(r.width / r.height - 5 / 3) < 0.02, result: res ? Number(getComputedStyle(res).opacity) : null,
+        label: f.querySelector('.finish-frame, svg.ring-shot')?.getAttribute('aria-label') ?? '' };
+    });
+    // The art's state while the picture is in view, every 100 ms for `ms`.
+    const watchArt = async (page, ms) => { const out = [], t0 = Date.now(); while (Date.now() - t0 <= ms) { out.push([Date.now() - t0, await page.$eval('#ring-moment', (f) => f.dataset.art ?? null)]); await page.waitForTimeout(100); } return out; };
+    // A fresh browser on the same save: nothing cached, the files asked for again.
+    const reopen = async (store, v) => {
+      hook(v);
+      const x = await fresh(browser);
+      const w = watch(x.page);
+      await x.page.evaluate((s) => { localStorage.clear(); for (const [k, val] of Object.entries(s)) localStorage.setItem(k, val); }, store);
+      await x.page.reload();
+      await continueRun(x.page);
+      await x.page.waitForSelector('#ring-moment', { timeout: 60000 });
+      await x.page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
+      return { ...x, w };
+    };
+    let painted, frames, fighters, expected, reload, blocked, slow, slowArt, reduced, left, back, backArt;
+    try {
+      hook(undefined);
+      const { ctx, page, errors } = await fresh(browser);
+      const w = watch(page);
+      await toRing(page);
+      await until(page, '#ring-moment[data-art="painted"] .finish-frame.pv-anim:not(.pv-wait)', 8000);
+      painted = await state(page);
+      // Every animation of the frame held at a moment from its start (the lead-in --rs0 included).
+      const at = (t) => page.evaluate((t) => {
+        const fr = document.querySelector('#ring-moment .finish-frame');
+        if (!fr) return null;
+        const v = (k) => parseFloat(getComputedStyle(fr).getPropertyValue(k)) || 0, rs0 = v('--rs0'), hit = v('--hit'), cut = v('--cut');
+        const when = t === 'start' ? 0.05 : t === 'risen' ? cut - 0.02 : 3;
+        for (const a of fr.getAnimations({ subtree: true })) { a.pause(); a.currentTime = (rs0 + when) * 1000; }
+        const op = (k) => Number(getComputedStyle(fr.querySelector(`.${k}`)).opacity);
+        return { hit, cut, moment: op('fp-moment'), react: op('fp-react'), result: op('fp-result') };
+      }, t);
+      frames = { start: await at('start'), risen: await at('risen'), held: await at('held') };
+      const sv = await saved(page);
+      const holder = sv.world.promotion?.title?.holder ?? null;
+      const main = sv.reports.at(-1)?.nights.find((n) => n.kind !== 'loop')?.matches.find((m) => m.ids?.includes(holder));
+      expected = main ? [holder, main.ids.find((x) => x !== holder)].join(' ') : null;
+      fighters = { errors: [...errors, ...w.errors], notes: w.notes };
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#ring-moment', { timeout: 60000 });
+      await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
+      await until(page, '#ring-moment[data-art="painted"]', 8000);
+      reload = { ...(await state(page)), errors: [...errors, ...w.errors] };
+      const store = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])));
+      await ctx.close();
+      // The files missing: a true 404 here (a real host's HTML answer errors the same way in an <img>).
+      const b = await reopen(store, 'block');
+      await until(b.page, '#ring-moment[data-art="pixel"]', 8000);
+      await b.page.waitForTimeout(500);
+      blocked = { ...(await state(b.page)), errors: [...b.errors, ...b.w.errors], notes: b.w.notes, loads: b.w.loads };
+      await b.ctx.close();
+      // The files slower than the wait: the pixel shot by 4.5 s from in view, and still at 7 s, after they arrived.
+      const s = await reopen(store, 6000);
+      slowArt = await watchArt(s.page, 7200);
+      slow = { ...(await state(s.page)), errors: [...s.errors, ...s.w.errors], notes: s.w.notes };
+      await s.ctx.close();
+      hook(undefined);
+      // Reduced motion, on the first visit: the result canvas only.
+      const rm = await fresh(browser);
+      const rw = watch(rm.page);
+      await toRing(rm.page, true);
+      await until(rm.page, '#ring-moment[data-art="painted"]', 8000);
+      reduced = { ...(await state(rm.page)), motion: await rm.page.evaluate(() => document.documentElement.dataset.motion), errors: [...rm.errors, ...rw.errors] };
+      await rm.ctx.close();
+      // Leave and return: in view and waiting, Continue while the art is still on its way; stay away past the wait (the
+      // left frame's timer runs out, the art arrives), then See the results.
+      hook(3000);
+      const lr = await fresh(browser);
+      const lw = watch(lr.page);
+      await toRing(lr.page);
+      await until(lr.page, '#ring-moment .finish-frame[style*="--rs0"]', 5000);
+      left = await state(lr.page);
+      await lr.page.click('#results-continue');
+      await lr.page.waitForSelector('#last-week-line', { timeout: 60000 });
+      await lr.page.waitForTimeout(7000);
+      await lr.page.click('#see-results');
+      await lr.page.waitForSelector('#ring-moment', { timeout: 60000 });
+      await lr.page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
+      backArt = await watchArt(lr.page, 3000);
+      back = { ...(await state(lr.page)), errors: [...lr.errors, ...lw.errors], notes: lw.notes };
+      await lr.ctx.close();
+    } finally {
+      hook(undefined);
+    }
+    const firstPixel = (slowArt ?? []).find(([, a]) => a === 'pixel')?.[0] ?? Infinity;
+    const noSwap = (seq, to) => { const k = seq.findIndex(([, a]) => a === to); return k >= 0 && seq.slice(0, k).every(([, a]) => a === 'waiting') && seq.slice(k).every(([, a]) => a === to); };
+    const ok = painted?.art === 'painted' && painted.canvases.join(',') === 'fp-moment,fp-react,fp-result' && painted.visible && painted.paint === true && !painted.svg && painted.anim
+      && /holds the Heavyweight Championship over (his|her) head while the referee raises (his|her) hand/.test(painted.label)
+      && frames.start?.moment === 1 && frames.start.react === 0 && frames.start.result === 0 && frames.risen?.moment === 1 && frames.risen.react === 1 && frames.risen.result === 0
+      && frames.held?.moment === 0 && frames.held.react === 0 && frames.held.result === 1 && frames.start.cut > frames.start.hit
+      && expected !== null && painted.fighters === expected && fighters.errors.length === 0 && fighters.notes.length === 0
+      && reload?.art === 'painted' && reload.canvases.join(',') === 'fp-result' && !reload.anim && reload.visible && reload.result === 1 && reload.paint === true && !reload.svg && reload.errors.length === 0
+      && blocked?.art === 'pixel' && blocked.svg && blocked.canvases.length === 0 && blocked.errors.length === 0 && blocked.notes.length === 1
+      && slow?.art === 'pixel' && slow.svg && slow.canvases.length === 0 && firstPixel <= 4500 && noSwap(slowArt, 'pixel') && slowArt.at(-1)[0] >= 7000 && slow.errors.length === 0 && slow.notes.length === 1
+      && reduced?.motion === 'off' && reduced.art === 'painted' && reduced.canvases.join(',') === 'fp-result' && !reduced.anim && reduced.result === 1 && reduced.paint === true && reduced.errors.length === 0
+      && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0;
+    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]) }).slice(0, 4000)})`);
   }
   await browser.close();
   server.close();

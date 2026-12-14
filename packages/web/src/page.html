@@ -2104,6 +2104,18 @@ button:disabled .kbd-hint { opacity: .5; }
 .ring-moment .ring-pic { display: block; line-height: 0; }
 .ring-moment .ring-pic.pv-anim { cursor: pointer; }
 .ring-moment .ring-shot { display: block; width: 100%; height: auto; aspect-ratio: 80 / 48; image-rendering: pixelated; border-radius: 4px; }
+/* The painted finish (I323) in the same 5:3 box, dark while its files load. Three canvases painted once each: the moment,
+   the moment with the front rows up (faded in at --hit), and the result (cut to at --cut, the pixel shot's length). With
+   no reveal to play, or Motion off, only the result shows. */
+.ring-moment .finish-frame { position: relative; display: block; width: 100%; aspect-ratio: 5 / 3; border-radius: 4px; overflow: hidden; background: #0b0f18; }
+.ring-moment .finish-paint { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.ring-moment .finish-frame.fp-drawn .fp-result { opacity: 1; }
+:root[data-motion="on"] .finish-frame.pv-anim .fp-moment { opacity: 1; animation: fp-off .01s steps(1, end) calc(var(--rs0, 0s) + var(--cut)) forwards; }
+:root[data-motion="on"] .finish-frame.pv-anim .fp-react { animation: fp-rise .2s ease-out calc(var(--rs0, 0s) + var(--hit)) both, fp-off .01s steps(1, end) calc(var(--rs0, 0s) + var(--cut)) forwards; }
+:root[data-motion="on"] .finish-frame.pv-anim .fp-result { opacity: 0; animation: fp-on .01s steps(1, end) calc(var(--rs0, 0s) + var(--cut)) forwards; }
+@keyframes fp-rise { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fp-off { from, to { opacity: 0; } }
+@keyframes fp-on { from, to { opacity: 1; } }
 .ring-moment .rm-copy { display: grid; gap: 4px; align-content: center; justify-items: start; }
 .ring-moment .label, .ring-moment .note { color: #a3b2c4; }
 .ring-moment b { font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: .02em; text-transform: uppercase; color: #fff; }

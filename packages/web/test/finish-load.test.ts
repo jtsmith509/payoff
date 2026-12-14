@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { finishBase, loadImages, loadedImages, prefetch, WAIT_MS } from '../src/finish-load';
+
+/**
+ * A stand-in for the browser's Image: it loads (or errors, for a name with "missing" in it) a tick after `src` is set,
+ * the way an <img> answers. A real host answers a missing hashed file with the HTML page and a 200, which an <img>
+ * can't decode: it errors, as here.
+ */
+class FakeImage {
+  static made: string[] = [];
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  naturalWidth = 0;
+  decoding = '';
+  #src = '';
+  get src() { return this.#src; }
+  set src(v: string) {
+    this.#src = v;
+    FakeImage.made.push(v);
+    setTimeout(() => {
+      if (v.includes('missing')) { this.onerror?.(); return; }
+      this.naturalWidth = 10;
+      this.onload?.();
+    }, 0);
+  }
+}
+const g = globalThis as { Image?: unknown };
+let was: unknown;
+beforeEach(() => { was = g.Image; g.Image = FakeImage; FakeImage.made = []; });
+afterEach(() => { g.Image = was; });
+
+describe('finish-load', () => {
+  it('finishBase: the site root on payoffwrestling.com hosts, relative elsewhere', () => {
+    for (const h of ['payoffwrestling.com', 'beta.payoffwrestling.com', 'www.payoffwrestling.com']) expect(finishBase({ hostname: h })).toBe('/finishes/');
+    for (const h of ['claude.ai', '127.0.0.1', 'payoff.jtsmith509.workers.dev', 'notpayoffwrestling.com', 'payoffwrestling.com.evil.io']) expect(finishBase({ hostname: h })).toBe('finishes/');
+  });
+
+  it('waits up to four seconds', () => {
+    expect(WAIT_MS).toBe(4000);
+  });
+
+  it('loadImages: a map by file name, each file fetched from the base', async () => {
+    const m = await loadImages(['a.11111111.webp', 'b.22222222.webp'], 'finishes/');
+    expect([...m.keys()]).toEqual(['a.11111111.webp', 'b.22222222.webp']);
+    expect(FakeImage.made).toEqual(['finishes/a.11111111.webp', 'finishes/b.22222222.webp']);
+  });
+
+  it('loadImages is memoized per file: a second call reuses the first load', async () => {
+    const one = loadImages(['memo.33333333.webp'], '/finishes/');
+    const two = loadImages(['memo.33333333.webp', 'other.44444444.webp'], '/finishes/');
+    const [a, b] = await Promise.all([one, two]);
+    expect(FakeImage.made.filter((s) => s.includes('memo.'))).toEqual(['/finishes/memo.33333333.webp']);
+    expect(a.get('memo.33333333.webp')).toBe(b.get('memo.33333333.webp'));
+  });
+
+  it('loadImages rejects when any file fails (an <img> fed the host\'s HTML page errors)', async () => {
+    await expect(loadImages(['ok.55555555.webp', 'missing.66666666.webp'], 'finishes/')).rejects.toThrow(/missing\.66666666\.webp/);
+  });
+
+  it('a failed file stays failed for the visit: no second fetch', async () => {
+    await expect(loadImages(['missing.77777777.webp'], 'finishes/')).rejects.toThrow();
+    await expect(loadImages(['missing.77777777.webp'], 'finishes/')).rejects.toThrow();
+    expect(FakeImage.made.filter((s) => s.includes('missing.77777777'))).toHaveLength(1);
+  });
+
+  it('prefetch fills the same memo, and a failed prefetch rejects nothing', async () => {
+    let unhandled = 0;
+    const count = () => { unhandled++; };
+    process.on('unhandledRejection', count);
+    try {
+      prefetch(['head-x.88888888.webp', 'missing.99999999.webp'], '/finishes/');
+      await new Promise((r) => setTimeout(r, 5));
+      await loadImages(['head-x.88888888.webp'], '/finishes/');
+      expect(FakeImage.made.filter((s) => s.includes('head-x.'))).toHaveLength(1);
+      expect(unhandled).toBe(0);
+    } finally {
+      process.off('unhandledRejection', count);
+    }
+  });
+
+  it('loadedImages: the map at once when every file is in, null while any is pending or failed', async () => {
+    expect(loadedImages(['now.aaaaaaaa.webp'], 'finishes/')).toBeNull();
+    const p = loadImages(['now.aaaaaaaa.webp'], 'finishes/');
+    expect(loadedImages(['now.aaaaaaaa.webp'], 'finishes/')).toBeNull();
+    await p;
+    expect(loadedImages(['now.aaaaaaaa.webp'], 'finishes/')?.get('now.aaaaaaaa.webp')).toBeInstanceOf(FakeImage);
+    await expect(loadImages(['missing.bbbbbbbb.webp'], 'finishes/')).rejects.toThrow();
+    expect(loadedImages(['now.aaaaaaaa.webp', 'missing.bbbbbbbb.webp'], 'finishes/')).toBeNull();
+  });
+});
