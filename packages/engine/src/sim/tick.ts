@@ -12,7 +12,7 @@ import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, Fini
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
-import { PROMO_BEFORE_LIFT, PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoProblems, promoTerm, toneDrivers, toneOf, type PromoEffect } from '../rel/promos';
+import { PROMO_BEFORE_LIFT, PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoLifts, promoProblems, promoTerm, toneDrivers, toneOf, type PromoEffect } from '../rel/promos';
 import { PREMISE_PAYOFF, bookerPremise, openPremise, premiseProblems, readPremise, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { FEUD_GROW_HEAT, cooling, feudProblems, feudWeek, type FeudCtx } from '../rel/feuds';
 import { REPEAT_BEAT, townWeek } from '../rel/towns';
@@ -21,6 +21,7 @@ import { billedWeight, ringStyleOf } from '../gen/profile';
 import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
+import { starsFrom } from '../match/quality';
 import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
 import { buildBuzz, eventAdjustRates, isBuildWeek, isEventBudgetWeek, nextReputation, promiseGap, promotionPlan, type ShowPromise } from '../econ/event';
 import { advertisedIndices, cardAppeals, nightPromoSpend } from '../econ/attendance-model';
@@ -1080,7 +1081,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // A promo-only speaker counts as booked that week (D211).
   const bookedThisWeek = new Set<string>([cards.loop, cards.big].flatMap((cd) => (cd ? [...cd.matches.flatMap((m) => [...m.wrestlers]), ...(promoOn ? (cd.segments ?? []).map((s) => s.wrestlerId) : [])] : [])));
   /** Each owner-or-booker promo's week under the promo rules (D211), by card and segment, for its effect event. */
-  const promoWeek = new Map<string, { seg: SegmentBooking; cardId: string; focus: 'self' | 'match'; tone: 'over' | 'heat'; placed: boolean; nights: number; exposure: number; targetLoss: number; face: number; heel: number; feud: PromoEffect['feud'] }>();
+  const promoWeek = new Map<string, { seg: SegmentBooking; cardId: string; focus: 'self' | 'match'; tone: 'over' | 'heat'; placed: boolean; nights: number; exposure: number; targetLoss: number; face: number; heel: number; feud: PromoEffect['feud']; opened?: { stars: number; nights: number }; closed?: string[] }>();
+  /** The promo ends (D218), null without them: the two lifts, and each town's closing lift waiting for its next show. */
+  const ends = promoOn ? promoLifts(world) : null;
+  const closerLifts = new Map<string, number>(ends ? world.towns.flatMap((t) => (t.closerLift !== undefined ? [[t.id, t.closerLift] as const] : [])) : []);
   /** The week's tone drivers on each speaker's grades (D211). */
   const toneWeek = new Map<string, { face: number; heel: number }>();
   /** Who pushed himself on the microphone this week, and who worked a main event or semi-main (D211: the streak). */
@@ -1146,15 +1150,18 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const price = nightPrice(frozen, night);
     const extraShows = showsInTown.get(town.id) ?? 0;
     showsInTown.set(town.id, extraShows + 1);
+    // The promo ends (D218): a closing promo's lift waiting here is spent tonight (the new market keeps none).
+    const crowdLift = ends && !inMarket ? closerLifts.get(town.id) : undefined;
+    if (crowdLift !== undefined) closerLifts.delete(town.id);
     const drawn = inMarket ? marketHouse(town.capacity, card, (id) => tv0?.recognition[id]?.[town.id] ?? 0, world.admission ? { price, c } : undefined)
-      : hooks.attendance({ constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw });
+      : hooks.attendance({ constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw, ...(crowdLift !== undefined ? { crowdLift } : {}) });
     const attendance = typeof drawn === 'number' ? drawn : drawn.attendance;
     const appeal = typeof drawn === 'number' ? null : drawn.appeal ?? null;
     const demandM = typeof drawn === 'number' ? null : drawn.demand ?? null;
     if (!Number.isSafeInteger(attendance) || attendance < 0 || attendance > town.capacity) {
       throw new Error(`tick: attendance ${attendance} in ${town.id} must be an integer in [0, ${town.capacity}]`);
     }
-    emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, capacity: town.capacity, price, appeal, demand: demandM, matches: card.length, emergency });
+    emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, capacity: town.capacity, price, appeal, demand: demandM, matches: card.length, emergency, ...(crowdLift !== undefined ? { closerLift: crowdLift } : {}) });
     if (night.cardKind === 'tentpole') lastTentpole = Object.freeze({ year: cal.year, attendance, capacity: town.capacity });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
@@ -1170,6 +1177,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     /** Promos placed after a bout (D211), run once its result is in; and tonight's heat lift on the bouts a promo sells. */
     const afterBout = new Map<string, SegmentBooking[]>();
     const lift = new Map<string, number>();
+    /** The promo ends (D218): tonight's first bout's lift, and the promos that opened the show for it. */
+    let openerLift: number | undefined;
+    const openedBy: string[] = [];
     if (promoOn) {
       for (const seg of locked.segments ?? []) {
         const p = placeOf(seg);
@@ -1220,6 +1230,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const afterWin = placed && p!.when === 'after' && anchorWinner!.winnerId === who;
       const afterLoss = placed && p!.when === 'after' && anchorWinner!.winnerId !== null && anchorWinner!.winnerId !== who;
       if (placed && p!.when === 'before') lift.set(anchor!.id, PROMO_BEFORE_LIFT);
+      // The promo ends (D218): before tonight's first bout it warms the house; after tonight's main event it sells the
+      // town's next show (a newer closer replaces one waiting).
+      if (ends && placed && p!.when === 'before' && anchor === card[0]) { openerLift = ends.opener; openedBy.push(key); }
+      if (ends && placed && p!.when === 'after' && anchor === card[card.length - 1] && !inMarket) {
+        closerLifts.set(town.id, ends.closer);
+        if (!(pw0.closed ??= []).includes(town.id)) pw0.closed.push(town.id);
+      }
       const slot = slotOf.get(who);
       // A promo-only speaker weighs as the opener (D211).
       const wPos = positionWeight(slot === undefined ? 'opener' : labels[slot]!, c);
@@ -1293,7 +1310,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
         constants: c, match: m, night, town, cardKind: locked.kind, position: label, indexFromOpener: i, matchCount: card.length,
         shares: shares[i]!, frozen, rng: rng.match, aiRng: rng.ai, announcerEstimate, ...(forcedFinish ? { forcedFinish } : {}), ...(moveCtx ? { moves: moveCtx } : {}),
         ...(lift.has(m.id) ? { heatLift: lift.get(m.id)! } : {}),
+        ...(i === 0 && openerLift !== undefined ? { openerLift } : {}),
       });
+      // What the opener's lift added to the bout (D218): its stars against the same rating without the lift, capped as it was.
+      if (i === 0 && openerLift !== undefined && outcome.starsRaw !== null && outcome.mOut !== undefined && outcome.mOut !== null) {
+        const bare = starsFrom(outcome.mOut / openerLift, c);
+        const added = outcome.starsRaw - ((outcome.offenders?.length ?? 0) > 0 ? Math.min(bare, 2) : bare);
+        for (const k of openedBy) { const pw = promoWeek.get(k)!; const o = (pw.opened ??= { stars: 0, nights: 0 }); o.stars += added; o.nights += 1; }
+      }
       if (outcome.offenders && outcome.offenders.length > 0) incidents.push({ match: m, offenders: outcome.offenders });
       validateOutcome(m, outcome);
       // What the crowd saw of the moves: who went for his, whether he hit it, and whether it took the deciding fall.
@@ -1602,6 +1626,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       segmentId: seg.id, cardId: pw.cardId, wrestlerId: seg.wrestlerId, targetId: seg.targetId ?? null, focus: pw.focus, tone: pw.tone,
       at: placeOf(seg)?.when ?? null, anchorId: placeOf(seg)?.matchId ?? null, placed: pw.placed, ran: pw.nights > 0, nights: pw.nights,
       starPower: pw.exposure, targetStarPower: pw.targetLoss, feud: pw.feud, face: pw.face, heel: pw.heel,
+      ...(ends && pw.opened ? { opened: pw.opened.stars / pw.opened.nights } : {}),
+      ...(ends && pw.closed ? { closed: { lift: ends.closer, towns: pw.closed } } : {}),
     } satisfies PromoEffect);
   }
 
@@ -1696,7 +1722,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
     const reputation = nextReputation(t.reputation, townPromises.get(t.id) ?? [], c);
     townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation, promises: (townPromises.get(t.id) ?? []).map((p) => ({ kind: p.kind, spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: p.delivered, gap: promiseGap(p, c), cancelled: p.cancelled ?? false })) });
-    return Object.freeze({ ...t, buzz, popularity, reputation });
+    if (!ends) return Object.freeze({ ...t, buzz, popularity, reputation });
+    // The promo ends (D218): a closing lift still waiting for the town's next show.
+    const { closerLift: _spent, ...t0 } = t;
+    const waiting = closerLifts.get(t.id);
+    return Object.freeze({ ...t0, buzz, popularity, reputation, ...(waiting !== undefined ? { closerLift: waiting } : {}) });
   });
   // Organization Prestige (§6.7) from the week's crowds, stars and the towns' updated buzz.
   const allStars = [...townShows.values()].flatMap((t) => t.stars);

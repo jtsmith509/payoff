@@ -153,6 +153,10 @@ export interface PromoEffect {
   /** The drivers it put on his Face and Heel grades. */
   readonly face: number;
   readonly heel: number;
+  /** Under the promo ends (D218): it opened the show, and the stars its lift added to the first bout, a mean over the nights it lifted it. */
+  readonly opened?: number;
+  /** Under the promo ends (D218): it closed the show, and the towns whose next crowd it lifts, by this share. */
+  readonly closed?: { readonly lift: number; readonly towns: readonly string[] };
 }
 
 /** What `promoProblems` reads about the world. */
