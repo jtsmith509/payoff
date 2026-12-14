@@ -67,7 +67,7 @@ function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'u
   const mk = (frame: FlashId, a: string): Beat3 => ({ frame, a, b: other(a) });
   const matThenCount = rnd() < 0.5;
   const plainShort = tier === 'under' && pin && !dirty && !close && !m.upset && !falls && n === 2;
-  if (plainShort) return [{ frame: 'mat', a: W!, b: L }, { frame: 'count', a: W!, b: L }];
+  if (plainShort) return [{ frame: rnd() < 0.5 ? 'chop' : 'mat', a: L, b: W! }, { frame: 'count', a: W!, b: L }]; // the loser on top first, then the pin
 
   const wides: Beat3[] = [];
   let ending: FlashId[] = [];
@@ -87,13 +87,13 @@ function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'u
   ending = finish ? [] : pin ? (matThenCount && wides.length + 2 <= n ? ['mat', 'count'] : ['count']) : ['crowd'];
   const slots = new Map<number, FlashId[]>();
   // Fill to the target. Layout is kept as a list of wides and the inserts cut after them; gap inserts keep wide runs at two.
-  const layout = (): Array<{ f: FlashId; w: number | null }> => {
-    const out: Array<{ f: FlashId; w: number | null }> = [];
+  const layout = (): Array<{ f: FlashId; w: number | null; from: number }> => {
+    const out: Array<{ f: FlashId; w: number | null; from: number }> = [];
     let run = 0;
     wides.forEach((w, i) => {
-      out.push({ f: w.frame, w: i }); run++;
+      out.push({ f: w.frame, w: i, from: i }); run++;
       const more = slots.get(i);
-      if (more) { for (const f of more) out.push({ f, w: null }); run = 0; } else if (run === 2 && i < wides.length - 1) { out.push({ f: i % 2 === 0 ? 'chop' : 'mat', w: null }); run = 0; }
+      if (more) { for (const f of more) out.push({ f, w: null, from: i }); run = 0; } else if (run === 2 && i < wides.length - 1) { out.push({ f: i % 2 === 0 ? 'chop' : 'mat', w: null, from: i }); run = 0; }
     });
     return out;
   };
@@ -122,7 +122,7 @@ function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'u
     trial();
     if (size() > n) { wides.splice(0, wides.length, ...snap.wides); slots.clear(); for (const [k, v] of snap.slots) slots.set(k, v); loserEnd = snap.loserEnd; if (size() + 1 > n) break; }
   }
-  const seq = layout().map((x): Beat3 => (x.w !== null ? wides[x.w]! : { frame: x.f, a: ids[0], b: ids[1] }));
+  const seq = layout().map((x): Beat3 => (x.w !== null ? wides[x.w]! : { frame: x.f, a: wides[x.from]!.a, b: wides[x.from]!.b }));
   const end = ending.map((f): Beat3 => ({ frame: f, a: W ?? ids[0], b: W === null ? ids[1] : L }));
   return [...seq, ...end];
 }

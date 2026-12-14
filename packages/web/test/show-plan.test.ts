@@ -35,6 +35,29 @@ describe('planShow', () => {
       }
     }
   });
+  it('every bout with a winner has a loser-led beat (wide or insert) before the winner\'s first beat', () => {
+    for (let week = 1; week <= 40; week++) {
+      for (const b of plan({ week }).bouts) {
+        if (!night().matches[b.index]!.winner) continue;
+        const beats = b.frames.slice(1);
+        const w = beats.findIndex((f) => f.a === `a${b.index}`);
+        expect(w).toBeGreaterThan(0);
+        expect(beats[0]!.a).toBe(`b${b.index}`);
+      }
+    }
+  });
+  it('a mid-bout insert takes the a of the beat it follows; ending inserts keep the winner', () => {
+    for (let week = 1; week <= 40; week++) {
+      for (const b of plan({ week, finishBout: 4 }).bouts) {
+        b.frames.forEach((f, i) => {
+          if (i <= 1 || WIDE.includes(f.frame)) return;
+          const prev = b.frames[i - 1]!;
+          const ending = i >= b.frames.length - 2 && ['count', 'crowd', 'mat'].includes(f.frame) && (f.frame !== 'mat' || b.frames[i + 1]?.frame === 'count');
+          if (!ending && (f.frame === 'chop' || f.frame === 'mat') && b.index !== 3) expect(f.a).toBe(prev.a);
+        });
+      }
+    }
+  });
   it('the last wide beat before the ending has the winner as a', () => {
     for (let week = 1; week <= 30; week++) {
       for (const fb of [null, 4]) {
