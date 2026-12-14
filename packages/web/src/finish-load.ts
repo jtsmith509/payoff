@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * The painted finish's files, loaded beside the page (the painted-finishes plan, Task 5). Each file loads once per visit
  * through an <img>: a real host answers a missing hashed file with the HTML page and a 200 (the Worker's single-page

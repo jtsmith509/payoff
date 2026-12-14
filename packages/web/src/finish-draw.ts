@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * The painted finish's compositor: draws a `PaintingPlan` onto a 720 x 432 canvas. The pure parts (head placement,
  * the grey-layer multiply tint, the per-pixel head recolour and its shading) need no DOM; only `drawPainting` touches

@@ -1,5 +1,7 @@
 # Finish brief (BACKLOG 76, the wrestling itself)
 
+**Status:** art approved (batches 1 to 5, 2026-12-13) and in the game (I323, 2026-12-14): the results show the painted finish, composited from the real wrestlers, with the pixel ring shot as the fallback. The owner approved the game's own composites on 2026-12-14.
+
 The brief for the painted match finishes that replace the pixel ring shot: the picture of the main event's decisive
 moment that opens the results on a big night. The images are generated outside this repo (by Codex) and delivered here;
 the game code that shows them is written separately. This file is the contract between the two: what each image shows,
