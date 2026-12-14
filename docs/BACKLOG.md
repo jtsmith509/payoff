@@ -621,14 +621,6 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 - **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed). The start year is settled: January 1952, for eight years (item 86, 2026-12-14).
 - **The owner's redesign (2026-12-14), item 86:** the sandbox as an eight-year game ending on January 1, 1960; storylines in an area of their own; every feature an Evolution.
 
-## 72. Easy's Three Saturdays advice without the move rules (raised 2026-12-10)
-
-**Status:** raised — the benchmark's bar 1 missed when the moves were parked · I302, `docs/SATURDAYS-REPORT.md`
-
-Without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
-
-Also in scope (the designer, 2026-12-12): under the feud rules (0.64.0) bar 3's star plan, tied with `local-loss` before, trails it by three points and two (`docs/SATURDAYS-REPORT.md`); why was not looked into.
-
 ## 74. Into the 1960s (raised 2026-12-11)
 
 **Status:** raised — to explore after the 1950s universe (item 71) · ties items 19, 22, 26, 47
@@ -944,6 +936,14 @@ Book a Feud opens on the roster: pick either wrestler, compare opponents the way
 
 - *Status:* built: the wrestler card (I196, I201) and the world cards (I222).
 Click a name to open its card; close it to return exactly where you were. A wrestler's card reads like a program over the office file; the promotion, the circuit and each of the five buildings share the same frame. Planned in `docs/PROFILES-PLAN.md`: the wrestler card with Book a Feud (item 40), the world cards second. Item 36's next venue art and item 38's style meet the circuit and venue cards.
+
+### 72. Easy's Three Saturdays advice without the move rules (raised 2026-12-10)
+
+**Shipped:** closed by the owner's call ("Keep +5, try a fix, else close", D219, I330, 2026-12-14). At his last date the advice keeps the star plan only while the prospect is within 16 Star Power under the takeover; further off, the Saturday after goes to Millbrook (engine 0.66.0). No signal cleared +5 on both judgment sets, so bar 1 is now "ties or beats every fixed plan". The advice ties `town2` on both: 66% and 75%. Bar 3's star gap is the hedge's honest cost: his second date in Millbrook's smaller hall earns the prospect less Star Power. `docs/SATURDAYS-REPORT.md` has the signals tried and the numbers.
+
+As raised: without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
+
+Also in scope (the designer, 2026-12-12): under the feud rules (0.64.0) bar 3's star plan, tied with `local-loss` before, trails it by three points and two (`docs/SATURDAYS-REPORT.md`); why was not looked into.
 
 ## 78. The mobile milestone (raised 2026-12-13, from the mobile playtest of 0.65.0 · a3945f4)
 

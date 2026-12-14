@@ -34,7 +34,7 @@ Each plan has a checkpoint: the money plan his dates' net projected against thre
 
 ### The pass bar and the seeds
 
-The bar was set before the work: (1) `advice` at least 5 points over the best fixed policy, and at least 60%; (2) on the seeds the best fixed policy loses, `advice` wins at least a third; (3) each plan's policy meets its own ending at least as often as the fixed policy aimed at it (money: `cash` at $3.50; the star: `local-loss`; Millbrook: the best `town` route). Tune on seeds 1–40, judge once on 201–300; on a miss, fix on 1–40 and judge on 301–400. After the miss on 301–400 the designer chose a fix on 1–40 and one more judgment, on fresh seeds 401–500.
+The bar was set before the work: (1) `advice` at least 5 points over the best fixed policy, and at least 60% (lowered by D219 in 2026-12 to "ties or beats every fixed policy": see the redesign below); (2) on the seeds the best fixed policy loses, `advice` wins at least a third; (3) each plan's policy meets its own ending at least as often as the fixed policy aimed at it (money: `cash` at $3.50; the star: `local-loss`; Millbrook: the best `town` route). Tune on seeds 1–40, judge once on 201–300; on a miss, fix on 1–40 and judge on 301–400. After the miss on 301–400 the designer chose a fix on 1–40 and one more judgment, on fresh seeds 401–500.
 
 **The rules.** The page always plays under the New Game rules (moves, halls and admission), whose bars are $4,500 and 2,350. `sim saturdays` without `--admission on` plays without them (bars $2,000 and 2,100). The first round of tuning and the look at 201–300 ran without them by mistake; everything after ran with `--admission on`.
 
@@ -105,11 +105,69 @@ Bar 2 moved from met to missed on both sets, each by under one seed; bar 3 is me
 | 401–500 | 65.0% | `town2` 66.0% | missed (71% needed) | 10 of 34: missed (11.3 needed) | 52 (52) · 35 (38) · 66 (66): star missed |
 | 501–600 | 70.0% | `town2` 73.0% | missed (78% needed) | 7 of 27: missed (9 needed) | 53 (53) · 41 (43) · 73 (73): star missed |
 
-Bars 1 and 2 are missed as under the finishes rules. Bar 3's star plan, tied with `local-loss` before, now trails it by three points and two; why was not looked into. Recorded, not tuned: a fix would be tuned on 1–40 and judged on fresh seeds, a designer's call. The designer folded it into Parking lot entry 72 on 2026-12-12, so the redesign takes it with bars 1 and 2.
+Bars 1 and 2 are missed as under the finishes rules. Bar 3's star plan, tied with `local-loss` before, now trails it by three points and two; why was not looked into (it is the hedge: see the redesign below). Recorded, not tuned: a fix would be tuned on 1–40 and judged on fresh seeds, a designer's call. The designer folded it into Parking lot entry 72 on 2026-12-12, so the redesign takes it with bars 1 and 2.
+
+**The redesign without the move rules (engine 0.66.0, BACKLOG 72, D219, I330).** The owner: "Keep +5, try a fix, else close" (spec `docs/superpowers/specs/2026-12-14-easy-saturdays-advice-design.md`). Every run is under a new game's rules (`--promos on`: halls, admission, finishes, feuds and promos, no moves). Before the work, on engine 0.65.0:
+
+| Seeds | `advice` | Best fixed | Bar 2 | Bar 3 (money · star · town) |
+|---|---:|---|---|---|
+| 401–500 | 63.0% | `town2` 66.0% | 9 of 34 | 52 (52) · 36 (39) · 66 (66) |
+| 501–600 | 70.0% | `town2` 75.0% | 6 of 25 | 53 (53) · 41 (43) · 75 (75) |
+
+The advice had fallen behind `town2` on both sets, so it missed even "ties or beats".
+
+*Where the advice loses.* From the star plan the advice can turn to Millbrook at three points:
+- at the checkpoint after his first date, as it does when the manager refuses;
+- at his last date, by moving the Saturday after (his second date is in Millbrook already, by the hedge);
+- never.
+
+Each branch was replayed on every seed. Choosing the best branch per seed would win 29 of 40, 78 of 100 and 83 of 100: the room a perfect signal has. The losses are mostly the star plan kept after the manager agrees while the prospect stays far under the takeover (on 401–500, 9 such seeds that `town2` won). A refused manager doesn't always close the star ending: `advice-star` met it after a refusal on 8 and 10 seeds, on the prospect's DQ win and the Saturday after. On 7 of those the advice had gone to Millbrook and lost.
+
+*The signals tried.* Each signal is read when the manager will put the prospect over: keep the star plan at or over the cutoff, else Millbrook. The cutoffs were tuned on seeds 1–40 and the wins are from the branch replays. The results move by a seed or two with the cutoff, so each is given as tuned. The replay counts seed 442 (the prospect left before his first date) as Millbrook's win, so its 401–500 figures run one over the harness's.
+
+| Signal | Cutoff (tuned on 1–40) | 1–40 | 401–500 | 501–600 | Best cutoff on the judgment sets: 401–500, 501–600 |
+|---|---|---:|---:|---:|---|
+| none (0.65.0's advice) | — | 24 | 64 | 70 | — |
+| **the prospect's gain on the takeover, at his last date** | **−16** | **28** | **67** | **75** | −10.99: 70, 77 |
+| the same, at the checkpoint after his first date | −13.63 | 28 | 68 | 75 | −14.21: 68, 76 |
+| the gain's trend over his last two weeks | −1.77 | 25 | 69 | 75 | −5.75: 70, 75 |
+| the gain's trend over the last week | 0 | 25 | 68 | 73 | −1.69: 69, 74 |
+| the first match's stars | 1.62★ | 25 | 65 | 71 | 1.786★: 65, 73 |
+| Millbrook's projected house | — | no signal | | | |
+
+Millbrook's projected house gives nothing to read: the office's forecast is the hall, 2,500, on 239 of the 240 seeds. The two gain readings tie on 1–40. The last date's is shipped because it reads one more match, in the last week that Millbrook can still be reached; on the judgment sets the two come out within a seed of each other. The trend over two weeks does better than the gain on 401–500 (69 against 67), but worse on the tuning seeds, so it wasn't picked. No signal clears 5 points over `town2` on both sets, even with its cutoff fitted to the judgment seeds.
+
+*Shipped (engine 0.66.0, `SATURDAYS_ADVICE.lastGain`).* At his last date, with the manager agreeing, the advice keeps the star plan only while the prospect is within 16 Star Power under the takeover. Further off, and while Millbrook can be made, it switches there and moves the Saturday after. The Office says why: the prospect is too far from the +10 the ending needs. Judged with `pnpm sim saturdays --seeds 401-500 --promos on && pnpm sim saturdays --seeds 501-600 --promos on`:
+
+| Seeds | `advice` | Best fixed | Bar 1 (lowered, D219) | Bar 2 | Bar 3 (money · star · town) |
+|---|---:|---|---|---|---|
+| 1–40 (tuning) | 70.0% | `cash` at $4.00 72.5% | missed | 7 of 11: met | 48 (48) · 38 (38) · 60 (60): met |
+| **401–500** | **66.0%** | `town2` 66.0% | **met** (+5 would need 71%) | 9 of 34: missed (11.3 needed) | 52 (52) · 36 (39) · 66 (66): star missed |
+| **501–600** | **75.0%** | `town2` 75.0% | **met** (+5 would need 80%) | 7 of 25: missed (8.3 needed) | 53 (53) · 41 (43) · 75 (75): star missed |
+
+*Bar 1 lowered (D219).* No change clears +5 on both sets, so bar 1 is now "`advice` ties or beats every fixed policy, on both judgment sets", and BACKLOG 72 is closed.
+- The shipped advice ties `town2` on both sets.
+- It wins 3 and 5 more seeds than 0.65.0's advice.
+- On seeds 1–40, where it was tuned, it trails `cash` at $4.00, a price the money plan doesn't charge.
+
+Bar 2 stays missed, by about two seeds on each set.
+
+*Bar 3: the hedge's honest cost.* The star plan's own policy, `advice-star`, trails `local-loss` by 3 points and 2. The two differ only in the plan's price and its hedge, which plays his second date in Millbrook.
+- Millbrook's hall holds 2,500 against Harbor City's 4,000. A match's Star Power gain reads the house (`starPowerGain`), so the prospect's DQ win there earns less.
+  - Under the feud rules, a median 0.45 and 0.47 Star Power less, on 90 and 89 seeds in 100.
+  - Under the finishes rules too: a median 0.40 and 0.42 less, on 88 and 91 seeds.
+- The changed world also changes the booker's loop cards in the last two weeks. On some seeds the prospect meets different men on the loop and wins, loses or draws there differently.
+- On seeds that end within a point or two of +10, that flips the ending.
+  - Under the finishes rules, 401–500 had no flip, and 501–600 had two each way: a tie by chance.
+  - Under the feud rules, and now with the promos, all five flips go against the hedge: seeds 412, 430 and 500; 551 and 590.
+
+It is no defect: the hedge trades a little of the prospect's Star Power for keeping Millbrook one move away, which is where the advice's wins come from. Recorded, not tuned.
 
 ## The run
 
-Engine 0.63.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926`. 100 territories (seeds 401–500), economy 1; weeks 23–28, his dates in weeks 25, 26, 27, judged on the final Saturday (week 28). His terms: $1,000 plus 15% of each gate over $7,000; the counter $250 plus 30%. His lift 1.5 (the touring giant's 0.125). His manager puts a local over at the last date for $500 after a first meeting of 1.6★ before 3,500. The shipped bars (the hall and admission rules' bars, without moves): money $4,500 over three full houses at the takeover's price without him; a local in the final main event 10 Star Power up on the takeover, before 3,000; Millbrook's final house 2,400.
+Generated by the judgment's first command, `pnpm sim saturdays --seeds 401-500 --promos on` (engine 0.66.0).
+
+Engine 0.66.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926`. 100 territories (seeds 401–500), economy 1; weeks 23–28, his dates in weeks 25, 26, 27, judged on the final Saturday (week 28). His terms: $1,000 plus 15% of each gate over $7,000; the counter $250 plus 30%. His lift 1.5 (the touring giant's 0.125). His manager puts a local over at the last date for $500 after a first meeting of 1.6★ before 3,500. The shipped bars (the hall and admission rules' bars, without moves): money $4,500 over three full houses at the takeover's price without him; a local in the final main event 10 Star Power up on the takeover, before 3,000; Millbrook's final house 2,400.
 
 `none` takes his dates away (the baseline: the same Saturdays as the office books them without him). The **line** is what the money ending measures against: three full Harbor City houses at the takeover's price.
 
@@ -117,26 +175,26 @@ Engine 0.63.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55
 
 | Policy | His dates net p25 / median / p75 | Over the line, median | Below the line | Baseline − line, median | His fee median | Demand ÷ capacity: Harbor City / Millbrook | Final house median (town) | Judged headliner (faced him): found, gain median, prospect | Prospect SP start → end | Manager | Refusals | Fallbacks | Money / star / town / won (shipped) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| none | $6,768 / $8,657 / $9,674 | −$441 | 75% | −$441 | $0 | 1.49 / — | 4,000 (Harbor City) | 0/100, —, 0% | 463 → 436 | — | 66 | 0 | 0% / 0% / 0% / 0% |
-| office | $3,871 / $5,782 / $6,674 | −$3,436 | 100% | −$441 | $3,000 | 3.78 / — | 4,000 (Harbor City) | 3/100, 1.1, 0% | 463 → 437 | — | 49 | 0 | 0% / 1% / 0% / 1% |
-| cash at $2.50 | $8,052 / $9,349 / $10,597 | $839 | 23% | −$441 | $4,350 | 2.21 / — | 4,000 (Harbor City) | 2/100, 6.7, 0% | 463 → 438 | — | 50 | 0 | 0% / 1% / 0% / 1% |
-| cash at $3.00 | $9,680 / $11,153 / $12,734 | $2,837 | 0% | −$441 | $5,250 | 1.69 / — | 4,000 (Harbor City) | 2/100, 6.7, 0% | 463 → 438 | — | 50 | 0 | 17% / 1% / 0% / 17% |
-| cash at $3.50 | $10,958 / $12,779 / $14,752 | $4,596 | 0% | −$441 | $6,150 | 1.30 / — | 4,000 (Harbor City) | 2/100, 6.7, 0% | 463 → 438 | — | 50 | 0 | 51% / 1% / 0% / 51% |
-| cash at $4.00 | $10,344 / $13,154 / $15,585 | $5,215 | 3% | −$441 | $6,410 | 0.97 / — | 4,000 (Harbor City) | 2/100, 6.3, 0% | 463 → 438 | — | 50 | 0 | 59% / 1% / 0% / 59% |
-| cash-counter at $2.50 | $8,952 / $10,249 / $11,497 | $1,739 | 4% | −$441 | $3,450 | 2.21 / — | 4,000 (Harbor City) | 2/100, 6.7, 0% | 463 → 438 | — | 50 | 0 | 2% / 1% / 0% / 2% |
-| cash-counter at $3.00 | $9,680 / $11,154 / $12,734 | $2,837 | 0% | −$441 | $5,250 | 1.69 / — | 4,000 (Harbor City) | 2/100, 6.7, 0% | 463 → 438 | — | 50 | 0 | 17% / 1% / 0% / 17% |
-| cash-counter at $3.50 | $10,177 / $11,885 / $13,852 | $3,918 | 0% | −$441 | $7,050 | 1.30 / — | 4,000 (Harbor City) | 2/100, 6.7, 0% | 463 → 438 | — | 50 | 0 | 31% / 1% / 0% / 31% |
-| cash-counter at $4.00 | $9,559 / $11,958 / $14,322 | $3,851 | 3% | −$441 | $7,571 | 0.97 / — | 4,000 (Harbor City) | 2/100, 6.3, 0% | 463 → 438 | — | 50 | 0 | 36% / 1% / 0% / 36% |
-| local | $3,871 / $5,782 / $6,674 | −$3,436 | 100% | −$441 | $3,000 | 3.08 / — | 4,000 (Harbor City) | 99/100, 3.5, 99% | 463 → 465 | — | 66 | 1 | 0% / 18% / 0% / 18% |
-| local-loss | $3,540 / $5,384 / $6,564 | −$3,457 | 100% | −$441 | $3,000 | 3.08 / — | 4,000 (Harbor City) | 99/100, 7.4, 99% | 463 → 471 | agreed 39, poor_match 60 | 66 | 1 | 0% / 41% / 0% / 41% |
-| town0 | $3,871 / $5,782 / $6,674 | −$3,436 | 100% | −$441 | $3,000 | 3.78 / — | 1,835 (Millbrook) | 3/100, 1.0, 0% | 463 → 437 | — | 49 | 0 | 0% / 0% / 0% / 0% |
-| town1 | $2,871 / $4,419 / $5,319 | −$4,326 | 100% | −$441 | $3,000 | 3.24 / 1.88 | 2,450 (Millbrook) | 2/100, 7.6, 0% | 463 → 437 | — | 49 | 0 | 0% / 0% / 54% / 54% |
-| town2 | $2,692 / $4,346 / $5,093 | −$4,599 | 100% | −$441 | $3,000 | 3.39 / 1.82 | 2,500 (Millbrook) | 2/100, 7.6, 0% | 463 → 437 | — | 49 | 0 | 0% / 0% / 63% / 63% |
-| town3 | $2,877 / $4,766 / $5,660 | −$4,142 | 100% | −$441 | $3,000 | 3.56 / 1.37 | 2,239 (Millbrook) | 3/100, 1.7, 0% | 463 → 437 | — | 49 | 0 | 0% / 0% / 35% / 35% |
-| advice | $3,035 / $5,016 / $6,026 | −$3,301 | 99% | −$441 | $3,000 | 2.51 / 1.74 | 2,500 (Harbor City, Millbrook) | 43/100, 17.2, 40% | 463 → 468 | agreed 39 | 62 | 0 | 0% / 31% / 32% / 63% |
-| advice-money | $10,958 / $12,779 / $14,752 | $4,596 | 0% | −$441 | $6,150 | 1.30 / — | 4,000 (Harbor City) | 2/100, 6.7, 0% | 463 → 438 | — | 50 | 0 | 51% / 1% / 0% / 51% |
-| advice-star | $4,651 / $6,140 / $7,401 | −$2,558 | 94% | −$441 | $4,050 | 1.90 / 1.54 | 4,000 (Harbor City) | 99/100, 7.4, 99% | 463 → 471 | agreed 39, poor_match 60 | 65 | 0 | 0% / 41% / 0% / 41% |
-| advice-town | $2,692 / $4,346 / $5,093 | −$4,599 | 100% | −$441 | $3,000 | 3.39 / 1.82 | 2,500 (Millbrook) | 2/100, 7.6, 0% | 463 → 437 | — | 49 | 0 | 0% / 0% / 63% / 63% |
+| none | $6,765 / $8,709 / $9,616 | −$439 | 75% | −$439 | $0 | 1.49 / — | 4,000 (Harbor City) | 0/100, —, 0% | 463 → 430 | — | 67 | 0 | 0% / 0% / 0% / 0% |
+| office | $3,871 / $5,782 / $6,674 | −$3,436 | 100% | −$439 | $3,000 | 3.79 / — | 4,000 (Harbor City) | 15/100, 6.7, 0% | 463 → 437 | — | 46 | 0 | 0% / 5% / 0% / 5% |
+| cash at $2.50 | $8,052 / $9,349 / $10,597 | $839 | 23% | −$439 | $4,350 | 2.20 / — | 4,000 (Harbor City) | 14/100, 1.7, 0% | 463 → 437 | — | 49 | 0 | 0% / 5% / 0% / 5% |
+| cash at $3.00 | $9,680 / $11,154 / $12,734 | $2,837 | 0% | −$439 | $5,250 | 1.68 / — | 4,000 (Harbor City) | 16/100, 1.5, 0% | 463 → 437 | — | 49 | 0 | 18% / 5% / 0% / 22% |
+| cash at $3.50 | $11,073 / $12,771 / $14,752 | $4,736 | 0% | −$439 | $6,150 | 1.29 / — | 4,000 (Harbor City) | 15/100, 2.1, 0% | 463 → 436 | — | 49 | 0 | 52% / 5% / 0% / 56% |
+| cash at $4.00 | $10,621 / $13,038 / $15,705 | $5,252 | 3% | −$439 | $6,457 | 0.96 / — | 4,000 (Harbor City) | 16/100, 0.4, 0% | 463 → 437 | — | 49 | 0 | 61% / 4% / 0% / 64% |
+| cash-counter at $2.50 | $8,952 / $10,249 / $11,497 | $1,739 | 4% | −$439 | $3,450 | 2.20 / — | 4,000 (Harbor City) | 16/100, 1.7, 0% | 463 → 437 | — | 49 | 0 | 2% / 5% / 0% / 7% |
+| cash-counter at $3.00 | $9,680 / $11,169 / $12,734 | $2,837 | 0% | −$439 | $5,250 | 1.68 / — | 4,000 (Harbor City) | 16/100, 1.5, 0% | 463 → 437 | — | 49 | 0 | 18% / 5% / 0% / 22% |
+| cash-counter at $3.50 | $10,229 / $11,917 / $13,852 | $3,966 | 0% | −$439 | $7,050 | 1.29 / — | 4,000 (Harbor City) | 15/100, 0.5, 0% | 463 → 437 | — | 49 | 0 | 31% / 4% / 0% / 34% |
+| cash-counter at $4.00 | $9,776 / $12,063 / $14,433 | $3,919 | 3% | −$439 | $7,664 | 0.96 / — | 4,000 (Harbor City) | 16/100, 0.4, 0% | 463 → 437 | — | 49 | 0 | 36% / 4% / 0% / 39% |
+| local | $3,871 / $5,782 / $6,674 | −$3,436 | 100% | −$439 | $3,000 | 3.05 / — | 4,000 (Harbor City) | 99/100, 4.1, 99% | 463 → 460 | — | 57 | 1 | 0% / 19% / 0% / 19% |
+| local-loss | $3,540 / $5,384 / $6,564 | −$3,457 | 100% | −$439 | $3,000 | 3.05 / — | 4,000 (Harbor City) | 99/100, 7.7, 99% | 463 → 467 | agreed 39, poor_match 60 | 57 | 1 | 0% / 39% / 0% / 39% |
+| town0 | $3,871 / $5,782 / $6,674 | −$3,436 | 100% | −$439 | $3,000 | 3.79 / — | 1,923 (Millbrook) | 15/100, 7.1, 0% | 463 → 437 | — | 46 | 0 | 0% / 0% / 0% / 0% |
+| town1 | $2,871 / $4,419 / $5,319 | −$4,326 | 100% | −$439 | $3,000 | 3.26 / 1.91 | 2,432 (Millbrook) | 14/100, 3.7, 0% | 463 → 437 | — | 47 | 0 | 0% / 0% / 51% / 51% |
+| town2 | $2,692 / $4,346 / $5,093 | −$4,599 | 100% | −$439 | $3,000 | 3.43 / 1.82 | 2,500 (Millbrook) | 14/100, 6.5, 0% | 463 → 437 | — | 46 | 0 | 0% / 0% / 66% / 66% |
+| town3 | $2,877 / $4,811 / $5,660 | −$4,134 | 100% | −$439 | $3,000 | 3.57 / 1.37 | 2,262 (Millbrook) | 14/100, 4.1, 0% | 463 → 437 | — | 46 | 0 | 0% / 0% / 36% / 36% |
+| advice | $2,913 / $4,950 / $5,948 | −$3,362 | 99% | −$439 | $3,000 | 2.59 / 1.77 | 2,500 (Harbor City, Millbrook) | 41/100, 17.3, 35% | 463 → 465 | agreed 34 | 60 | 0 | 0% / 28% / 38% / 66% |
+| advice-money | $11,073 / $12,771 / $14,752 | $4,736 | 0% | −$439 | $6,150 | 1.29 / — | 4,000 (Harbor City) | 15/100, 2.1, 0% | 463 → 436 | — | 49 | 0 | 52% / 5% / 0% / 56% |
+| advice-star | $4,676 / $6,127 / $7,293 | −$2,520 | 93% | −$439 | $4,050 | 1.91 / 1.53 | 4,000 (Harbor City) | 99/100, 7.2, 99% | 463 → 467 | agreed 39, poor_match 60 | 56 | 0 | 0% / 36% / 0% / 36% |
+| advice-town | $2,692 / $4,346 / $5,093 | −$4,599 | 100% | −$439 | $3,000 | 3.43 / 1.82 | 2,500 (Millbrook) | 14/100, 6.5, 0% | 463 → 437 | — | 46 | 0 | 0% / 0% / 66% / 66% |
 
 ## Each ending over its bars
 
@@ -146,13 +204,13 @@ Engine 0.63.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55
 |---|---|---|---|---|---|---|---|---|---|---|
 | office | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 | cash at $2.50 | 77% | 48% | 41% | 33% | 22% | 11% | 4% | 1% | 0% | 0% |
-| cash at $3.00 | 100% | 94% | 86% | 74% | 60% | 47% | 36% | 27% | 17% | 12% |
-| cash at $3.50 | 100% | 98% | 96% | 95% | 91% | 84% | 77% | 65% | 51% | 42% |
-| cash at $4.00 | 97% | 97% | 91% | 87% | 84% | 81% | 73% | 68% | 59% | 56% |
+| cash at $3.00 | 100% | 94% | 86% | 74% | 60% | 47% | 36% | 27% | 18% | 12% |
+| cash at $3.50 | 100% | 98% | 96% | 95% | 92% | 86% | 78% | 66% | 52% | 44% |
+| cash at $4.00 | 97% | 97% | 94% | 92% | 85% | 84% | 80% | 68% | 61% | 57% |
 | cash-counter at $2.50 | 96% | 69% | 56% | 47% | 41% | 30% | 19% | 11% | 2% | 0% |
-| cash-counter at $3.00 | 100% | 94% | 86% | 74% | 60% | 47% | 36% | 27% | 17% | 12% |
-| cash-counter at $3.50 | 100% | 95% | 93% | 88% | 80% | 70% | 57% | 48% | 31% | 20% |
-| cash-counter at $4.00 | 97% | 94% | 90% | 85% | 74% | 68% | 57% | 45% | 36% | 27% |
+| cash-counter at $3.00 | 100% | 94% | 86% | 74% | 60% | 47% | 36% | 27% | 18% | 12% |
+| cash-counter at $3.50 | 100% | 95% | 93% | 88% | 81% | 70% | 57% | 50% | 31% | 20% |
+| cash-counter at $4.00 | 97% | 95% | 91% | 87% | 79% | 69% | 61% | 47% | 36% | 28% |
 | local | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 | local-loss | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 | town0 | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
@@ -160,8 +218,8 @@ Engine 0.63.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55
 | town2 | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 | town3 | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 | advice | 1% | 1% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
-| advice-money | 100% | 98% | 96% | 95% | 91% | 84% | 77% | 65% | 51% | 42% |
-| advice-star | 6% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
+| advice-money | 100% | 98% | 96% | 95% | 92% | 86% | 78% | 66% | 52% | 44% |
+| advice-star | 7% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 | advice-town | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 
 *A local star:* the judged headliner (a local in the main event who faced him on his dates) up the row's Star Power on the takeover, before the column's house.
@@ -170,58 +228,58 @@ Engine 0.63.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55
 
 | Gain | 2,600 | 2,800 | 3,000 | 3,200 |
 |---|---|---|---|---|
-| +5 | 1% | 1% | 1% | 1% |
-| +8 | 1% | 1% | 1% | 1% |
-| +10 | 1% | 1% | 1% | 1% |
-| +12 | 1% | 1% | 1% | 1% |
-| +15 | 1% | 1% | 1% | 1% |
+| +5 | 8% | 8% | 8% | 8% |
+| +8 | 7% | 7% | 7% | 7% |
+| +10 | 5% | 5% | 5% | 5% |
+| +12 | 4% | 4% | 4% | 4% |
+| +15 | 3% | 3% | 3% | 3% |
 
 **local**
 
 | Gain | 2,600 | 2,800 | 3,000 | 3,200 |
 |---|---|---|---|---|
-| +5 | 41% | 41% | 41% | 41% |
-| +8 | 26% | 26% | 26% | 26% |
-| +10 | 18% | 18% | 18% | 18% |
-| +12 | 11% | 11% | 11% | 11% |
-| +15 | 6% | 6% | 6% | 6% |
+| +5 | 47% | 47% | 47% | 47% |
+| +8 | 28% | 28% | 28% | 28% |
+| +10 | 19% | 19% | 19% | 19% |
+| +12 | 15% | 15% | 15% | 15% |
+| +15 | 10% | 10% | 10% | 10% |
 
 **local-loss**
 
 | Gain | 2,600 | 2,800 | 3,000 | 3,200 |
 |---|---|---|---|---|
-| +5 | 54% | 54% | 54% | 54% |
-| +8 | 44% | 44% | 44% | 44% |
-| +10 | 41% | 41% | 41% | 41% |
-| +12 | 37% | 37% | 37% | 37% |
-| +15 | 29% | 29% | 29% | 29% |
+| +5 | 60% | 60% | 60% | 60% |
+| +8 | 45% | 45% | 45% | 45% |
+| +10 | 39% | 39% | 39% | 39% |
+| +12 | 36% | 36% | 36% | 36% |
+| +15 | 28% | 28% | 28% | 28% |
 
 *A town:* the final Saturday in Millbrook at or above the column (`town0` has none of his dates there: the town ending needs one).
 
 | Policy | 1,800 | 2,000 | 2,100 | 2,200 | 2,400 |
 |---|---|---|---|---|---|
-| town0 | 52% | 42% | 33% | 23% | 16% |
-| town1 | 91% | 77% | 70% | 62% | 54% |
-| town2 | 93% | 86% | 81% | 76% | 63% |
-| town3 | 79% | 64% | 55% | 51% | 35% |
+| town0 | 59% | 44% | 37% | 29% | 15% |
+| town1 | 91% | 79% | 74% | 67% | 51% |
+| town2 | 94% | 87% | 82% | 76% | 66% |
+| town3 | 81% | 69% | 62% | 55% | 36% |
 
 ## Easy's advice (D202)
 
 | Policy | Runs | First recommended (money · star · town) | Finished on (money · star · town) | Weeks behind (mean) | Manager | Money | Star | Town | Won |
 |---|---:|---|---|---:|---|---:|---:|---:|---:|
-| advice | 100 | 0% · 100% · 0% | 1% · 39% · 60% | 0.7 | agreed 39 | 0% | 31% | 32% | 63% |
-| advice-money | 100 | 100% · 0% · 0% | 100% · 0% · 0% | 1.5 | — | 51% | 1% | 0% | 51% |
-| advice-star | 100 | 0% · 100% · 0% | 0% · 100% · 0% | 2.6 | agreed 39, poor_match 60 | 0% | 41% | 0% | 41% |
-| advice-town | 100 | 0% · 0% · 100% | 0% · 0% · 100% | 1.0 | — | 0% | 0% | 63% | 63% |
+| advice | 100 | 0% · 100% · 0% | 1% · 34% · 65% | 0.7 | agreed 34 | 0% | 28% | 38% | 66% |
+| advice-money | 100 | 100% · 0% · 0% | 100% · 0% · 0% | 1.5 | — | 52% | 5% | 0% | 56% |
+| advice-star | 100 | 0% · 100% · 0% | 0% · 100% · 0% | 2.6 | agreed 39, poor_match 60 | 0% | 36% | 0% | 36% |
+| advice-town | 100 | 0% · 0% · 100% | 0% · 0% · 100% | 1.0 | — | 0% | 0% | 66% | 66% |
 
-**The pass bar** (set before the work):
+**The pass bar** (set before the work; bar 1 lowered by D219):
 
-1. `advice` 63.0% against the best fixed policy, `town2`, at 63.0%: missed (5 points over it and 60% needed).
-2. On the 37 seeds `town2` loses, `advice` wins 12: missed (12.3 needed).
+1. `advice` 66.0% against the best fixed policy, `town2`, at 66.0%: met (ties or beats every fixed policy, D219).
+2. On the 34 seeds `town2` loses, `advice` wins 9: missed (11.3 needed).
 3. Each plan at its own ending:
 
 | Plan | Its policy | The fixed policy aimed at it | Met |
 |---|---:|---|---|
-| money | 51.0% | cash at $3.50 51.0% | yes |
-| star | 41.0% | local-loss 41.0% | yes |
-| town | 63.0% | town2 63.0% | yes |
+| money | 52.0% | cash at $3.50 52.0% | yes |
+| star | 36.0% | local-loss 39.0% | no |
+| town | 66.0% | town2 66.0% | yes |

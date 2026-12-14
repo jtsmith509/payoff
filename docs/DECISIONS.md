@@ -442,6 +442,11 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D219. Easy's Three Saturdays advice: bar 1 lowered to "ties or beats every fixed plan", BACKLOG 72 closed** (the owner, 2026-12-14: "Keep +5, try a fix, else close"; spec `docs/superpowers/specs/2026-12-14-easy-saturdays-advice-design.md`, plan `docs/superpowers/plans/2026-12-14-easy-saturdays-advice.md`).
+- *The rule:* bar 1 of D202's benchmark becomes "`advice` ties or beats every fixed policy, on both judgment sets" (seeds 401–500 and 501–600 under a new game's rules). It was 5 points or more over the best fixed policy, and 60% or more. Bars 2 and 3 are unchanged. D202 says a miss is fixed in the advice, never the bars; this is the owner's exception, decided before the work, and only if no fix cleared +5.
+- *Why:* without the move rules no checkpoint signal the advice can read clears +5 on both sets, even with its cutoff fitted to the judgment seeds (at best 70 and 77 wins in the replays against `town2`'s 66 and 75; I330, `docs/SATURDAYS-REPORT.md`).
+- *Applied:* `sim saturdays` states bar 1 as lowered. The shipped advice (engine 0.66.0) ties `town2` on both sets, 66% and 75%.
+
 **D214. Every ordinary week opens on the player's call of the main event** (the owner, 2026-12-13: "A" [every routine week opens on the call], "A" [the Office as one line on it; weeks with Office business owed still open on the Office], "A" [big weeks call Saturday's main event], "A" [nothing pre-ticked, the booker's choice marked], "A" [the week turn and last week fold to one line each on a phone], "Approve" [the spec]; spec `docs/superpowers/specs/2026-12-13-call-the-main-event-design.md`, plan `docs/superpowers/plans/2026-12-13-call-the-main-event.md`). BACKLOG 78's "first three minutes": testers ran weeks on the booker's card without noticing they had decided nothing.
 - *The opening:* a week with nothing owed takes the Office as it stands (the office's suggestions or the player's pending edits) and opens on the call: the booker's main-event pairing and format, a Winner step and a Finish step from the builder's own steps (so the figures can't disagree), nothing ticked, the booker's winner and finish marked "Stan's call" with his reason. Owed business (the opening price, the December budget, a station's offer, the commission, a visitor's or a bidder's ask, the guide's price) still opens on the Office. The Office shows as one line on the call, "Ticket $1.50, as last week · Change".
 - *Lock:* "Lock & fill five bouts" ("Lock & fill both cards" on a big week) writes the pick onto the booker's main event and keeps his other bouts as proposed (the plan's ruling, against the spec's refill around the slot: the undercard doesn't depend on the winner). "Book every bout myself" opens the builder; "Different pairing or format" opens it on the main event. "Run the booker's card" leaves the routine bar; handing the week over stays in Delegate….
@@ -5269,3 +5274,29 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Cause:* each premise had one tagline, and the bill asked for each bout's line on its own, so a Saturday with three feuds sold on Cut Him Down to Size printed "Can anyone cut X down to size?" three times; the Last Word line also restated both names right under the names.
 - *Fix:* each premise has four lines, best first (`premiseTaglines`); the bill, main event down, gives each bout the first line no bout above it has used, and a fifth bout on the same premise gets none. The Last Word lines name no one. Bills already printed keep the line they were printed with.
 - *Checks:* `premise.test.ts` (the four lines per premise, the first being the tagline; a bill of three bouts with two lines gives the main event the first, the semi-main the second, the opener none).
+
+**I330 (2026-12-14). Easy's Three Saturdays advice without the move rules (BACKLOG 72, D219; spec `docs/superpowers/specs/2026-12-14-easy-saturdays-advice-design.md`, plan `docs/superpowers/plans/2026-12-14-easy-saturdays-advice.md`).** Engine 0.66.0: the advice only; the world's rules are unchanged, and 0.65.0's saves load as they are.
+- *Where it stood (0.65.0, a new game's rules):* `advice` 63% and 70% against `town2`'s 66% and 75% on 401–500 and 501–600. It had fallen behind the best fixed plan on both sets.
+- *The research:* every seed's branches were replayed from the star plan: Millbrook at the checkpoint after his first date, at his last date, or never. A perfect pick per seed wins 78 and 83 of 100.
+  - Signals tried when the manager agrees, cutoffs tuned on 1–40:
+    - the prospect's gain on the takeover, at his last date or after his first;
+    - the gain's trend over one week and over two;
+    - the first match's stars;
+    - Millbrook's projected house.
+  - The gain is the best. Millbrook's forecast is the hall on 239 of 240 seeds, so it says nothing.
+  - No signal clears +5 on both sets, even with its cutoff fitted to them: at best 70 and 77 wins in the replays, against `town2`'s 66 and 75. The replays count one more seed on 401–500 than the harness (seed 442).
+  - Raw runs are kept outside the repo; the table is in `docs/SATURDAYS-REPORT.md`.
+- *Engine:* at his last date, with the manager agreeing, the star plan holds only while the prospect is within 16 Star Power under the takeover (`SATURDAYS_ADVICE.lastGain = -16`, tuned on 1–40). Further off, while Millbrook can be made, the advice switches there (`why.reason: 'gain'`) and moves the Saturday after. His second date is in Millbrook already, by the hedge.
+- *The page:* the Office says why. The manager will put the prospect over, but he is N Star Power under the takeover, too far from the +10 the ending needs, so the Saturday after goes to Millbrook.
+- *Judged:* `pnpm sim saturdays --seeds 401-500 --promos on && pnpm sim saturdays --seeds 501-600 --promos on`.
+  - `advice` 66.0% against `town2` 66.0%, and 75.0% against 75.0%: bar 1 met as lowered (D219), +3 and +5 seeds on 0.65.0.
+  - Bar 2: 9 of 34 and 7 of 25, missed.
+  - Bar 3: money and Millbrook met; the star plan 36 against `local-loss` 39, and 41 against 43.
+  - Tuning seeds 1–40: 70.0% against `cash` at $4.00, 72.5%.
+- *Bar 3, answered:* the gap is the hedge's honest cost, not a defect. His second date plays in Millbrook's 2,500 hall, against Harbor City's 4,000, and `starPowerGain` reads the house.
+  - The prospect's DQ win there earns a median 0.4–0.5 Star Power less, on about 9 seeds in 10, under the finishes rules too.
+  - The changed world changes the booker's loop cards in the last two weeks.
+  - On seeds ending within a point or two of +10, that flips the ending. Under the finishes rules the flips cancelled (two each way on 501–600). Under the feud and promo rules all five go against the hedge (seeds 412, 430, 500, 551, 590).
+  - Recorded, not tuned.
+- *Not done:* seed 442's prospect leaves before his first date, and the advice plays for money; Millbrook would have won. A fix would recommend Millbrook without a prospect, but it was seen only on the judgment seeds, so it was left alone.
+- *Tests:* engine `saturdays-advice` (the last date's switch, the cutoff kept, no Millbrook to go to, only at his last date); cli `saturdays-harness` (bar 1 met on a tie, missed when it trails); web `save` (0.65.0's saves load).
