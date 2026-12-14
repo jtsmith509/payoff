@@ -59,8 +59,8 @@ import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesI
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { keptFalls, lineWords } from './finish-words';
-import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
-import { bookerPromoCall, promoForecast } from '@payoff/engine';
+import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
+import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
@@ -8826,13 +8826,34 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const s3 = (['self', 'match'] as const).map((f) => opt(`promo-focus-${f}`, p.focus === f, call?.focus === f, f === 'self' ? 'Sell himself' : 'Sell the match', focusDetail(promoCast(which, p, f, toneNow), p), pick({ focus: f }, 'promo-step-4')));
     const s4 = (['over', 'heat'] as const).map((t) => opt(`promo-tone-${t}`, p.tone === t, call?.tone === t, t === 'over' ? 'Get over' : 'Get heat', p.wrestlerId ? toneDetail(promoCast(which, p, focusNow, t), t, p.wrestlerId) : null, pick({ tone: t }, `${which}-promo-${p.id}-edit`)));
     const need = promoReady(p, refsOf(card.matches));
+    const end = endLine(which, p);
     return h('div', { class: 'promo-editor', id: 'promo-editor' },
       step(1, 'Speaker', true, '', s1),
       step(2, 'Target', !!p.wrestlerId, 'Pick the speaker first.', s2),
       step(3, 'Focus', !!p.wrestlerId, 'Pick the speaker first.', s3),
       step(4, 'Tone', !!p.wrestlerId, 'Pick the speaker first.', s4),
       blind() && call ? h('p', { class: 'note booker-why', id: 'promo-why' }, call.why) : null,
-      need === 'needs a place' ? h('p', { class: 'note warn-line', id: 'promo-place-note' }, 'Its bout left the card: move it up or down to place it.') : null);
+      need === 'needs a place' ? h('p', { class: 'note warn-line', id: 'promo-place-note' }, 'Its bout left the card: move it up or down to place it.') : null,
+      end ? h('p', { class: 'note promo-end', id: 'promo-end' }, end) : null);
+  };
+  /**
+   * The promo ends (D218): a promo before the first bout opens the show, one after the main event closes it. Its line
+   * for the editor, by difficulty; null at neither end or without the rules. The opener's lift is read at the booker's
+   * forecast for the first bout; the closer lifts each of the card's towns (the market's show takes none).
+   */
+  const endLine = (which: 'loop' | 'big', p: PromoDraft): string | null => {
+    const lifts = game ? promoLifts(game.world) : null, card = cardOf(which);
+    const spot = lifts && p.at ? promoSpot({ at: p.at as SegmentBooking['at'] }, refsOf(card.matches)) : null;
+    if (!lifts || !spot) return null;
+    const f = spot === 'opens' ? boutForecastOf(which, 0) : null;
+    const opener = f ? { low: openerStars(f.stars.low, lifts.opener, C), mid: openerStars(f.stars.mid, lifts.opener, C), high: openerStars(f.stars.high, lifts.opener, C) } : null;
+    const towns = weekNights(d.view.calendar).filter((n) => n.card === which && n.townIndex !== MARKET_INDEX).map((n) => townAtIndex(game!.world, n.townIndex)?.name).filter((t): t is string => !!t);
+    // A card played only in the market lifts no crowd.
+    if (spot === 'closes' && !towns.length) return null;
+    // Its place counts as D211's does: the speaker in that bout, or before the first bout his target.
+    const bout = spot === 'opens' ? card.matches[0]! : card.matches[card.matches.length - 1]!;
+    const counts = !!p.wrestlerId && (bout.wrestlers.includes(p.wrestlerId) || (spot === 'opens' && !!p.targetId && bout.wrestlers.includes(p.targetId)));
+    return spotLine(spot, level(), { opener, closer: lifts.closer, towns, counts });
   };
   /** A promo row: its words, the before/after switch between two bouts, and Move, Drop and Edit. */
   const promoRow = (which: 'loop' | 'big', id: string, rows: ReturnType<typeof orderRows>): HTMLElement => {
@@ -12362,6 +12383,8 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
               : game!.world.halls ? ((hr) => h('span', { class: `note night-rent${n.gate < hr ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-rent` }, ` · hall ${dollars(hr)}`))(nightRent(r.week, n)) : null)),
         // The night's house as a strip (spec §4): the actual fill, never a bracket.
         n.capacity > 0 ? h('p', { class: 'night-house' }, fillStrip(n.capacity, n.attendance, null, stripLabel(n.attendance, n.capacity), r.week)) : null,
+        // The promo ends (D218): the crowd a closing promo on the town's last show brought in.
+        n.closerLift !== undefined ? h('p', { class: 'note night-closer', id: `${nightId(r, n.day, prefix)}-closer` }, `${closerNightLine(n.closerLift, level())}.`) : null,
         n.money ? nightBooks(n, `${nightId(r, n.day, prefix)}-books`) : null,
         h('div', { class: 'scroll' }, h('table', {},
           h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),

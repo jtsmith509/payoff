@@ -134,7 +134,10 @@ function withTv(reports: WeekReport[], world: World): WeekReport[] {
 /** A night's promo line as a report keeps it (D211): the week's effect and the names. */
 const promoNightOk = (p: unknown): boolean => isObj(p) && isStr(p.segmentId) && isStr(p.wrestlerId) && isStr(p.who) && (p.targetId === null || isStr(p.targetId)) && (p.target === null || isStr(p.target))
   && (p.focus === 'self' || p.focus === 'match') && (p.tone === 'over' || p.tone === 'heat') && (p.at === null || p.at === 'before' || p.at === 'after') && (p.anchorId === null || isStr(p.anchorId))
-  && typeof p.ran === 'boolean' && ['nights', 'starPower', 'targetStarPower', 'face', 'heel'].every((k) => isNum(p[k])) && (p.feud === 'built' || p.feud === 'cooled' || p.feud === 'none');
+  && typeof p.ran === 'boolean' && ['nights', 'starPower', 'targetStarPower', 'face', 'heel'].every((k) => isNum(p[k])) && (p.feud === 'built' || p.feud === 'cooled' || p.feud === 'none')
+  // The promo ends (D218), optional: the first bout's lift, a closer's lift and towns, and their names.
+  && (p.opened === undefined || isNum(p.opened)) && (p.closed === undefined || (isObj(p.closed) && isNum(p.closed.lift) && isArr(p.closed.towns) && p.closed.towns.every(isStr)))
+  && (p.closedTowns === undefined || (isArr(p.closedTowns) && p.closedTowns.every(isStr)));
 function checkReport(r: unknown, k: number): void {
   const bad = (what: string) => new Error(`week report ${k + 1} is damaged (${what})`);
   if (!isObj(r)) throw bad('not a report');
@@ -145,6 +148,7 @@ function checkReport(r: unknown, k: number): void {
     if (n.townId !== undefined && !isStr(n.townId)) throw bad('a show night\'s town');
     if (n.money !== undefined && !(isObj(n.money) && ['concessions', 'payoffs', 'rent', 'travel', 'production', 'fee', 'net'].every((k) => isNum((n.money as Record<string, unknown>)[k])))) throw bad('a show night\'s money');
     if (n.promos !== undefined && !(isArr(n.promos) && n.promos.every(promoNightOk))) throw bad('a show night\'s promos');
+    if (n.closerLift !== undefined && !isNum(n.closerLift)) throw bad('a show night\'s closing promo');
     for (const m of n.matches) {
       if (!isObj(m) || !isStr(m.slot) || !isStr(m.a) || !isStr(m.b) || !isStr(m.finish) || !isNum(m.minutes)) throw bad('a match');
       if (!(m.winner === null || isStr(m.winner)) || typeof m.blowoff !== 'boolean' || typeof m.broken !== 'boolean') throw bad('a match');

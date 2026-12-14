@@ -11828,6 +11828,98 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0;
     check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning, the wait not run behind the Show File, the pixel shot when the painting can't be drawn (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped }).slice(-3500)})`);
   }
+  // 205. The promo ends (D218): a new game books a promo below the opener (before the first bout: it opens the show)
+  // and one above the main event (after it: it closes the show). On Normal, on a 390px phone, the promo editor says
+  // what each end does in numbers, the page stays inside the phone, and after the week the results name the lift where
+  // it landed; the next week a town the closer played says its crowd came in. On Hard the editor has words only.
+  {
+    const ends = async (page) => {
+      await page.waitForSelector('#loop-card .promo-add button');
+      // The booker's own promos off the card first, so two more fit the show's minutes.
+      for (let k = 0; k < 8; k++) {
+        const drop = await page.$('#loop-card .promo-row button[id$="-drop"]');
+        if (!drop) break;
+        await drop.click();
+      }
+      // Each end's speaker works that end's bout (its place counts then, D211): the opener's for the opener, the main event's for the closer.
+      const who = (main) => page.$$eval('#loop-card .lineup > .bout', (els, main) => { const e = main ? els.find((x) => x.classList.contains('main')) : els[els.length - 1]; return [...e.querySelectorAll('select[id$="-winner"] option')].map((o) => o.value).filter(Boolean); }, main);
+      const book = async (pickAdd, main) => {
+        const ws = await who(main);
+        const adds = await page.$$eval('#loop-card .lineup > .promo-add button', (bs) => bs.map((b) => b.id));
+        await page.click('#' + pickAdd(adds));
+        await page.waitForSelector('#promo-editor');
+        const id = await page.$eval('#loop-card .promo-row.open', (e) => e.id.replace(/^loop-promo-/, ''));
+        const before = await page.textContent('#promo-end').catch(() => '');
+        const sp = await page.$$eval('#promo-step-1 .step-opt', (bs, ws) => bs.map((b) => b.id).find((id) => ws.some((w) => id === `promo-speaker-${w}`)), ws);
+        await page.click('#' + sp);
+        await page.click('#promo-target-none');
+        await page.click('#promo-focus-self');
+        const b = (await page.$('#promo-step-4 .step-opt:has(.booker-call)')) ?? (await page.$('#promo-tone-over'));
+        await b.click();
+        const line = await page.textContent('#promo-end').catch(() => '');
+        const words = await page.textContent(`#loop-promo-${id} .promo-words`);
+        await page.click(`#loop-promo-${id}-edit`);
+        return { id, before, line, words };
+      };
+      // The last add point is below the opener (the card reads from the main event down); the first, above the main event.
+      const opens = await book((adds) => adds[adds.length - 1], false);
+      const closes = await book((adds) => adds[0], true);
+      return { opens, closes };
+    };
+    const start = async (level, opts) => {
+      const { ctx, page, errors } = await fresh(browser, null, opts);
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${level}"]`);
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+      await page.click('#confirm-owner');
+      await lineup(page);
+      return { ctx, page, errors };
+    };
+    const toResults = async (page) => {
+      await runCards(page);
+      for (let k = 0; k < 10 && !(await page.$('#results-continue')); k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) await page.click('#run-week');
+      }
+      await page.waitForSelector('#results-continue', { timeout: 120000 });
+    };
+    // Normal, on a phone.
+    const n = await start('standard', { touch: true });
+    const normal = await ends(n.page);
+    normal.width = await n.page.evaluate(() => document.documentElement.scrollWidth);
+    await toResults(n.page);
+    normal.rows = await n.page.$$eval('tr.promo-result', (rs) => rs.map((r) => r.textContent.replace(/\s+/g, ' ')));
+    normal.resultsWidth = await n.page.evaluate(() => document.documentElement.scrollWidth);
+    await n.page.click('#results-continue');
+    await n.page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await n.page.$('#intro-close')) await n.page.$eval('#intro-close', (x) => x.click());
+    await n.page.click('#confirm-owner');
+    await lineup(n.page);
+    await toResults(n.page);
+    normal.closer = await n.page.$$eval('.night-closer', (ps) => ps.map((p) => p.textContent));
+    normal.errors = n.errors;
+    await n.ctx.close();
+    // Hard: words only.
+    const hd = await start('hard');
+    const hard = await ends(hd.page);
+    hard.errors = hd.errors;
+    await hd.ctx.close();
+    // Before a speaker the place doesn't count yet: the line says what it needs.
+    const okNormal = /^At the top of the show: opens it only with/.test(normal.opens.before) && /^At the end of the show: closes it only with/.test(normal.closes.before)
+      && /^Opens the show: first bout \+0\.\d\d★$/.test(normal.opens.line) && /before /.test(normal.opens.words)
+      && /^Closes the show: next crowd in .+ \+2%$/.test(normal.closes.line) && /after /.test(normal.closes.words)
+      && normal.width <= 390 && normal.resultsWidth <= 390
+      && normal.rows.some((x) => /opened the show, first bout \+0\.\d\d★/.test(x)) && normal.rows.some((x) => /closed the show, next crowd \+2% in /.test(x))
+      && normal.closer.length > 0 && normal.closer.every((x) => /^Crowd \+2% from the last closing promo here\.$/.test(x))
+      && normal.errors.length === 0;
+    const okHard = hard.opens.line === 'Opens the show: warms the house for the first bout' && hard.closes.line === 'Closes the show: sends the crowd home wanting the next show'
+      && !/\d/.test(hard.opens.line + hard.closes.line) && hard.errors.length === 0;
+    check(okNormal && okHard, `the promo ends: the editor's opener and closer lines on Normal (numbers, on a phone) and Hard (words); the results name the lift; the next week's town says its crowd came in (${JSON.stringify({ normal, hard })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

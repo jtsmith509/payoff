@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import type { PromoEffect, SegmentBooking } from '@payoff/engine';
 import {
-  defaultPlace, dropBout, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, placeHolds, starPowerText, promoMinutes, promoReady, promoResultLine, promoRowWords,
+  closerNightLine, defaultPlace, dropBout, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, placeHolds, starPowerText, promoMinutes, promoReady, promoResultLine, promoRowWords,
   remapPromos, seedDrafts, segmentsOf, timeWithPromos, toDraft, toSegment, type PromoDraft,
 } from '../src/promos';
 
@@ -120,6 +120,49 @@ describe('the words', () => {
   });
   it('a promo that didn\'t go on says so', () => {
     expect(promoResultLine(effect({ ran: false, nights: 0, starPower: 0, targetStarPower: 0, feud: 'none' }), nameOf, 'standard')).toBe('The Weasel\'s promo didn\'t go on: The Weasel wasn\'t there');
+  });
+});
+
+describe('the promo ends on the page (D218)', () => {
+  const effect = (x: Partial<PromoEffect>): PromoEffect => ({
+    segmentId: 's', cardId: 'c', wrestlerId: 'c', targetId: 'd', focus: 'match', tone: 'heat', at: 'after', anchorId: 'm3', placed: true, ran: true, nights: 3,
+    starPower: 0.4, targetStarPower: 0, feud: 'built', face: 0, heel: 0.3, ...x,
+  });
+  const towns: Record<string, string> = { t1: 'Millbrook', t2: 'Eastport', t3: 'Harbor City' };
+  const townOf = (id: string) => towns[id] ?? id;
+  it('the editor\'s line: Normal the numbers, Easy the range, Hard the words', () => {
+    const o = { opener: { low: 0.012, mid: 0.021, high: 0.034 }, closer: 0.02, towns: ['Millbrook'] };
+    expect(spotLine('opens', 'standard', o)).toBe('Opens the show: first bout +0.02★');
+    expect(spotLine('opens', 'easy', o)).toBe('Opens the show: first bout +0.01★ to +0.03★');
+    expect(spotLine('opens', 'hard', o)).toBe('Opens the show: warms the house for the first bout');
+    expect(spotLine('closes', 'standard', o)).toBe('Closes the show: next crowd in Millbrook +2%');
+    expect(spotLine('closes', 'easy', o)).toBe('Closes the show: next crowd in Millbrook +0% to +2%');
+    expect(spotLine('closes', 'hard', o)).toBe('Closes the show: sends the crowd home wanting the next show');
+    // The loop's closer lifts every town the card plays.
+    expect(spotLine('closes', 'standard', { ...o, towns: ['Millbrook', 'Eastport', 'Harbor City'] })).toBe('Closes the show: next crowd in Millbrook, Eastport and Harbor City +2%');
+    // No forecast for the first bout: the words.
+    expect(spotLine('opens', 'standard', { ...o, opener: null })).toBe('Opens the show: warms the house for the first bout');
+    // At an end but not counting there (D211's rule: the speaker, or before a bout his target, is in it): what it needs.
+    expect(spotLine('opens', 'standard', { ...o, counts: false })).toBe('At the top of the show: opens it only with the speaker or his target in the first bout');
+    expect(spotLine('closes', 'hard', { ...o, counts: false })).toBe('At the end of the show: closes it only with the speaker in the main event');
+  });
+  it('the result line names the lift where it landed', () => {
+    expect(promoResultLine(effect({ at: 'before', anchorId: 'm1', opened: 0.0214 }), nameOf, 'standard', townOf))
+      .toBe('The Weasel\'s promo: his Star Power +0.4; the feud built; opened the show, first bout +0.02★');
+    expect(promoResultLine(effect({ closed: { lift: 0.02, towns: ['t1', 't2'] } }), nameOf, 'easy', townOf))
+      .toBe('The Weasel\'s promo: his Star Power +0.4; the feud built; closed the show, next crowd +2% in Millbrook and Eastport');
+    expect(promoResultLine(effect({ at: 'before', anchorId: 'm1', opened: 0.0214 }), nameOf, 'hard', townOf))
+      .toBe('The Weasel\'s promo: his Star Power up a little; the feud built; opened the show, warmed the house for the first bout');
+    expect(promoResultLine(effect({ closed: { lift: 0.02, towns: ['t3'] } }), nameOf, 'hard', townOf))
+      .toBe('The Weasel\'s promo: his Star Power up a little; the feud built; closed the show, sent the crowd home wanting the next show');
+    // Without a town namer the IDs stand; a promo that didn't go on lifted nothing.
+    expect(promoResultLine(effect({ closed: { lift: 0.02, towns: ['t3'] } }), nameOf, 'standard')).toMatch(/next crowd \+2% in t3$/);
+    expect(promoResultLine(effect({ ran: false, nights: 0, starPower: 0, feud: 'none', opened: 0 }), nameOf, 'standard')).toBe('The Weasel\'s promo didn\'t go on: The Weasel wasn\'t there');
+  });
+  it('the night that spent a closer says so', () => {
+    expect(closerNightLine(0.02, 'standard')).toBe('Crowd +2% from the last closing promo here');
+    expect(closerNightLine(0.02, 'easy')).toBe('Crowd +2% from the last closing promo here');
+    expect(closerNightLine(0.02, 'hard')).toBe('The last closing promo here brought them back');
   });
 });
 

@@ -146,14 +146,48 @@ const muchly = (x: number): string => (Math.abs(x) < 0.05 ? 'unchanged' : `${x <
  * What a promo did, for the results: "The Weasel's promo: his Star Power +2; the feud cooled; Sunny Sam Hale −1 Star
  * Power". On Hard the numbers are words ("up a little", "down a lot").
  */
-export function promoResultLine(e: PromoEffect, nameOf: (id: string) => string, level: Difficulty): string {
+export function promoResultLine(e: PromoEffect, nameOf: (id: string) => string, level: Difficulty, townOf: (id: string) => string = (id) => id): string {
   const who = nameOf(e.wrestlerId);
   if (!e.ran) return `${who}'s promo didn't go on: ${who} wasn't there`;
   const hard = level === 'hard';
   const parts = [`his Star Power ${hard ? muchly(e.starPower) : signed(e.starPower)}`];
   if (e.feud !== 'none') parts.push(`the feud ${e.feud}`);
   if (e.targetId && e.targetStarPower !== 0) parts.push(`${nameOf(e.targetId)} ${hard ? muchly(e.targetStarPower) : `${signed(e.targetStarPower)} Star Power`}`);
+  // The promo ends (D218): the lift where it landed.
+  if (e.opened !== undefined) parts.push(`opened the show, ${hard ? 'warmed the house for the first bout' : `first bout ${liftStars(e.opened)}`}`);
+  if (e.closed && e.closed.towns.length) parts.push(`closed the show, ${hard ? 'sent the crowd home wanting the next show' : `next crowd ${liftShare(e.closed.lift)} in ${andList(e.closed.towns.map(townOf))}`}`);
   return `${who}'s promo: ${parts.join('; ')}`;
+}
+
+/** A first bout's lift in stars, to the hundredth (the opener's lift is a few hundredths of a star). */
+const liftStars = (x: number): string => `${x < -0.005 ? '−' : '+'}${Math.abs(x).toFixed(2)}★`;
+/** A crowd's lift as a whole percent. */
+const liftShare = (x: number): string => `+${Math.round(x * 100)}%`;
+/** "A", "A and B", "A, B and C". */
+const andList = (xs: readonly string[]): string => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/**
+ * The promo ends (D218), the editor's line for a promo at an end of the card: before the first bout it opens the show
+ * and lifts that bout; after the main event it closes the show and lifts each of the card's towns' next crowd. Normal
+ * gives the numbers (the first bout's lift at the booker's forecast), Easy the range (the forecast's low and high; a crowd
+ * already at the doors gains nothing), Hard the words. A promo at an end whose place doesn't count (`counts` false: the
+ * speaker, or before the first bout his target, isn't in that bout) says what it needs instead.
+ */
+export function spotLine(spot: 'opens' | 'closes', level: Difficulty, o: { readonly opener: { readonly low: number; readonly mid: number; readonly high: number } | null; readonly closer: number; readonly towns: readonly string[]; readonly counts?: boolean }): string {
+  // At an end, but its place doesn't count there (D211): what it needs.
+  if (o.counts === false) return spot === 'opens' ? 'At the top of the show: opens it only with the speaker or his target in the first bout' : 'At the end of the show: closes it only with the speaker in the main event';
+  if (spot === 'opens') {
+    if (level === 'hard' || !o.opener) return 'Opens the show: warms the house for the first bout';
+    return `Opens the show: first bout ${level === 'easy' ? `${liftStars(o.opener.low)} to ${liftStars(o.opener.high)}` : liftStars(o.opener.mid)}`;
+  }
+  if (level === 'hard') return 'Closes the show: sends the crowd home wanting the next show';
+  const where = o.towns.length ? `in ${andList(o.towns)}` : 'here';
+  return `Closes the show: next crowd ${where} ${level === 'easy' ? `+0% to ${liftShare(o.closer)}` : liftShare(o.closer)}`;
+}
+
+/** The promo ends (D218): the line of a night whose crowd a closing promo lifted. */
+export function closerNightLine(lift: number, level: Difficulty): string {
+  return level === 'hard' ? 'The last closing promo here brought them back' : `Crowd ${liftShare(lift)} from the last closing promo here`;
 }
 
 /** A booked segment as a draft to edit. */
