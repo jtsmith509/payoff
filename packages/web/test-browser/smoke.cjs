@@ -14098,11 +14098,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       // The Card tab's loop summary says its nights too, as the call's line does (final review of the trust pass).
       await callLine(page);
       let expectLine = null;
-      if (await page.raw.$('#call-book-all')) {
-        await page.raw.click('#call-book-all');
-        await page.raw.waitForSelector('#loop-expect', { timeout: 30000 }).catch(() => {});
-        expectLine = (await page.raw.$('#loop-expect')) ? (await page.textContent('#loop-expect')).trim() : null;
-      }
+      for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:not([disabled])`);
+      await page.click('#call-lock');
+      await page.waitForTimeout(500);
+      await page.click('#tab-card');
+      await page.raw.waitForSelector('#loop-expect', { timeout: 10000 }).catch(() => {});
+      if (await page.raw.$('#loop-expect')) expectLine = (await page.textContent('#loop-expect')).trim();
+      else out.dbg = await page.evaluate(() => [...document.querySelectorAll('[id]')].filter((x) => x.offsetParent).map((x) => x.id).slice(30, 90).join(' '));
       return { call, expectLine, ...homed };
     });
     const classicAt = async (page, level) => {
