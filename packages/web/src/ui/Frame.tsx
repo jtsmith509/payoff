@@ -9,7 +9,7 @@ import { iconSvg } from '../art';
 import { markDetail } from '../marks';
 import type { Call, NextAction, View } from '../hub/facts';
 import type { FrameModel } from '../hub/model';
-import { CallList, type CallListProps } from './Home';
+import { Home, type CallListProps, type HomeProps } from './Home';
 import { Legacy } from './legacy';
 import { Panel, type PanelProps } from './Panel';
 
@@ -29,8 +29,10 @@ export interface FrameProps {
   steps: Node | null;
   /** The double-press guard (`guardBar`), put on the week button's wrapper once. */
   guard: (el: HTMLElement) => void;
-  /** Home's calls (hub T5), above today's This week content; null on another tab, the results or the year's review. */
+  /** This week's calls (hub T5), on Home beside the big panel; null on another tab, the results or the year's review. */
   calls: readonly Call[] | null;
+  /** The home screen (hub T6, spec §2): the big panel, the tiles and the strips; null wherever `calls` is. */
+  home: HomeProps | null;
   onCall: (c: Call) => void;
   callFace: CallListProps['face'];
   promotion: string;
@@ -215,7 +217,7 @@ export function Frame(p: FrameProps & { content: readonly Node[] }) {
       {phone || p.frame.tabsHidden ? null : <Tabs frame={p.frame} onTab={p.onTab} />}
       {p.banners.length ? <div class="frame-banners"><Legacy nodes={p.banners} /></div> : null}
       {p.steps ? <div class="step-strip"><Legacy nodes={[p.steps]} /></div> : null}
-      {p.calls ? <CallList calls={p.calls} face={p.callFace} onCall={p.onCall} promotion={p.promotion} /> : null}
+      {p.home && p.calls ? <Home home={p.home} calls={p.calls} face={p.callFace} onCall={p.onCall} promotion={p.promotion} phone={phone} /> : null}
       <Legacy nodes={p.content} />
       {phone ? <BottomBar {...p} /> : null}
       {p.panel ? <Panel key={p.panel.id} kind={p.panel.kind} title={p.panel.title} nodes={p.panel.nodes} onClose={p.panel.onClose} /> : null}

@@ -55,17 +55,46 @@ export interface FrameFacts {
   review: boolean;
 }
 
+/** A feud's heat as every surface shows it (`heatShown`): the figure, or on Hard the grade; its arrow; the bar's width. */
+export interface HeatShown { text: string; arrow: '▲' | '▼' | ''; pct: number }
+/** One side of the face-off: the wrestler, by name, with his side and ring style as the Roster words them. */
+export interface Fighter { id: string; name: string; side: string; style: string }
+/**
+ * The week's main night: a big Saturday or the Classic (its label, date, town and seats), or the loop (its first and
+ * last nights' days and its towns).
+ */
+export type NightFacts =
+  | { kind: 'big' | 'tentpole'; label: string; date: string; town: string; seats: number | null }
+  | { kind: 'loop'; days: string; towns: number };
+
 /** What the home screen reads. A missing part (no feud running, no reports yet) is null and its tile is left out. */
 export interface HubFacts {
   step: StepKind;
   call: WeekFacts['call'];
-  /** The title of the first owed call, for the big panel's "First, the office" line. */
+  /** The call has picks of the player's own on it (a winner or a finish): the card is in progress, as a build is. */
+  started: boolean;
+  /** The title of the first owed call, for the big panel's "First: …" line. */
   owedTitle: string | null;
+  night: NightFacts | null;
+  /** The main event's pair, from the cards step on. */
+  pair: readonly [Fighter, Fighter] | null;
+  /** The chips under the face-off: the pair's feud heat, the ticket price, the card's crowd at the player's level. */
+  heat: HeatShown | null;
+  price: string | null;
+  crowd: string | null;
+  /** The locked call, from its record (`callRecordOf`): the finish in the Courier's words ("by pinfall", "to a draw"). */
+  called: { a: string; b: string; winner: string | null; finish: string } | null;
+  bookerName: string;
   /** A scenario run's goal line; it takes the big-date tile. */
   goal: { line: string } | null;
+  /** Star Power as the Roster shows it (rounded). */
   star: { id: string; name: string; power: number } | null;
-  feud: { aId: string; bId: string; aName: string; bName: string; heat: number; delta: number | null } | null;
-  gate: { line: string; weeks: readonly number[]; delta: number | null } | null;
-  date: { label: string; weeks: number; headliner: boolean } | null;
-  courier: { title: string; photo: string | null } | null;
+  feud: { aId: string; bId: string; aName: string; bName: string; heat: HeatShown } | null;
+  /** The gate lately, in cents, as the Office's status line has it, and recent weeks' gates for the columns. */
+  gate: { lately: number; weeks: readonly number[] } | null;
+  /** The Classic (with its headliner and the feuds that could carry it) or the next big show, and the weeks to it. */
+  /** The big date: the Classic, or the next big show (`where` its night and town, as the top bar's next show says it). */
+  date: { label: string; weeks: number; classic: boolean; headliner: boolean; carry: number; where: string | null } | null;
+  /** Last week's paper, when there is one. */
+  courier: boolean;
 }

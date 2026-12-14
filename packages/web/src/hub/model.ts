@@ -1,10 +1,26 @@
-import type { Call, FrameFacts, HubFacts, View } from './facts';
+import { LETTER_BANDS, feudGrade } from '@payoff/engine';
+import type { Call, Fighter, FrameFacts, HeatShown, HubFacts, NightFacts, View } from './facts';
 
 /** Whole dollars from cents, as the masthead's own `dollars()` in main.ts words it. */
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
 
 /** The promotion's Prestige on the top bar; a dash with no promotion (a fold) or no number. */
 export const prestigeText = (p: number | null): string => (p === null || !Number.isFinite(p) ? 'Prestige —' : `Prestige ${Math.max(0, Math.round(p)).toLocaleString('en-US')}`);
+
+/** On Hard the heat bar is drawn at its grade's band, the band's middle across the 15 letters (B2), never in between. */
+export const HARD_HEAT_WIDTHS: readonly number[] = LETTER_BANDS.map((_, k) => Math.round((100 * (k + 0.5)) / LETTER_BANDS.length));
+/**
+ * A feud's heat as every surface shows it (B2: the Feuds view's bar, the Hottest feud tile, the big panel's chip): the
+ * booker's estimate to two places, its bar across heat 1 to 3, and the week's arrow. On Hard the grade stands for the
+ * figure and the bar snaps to the grade's band, so neither tells more than the letter.
+ */
+export function heatShown(heat: number, prev: number | null, hard: boolean): HeatShown {
+  const d = prev === null ? 0 : heat - prev;
+  const arrow = d > 0.005 ? '▲' : d < -0.005 ? '▼' : '';
+  if (!hard) return { text: heat.toFixed(2), arrow, pct: Math.round(100 * Math.max(0, Math.min(1, (heat - 1) / 2))) };
+  const grade = feudGrade(heat);
+  return { text: grade, arrow, pct: HARD_HEAT_WIDTHS[LETTER_BANDS.indexOf(grade)]! };
+}
 
 export type ChangeDir = 'up' | 'down' | 'flat';
 /** A change figure with its arrow (colour never carries it alone). Rounding the delta is the caller's. */
@@ -49,14 +65,15 @@ export function frameModel(f: FrameFacts): FrameModel {
 
 export type BigState = 'office-first' | 'call' | 'building' | 'locked' | 'mine' | 'booker';
 export type Tile =
-  | { kind: 'star'; id: string; name: string; power: number }
-  | { kind: 'feud'; aId: string; bId: string; aName: string; bName: string; heat: number; change: ReturnType<typeof changeMark> }
-  | { kind: 'gate'; line: string; weeks: readonly number[]; change: ReturnType<typeof changeMark> }
-  | { kind: 'date'; label: string; weeks: number; headliner: boolean }
+  | { kind: 'star'; id: string; name: string; power: string }
+  | { kind: 'feud'; aId: string; bId: string; aName: string; bName: string; heat: HeatShown }
+  | { kind: 'gate'; figure: string; weeks: readonly number[] }
+  | { kind: 'date'; label: string; weeks: number; line: string | null; opens: 'headliner' | 'goals' }
   | { kind: 'goal'; line: string }
-  | { kind: 'courier'; title: string; photo: string | null };
+  | { kind: 'courier' };
+export interface Chip { key: 'heat' | 'price' | 'crowd'; label: string; value: string }
 export interface HubModel {
-  big: { state: BigState; owedTitle: string | null };
+  big: { state: BigState; night: string | null; line: string | null; pair: readonly [Fighter, Fighter] | null; chips: Chip[] };
   tiles: Tile[];
   empty: string | null;
 }
@@ -66,19 +83,59 @@ function bigState(f: HubFacts): BigState {
   if (f.call === 'booker') return 'booker';
   if (f.call === 'called') return 'locked';
   if (f.call === 'mine') return 'mine';
-  return f.call === 'building' ? 'building' : 'call';
+  return f.call === 'building' || f.started ? 'building' : 'call';
+}
+
+/** The big panel's night line (spec §2, B4): the Saturday's or the Classic's date, town and seats; the loop's days and towns. */
+function nightLine(n: NightFacts | null): string | null {
+  if (!n) return null;
+  if (n.kind === 'loop') return `The loop · ${n.days} · ${n.towns} town${n.towns === 1 ? '' : 's'}`;
+  return [n.label, n.date, n.town, n.seats ? `${n.seats.toLocaleString('en-US')} seats` : null].filter((x) => x).join(' · ');
+}
+
+/** What the big panel says under the face-off, by state (B4); null where its buttons say it. */
+function bigLine(f: HubFacts, state: BigState): string | null {
+  switch (state) {
+    case 'office-first': return f.owedTitle ? `First: ${f.owedTitle}` : null;
+    case 'building': return 'Card in progress';
+    case 'mine': return 'Your card';
+    case 'booker': return `${f.bookerName}'s card`;
+    case 'locked': {
+      const c = f.called;
+      if (!c) return 'Your call';
+      if (!c.winner) return `Your call: ${c.a} and ${c.b} ${c.finish}`;
+      return `Your call: ${c.winner} over ${c.winner === c.a ? c.b : c.a} ${c.finish}`;
+    }
+    default: return null;
+  }
+}
+
+const COUNT = ['No', 'One', 'Two', 'Three'];
+/** The big date's state (B3): the headliner chosen, or the feuds on the shortlist that could carry it. */
+function dateLine(d: NonNullable<HubFacts['date']>): string | null {
+  if (!d.classic) return d.where;
+  if (d.headliner) return 'Headliner chosen.';
+  return d.carry > 0 ? `No headliner yet. ${COUNT[d.carry] ?? d.carry} feud${d.carry === 1 ? '' : 's'} could carry it.` : 'No headliner yet.';
 }
 
 export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
+  const state = bigState(f);
+  const chips: Chip[] = [];
+  if (state !== 'office-first') {
+    // No change figure (B1): the heat as the Feuds view shows it, without last week's arrow.
+    if (f.heat) chips.push({ key: 'heat', label: 'Feud heat', value: f.heat.text });
+    if (f.price) chips.push({ key: 'price', label: 'Tickets', value: f.price });
+    if (f.crowd) chips.push({ key: 'crowd', label: 'Crowd a night', value: f.crowd });
+  }
   const tiles: Tile[] = [];
-  if (f.star) tiles.push({ kind: 'star', ...f.star });
-  if (f.feud) tiles.push({ kind: 'feud', aId: f.feud.aId, bId: f.feud.bId, aName: f.feud.aName, bName: f.feud.bName, heat: f.feud.heat, change: changeMark(f.feud.delta) });
-  if (f.gate) tiles.push({ kind: 'gate', line: f.gate.line, weeks: f.gate.weeks, change: changeMark(f.gate.delta) });
+  if (f.star) tiles.push({ kind: 'star', id: f.star.id, name: f.star.name, power: String(Math.round(f.star.power)) });
+  if (f.feud) tiles.push({ kind: 'feud', ...f.feud });
+  if (f.gate) tiles.push({ kind: 'gate', figure: dollars(f.gate.lately), weeks: f.gate.weeks });
   if (f.goal) tiles.push({ kind: 'goal', line: f.goal.line });
-  else if (f.date) tiles.push({ kind: 'date', ...f.date });
-  if (f.courier) tiles.push({ kind: 'courier', ...f.courier });
+  else if (f.date) tiles.push({ kind: 'date', label: f.date.label, weeks: f.date.weeks, line: dateLine(f.date), opens: f.date.classic && !f.date.headliner ? 'headliner' : 'goals' });
+  if (f.courier) tiles.push({ kind: 'courier' });
   return {
-    big: { state: bigState(f), owedTitle: f.owedTitle },
+    big: { state, night: nightLine(f.night), line: bigLine(f, state), pair: state === 'office-first' ? null : f.pair, chips },
     tiles,
     empty: calls.length === 0 ? 'Nothing needs you this week. The office has it in hand.' : null,
   };

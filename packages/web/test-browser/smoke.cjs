@@ -89,10 +89,18 @@ function shimResults(page) {
   // The week's desk is in the panels and the Card tab (hub T5): a check using a step's control opens it as a player
   // would, by the week button (Answer… or Call the main event: the step's panel, the call's panel), or, at the cards,
   // the Card tab, where the builder and the cards are. A check about Home, the results or another tab leaves it shut.
+  // HOSTED: a selector for a control of the week's desk, which lives in a step's panel (the Office's, a renewal's, the
+  // call's): reading or using one opens that panel by pressing the week button, as a player would. CARDED: one that lives
+  // on the Card tab (the builder, the cards, their bar): the shim switches to the Card tab, or presses the week button
+  // where it reads Finish the card. Either way a presence read through the shim (`page.$`, a wait) can press the week
+  // button or switch tabs; a check about Home itself reads with `page.raw`. Home's own copies (hub T6: the big panel's
+  // Delegate…, the Ready desk) are found where they are, before anything is pressed.
   const HOSTED = /^(\.show-head|#confirm-owner|#call\b|#call-|#desk-title|#renewal|#decide-recovery|#take-advice|#recovery|#refusal|#broadcast|#tv-|#step-|\.step-opt|#winner-|#finish-|#minutes-|#stip-|#office-(?!change-tab)|#change-office|#change-decision|#price|#sat-|#hire|#talent-summary|#open-talent|#raise-office|#budget|#owner-|#underpaid|#delegate|#accept-rest|#keep-delegate|#complete-delegate|#play-|#counter-|#deal-|#lock-why|#plan-|#plans-strip|#manager-reply|#premise|#payroll|#visitor|#bids|#commission|#event-budget|#booker-|#cards-fault|#pilot|#station|#deck|#guide-coach|#steps-|\.bar|#action-bar|#desk)/;
   const CARDED = /^(#view-bill|\.attraction-line|#week-choice|\.sb-|#event-poster|\[id\^="loop-"\]|\[id\^="big-"\]|#loop-|#big-|#week-choice|#approve-cards|#reset-cards|#cards-|#revise-cards|#book-main|#build-|#bout-|#lock-bout|#complete-card|#suggest-bout|#slot-|#card-tab-|#card-status|#use-proposal|#choose-another|#pick-wrestlers|#match-|#quick-book|#back-to-call|#order-|#feud-call|#feud-continue|#feud-end|#promo|#seg-|\.lineup|\.slots|\.bout|#export-|#crowd|#planned|#keep-going|#sat-plan|#book-pair|#minutes|#bout)/;
-  // This week's own panels stay on Home (the headliner, the belt, the goals): a check using one from the Card tab goes Home.
-  const HOME_ONLY = /^(#headliner|#champion|#cand-|#headline-|#book-title-|#december-early|#goals|#belt-goals|#visitor-panel|#station\b|#week-turn)/;
+  // This week's own panels are Home's (the headliner, the belt, the goals): a check using one from another tab goes Home,
+  // and there (hub T6) opens them from the big date's tile, or the goal's, as a player would.
+  const IN_GOALS = /^(#headliner|#champion|#cand-|#headline-|#book-title-|#december-early|#goals|#belt-|#visitor-panel|#station\b|#classic-|#three-questions|#week-feuds|#feud-(route|premise|book)-|#open-feud-|#book-pair-|#tcand-|#tbooked-|#year-so-far|#tv-goals|#sat-goal|#bids-(panel|title|status|classic|given|face|listings|goal)|\.goals\b|\[id\^="(open-feud|cand|headline|book-title)-"\])/;
+  const HOME_ONLY = new RegExp(`${IN_GOALS.source}|^#week-turn`);
   const wbId = () => page.evaluate(() => document.querySelector('[data-week-button]')?.id ?? null);
   const shut = async () => { if (await $('dialog.panel[open]')) { await click('#panel-close'); await wfs('dialog.panel[open]', { state: 'detached' }).catch(() => {}); } };
   // What a step's panel was last opened for: the takeover's Dismiss sits on Home under it, and the panel comes back after.
@@ -100,7 +108,13 @@ function shimResults(page) {
   const toStep = async (sel, wait = true) => {
     if (typeof sel !== 'string' || (await $(sel).catch(() => null)) || (await $('dialog[open]:not(.panel)'))) return;
     const parts = sel.split(',').map((x) => x.trim());
-    if (parts.some((x) => HOME_ONLY.test(x)) && (await $('[id^="tab-"][aria-pressed="true"]:not(#tab-home)'))) { await shut(); await click('#tab-home'); return; }
+    if (parts.some((x) => HOME_ONLY.test(x))) {
+      if (await $('[id^="tab-"][aria-pressed="true"]:not(#tab-home)')) { await shut(); await click('#tab-home'); if (await $(sel).catch(() => null)) return; }
+      if (!parts.some((x) => IN_GOALS.test(x))) return;
+      const tile = (await $('#tile-date')) ? '#tile-date' : (await $('#tile-goal')) ? '#tile-goal' : null;
+      if (tile) { await shut(); await click(tile); await wfs('dialog.panel[open]', { timeout: 10000 }).catch(() => {}); }
+      return;
+    }
     const hosted = parts.some((x) => HOSTED.test(x)), carded = parts.some((x) => CARDED.test(x));
     if (!hosted && !carded) return;
     // A game still starting (New Game, a reload's Continue): the frame first.
@@ -108,7 +122,8 @@ function shimResults(page) {
     if (!wb && wait) { await wfs(`[data-week-button], ${sel}`, { timeout: 60000 }).catch(() => {}); if (await $(sel).catch(() => null)) return; wb = await wbId(); }
     const cards = wb === 'week-call' || wb === 'week-card' || wb === 'approve-run';
     // A step's panel already open is the step's: what isn't in it yet is still to come.
-    if (hosted && !carded && (await $('dialog.panel[open]'))) return;
+    // (Not Home's own: a goals or headliner panel open from a tile (hub T6) is shut for the step's.)
+    if (hosted && !carded && (await $('dialog.panel[open]:not([data-kind="goals"]):not([data-kind="headliner"])'))) return;
     opened = sel;
     // On a touch screen the panel ignores taps for its first 600 ms (A3c): a check's next tap waits that out.
     // ...and a check measuring what it shows waits for its slide (180 ms) to end.
@@ -147,6 +162,8 @@ function shimResults(page) {
   // The frame's menu (☰) and, on a phone, More (hub T4): what a closed sheet holds is there, unseen until it opens.
   const IN_SHEET = /^#(save-as|feedback-open|to-menu|mast-level|mast-style|next-show|next-bill|tab-circuit|tab-books|tab-inbox|tab-office)$/;
   const openMenu = async (sel) => {
+    // On a phone the big panel folds its other ways, Delegate… among them, into Other ways (hub T6, B5): opened first.
+    if (typeof sel === 'string' && (await $('#home-other:not([open])')) && (await page.evaluate((s) => { try { return !!document.querySelector(s)?.closest('#home-other:not([open])'); } catch { return false; } }, sel))) await click('#home-other > summary');
     if (typeof sel === 'string' && IN_MENU.test(sel) && (await $('#delegate-menu:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#delegate-menu > summary');
     if (typeof sel === 'string' && IN_MORE.test(sel) && (await $('#cards-more:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#cards-more > summary');
     // The frame's menu (☰) on a desktop and More on a phone (hub T4) hold the save, feedback and main-menu actions, the
@@ -347,6 +364,9 @@ async function takeRenewals(page) {
 async function toWeek(page) { if (await page.$('#tab-home[aria-pressed="false"]')) await page.click('#tab-home'); else if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close'); }
 /** The week's desk, opened where it is (hub T5): the step's panel, the call's, or the Card tab. */
 const deskOpen = (page) => page.toStep('#desk-title');
+// Home's goals sit in a panel opened from a tile (hub T6): a check that read them beside the week's step panel reads
+// them there first, then waits for the step's panel again, which reopens it.
+const goalsRead = async (page, fn, sel) => { await page.toStep(sel); const r = await page.evaluate(fn); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); return r; };
 /**
  * Play ahead to a week picked by its label's start ('' = the last option: through the year's end), carrying on past the
  * stops for December's budget (Codex R10), for a new champion or a vacancy (Codex R11), and for the sandbox station's
@@ -1099,6 +1119,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#new-game');
     const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await page.textContent('#continue-detail'), newGame: await page.getAttribute('#new-game', 'class') };
     await page.click('#continue');
+    // Continue lands on Home (hub T6): the call waits behind its card's Open, a build behind the big panel's Continue.
+    await page.raw.waitForSelector('#call-open-call, #home-continue', { timeout: 60000 });
+    await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#call-open-call');
     await page.waitForSelector('#run-booker, #approve-run');
     const resumedFocus = await page.evaluate(() => document.activeElement?.id);
     check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Harbor City Wrestling · Road to December · Normal · Week 40, 1952 · (At the Office|Office done|Cards approved|Calling the main event) · Territory 2$/.test(cont.detail) && ['desk-title', 'bout-title', 'call-title'].includes(resumedFocus),
@@ -1342,6 +1365,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // A reload resumes on the Saturday bout being built, not the loop proposal (D126 F2).
     await page.reload();
     await continueRun(page);
+    // Continue lands on Home (hub T6): its Continue goes back to the bout being built.
+    await page.raw.waitForSelector('#home-continue', { timeout: 60000 });
+    await page.raw.click('#home-continue');
     await page.waitForSelector('.slots');
     const resumed = { tab: await page.getAttribute('#card-tab-big', 'aria-pressed'), focus: await page.evaluate(() => document.activeElement?.id + ':' + document.activeElement?.textContent) };
     check(resumed.tab === 'true' && /^bout-title:Semi-main/.test(resumed.focus), `Continue resumes on the Saturday card and the bout being built (${JSON.stringify(resumed)})`);
@@ -6536,8 +6562,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#scenario-first-champion');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const start = await page.evaluate(() => ({ intro: document.querySelector('#intro-champion')?.textContent ?? '', goals: document.querySelectorAll('#champion-goals .goal').length,
-      form: !!document.querySelector('#commission'), on: document.querySelector('#commission-on')?.checked, prio: document.querySelector('#office-priority')?.dataset.kind ?? null, week: document.querySelector('#mast-week')?.textContent }));
+    const goals0 = await goalsRead(page, () => document.querySelectorAll('#champion-goals .goal').length, '#champion-goals');
+    const start = await page.evaluate((goals) => ({ intro: document.querySelector('#intro-champion')?.textContent ?? '', goals,
+      form: !!document.querySelector('#commission'), on: document.querySelector('#commission-on')?.checked, prio: document.querySelector('#office-priority')?.dataset.kind ?? null, week: document.querySelector('#mast-week')?.textContent }), goals0);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await toWeek(page);
     const bare = await page.textContent('#champion-none').catch(() => '');
@@ -6640,7 +6667,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#scenario-channel-6');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const start = await page.evaluate(() => ({ intro: document.querySelector('#intro-tv')?.textContent ?? '', goals: [...document.querySelectorAll('#tv-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-tv')?.textContent ?? '' }));
+    const goals0 = await goalsRead(page, () => [...document.querySelectorAll('#tv-goals .goal')].map((g) => g.textContent), '#tv-goals');
+    const start = await page.evaluate((goals) => ({ intro: document.querySelector('#intro-tv')?.textContent ?? '', goals, mast: document.querySelector('#mast-tv')?.textContent ?? '' }), goals0);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const ahead = async () => {
       await page.click('#tab-home');
@@ -7647,9 +7675,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#scenario-vacant-belt');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const start = await page.evaluate(() => ({ belt: document.querySelector('#intro-belt')?.textContent ?? '', vet: document.querySelector('#intro-veteran')?.textContent ?? '', pro: document.querySelector('#intro-prospect')?.textContent ?? '',
-      goals: [...document.querySelectorAll('#belt-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-belt')?.textContent ?? '', style: document.querySelector('#mast-style')?.textContent ?? '',
-      line: document.querySelector('#office-priority, .office-priority, [class*="priority"]')?.textContent ?? '' }));
+    const goals0 = await goalsRead(page, () => [...document.querySelectorAll('#belt-goals .goal')].map((g) => g.textContent), '#belt-goals');
+    const start = await page.evaluate((goals) => ({ belt: document.querySelector('#intro-belt')?.textContent ?? '', vet: document.querySelector('#intro-veteran')?.textContent ?? '', pro: document.querySelector('#intro-prospect')?.textContent ?? '',
+      goals, mast: document.querySelector('#mast-belt')?.textContent ?? '', style: document.querySelector('#mast-style')?.textContent ?? '',
+      line: document.querySelector('#office-priority, .office-priority, [class*="priority"]')?.textContent ?? '' }), goals0);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await toWeek(page);
     await page.waitForSelector('#champion');
@@ -8342,14 +8371,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ng = await page.evaluate(() => ({ title: document.querySelector('#scenario-title')?.textContent ?? '', victory: [...document.querySelectorAll('.victory li')].map((e) => e.textContent) }));
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const start = await page.evaluate(() => ({ wire: document.querySelector('#intro-telegram')?.textContent ?? '', terms: document.querySelector('#intro-terms')?.textContent ?? '',
+    const sat0 = await goalsRead(page, () => ({ goals: [...document.querySelectorAll('#sat-goals .goal')].map((g) => g.textContent),
+      goalBases: [...document.querySelectorAll('#sat-goals .goal > span')].map((g) => { const c = g.cloneNode(true); c.querySelector('.goal-progress')?.remove(); return c.textContent; }) }), '#sat-goals');
+    const start = await page.evaluate((sat) => ({ ...sat, wire: document.querySelector('#intro-telegram')?.textContent ?? '', terms: document.querySelector('#intro-terms')?.textContent ?? '',
       endings: document.querySelectorAll('#intro-endings li').length, endingTexts: [...document.querySelectorAll('#intro-endings li')].map((e) => e.textContent), intro: document.querySelector('#intro')?.textContent ?? '',
       accountant: !!document.querySelector('#intro-accountant'), champ: !!document.querySelector('#intro-champ'), booker: document.querySelector('#intro-booker')?.textContent ?? '',
-      goals: [...document.querySelectorAll('#sat-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-sat')?.textContent ?? '',
-      goalBases: [...document.querySelectorAll('#sat-goals .goal > span')].map((g) => { const c = g.cloneNode(true); c.querySelector('.goal-progress')?.remove(); return c.textContent; }),
+      mast: document.querySelector('#mast-sat')?.textContent ?? '',
       visitor: document.querySelector('#visitor-terms')?.textContent ?? '', counter: !!document.querySelector('#visitor-counter'), dates: document.querySelectorAll('#visitor-dates select').length,
       slip: document.querySelector('#sat-slip')?.textContent ?? '', slipGo: document.querySelector('#sat-slip-go')?.textContent ?? '', slipNote: document.querySelector('#sat-slip .note')?.textContent ?? '',
-      prioKind: document.querySelector('#office-priority')?.getAttribute('data-kind') ?? '', eff: document.querySelector('#sat-price')?.getAttribute('aria-valuetext') ?? '' }));
+      prioKind: document.querySelector('#office-priority')?.getAttribute('data-kind') ?? '', eff: document.querySelector('#sat-price')?.getAttribute('aria-valuetext') ?? '' }), sat0);
     await page.click('#intro-see-terms');
     const seeTerms = await page.evaluate(() => document.activeElement?.id ?? '');
     const champ = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const c = s.scenario.champion; return !!c && s.world.promotion.roster.includes(c); });
@@ -8645,12 +8675,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const intro = await page.evaluate(() => ({ offers: document.querySelectorAll('#intro-offers li').length, endings: document.querySelectorAll('#intro-endings li').length,
         classic: document.querySelector('#intro-classic')?.textContent ?? '', booker: !!document.querySelector('#intro-booker') }));
       if (await page.$('#intro-close')) await page.click('#intro-close');
-      const office = await page.evaluate(() => ({ mast: document.querySelector('#mast-bids')?.textContent ?? '', goals: document.querySelectorAll('#bids-goals .goal').length,
+      const goals0 = await goalsRead(page, () => ({ goals: document.querySelectorAll('#bids-goals .goal').length, house: document.querySelector('#bids-goal-house')?.textContent ?? '', money: document.querySelector('#bids-goal-money')?.textContent ?? '' }), '#bids-goals');
+      const office = await page.evaluate((g) => ({ ...g, mast: document.querySelector('#mast-bids')?.textContent ?? '',
         letters: [...document.querySelectorAll('#bids .bid-letter')].map((e) => e.id), prio: document.querySelector('#office-priority')?.dataset.kind ?? null,
         radios: [...document.querySelectorAll('#bids-answer input')].map((e) => e.id), checked: document.querySelector('#bids-answer input:checked')?.id ?? null,
-        house: document.querySelector('#bids-goal-house')?.textContent ?? '', money: document.querySelector('#bids-goal-money')?.textContent ?? '',
         // The new market apart from the circuit's reach (backlog 67).
-        market: ['challenger', 'network', 'local'].map((k) => document.querySelector(`#bid-${k}-market`)?.textContent ?? '') }));
+        market: ['challenger', 'network', 'local'].map((k) => document.querySelector(`#bid-${k}-market`)?.textContent ?? '') }), goals0);
       // The paper (step 4): the Office's letter opens the letter itself in the Inbox, on its letterhead (Parking lot 73).
       await page.click('#bid-challenger-read');
       const read = await page.evaluate(() => ({ focused: document.activeElement?.id ?? '', head: document.querySelector('#inbox-bids-offer-challenger .lh-name')?.textContent ?? '',
@@ -8711,6 +8741,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const w41 = await handWeek(page);
       await next(page);
       await toWeek(page);
+      await page.toStep('#bids-panel');
       const panel = await page.evaluate(() => ({ status: document.querySelector('#bids-status')?.textContent ?? '', classic: document.querySelector('#bids-classic')?.textContent ?? '',
         given: document.querySelector('#bids-given, #bids-given-none')?.textContent ?? '', face: document.querySelector('#bids-face')?.textContent ?? '',
         listing: document.querySelector('#bids-listings-clip tr.ours')?.textContent ?? '', head: document.querySelector('#bids-listings-clip .sf-clip-head')?.textContent ?? '' }));
@@ -11172,6 +11203,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const before = await where();
     await page.reload();
     await continueRun(page);
+    // Continue lands on Home (hub T6): its Continue goes back to the call, on the finish just chosen.
+    await page.raw.waitForSelector('#home-continue', { timeout: 60000 });
+    await page.raw.click('#home-continue');
     await page.waitForSelector('#finish-clean', { timeout: 60000 });
     await page.waitForTimeout(300);
     const after = await where();
@@ -11197,6 +11231,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await a.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await a.page.$('#intro-close')) await a.page.click('#intro-close');
     await toWeek(a.page);
+    await a.page.toStep('#champion-wall');
     const bare = await a.page.evaluate(() => {
       const w = document.querySelector('#champion-wall .tw-wall'), s = document.querySelector('#champion-wall svg.wall-place');
       return { papered: !!w?.classList.contains('papered'), bg: /url\("data:image\/webp/.test(w?.getAttribute('style') ?? ''), painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]') };
@@ -12243,7 +12278,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // the Office's call reads not confirmed, and reopened it has the changed price. Past the Office, the Office tab is
   // read-only, its Change saying the week waits until you confirm, and Change reopens the Office as owed. At 1100 px no
   // panel the check opens overflows its body, and no id is on the page twice. A bout built to slot 3's finish step: the
-  // week button and the call's Open each land on the Card tab inside that step, the build unchanged.
+  // week button, the call's Open and Home's Continue (hub T6) each land on the Card tab inside that step, the build unchanged.
   {
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
@@ -12309,7 +12344,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForTimeout(200);
     const build0 = JSON.stringify((await saved(page)).build ?? null);
     const lands = [];
-    for (const go of ['[data-week-button]', '.call-card[data-kind="call"] button']) {
+    for (const go of ['[data-week-button]', '.call-card[data-kind="call"] button', '#home-continue']) {
       await R.click('#tab-home');
       await page.waitForTimeout(150);
       const btn = await R.$(go);
@@ -12323,7 +12358,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok2 = !closed.open && /not confirmed/.test(closed.card?.title ?? '') && closed.again === p1.value;
     const ok3 = tab.steppers === 0 && /the week waits until you confirm/.test(tab.line) && tab.reopened.confirm && tab.reopened.price && /not confirmed/.test(tab.card?.title ?? '') && tab.card?.stamp === 'owed';
     const ok4 = fits.length === 3 && fits.every((f) => f.fits && f.dup.length === 0);
-    const ok5 = lands.length === 2 && lands.every((l) => l.card && l.step === 'step-finish' && l.slot === 'slot-2') && build1 === build0 && build0 !== 'null';
+    const ok5 = lands.length === 3 && lands.every((l) => l.card && l.step === 'step-finish' && l.slot === 'slot-2') && build1 === build0 && build0 !== 'null' && (await dupIds(page)).length === 0;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errors.length === 0,
       `panels keep the work: a re-render ${ok1}, closed unconfirmed ${ok2}, the Office tab past its step ${ok3}, every panel fits with unique ids ${ok4}, slot 3's finish step ${ok5} (${JSON.stringify({ p0, p1, closed, tab, fits, lands, errors }).slice(0, 1800)})`);
     await ctx.close();
@@ -12396,6 +12431,303 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok2 = !!k?.b0?.[0]?.endsWith(':locked') && k.b1?.[0] === k.b0[0] && /kept as you booked/.test(k.said?.announcer ?? '') && k.said.tab;
     check(ok1 && ok2 && errs.length === 0,
       `changing the Office keeps the call ${ok1} and the card ${ok2} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
+  }
+  // 196. The big panel's states (hub T6, spec §2, B4, B5): week 1 before the Office shows the night line, "First: Opening
+  // prices", no face-off and no crowd chip, and one secondary button opening the Office's panel. After the Office: the
+  // face-off (two busts, names, side and style, VS), the chips, Call the finish (the call's panel), Book every bout
+  // myself (the Card tab, the builder open), Different pairing or format and Delegate…, with the week button the page's
+  // one primary. Locked: "Your call: <winner> over <loser> <finish words>"; reviewed to Ready, the receipt, its Change
+  // links and Start the week over on Home, and the week button runs the week from there. A drawn call reads "<a> and <b>
+  // to a draw". Bouts of the player's own, reviewed: "Your card", the receipt's cards row yours. Delegate, then review:
+  // "<booker>'s card", and the receipt's Change the cards takes it back. A build left for Home: "Card in progress" and
+  // Continue back to its slot. On a phone the big panel drops Call the finish and folds the rest into Other ways.
+  {
+    const out = {}, errs = [];
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    const bigOf = (page) => page.evaluate(() => {
+      const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null);
+      // A closed disclosure's contents keep their boxes (content-visibility): checkVisibility says what is seen.
+      const vis = (e) => !!e && e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true });
+      const big = document.querySelector('#home .big-panel');
+      return {
+        night: t(big?.querySelector('.big-night')), line: t(big?.querySelector('.big-line')),
+        sides: big ? [...big.querySelectorAll('.face-off .fo-side')].map((s) => ({ name: t(s.querySelector('.fo-name')), meta: t(s.querySelector('.fo-meta')), pic: !!s.querySelector('.fo-bust') })) : [],
+        vs: t(big?.querySelector('.face-off .fo-vs')), faceOff: !!big?.querySelector('.face-off'),
+        chips: big ? [...big.querySelectorAll('.big-chip')].map((c) => c.dataset.chip) : [],
+        buttons: big ? [...big.querySelectorAll('button, summary')].filter(vis).map((b) => ({ id: b.id || null, text: t(b), primary: b.classList.contains('primary') })) : [],
+        primaries: [...document.querySelectorAll('.primary')].filter(vis).map((b) => (b.matches('[data-week-button]') ? 'week' : b.id || b.className)),
+        receipt: !!big?.querySelector('#receipt'), revise: big ? [...big.querySelectorAll('[id^="revise-"]')].map((b) => b.id) : [], restart: !!big?.querySelector('#restart-week'),
+        rows: [...document.querySelectorAll('#receipt li')].map((li) => ({ what: t(li.querySelector('b')), whose: t(li.querySelector('.whose')) })),
+        other: document.querySelector('#home-other') ? { tag: document.querySelector('#home-other').tagName, ids: [...document.querySelectorAll('#home-other [id]')].map((e) => e.id) } : null,
+        dup: (() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))]; })(),
+      };
+    });
+    const start = async (page) => {
+      await newRun(page);
+      await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.waitForTimeout(200);
+    };
+    const office = async (page) => {
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
+      await page.raw.click('dialog.panel[open] #confirm-owner');
+      await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(300);
+    };
+    // The call taken in its panel from the big panel's Call the finish: the booker's winner, then `finish`.
+    const lock = async (page, finish) => {
+      await page.raw.click('#home-call');
+      await page.raw.waitForSelector('dialog.panel[open][data-kind="call"] #call-lock', { timeout: 10000 });
+      await page.waitForTimeout(250);
+      if (finish === 'draw' && (await page.raw.$('dialog.panel[open] #call-keep'))) await page.raw.click('dialog.panel[open] #call-keep');
+      if (!(await page.raw.$('dialog.panel[open] #step-winner .step-opt[aria-pressed="true"]'))) await page.raw.click('dialog.panel[open] #step-winner .step-opt:has(.booker-call)');
+      if (finish === 'draw') await page.raw.click('dialog.panel[open] #finish-draw');
+      else if (!(await page.raw.$('dialog.panel[open] #step-finish .step-opt[aria-pressed="true"]'))) await page.raw.click('dialog.panel[open] #step-finish .step-opt:has(.booker-call)');
+      const pair = await page.evaluate(() => [...document.querySelectorAll('dialog.panel[open] .face-off .fo-side .name')].map((b) => b.textContent.trim()));
+      const winner = await page.evaluate(() => document.querySelector('dialog.panel[open] #step-winner .step-opt[aria-pressed="true"]')?.id.replace(/^winner-/, '') ?? null);
+      await page.raw.click('dialog.panel[open] #call-lock');
+      await page.waitForTimeout(400);
+      return { pair, winner };
+    };
+    // Review the card to Ready without running it (More…'s Review changes on the Card tab), then Home.
+    const review = async (page) => {
+      if (!(await page.raw.$('#tab-card[aria-pressed="true"]'))) await page.raw.click('#tab-card');
+      await page.raw.waitForSelector('#cards-more', { timeout: 10000 });
+      if (await page.raw.$('#cards-more:not([open])')) await page.raw.click('#cards-more > summary');
+      await page.raw.click('#approve-cards');
+      await page.waitForTimeout(400);
+      await page.raw.click('#tab-home');
+      await page.raw.waitForSelector('#home .big-panel', { timeout: 10000 });
+    };
+    await part('opening', async (page) => {
+      await start(page);
+      const before = await bigOf(page);
+      const only = before.buttons.length === 1 ? before.buttons[0] : null;
+      if (only?.id) await page.raw.click('#' + only.id);
+      await page.waitForTimeout(300);
+      before.opens = await page.evaluate(() => !!document.querySelector('dialog.panel[open] #confirm-owner'));
+      if (await page.raw.$('dialog.panel[open] #confirm-owner')) { await page.raw.click('dialog.panel[open] #confirm-owner'); await page.waitForTimeout(400); }
+      const after = await bigOf(page);
+      await page.raw.click('#home-call');
+      await page.waitForTimeout(300);
+      after.callPanel = await page.evaluate(() => !!document.querySelector('dialog.panel[open][data-kind="call"] #call-lock'));
+      await page.raw.click('#panel-close');
+      await page.waitForTimeout(200);
+      await page.raw.click('#call-book-all-home');
+      await page.waitForTimeout(400);
+      after.bookAll = await page.evaluate(() => ({ tab: !!document.querySelector('#tab-card[aria-pressed="true"]'), builder: !!document.querySelector('#view-card #bout-title') }));
+      return { before, after };
+    });
+    await part('locked', async (page) => {
+      await start(page);
+      await office(page);
+      const call = await lock(page, 'clean');
+      const locked = await bigOf(page);
+      await review(page);
+      const ready = await bigOf(page);
+      ready.wb = await weekButton(page);
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('#results-continue, #sf-continue', { timeout: 60000 }).catch(() => {});
+      ready.ran = !!(await page.raw.$('#results-continue, #sf-continue'));
+      return { call, locked, ready };
+    });
+    await part('draw', async (page) => {
+      await start(page);
+      await office(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(300);
+      const phone = await bigOf(page);
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await page.waitForTimeout(300);
+      const call = await lock(page, 'draw');
+      return { phone, call, big: await bigOf(page) };
+    });
+    await part('mine', async (page) => {
+      await start(page);
+      await office(page);
+      await page.raw.click('#call-book-all-home');
+      await page.raw.waitForSelector('#view-card #bout-title', { timeout: 10000 });
+      for (let k = 0; k < 2; k++) { await page.raw.click('#suggest-bout'); await callFeud(page); await page.raw.click('#lock-bout'); await page.waitForTimeout(150); }
+      if (await page.raw.$('#book-next')) await page.raw.click('#book-next');
+      if (await page.raw.$('#choose-another')) await page.raw.click('#choose-another');
+      const pairBtn = await page.$eval('#view-card [id^="match-"]:not([disabled])', (b) => b.id).catch(() => null);
+      if (pairBtn) await page.raw.click('#' + pairBtn);
+      await page.raw.click('#step-winner .step-opt').catch(() => {});
+      await page.waitForTimeout(200);
+      const left = await page.evaluate(() => ({ slot: document.querySelector('#view-card .slot-row[aria-current="step"]')?.id ?? null }));
+      const build0 = JSON.stringify((await saved(page)).build ?? null);
+      await page.raw.click('#tab-home');
+      await page.waitForTimeout(300);
+      const building = await bigOf(page);
+      await page.raw.click('#home-continue');
+      await page.waitForTimeout(400);
+      const back = await page.evaluate(() => ({ tab: !!document.querySelector('#tab-card[aria-pressed="true"]'), slot: document.querySelector('#view-card .slot-row[aria-current="step"]')?.id ?? null,
+        focus: document.activeElement?.id ?? null, inStep: !!document.activeElement?.closest('#view-card') }));
+      back.same = JSON.stringify((await saved(page)).build ?? null) === build0;
+      await page.raw.click('#complete-card');
+      await page.waitForTimeout(400);
+      await review(page);
+      return { left, building, back, ready: await bigOf(page) };
+    });
+    await part('booker', async (page) => {
+      await start(page);
+      await office(page);
+      await page.raw.click('#home .big-panel #delegate-menu > summary');
+      await page.raw.click('#home .big-panel #accept-rest');
+      await page.waitForTimeout(500);
+      const ready = await bigOf(page);
+      await page.raw.click('#revise-cards');
+      await page.waitForTimeout(400);
+      ready.back = { wb: await weekButton(page), cards: !!(await page.raw.$('#view-card, #call')) || (await weekButton(page))?.id !== 'run-week' };
+      return ready;
+    });
+    const { opening: o, locked: l, draw: dr, mine: m, booker: bk } = out;
+    const NIGHT = /^(Saturday night|.+) · .+ · .+/;
+    const ok1 = NIGHT.test(o?.before?.night ?? '') && o.before.line === 'First: Opening prices' && !o.before.faceOff && !o.before.chips.includes('crowd')
+      && o.before.buttons.length === 1 && !o.before.buttons[0].primary && o.before.opens;
+    const a = o?.after;
+    const ok2 = !!a && a.sides.length === 2 && a.sides.every((s) => s.name && /^(Face|Heel) · .+/.test(s.meta ?? '') && s.pic) && a.vs === 'VS'
+      && ['price', 'crowd'].every((k) => a.chips.includes(k))
+      && a.buttons.some((b) => b.id === 'home-call' && b.text === 'Call the finish') && a.buttons.some((b) => b.id === 'call-book-all-home' && b.text === 'Book every bout myself')
+      && a.buttons.some((b) => b.text === 'Different pairing or format') && a.buttons.some((b) => b.text === 'Delegate…') && a.buttons.every((b) => !b.primary)
+      && a.primaries.length === 1 && a.primaries[0] === 'week' && a.callPanel && a.bookAll.tab && a.bookAll.builder;
+    const FIN = /^Your call: (.+) over (.+) (by pinfall|with a dirty finish|by DQ)$/;
+    const ok3 = !!l?.locked && FIN.test(l.locked.line ?? '') && l.locked.sides.length === 2
+      && l.ready.line === l.locked.line && l.ready.receipt && l.ready.revise.includes('revise-cards') && l.ready.revise.includes('revise-owner') && l.ready.restart
+      && l.ready.wb?.id === 'run-week' && l.ready.ran && l.ready.dup.length === 0;
+    const ok4 = !!dr?.big && /^Your call: .+ and .+ to a draw$/.test(dr.big.line ?? '') && dr.call.pair.every((n) => dr.big.line.includes(n))
+      && !dr.phone.buttons.some((b) => b.id === 'home-call') && dr.phone.other?.tag === 'DETAILS' && ['call-book-all-home', 'call-change-home', 'delegate-menu'].every((x) => dr.phone.other.ids.includes(x));
+    const ok5 = !!m?.building && m.building.line === 'Card in progress' && m.building.buttons.some((b) => b.id === 'home-continue') && m.back.tab && m.left.slot === 'slot-2' && m.back.slot === m.left.slot && m.back.inStep && m.back.same
+      && m.ready.line === 'Your card' && m.ready.rows.some((r) => /card/i.test(r.what ?? '') && r.whose === 'yours');
+    const ok6 = !!bk && /^.+'s card$/.test(bk.line ?? '') && bk.line !== 'Your card' && bk.receipt && bk.back?.cards;
+    check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && errs.length === 0,
+      `the big panel's states: before the Office ${ok1}, the call ${ok2}, locked and ready ${ok3}, a draw and the phone ${ok4}, a build and your card ${ok5}, the booker's card ${ok6} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
+  }
+  // 197. Tiles match their pages (hub T6, spec §2, B1–B3): the Top star tile's figure is the Roster's Star Power cell for
+  // that wrestler; the Hottest feud tile's heat is the Feuds view's figure for the pair; the gate tile's figure is the
+  // Office status line's "Lately about $… a week at the gate"; the big-date tile names the Classic and its weeks to go, the
+  // top bar's countdown; the Courier tile shows last week's headline and opens last week's results. No tile shows a
+  // change figure. On Hard no tile or chip text or aria-label carries a heat digit, the tile's grade is the Feuds
+  // cell's, and the bar's width is a grade band's. Seed 2 at week 50 (Normal): the big-date tile doesn't count
+  // Weasel–Calder, a feud the booker drops this week.
+  {
+    const out = {}, errs = [];
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    const tilesOf = (page) => page.evaluate(() => {
+      const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null);
+      const tile = (k) => document.querySelector(`#home .tile[data-tile="${k}"]`);
+      const feud = tile('feud'), big = document.querySelector('#home .big-panel');
+      return {
+        kinds: [...document.querySelectorAll('#home .tile')].map((x) => x.dataset.tile),
+        star: tile('star') ? { name: t(tile('star').querySelector('.tile-name')), figure: t(tile('star').querySelector('.tile-figure')) } : null,
+        feud: feud ? { a: feud.dataset.a, b: feud.dataset.b, heat: t(feud.querySelector('.tile-heat')), width: feud.querySelector('.tile-bar > span')?.style.width ?? null } : null,
+        gate: tile('gate') ? t(tile('gate').querySelector('.tile-figure')) : null,
+        date: tile('date') ? { label: t(tile('date').querySelector('.tile-name')), weeks: t(tile('date').querySelector('.tile-figure')), line: t(tile('date').querySelector('.tile-line')) } : null,
+        courier: tile('courier') ? { head: t(tile('courier').querySelector('#lw-headline')), open: !!tile('courier').querySelector('#see-results') } : null,
+        countdown: t(document.querySelector('#mast-classic b')),
+        marks: [...document.querySelectorAll('#home .tile')].some((x) => /[▲▼]/.test(x.textContent)),
+        // Every word and label on the tiles and the big panel's heat chip, for Hard's digit check.
+        heatWords: [feud, big?.querySelector('[data-chip="heat"]')].filter(Boolean).flatMap((e) => [e.textContent, ...[...e.querySelectorAll('[aria-label]'), e].map((x) => x.getAttribute('aria-label') ?? '')]),
+      };
+    });
+    // One week run as the office books it, so the gate, the Courier and last week's heat exist.
+    const weekOn = async (page, hard) => {
+      await page.click('#new-game');
+      if (hard) await page.click('label[for="difficulty-hard"]');
+      await page.click('#start-scenario');
+      await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.click('#confirm-owner');
+      await runCards(page);
+      await page.click('#results-continue');
+      await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+      await toWeek(page);
+      await page.waitForTimeout(200);
+    };
+    const pages = async (page, t) => {
+      const res = {};
+      if (t.star) {
+        await page.raw.click('#tab-roster');
+        await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+        res.star = await page.evaluate((name) => {
+          const tbl = document.getElementById('roster-board'), heads = [...tbl.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+          const col = heads.findIndex((x) => /Star Power/.test(x));
+          const row = [...tbl.querySelectorAll('tbody tr')].find((tr) => tr.textContent.includes(name));
+          return row ? row.children[col]?.textContent.trim() ?? null : null;
+        }, t.star.name);
+      }
+      if (t.feud) {
+        await page.raw.click('#tab-feuds');
+        await page.raw.waitForSelector('#feuds-board', { timeout: 10000 });
+        res.feud = await page.evaluate(({ a, b }) => {
+          const row = document.getElementById(`feud-row-${a}-${b}`) ?? document.getElementById(`feud-row-${b}-${a}`);
+          return row ? { text: row.querySelector('.bar-cell .num')?.textContent.trim() ?? null, width: row.querySelector('.bar.heat > span')?.style.width ?? null } : null;
+        }, t.feud);
+      }
+      await page.raw.click('#tab-office');
+      if (await page.raw.$('#office-change-tab')) await page.raw.click('#office-change-tab');
+      await page.raw.waitForSelector('.office-status', { timeout: 10000 }).catch(() => {});
+      res.gate = await page.evaluate(() => (document.querySelector('.office-status')?.textContent.match(/Lately about (\$[\d,]+) a week at the gate/) ?? [])[1] ?? null);
+      return res;
+    };
+    await part('normal', async (page) => {
+      await weekOn(page, false);
+      const t = await tilesOf(page);
+      const last = (await saved(page)).reports.at(-1)?.week ?? null;
+      await page.raw.click('#see-results');
+      await page.raw.waitForSelector('#results-screen', { timeout: 10000 }).catch(() => {});
+      t.results = await page.evaluate(() => ({ shown: !!document.querySelector('#results-screen'), title: document.querySelector('#results-title')?.textContent.trim() ?? null }));
+      t.last = last;
+      await page.raw.click('[data-week-button]');
+      await page.waitForTimeout(400);
+      return { t, p: await pages(page, t) };
+    });
+    await part('hard', async (page) => {
+      await weekOn(page, true);
+      const t = await tilesOf(page);
+      return { t, p: await pages(page, t) };
+    });
+    await part('drops', async (page) => {
+      await newRun(page, 2);
+      await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await playTo(page, 50);
+      await toWeek(page);
+      await page.waitForTimeout(300);
+      const t = await tilesOf(page);
+      // The shortlist behind the tile, and the booker's drops on this week's cards.
+      const s = await saved(page);
+      await page.raw.click('#tile-date');
+      await page.raw.waitForSelector('dialog.panel[open] #headliner', { timeout: 10000 }).catch(() => {});
+      const list = await page.evaluate(() => [...document.querySelectorAll('dialog.panel[open] [id^="cand-"]')].map((li) => li.id));
+      // Weasel–Calder by id, and the shortlist's running feuds: the booker drops Weasel–Calder this week (past MAX_RUN).
+      const byName = (re) => Object.entries(s.world.wrestlers).find(([, w]) => re.test(w.ringName ?? w.name))?.[0] ?? null;
+      const wc = [byName(/Weasel/), byName(/Calder/)];
+      const running = (id) => s.world.relationships.some((r) => r.program && id.includes(r.a) && id.includes(r.b));
+      return { date: t.date, list, week: s.world.week + 1, wc, wcListed: list.some((id) => wc.every((x) => x && id.includes(x)) && running(id)),
+        others: list.filter((id) => !wc.every((x) => x && id.includes(x)) && running(id)).length };
+    });
+    const { normal: n, hard: hd, drops: dp } = out;
+    const HARD = Array.from({ length: 15 }, (_, k) => `${Math.round((100 * (k + 0.5)) / 15)}%`);
+    const ok1 = !!n?.t && n.t.kinds.join() === 'star,feud,gate,date,courier' && n.t.star.figure === n.p.star && !!n.t.feud && n.t.feud.heat === n.p.feud?.text && n.t.feud.width === n.p.feud?.width
+      && n.t.gate === n.p.gate && /Classic/.test(n.t.date?.label ?? '') && n.t.date.weeks === n.t.countdown?.replace(/ wk$/, '') && !n.t.marks
+      && (n.t.courier?.head ?? '').length > 0 && n.t.courier.open && n.t.results.shown;
+    const ok2 = !!hd?.t && !!hd.t.feud && hd.t.heatWords.every((w) => !/\d/.test(w)) && hd.t.feud.heat === hd.p.feud?.text && HARD.includes(hd.t.feud.width) && hd.p.feud?.width === hd.t.feud.width && !hd.t.marks;
+    const COUNT = ['No', 'One', 'Two', 'Three'];
+    const ok3 = !!dp?.date && dp.week === 50 && dp.wcListed && dp.others > 0 && dp.date.line === `No headliner yet. ${COUNT[dp.others]} feud${dp.others === 1 ? '' : 's'} could carry it.`;
+    check(ok1 && ok2 && ok3 && errs.length === 0,
+      `tiles match their pages: Normal ${ok1}, Hard ${ok2}, the booker's drops left out ${ok3} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
   }
   await browser.close();
   server.close();
