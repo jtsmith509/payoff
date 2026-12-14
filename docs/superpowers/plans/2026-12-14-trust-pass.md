@@ -56,23 +56,23 @@
 **Interfaces:**
 - Produces: `applyCall(card, slot, c?)` throws `Error('The call is not on the main event')` when `slot.wrestlers` is set and `!keepCall(slot, main)`.
 
-- [ ] **Step 1: Write the failing unit tests.** Add to `builder-finishes.test.ts`:
+- [x] **Step 1: Write the failing unit tests.** Add to `builder-finishes.test.ts`:
   - `applyCall refuses a call whose pair is not the main event`. Use a card whose main is A vs B and a slot whose `wrestlers` are C vs D with `plannedWinner: 'C'`. Expect `applyCall` to throw.
   - `applyCall takes the same pair either way round`. The slot is B vs A with winner A. Expect the main's `plannedWinner` to be A.
-- [ ] **Step 2:** Run them. The first fails, because `applyCall` writes C onto A vs B.
-- [ ] **Step 3: Make the tests pass.** Add the guard to `applyCall`.
-- [ ] **Step 4: Drop a stale call.** Add `dropStaleCall(d: CardsDecision): void` to `main.ts` and call it in `afterChange`, just before `openCall(step.decision)`.
+- [x] **Step 2:** Run them. The first fails, because `applyCall` writes C onto A vs B.
+- [x] **Step 3: Make the tests pass.** Add the guard to `applyCall`.
+- [x] **Step 4: Drop a stale call.** Add `dropStaleCall(d: CardsDecision): void` to `main.ts` and call it in `afterChange`, just before `openCall(step.decision)`.
   - For each of `loop` and `big` whose build has `call: true`, take the card's main from the draft when `game.draft.key === d.key`, else from `d.proposal`.
   - When the build's slot 0 fails `keepCall`, delete the build.
   - When the dropped pick had a winner or a finish, set `callNote` to the existing wording from `restoreHeldCards`: `${a} vs ${b} is no longer the main event; ${bookerName()}'s new pairing is below.`
   - `openCall` then opens on the new pair.
-- [ ] **Step 5: Refuse a mismatched call at Lock.** The call's `whyNot` returns "The main event changed; call it again." when `!keepCall(b.slots[0], cardOf(which).matches.at(-1))`. This is a backstop, so Lock is disabled with the reason.
-- [ ] **Step 6: Browser check 220.** On a Road to December week where the call is open:
+- [x] **Step 5: Refuse a mismatched call at Lock.** The call's `whyNot` returns "The main event changed; call it again." when `!keepCall(b.slots[0], cardOf(which).matches.at(-1))`. This is a backstop, so Lock is disabled with the reason.
+- [x] **Step 6: Browser check 220.** On a Road to December week where the call is open:
   1. Pick a winner and finish on the call.
   2. Pin as headliner a shortlisted pair that is not the main event. Use the headliner panel's "Make it the headliner plan" path, as check 61-era tests do; find an existing check that pins a headliner and copy its steps.
   3. Assert the call now shows the new pair's names (`#call .versus`), and `#call-note` contains "is no longer the main event".
   4. Pick a winner from the new pair and Lock. Assert no "Illegal card" text anywhere and that the week runs.
-- [ ] **Step 7:** Run the unit tests and check 220. Remove `zz-t.cjs`, run typecheck and lint, then commit with the message "The call follows the card: a changed main event reopens the call, and Lock refuses a pair that isn't on it".
+- [x] **Step 7:** Run the unit tests and check 220. Remove `zz-t.cjs`, run typecheck and lint, then commit with the message "The call follows the card: a changed main event reopens the call, and Lock refuses a pair that isn't on it".
 
 ### Task 2: Crowd figures carry their scope
 
@@ -90,7 +90,7 @@
   - `roadChip(r: RoadCrowd): { label: string; value: string }`. A range gives label `Road crowd` and value `6,345–7,495 · 5 nights`, using `nights === 1 ? 'night' : 'nights'`. Words give label `Road crowd` and value `text`.
   - `classicChips(seats: number, priceCents: number): { seats: string; take: string }`. These are `4,000 seats` and `$7,000 at a sellout`, with dollars as `dollars()` prints them. If `dollars` lives in `main.ts`, take a formatter argument instead.
 
-- [ ] **Step 1: Unit tests.** In `crowd-scope.test.ts`:
+- [x] **Step 1: Unit tests.** In `crowd-scope.test.ts`:
   - `roadChip` of a range gives `{ label: 'Road crowd', value: '6,345–7,495 · 5 nights' }`;
   - one night says `1 night`;
   - words pass through;
@@ -102,22 +102,22 @@
   - a Classic (`night.kind === 'tentpole'`) has `Seats` and `At a sellout` chips, with no house estimate.
 
   Run the tests and watch them fail.
-- [ ] **Step 2: Implement `crowd-scope.ts`, then the facts and model changes.**
+- [x] **Step 2: Implement `crowd-scope.ts`, then the facts and model changes.**
   - In `hubFacts`, build `road` from `cardCrowd`'s inputs at the road price and the loop card:
     - on Hard, `{ kind: 'words', text }` from the existing blind comparison;
     - otherwise a range whose bounds are the ones `cardCrowd` prints (`crowdRange` of `fMine.crowd`; Easy narrowed), with `nights = loopTowns(...).length`.
   - The cleanest change is a small `cardCrowdRange(d, card): { lo; hi } | null` beside `cardCrowd`, sharing its forecast call. `cardCrowd` keeps its strings for the card's own lines.
   - Set `classic` only when `which === 'big' && night.kind === 'tentpole'`, from the hall's capacity and the Saturday price (`satPriceOf`).
-- [ ] **Step 3: Fix the call editor's crowd line.** In the call editor (`est`, ~10805):
+- [x] **Step 3: Fix the call editor's crowd line.** In the call editor (`est`, ~10805):
   - a loop call keeps `cardCrowd(d, cardOf('loop'))`'s short line, followed by ` · N nights`;
   - a big Saturday call uses `saturdayHouse(town, satPrice).house` with ` expected`;
   - a Classic call uses `classicChips(...).seats` with ` · ${take}`;
   - Hard keeps words or nothing.
-- [ ] **Step 4: Browser check 221, plus check 219.**
+- [x] **Step 4: Browser check 221, plus check 219.**
   - On a loop week, Home's chips include a `Road crowd` chip whose value ends `5 nights`, and none says `a night`.
   - Extend check 219 (Three Saturdays): the road chip's value ends `4 nights` on a big week.
   - On the Classic week, use any existing check that reaches Week 51 of Road to December, or the prepared late-season save the suite already loads. Assert `Seats` reads `4,000 seats` and no chip's value contains a number above 4,000 followed by "expected".
-- [ ] **Step 5:** Run the tests and checks. Remove `zz-t.cjs`, then commit with the message "Every crowd figure says what it covers: the road week with its nights, Saturday's own house, the Classic's seats and sellout".
+- [x] **Step 5:** Run the tests and checks. Remove `zz-t.cjs`, then commit with the message "Every crowd figure says what it covers: the road week with its nights, Saturday's own house, the Classic's seats and sellout".
 
 ### Task 3: Home tells the truth about this week
 
@@ -132,21 +132,21 @@
 **Interfaces:**
 - Produces: `WeekFacts.planAsk` is read by `callsFor`. When it is true, the plans row is pushed to `owed` with `stamp: 'owed'` and the line `Play ahead stopped: answer your plans`.
 
-- [ ] **Step 1: Unit tests.**
+- [x] **Step 1: Unit tests.**
   - `hub-calls`: with `planAsk: true` and `planWarnings: 0`, `callsFor` has an owed `plans` row.
   - `hub-calls`: with `planAsk: false` and `planWarnings: 2`, the row stays optional, as today.
   - `hub-model`: `date` with `headliner: true` and `headlinerOut: 'The Weasel has left'` gives the line `The Weasel has left. Find a new headliner.`, and `opens: 'headliner'`.
 
   Run them and watch them fail.
-- [ ] **Step 2: Implement.**
+- [x] **Step 2: Implement.**
   - In `main.ts`, find the check behind the planner's "can no longer be booked" wording (search `no longer be booked`) and reuse it for the headliner plan's pair. Also treat as out any wrestler not on this week's roster.
   - Set `date.headlinerOut` to `${name} has left` or `${a} and ${b} can no longer be booked`. These are stopgaps: proposal B replaces them with the plan check.
   - Home's pair: when no call is open and a build's main slot (`builds[which].slots.at(-1)`, as the running order numbers it; confirm against `slotTitle`) has `locked` and `wrestlers`, use those wrestlers.
-- [ ] **Step 3: Browser check 222.**
+- [x] **Step 3: Browser check 222.**
   1. Lock a main event by hand with a pair that is not the booker's, in an ordinary build: Book every bout myself, then lock the last slot.
   2. Before delegating, return Home and assert `#home` shows the locked pair's names.
   3. Then, in a Road to December save where Play ahead stops on a plan (check 218-era helpers or the plans checks), assert that the row for plans carries the owed stamp and that the main button reads `Answer: Your plans`.
-- [ ] **Step 4:** Run the tests and checks. Remove `zz-t.cjs`, then commit with the message "Home pictures the bout you locked, a plan stop is owed in the list as on the button, and a headliner who can't run isn't 'chosen'".
+- [x] **Step 4:** Run the tests and checks. Remove `zz-t.cjs`, then commit with the message "Home pictures the bout you locked, a plan stop is owed in the list as on the button, and a headliner who can't run isn't 'chosen'".
 
 ### Task 4: Notices belong to their career; small false screens
 
@@ -156,17 +156,17 @@
   - `packages/web/src/page.html` (the `--tf-*` variables ~907, `.tf-sheet` ~919).
 - Test: `smoke.cjs` check 223.
 
-- [ ] **Step 1: Clear notices on a new career.** In `resetViews`, clear `committed = null`, `callNote = ''` and `startNotice = ''`. `planAck = null` is already cleared.
+- [x] **Step 1: Clear notices on a new career.** In `resetViews`, clear `committed = null`, `callNote = ''` and `startNotice = ''`. `planAck = null` is already cleared.
   - Check `resume` and `newGame`. Any notice they write after calling `resetViews` (the dropped-data line in `resume`, `startNotice` in `newGame`) must still be written after the reset. Move the reset earlier if the order is wrong.
-- [ ] **Step 2: Fix the "Lay it out" empty text.** The table's `empty` text shows only when no pair is preselected in `feudStart.form`. With a pair preselected and no other candidates, the table area shows nothing.
-- [ ] **Step 3: Give the Circuit card its paper colours.** Copy the `--tf-paper`, `--tf-ink`, `--tf-muted`, `--tf-rule`, `--tf-navy`, `--tf-ox` and `--tf-cream` definitions so they also apply to `.tf-sheet`: add `.tf-sheet` to the selector at ~907, or define them on `.tf-sheet`. The Circuit card then renders on paper with dark ink.
-- [ ] **Step 4: Land the calendar links on the calendar.** `openFile('calendar')` sets `view = 'feuds'` and then focuses and scrolls to the calendar's heading in the Feuds view. Find its id; if the calendar section has no focusable heading, give it one, `tabindex: -1`. Use the existing `focusAfter` mechanism.
-- [ ] **Step 5: Browser check 223.**
+- [x] **Step 2: Fix the "Lay it out" empty text.** The table's `empty` text shows only when no pair is preselected in `feudStart.form`. With a pair preselected and no other candidates, the table area shows nothing.
+- [x] **Step 3: Give the Circuit card its paper colours.** Copy the `--tf-paper`, `--tf-ink`, `--tf-muted`, `--tf-rule`, `--tf-navy`, `--tf-ox` and `--tf-cream` definitions so they also apply to `.tf-sheet`: add `.tf-sheet` to the selector at ~907, or define them on `.tf-sheet`. The Circuit card then renders on paper with dark ink.
+- [x] **Step 4: Land the calendar links on the calendar.** `openFile('calendar')` sets `view = 'feuds'` and then focuses and scrolls to the calendar's heading in the Feuds view. Find its id; if the calendar section has no focusable heading, give it one, `tabindex: -1`. Use the existing `focusAfter` mechanism.
+- [x] **Step 5: Browser check 223.**
   - Finish or abandon a run, then start a New Game in the same tab. Assert no `.home-commit` is shown before the player commits anything this career.
   - Open "Lay it out" from the shortlist. Assert the text "No pair is free" is absent while the form shows the pair.
   - Open the Circuit tab. The computed `background-color` of `.wc-sheet` is not transparent, and the computed `color` of `.wc-tagline` has contrast of at least 4.5:1 against it. Compute the contrast in the page with the WCAG formula.
   - Click `#circuit-calendar`. `document.activeElement` is inside the calendar section.
-- [ ] **Step 6:** Run the check. Remove `zz-t.cjs`, then commit with the message "A new career starts with no old notices; Lay it out, the Circuit card and the calendar links tell the truth".
+- [x] **Step 6:** Run the check. Remove `zz-t.cjs`, then commit with the message "A new career starts with no old notices; Lay it out, the Circuit card and the calendar links tell the truth".
 
 ### Task 5: The big night shows the finish first
 
@@ -178,17 +178,17 @@
   - wherever the painted finish frame is chosen (`finishPlanOf`).
 - Test: `packages/web/test/finish-words.test.ts` or a new `finish-alt.test.ts`; `smoke.cjs` check 224.
 
-- [ ] **Step 1: Return to the top of the results.** On the automatic path, set `back: 'results-title'`, so closing lands on the results heading at the top of the results. The heading must be focusable. Keep `'results-bill'` for `openShow()`, the player's own open.
+- [x] **Step 1: Return to the top of the results.** On the automatic path, set `back: 'results-title'`, so closing lands on the results heading at the top of the results. The heading must be focusable. Keep `'results-bill'` for `openShow()`, the player's own open.
   - In `onclose`, when the target is `results-title`, scroll to the top, `{ block: 'start' }` below the sticky header, instead of centring.
-- [ ] **Step 2: Describe the painted frame.** Find how the painted finish frame is chosen (`finishPlanOf`, `finish-plan.ts` / `finish-art.ts`) and what referee pose each frame shows. Derive the alt words from the chosen frame's pose: "the referee points to the winner" against "the referee raises the winner's hand". Do not derive them from `m.kind`.
+- [x] **Step 2: Describe the painted frame.** Find how the painted finish frame is chosen (`finishPlanOf`, `finish-plan.ts` / `finish-art.ts`) and what referee pose each frame shows. Derive the alt words from the chosen frame's pose: "the referee points to the winner" against "the referee raises the winner's hand". Do not derive them from `m.kind`.
   - Unit test: for each frame the plan can pick, the description names that frame's pose.
   - Replace "while the referee raises his hand" with "while the referee raises the winner's hand". Do the same for any `his`/`her` in these strings.
-- [ ] **Step 3: Browser check 224.**
+- [x] **Step 3: Browser check 224.**
   1. Run a big Saturday with the automatic Show File on, at 1280×720.
   2. Close it with "On to the results".
   3. Assert `window.scrollY` is less than the top of the painted finish image (`#ring-scene` or the finish frame's id) and that `document.activeElement.id === 'results-title'`.
   4. Reopen the File from `#results-bill`, close it, and assert focus returns to `#results-bill`.
-- [ ] **Step 4:** Run the tests and checks. Remove `zz-t.cjs`, then commit with the message "After a big show the results open at the top with the finish in view; the finish is described as it is painted".
+- [x] **Step 4:** Run the tests and checks. Remove `zz-t.cjs`, then commit with the message "After a big show the results open at the top with the finish in view; the finish is described as it is painted".
 
 ### Task 6: The week's money adds up; docs; ship
 
@@ -203,11 +203,11 @@
 **Interfaces:**
 - Produces: `weekMoneyLine(nightsNet: number, weekNet: number): string` in a small pure module, `packages/web/src/week-money.ts`. For 498500 and 171700 (in cents) it returns `Nights +$4,985 · the week's guarantees, staff and office −$3,268 · week +$1,717`. When the two are equal, it returns `Nights +$4,985 · week +$4,985`.
 
-- [ ] **Step 1: Unit tests.** Test `weekMoneyLine` for the two cases above and for a loss week (negative nights). Run them and watch them fail.
-- [ ] **Step 2: Implement and show it.** Implement `weekMoneyLine` and render it in place of the sentence "The week's guarantees, staff and office are in the Books."
+- [x] **Step 1: Unit tests.** Test `weekMoneyLine` for the two cases above and for a loss week (negative nights). Run them and watch them fail.
+- [x] **Step 2: Implement and show it.** Implement `weekMoneyLine` and render it in place of the sentence "The week's guarantees, staff and office are in the Books."
   - The difference is `weekNet - nightsNet`. If `WeekReport` itemizes weekly costs (TV money, refunds, signings), name them only when the itemized total matches the difference. Otherwise keep the one generic phrase.
-- [ ] **Step 3: Browser check 225.** After any loop week's results, the line is present, and its three figures satisfy nights + other = week, parsed from the text.
-- [ ] **Step 4: Docs.**
+- [x] **Step 3: Browser check 225.** After any loop week's results, the line is present, and its three figures satisfy nights + other = week, parsed from the text.
+- [x] **Step 4: Docs.**
   - Append to `DECISIONS.md` an I-entry: "the 0.66.0 playtest review (proposal A, approved by the owner 2026-12-14)". List the seven fixes in one line each and point to the spec.
   - Set BACKLOG 91's status to "built (proposal A); B and C approved, planned".
 - [ ] **Step 5: Ship.**

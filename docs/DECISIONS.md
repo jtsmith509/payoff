@@ -5364,3 +5364,17 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Words:* a short run times its feuds to its last show, not December (Feuds, the Classic strip, the feud's cost); the Books say "you need more than $X at the end" only in the runs with a cash goal (Road to December, Channel 6, First Champion); the visitor's money says "before production and travel", as the goal measures it; a Star Power gain is said in whole points (`gainWords`).
 - *Checks:* browser checks 218 (a draw by hand: no winner, the waiting step, Lock enabled, the slot reads a draw) and 219 (Three Saturdays seed 2 through weeks 23–28: the Saturday chips, one underpaid call, unique open ids, the visitor's call only while a date is ahead, no "December" on Feuds, no cash goal in the Books), each failing on the previous page first; unit tests for the calls, the facts, the booker, `gainWords` and `rejection.ts`.
 - *Left open:* heat's two decimals (a question for the owner); `over_again` wording on week 27.
+
+**I336 (2026-12-14). The trust pass (proposal A) from the 0.66.0 playtest review (approved by the owner 2026-12-14; spec `docs/superpowers/specs/2026-12-14-playtest-review-design.md`, plan `docs/superpowers/plans/2026-12-14-trust-pass.md`).** Web only; engine, constants and saves unchanged.
+- *The call follows the card:* a call whose main-event pair changed is dropped and reopened on the new pair, Lock refuses a mismatched call, and `applyCall` never writes a winner outside the main event (browser check 220).
+- *Crowd figures carry their scope:* the road's chip is the week total with its nights, the Saturday shows its own house and gate, the Classic shows its seats and what a sellout takes, and the call editor follows the same rule (`crowd-scope.ts`; check 221).
+- *Home tells the truth about this week:* the poster shows the locked main event, a Play ahead stop on a plan is an owed row, and "Headliner chosen" shows only while the plan can still run (check 222).
+- *Notices belong to their career:* the commit line, the call note, the plan acknowledgement and the start notice clear on New Game and Load (check 223).
+- *Small false screens:* "Lay it out" with a pair chosen no longer says no pair is free, the Circuit card has its paper colours and a readable tagline, and the next show's date lands on the Feuds heading (check 223).
+- *The big night:* after a big show the results open at the top with the finish in view, a Show File the player opens returns to its link, and the finish is described as the frame is painted, with no "his" or "her" (check 224).
+- *The week's money adds up:* the results end the nights' working with one line, "Nights +$X · the week's guarantees, staff and office −$Y · week +$Z", or "Nights +$X · week +$X" when they match (`week-money.ts`, in cents; check 225). The report does not itemize the week's other costs, so they keep one phrase; a week saved before nights carried their money keeps the old sentence.
+- *Decided while building:*
+  - Heat keeps two decimals on Easy and Normal (the owner's answer).
+  - The game has no calendar view, so the Circuit page's "The calendar" link was removed and the next-show date lands on the Feuds heading. A calendar belongs to progress release 3 or proposal B.
+  - A headliner who is out temporarily stays "chosen"; only a departure says "find a new headliner".
+  - The finish's words follow the painted frame's pose.
