@@ -618,7 +618,8 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 - **A long run is about change:** television grows and then oversaturates, what the fans want shifts, and the work after a few years is keeping the shows fresh.
 - **History's calendar plus the player's choices:** national events happen on schedule in every run (the TV boom, the networks dropping wrestling, the 1956 antitrust decree, the mid-50s slump); the player's choices decide how the territory rides them. Names stay invented; the broad history is real.
 - **The order, approved:** (1) history's calendar, in four phases (Expansion to 1952, Consolidation 1953–55, Disruption 1956–57, Restructuring 1958–59), with homes with a set, stations on the air, the networks' appetite and each town's own path; (2) television's life cycle in the sandbox (Channel 6, more stations, the networks, overexposure); (3) a national promoters' alliance that develops over the run, and a storyline of its own: joining, its politics, the player's rising role, control of talent, its touring champion against a regional one, the decree; (4) crowd taste and freshness (tag teams, juniors, masked men and other attractions; the crowd's memory of predictable finishes, item 14); (5) founding a championship as a sandbox moment.
-- **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed) and when a sandbox starts (January 1952, 1950, or a choice of start year).
+- **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed). The start year is settled: January 1952, for eight years (item 86, 2026-12-14).
+- **The owner's redesign (2026-12-14), item 86:** the sandbox as an eight-year game ending on January 1, 1960; storylines in an area of their own; every feature an Evolution.
 
 ## 72. Easy's Three Saturdays advice without the move rules (raised 2026-12-10)
 
@@ -656,6 +657,140 @@ The owner pasted an art-direction review and a second opinion on polish against 
 - **Portraits first:** legible at 48px, a bust, a square headshot and a three-quarter pose per wrestler, with named looks (Condor's bird mask, Flash Radford's clean-cut smile, the Weasel's receding hair and grin, Kruger's neck and stillness, Steady Sam Calder's cauliflower ears, Sunny Sam Hale, the Phantom Terror's mask) and a portrait and fixed place for Stan Colter. Generated wrestlers need the same system (the universe, 71).
 - **Later in the same direction:** a ringside title screen, the Office as headquarters, a navigation hierarchy, a three-pane booking screen, phone layouts (roster table 1,525px in a 427px column; 18px targets), pacing tiers up to a finale sequence, a victory screen with a season retrospective, sound, records and collectibles.
 - **Second opinion's allocation for the cycle:** UI/UX 35%, art and portraits 25%, presentation and sound 15%, mechanics, balance and bugs 15%, groundwork for later depth 10%; major mechanics frozen meanwhile; then put the polished Road to December in front of 20–50 strangers.
+
+## 82. The television show: production, the network's notes, and stars made on TV (raised 2026-12-14)
+
+**Status:** open; belongs with the game hub's step 4 (television-style big moments) and item 80 (the commentator). The
+owner (2026-12-14): "more communication/production/art related to the TV show. Maybe a highly rendered screen showing
+the cameras, feedback from the network on how the show is doing, but designed to give you information that's useful.
+TV feedback should be how you know more about your stars. And stars that make it on TV should get a noticeable bump."
+
+- **The production screen:** a painted, highly rendered view of the televised hour (the cameras, the booth, the
+  floor), in the hub's poster look, shown on broadcast weeks.
+- **The network's notes as information, not decoration:** the station's feedback on how the show did, worded so each
+  note tells the player something they can act on (who came across, which segment lost the audience, what the station
+  wants more of).
+- **Television as scouting:** the network's notes are how the player learns more about their stars. A wrestler seen on
+  the broadcast is read more sharply afterwards (today's TV Presence and talk reads are estimates through the office,
+  `EstimateBook`); the notes narrow those reads, so putting someone on TV is also how you find out what they have.
+- **A noticeable bump for stars who make it on TV:** a wrestler featured on the broadcast gains visibly, beyond today's
+  gradual TV recognition by town, and the player sees the gain named (the Courier, the Talent File, the hub's tiles).
+  This is a rule change: it needs a harness to size the bump and a check that it doesn't move the scenarios' calibrated
+  goals.
+- Not decided: which stations and scenarios get it (Channel 6, the bids' stations, the sandbox), how big the bump is and
+  what it raises (recognition, Star Power, draw), how much a note sharpens a read on each difficulty, and the art brief.
+
+## 83. Watch the week play out: results one at a time, with flashes of the match (raised 2026-12-14)
+
+**Status:** open; a presentation layer until the in-ring game exists. The owner (2026-12-14): "explore slowing each
+week, or at least each monthly big show, down. Each result can come one at a time, maybe there can be cut scenes or
+'loading' scenes in between. Eventually, this won't matter once we develop the actual in-ring variations of the game,
+but for now, a way to watch progress live. Something that simulates the match, maybe anime/Street Fighter style flashing
+images that fade in every few seconds, that way you can build some anticipation while things are simulating."
+
+- **Results one at a time:** after Run, the card plays bout by bout instead of landing as one results page: each bout
+  gets its build-up, then its result, then the next. The results screen follows as today, as the summary.
+- **Flashes of the match:** while a bout "runs", painted impact frames fade in every few seconds, in the anime/fighting
+  game style the owner described (hard cuts, speed lines, a freeze on the hit), building to the finish.
+- **The finish lands on the painted finishes** (`docs/art/FINISH-BRIEF.md`, items 317 and 318): the moment with the
+  crowd rising on the impact, then the result held. The flashes before it are new art: a brief for mid-match frames
+  (holds, strikes, a near fall, a comeback) on the same layered bodies and cutout heads, so any two wrestlers can appear.
+- **What it builds on:** the week is settled instantly by the engine, so this replays a known result for drama. The
+  sequence comes from what the settlement already records (each bout's finish, rating, falls, heat, the crowd's
+  reaction), as the animation pass did (#231, "from settled results"). No engine change. The arena reveal (D167
+  slice 1), the week turn's road scene (D167 slice 2) and the Show File already set the stage around it.
+- **Where it fits:** the hub's step 4 (television-style big moments) and item 82's production screen; the TV
+  commentator and the ring announcer (item 80) could carry the words between bouts.
+- **Anti-goal:** a routine week must not get slower for a player who doesn't want it. Not decided: every week or only
+  the monthly big shows and the Classic; how long a bout plays; skip, speed-up and "show results now" controls; what the
+  player sees for a bout with no painted art yet; sound; and the phone layout.
+- **Ends when** the in-ring variations of the game are built: then the bout is played or watched for real, and this
+  becomes their replay.
+
+## 84. One event system: every interruption, offer and decision built the same way (raised 2026-12-14)
+
+**Status:** open. The owner (2026-12-14): "formalize 'events' - right now, we have contract signings, wrestlers refusing
+to do jobs, TV tapings, etc., but they aren't unified in an 'event' system with dialog boxes, popups, interrupts, etc.
+Let's put the standardization and formalization of events on the list of things to develop."
+
+- **Today each is its own thing.** The engine stops a week for five decision kinds (`DecisionKind`: owner, cards,
+  refusal, recovery, renewal; `play/session.ts`). Inside the Office step sit more, each built separately: the opening
+  prices, December's budget, Channel 6's letter, the commission, a visitor's dates, the television bids, a signing.
+  Around them: the Inbox's letters and telegrams, the Courier, plan stops (`#plan-ask`), the Show File after a big show,
+  the year review, the underpaid list, the headliner shortlist. Each has its own panel, dialog, wording and rules for
+  when it appears.
+- **One definition of an event:** what set it off, who it's about, when it reaches the player (it can't wait, it's
+  waiting for its step, or it's a heads-up), how it arrives (in person, a letter, a telegram, the paper, the phone),
+  the choices and what each costs, what happens if it's ignored or its deadline passes, and how it's recorded (the
+  decision log, the Inbox, the record book). New events are written as data against that definition.
+- **One way of showing them:** a dialog or panel with the same parts every time (portrait or letterhead, the ask, the
+  choices with their consequences, the default); one set of rules for interrupting, for queueing several at once and
+  for their priority; the same keyboard, phone and reduced-motion behaviour.
+- **What it builds on:** the game hub's calls list (step 1: `callsFor`, owed / waiting / optional, one panel per call)
+  already gathers the week's decisions in one place on the page. This item goes further, into a shared definition the
+  engine and page both use. The owner prototype's channels as data (item 6's "three channels for one incident", D89–D92)
+  and the Inbox paper (item 73) are the start of how an event is delivered.
+- **Anti-goal:** more interruptions. Most events wait for their step; only what can't wait interrupts.
+- Not decided: whether the engine's five decision kinds become events or stay as the week's steps with events inside
+  them; save and decision-log changes for old saves; random events (an injury, a no-show, a fire marshal); whether AI
+  promotions face the same events; and the order to move today's events across.
+
+## 85. Prestige that means the same in every era and territory (raised 2026-12-14)
+
+**Status:** open. The owner (2026-12-14) asked whether Prestige, as the prime measure, should be era-agnostic and
+unbounded; it is unbounded already (a number from 0 up, not a letter; the hub's top bar shows it as `Prestige 1,240`),
+but it is not era-agnostic, and the owner asked for that to go on the list.
+
+- **How it works today** (`dev/ratings.ts` `prestigeWeek`, spec 6.7, override O53): each week
+  `OP ← OP × (1 − 0.003) + 0.002 × attendance_week × (avg_stars_week / 2.5) × max(0, 1 + buzz_avg)`, and it lifts a
+  show's draw by `× (1 + 0.10 × ln(1 + OP))` (`econ/draw.ts`).
+- **The problem:** it grows from raw crowd counts. Its settling point is about `0.67 × weekly attendance × (stars / 2.5)
+  × (1 + buzz)`, so a territory that draws twice the people settles at twice the Prestige for the same quality of work.
+  A big modern territory would dwarf a 1952 circuit, and two scenarios' Prestige figures can't be compared. The draw
+  effect's logarithm softens what it does to the gate, but the number the player reads, and any goal or record built
+  on it, carries the territory's size.
+- **What to explore:** scale each week's gain by the market it was earned in (the territory's or era's reference
+  crowd, its halls' capacity, or the population it draws from), so a promotion that fills its buildings with good
+  matches earns the same Prestige in any era; or measure Prestige against the other promotions in the same world. Keep
+  it unbounded.
+- **What it touches:** a rule change in the engine, so it needs a harness over every scenario to retune the draw
+  effect and the decay, a check that the scenarios' calibrated goals don't move, a save migration for the stored value,
+  and the record book's Prestige history read on the new scale. The title's Prestige (0–100) is a separate measure and
+  stays as it is.
+- Not decided: which reference to normalise by; whether old saves are rescaled or keep their number; and whether the
+  top bar's figure changes scale when it lands.
+
+## 86. The sandbox as an eight-year game, storylines on their own shelf, and Evolutions (raised 2026-12-14)
+
+**Status:** raised. Extends item 71 (the universe) with the owner's answers of 2026-12-14; ties item 84 (events) and
+item 74 (into the 1960s).
+
+- **Eight years, 1952 to 1960:** the sandbox runs from January 1952 to January 1, 1960. That day the game ends on a
+  painted closing scene and the line "[Promoter Name] will return in Payoff: The Next Era." The 1960s game (item 74)
+  takes over from there later; for now the run simply ends.
+- **The default game, with a better name:** the sandbox is what a new player starts, ahead of the storylines. It needs
+  a better name than "sandbox" (today's card reads "A year from scratch", badge "Sandbox"). Not decided.
+- **Storylines on their own shelf:** the title screen offers two choices, the sandbox and Storylines; choosing
+  Storylines shows the list. Today's six (Road to December, The First Champion, Wrestling on Channel 6, The Vacant
+  Belt, Three Saturdays, The Television Bids) sit side by side with the sandbox in one list (`packages/web/src/scenarios.ts`).
+  A storyline is for focusing on one thing or learning it.
+- **Every storyline also plays out in the sandbox:** each one happens in the eight-year run as part of the world, not
+  only as a separate scenario.
+- **Paced for people who stop early:** the storylines land over the first few years, not all at once and not evenly
+  spaced; front-loaded, because not everyone plays eight years.
+- **Evolutions (the owner's working name):** every feature (championships, women wrestlers, television, travelling
+  attractions, rival promotions, and so on) becomes both a storyline and a first-order type in the game: an Evolution,
+  which changes the game's mechanics when it arrives (the world gains television, a title, a women's division, a rival)
+  and stays changed. Whether an Evolution is a kind of event (item 84) or its own thing is open; the owner noted it may be its
+  own thing, because it changes the rules, where an event is a moment.
+- **What it touches:** item 71's calendar (the four phases become the eight years' frame, with Evolutions placed on
+  it); the run's end (a fixed last date in place of "year after year"); the title screen and scenario registry
+  (`scenarios.ts`, `packages/engine/src/model/run-identity.ts`, `gen/world.ts`); each storyline rebuilt so it can start
+  as an Evolution inside a running sandbox as well as on its own; the closing art (a new painted scene).
+- Not decided: the sandbox's name; the Evolutions' list and which year each lands in; whether the player can turn an
+  Evolution down or delay it; how a storyline's goals read when it arrives inside the sandbox (a goal, a headline, or
+  nothing); what the closing screen shows beyond the line (a retrospective of the eight years, item 76's victory
+  screen); and how Evolutions relate to item 84's events.
 
 ## Talent follow-ups (from D164, 2026-12-04)
 

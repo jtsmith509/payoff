@@ -225,7 +225,15 @@ result's layers with another's.
    the sheet the lean woman's tinted skin is warmer than her painted face; the game takes each wrestler's skin tint from
    her own portrait, so face and body match.
 4. **The `-thin` houses and the cages** for every base (may ride with 2 and 3).
+
+   **Approved (the owner, 2026-12-14)** (`compare.png` review, commit `32e1cc6` on `finishes-art`): the thin house
+   lined up with the full house, one shared `-thin` plate for every base and one shared `cage.webp` for every finish.
+
 5. **The head cutouts** for every remaining portrait.
+   **Approved (the owner, 2026-12-14)** (`sheets/heads.jpg`, `sheets/heads-dark.jpg`, `sheets/heads-set.jpg`, commit
+   `9db92de` on `finishes-art`): 89 new heads, 95 in all, one for every named and pool portrait (Stan Colter has none),
+   each with its `portrait`, `chin` and `crown` in the manifest; clean edges on light and dark grounds.
+
 6. **How the sheets were composited** (asked 2026-12-13, for the game to match the approved sheets exactly): the
    script, or the formula, behind setting a head (the pivot for scaling and `rotate`, what `shade` and `light` do to the
    cutout) and behind tinting a grey layer (is white the full colour?), committed as `finishes/COMPOSITE.md` or a script
