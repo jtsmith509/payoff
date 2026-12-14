@@ -933,6 +933,19 @@ function saturdayLines(pr: number, v: OwnerView): { line: string; expected: stri
   return { line: `Sat. ${saturdayWords(week)} · ${town.name}, ${seats} seats${cover}${lastText}`, expected, range, why, thisWeek: week === now };
 }
 /**
+ * A Saturday's paid house against its seats and its gate at `pr`, for Home's chips: the Office's Saturday forecast
+ * (`saturdayLines`) at each level's precision. Null on Hard or with no Saturday there on the office's record.
+ */
+function saturdayHouse(town: Town, pr: number): { house: string; take: string } | null {
+  if (blind() || !lastOwnerView) return null;
+  const f = saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, lastOwnerView.owner.financialMgmt);
+  if (!f) return null;
+  const n = (x: number) => x.toLocaleString('en-US'), of = ` of ${n(town.capacity)}`;
+  if (level() === 'easy') return { house: `~${n(f.mid)}${of}`, take: `~${dollars(f.mid * pr)}` };
+  if (f.floorOnly) return { house: `at least ${n(f.low)}${of}`, take: `at least ${dollars(f.low * pr)}` };
+  return { house: `${countRange(f.low, f.high)}${of}`, take: `${dollars(f.low * pr)}–${dollars(f.high * pr)}` };
+}
+/**
  * This week's loop towns at their last visit, beside the price (the Vacant Belt playtest: Lone Pine drew 189 of 600 at
  * $2, and the results pointed to its last visit only afterwards): "Lone Pine 189 of 600 at $2.00 (week 13)".
  */
@@ -3516,7 +3529,7 @@ function weekFacts(): WeekFacts {
     // In the desk's plain words, its own button's (NAMING.md): the engine's text carries wrestler and card ids.
     fault: s?.kind === 'invalid' ? { key: s.key, message: changeWords(s.key) } : s?.kind === 'error' ? { key: 'error', message: 'Start the week\'s decisions over' } : null,
     officeNext: ahead && ahead !== 'held' ? ahead : null,
-    underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id) })),
+    underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
     headliner: !champRun() && !beltRun() && !tvRun() && !satRun() && wk <= classicWeek() && decemberOpen() && !headlinerPlan(),
     planWarnings: new Set(planClashes().map((c) => c.plan.id)).size,
@@ -3907,7 +3920,10 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   // One reading of heat (B2): the chip is the pair's Feuds row, as the Feuds bar and the Hottest feud tile read it.
   const pk = ids ? pairKeyOf(ids[0], ids[1]) : null, fr = feudRows().rows, prow = pk ? fr.find((r) => pairKeyOf(r.a, r.b) === pk) : undefined;
   const o = g.answers.owner, promo = w.promotion;
-  const crowd = d && cards ? cardCrowd(d, which === 'big' ? cards.big! : cards.loop).short.replace(/^ · /, '') : '';
+  // The road's crowd is the loop card's, whichever night the panel is about; a Saturday has its own house (the 0.66.0
+  // playtest: the road's figure stood under the Saturday's hall).
+  const crowd = d && cards ? cardCrowd(d, cards.loop).short.replace(/^ · /, '') : '';
+  const sh = which === 'big' && night.kind === 'big' && town ? saturdayHouse(town, satPriceOf(o, promo)) : null;
   const rec = cards && g.called?.week === wk ? callRecordOf(d, cards, wk) : null;
   // The tiles: the Roster's Star Power, the Feuds view's heat, the Office's gate lately.
   const star = (rosterRows() ?? []).filter((x) => !x.out).sort((x, y) => y.r.starPower - x.r.starPower)[0];
@@ -3935,6 +3951,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
     pair: ids ? [fighterOf(ids[0]), fighterOf(ids[1])] : null,
     heat: prow && prow.heat !== null ? heatShown(prow.heat, prow.prev, hard) : null,
     price: o || promo ? price(which === 'big' ? satPriceOf(o, promo) : o?.ticketPrice ?? promo?.ticketPrice ?? 0) : null,
+    house: sh?.house ?? null, take: sh?.take ?? null,
     crowd: crowd ? `${crowd[0]!.toUpperCase()}${crowd.slice(1)}` : null,
     called: rec ? { a: rec.a, b: rec.b, winner: rec.winner, finish: CALL_FINISH[rec.finish] ?? rec.finish } : null,
     bookerName: Cap(bookerName()),

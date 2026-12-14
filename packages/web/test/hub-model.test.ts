@@ -74,7 +74,7 @@ const hf: HubFacts = {
   step: 'cards', call: 'open', started: false, owedTitle: null,
   night: { kind: 'big', label: 'Saturday night', date: 'Oct. 4', town: 'Harbor City', seats: 4000 },
   pair: [fighter('c', 'Condor', 'Heel'), fighter('t', 'Tully', 'Face')],
-  heat: { text: '1.56', arrow: '▲', pct: 28 }, price: '$1.75', crowd: '2,754–3,100 expected',
+  heat: { text: '1.56', arrow: '▲', pct: 28 }, price: '$1.75', house: null, take: null, crowd: '2,754–3,100 expected',
   called: null, bookerName: 'Stan', goal: null, plannedEnd: null,
   star: { id: 's', name: 'Condor', power: 71 },
   feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 } },
@@ -154,6 +154,16 @@ describe('hubModel', () => {
   it('chips: heat, tickets and crowd, each only when known', () => {
     expect(big({}).chips.map((c) => [c.key, c.value])).toEqual([['heat', '1.56'], ['price', '$1.75'], ['crowd', '2,754–3,100 expected']]);
     expect(big({ heat: null, crowd: null }).chips.map((c) => c.key)).toEqual(['price']);
+  });
+  it('a Saturday shows its own house and gate, and the road apart (the 0.66.0 playtest)', () => {
+    const b = big({ house: '3,500–4,000 of 4,000', take: '$10,500–$12,000', crowd: '3,215–4,415 expected' });
+    expect(b.chips.map((c) => [c.key, c.label, c.value])).toEqual([
+      ['heat', 'Feud heat', '1.56'], ['price', 'Tickets', '$1.75'], ['house', 'Saturday house', '3,500–4,000 of 4,000'],
+      ['take', 'Gate', '$10,500–$12,000'], ['crowd', 'Road a night', '3,215–4,415 expected']]);
+  });
+  it('a loop week\'s crowd is the road\'s, under its own label', () => {
+    const b = big({ night: { kind: 'loop', days: 'Mon–Fri', towns: 4 } });
+    expect(b.chips.find((c) => c.key === 'crowd')?.label).toBe('Crowd a night');
   });
   it('empty line', () => {
     expect(hubModel(hf, []).empty).toBe('Nothing needs you this week. The office has it in hand.');

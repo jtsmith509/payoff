@@ -21,7 +21,8 @@ export interface WeekFacts {
   cardsBlocked: { reason: string; focus: string } | null; // the card rules refuse the card: #card-status's text, the blocking row's id
   fault: { key: string; message: string } | null; // the engine refused an answer (or the week hit a fault): the desk's plain words, no ids
   officeNext: OfficeReason | null;      // at renewal/recovery: the Office will be owed next (any reason but 'held')
-  underpaid: ReadonlyArray<{ id: string; name: string }>;
+  /** Who is short on pay (`sore`: past the grace weeks, Loyalty slipping), the champion marked. */
+  underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
   headliner: boolean;                   // week 40+ and no headliner plan yet
   planWarnings: number;                 // plans with a warning or a fix
@@ -81,6 +82,11 @@ export interface HubFacts {
   /** The chips under the face-off: the pair's feud heat, the ticket price, the card's crowd at the player's level. */
   heat: HeatShown | null;
   price: string | null;
+  /** A Saturday's paid house against its seats and its gate, as the Office's Saturday price row has them (null on Hard, at
+   * the Classic, or with no Saturday on the office's record). */
+  house: string | null;
+  take: string | null;
+  /** The road's crowd a night, from the loop card. */
   crowd: string | null;
   /** The locked call, from its record (`callRecordOf`): the finish in the Courier's words ("by pinfall", "to a draw"). */
   called: { a: string; b: string; winner: string | null; finish: string } | null;

@@ -81,13 +81,27 @@ describe('callsFor', () => {
     expect(c[0]!.title).toContain('Sid Tully');
   });
 
+  it('the underpaid come as one call, the champion apart (the 0.66.0 playtest)', () => {
+    const p = (id: string, sore = false, champ = false) => ({ id, name: id.toUpperCase(), sore, champ });
+    const c = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a', true), p('b'), p('c'), p('d', true), p('e'), p('f'), p('g', false, true)] }));
+    expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.title, x.line])).toEqual([
+      ['underpaid:g', 'Underpaid — G', 'The champion is short on pay'],
+      ['underpaid', 'Six wrestlers want more money', 'Two are sore about it, four are short on pay'],
+    ]);
+    expect(c.find((x) => x.key === 'underpaid')).toMatchObject({ panel: 'office', stamp: 'optional' });
+    expect(c.find((x) => x.key === 'underpaid')!.who).toBeUndefined();
+  });
+  it('one underpaid wrestler keeps a call of his own', () => {
+    const c = callsFor(f({ step: 'run', call: 'called', underpaid: [{ id: 'a', name: 'Ann', sore: true, champ: false }] }));
+    expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.line])).toEqual([['underpaid:a', 'Sore about the pay']]);
+  });
   it('optional cards show only while their condition holds', () => {
     const c = callsFor(f({
       step: 'run', call: 'called',
-      underpaid: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bo' }],
+      underpaid: [{ id: 'a', name: 'Ann', sore: false, champ: false }],
       pricesDiffer: true, headliner: true, planWarnings: 2,
     }));
-    expect(c.map((x) => x.key)).toEqual(['underpaid:a', 'underpaid:b', 'prices', 'headliner', 'plans']);
+    expect(c.map((x) => x.key)).toEqual(['underpaid:a', 'prices', 'headliner', 'plans']);
     expect(c.every((x) => x.stamp === 'optional')).toBe(true);
     expect(c.filter((x) => x.kind === 'underpaid').every((x) => x.panel === 'office')).toBe(true);
     expect(c.find((x) => x.kind === 'prices')!.panel).toBe('office');

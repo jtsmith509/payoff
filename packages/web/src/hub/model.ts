@@ -71,7 +71,7 @@ export type Tile =
   | { kind: 'date'; label: string; weeks: number; line: string | null; opens: 'headliner' | 'goals' }
   | { kind: 'goal'; line: string }
   | { kind: 'courier' };
-export interface Chip { key: 'heat' | 'price' | 'crowd'; label: string; value: string }
+export interface Chip { key: 'heat' | 'price' | 'house' | 'take' | 'crowd'; label: string; value: string }
 export interface HubModel {
   /** `end`: "<booker> ends the feud tonight" while the call is open on a feud's planned end (spec §2), else null. */
   big: { state: BigState; night: string | null; line: string | null; pair: readonly [Fighter, Fighter] | null; chips: Chip[]; end: string | null };
@@ -126,7 +126,11 @@ export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
     // No change figure (B1): the heat as the Feuds view shows it, without last week's arrow.
     if (f.heat) chips.push({ key: 'heat', label: 'Feud heat', value: f.heat.text });
     if (f.price) chips.push({ key: 'price', label: 'Tickets', value: f.price });
-    if (f.crowd) chips.push({ key: 'crowd', label: 'Crowd a night', value: f.crowd });
+    // A Saturday's own house and gate, and the road's crowd apart (the 0.66.0 playtest: the road's figure stood under the
+    // Saturday's hall).
+    if (f.house) chips.push({ key: 'house', label: 'Saturday house', value: f.house });
+    if (f.take) chips.push({ key: 'take', label: 'Gate', value: f.take });
+    if (f.crowd) chips.push({ key: 'crowd', label: f.night?.kind === 'loop' ? 'Crowd a night' : 'Road a night', value: f.crowd });
   }
   const tiles: Tile[] = [];
   if (f.star) tiles.push({ kind: 'star', id: f.star.id, name: f.star.name, power: String(Math.round(f.star.power)) });
