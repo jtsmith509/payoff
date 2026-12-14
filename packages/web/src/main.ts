@@ -82,7 +82,11 @@ import { pinnedPath, type Assignment } from './assignments';
 import { ringMoment, ringRevealKey } from './moment';
 import { lookOf, ringShotSvg } from './ringshot';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
-import { mountApp } from './ui/mount';
+import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
+import type { Call, FrameFacts, NextAction, OfficeReason, StepKind, View, WeekFacts } from './hub/facts';
+import { callsFor } from './hub/calls';
+import { nextAction } from './hub/next';
+import { frameModel } from './hub/model';
 
 const C = loadPinnedConstants();
 /**
@@ -250,9 +254,8 @@ let savedWeek: number | null = null;
 /** A message on the Load Game screen (an import, a rebuild that failed). */
 let loadNotice = '';
 /** The views across the top (D134 M1): this week's desk and result, the feuds, the roster, the inbox and the books. */
-type View = 'week' | 'feuds' | 'roster' | 'inbox' | 'books';
-const VIEWS: ReadonlyArray<readonly [View, string, string]> = [['week', 'This week', 'desk'], ['feuds', 'Feuds', 'feuds'], ['roster', 'Roster', 'roster'], ['inbox', 'Inbox', 'inbox'], ['books', 'Books', 'books']];
-let view: View = 'week';
+/** The tab on screen (hub T4): Home is the week as it stands; the others are pages in the frame. */
+let view: View = 'home';
 /** The card editor's open card and open bout (D119 item 6). */
 let cardTab: 'loop' | 'big' = 'loop';
 let openBout: string | null = null;
@@ -595,7 +598,7 @@ function completeBuilds(d: CardsDecision, base: WeekCards): WeekCards | null {
     return plan.cards;
   }
   if (plan.problems) { const b = builds[plan.which]!; b.problems = [...plan.problems]; b.fixes = [...(plan.fixes ?? [])]; }
-  cardTab = plan.which; cardsAlert = plan.alert; focusAfter = plan.focus; view = 'week';
+  cardTab = plan.which; cardsAlert = plan.alert; focusAfter = plan.focus; view = 'home';
   return null;
 }
 /** A build with anything booked in it; an untouched builder (opened for a big Saturday) still means the booker's card. */
@@ -687,13 +690,14 @@ interface BarSpec { where: BarWhere; status: Child; actions: Child[] }
 let deskBar: BarSpec | null = null;
 /** The slot just locked, lit once in the running order (D146). */
 let justLocked: { which: 'loop' | 'big'; k: number } | null = null;
-/** The shared bottom action bar (D146): what was just committed and what comes next on the left, the actions on the right. */
+/** The page's action row (D146): what was just committed and what comes next on the left, the actions on the right. */
 function actionBar(spec: BarSpec, id = 'action-bar'): HTMLElement {
   const c = committed && committed.where === spec.where ? committed : null;
   const note = c ? h('p', { class: `ab-commit${c.fresh ? ' fresh-commit' : ''}`, id: 'ab-commit' }, ic('check', 14), h('span', {}, c.text)) : null;
   if (c?.fresh) announce(c.text);
   if (c) c.fresh = false;
-  const bar = h('div', { class: 'action-bar', id, role: 'region', 'aria-label': 'Actions' },
+  // An in-page row at the end of the page's content (hub T4): the frame's week button is the screen's way on.
+  const bar = h('div', { class: 'action-bar page-actions', id, role: 'region', 'aria-label': 'Actions' },
     h('div', { class: 'ab-status' }, note, spec.status),
     h('div', { class: 'ab-actions' }, spec.actions));
   guardBar(bar);
@@ -727,20 +731,6 @@ function announce(text: string): void {
   const region = el;
   region.textContent = '';
   window.setTimeout(() => { region.textContent = text; }, 60);
-}
-/**
- * The sticky bar's real height, kept in --bar-h, so the scroll padding that keeps a focused field clear of it matches
- * the bar as it stands (Codex review of D146: on a phone the bar can be taller than any fixed allowance).
- */
-const barObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((es) => {
-  for (const e of es) document.documentElement.style.setProperty('--bar-h', `${Math.ceil((e.target as HTMLElement).getBoundingClientRect().height)}px`);
-});
-function watchBar(): void {
-  const bar = document.querySelector<HTMLElement>('.action-bar');
-  barObserver?.disconnect();
-  if (!bar) { document.documentElement.style.removeProperty('--bar-h'); return; }
-  document.documentElement.style.setProperty('--bar-h', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
-  barObserver?.observe(bar);
 }
 /** The Ready screen's receipt, cached for the answers it was built from. */
 let receiptCache: { key: string; rows: ReceiptRow[] } | null = null;
@@ -1308,11 +1298,6 @@ function bookedThisWeek(): Set<string> {
   const cards = g.draft?.key === 'cards' ? g.draft.value as WeekCards : step.decision.proposal as WeekCards;
   return new Set([...(cards?.loop?.matches ?? []), ...(cards?.big?.matches ?? [])].flatMap((m) => m.wrestlers));
 }
-/** The answers due this week, on the tab where they're made (spec §7): a renewal or a refusal, the station's offer. */
-function dueCount(): number {
-  if (!game || game.guide) return 0;
-  return (step?.kind === 'decision' && (step.decision.kind === 'renewal' || step.decision.kind === 'refusal') ? 1 : 0) + (tvOfferWaiting() ? 1 : 0);
-}
 /**
  * The help layer (D208): a marked "?" button that opens a card saying how a screen works. It is drawn as help (its own
  * colour, a Help kicker, a dashed button) so it never reads as part of the game, and the screen keeps to the game's facts.
@@ -1723,7 +1708,7 @@ function resetViews(): void {
   cardsAlert = '';
   recap = null;
   receiptCache = null;
-  view = 'week';
+  view = 'home';
   cardTab = 'loop';
   openBout = null;
   dialogFor = null;
@@ -1737,7 +1722,7 @@ function resetViews(): void {
   feudAsk = null;
 }
 
-/** Switch to a view (D134 M1), its tab focused; the calendar and the talent board now live in the Feuds and Roster views. */
+/** Switch to a tab (D134 M1), its tab focused; the calendar and the talent board now live in the Feuds and Roster views. */
 function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = []): void {
   view = tab === 'calendar' ? 'feuds' : tab === 'talent' ? 'roster' : tab;
   // A tab opens the pile on the newest paper; showInboxItem opens it on the one it asks for.
@@ -1924,7 +1909,7 @@ function afterChange(): void {
   if (step.kind !== 'invalid' && (step.kind !== 'decision' || step.decision.kind !== 'cards')) { if (builds.loop || builds.big) builds = settled(); }
   reconcileGuide();
   focusDesk = true;
-  view = 'week';
+  view = 'home';
 }
 
 /**
@@ -2505,8 +2490,9 @@ function render(): void {
   }
   applyMotion();
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
-  mountApp(app, { content: (screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()) });
-  watchBar();
+  const content = screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen();
+  // In a game, the frame goes around the page (hub T4): built after it, from the state the page has just settled.
+  mountApp(app, game && (screen === 'play' || screen === 'end') ? { inGame: true, content, ...frameProps() } : { inGame: false, content });
   if (feedback) {
     const dlg = feedbackDialog();
     app.append(dlg);
@@ -2521,10 +2507,11 @@ function render(): void {
   // The guide's control is outlined on every render, before any early return (D132 K2).
   { const t = screen === 'play' ? guideTarget() : null; if (t) document.getElementById(t)?.classList.add('coach-target'); }
   // A matchup just picked brings its whole bout into view, from its title down to the forecast, where the bout fits
-  // above the bar (the desk review: the forecast was left under it); the focus still goes to the next decision.
+  // between the frame's bars (the desk review: the forecast was left under it); the focus still goes to the next decision.
   const wholeBout = boutIntoView; boutIntoView = false;
   const editor = wholeBout ? document.querySelector<HTMLElement>('.bout-editor') : null;
-  const barH = document.getElementById('action-bar')?.getBoundingClientRect().height ?? 0;
+  const topBar = document.querySelector('header.topbar'), dock = document.querySelector('.week-dock');
+  const barH = (dock?.getBoundingClientRect().height ?? 0) + (topBar && getComputedStyle(topBar).position === 'sticky' ? topBar.getBoundingClientRect().height : 0);
   if (focusAfter && editor && editor.getBoundingClientRect().height <= window.innerHeight - barH - 64) {
     const at = document.getElementById(focusAfter);
     const el = at && at.matches('fieldset, .bout-step') ? at.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? at : at;
@@ -3213,33 +3200,48 @@ function scenarioScene(sc: ScenarioDef): string {
     : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'LAMPLIGHT', bill: 'CLASSIC', sign: true, width: 400, snow: true, label: 'The Harbor City arena on a snowy night, the Lamplight Classic on its marquee' });
 }
 
-/** The header (D121): territory, week, next big show and cash on one line; the week's number is the first figure. */
-function masthead(): HTMLElement {
+/**
+ * The top bar's own elements (D121, hub T4), with today's ids and handlers: the crest, the promotion's name with the
+ * week and its dates (the week's number first), the next big show, and the menu's links with the territory and style.
+ */
+function frameBrand(): FrameBrand {
   const g = game!, w = g.world, p = w.promotion;
   // A finished run, or a year whose review is still up, shows the week it ended (Codex R10), not the one after.
   const shown = screen === 'end' || dueReview() ? Math.max(1, w.week) : w.week + 1;
   const c = calendarWeek(shown);
-  return h('header', { class: 'masthead' },
-    h('div', { class: 'brand' }, h('span', { class: 'wordmark' }, 'Payoff'),
-      p ? h('button', { class: 'crest', id: 'mast-crest', title: `${p.name} · ${profile().brand.label}`, 'aria-label': `${p.name}: the promotion's card`, style: `--brand-a: ${profile().brand.primary}; --brand-b: ${profile().brand.secondary}`, onclick: () => openWorldCard({ kind: 'promotion', back: 'mast-crest' }) }, profile().shortName) : null,
-      h('span', { class: 'promo' }, p?.name ?? 'Out of business'), h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`),
-      runStyle() ? h('span', { class: 'note mast-style', id: 'mast-style', title: styleSentence(runStyle()!) }, styleLabel(runStyle()!)) : null),
-    h('div', { class: 'ticker' },
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('calendar'), 'Week'), h('b', {}, `${c.weekOfYear}`), h('span', { class: 'sub', id: 'mast-dates' }, `${weekSpan(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
-      screen === 'play' ? nextShowLink(shown) : null,
-      // The First Champion counts to its next Saturday for the belt (D168), not to a Classic past the run's end.
-      bidsRun() && w.bids && !w.bids.chosen && !game?.answers.owner?.bids?.accept ? h('div', { class: 'stat', id: 'mast-bids' }, h('span', { class: 'label' }, ic('tv'), 'To the answer'), h('b', {}, `${Math.max(0, w.bids.deadline - w.week)} wk`))
-      : tvRun() ? ((next) => h('div', { class: 'stat', id: 'mast-tv' }, h('span', { class: 'label' }, ic('tv'), next.label), h('b', {}, `${Math.max(0, next.week - w.week)} wk`)))(tvNext(w.week + 1))
-      : satRun() ? ((next) => h('div', { class: 'stat', id: 'mast-sat' }, h('span', { class: 'label' }, ic('flag'), next.label), h('b', {}, `${Math.max(0, next.week - w.week)} wk`)))(satNext(w.week + 1))
-      : beltRun() ? ((next) => h('div', { class: 'stat', id: 'mast-belt' }, h('span', { class: 'label' }, ic('flag'), next.label), h('b', {}, `${Math.max(0, next.week - w.week)} wk`)))(beltNext(w.week + 1))
-      : champRun() ? ((next) => h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), next.label), h('b', {}, `${Math.max(0, next.week - w.week)} wk`)))(
-        !titleOf(w) ? { label: 'To the announcement', week: Math.max(w.week, FIRST_CHAMPION.announceWeek) } : !titleOf(w)!.lineage.length && w.week < (titleOf(w)!.crowning ?? FIRST_CHAMPION.crownWeek) ? { label: 'To the crowning', week: titleOf(w)!.crowning ?? FIRST_CHAMPION.crownWeek } : { label: 'To the first defense', week: FIRST_CHAMPION.defenseWeek })
-        : h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), `To ${classicShort()}`), h('b', {}, `${Math.max(0, classicWeek() - w.week)} wk`)),
-      h('div', { class: 'stat cash' }, h('span', { class: 'label' }, ic('cash'), 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
-    screen === 'play' || screen === 'end' ? h('div', { class: 'row mast-actions' },
+  const crest = p ? h('button', { class: 'crest', id: 'mast-crest', title: `${p.name} · ${profile().brand.label}`, 'aria-label': `${p.name}: the promotion's card`, style: `--brand-a: ${profile().brand.primary}; --brand-b: ${profile().brand.secondary}`, onclick: () => openWorldCard({ kind: 'promotion', back: 'mast-crest' }) }, profile().shortName)
+    : h('span', { class: 'crest' }, profile().shortName);
+  // The menu's way back (focus) is its own button, the page's on a phone: the links inside close with it.
+  const back = () => (typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches ? 'more-open' : 'menu-open');
+  return {
+    crest,
+    dates: h('div', { class: 'tb-title' }, h('span', { class: 'promo' }, p?.name ?? 'Out of business'),
+      h('span', { class: 'tb-when' }, h('span', { class: 'tb-week' }, 'Week ', h('b', { id: 'mast-week' }, `${c.weekOfYear}`)), ' ',
+        h('span', { id: 'mast-dates' }, `${weekSpan(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`))),
+    nextShow: screen === 'play' ? nextShowLink(shown) : null,
+    menu: [
+      h('p', { class: 'menu-facts' }, h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`),
+        runStyle() ? h('span', { class: 'note mast-style', id: 'mast-style', title: styleSentence(runStyle()!) }, styleLabel(runStyle()!)) : null),
       h('button', { class: 'link', id: 'save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save as…'),
-      h('button', { class: 'link', id: 'feedback-open', onclick: () => openFeedback('feedback-open') }, 'Feedback'),
-      h('button', { class: 'link to-menu', id: 'to-menu', title: storageWarning ? 'Your game isn\'t saved: you\'ll be asked first' : 'Your game is saved', onclick: () => leaveFinale(() => goTitle('continue')) }, ic('home'), 'Main menu')) : null);
+      h('button', { class: 'link', id: 'feedback-open', onclick: () => openFeedback(back()) }, 'Feedback'),
+      h('button', { class: 'link to-menu', id: 'to-menu', title: storageWarning ? 'Your game isn\'t saved: you\'ll be asked first' : 'Your game is saved', onclick: () => leaveFinale(() => goTitle('continue')) }, ic('home'), 'Main menu')],
+  };
+}
+/** The scenario's countdown on the top bar (D121): the Bids' answer, the station's or the visitor's next date, the belt's, or the Classic. */
+function countdown(): FrameFacts['countdown'] {
+  const w = game!.world;
+  const to = (id: string, next: { label: string; week: number }) => ({ id, label: next.label, weeks: Math.max(0, next.week - w.week) });
+  // The First Champion counts to its next Saturday for the belt (D168), not to a Classic past the run's end.
+  if (bidsRun() && w.bids && !w.bids.chosen && !game?.answers.owner?.bids?.accept) return to('mast-bids', { label: 'To the answer', week: w.bids.deadline });
+  if (tvRun()) return to('mast-tv', tvNext(w.week + 1));
+  if (satRun()) return to('mast-sat', satNext(w.week + 1));
+  if (beltRun()) return to('mast-belt', beltNext(w.week + 1));
+  if (champRun()) {
+    const t = titleOf(w);
+    return to('mast-champ', !t ? { label: 'To the announcement', week: Math.max(w.week, FIRST_CHAMPION.announceWeek) }
+      : !t.lineage.length && w.week < (t.crowning ?? FIRST_CHAMPION.crownWeek) ? { label: 'To the crowning', week: t.crowning ?? FIRST_CHAMPION.crownWeek } : { label: 'To the first defense', week: FIRST_CHAMPION.defenseWeek });
+  }
+  return to('mast-classic', { label: `To ${classicShort()}`, week: classicWeek() });
 }
 
 /** The next big show, linking to the Calendar (D119 item 12). */
@@ -3254,7 +3256,7 @@ function nextShowLink(now: number): HTMLElement | null {
     wk === now ? h('button', { class: 'link sub next-bill', id: 'next-bill', onclick: () => openShow(wk, 'next-bill') }, ic('ticket', 12), 'Show bill') : null);
 }
 
-/** This week's steps: Office › Cards › Run, with any refusal or broken finish (D119 item 13), at the head of the desk. */
+/** This week's steps: Office › Cards › Run, with any refusal or broken finish (D119 item 13), in the frame above the desk. */
 function weekSteps(): HTMLElement {
   const a = game!.answers, s = step;
   const at = s?.kind === 'decision' ? s.decision.kind : s?.kind === 'done' ? 'run' : null;
@@ -3269,25 +3271,160 @@ function weekSteps(): HTMLElement {
     h('li', { class: done ? 'done' : current ? 'current' : '', 'aria-current': current ? 'step' : undefined }, h('span', {}, done ? `${label} ✓` : label))));
 }
 
+/** The week's results are on Home (D140): just run and not yet read, or reopened from the desk. */
+function resultsDueNow(): boolean {
+  const last = game!.reports.at(-1);
+  return !!last && (resultsOpen || game!.resultsDue === last.week);
+}
+/** Home under the frame (hub T4): the week's results, the year's review, or This week's desk as it was; another tab's page. */
 function playScreen(): HTMLElement[] {
   const last = game!.reports.at(-1);
-  return [masthead(),
-    storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
-    unsavedPanel(),
-    testBanner(),
-    startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
-    h('nav', { class: 'views', 'aria-label': 'Views' }, VIEWS.map(([v, label]) =>
-      // Text tabs with an underline (D180): icons name states and objects, not places.
-      ((due) => h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), ...(due ? { 'aria-describedby': due.querySelector('[hidden]')?.id ?? '' } : {}), onclick: () => openFile(v) }, label, due ? [' ', due] : null))(
-        v === 'week' && dueCount() ? mark('due', { count: dueCount() }, false, true) : null))),
-    view !== 'week' ? viewPanel(view)
-      // The week's results screen (D140) comes before the next week's desk, and before the year's review.
-      : last && (resultsOpen || game!.resultsDue === last.week) ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, resultsScreen(last)))
-      : dueReview() ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, reviewPanel(dueReview()!))) : h('div', { class: 'layout', 'data-view': 'week' },
+  return [view !== 'home' ? viewPanel(view)
+    // The week's results screen (D140) comes before the next week's desk, and before the year's review.
+    : last && resultsDueNow() ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, resultsScreen(last)))
+    : dueReview() ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, reviewPanel(dueReview()!))) : h('div', { class: 'layout', 'data-view': 'week' },
       h('main', {}, folded(weekTurn()), !introDismissed && !game!.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null,
         // While the first-week guide shows how it went, the full review stays on the desk; otherwise one line (D140).
         last ? (game!.guide?.step === 'result' && step?.kind === 'decision' && step.decision.kind === 'owner' ? [weekReview(last, recap), guideCoach('results')] : folded(lastWeekLine(last))) : null, desk(), weekFeudPanels(), goalsPanel()),
     )].filter((x): x is HTMLElement => x !== null);
+}
+/** What stands above the page in the frame: the storage warning, an unsaved finale, the playtest banner, the start notice. */
+function banners(): HTMLElement[] {
+  return [storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
+    unsavedPanel(),
+    testBanner(),
+    startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null].filter((x): x is HTMLElement => x !== null);
+}
+/** Whether this week's desk is on screen (its steps go above it): on Home, or on the Card or Office tab at their step. */
+function deskOnScreen(): boolean {
+  if (!game || screen !== 'play' || !step) return false;
+  const at = step.kind === 'decision' ? step.decision.kind : null;
+  return view === 'home' ? !resultsDueNow() && !dueReview() : (view === 'card' && at === 'cards') || (view === 'office' && at === 'owner');
+}
+
+// ---- the frame's facts (hub T4) ----------------------------------------------------------------------------------------
+
+/** Why this week's Office is owed (officeOwedNow's inputs, in the order a player meets them), or null. */
+function officeReason(d: Extract<Decision, { kind: 'owner' }>): OfficeReason | null {
+  const g = game!, gs = g.guide?.step;
+  if (g.officeOpen === g.world.week + 1) return 'changing';
+  if (g.reports.length === 0) return 'opening';
+  if (isEventBudgetWeek(d.view.calendar, C)) return 'budget';
+  if (tvOfferDue(g.world)) return 'tv';
+  if (commissionDue(g.world)) return 'commission';
+  if (satVisitor()) return 'visitor';
+  if (bidsShown()) return 'bids';
+  return gs === 'price' || gs === 'result' ? 'held' : null;
+}
+/**
+ * Where the engine's week stands, for the frame's view models: each decision by its kind, the finished week as Run. A
+ * refused answer reads as the decision it names; a simulation fault as Run, where the week button stands aside.
+ */
+function stepKindOf(s: StepResult | null): StepKind {
+  if (!s || s.kind === 'done' || s.kind === 'error') return 'run';
+  if (s.kind === 'invalid') return s.key === 'owner' ? 'owner' : s.key === 'cards' ? 'cards' : s.key === 'broadcast' ? 'broadcast' : s.key.startsWith('refusal') ? 'refusal' : s.key.startsWith('renewal') ? 'renewal' : 'recovery';
+  return s.decision.kind;
+}
+/** The plans with a clash this week, as the plans strip finds them (Codex R10: at the Office, who can't work). */
+function planClashes(): PlanConflict[] {
+  const g = game;
+  if (!g || !step) return [];
+  const wk = g.world.week + 1, live = activePlans(g.plans ?? [], wk);
+  if (!live.length) return [];
+  const ctx = planCtx();
+  const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
+  const cards = step.kind === 'decision' && step.decision.kind === 'cards' && !building ? cardsNow() : null;
+  return step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx))
+    : live.map((p) => unavailableConflict(p, ctx)).filter((x): x is PlanConflict => x !== null);
+}
+/** The week as the frame reads it (hub T2's WeekFacts): the step, what's owed, the call, and what's open around them. */
+function weekFacts(): WeekFacts {
+  const g = game!, w = g.world, wk = w.week + 1, s = step;
+  const at = stepKindOf(s);
+  const d = s?.kind === 'decision' ? s.decision : null;
+  const before = at === 'renewal' || at === 'recovery' || at === 'owner';
+  const rules = d?.kind === 'cards' ? cardsRules(d) : null;
+  const called = g.called?.week === wk ? 'called' : 'booker';
+  const results = resultsDueNow();
+  const promo = w.promotion;
+  return {
+    step: at,
+    office: d?.kind === 'owner' ? officeReason(d) ?? 'held' : null,
+    who: d?.kind === 'renewal' || d?.kind === 'refusal' ? nameOf(d.situation.wrestlerId) : null,
+    call: rules ? (rules.calling() ? 'open' : rules.building().length ? 'building' : called) : before ? 'open' : called,
+    broadcastLater: (before || at === 'cards') && !g.answers.broadcast && onAir(w.tv, wk),
+    results,
+    review: !results && !!dueReview(),
+    finished: screen === 'end',
+    underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id) })),
+    pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
+    headliner: !champRun() && !beltRun() && !tvRun() && !satRun() && wk <= classicWeek() && decemberOpen() && !headlinerPlan(),
+    planWarnings: new Set(planClashes().map((c) => c.plan.id)).size,
+    officeAnswered: !!g.answers.owner,
+    bookerName: bookerName(),
+  };
+}
+/** What the top bar and tabs read: the tab, the money, the promotion's Prestige, the countdown and the answers owed. */
+function frameFacts(wf: WeekFacts, calls: readonly Call[]): FrameFacts {
+  const p = game!.world.promotion;
+  return {
+    view, cash: p?.cash ?? 0, prestige: p?.prestige ?? 0, countdown: countdown(),
+    // The answers due this week (spec §7), the main event's own call aside; none while the first-week guide leads.
+    owed: game!.guide ? 0 : calls.filter((c) => c.stamp === 'owed' && c.kind !== 'call').length,
+    inboxUnread: 0,
+    // The tabs step aside while the results or the year's review are on Home (spec §5).
+    results: wf.results && view === 'home', review: wf.review && view === 'home',
+  };
+}
+/** The week button's action (spec §4); none while the week stands on a refused answer or a fault, whose desk says what to do. */
+function weekAction(wf: WeekFacts, calls: readonly Call[]): NextAction | null {
+  if (!wf.results && !wf.review && (step?.kind === 'invalid' || step?.kind === 'error')) return null;
+  return nextAction(wf, calls);
+}
+/** Continue past the year's review (D148): the year is marked read and the week ahead opens. */
+function continueReview(): void {
+  const g = game, r = dueReview();
+  if (!g || !r) return;
+  g.lastReviewedYear = r.year;
+  introDismissed = true;
+  focusDesk = true;
+  save();
+  render();
+}
+/**
+ * Press the week button (spec §4). Until the panels arrive (hub T5), a call goes to the tab that holds it: the Office's
+ * to the Office tab, the main event's and the card's to the Card tab, any other step's to Home's desk.
+ */
+function runNext(a: NextAction): void {
+  const s = step;
+  if (a.act === 'run') { if (s?.kind === 'done') commitWeek(s.result); return; }
+  if (a.act === 'approve') { if (s?.kind === 'decision' && s.decision.kind === 'cards') cardsApproval(s.decision).run(); return; }
+  if (a.act === 'continue') { continueFromResults(); return; }
+  if (a.act === 'review') { continueReview(); return; }
+  const at = stepKindOf(s);
+  const to: View = a.act === 'card' || a.panel === 'call' || (a.panel === 'step' && at === 'cards') ? 'card' : a.panel === 'office' || (a.panel === 'step' && at === 'owner') ? 'office' : 'home';
+  if (to === 'home') { view = 'home'; focusDesk = true; render(); return; }
+  openFile(to);
+}
+/** The frame around the page (hub T4): the view models, today's top-bar elements, the week button and its guard. */
+function frameProps(): FrameProps {
+  const wf = weekFacts(), calls = callsFor(wf);
+  const week = weekAction(wf, calls);
+  const fm = frameModel(frameFacts(wf, calls));
+  const s = step;
+  // A finished run's finale stands alone: no tabs, the menu still there.
+  const finale = screen === 'end' && !lastPaperDue();
+  return {
+    frame: finale ? { ...fm, tabsHidden: true } : fm,
+    brand: frameBrand(),
+    week,
+    weekBlocked: week?.act === 'approve' && s?.kind === 'decision' && s.decision.kind === 'cards' ? cardsApproval(s.decision).blocked : false,
+    onWeek: () => { if (week) runNext(week); },
+    onTab: (v) => openFile(v),
+    banners: finale ? [] : banners(),
+    steps: deskOnScreen() ? weekSteps() : null,
+    guard: guardBar,
+  };
 }
 
 // ---- the beta: who's signed in, and feedback (D176) -------------------------------------------------------------------
@@ -3325,7 +3462,7 @@ function feedbackContext(): FeedbackContext {
   const g = game;
   const where = screen !== 'play' ? screen
     : dialogFor ? `${view}/${dialogFor.kind}`
-    : view === 'week' && step?.kind === 'decision' ? `week/${step.decision.kind}` : view;
+    : view === 'home' && step?.kind === 'decision' ? `home/${step.decision.kind}` : view;
   return { build: BUILD_STAMP, scenario: g?.scenario.id ?? null, difficulty: g ? level() : null, seed: g?.world.identity.seed ?? null, week: g ? g.world.week + 1 : null, screen: where, assignment: testId };
 }
 const contextLine = (c: FeedbackContext): string => [`build ${c.build}`, c.scenario ? scenarioTitle(c.scenario) ?? c.scenario : null, c.difficulty ? DIFFICULTIES.find((x) => x.id === c.difficulty)?.title.split(' · ')[0] ?? c.difficulty : null,
@@ -4263,7 +4400,7 @@ function openFeudBout(which: 'loop' | 'big', slots: Array<BoutPlan | null>, at: 
   builds = { ...builds, week: game!.world.week + 1, started: true, [which]: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: at, listOpen: false, problems: [], fixes: [], suggested } };
   feudAsk = null;
   cardTab = which;
-  view = 'week';
+  view = 'home';
   focusAfter = locked ? 'bout-title' : 'step-winner';
   save(); render();
 }
@@ -4471,17 +4608,41 @@ function feudsBoard(): HTMLElement {
     h('p', { class: 'note' }, `Heat is the booker's estimate; its change is since last week's cards. A feud is eligible for a payoff after ${C.BLOWOFF_MIN_WEEKS} completed weeks; its next payoff date is the next big show it can end at, booked every week. It goes stale past ${C.MAX_RUN} weeks.${feudRulesOn() ? ' A feud is declared (by you or the booker) or grows from their matches; it ends at its payoff, when it\'s dropped, or when it goes unbooked too long.' : ''}`));
 }
 
+const VIEW_TITLE: Record<Exclude<View, 'home'>, string> = { card: 'Card', roster: 'Roster', feuds: 'Feuds', circuit: 'Circuit', books: 'Books', inbox: 'Inbox', office: 'Office' };
 /**
- * A view other than this week's (D134 M1): full width under the tabs. The Feuds view holds the December plan, the feuds
- * and the season's weeks; Roster is the Talent screen; Inbox and Books as they were.
+ * A tab other than Home (D134 M1, hub T4): full width under the tabs. The Feuds view holds the December plan, the feuds
+ * and the season's weeks; Roster is the Talent screen; Inbox and Books as they were. Until their pages are built (hub
+ * T5), Card and Office hold the desk at their own step and a line saying where the week is otherwise, and Circuit the
+ * circuit's card with the calendar a link away.
  */
-function viewPanel(v: Exclude<View, 'week'>): HTMLElement {
-  const title = VIEWS.find((x) => x[0] === v)![1];
+function viewPanel(v: Exclude<View, 'home'>): HTMLElement {
+  const title = VIEW_TITLE[v];
   // Each part in its own titled box (layout pass), as the Books are.
   const boxed = (id: string, el: HTMLElement) => h('section', { class: 'book-panel', id }, el);
+  const at = stepKindOf(step);
   const body = v === 'feuds' ? [boxed('feuds-board-panel', feudsBoard())]
-    : v === 'roster' ? [boxed('talent-panel', talentScreen())] : v === 'inbox' ? [inboxFile()] : [booksFile()];
+    : v === 'roster' ? [boxed('talent-panel', talentScreen())] : v === 'inbox' ? [inboxFile()] : v === 'books' ? [booksFile()]
+    : v === 'circuit' ? [circuitPage()]
+    : v === 'card' ? [step?.kind === 'decision' && at === 'cards' ? desk() : stepElsewhere('card')]
+    : [step?.kind === 'decision' && at === 'owner' ? desk() : stepElsewhere('office')];
   return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, 'aria-label': title }, ...body);
+}
+/** The Card or the Office tab away from its step (hub T4): one line saying where the week is, with a way there. */
+function stepElsewhere(tab: 'card' | 'office'): HTMLElement {
+  const at = stepKindOf(step);
+  const NAMES: Record<StepKind, string> = { renewal: 'the contract renewals', recovery: 'the broken finish', owner: 'the office', cards: 'the cards', broadcast: 'the broadcast pick', refusal: 'a refusal', run: 'running the week' };
+  const ORDER: StepKind[] = ['renewal', 'recovery', 'owner', 'cards', 'broadcast', 'refusal', 'run'];
+  const mine: StepKind = tab === 'card' ? 'cards' : 'owner';
+  const text = ORDER.indexOf(at) < ORDER.indexOf(mine) ? `First this week: ${NAMES[at]}.` : `${tab === 'card' ? 'The cards are' : 'The office is'} settled for this week. Now: ${NAMES[at]}.`;
+  const to: View = at === 'cards' ? 'card' : at === 'owner' ? 'office' : 'home';
+  return h('p', { class: 'view-line', id: `${tab}-elsewhere` }, text, ' ', h('button', { class: 'link', id: `${tab}-elsewhere-go`, onclick: () => openFile(to) }, 'Go there'));
+}
+/** The Circuit tab (hub T4): the circuit's card as a page, and the calendar, which stays in Feuds until the map (step 3). */
+function circuitPage(): HTMLElement {
+  const card = circuitCard();
+  // The card's heading is the dialog's title in a dialog; on the page it is the page's own.
+  card.querySelector('#dialog-title')?.setAttribute('id', 'circuit-title');
+  return h('div', { class: 'stack circuit-page' }, card, h('p', {}, h('button', { class: 'link', id: 'circuit-calendar', onclick: () => openFile('calendar') }, ic('calendar', 13), 'The calendar')));
 }
 
 /** The engine's "the tentpole" in a goal's label, as the promotion calls it. */
@@ -4873,8 +5034,9 @@ function reviewPanel(r: YearReview): HTMLElement {
     h('div', { class: 'scroll' }, h('table', { class: 'review-table', id: 'review-table' },
       h('tr', {}, h('th', {}, ''), h('th', {}, yearName(r.year)), h('th', {}, prev ? yearName(prev.year) : 'The year before')),
       rows.map(([k, a, b, cls]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: cls }, a), h('td', { class: 'note' }, b))))),
+    // The way on is the week button (hub T4), On to the new year.
     h('div', { class: 'row' },
-      h('button', { class: 'primary', id: 'review-continue', onclick: () => { g.lastReviewedYear = r.year; introDismissed = true; focusDesk = true; save(); render(); } }, `Continue to ${yearName(calendarWeek(next).year)}`),
+      h('p', { class: 'note', id: 'review-next' }, `Next: ${yearName(calendarWeek(next).year)}.`),
       h('button', { id: 'review-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this run')));
 }
 
@@ -5909,9 +6071,9 @@ function desk(): HTMLElement {
   // The Cards open on the show itself (D191): the circuit and the week's dates, then the running order.
   const atCards = s.kind === 'decision' && s.decision.kind === 'cards';
   const head = atCards
-    ? h('div', { class: 'desk-head show-head' }, weekSteps(), h('div', { class: 'show-title' }, h('h2', { id: 'desk-title', tabindex: -1 }, circuitWord()), h('span', { class: 'show-dates num' }, weekSpan(w.week + 1))))
+    ? h('div', { class: 'desk-head show-head' }, h('div', { class: 'show-title' }, h('h2', { id: 'desk-title', tabindex: -1 }, circuitWord()), h('span', { class: 'show-dates num' }, weekSpan(w.week + 1))))
     // Three Saturdays' masthead gives the date at the Office, so its desk head drops the week line (TEXT-PLAN §2).
-    : h('div', { class: 'desk-head' }, weekSteps(), satRun() && officeStep() ? null : h('span', { class: 'label' }, weekLabel(w.week + 1)), h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
+    : h('div', { class: 'desk-head' }, satRun() && officeStep() ? null : h('span', { class: 'label' }, weekLabel(w.week + 1)), h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
   let body: Child;
   deskBar = null;
   if (s.kind === 'done') body = runWeekPanel(s.result);
@@ -6138,7 +6300,7 @@ function applyPlanFix(c0: PlanConflict): void {
   const fix = c.fix;
   if (!fix || !game) return;
   planAsk = null;
-  view = 'week';
+  view = 'home';
   const note = `Fixed for your plan: ${planText(c.plan, planCtx(), showName)}.`;
   if ('edits' in fix) {
     const now = cardsNow();
@@ -6178,8 +6340,7 @@ function plansStrip(): HTMLElement | null {
   const atCards = step.kind === 'decision' && step.decision.kind === 'cards';
   const cards = atCards && !building ? cardsNow() : null;
   // At the Office there are no cards yet, but a wrestler who can't work this week is already known (Codex R10).
-  const clashes = step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx))
-    : live.map((p) => unavailableConflict(p, ctx)).filter((x): x is PlanConflict => x !== null);
+  const clashes = planClashes();
   const fixBtn = (c: PlanConflict, at = 'plan-fix') => {
     if (!c.fix) return null;
     // Reschedule only when there's somewhere to move it; otherwise say why (Codex R9).
@@ -6227,13 +6388,13 @@ function placePair(a: string, b: string): boolean {
   const n = step.decision.proposal.loop.matches.length;
   const cur = touched(builds.loop) ? builds.loop! : null;
   const slots = cur ? [...cur.slots] : new Array<BoutPlan | null>(n).fill(null);
-  if (slots.some((x) => x?.wrestlers && pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(a, b))) { cardTab = 'loop'; view = 'week'; focusAfter = 'bout-title'; return false; }
+  if (slots.some((x) => x?.wrestlers && pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(a, b))) { cardTab = 'loop'; view = 'home'; focusAfter = 'bout-title'; return false; }
   const at = slots[0] === null ? 0 : cur && slots[cur.active] === null ? cur.active : slots.findIndex((x) => x === null);
   if (at < 0) { cardsNotice = 'The loop card is full: clear a bout to book this pairing.'; return false; }
   slots[at] = { wrestlers: [a, b] };
   builds = { ...builds, week: game.world.week + 1, started: true, loop: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: at, listOpen: false, problems: [], fixes: [] } };
   cardTab = 'loop';
-  view = 'week';
+  view = 'home';
   focusAfter = 'step-winner';
   return true;
 }
@@ -6388,7 +6549,7 @@ function openShortlistFeud(a: string, b: string, running: boolean, start: number
   render();
 }
 /** The link back to the shortlist, where a shortlisted feud was opened from. */
-const shortlistBackLink = () => (shortlistBack ? h('button', { class: 'link', id: 'shortlist-back', onclick: () => { const to = shortlistBack!; shortlistBack = null; feudStart = null; view = 'week'; focusAfter = 'headliner'; render(); const el = document.getElementById(to); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } } }, ic('back', 13), 'Back to the shortlist') : null);
+const shortlistBackLink = () => (shortlistBack ? h('button', { class: 'link', id: 'shortlist-back', onclick: () => { const to = shortlistBack!; shortlistBack = null; feudStart = null; view = 'home'; focusAfter = 'headliner'; render(); const el = document.getElementById(to); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } } }, ic('back', 13), 'Back to the shortlist') : null);
 /**
  * Three Saturdays in the Feuds tab (D192): his dates and their towns, then the locals who've faced him, each with that
  * first match's house and stars (what his manager reads) and their Star Power since the takeover (the star ending).
@@ -6547,7 +6708,7 @@ function placeBigMain(a: string, b: string): void {
   slots[0] = { wrestlers: [a, b] };
   builds = { ...builds, week: game.world.week + 1, started: true, big: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: 0, listOpen: false, problems: [], fixes: [] } };
   cardTab = 'big';
-  view = 'week';
+  view = 'home';
   focusAfter = 'step-winner';
   save(); render();
 }
@@ -6634,7 +6795,7 @@ function knownOnAir(tv: Television): Array<{ id: string; v: number; where: strin
 function tvPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, tv = g.world.tv, out: Priority[] = [];
   if (!tv) return out;
-  const toStation = tvRun() ? { id: 'priority-go', label: 'See the station', to: () => { openFile('week'); const el = document.getElementById('station'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } }
+  const toStation = tvRun() ? { id: 'priority-go', label: 'See the station', to: () => { openFile('home'); const el = document.getElementById('station'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } }
     : { id: 'priority-go', label: 'See the station', to: () => { openFile('books'); focusAfter = 'books-tv'; render(); } };
   const toOffer = { id: 'priority-go', label: 'Answer it', to: () => { const el = document.getElementById('tv-offer'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('tv-accept') as HTMLElement | null)?.focus({ preventScroll: true }); } };
   if (g.world.tvMarket && tv.status === 'offered' && now === tv.offered) {
@@ -7014,7 +7175,7 @@ function beltPair(): HTMLElement | null {
 /** The Vacant Belt's line at the Office (D177): the Saturdays the belt can be won on, and May's bars. */
 function beltPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, t = titleOf(g.world), out: Priority[] = [];
-  const toBelt = (label: string) => ({ id: 'priority-go', label, to: () => { openFile('week'); const el = document.getElementById('champion'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } });
+  const toBelt = (label: string) => ({ id: 'priority-go', label, to: () => { openFile('home'); const el = document.getElementById('champion'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } });
   if (!t) return out;
   const may = VACANT_BELT.endWeek, next = [VACANT_BELT.aprilWeek, may].find((wk) => wk >= now);
   if (!t.holder && next !== undefined) {
@@ -7353,7 +7514,7 @@ function placePlanMain(a: string, b: string, winner: string, finish: FinishType)
   const segments = big.segments?.filter((g) => on.has(g.wrestlerId) && (g.targetId === undefined || on.has(g.targetId)));
   delete builds.big;
   cardTab = 'big';
-  view = 'week';
+  view = 'home';
   focusAfter = 'sat-plan-booked';
   setDraft('cards', { ...cards, big: { ...big, matches, ...(segments ? { segments } : {}) } });
 }
@@ -7362,7 +7523,7 @@ function placePlanMain(a: string, b: string, winner: string, finish: FinishType)
 function championPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, t = titleOf(g.world), out: Priority[] = [];
   const toCommission = { id: 'priority-go', label: 'Announce it', to: () => { const el = document.getElementById('commission'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('commission-on') as HTMLElement | null)?.focus({ preventScroll: true }); } };
-  const toChampion = (label: string) => ({ id: 'priority-go', label, to: () => { openFile('week'); const el = document.getElementById('champion'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } });
+  const toChampion = (label: string) => ({ id: 'priority-go', label, to: () => { openFile('home'); const el = document.getElementById('champion'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } });
   if (!t) {
     if (officeStep()) out.push(now >= FIRST_CHAMPION.announceWeek
       ? { tier: 1, kind: 'commission', icon: 'trophy', text: 'The championship is announced this week: name the belt and set its crowning night.', go: toCommission }
@@ -7432,7 +7593,7 @@ function officePriorities(): Priority[] {
   }
   const december = !headlinerPlan() && now < end && decemberOpen() ? headlinerCandidates()[0] : undefined;
   const due = december ? (december.running ? end : Math.max(now, december.start)) : null;
-  const plan = { id: 'plan-december', label: 'Choose a headliner', to: () => { openFile('week'); document.getElementById('headliner')?.scrollIntoView({ block: 'start' }); } };
+  const plan = { id: 'plan-december', label: 'Choose a headliner', to: () => { openFile('home'); document.getElementById('headliner')?.scrollIntoView({ block: 'start' }); } };
   if (december && due !== null && due <= now + 4) out.push({ tier: 2, kind: 'december', icon: 'flag', go: plan,
     text: december.running ? `${Cap(classicShort())} is ${end - now === 0 ? 'this week' : `${end - now} week${end - now === 1 ? '' : 's'} away`}: choose its headliner.` : `December's headliner: ${nameOf(december.a)} vs ${nameOf(december.b)} ${due === now ? 'should start this week' : `should start in week ${wkNo(due)}`} to be ready for ${classicShort()}.` });
   // 3. A warning from last week: towns under a third full at the price, a feud going stale.
@@ -7782,7 +7943,7 @@ function recapOffer(r: Recap): HTMLElement | null {
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'recap-accept', onclick: go('accept') }, 'Accept the pilot and play on'),
       h('button', { id: 'recap-decline', onclick: go('decline') }, 'Decline and play on'),
-      h('button', { class: 'ghost', id: 'recap-office', onclick: () => { recap = null; openFile('week'); render(); const el = document.getElementById('tv-offer'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('tv-accept') as HTMLElement | null)?.focus({ preventScroll: true }); } }, 'Open the Office')));
+      h('button', { class: 'ghost', id: 'recap-office', onclick: () => { recap = null; openFile('home'); render(); const el = document.getElementById('tv-offer'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('tv-accept') as HTMLElement | null)?.focus({ preventScroll: true }); } }, 'Open the Office')));
 }
 
 function deskTitle(s: StepResult): string {
@@ -8020,9 +8181,9 @@ const REFUSAL_WORDS = (x: Pronouns): Record<string, string> => ({ pay: `pay ${x.
 
 function runWeekPanel(r: TickResult): HTMLElement {
   const rows = receipt();
+  // Run the week is the frame's week button (hub T4): it runs this result.
   deskBar = { where: 'run', status: h('p', { class: 'ab-next' }, 'Nothing runs until you press ', h('b', {}, 'Run the week'), '.'), actions: [
-      h('button', { class: 'ghost', id: 'restart-week', onclick: () => answer(() => ({})) }, 'Start the week\'s decisions over'),
-      h('button', { class: 'primary', id: 'run-week', onclick: () => commitWeek(r) }, ic('play', 15), 'Run the week')] };
+      h('button', { class: 'ghost', id: 'restart-week', onclick: () => answer(() => ({})) }, 'Start the week\'s decisions over')] };
   return h('div', { class: 'stack' },
     h('p', {}, `Everything for ${weekLabel(r.summary.calendar.week).replace(/^Year \d+ · /, '')} is decided. The shows run ${loopDays(r.summary.calendar.week)}${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
     rows.length ? h('ul', { class: 'receipt', id: 'receipt' }, rows.map((x) => h('li', {},
@@ -8828,19 +8989,18 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
    * primary on a loop week; on a big night booking the main event is); once they differ, Approve and run is the one
    * primary. The same rule at render and after every inline edit, both ways, so restoring the cards restores the bar.
    */
-  // The week opens on the call (BACKLOG 78): running his card untouched is the delegate menu's, so the bar's primary is
-  // Run week once the main event is called or the cards changed.
-  const weekBarRule = (_same: boolean, _bigNight: boolean): { book: string; runBooker: string | null; approve: string | null } => ({ book: 'secondary', runBooker: null, approve: 'primary' });
+  // The week opens on the call (BACKLOG 78): running his card untouched is the delegate menu's, and Run the week, once
+  // the main event is called or the cards changed, is the frame's week button (hub T4).
+  const weekBarRule = (_same: boolean, _bigNight: boolean): { book: string; runBooker: string | null } => ({ book: 'secondary', runBooker: null });
   const runBookerButton = (bigNight: boolean, cls: string) => h('button', { class: cls, id: 'run-booker', disabled: approvalBlocked(), onclick: approve(true) }, ic('play', 15), bigNight ? 'Run the booker\'s cards' : 'Run the booker\'s card');
   const syncWeekBar = (same: boolean) => {
     const bigNight = !!latest().big, rule = weekBarRule(same, bigNight);
-    const bm = document.getElementById('book-main'), ar = document.getElementById('approve-run') as HTMLButtonElement | null;
+    const bm = document.getElementById('book-main');
     if (bm && !bm.dataset.row) bm.className = rule.book;
     const rb = document.getElementById('run-booker');
     if (rule.runBooker === null) rb?.remove();
     else if (rb) rb.className = rule.runBooker;
-    else if (ar) ar.before(runBookerButton(bigNight, rule.runBooker));
-    if (ar) { ar.hidden = rule.approve === null; ar.className = rule.approve ?? ''; }
+    else bm?.after(runBookerButton(bigNight, rule.runBooker));
   };
   const refreshTime = (which: 'loop' | 'big') => {
     const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`);
@@ -8849,15 +9009,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     if (ringEl) ringEl.textContent = t.ringText;
     const tab = document.getElementById(`${which}-tab-time`), cd = cardOf(which);
     if (tab) { tab.textContent = `${t.used}/${t.limit}`; tab.className = `num${t.over ? ' bad' : ''}`; void cd; }
+    // Review changes and the week button's Run the week follow the draft too (Codex, I141; hub T4).
     for (const bid of ['approve-cards', 'approve-run']) { const b = document.getElementById(bid) as HTMLButtonElement | null; if (b) b.disabled = approvalBlocked(); }
-    // The week's own Run button and the bar's Approve and run follow the draft too: label, state and whether shown (Codex, I141).
-    const ar = document.getElementById('approve-run') as HTMLButtonElement | null;
     const same = !badMinutes.size && JSON.stringify(latest()) === JSON.stringify(d.proposal) && !builds.promos;
-    // The booker's own run gives way once the cards differ, leaving one primary (D146); Approve and run takes its place.
-    // In the builder the bar's own Lock & next is the primary; Approve and run stays out of it (D146).
-    if (document.querySelector('.builder')) { if (ar) ar.hidden = true; }
-    else if (!builds.loop && !builds.big) syncWeekBar(same);
-    else if (ar) ar.hidden = false;
+    // The booker's own run gives way once the cards differ, leaving one primary (D146).
+    if (!document.querySelector('.builder') && !builds.loop && !builds.big) syncWeekBar(same);
     // The bar's reset follows the draft too.
     const rc = document.getElementById('reset-cards') as HTMLButtonElement | null;
     if (rc) rc.disabled = same;
@@ -10049,20 +10205,19 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   /** The call is on screen (BACKLOG 78): it stands alone, without the builder's notes around it. */
   const callShown = !!builds[active]?.call, callOpen = calling();
   const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', disabled: unchanged, onclick: () => { game!.draft = null; delete game!.called; delete builds.promos; openPromo = null; badMinutes.clear(); cardsNotice = ''; openCall(d); commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, `Restore ${bookerName()}'s card${latest().big ? 's' : ''}`);
-  const approveRun = (primary: boolean, hide: boolean) => h('button', { class: primary ? 'primary' : '', id: 'approve-run', disabled: approvalBlocked(), hidden: hide, onclick: approve(true) }, ic('play', 15), 'Run week');
   /** The bar's secondary actions in one menu (D191): review the changes, or put his cards back. */
   const moreMenu = (review: HTMLElement) => h('details', { class: 'bar-more', id: 'cards-more' }, h('summary', {}, 'More…'), h('div', { class: 'bm-panel' }, review, resetCards()));
   if (builderBar) {
     const bb = builderBar as Pick<BarSpec, 'status' | 'actions'>;
-    deskBar = { where: 'cards', status: cardsNotice ? [h('p', { class: 'ab-next', id: 'cards-notice' }, cardsNotice), bb.status] : bb.status, actions: [...bb.actions, approveRun(false, true)] };
+    deskBar = { where: 'cards', status: cardsNotice ? [h('p', { class: 'ab-next', id: 'cards-notice' }, cardsNotice), bb.status] : bb.status, actions: bb.actions };
   } else if (callOpen) {
     // The other card's tab while the call is open (the final review): the week runs once the main event is called.
     const night = callOpen === 'big' ? (latest().big!.kind === 'tentpole' ? `${classicShort().replace(/^the /, 'the ')}'s` : 'Saturday\'s') : 'the';
     deskBar = { where: 'cards', status: h('p', { class: 'ab-next', id: 'card-status' }, `Call ${night} main event first, or delegate it, to run the week.`), actions: [
-      h('button', { class: 'primary', id: 'back-to-call', onclick: () => { cardTab = callOpen; focusAfter = 'call-title'; render(); } }, 'Back to the call'), approveRun(false, false)] };
+      h('button', { class: 'primary', id: 'back-to-call', onclick: () => { cardTab = callOpen; focusAfter = 'call-title'; render(); } }, 'Back to the call')] };
   } else if (anyBuild) {
     deskBar = { where: 'cards', status: h('p', { class: 'ab-next', id: 'card-status' }, `Finish building the ${building().map((x) => cardName(x).toLowerCase()).join(' and ')} card, or let the booker complete it, to approve.`), actions: [
-      moreMenu(h('button', { id: 'approve-cards', disabled: true, onclick: approve(false) }, 'Review changes')), approveRun(true, false)] };
+      moreMenu(h('button', { id: 'approve-cards', disabled: true, onclick: approve(false) }, 'Review changes'))] };
   } else {
     // The week's choices (D131 J1, D146): run the cards, or book the main event; on a big night booking it is the primary.
     const big = latest().big, bigNight = !!big;
@@ -10074,8 +10229,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       // Booking the main event is the week's other choice, so it is in the bar every week (D208, after D191 put a loop
       // week's on its row, where it read as a footnote).
       h('button', { class: rule.book, id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel),
-      rule.runBooker !== null ? runBookerButton(bigNight, rule.runBooker) : null,
-      approveRun(true, rule.approve === null)] };
+      rule.runBooker !== null ? runBookerButton(bigNight, rule.runBooker) : null] };
   }
   return h('div', { class: 'stack' },
     weekChoice(),
@@ -11680,7 +11834,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
 const nightId = (r: WeekReport, day: string, prefix = 'night') => `${prefix}-${r.week}-${day}`;
 /** Open a night in the report and bring it into view (from the summary's incident links). */
 function showNight(id: string): void {
-  if (view !== 'week') { view = 'week'; render(); }
+  if (view !== 'home') { view = 'home'; render(); }
   const el = document.getElementById(id) as HTMLDetailsElement | null;
   if (!el) return;
   el.open = true;
@@ -12111,7 +12265,7 @@ function continueFromResults(): void {
 /** The week's results screen (D140): the front page, then the office's review, the night-by-night report and the money. */
 function resultsScreen(r: WeekReport): HTMLElement {
   const memos = mailOf(r).filter((it) => it.channel !== 'sports_page').length;
-  // One way on (D146): Continue in the bar, with the Books and the Inbox beside it; the paper keeps its own look.
+  // One way on (D146): the week button (hub T4); the bar says where it leads, with the Books and the Inbox; the paper keeps its own look.
   return h('section', { class: 'results-screen stack', id: 'results-screen' },
     marqueeChange(r),
     nightScene(r),
@@ -12120,10 +12274,9 @@ function resultsScreen(r: WeekReport): HTMLElement {
     frontPage(r, null),
     weekReview(r, null, { headline: false }),
     weekReportPanel(r, false, 'night', true),
-    actionBar({ where: 'results', status: h('p', { class: 'ab-next' }, 'Open a night for its card.'), actions: [
+    actionBar({ where: 'results', status: [h('p', { class: 'ab-next' }, 'Open a night for its card.'), h('p', { class: 'ab-next', id: 'results-next' }, `Next: ${continueLabel(r)}.`)], actions: [
       h('button', { class: 'ghost', id: 'results-books', onclick: () => openFile('books', thinTowns(r)) }, ic('books', 14), 'Open the Books'),
-      memos ? h('button', { class: 'ghost', id: 'results-inbox', onclick: () => openFile('inbox') }, ic('memo', 14), `Inbox (${memos})`) : null,
-      h('button', { class: 'primary', id: 'results-continue', onclick: continueFromResults }, continueLabel(r), ic('forward'))] }, 'results-bar'));
+      memos ? h('button', { class: 'ghost', id: 'results-inbox', onclick: () => openFile('inbox') }, ic('memo', 14), `Inbox (${memos})`) : null] }, 'results-bar'));
 }
 /** The results line's headline (D180): the week's news when it's a title or a lost Saturday, else a sold-out house. */
 function resultsHeadline(r: WeekReport): string {
@@ -12253,7 +12406,7 @@ function endScreen(): HTMLElement[] {
   const earlier = g.reports.flatMap((r) => r.nights).filter((n) => n !== big).flatMap((n) => n.matches);
   const head = folded || !big ? null : seasonHead({ recordNight: earlier.length > 0 && bestOf(big.matches) > bestOf(earlier), sellout: big.attendance >= big.capacity,
     blowoff: met('blowoff') ? 'met' : judged ? 'short' : 'none', house: met('house'), cash: met('cash') });
-  return [masthead(),
+  return [
     // The finale says when it isn't saved, with Export right there (Codex R8).
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
@@ -12303,7 +12456,7 @@ function championEnd(): HTMLElement[] {
   const pct = (n: { attendance: number; capacity: number }) => `${Math.round((100 * n.attendance) / Math.max(1, n.capacity))}%`;
   const heading = v.won ? 'The territory has its champion' : folded ? 'The promotion went out of business'
     : !t ? 'The territory never had a champion' : !first ? 'The belt never found its champion' : 'The first defense fell short';
-  return [masthead(),
+  return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
@@ -12351,7 +12504,7 @@ function beltEnd(): HTMLElement[] {
   const heading = v.won ? 'A champion the crowd paid to see' : folded ? 'The promotion went out of business'
     : !holder ? 'The belt is still vacant' : !met('gate') ? (recovered ? `The gate recovered to ${dollars(may!.gate)}, ${dollars(VACANT_BELT.houseGate - may!.gate)} short` : met('star') ? 'A champion, but the slide went on' : 'The slide went on') : 'A champion, not yet a star';
   const who = holder === sc.veteran ? 'the veteran' : holder === sc.prospect ? 'the prospect' : null;
-  return [masthead(),
+  return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
@@ -12389,7 +12542,7 @@ function satEnd(): HTMLElement[] {
   const left = [met('money') ? 'money' : null, met('star') ? 'a local star' : null, met('town') ? `a ${townAtIndex(g.world, x.townIndex)?.name ?? 'second'} crowd` : null].filter((y): y is string => !!y);
   const heading = folded ? 'The promotion went out of business' : v.won ? `He left ${listNames(left)} behind` : 'He came, drew and went';
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - sc.startCash;
-  return [masthead(),
+  return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
@@ -12431,7 +12584,7 @@ function tvEnd(): HTMLElement[] {
   const renewal = tv?.reviews.find((r) => r.kind === 'renewal');
   const heading = v.won ? 'Wrestling stays on Channel 6' : folded ? 'The promotion went out of business'
     : tv?.status === 'renewed' ? (v.goals.find((x) => x.id === 'house')?.met ? 'On the air, but short of money' : 'On the air, and the house paid for it') : 'Channel 6 passed';
-  return [masthead(),
+  return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
@@ -12464,7 +12617,7 @@ function sandboxEnd(): HTMLElement[] {
   const f = g.year ?? g.reviews?.find((r) => r.year === foldYear);
   const before = (g.reviews ?? []).filter((r) => r.year < foldYear);
   const at = last ? weekLabel(last.week) : 'its first week';
-  return [masthead(),
+  return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
@@ -12562,13 +12715,13 @@ try {
 
 /** An open help card (D208): Escape closes it and nothing else. Older browsers without popovers have none open. */
 const helpOpen = (): boolean => { try { return !!document.querySelector('.help-card:popover-open'); } catch { return false; } };
-/** Escape on another view goes back to This week (D134 M1), unless a dialog or a help card is open or a field has focus. */
+/** Escape on another tab goes back to Home (D134 M1, hub T4), unless a dialog or a help card is open or a field has focus. */
 try {
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || screen !== 'play' || view === 'week' || dialogFor || helpOpen()) return;
+    if (e.key !== 'Escape' || screen !== 'play' || view === 'home' || dialogFor || helpOpen()) return;
     const t = e.target as HTMLElement | null;
     if (t && t.closest('input, select, textarea, dialog')) return;
-    openFile('week');
+    openFile('home');
   });
 } catch { /* no keyboard */ }
 
@@ -13033,7 +13186,7 @@ function bidsEnd(): HTMLElement[] {
   const deal = !b?.chosen || b.chosen.offer === 'local' ? 'Channel 6' : offerName(b.chosen.offer);
   const heading = folded ? 'The promotion went out of business' : v.won ? `The deal left ${listNames(left)}` : met('house') ? 'The Classic held, but the deal didn\'t pay' : 'The air gave the Classic away';
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
-  return [masthead(),
+  return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,

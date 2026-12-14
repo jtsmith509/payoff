@@ -1,0 +1,199 @@
+/**
+ * The frame around every in-game screen (hub step 1, spec §1): the top bar with the week button, the tabs, and on a
+ * phone the bottom bar with More. Today's elements that keep their ids and handlers (the crest, the dates, the next
+ * show, the menu's links) are built by main.ts and hosted here through `Legacy`.
+ */
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { iconSvg } from '../art';
+import { markDetail } from '../marks';
+import type { NextAction, View } from '../hub/facts';
+import type { FrameModel } from '../hub/model';
+import { Legacy } from './mount';
+
+/** Today's top-bar elements, built by main.ts with their ids: the crest, the name with the week and dates, the next show, the menu's links. */
+export interface FrameBrand { crest: Node; dates: Node; nextShow: Node | null; menu: readonly Node[] }
+
+export interface FrameProps {
+  frame: FrameModel;
+  brand: FrameBrand;
+  week: NextAction | null;
+  /** The week button can't run yet (the cards' approval rule): shown disabled, as the bar's Run week was. */
+  weekBlocked: boolean;
+  onWeek: () => void;
+  onTab: (v: View) => void;
+  /** The storage warning, the unsaved finale, the playtest banner and the start notice, above the page. */
+  banners: readonly Node[];
+  /** This week's steps (`weekSteps()`), out of the desk head. */
+  steps: Node | null;
+  /** The double-press guard (`guardBar`), put on the week button's wrapper once. */
+  guard: (el: HTMLElement) => void;
+}
+
+/** The page's phone rule. */
+const PHONE = '(max-width: 640px)';
+function usePhone(): boolean {
+  const [phone, setPhone] = useState(() => typeof matchMedia === 'function' && matchMedia(PHONE).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia(PHONE), on = () => setPhone(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
+/** A height kept in a custom property on the page, so its scroll padding keeps focused fields clear of the bar. */
+function useHeightVar<T extends HTMLElement>(name: string) {
+  const el = useRef<T>(null);
+  useLayoutEffect(() => {
+    const node = el.current, root = document.documentElement;
+    if (!node) return;
+    const set = () => root.style.setProperty(name, `${Math.ceil(node.getBoundingClientRect().height)}px`);
+    set();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set);
+    ro?.observe(node);
+    return () => { ro?.disconnect(); root.style.removeProperty(name); };
+  }, [name]);
+  return el;
+}
+
+/** A sheet on a native disclosure: closed by a choice inside it, a click outside it, or Escape (back to its button). */
+function Sheet({ id, buttonId, label, sheetId, children, summary }: { id: string; buttonId: string; label: string; sheetId: string; children: ComponentChildren; summary: ComponentChildren }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const away = (e: Event) => { const d = ref.current; if (d?.open && !d.contains(e.target as Node)) d.open = false; };
+    document.addEventListener('click', away, true);
+    return () => document.removeEventListener('click', away, true);
+  }, []);
+  const close = (e: Event) => { if ((e.target as Element).closest('button, a') && ref.current) ref.current.open = false; };
+  const key = (e: KeyboardEvent) => {
+    const d = ref.current;
+    if (e.key !== 'Escape' || !d?.open) return;
+    e.stopPropagation();
+    d.open = false;
+    document.getElementById(buttonId)?.focus();
+  };
+  return (
+    <details class={`frame-sheet ${id}`} id={id} ref={ref} onKeyDown={key}>
+      <summary id={buttonId} aria-label={label}>{summary}</summary>
+      <div class="sheet-body" id={sheetId} onClick={close}>{children}</div>
+    </details>
+  );
+}
+
+/** The due mark on a tab, as `mark('due', …)` draws it inside a control: the bell, the count, the detail for its describedby. */
+function DueMark({ count, id }: { count: number; id: string }) {
+  const m = markDetail('due', { count });
+  return (
+    <span class="mark mark-due" title={m.detail.charAt(0).toUpperCase() + m.detail.slice(1)}>
+      <span class="icw" dangerouslySetInnerHTML={{ __html: iconSvg('bell', 16) }} />
+      <span class="mark-word">{m.word}</span>
+      <span id={id} hidden>{m.detail}</span>
+    </span>
+  );
+}
+
+function TabButton({ tab, onTab }: { tab: FrameModel['tabs'][number]; onTab: (v: View) => void }) {
+  const did = `tab-due-${tab.view}`;
+  return (
+    <button type="button" id={`tab-${tab.view}`} class="tab" aria-pressed={tab.current ? 'true' : 'false'} aria-describedby={tab.badge !== null ? did : undefined} onClick={() => onTab(tab.view)}>
+      <span class="tab-label">{tab.label}</span>
+      {tab.badge !== null ? <> <DueMark count={tab.badge} id={did} /></> : null}
+    </button>
+  );
+}
+
+function Stat({ stat, id, label, value }: { stat: string; id?: string; label: string; value: string }) {
+  return <div class="tb-stat" data-stat={stat} id={id}><small>{label}</small> <b>{value}</b></div>;
+}
+
+function Countdown({ frame }: { frame: FrameModel }) {
+  const c = frame.countdown;
+  return c ? <Stat stat="countdown" id={c.id} label={c.label} value={`${c.weeks} wk`} /> : null;
+}
+
+/** The week button (spec §4): the frame's one primary, labelled with what the week needs next. */
+function WeekButton({ week, blocked, onWeek, guard }: { week: NextAction; blocked: boolean; onWeek: () => void; guard: (el: HTMLElement) => void }) {
+  const wrap = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
+  // Once per element: the guard listens on the wrapper while capturing, ahead of the button's own handler.
+  useLayoutEffect(() => { if (wrap.current) guard(wrap.current); }, []);
+  // Every render: an inline edit can set its state between renders (the running time), and the render's answer stands.
+  useLayoutEffect(() => {
+    const b = btn.current;
+    if (!b) return;
+    // The render's own class and state: the guide's outline is put back after each render, and nothing hides it.
+    b.className = 'primary';
+    b.hidden = false;
+    b.disabled = blocked;
+  });
+  return (
+    <div class="week-button" ref={wrap}>
+      <button type="button" ref={btn} class="primary" id={week.id} data-week-button="" onClick={onWeek}>{week.label}</button>
+    </div>
+  );
+}
+
+function TopBar(p: FrameProps & { phone: boolean }) {
+  const bar = useHeightVar<HTMLElement>('--top-h');
+  return (
+    <header class="topbar" ref={bar}>
+      <div class="tb-brand"><Legacy nodes={[p.brand.crest, p.brand.dates]} /></div>
+      {!p.phone && p.brand.nextShow ? <div class="tb-next"><Legacy nodes={[p.brand.nextShow]} /></div> : null}
+      <div class="tb-stats">
+        <Stat stat="cash" id="mast-cash" label="Cash" value={p.frame.cash} />
+        {p.phone ? null : <Countdown frame={p.frame} />}
+        <Stat stat="prestige" id="mast-prestige" label="Prestige" value={p.frame.prestige.replace(/^Prestige /, '')} />
+      </div>
+      {p.phone ? null : (
+        <Sheet id="tb-menu" buttonId="menu-open" sheetId="menu-sheet" label="Menu" summary={<><span aria-hidden="true">☰</span><span class="tb-menu-word">Menu</span></>}>
+          <Legacy nodes={p.brand.menu} />
+        </Sheet>
+      )}
+      {!p.phone && p.week ? <WeekButton week={p.week} blocked={p.weekBlocked} onWeek={p.onWeek} guard={p.guard} /> : null}
+    </header>
+  );
+}
+
+function Tabs({ frame, onTab }: { frame: FrameModel; onTab: (v: View) => void }) {
+  return <nav class="frame-tabs" aria-label="Views">{frame.tabs.map((t) => <TabButton key={t.view} tab={t} onTab={onTab} />)}</nav>;
+}
+
+/** On a phone (spec §1): the week button full width over a bottom bar of Home, Card, Roster, Feuds and More. */
+function BottomBar(p: FrameProps) {
+  const dock = useHeightVar<HTMLDivElement>('--dock-h');
+  const tab = (v: View) => p.frame.tabs.find((t) => t.view === v)!;
+  const more = p.frame.more.map(tab);
+  const moreBadge = more.reduce((n, t) => n + (t.badge ?? 0), 0);
+  return (
+    <div class="week-dock" ref={dock}>
+      {p.week ? <WeekButton week={p.week} blocked={p.weekBlocked} onWeek={p.onWeek} guard={p.guard} /> : null}
+      <nav class="bottombar" aria-label="Views">
+        {p.frame.tabsHidden ? null : p.frame.phoneTabs.map((v) => <TabButton key={v} tab={tab(v)} onTab={p.onTab} />)}
+        <Sheet id="more" buttonId="more-open" sheetId="more-sheet" label="More" summary={<><span class="tab-label">More</span>{moreBadge && !p.frame.tabsHidden ? <em class="tab-count">{moreBadge}</em> : null}</>}>
+          {p.frame.tabsHidden ? null : <div class="more-views">{more.map((t) => <TabButton key={t.view} tab={t} onTab={p.onTab} />)}</div>}
+          <div class="more-facts">
+            {p.brand.nextShow ? <Legacy nodes={[p.brand.nextShow]} /> : null}
+            <Countdown frame={p.frame} />
+          </div>
+          <div class="more-menu"><Legacy nodes={p.brand.menu} /></div>
+        </Sheet>
+      </nav>
+    </div>
+  );
+}
+
+/** The whole frame, the page's own content inside it. */
+export function Frame(p: FrameProps & { content: readonly Node[] }) {
+  const phone = usePhone();
+  return (
+    <>
+      <TopBar {...p} phone={phone} />
+      {phone || p.frame.tabsHidden ? null : <Tabs frame={p.frame} onTab={p.onTab} />}
+      {p.banners.length ? <div class="frame-banners"><Legacy nodes={p.banners} /></div> : null}
+      {p.steps ? <div class="step-strip"><Legacy nodes={[p.steps]} /></div> : null}
+      <Legacy nodes={p.content} />
+      {phone ? <BottomBar {...p} /> : null}
+    </>
+  );
+}

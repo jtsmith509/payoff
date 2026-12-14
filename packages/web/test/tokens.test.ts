@@ -42,6 +42,8 @@ const PAIRS: ReadonlyArray<[string, string]> = [
   ['p-ink', 'p-paper'], ['p-ink', 'p-card'], ['p-ink', 'p-tab'], ['p-muted', 'p-paper'],
   ['p-red', 'p-paper'], ['p-red', 'p-card'], ['p-red', 'p-tab'], ['p-on-red', 'p-red'],
   ['p-on-ink', 'p-ink'], ['p-gold', 'p-ink'], ['p-ok', 'p-paper'],
+  // The top bar's band (hub T4): navy in both versions, so night's cream ink can't invert it. Gold on it is a rule only.
+  ['p-on-band', 'p-band'],
 ];
 
 describe('the poster tokens', () => {
