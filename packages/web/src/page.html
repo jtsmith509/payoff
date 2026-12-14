@@ -9,9 +9,13 @@
  * accent. Stronger colour is kept for game states (errors, warnings, goals) and always comes with words.
  */
 :root {
-  --bg: #f3f1ec; --surface: #fcfbf8; --sunken: #ebe8e1; --ink: #1c1f26; --ink-2: #3f4450; --muted: #676c79; --line: #e0dcd3; --line-2: #c8c2b6;
-  --accent: #9a4a31; --accent-ink: #fff; --accent-soft: #f0e2da; --accent-text: #8a3f28;
-  --chart-money: #9a4a31; --chart-crowd: #2f6c9e; --ok: #2c6a44; --ok-bg: #e4eee6; --warn: #8a5800; --warn-bg: #f5ead3; --bad: #a2312a; --bad-bg: #f5e0dc; --focus: var(--accent); --star: #7a5a0c;
+  /* The fight poster (spec 7): cream stock, navy ink, rust red, gold. The older tokens below are references to these. */
+  --p-paper: #f1e8d4; --p-card: #f8f1e1; --p-tab: #e4d7ba; --p-ink: #1c2742; --p-muted: #585c68; --p-red: #a2312a; --p-gold: #b8892c;
+  --p-on-red: #f8ecd0; --p-on-ink: #f1e8d4; --p-ok: #2c6a44; --p-stock: none; --p-shadow: 3px 3px 0 #0e1526;
+  --bg: var(--p-paper); --surface: var(--p-card); --sunken: var(--p-tab); --ink: var(--p-ink); --ink-2: var(--p-ink); --muted: var(--p-muted);
+  --line: color-mix(in srgb, var(--p-ink) 20%, transparent); --line-2: color-mix(in srgb, var(--p-ink) 40%, transparent);
+  --accent: var(--p-red); --accent-ink: var(--p-on-red); --accent-soft: #eed9c8; --accent-text: var(--p-red);
+  --chart-money: #9a4a31; --chart-crowd: #2f6c9e; --ok: var(--p-ok); --ok-bg: #e4eee6; --warn: #8a5800; --warn-bg: #f5ead3; --bad: var(--p-red); --bad-bg: #f5e0dc; --focus: var(--accent); --star: #7a5a0c;
   --help: #4b45a1; --help-bg: #efeef9; --help-ink: #fff;
   --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
@@ -25,9 +29,12 @@
   --vn-main: #aaa395; --vn-trim: #6e675b; --vn-door: #3f4450;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
-  --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
-  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
+  --p-paper: #141b2e; --p-card: #1c2640; --p-tab: #26324f; --p-ink: #f1e8d4; --p-muted: #aeb4c4; --p-red: #ef8478; --p-gold: #7c5a0a;
+  --p-on-red: #141b2e; --p-on-ink: #141b2e; --p-ok: #7fcf9c; --p-stock: none; --p-shadow: 3px 3px 0 #05080f;
+  --bg: var(--p-paper); --surface: var(--p-card); --sunken: var(--p-tab); --ink: var(--p-ink); --ink-2: var(--p-ink); --muted: var(--p-muted);
+  --line: color-mix(in srgb, var(--p-ink) 20%, transparent); --line-2: color-mix(in srgb, var(--p-ink) 40%, transparent);
+  --accent: var(--p-red); --accent-ink: var(--p-on-red); --accent-soft: #3a2530; --accent-text: var(--p-red);
+  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: var(--p-ok); --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: var(--p-red); --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
   --help: #aaa5f2; --help-bg: #22213a; --help-ink: #15142b;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
@@ -36,9 +43,12 @@
   --ta-light: #fff1c4; --ta-crowd: #1c2029; --ta-mat: #242a35; --ta-apron: #7d3c28; --ta-rope: #c65a46; --ta-post: #59606e;
   --vn-main: #4c5362; --vn-trim: #8a90a0; --vn-door: #15181e; } }
 :root[data-theme="dark"] {
-  --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
-  --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
-  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
+  --p-paper: #141b2e; --p-card: #1c2640; --p-tab: #26324f; --p-ink: #f1e8d4; --p-muted: #aeb4c4; --p-red: #ef8478; --p-gold: #7c5a0a;
+  --p-on-red: #141b2e; --p-on-ink: #141b2e; --p-ok: #7fcf9c; --p-stock: none; --p-shadow: 3px 3px 0 #05080f;
+  --bg: var(--p-paper); --surface: var(--p-card); --sunken: var(--p-tab); --ink: var(--p-ink); --ink-2: var(--p-ink); --muted: var(--p-muted);
+  --line: color-mix(in srgb, var(--p-ink) 20%, transparent); --line-2: color-mix(in srgb, var(--p-ink) 40%, transparent);
+  --accent: var(--p-red); --accent-ink: var(--p-on-red); --accent-soft: #3a2530; --accent-text: var(--p-red);
+  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: var(--p-ok); --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: var(--p-red); --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
   --help: #aaa5f2; --help-bg: #22213a; --help-ink: #15142b;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
@@ -53,7 +63,7 @@
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* The builder's sticky bar never covers the field in focus (I120). */
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--body); }
+body { margin: 0; background: var(--p-paper) var(--p-stock) repeat; background-blend-mode: multiply; color: var(--ink); font: 14px/1.45 var(--body); }
 .wrap { max-width: 1480px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); }
 h1, h2, h3 { font-family: var(--body); margin: 0; line-height: 1.25; font-weight: 650; letter-spacing: -.005em; text-wrap: balance; }
 h1 { font-size: 22px; } h2 { font-size: 20px; } h3 { font-size: 15px; }
@@ -1636,9 +1646,9 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
   .plan-wk { flex-basis: 132px; }
 }
 /* ---- controls (D146): compact rectangular buttons with distinct states; rust only for the primary and a real selection ---- */
-:root { --raised: #fffefb; --hover: #f6f3ec; --pressed: #e6e2d9; --ink-line: #8d877b; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --raised: #232731; --hover: #2a2f3a; --pressed: #171a20; --ink-line: #6b7180; } }
-:root[data-theme="dark"] { --raised: #232731; --hover: #2a2f3a; --pressed: #171a20; --ink-line: #6b7180; }
+:root { --raised: #fffbf0; --hover: #f3ead6; --pressed: #e4d7ba; --ink-line: color-mix(in srgb, var(--p-ink) 55%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --raised: #26324f; --hover: #2d3a5c; --pressed: #101726; --ink-line: color-mix(in srgb, var(--p-ink) 50%, transparent); } }
+:root[data-theme="dark"] { --raised: #26324f; --hover: #2d3a5c; --pressed: #101726; --ink-line: color-mix(in srgb, var(--p-ink) 50%, transparent); }
 button { border-radius: 3px; transition: background-color .08s ease, border-color .08s ease, box-shadow .08s ease; }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* A secondary: raised off the page, so it reads as a button and not a label. */
@@ -2626,6 +2636,7 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 .paper-clipping.compact .story { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .fp-col .paper { margin-bottom: 12px; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 .evidence .paper { margin: 4px 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
+/* UI */
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

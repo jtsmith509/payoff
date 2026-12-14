@@ -1341,6 +1341,11 @@ setPaintedSource((id) => (game ? paintedRef(game.world, id, portraitsOnPage()) :
 let sceneData: ReadonlyMap<string, SceneEntry> | null = null;
 const scenesOnPage = () => (sceneData ??= readSceneData(document));
 setSceneSource((id) => scenesOnPage().get(id) ?? null);
+/** The poster's paper (spec 7): the painted card stock the page already carries, multiplied over the paper colour. */
+{
+  const stock = scenesOnPage().get('card-stock')?.base;
+  if (stock) document.documentElement.style.setProperty('--p-stock', `url("${stock}")`);
+}
 /**
  * The office wall's pictures, papered (BACKLOG 76, scenes batch 4): the painted wallpaper tiled behind them at the
  * pictures' own scale (a 128-unit tile on a 100-unit picture 112px wide), so the wall runs past the frames.

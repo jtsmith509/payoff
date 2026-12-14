@@ -4859,8 +4859,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const paper = await bg(b.page, '#front-page');
     const want = scheme === 'dark'
       // One selection treatment (D180): the chosen option keeps the surface and gets an outline and a left mark.
-      ? { chosen: 'rgb(25, 28, 35)', lock: 'rgb(196, 118, 87)', order: 'rgb(33, 44, 58)' }
-      : { chosen: 'rgb(252, 251, 248)', lock: 'rgb(154, 74, 49)', order: 'rgb(228, 235, 241)' };
+      ? { chosen: 'rgb(28, 38, 64)', lock: 'rgb(239, 132, 120)', order: 'rgb(33, 44, 58)' }
+      : { chosen: 'rgb(248, 241, 225)', lock: 'rgb(162, 49, 42)', order: 'rgb(228, 235, 241)' };
     check(mast === 'rgb(35, 52, 74)' && built.chosen === want.chosen && built.edge && built.lock === want.lock && built.order === want.order && /✓/.test(built.check) && paper === 'rgb(231, 217, 190)'
       && a.errors.length === 0 && b.errors.length === 0,
       `${scheme}: navy header band, chosen options outlined with a check and copper only on Lock & next, a slate running order, and a newsprint Courier (${JSON.stringify({ mast, ...built, paper })})`);
