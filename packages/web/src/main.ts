@@ -3972,10 +3972,13 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const night: HubFacts['night'] = which === 'big' && sat
     ? { kind: cal.isTentpole ? 'tentpole' : 'big', label: cal.isTentpole ? classic() : 'Saturday night', date: dateShort(nightDate(wk, 'Sat')), town: town?.name ?? '', seats: town?.capacity ?? null }
     : { kind: 'loop', days: cal.isBigShowWeek ? 'Tue–Fri' : 'Mon–Fri', towns: nights.filter((n) => n.card === 'loop').length };
-  // The main event: the call's pairing while it is open, else the card's last bout.
+  // The main event: the call's pairing while it is open, else the bout the player locked as the main event in a build,
+  // else the card's last bout. A build numbers its slots from the main event down (`slotTitle`: slot 0 is the main event).
+  // The 0.66.0 playtest (proposal A): Home pictured the booker's pair over the main event the player had locked.
   const callB = calling ? builds[calling] : undefined, callSlotNow = callB?.slots[callB.active];
   const main = cards ? (which === 'big' ? cards.big : cards.loop)?.matches.at(-1) : undefined;
-  const ids = callB?.slots[0]?.wrestlers ?? main?.wrestlers ?? null;
+  const mine = !calling && rules && builds.week === wk ? builds[which]?.slots[0] : undefined;
+  const ids = callB?.slots[0]?.wrestlers ?? (mine?.locked ? mine.wrestlers : undefined) ?? main?.wrestlers ?? null;
   const base = calling && d ? baseCardOf(d, calling).matches.at(-1) : undefined;
   const started = !!callB?.slots[0] && !!base && JSON.stringify(callB.slots[0]) !== JSON.stringify(callSlot(base, planOf(base)));
   // One reading of heat (B2): the chip is the pair's Feuds row, as the Feuds bar and the Hottest feud tile read it.
@@ -4004,10 +4007,10 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const nextTown = nextNight ? townAtIndex(w, nextNight.townIndex)?.name : undefined;
   const tentNext = next <= horizon() && calendarWeek(next).isTentpole;
   const date: HubFacts['date'] = classicOn || tentNext
-    ? { label: classic(), weeks: Math.max(0, end - w.week), classic: true, headliner: !!headlinerPlan(), where: null,
+    ? { label: classic(), weeks: Math.max(0, end - w.week), classic: true, headliner: !!headlinerPlan(), headlinerOut: headlinerOutOf(headlinerPlan()), where: null,
       // B3: the shortlist's feuds that exist on the date and are old enough by then.
       carry: headlinerCandidates().filter((x) => x.running && !droppedNow(x.a, x.b) && x.weeks + (end - wk) >= C.BLOWOFF_MIN_WEEKS).length }
-    : next <= horizon() ? { label: 'Next big show', weeks: Math.max(0, next - w.week), classic: false, headliner: false, carry: 0, where: `${next === wk ? 'This Saturday' : nightLabel(next, 'Sat')}${nextTown ? ` · ${nextTown}` : ''}` } : null;
+    : next <= horizon() ? { label: 'Next big show', weeks: Math.max(0, next - w.week), classic: false, headliner: false, headlinerOut: null, carry: 0, where: `${next === wk ? 'This Saturday' : nightLabel(next, 'Sat')}${nextTown ? ` · ${nextTown}` : ''}` } : null;
   const gl = noClassic() ? goalLine() : null;
   const guideReview = g.guide?.step === 'result' && s?.kind === 'decision' && s.decision.kind === 'owner';
   return {
@@ -7370,6 +7373,19 @@ function headlinerCandidates(): Headliner[] {
 }
 /** The headliner plan, if one is running. */
 const headlinerPlan = (): Plan | undefined => game?.plans?.find((p) => p.headliner && !p.result && p.until >= game!.world.week + 1);
+/**
+ * Why the headliner plan can't run, in the big-date tile's words: a wrestler gone ("Hale has left"), or the planner's own
+ * check (`unavailableConflict`, the plans strip's "can't be booked together"), which counts anyone off this week's
+ * roster. The 0.66.0 playtest (proposal A): the tile said "Headliner chosen" over a plan that couldn't run. Stopgap:
+ * proposal B's plan check replaces this.
+ */
+function headlinerOutOf(p: Plan | undefined): string | null {
+  if (!p) return null;
+  const ctx = planCtx();
+  if (!unavailableConflict(p, ctx)) return null;
+  const gone = p.who.find((id) => /left|leaving|retired|released/.test(ctx.unavailable?.(id) ?? ''));
+  return gone ? `${nameOf(gone)} has left` : `${p.who.map(nameOf).join(' and ')} can no longer be booked`;
+}
 /** Make a pairing the Classic's headliner: one end plan for the Classic, replacing any earlier headliner or plan for the pair. */
 function pinHeadliner(a: string, b: string): void {
   const g = game!, now = g.world.week + 1, end = classicWeek();

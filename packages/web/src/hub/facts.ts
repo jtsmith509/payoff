@@ -105,8 +105,10 @@ export interface HubFacts {
   /** The gate lately, in cents, as the Office's status line has it, and recent weeks' gates for the columns. */
   gate: { lately: number; weeks: readonly number[] } | null;
   /** The Classic (with its headliner and the feuds that could carry it) or the next big show, and the weeks to it. */
-  /** The big date: the Classic, or the next big show (`where` its night and town, as the top bar's next show says it). */
-  date: { label: string; weeks: number; classic: boolean; headliner: boolean; carry: number; where: string | null } | null;
+  /** The big date: the Classic, or the next big show (`where` its night and town, as the top bar's next show says it).
+   * `headlinerOut`: why the headliner plan can't run ("Hale has left"), so it isn't "chosen" (the 0.66.0 playtest
+   * (proposal A)). */
+  date: { label: string; weeks: number; classic: boolean; headliner: boolean; headlinerOut: string | null; carry: number; where: string | null } | null;
   /** Last week's paper, when there is one. */
   courier: boolean;
 }

@@ -116,6 +116,9 @@ const COUNT = ['No', 'One', 'Two', 'Three'];
 /** The big date's state (B3): the headliner chosen, or the feuds on the shortlist that could carry it. */
 function dateLine(d: NonNullable<HubFacts['date']>): string | null {
   if (!d.classic) return d.where;
+  // The 0.66.0 playtest (proposal A): "Headliner chosen" stood over a plan whose wrestler had left. Stopgap: proposal B's
+  // plan check replaces this.
+  if (d.headliner && d.headlinerOut) return `${d.headlinerOut}. Find a new headliner.`;
   if (d.headliner) return 'Headliner chosen.';
   return d.carry > 0 ? `No headliner yet. ${COUNT[d.carry] ?? d.carry} feud${d.carry === 1 ? '' : 's'} could carry it.` : 'No headliner yet.';
 }
@@ -143,7 +146,7 @@ export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
   if (f.feud) tiles.push({ kind: 'feud', ...f.feud });
   if (f.gate) tiles.push({ kind: 'gate', figure: dollars(f.gate.lately), weeks: f.gate.weeks });
   if (f.goal) tiles.push({ kind: 'goal', line: f.goal.line });
-  else if (f.date) tiles.push({ kind: 'date', label: f.date.label, weeks: f.date.weeks, line: dateLine(f.date), opens: f.date.classic && !f.date.headliner ? 'headliner' : 'goals' });
+  else if (f.date) tiles.push({ kind: 'date', label: f.date.label, weeks: f.date.weeks, line: dateLine(f.date), opens: f.date.classic && (!f.date.headliner || f.date.headlinerOut) ? 'headliner' : 'goals' });
   if (f.courier) tiles.push({ kind: 'courier' });
   return {
     big: { state, night: nightLine(f.night), line: bigLine(f, state), pair: state === 'office-first' ? null : f.pair, chips,

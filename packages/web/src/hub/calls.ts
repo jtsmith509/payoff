@@ -80,7 +80,11 @@ export function callsFor(f: WeekFacts): Call[] {
   if (f.headliner) {
     optional.push({ key: 'headliner', kind: 'headliner', stamp: 'optional', title: 'December headliner', line: 'No headliner plan yet', panel: 'headliner' });
   }
-  if (f.planWarnings > 0) {
+  // A Play ahead stop on a plan is owed, as the week button says (the 0.66.0 playtest (proposal A): the list called it
+  // optional). Stopgap: proposal B's plan check replaces this.
+  if (f.planAsk) {
+    owed.push({ key: 'plans', kind: 'plans', stamp: 'owed', title: 'Your plans', line: 'Play ahead stopped: answer your plans', panel: 'plans' });
+  } else if (f.planWarnings > 0) {
     optional.push({ key: 'plans', kind: 'plans', stamp: 'optional', title: 'Your plans', line: f.planWarnings === 1 ? '1 plan needs a look' : `${f.planWarnings} plans need a look`, panel: 'plans' });
   }
 

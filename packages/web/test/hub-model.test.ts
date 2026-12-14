@@ -79,7 +79,7 @@ const hf: HubFacts = {
   star: { id: 's', name: 'Condor', power: 71 },
   feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 } },
   gate: { lately: 410000, weeks: [300000, 350000, 410000] },
-  date: { label: 'The Classic', weeks: 6, classic: true, headliner: false, carry: 2, where: null },
+  date: { label: 'The Classic', weeks: 6, classic: true, headliner: false, headlinerOut: null, carry: 2, where: null },
   courier: true,
 };
 const call: Call = { key: 'k', kind: 'call', stamp: 'owed', title: 't', line: '', panel: 'call' };
@@ -204,6 +204,8 @@ describe('hubModel', () => {
     expect(d({ carry: 1 })).toMatchObject({ line: 'No headliner yet. One feud could carry it.' });
     expect(d({ carry: 0 })).toMatchObject({ line: 'No headliner yet.' });
     expect(d({ headliner: true })).toMatchObject({ line: 'Headliner chosen.', opens: 'goals' });
+    // The 0.66.0 playtest (proposal A): "Headliner chosen" stood over a plan whose wrestler had left.
+    expect(d({ headliner: true, headlinerOut: 'The Weasel has left' })).toMatchObject({ line: 'The Weasel has left. Find a new headliner.', opens: 'headliner' });
     expect(d({ classic: false, label: 'Next big show', where: 'Sat. Oct. 25 · Millbrook' })).toMatchObject({ line: 'Sat. Oct. 25 · Millbrook', opens: 'goals' });
   });
 });

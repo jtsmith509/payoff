@@ -112,6 +112,17 @@ describe('callsFor', () => {
     expect(callsFor(f({ step: 'run', call: 'called' }))).toEqual([]);
   });
 
+  // The 0.66.0 playtest (proposal A): Play ahead stopped on a plan and the button said "Answer: Your plans" while the list
+  // called the row optional.
+  it('a Play ahead stop on a plan: the plans row is owed, as the button says', () => {
+    const c = callsFor(f({ step: 'run', call: 'called', planAsk: true, planWarnings: 0 }));
+    expect(c.find((x) => x.kind === 'plans')).toMatchObject({ key: 'plans', stamp: 'owed', title: 'Your plans', line: 'Play ahead stopped: answer your plans', panel: 'plans' });
+  });
+  it('plans with warnings and no stop: the row stays optional', () => {
+    const c = callsFor(f({ step: 'run', call: 'called', planAsk: false, planWarnings: 2 }));
+    expect(c.find((x) => x.kind === 'plans')).toMatchObject({ stamp: 'optional', line: '2 plans need a look' });
+  });
+
   it('order: owed, then waiting, then optional', () => {
     const c = callsFor(f({ step: 'renewal', who: 'Sid Tully', pricesDiffer: true, broadcastLater: true }));
     expect(c.map((x) => x.stamp)).toEqual(['owed', 'waiting', 'waiting', 'optional']);
