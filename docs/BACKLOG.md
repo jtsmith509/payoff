@@ -734,6 +734,31 @@ Let's put the standardization and formalization of events on the list of things 
   them; save and decision-log changes for old saves; random events (an injury, a no-show, a fire marshal); whether AI
   promotions face the same events; and the order to move today's events across.
 
+## 85. Prestige that means the same in every era and territory (raised 2026-12-14)
+
+**Status:** open. The owner (2026-12-14) asked whether Prestige, as the prime measure, should be era-agnostic and
+unbounded; it is unbounded already (a number from 0 up, not a letter; the hub's top bar shows it as `Prestige 1,240`),
+but it is not era-agnostic, and the owner asked for that to go on the list.
+
+- **How it works today** (`dev/ratings.ts` `prestigeWeek`, spec 6.7, override O53): each week
+  `OP ← OP × (1 − 0.003) + 0.002 × attendance_week × (avg_stars_week / 2.5) × max(0, 1 + buzz_avg)`, and it lifts a
+  show's draw by `× (1 + 0.10 × ln(1 + OP))` (`econ/draw.ts`).
+- **The problem:** it grows from raw crowd counts. Its settling point is about `0.67 × weekly attendance × (stars / 2.5)
+  × (1 + buzz)`, so a territory that draws twice the people settles at twice the Prestige for the same quality of work.
+  A big modern territory would dwarf a 1952 circuit, and two scenarios' Prestige figures can't be compared. The draw
+  effect's logarithm softens what it does to the gate, but the number the player reads, and any goal or record built
+  on it, carries the territory's size.
+- **What to explore:** scale each week's gain by the market it was earned in (the territory's or era's reference
+  crowd, its halls' capacity, or the population it draws from), so a promotion that fills its buildings with good
+  matches earns the same Prestige in any era; or measure Prestige against the other promotions in the same world. Keep
+  it unbounded.
+- **What it touches:** a rule change in the engine, so it needs a harness over every scenario to retune the draw
+  effect and the decay, a check that the scenarios' calibrated goals don't move, a save migration for the stored value,
+  and the record book's Prestige history read on the new scale. The title's Prestige (0–100) is a separate measure and
+  stays as it is.
+- Not decided: which reference to normalise by; whether old saves are rescaled or keep their number; and whether the
+  top bar's figure changes scale when it lands.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
