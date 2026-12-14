@@ -3,6 +3,8 @@
 Designed with the owner on 2026-12-14, one question at a time. Step 1 of four (below). Page only: the engine, its rules,
 balance and saves are unchanged.
 
+**Approved (the owner, 2026-12-14).**
+
 ## Intent
 
 The owner, looking at This week: "This still feels very much like a website form, and not a viable AAA game yet." The
@@ -121,7 +123,7 @@ New Game, Load and draft screens keep their own layouts, restyled by the tokens 
   `Promotion.prestige`, engine `dev/ratings.ts` `prestigeWeek`), so it is never shown as a letter or on a 0–100 scale.
   It is public (`o.prestige` in the interaction map), so it reads the same at every difficulty. The page today shows
   only the championship's Prestige (a separate 0–100 value); this is the promotion's. *My call, after the owner's
-  question of 2026-12-14 ("shouldn't it be era agnostic and unbounded?"); awaiting the owner's approval of this doc.*
+  question of 2026-12-14 ("shouldn't it be era agnostic and unbounded?"); approved with this doc.*
 - A **menu button** (☰) holding Save as… (`#save-as`), Feedback (`#feedback-open`) and Main menu (`#to-menu`), with the
   same ids and behaviour. The difficulty and territory (`#mast-level`) and style (`#mast-style`) move into it as text.
 - **The week button** (§4), the frame's one primary action.
