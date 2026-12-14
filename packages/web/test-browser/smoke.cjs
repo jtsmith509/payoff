@@ -14327,14 +14327,19 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await runCards(page);
     }
     await page.waitForSelector('#results-continue', { timeout: 120000 });
-    const lines = await page.evaluate(() => [...document.querySelectorAll('.week-money')].map((e) => e.textContent ?? ''));
-    await ctx.close();
-    const num = (t) => { const m = /([+−])\$([\d,]+)/.exec(t); return m ? (m[1] === '−' ? -1 : 1) * Number(m[2].replace(/,/g, '')) : NaN; };
-    const sums = lines.map((t) => {
-      const m = /^Nights ([+−]\$[\d,]+)(?: · the week's guarantees, staff and office ([+−]\$[\d,]+))? · week ([+−]\$[\d,]+)\.$/.exec(t);
-      return m ? num(m[1]) + (m[2] ? num(m[2]) : 0) === num(m[3]) : false;
+    const got = await page.evaluate(() => {
+      const lines = [...document.querySelectorAll('.week-money')];
+      const panel = lines[0]?.closest('.report');
+      return { lines: lines.map((e) => e.textContent ?? ''), head: panel?.querySelector('.section-head b')?.textContent ?? '',
+        nets: [...(panel?.querySelectorAll('.night-books .nb-net') ?? [])].map((e) => e.textContent ?? '') };
     });
-    check(lines.length > 0 && sums.every(Boolean) && errors.length === 0, `the week's money line adds up on the results (${JSON.stringify({ lines, errors })})`);
+    await ctx.close();
+    const num = (t) => { const m = /([+−])\$([\d,]+(?:\.\d+)?)/.exec(t); return m ? (m[1] === '−' ? -1 : 1) * Math.round(Number(m[2].replace(/,/g, ''))) : NaN; };
+    const m = /^Nights ([+−]\$[\d,]+)(?: · (?:the week's guarantees, staff and office|the week's other money) ([+−]\$[\d,]+))? · week ([+−]\$[\d,]+)\.$/.exec(got.lines[0] ?? '');
+    const nightsSum = got.nets.reduce((a, t) => a + num(t), 0);
+    const ok = got.lines.length === 1 && !!m && got.nets.length > 0 && Math.abs(num(m[1]) - nightsSum) <= got.nets.length
+      && num(m[3]) === num(got.head) && num(m[1]) + (m[2] ? num(m[2]) : 0) === num(m[3]);
+    check(ok && errors.length === 0, `the week's money is one line at the head of the results and it adds up: nights = the nights' nets, week = the head's net (${JSON.stringify({ got, nightsSum, errors })})`);
   }
   await browser.close();
   server.close();

@@ -12,4 +12,7 @@ describe('weekMoneyLine (the 0.66.0 playtest, proposal A)', () => {
     expect(weekMoneyLine(-120000, -450000)).toBe('Nights −$1,200 · the week\'s guarantees, staff and office −$3,300 · week −$4,500');
     expect(weekMoneyLine(10050, -10049)).toBe('Nights +$101 · the week\'s guarantees, staff and office −$201 · week −$100');
   });
+  it('does not call a gain a cost when the week made more than the nights', () => {
+    expect(weekMoneyLine(498500, 548500)).toBe('Nights +$4,985 · the week\'s other money +$500 · week +$5,485');
+  });
 });
