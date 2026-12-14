@@ -13,7 +13,7 @@ import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinity
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
 import { PROMO_BEFORE_LIFT, PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoProblems, promoTerm, toneDrivers, toneOf, type PromoEffect } from '../rel/promos';
-import { PREMISE_PAYOFF, bookerPremise, openPremise, premiseProblems, readPremise, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
+import { bookerPremise, openPremise, premiseProblems, readPremise, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { FEUD_GROW_HEAT, cooling, feudProblems, feudWeek, type FeudCtx } from '../rel/feuds';
 import { REPEAT_BEAT, townWeek } from '../rel/towns';
 import { settledCost, settlementExpired, settlementOf } from '../rel/settled';
@@ -24,7 +24,7 @@ import { checkAllocation, defaultAllocation, renormalize } from '../match/alloca
 import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
 import { buildBuzz, eventAdjustRates, isBuildWeek, isEventBudgetWeek, nextReputation, promiseGap, promotionPlan, type ShowPromise } from '../econ/event';
 import { advertisedIndices, cardAppeals, nightPromoSpend } from '../econ/attendance-model';
-import { doBusinessStep, payoffPersona, prestigeWeek, promoterLoyaltyWeek, segmentExposure, starPowerGain, starPowerTransfer } from '../dev/ratings';
+import { doBusinessStep, payoffPersona, prestigeWeek, promoterLoyaltyWeek, segmentExposure, starPowerGain } from '../dev/ratings';
 import { canTurn, turnShare } from '../rel/turn';
 import { agePhysicalityWeek, alignmentDriver, devDrivers, DEV_SIGMA } from '../dev/development';
 import { dynamicUpdate } from '../core/dynamic-update';
@@ -49,12 +49,13 @@ import { bookerFinding, contactAccount, rawDealChance, tieOf, tieWrestler, truly
 import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
-import { fallsTransfer, freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
+import { winTransfer } from './transfer';
+import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, finishesView, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { VISIT_BUZZ, applyVisitorAsk, attractionDone, attractionFee, attractionMet, attractionOpen, attractionWorked, managerProblems, type VisitorChange } from './attraction';
 import { nightPrice } from './admission';
 import { presenceTable } from './presence';
-import { drawHit, moveAfter, moveChoicesOf, moveHitChance, moveLift, movePayoffLift, moveSetup, opponentWeight, routineCall, seedMove, switchMove, townCrossing, type MoveCall } from './moves';
+import { drawHit, moveAfter, moveChoicesOf, moveHitChance, moveLift, moveSetup, opponentWeight, routineCall, seedMove, switchMove, townCrossing, type MoveCall } from './moves';
 import { bidsProblems, COUNTER_BAR, counterScore, MARKET_INDEX, marketHouse, networkDeal, offerTerms, townAtIndex, withMarketSaturday, type BidsState } from './bids';
 import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
@@ -1567,9 +1568,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const loser = winner === i ? j : i;
       // The payoff the crowd wanted, at a premise's blowoff (D178): the winner takes more from it.
       // And a blowoff won with his signature move, by what the town knows of it (D196).
-      const lift = (wm.match.blowoff && paidOff.has(pairKey(i, j)) ? 1 + PREMISE_PAYOFF : 1) * (wm.match.blowoff && wm.moveWin !== undefined ? movePayoffLift(wm.moveWin) : 1);
       // A straight-falls sweep takes more (D207).
-      const t = lift * fallsTransfer(wm.outcome.falls) * starPowerTransfer(frozen.wrestlers[winner]!.starPower, frozen.wrestlers[loser]!.starPower, wm.outcome.finish, wm.kind, c);
+      const t = winTransfer({ sWinner: frozen.wrestlers[winner]!.starPower, sLoser: frozen.wrestlers[loser]!.starPower, finish: wm.outcome.finish, kind: wm.kind, falls: wm.outcome.falls, blowoff: !!wm.match.blowoff, paidOff: paidOff.has(pairKey(i, j)), moveWin: wm.moveWin }, c);
       spOf(winner).transfer += t + c.WIN_BONUS * (winner === i ? gi : gj);
       spOf(loser).transfer -= t;
     }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SP_NOTE, spHead, spNowAfter, spNum, spSides, spSigned } from '../src/sp-numbers';
+import { loadPinnedConstants } from '@payoff/constants';
+import { PREMISE_PAYOFF, SWEEP_TRANSFER, starPowerTransfer, winTransfer } from '@payoff/engine';
+import { SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides, spSigned } from '../src/sp-numbers';
+
+const C = loadPinnedConstants();
 
 describe('star power in numbers', () => {
   it('signs a change with a plus or the heat column\'s minus, and reads zero bare', () => {
@@ -31,5 +35,25 @@ describe('star power in numbers', () => {
   });
   it('keeps the exact note', () => {
     expect(SP_NOTE).toBe('Star power before what the match itself earns them.');
+  });
+  it('rounds the card as the table does: no arrow when both ends read the same', () => {
+    expect(spNowAfter(38, 0.3, 'clean', false)).toBe('Star power 38');
+    expect(spNowAfter(38, 0.3, 'clean', true)).toBe('Star power 38.0 → 38.3 with a clean win');
+  });
+  describe('the figure is the week\'s own', () => {
+    const x = { sWinner: 30, sLoser: 50, finish: 'clean', kind: 'loop', blowoff: false, paidOff: false } as const;
+    const bare = starPowerTransfer(30, 50, 'clean', 'loop', C);
+    it('is the engine\'s transfer, times the nights', () => {
+      expect(spMoved(3, x, C)).toBeCloseTo(3 * bare, 12);
+      expect(spMoved(3, x, C)).toBeCloseTo(3 * winTransfer(x, C), 12);
+    });
+    it('takes the 2-0 sweep\'s extra', () => {
+      expect(spMoved(2, { ...x, falls: '2-0' }, C)).toBeCloseTo(2 * bare * SWEEP_TRANSFER, 12);
+      expect(spMoved(2, { ...x, falls: '2-0' }, C)).toBeCloseTo(2 * winTransfer({ ...x, falls: '2-0' }, C), 12);
+    });
+    it('takes a premise blowoff\'s payoff', () => {
+      expect(spMoved(1, { ...x, blowoff: true, paidOff: true }, C)).toBeCloseTo(bare * (1 + PREMISE_PAYOFF), 12);
+      expect(spMoved(1, { ...x, blowoff: true, paidOff: true }, C)).toBeCloseTo(winTransfer({ ...x, blowoff: true, paidOff: true }, C), 12);
+    });
   });
 });

@@ -1,4 +1,6 @@
 // Star power in numbers (spec 2026-12-13): the Finish step's words for what each wrestler gains or loses.
+import type { Constants } from '@payoff/constants';
+import { winTransfer, type WinTransferInput } from '@payoff/engine';
 export type SpFinish = 'clean' | 'dirty' | 'dq' | 'draw';
 
 const WIN = { clean: 'with a clean win', dirty: 'with a dirty win', dq: 'winning by DQ' } as const;
@@ -19,5 +21,8 @@ export const spSides = (winner: string, loser: string, t: number, easy: boolean)
 
 export const spHead = (winner: string | null): string => (winner ? `Star Power, if ${winner} wins` : 'Star Power');
 
+/** What the bout moves this week: the engine's own transfer (its falls, payoff and move factors), for each night it runs. */
+export const spMoved = (nights: number, x: WinTransferInput, c: Constants): number => nights * winTransfer(x, c);
+
 export const spNowAfter = (now: number, t: number, finish: SpFinish, easy: boolean): string =>
-  t < 0.05 || finish === 'draw' ? `Star power ${spNum(now, easy)}` : `Star power ${spNum(now, easy)} → ${spNum(now + t, easy)} ${WIN[finish]}`;
+  t < 0.05 || finish === 'draw' || spNum(now, easy) === spNum(now + t, easy) ? `Star power ${spNum(now, easy)}` : `Star power ${spNum(now, easy)} → ${spNum(now + t, easy)} ${WIN[finish]}`;

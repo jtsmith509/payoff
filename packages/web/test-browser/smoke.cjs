@@ -11569,7 +11569,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         const opts = [...document.querySelectorAll('#step-winner .step-opt')];
         const booker = opts.find((o) => o.querySelector('.booker-call')), other = opts.find((o) => o !== booker);
         return {
-          W: last(booker), L: last(other), otherId: other?.id ?? '',
+          W: last(booker), L: last(other), otherId: other?.id ?? '', bookerId: booker?.id ?? '',
           head: document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? null,
           sides: Object.fromEntries([...document.querySelectorAll('#step-finish .ft-row')].map((r) => [r.id.replace('finish-', ''), [...r.querySelectorAll('.sp-side')].map((s) => s.textContent)])),
           note: document.getElementById('finish-sp-note')?.textContent ?? null,
@@ -11582,6 +11582,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         await page.click(`#${t.first.otherId}`);
         await page.waitForFunction((L) => (document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? '') === `Star Power, if ${L} wins`, t.first.L, { timeout: 10000 }).catch(() => {});
         t.second = await read();
+        // Changing back to the booker's winner: the header and the numbers follow the pick each time.
+        await page.click(`#${t.first.bookerId}`);
+        await page.waitForFunction((W) => (document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? '') === `Star Power, if ${W} wins`, t.first.W, { timeout: 10000 }).catch(() => {});
+        t.third = await read();
       }
       if (lvl === 'standard') {
         await page.setViewportSize({ width: 360, height: 780 });
@@ -11598,21 +11602,52 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       seen[lvl] = t;
       await ctx.close();
     }
+    // A blowoff in the cage: the DQ row is turned away, yet its Star Power cell still reads as numbers; in falls the
+    // 2-0 sweep takes 1.25 times what the 2-1 does (the engine's own factor).
+    const cg = {};
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await newRun(page, 1);
+      await toFirstBig(page);
+      await feudMain(page);
+      await callFeud(page, true);
+      if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+      const sp = (id) => page.$$eval(`#${id} .sp-side`, (xs) => xs.map((x) => x.textContent)).catch(() => []);
+      await page.click('#stip-cage');
+      if (await page.$('#change-finish')) await page.click('#change-finish');
+      cg.off = await page.$eval('#finish-dq', (b) => b.disabled);
+      cg.dq = await sp('finish-dq');
+      cg.clean = await sp('finish-clean');
+      await page.click('#stip-falls');
+      if (await page.$('#change-finish')) await page.click('#change-finish');
+      await page.click('#finish-clean');
+      cg.f21 = await sp('finish-clean');
+      await page.click('#falls-2-0');
+      cg.f20 = await sp('finish-clean');
+      cg.errors = errors;
+      await ctx.close();
+    }
+    const num = (x) => Number((x ?? '').split(' ').at(-1).replace('+', '').replace('−', '-'));
     const n = seen.standard, e = seen.easy, hd = seen.hard;
     const f1 = n.first;
     const sidesOk = (t) => Object.keys(t.sides).length >= 3 && Object.values(t.sides).every((s) => s.length === 2)
       && Object.values(t.sides).every((s) => new RegExp(`^${t.W} (\\+\\d+|0)$`).test(s[0]) && new RegExp(`^${t.L} (−\\d+|0)$`).test(s[1]) && (s[0].endsWith(' 0') === s[1].endsWith(' 0')))
-      && (!t.sides.draw || (t.sides.draw[0] === `${t.W} 0` && t.sides.draw[1] === `${t.L} 0`));
+      && !!t.sides.draw && t.sides.draw[0] === `${t.W} 0` && t.sides.draw[1] === `${t.L} 0`
+      && Object.values(t.sides).flat().every((x) => !/[+−]0$/.test(x));
     const amt = (s) => Number((s ?? '').split(' ').at(-1).replace('+', '').replace('−', '-'));
     check(f1.head === `Star Power, if ${f1.W} wins` && sidesOk(f1) && amt(f1.sides.dirty?.[0]) <= amt(f1.sides.clean[0])
       && f1.note === 'Star power before what the match itself earns them.'
       && f1.cards.length === 2 && f1.cards.every((c) => c.length === 1 && /^Star power \d+( → \d+ with a clean win)?$/.test(c[0]))
       && n.second.head === `Star Power, if ${f1.L} wins` && n.second.sides.clean[0].startsWith(`${f1.L} `)
+      && n.third.head === `Star Power, if ${f1.W} wins` && JSON.stringify(n.third.sides) === JSON.stringify(f1.sides) && sidesOk(n.third)
+      && cg.off === true && cg.dq.length === 2 && /^\S+ [+−]?\d+$/.test(cg.dq[0]) && /^\S+ [−+]?\d+$|^\S+ 0$/.test(cg.dq[1])
+      && cg.f21.length === 2 && Math.abs(num(cg.f20[0]) - 1.25 * num(cg.f21[0])) <= 1 && num(cg.f20[0]) > num(cg.f21[0])
+      && cg.errors.length === 0
       && n.narrow.sw <= 360 && n.narrow.spill.length === 0
       && Object.values(e.first.sides).every((s) => s.length === 2 && s.every((x) => /^\S+ ([+−]\d+\.\d|0)$/.test(x)))
       && hd.first.anySide === 0 && hd.first.anyCard === 0 && hd.first.note === null
       && [n, e, hd].every((t) => t.errors.length === 0),
-      `star power in numbers by level (${JSON.stringify(seen)})`);
+      `star power in numbers by level, a turned-away finish and the 2–0 sweep (${JSON.stringify({ seen, cg })})`);
   }
   // 187. The running order's locked rows (the owner's screenshot, 2026-12-13): at a desktop width with the editor beside
   // it, a locked row's label reads "Locked" and stays clear of its Change button (the winner is on the line beneath it,
