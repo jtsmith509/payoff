@@ -706,6 +706,34 @@ images that fade in every few seconds, that way you can build some anticipation 
 - **Ends when** the in-ring variations of the game are built: then the bout is played or watched for real, and this
   becomes their replay.
 
+## 84. One event system: every interruption, offer and decision built the same way (raised 2026-12-14)
+
+**Status:** open. The owner (2026-12-14): "formalize 'events' - right now, we have contract signings, wrestlers refusing
+to do jobs, TV tapings, etc., but they aren't unified in an 'event' system with dialog boxes, popups, interrupts, etc.
+Let's put the standardization and formalization of events on the list of things to develop."
+
+- **Today each is its own thing.** The engine stops a week for five decision kinds (`DecisionKind`: owner, cards,
+  refusal, recovery, renewal; `play/session.ts`). Inside the Office step sit more, each built separately: the opening
+  prices, December's budget, Channel 6's letter, the commission, a visitor's dates, the television bids, a signing.
+  Around them: the Inbox's letters and telegrams, the Courier, plan stops (`#plan-ask`), the Show File after a big show,
+  the year review, the underpaid list, the headliner shortlist. Each has its own panel, dialog, wording and rules for
+  when it appears.
+- **One definition of an event:** what set it off, who it's about, when it reaches the player (it can't wait, it's
+  waiting for its step, or it's a heads-up), how it arrives (in person, a letter, a telegram, the paper, the phone),
+  the choices and what each costs, what happens if it's ignored or its deadline passes, and how it's recorded (the
+  decision log, the Inbox, the record book). New events are written as data against that definition.
+- **One way of showing them:** a dialog or panel with the same parts every time (portrait or letterhead, the ask, the
+  choices with their consequences, the default); one set of rules for interrupting, for queueing several at once and
+  for their priority; the same keyboard, phone and reduced-motion behaviour.
+- **What it builds on:** the game hub's calls list (step 1: `callsFor`, owed / waiting / optional, one panel per call)
+  already gathers the week's decisions in one place on the page. This item goes further, into a shared definition the
+  engine and page both use. The owner prototype's channels as data (item 6's "three channels for one incident", D89–D92)
+  and the Inbox paper (item 73) are the start of how an event is delivered.
+- **Anti-goal:** more interruptions. Most events wait for their step; only what can't wait interrupts.
+- Not decided: whether the engine's five decision kinds become events or stay as the week's steps with events inside
+  them; save and decision-log changes for old saves; random events (an injury, a no-show, a fire marshal); whether AI
+  promotions face the same events; and the order to move today's events across.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
