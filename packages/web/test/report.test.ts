@@ -319,6 +319,35 @@ describe('loser leaves town on the page (D207)', () => {
   });
 });
 
+describe('the promo ends in the week report (D218)', () => {
+  it('names the towns a closer lifts, and the night a closer lifted', async () => {
+    const { promoNightLine, townIn } = await import('../src/report');
+    const r = play(start);
+    const n0 = weekReport(start, r).nights.find((n) => n.matches.length >= 2)!;
+    const show = r.events.find((e) => e.type === 'show' && e.day === n0.day)!;
+    const cardId = String(show.payload.cardId), main = n0.matches.at(-1)!, opener = n0.matches[0]!, [x] = main.ids!, [y] = opener.ids!;
+    const town = String(show.payload.townId);
+    const ev = (type: string, day: string | null, participants: string[], payload: Record<string, unknown>) => ({ id: 'E', week: r.world.week, day, townId: town, showId: 'S', phase: 'night', type, participants, payload } as unknown as SimEvent);
+    const base = { cardId, targetId: null, focus: 'self', tone: 'heat', placed: true, ran: true, nights: 1, starPower: 1, targetStarPower: 0, feud: 'none', face: 0, heel: 0.3 };
+    const events = r.events.map((e) => (e === show ? { ...e, payload: { ...e.payload, closerLift: 0.02 } } : e));
+    const r2 = { ...r, events: [...events,
+      ev('segment', n0.day, [x], { segmentId: 'P1', wrestlerId: x, targetId: null, ran: true, focus: 'self', tone: 'heat', at: 'after', anchorId: main.id, placed: true }),
+      ev('segment', n0.day, [y], { segmentId: 'P2', wrestlerId: y, targetId: null, ran: true, focus: 'self', tone: 'heat', at: 'before', anchorId: opener.id, placed: true }),
+      ev('promo_effect', null, [x], { ...base, segmentId: 'P1', wrestlerId: x, at: 'after', anchorId: main.id, closed: { lift: 0.02, towns: [town] } }),
+      ev('promo_effect', null, [y], { ...base, segmentId: 'P2', wrestlerId: y, at: 'before', anchorId: opener.id, opened: 0.03 }),
+    ] };
+    const n = weekReport(start, r2).nights.find((m) => m.day === n0.day)!;
+    expect(n.closerLift).toBe(0.02);
+    const p1 = n.promos!.find((p) => p.segmentId === 'P1')!, p2 = n.promos!.find((p) => p.segmentId === 'P2')!;
+    expect(p1.closedTowns).toEqual([townIn(r.world, town)]);
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: his Star Power +1; closed the show, next crowd +2% in ${townIn(r.world, town)}`);
+    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, y)}'s promo: his Star Power +1; opened the show, first bout +0.03★`);
+    // A week without the ends has neither.
+    const plain = weekReport(start, r).nights.find((m) => m.day === n0.day)!;
+    expect(plain.closerLift).toBeUndefined();
+  });
+});
+
 describe('promos in the week report (D211)', () => {
   it('puts a promo at its place among the bouts, says what it did, and says when one did not go on', async () => {
     const { nightRows, promoNightLine, biggestPromo } = await import('../src/report');

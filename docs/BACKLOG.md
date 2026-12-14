@@ -993,7 +993,8 @@ distinct personalities, each with art.
 
 ## 81. Promos that open and close the show earn something of their own (raised 2026-12-13)
 
-**Status:** open, after the promo card redesign. The owner (2026-12-13) chose that the show's opening and closing
+**Status:** built (D218, I329, engine 0.66.0, 2026-12-14): the owner chose (2026-12-14) to build the rules now, ahead of
+the promo card redesign, which may restyle them. The owner (2026-12-13) had chosen that the show's opening and closing
 promos carry only a promo's own effects in their first release (option A), with their own effects later (option B):
 
 - **The opener warms the house:** a small lift to the night's first bout.

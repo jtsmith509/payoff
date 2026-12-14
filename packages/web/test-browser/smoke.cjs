@@ -8759,7 +8759,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const s = await saved(page);
       check(/Two networks want your telecast/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
         && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && /Port Adair not reached/.test(office.market[0]) && /Port Adair, \w+: its Saturday can be booked once you sign/.test(office.market[1]) && /Port Adair not reached/.test(office.market[2]) && office.prio === 'bids'
-        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Money: \$26,000 net/.test(office.money)
+        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Money: \$26,500 net/.test(office.money)
         && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
         && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)
         && weeks.length > 0 && /Port Adair|never run/.test(mhelp)
@@ -8815,7 +8815,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
         && /Keystone/.test(books) && /guaranteed/.test(books)
-        && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,000 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
+        && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line; the finale with the accountant's report and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, end, errors })})`);
       await ctx.close();
     }
@@ -8824,11 +8824,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // route, each is played through the page to its finale. Money: the Meridian network's half-hour, no new market, the
   // booker's picks on the air. A face: the Keystone hour with the office's prospect (the camera's favourite among the
   // bottom third by Star Power) talking every week and his bout as the hour's second. Port Adair: the network with its
-  // Saturday in week 50, the loop card's main event and its biggest star on the air. The money ending's bar is $26,000
-  // under the feud rules every new game has (D209; $28,000 before).
+  // Saturday in week 50, the loop card's main event and its biggest star on the air. The money ending's bar is $26,500
+  // under the promo ends every new game has (D218; $26,000 under the feud rules alone, D209; $28,000 before).
   {
     const ROUTES = [
-      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,000 or more/, not: [/known in 3 towns/, /A Saturday in Port Adair/] },
+      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,500 or more/, not: [/known in 3 towns/, /A Saturday in Port Adair/] },
       { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /known in 3 towns/, not: [/A Saturday in Port Adair/] },
       { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,300/, not: [/known in 3 towns/] },
     ];
@@ -13694,6 +13694,106 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(bad.length === 0 && errors.length === 0,
       `the title page: PAYOFF on the painting's plain right side in light ink at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
+  }
+  // 205. The promo ends (D218): a new game books a promo below the opener (before the first bout: it opens the show)
+  // and one above the main event (after it: it closes the show). On Normal, on a 390px phone, the promo editor says
+  // what each end does in numbers, the page stays inside the phone, and after the week the results name the lift where
+  // it landed; the next week a town the closer played says its crowd came in, or, where the house was already full, says
+  // so with the night's house (a full hall held no more, so it claims no extra crowd). The opener never reads "+0.00★" or
+  // "+0.01★" (the owner's ruling: noticeable). On Hard the editor has words only.
+  {
+    const ends = async (page) => {
+      await page.waitForSelector('#loop-card .promo-add button');
+      // The booker's own promos off the card first, so two more fit the show's minutes.
+      for (let k = 0; k < 8; k++) {
+        const drop = await page.$('#loop-card .promo-row button[id$="-drop"]');
+        if (!drop) break;
+        await drop.click();
+      }
+      // Each end's speaker works that end's bout (its place counts then, D211): the opener's for the opener, the main event's for the closer.
+      const who = (main) => page.$$eval('#loop-card .lineup > .bout', (els, main) => { const e = main ? els.find((x) => x.classList.contains('main')) : els[els.length - 1]; return [...e.querySelectorAll('select[id$="-winner"] option')].map((o) => o.value).filter(Boolean); }, main);
+      const book = async (pickAdd, main) => {
+        const ws = await who(main);
+        const adds = await page.$$eval('#loop-card .lineup > .promo-add button', (bs) => bs.map((b) => b.id));
+        await page.click('#' + pickAdd(adds));
+        await page.waitForSelector('#promo-editor');
+        const id = await page.$eval('#loop-card .promo-row.open', (e) => e.id.replace(/^loop-promo-/, ''));
+        const before = await page.textContent('#promo-end').catch(() => '');
+        const sp = await page.$$eval('#promo-step-1 .step-opt', (bs, ws) => bs.map((b) => b.id).find((id) => ws.some((w) => id === `promo-speaker-${w}`)), ws);
+        await page.click('#' + sp);
+        await page.click('#promo-target-none');
+        await page.click('#promo-focus-self');
+        const b = (await page.$('#promo-step-4 .step-opt:has(.booker-call)')) ?? (await page.$('#promo-tone-over'));
+        await b.click();
+        const line = await page.textContent('#promo-end').catch(() => '');
+        const words = await page.textContent(`#loop-promo-${id} .promo-words`);
+        await page.click(`#loop-promo-${id}-edit`);
+        return { id, before, line, words };
+      };
+      // The last add point is below the opener (the card reads from the main event down); the first, above the main event.
+      const opens = await book((adds) => adds[adds.length - 1], false);
+      const closes = await book((adds) => adds[0], true);
+      return { opens, closes };
+    };
+    const start = async (level, opts) => {
+      const { ctx, page, errors } = await fresh(browser, null, opts);
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${level}"]`);
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+      await page.click('#confirm-owner');
+      await lineup(page);
+      return { ctx, page, errors };
+    };
+    const toResults = async (page) => {
+      await runCards(page);
+      for (let k = 0; k < 10 && !(await page.$('#results-continue')); k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) await page.click('#run-week');
+      }
+      await page.waitForSelector('#results-continue', { timeout: 120000 });
+    };
+    // Normal, on a phone.
+    const n = await start('standard', { touch: true });
+    const normal = await ends(n.page);
+    normal.width = await n.page.evaluate(() => document.documentElement.scrollWidth);
+    await toResults(n.page);
+    normal.rows = await n.page.$$eval('tr.promo-result', (rs) => rs.map((r) => r.textContent.replace(/\s+/g, ' ')));
+    normal.resultsWidth = await n.page.evaluate(() => document.documentElement.scrollWidth);
+    await n.page.click('#results-continue');
+    await n.page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await n.page.$('#intro-close')) await n.page.$eval('#intro-close', (x) => x.click());
+    await n.page.click('#confirm-owner');
+    await lineup(n.page);
+    await toResults(n.page);
+    // Each closer line with its night's house as the summary shows it ("1,234 / 1,800").
+    normal.closer = await n.page.$$eval('.night-closer', (ps) => ps.map((p) => ({ line: p.textContent, house: p.closest('details.night')?.querySelector('summary .num')?.textContent ?? '' })));
+    normal.errors = n.errors;
+    await n.ctx.close();
+    // Hard: words only.
+    const hd = await start('hard');
+    const hard = await ends(hd.page);
+    hard.errors = hd.errors;
+    await hd.ctx.close();
+    // Before a speaker the place doesn't count yet: the line says what it needs.
+    const okNormal = /^At the top of the show: opens it only with/.test(normal.opens.before) && /^At the end of the show: closes it only with/.test(normal.closes.before)
+      && /^Opens the show: first bout (\+0\.(0[2-9]|[1-9]\d)★|under \+0\.02★ \(a weak bout gains little\))$/.test(normal.opens.line) && /before /.test(normal.opens.words)
+      && /^Closes the show: next crowd in .+ \+2%$/.test(normal.closes.line) && /after /.test(normal.closes.words)
+      && normal.width <= 390 && normal.resultsWidth <= 390
+      && normal.rows.some((x) => /opened the show, first bout (\+0\.(0[2-9]|[1-9]\d)★|under \+0\.02★)/.test(x)) && normal.rows.some((x) => /closed the show, next crowd \+2% in /.test(x))
+      && normal.closer.length > 0 && normal.closer.every((x) => {
+        const [att, cap] = x.house.split('/').map((t) => Number((t.match(/[\d,]+/) ?? ['0'])[0].replace(/,/g, '')));
+        const full = cap > 0 && att >= cap;
+        const m = x.line.match(/^A full house, ([\d,]+) of ([\d,]+): the last closing promo here lifted demand \+2%, but the hall held no more\.$/);
+        return full ? !!m && m[1] === att.toLocaleString('en-US') && m[2] === cap.toLocaleString('en-US') : /^Crowd \+2% from the last closing promo here\.$/.test(x.line);
+      })
+      && normal.errors.length === 0;
+    const okHard = hard.opens.line === 'Opens the show: warms the house for the first bout' && hard.closes.line === 'Closes the show: sends the crowd home wanting the next show'
+      && !/\d/.test(hard.opens.line + hard.closes.line) && hard.errors.length === 0;
+    check(okNormal && okHard, `the promo ends: the editor's opener and closer lines on Normal (numbers, on a phone) and Hard (words); the results name the lift; the next week's town says its crowd came in (${JSON.stringify({ normal, hard })})`);
   }
   // 210. The title on one screen (D222): with a game to continue, at 1280×800 and 1440×900 the title has no vertical
   // scroll, the menu sits in the painting's cover column, nothing is printed under a button and nothing but the beta's

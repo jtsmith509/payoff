@@ -115,7 +115,9 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   const STIP = stipStarsMult(match, frozen.stipFresh, frozen.finishes);
   // Signature moves (D196): a hit the town knows lifts the bout, a miss costs a little; 1 without the rules.
   const MOVE = ctx.moves?.lift ?? 1;
-  const M = raw * HEAT * ALIGN * BUILD * OCCASION * STIP * MOVE;
+  // The promo ends (D218): a promo that opened the show warms the house for its first bout; 1 otherwise.
+  const OPENER = ctx.openerLift ?? 1;
+  const M = raw * HEAT * ALIGN * BUILD * OCCASION * STIP * MOVE * OPENER;
   const s = clamp(0.8 * ((gi.storytelling + gj.storytelling) / 2 / 100) + 0.2 * (booker.matchMaking / 100), 0, 1);
   const mOut = M * (1 + skewedNoise(s, c, ctx.rng));
   let stars = starsFrom(mOut, c);
