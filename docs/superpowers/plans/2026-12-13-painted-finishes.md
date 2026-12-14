@@ -18,7 +18,7 @@
 - The page stays under its 6 MiB budget (`PAGE_BUDGET` in `build.ts`); only the index ships inside it.
 - Published page total files ≤ 511 per version and ≤ 255 per publish.
 - Folder: `/finishes/` on payoffwrestling.com hosts (any host ending `payoffwrestling.com`), `finishes/` relative elsewhere.
-- Skin tint from the wrestler's painted portrait (sampled per head); a masked man's trunks from his painted mask colour; others' trunks from `lookOf(id).trunks`.
+- Skin tint from the portrait's own swatch: a named head's `portraitParts(<cast id>).skin`, a pool head's painted category (Task 1a; `colours.json` overrides); a masked man's trunks from his painted mask colour (sampled); others' trunks from `lookOf(id).trunks`.
 - Thin base for house `'light'`; full base for `'strong'` and `'sellout'`; cage layer only when `bout.stip === 'cage'`.
 - Wait for the art up to **4 seconds** once the picture is in view; then pixel for this visit; never swap while in view.
 - Reduced motion: the result painting only.
@@ -127,7 +127,56 @@ export function readFinishIndex(doc: { getElementById(id: string): { textContent
 - [ ] **Step 4: Run** the test — Expected: PASS.
 - [ ] **Step 5: Commit** `src/finishes.ts`, `test/finishes.test.ts`.
 
+### Task 1a: Skin from the portrait's own swatch, and Codex's compositing notes
+
+Codex delivered item 6 (`ab3d76c` on `origin/finishes-art`: `art/finishes/COMPOSITE.md` and `composite.cpp`). It shows that the approved style frames and the men's sheets never estimated skin from the halftone. A named man's skin is his portrait's own swatch, and a pool head's is the colour it was painted in. This task replaces Task 1's sampled skin (the luminance ramp from 185ad35/9742a85) with that rule. The ledger rulings of 2026-12-14 are binding here.
+
+**Files:**
+- Merge: `origin/finishes-art` into `finishes-wiring` (brings only `packages/web/art/finishes/COMPOSITE.md` and `composite.cpp`)
+- Modify: `packages/web/art/derive-finishes.ts`, `packages/web/art/finishes/derived/index.json` (regenerated; head files keep their hashes unless pixels change)
+- Test: `packages/web/test/finish-art.test.ts`
+
+**Interfaces:**
+- Consumes: `portraitParts(id).skin` (`src/art.ts`); the named-portrait table and the pool manifest in `src/portraits.ts` (the head stem's cast id, or its pool entry's `skin` category).
+- Produces: `Head.skin` as below; `Head.mask` unchanged (sampled from the cutout, as Task 1).
+
+- [ ] **Step 1: Merge.** Run `git merge --no-ff origin/finishes-art -m "Merge finishes-art: Codex's compositing notes"`. Confirm that `git diff --stat HEAD^1 HEAD` lists only `packages/web/art/finishes/COMPOSITE.md` and `composite.cpp`.
+- [ ] **Step 2: Write the failing tests** in `finish-art.test.ts`:
+  - `a named head's skin is the portrait's own swatch`: for each named head (`abe-slade`, `ed-easton`, `flash-radford`, `midnight-condor`), `idx.heads[stem].skin === portraitParts(<its cast id>).skin` (lower-case hex). COMPOSITE.md's table gives the expected values: `flash-radford` `#e9bd94`, `ed-easton` `#f3d5b9`, `abe-slade` `#d9a274`, `midnight-condor` `#d9a274`.
+  - `a pool head's skin is its painted category's swatch`: map the categories `light` → `#e9bd94`, `medium` → `#d9a274`, `tan` → `#c4885a`, `brown` → `#a56b43`, `dark` → `#7b4b2c`. Then `w-strong-u30-01` (brown) → `#a56b43`, and `w-lean-u30-01` (light) → `#e9bd94`.
+  - `colours.json overrides the swatch`: a unit test of the pure colour-choosing function exported from `derive-finishes.ts` (`headColours(stem, sampled, overrides)` or similar). Given an override `{ skin: '#112233' }`, it returns `#112233`.
+  - Keep the existing mask test: `midnight-condor` still has a sampled `mask`.
+- [ ] **Step 3: Run** `cd packages/web && pnpm -s vitest run test/finish-art.test.ts` → Expected: FAIL on the skin tests.
+- [ ] **Step 4: Implement.**
+  - **The skin rule.** In `derive-finishes.ts`, a head's skin is chosen in this order: the `colours.json` override; else, for a named head, `portraitParts(castId).skin`; else, for a pool head, its pool entry's skin category mapped as above.
+    - Remove `skinRamp` and the luminance sampling for skin. Masked heads use the same rule; there is no "mid ramp" stand-in.
+  - **The mask colour** is sampled as before.
+  - **The comment block** at the top of the file says where the colours come from, citing COMPOSITE.md.
+  - **Printing.** The script prints each head's skin and its source (`override`, `portrait`, `pool:<category>`).
+- [ ] **Step 5: Run** `pnpm art:finishes`, then the test → PASS; then `pnpm -s check` → exit 0.
+- [ ] **Step 6: Commit** `art/derive-finishes.ts`, `art/finishes/derived/index.json` (and any changed derived files), `test/finish-art.test.ts`.
+
 ### Task 3: The compositor
+
+**Amendment (2026-12-14, after Codex's item 6). This overrides Step 3's head shading where they differ.** The approved style frames and men's sheets were made with COMPOSITE.md's "Early" head recolour, so the compositor reproduces it.
+
+- **The head recolour.** The head is recoloured per pixel from its sampled source `(R,G,B)` in cutout coordinates `(u, v)`, with cutout width `w`, ink `#142338` and stock `#F3EBDD`:
+  - `t = sat((0.24R+0.66G+0.10B−29)/200)`
+  - `face = t<0.7 ? mix(ink, skin, (t/0.7)^1.13) : mix(skin, stock, (t−0.7)/0.30)`
+  - `z = sat((u/w−0.12)/0.86)`
+  - `amount = shade·(0.24+0.76·z²(3−2z))`
+  - `out = mix(q, ink, 0.65·amount)`
+  - `q = face`, except a pixel with chroma > 45 (`max(R,G,B)−min(R,G,B)`, e.g. a mask or red hair), which keeps its source colour; the shading still applies.
+  - When `light` is `'right'`, mirror `u` (`u → w−u`).
+  - Alpha is kept.
+- **What this replaces.** It replaces the black `source-atop` gradient. `shadeAlpha` becomes `shadeAmount(u, w, shade, light)`, returning `amount` above.
+- **Not reproduced.** Condor's and the blonde roll's special cases. The owner judges the result at Task 6.
+- **Tests.** Step 1 adds:
+  - `headPixel: mid-grey becomes the skin, black the ink, white the stock` (t at 0.7 → the skin exactly; t 0 → ink; t 1 → stock, before shading at `shade` 0);
+  - `headPixel keeps a saturated pixel's colour` (`[200,40,40]` → `[200,40,40]` at `shade` 0);
+  - `shadeAmount is 0.24·shade at the lit edge and shade at the far edge` (`light: 'left'`, u 0 → 0.24·shade; u = w → shade).
+- **Draw order** follows COMPOSITE.md (ledger ruling 2026-12-14): base; react right after base; per figure, in `order`, ink, skin, trunks, head, over, overSkin, overTrunks (the referee is ink only); ropes; cage last.
+
 
 **Files:**
 - Create: `packages/web/src/finish-draw.ts`
