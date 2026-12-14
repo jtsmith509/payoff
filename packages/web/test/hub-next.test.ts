@@ -46,7 +46,13 @@ describe('nextAction', () => {
   it('review: On to the new year', () => {
     expect(next({ review: true })).toEqual({ label: 'On to the new year ▶', id: 'review-continue', act: 'review' });
   });
-  it('finished: null', () => {
+  it('finished with results open: the results continue, not hidden', () => {
+    expect(next({ finished: true, results: true })).toEqual({ label: 'On to next week ▶', id: 'results-continue', act: 'continue' });
+  });
+  it('finished with the review open: the review continues', () => {
+    expect(next({ finished: true, review: true })).toEqual({ label: 'On to the new year ▶', id: 'review-continue', act: 'review' });
+  });
+  it('finished alone: null', () => {
     expect(next({ finished: true })).toBeNull();
   });
 });

@@ -3,7 +3,7 @@
 export type View = 'home' | 'card' | 'roster' | 'feuds' | 'circuit' | 'books' | 'inbox' | 'office';
 /** What a panel hosts: the current step's desk, the call, the Office as answered, or a standalone section. */
 export type PanelKey = 'step' | 'call' | 'office' | 'headliner' | 'plans' | 'goals';
-export type StepKind = 'renewal' | 'recovery' | 'owner' | 'cards' | 'broadcast' | 'refusal' | 'run' | 'blocked';
+export type StepKind = 'renewal' | 'recovery' | 'owner' | 'cards' | 'broadcast' | 'refusal' | 'run';
 /** Why the Office is owed (officeOwed's inputs, opening.ts), or 'changing' after Change and before Confirm. */
 export type OfficeReason = 'opening' | 'budget' | 'tv' | 'commission' | 'visitor' | 'bids' | 'held' | 'changing';
 
