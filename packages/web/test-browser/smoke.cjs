@@ -13915,7 +13915,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `a time-limit draw locks with no winner chosen (${JSON.stringify({ before, after, slot, errors }).slice(0, 1200)})`);
   }
   // 219. Three Saturdays' Home through the dates (BACKLOG 91): a Saturday shows its own house and gate and calls the road
-  // apart; wrestlers who want more money come as one call; the visitor's call is gone once his dates are done; the Feuds
+  // apart, its crowd over the week's four road nights (the 0.66.0 playtest (proposal A)); wrestlers who want more money come as one call; the visitor's call is gone once his dates are done; the Feuds
   // tab times feuds to the last show, not December, and the Books name no cash goal the run hasn't got.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -13963,12 +13963,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const sats = seen.filter((w) => w.chips.house);
     const opens = seen.map((w) => w.calls.map((c) => c.open).filter(Boolean));
     const grouped = seen.flatMap((w) => w.calls.filter((c) => c.key === 'underpaid'));
-    check(seen.length >= 5 && sats.length >= 1 && sats.every((w) => w.chips.take && /^Road a night$/.test(w.chips.crowd?.[0] ?? 'Road a night'))
+    check(seen.length >= 5 && sats.length >= 1 && sats.every((w) => w.chips.take && w.chips.crowd?.[0] === 'Road crowd' && / · 4 nights$/.test(w.chips.crowd[1]))
       && opens.every((ids) => new Set(ids).size === ids.length) && grouped.every((c) => c.open === 'call-open-underpaid' && /^[A-Z][a-z]+ wrestlers want more money$/.test(c.name))
       && seen.every((w) => w.calls.filter((c) => c.key.startsWith('underpaid')).length <= 2)
       && seen.every((w) => !w.office.some((n) => /visitor/i.test(n)) || w.sats.some((x) => x >= w.ww + 1)) && seen.some((w) => w.office.some((n) => /visitor/i.test(n)))
       && words.feuds.length > 0 && !/December/.test(words.feuds) && !!words.cash && !/you need more than/.test(words.cash) && errors.length === 0,
-      `Three Saturdays' Home: a Saturday's house and gate, the road apart, one call for the underpaid, no visitor call after his dates, no December (${JSON.stringify({ words: { cash: words.cash, len: words.feuds.length, dec: words.feuds.match(/.{0,80}December.{0,80}/g) }, seen, errors }).slice(0, 2400)})`);
+      `Three Saturdays' Home: a Saturday's house and gate, the road apart over its 4 nights, one call for the underpaid, no visitor call after his dates, no December (${JSON.stringify({ words: { cash: words.cash, len: words.feuds.length, dec: words.feuds.match(/.{0,80}December.{0,80}/g) }, seen, errors }).slice(0, 2400)})`);
   }
   // 220. The call follows the card (the 0.66.0 playtest (proposal A)): a headliner pinned from the shortlist, a pairing
   // that isn't the main event, changes the booker's main event while the call is open. The call reopens on the new pair
@@ -14061,6 +14061,70 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok2 = moved(p) && !!p.wasPick?.winner && p.wasPick.finish === 'dirty' && !p.restoreLine && /^.+ vs .+ is no longer the main event; .+'s new pairing is below\.$/.test(p.note);
     check(ok1 && ok2 && errs.length === 0,
       `the call follows the card: a pinned headliner reopens the call on the new pair ${ok1}, a pick on the old pair is dropped with a line ${ok2}, and Lock runs the week (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+  }
+  // 221. Every crowd figure says what it covers (the 0.66.0 playtest (proposal A)): a playtester read the road's
+  // five-night total labelled "a night", and the Classic's chip showed a figure above the hall's 4,000 seats. On a loop
+  // week Home's Road crowd chip and the call's line name the week's 5 nights, and nothing says "a night". On the Classic
+  // (the week-51 save check 44 prepares), on Normal and on Hard: Seats reads 4,000 seats with a sellout's take at
+  // Saturday's price beside it, no Saturday house estimate, no figure above the seats "expected", and on Hard no estimate.
+  {
+    const out = {}, errs = [];
+    const home = async (page) => {
+      await toWeek(page);
+      await page.raw.waitForSelector('#home .big-panel .big-chip', { timeout: 30000 });
+      return page.evaluate(() => ({ night: document.querySelector('#big-night')?.textContent ?? '',
+        chips: [...document.querySelectorAll('#home .big-chip')].map((c) => ({ key: c.dataset.chip, label: c.querySelector('dt')?.textContent ?? '', value: c.querySelector('dd')?.textContent ?? '' })) }));
+    };
+    // The call's own line: the call opened from Home's Call the finish when the week doesn't open on it.
+    const callLine = async (page) => {
+      await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 30000 }).catch(() => {});
+      if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+      await page.raw.waitForSelector('#call-lock', { timeout: 30000 }).catch(() => {});
+      return (await page.raw.$('#call-estimate')) ? (await page.textContent('#call-estimate')).trim() : null;
+    };
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    await part('loop', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      const call = await callLine(page);
+      return { call, ...(await home(page)) };
+    });
+    const classicAt = async (page, level) => {
+      if (typeof week51 !== 'string') return { noSave: true };
+      await page.evaluate(([s, lv]) => { const x = JSON.parse(s); if (lv) x.difficulty = lv; localStorage.setItem('payoff-road-to-december', JSON.stringify(x)); }, [week51, level]);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#confirm-owner');
+      const call = await callLine(page);
+      return { call, ...(await home(page)) };
+    };
+    await part('classic', (page) => classicAt(page, null));
+    await part('hard', (page) => classicAt(page, 'hard'));
+    const { loop: l, classic: c, hard: hd } = out;
+    const chip = (x, key) => x?.chips?.find((k) => k.key === key);
+    const ok1 = /^The loop · /.test(l?.night ?? '') && chip(l, 'crowd')?.label === 'Road crowd' && / · 5 nights$/.test(chip(l, 'crowd')?.value ?? '')
+      && !l.chips.some((k) => /a night/i.test(`${k.label} ${k.value}`)) && / · 5 nights( · |$)/.test(l.call ?? '') && !/a night/i.test(l.call ?? '');
+    // A number above the hall's seats with "expected" after it, on a chip or the call's line.
+    const over = (t) => [...(t ?? '').matchAll(/(\d[\d,]*)(?=[^·]*expected)/g)].some((m) => Number(m[1].replace(/,/g, '')) > 4000);
+    // The sellout's take is the seats at Saturday's price, as the Tickets chip shows it.
+    const sellout = (x) => { const p = Number((chip(x, 'price')?.value ?? '').replace(/[$,]/g, '')); return `$${Math.round(4000 * p).toLocaleString('en-US')} at a sellout`; };
+    const classicOk = (x) => /Classic/.test(x?.night ?? '') && chip(x, 'seats')?.label === 'Seats' && chip(x, 'seats')?.value === '4,000 seats'
+      && chip(x, 'sellout')?.label === 'At a sellout' && chip(x, 'sellout')?.value === sellout(x) && !chip(x, 'house') && !chip(x, 'take')
+      && !x.chips.some((k) => over(k.value)) && !over(x.call) && !x.chips.some((k) => /a night/i.test(`${k.label} ${k.value}`))
+      && (x.call === null || x.call.startsWith(`4,000 seats · ${sellout(x)}`));
+    const ok2 = classicOk(c);
+    // Hard: the known facts only; the road's crowd, if shown, in words.
+    const ok3 = classicOk(hd) && !/\d/.test(chip(hd, 'crowd')?.value ?? '') && !/expected/.test(hd.call ?? '');
+    check(ok1 && ok2 && ok3 && errs.length === 0,
+      `every crowd figure says what it covers: the loop's road crowd over its 5 nights ${ok1}, the Classic's seats and sellout ${ok2}, the same on Hard with no estimate ${ok3} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
   }
   await browser.close();
   server.close();

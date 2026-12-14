@@ -1,5 +1,6 @@
 import { LETTER_BANDS, feudGrade } from '@payoff/engine';
 import type { Call, Fighter, FrameFacts, HeatShown, HubFacts, NightFacts, View } from './facts';
+import { roadChip } from '../crowd-scope';
 
 /** Whole dollars from cents, as the masthead's own `dollars()` in main.ts words it. */
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
@@ -71,7 +72,7 @@ export type Tile =
   | { kind: 'date'; label: string; weeks: number; line: string | null; opens: 'headliner' | 'goals' }
   | { kind: 'goal'; line: string }
   | { kind: 'courier' };
-export interface Chip { key: 'heat' | 'price' | 'house' | 'take' | 'crowd'; label: string; value: string }
+export interface Chip { key: 'heat' | 'price' | 'house' | 'take' | 'seats' | 'sellout' | 'crowd'; label: string; value: string }
 export interface HubModel {
   /** `end`: "<booker> ends the feud tonight" while the call is open on a feud's planned end (spec §2), else null. */
   big: { state: BigState; night: string | null; line: string | null; pair: readonly [Fighter, Fighter] | null; chips: Chip[]; end: string | null };
@@ -127,10 +128,15 @@ export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
     if (f.heat) chips.push({ key: 'heat', label: 'Feud heat', value: f.heat.text });
     if (f.price) chips.push({ key: 'price', label: 'Tickets', value: f.price });
     // A Saturday's own house and gate, and the road's crowd apart (the 0.66.0 playtest: the road's figure stood under the
-    // Saturday's hall).
-    if (f.house) chips.push({ key: 'house', label: 'Saturday house', value: f.house });
-    if (f.take) chips.push({ key: 'take', label: 'Gate', value: f.take });
-    if (f.crowd) chips.push({ key: 'crowd', label: f.night?.kind === 'loop' ? 'Crowd a night' : 'Road a night', value: f.crowd });
+    // Saturday's hall). The Classic has no house estimate, only its seats and a sellout's take; the road's figure names its
+    // nights (the 0.66.0 playtest (proposal A): a five-night total read as "a night", above the Classic's 4,000 seats).
+    if (f.classic) {
+      chips.push({ key: 'seats', label: 'Seats', value: f.classic.seats }, { key: 'sellout', label: 'At a sellout', value: f.classic.take });
+    } else {
+      if (f.house) chips.push({ key: 'house', label: 'Saturday house', value: f.house });
+      if (f.take) chips.push({ key: 'take', label: 'Gate', value: f.take });
+    }
+    if (f.road) chips.push({ key: 'crowd', ...roadChip(f.road) });
   }
   const tiles: Tile[] = [];
   if (f.star) tiles.push({ kind: 'star', id: f.star.id, name: f.star.name, power: String(Math.round(f.star.power)) });

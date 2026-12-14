@@ -1,4 +1,5 @@
 /** Plain types the game hub's frame reads. No logic: main.ts gathers these, the view models in this folder decide from them. */
+import type { RoadCrowd } from '../crowd-scope';
 
 export type View = 'home' | 'card' | 'roster' | 'feuds' | 'circuit' | 'books' | 'inbox' | 'office';
 /** What a panel hosts: the current step's desk, the call, the Office as answered, or a standalone section. */
@@ -79,15 +80,18 @@ export interface HubFacts {
   night: NightFacts | null;
   /** The main event's pair, from the cards step on. */
   pair: readonly [Fighter, Fighter] | null;
-  /** The chips under the face-off: the pair's feud heat, the ticket price, the card's crowd at the player's level. */
+  /** The chips under the face-off: the pair's feud heat, the ticket price, the road's crowd at the player's level. */
   heat: HeatShown | null;
   price: string | null;
   /** A Saturday's paid house against its seats and its gate, as the Office's Saturday price row has them (null on Hard, at
    * the Classic, or with no Saturday on the office's record). */
   house: string | null;
   take: string | null;
-  /** The road's crowd a night, from the loop card. */
-  crowd: string | null;
+  /** The road week's crowd from the loop card, over its nights (words on Hard): never "a night" (the 0.66.0 playtest
+   * (proposal A)). */
+  road: RoadCrowd | null;
+  /** The Classic's hall: its seats and the gate at a sellout at Saturday's price. Known facts, so shown on Hard too. */
+  classic: { seats: string; take: string } | null;
   /** The locked call, from its record (`callRecordOf`): the finish in the Courier's words ("by pinfall", "to a draw"). */
   called: { a: string; b: string; winner: string | null; finish: string } | null;
   bookerName: string;

@@ -36,6 +36,7 @@ import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed,
 import { readSceneData, type SceneEntry } from './scenes';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
+import { classicChips } from './crowd-scope';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
 import { strayPress, type BarPress } from './tapguard';
 import { contractDue, markDetail, type MarkKind } from './marks';
@@ -844,36 +845,66 @@ function cardCrowdFigures(d: CardsDecision, mine: Card): { lo: number; hi: numbe
   return level() === 'easy' ? { lo: Math.round(x.mid - (x.mid - x.low) * EASY_NARROW), hi: Math.round(x.mid + (x.high - x.mid) * EASY_NARROW) } : { lo: Math.round(x.low), hi: Math.round(x.high) };
 }
 /**
+ * The forecasts a card's crowd reads (D183): the office's loop forecast at the chosen price with this card's draw
+ * (`fMine`) and with the booker's (`fBase`), none on Hard; null with no price or no Owner view for the week.
+ */
+function cardForecasts(d: CardsDecision, mine: Card): { k: number; same: boolean; fMine: ReturnType<typeof priceForecast>; fBase: ReturnType<typeof priceForecast> } | null {
+  const ov = lastOwnerView && lastOwnerView.calendar.week === d.view.calendar.week ? lastOwnerView : null;
+  const pr = (game!.answers.owner?.ticketPrice ?? game!.world.promotion?.ticketPrice) as Cents | undefined;
+  if (!ov || pr === undefined) return null;
+  const k = drawFactor(d.view, mine, d.proposal.loop, C);
+  const same = JSON.stringify(mine.matches) === JSON.stringify(d.proposal.loop.matches);
+  if (blind()) return { k, same, fMine: null, fBase: null };
+  const towns = loopTowns(ov.calendar);
+  return { k, same, fMine: priceForecast(ov, pr, C, towns, k), fBase: priceForecast(ov, pr, C, towns) };
+}
+/** The crowd `cardCrowd` prints: the booker's card's when the two draw alike, else this card's; with the change in %. */
+function shownCrowd(x: { same: boolean; fMine: ReturnType<typeof priceForecast>; fBase: ReturnType<typeof priceForecast> }) {
+  const { same, fMine, fBase } = x;
+  if (!fMine || !fBase) return null;
+  const pct = Math.round((fMine.crowd.mid / Math.max(1, fBase.crowd.mid) - 1) * 100);
+  const alike = same || (pct === 0 && crowdRange(fMine.crowd) === crowdRange(fBase.crowd));
+  return { crowd: alike ? fBase.crowd : fMine.crowd, alike, pct, fMine, fBase };
+}
+/**
  * The same, twice (D183): `line` the whole statement for the card's Forecast details, `short` the figure for the card's
  * one summary line (" · 8,500–9,226 expected"), empty when there's nothing to say.
  */
 function cardCrowd(d: CardsDecision, mine: Card): { line: string; short: string } {
   const none = { line: '', short: '' };
-  const ov = lastOwnerView && lastOwnerView.calendar.week === d.view.calendar.week ? lastOwnerView : null;
-  const pr = (game!.answers.owner?.ticketPrice ?? game!.world.promotion?.ticketPrice) as Cents | undefined;
-  if (!ov || pr === undefined) return none;
-  const k = drawFactor(d.view, mine, d.proposal.loop, C);
-  const same = JSON.stringify(mine.matches) === JSON.stringify(d.proposal.loop.matches);
+  const x = cardForecasts(d, mine);
+  if (!x) return none;
+  const { k, same } = x;
   if (blind()) {
     if (same) return none;
     const w = Math.abs(k - 1) < 0.03 ? 'about the same' : k > 1 ? 'bigger' : 'smaller';
     return { line: w === 'about the same' ? 'The office reads this loop card as about the same draw as the booker\'s.' : `The office reads this loop card as a ${w} draw than the booker's.`,
       short: w === 'about the same' ? ' · about the same draw as his card' : ` · a ${w} draw than his card` };
   }
-  const towns = loopTowns(ov.calendar);
-  const fMine = priceForecast(ov, pr, C, towns, k), fBase = priceForecast(ov, pr, C, towns);
-  if (!fMine || !fBase) return none;
-  const pct = Math.round((fMine.crowd.mid / Math.max(1, fBase.crowd.mid) - 1) * 100);
+  const sc = shownCrowd(x);
+  if (!sc) return none;
+  const { pct, fMine, fBase } = sc;
   // Only who's on the card and where draws a crowd; a length or a finish doesn't (§5.2).
   // The office's range comes from recent loop crowds, so it takes the booker's card to draw like recent weeks' cards:
   // the comparison between two cards holds either way, the range itself only as far as that does (Codex R8).
   const basis = ' Ranges are based on recent weeks\' cards.';
-  if (same || (pct === 0 && crowdRange(fMine.crowd) === crowdRange(fBase.crowd))) {
+  if (sc.alike) {
     return { line: `Expected crowd with this card: about ${crowdRange(fBase.crowd)} on the loop${same ? '' : ', the same draw as the booker\'s card'}.${basis}`, short: ` · ${crowdRange(fBase.crowd)} expected` };
   }
   const diff = pct === 0 ? 'about the same' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`;
   return { line: `Expected crowd with this card: about ${crowdRange(fMine.crowd)} on the loop, against ${crowdRange(fBase.crowd)} with the booker's (${diff}).${basis}`,
     short: ` · ${crowdRange(fMine.crowd)} expected (${pct === 0 ? 'about the same as his card' : `${diff} on his card`})` };
+}
+/**
+ * The road week's crowd as `cardCrowd` prints it, in figures (Easy's central range, Normal's office range), and the
+ * nights it sums: the loop towns the forecast reads, this week's loop once each has a crowd on the books. For Home's
+ * Road crowd chip and the call's line, which name those nights (the 0.66.0 playtest (proposal A)). Null on Hard.
+ */
+function cardCrowdRange(d: CardsDecision, mine: Card): { lo: number; hi: number; nights: number } | null {
+  const x = blind() ? null : cardForecasts(d, mine), sc = x ? shownCrowd(x) : null;
+  if (!sc) return null;
+  const [lo, hi] = level() === 'easy' ? easyBand(sc.crowd) : [Math.round(sc.crowd.low), Math.round(sc.crowd.high)];
+  return { lo, hi, nights: (sc.alike ? sc.fBase : sc.fMine).towns.length };
 }
 /**
  * The scenario's gate goal beside the ticket price, in its big show's own week (the Channel 6 playtest, D184): what a full
@@ -3951,9 +3982,14 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const pk = ids ? pairKeyOf(ids[0], ids[1]) : null, fr = feudRows().rows, prow = pk ? fr.find((r) => pairKeyOf(r.a, r.b) === pk) : undefined;
   const o = g.answers.owner, promo = w.promotion;
   // The road's crowd is the loop card's, whichever night the panel is about; a Saturday has its own house (the 0.66.0
-  // playtest: the road's figure stood under the Saturday's hall).
-  const crowd = d && cards ? cardCrowd(d, cards.loop).short.replace(/^ · /, '') : '';
+  // playtest: the road's figure stood under the Saturday's hall). The road's figure is the week's loop summed, so it says
+  // its nights; the Classic has no house estimate, only its seats and a sellout's take, known on every level (the 0.66.0
+  // playtest (proposal A): a five-night total read as "a night", above the Classic's 4,000 seats).
+  const words = hard && d && cards ? cardCrowd(d, cards.loop).short.replace(/^ · /, '') : '';
+  const fig = !hard && d && cards ? cardCrowdRange(d, cards.loop) : null;
+  const road: HubFacts['road'] = words ? { kind: 'words', text: `${words[0]!.toUpperCase()}${words.slice(1)}` } : fig ? { kind: 'range', ...fig } : null;
   const sh = which === 'big' && night.kind === 'big' && town ? saturdayHouse(town, satPriceOf(o, promo)) : null;
+  const classicHall = which === 'big' && night.kind === 'tentpole' && town ? classicChips(town.capacity, satPriceOf(o, promo)) : null;
   const rec = cards && g.called?.week === wk ? callRecordOf(d, cards, wk) : null;
   // The tiles: the Roster's Star Power, the Feuds view's heat, the Office's gate lately.
   const star = (rosterRows() ?? []).filter((x) => !x.out).sort((x, y) => y.r.starPower - x.r.starPower)[0];
@@ -3982,7 +4018,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
     heat: prow && prow.heat !== null ? heatShown(prow.heat, prow.prev, hard) : null,
     price: o || promo ? price(which === 'big' ? satPriceOf(o, promo) : o?.ticketPrice ?? promo?.ticketPrice ?? 0) : null,
     house: sh?.house ?? null, take: sh?.take ?? null,
-    crowd: crowd ? `${crowd[0]!.toUpperCase()}${crowd.slice(1)}` : null,
+    road, classic: classicHall,
     called: rec ? { a: rec.a, b: rec.b, winner: rec.winner, finish: CALL_FINISH[rec.finish] ?? rec.finish } : null,
     bookerName: Cap(bookerName()),
     // The call's "<booker> ends the feud tonight" (callView): his blowoff on the call's main event, not yet kept going.
@@ -10822,7 +10858,17 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         : null;
       const idea = hisIdea(base, main, positionLabel(size - 1, size));
       const est: string[] = [];
-      const crowd = cardCrowd(d, cardOf(which)).short.replace(/^ · /, '');
+      // The crowd the call's night draws, saying what it covers (the 0.66.0 playtest (proposal A): the road's week total
+      // stood under Saturday's and the Classic's halls). The loop: the road's week with its nights. A Saturday: its own
+      // house. The Classic: its seats and a sellout's take, known facts on every level. Hard keeps words or nothing.
+      const callNight = weekNights(d.view.calendar).find((n) => n.card === which);
+      const callTown = which === 'big' && callNight ? townAtIndex(game!.world, callNight.townIndex) : undefined;
+      const satPrice = satPriceOf(game!.answers.owner, game!.world.promotion);
+      const crowd = which === 'loop'
+        ? ((short, r) => (short && r ? `${short} · ${r.nights} ${r.nights === 1 ? 'night' : 'nights'}` : short))(cardCrowd(d, cardOf('loop')).short.replace(/^ · /, ''), cardCrowdRange(d, cardOf('loop')))
+        : !callTown ? ''
+        : base.kind === 'tentpole' ? ((c) => `${c.seats} · ${c.take}`)(classicChips(callTown.capacity, satPrice))
+        : ((sh) => (sh ? `${sh.house} expected` : ''))(saturdayHouse(callTown, satPrice));
       if (crowd) est.push(crowd[0]!.toUpperCase() + crowd.slice(1));
       if (s.plannedWinner && s.finish && !blind()) {
         const hf = pairHeat(s.blowoff === true, s.finish);
