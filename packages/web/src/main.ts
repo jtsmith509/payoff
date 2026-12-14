@@ -82,6 +82,7 @@ import { pinnedPath, type Assignment } from './assignments';
 import { ringMoment, ringRevealKey } from './moment';
 import { lookOf, ringShotSvg } from './ringshot';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { mountApp } from './ui/mount';
 
 const C = loadPinnedConstants();
 /**
@@ -2499,7 +2500,7 @@ function render(): void {
   }
   applyMotion();
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
-  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
+  mountApp(app, { content: (screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()) });
   watchBar();
   if (feedback) {
     const dlg = feedbackDialog();

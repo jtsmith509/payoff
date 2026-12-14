@@ -11546,6 +11546,59 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(rows.length === 4 && rows.every((r) => r.word === 'Locked' && r.clear && (/draw$/.test(r.what) ? r.title === 'Locked in' : /^Locked in: .+ wins$/.test(r.title) && / wins/.test(r.what))) && errors.length === 0,
       `the running order's locked rows read "Locked", clear of Change, the winner beneath (${JSON.stringify(rows)}; ${errors.join(' | ').slice(0, 200)})`);
   }
+  // 189. The frame's Preact root carries today's screens (hub T1): `#app` holds one persistent `#frame-root` with the
+  // Office inside it; a wrestler card, the Feedback form and the stale-tab screen come and go around it without leaving a
+  // second or broken root, and a re-render keeps the focused stepper.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const roots = () => page.$$eval('#app > #frame-root', (els) => els.length);
+    const inRoot = await page.evaluate(() => !!document.querySelector('#app > #frame-root #confirm-owner'));
+    const one = await roots();
+    // A wrestler card, opened and closed: the root stays the only one and the dialog is gone.
+    await page.click('#tab-roster');
+    await page.click('#view-roster button.name');
+    await page.waitForSelector('#file-dialog[open]');
+    await page.click('#dialog-close');
+    await page.waitForFunction(() => !document.querySelector('#file-dialog[open]'));
+    const afterCard = { roots: await roots(), dialogs: await page.$$eval('dialog#file-dialog[open]', (d) => d.length) };
+    await toWeek(page);
+    // A price stepper pressed in the Office: render() rebuilds the hosted nodes and focus comes back to the stepper.
+    let stepper = null;
+    const sp = await page.$('#app [role="spinbutton"]');
+    if (sp) {
+      stepper = await sp.evaluate((e) => e.id);
+      await sp.focus();
+      await page.keyboard.press('ArrowUp');
+    }
+    const focusKept = stepper ? await page.evaluate(() => document.activeElement?.id) : null;
+    // The Feedback form: opened and cancelled.
+    await page.click('#feedback-open');
+    await page.waitForSelector('#feedback-dialog[open]');
+    const during = await roots();
+    await page.click('#feedback-cancel');
+    await page.waitForFunction(() => !document.querySelector('#feedback-dialog'));
+    const afterFeedback = await roots();
+    // The stale-tab screen: another tab saves a newer week.
+    const other = shimResults(await ctx.newPage());
+    await other.goto(PAGE);
+    await continueRun(other);
+    await other.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await other.click('#confirm-owner');
+    await other.waitForSelector('#call-lock, #approve-run:not([hidden])', { timeout: 60000 });
+    await page.waitForSelector('#stale-title', { timeout: 10000 });
+    await other.close();
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const afterReload = await roots();
+    const reloadIn = await page.evaluate(() => !!document.querySelector('#app > #frame-root #mast-crest'));
+    check(inRoot && one === 1 && afterCard.roots === 1 && afterCard.dialogs === 0 && (stepper === null || focusKept === stepper) && during === 1 && afterFeedback === 1 && afterReload === 1 && reloadIn && errors.length === 0,
+      `the frame's Preact root carries today's screens (root ${one}, after card ${afterCard.roots}/${afterCard.dialogs}, stepper ${stepper}→${focusKept}, feedback ${during}/${afterFeedback}, reload ${afterReload}; ${errors.join(' | ').slice(0, 200)})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
