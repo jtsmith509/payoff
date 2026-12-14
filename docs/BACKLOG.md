@@ -657,6 +657,28 @@ The owner pasted an art-direction review and a second opinion on polish against 
 - **Later in the same direction:** a ringside title screen, the Office as headquarters, a navigation hierarchy, a three-pane booking screen, phone layouts (roster table 1,525px in a 427px column; 18px targets), pacing tiers up to a finale sequence, a victory screen with a season retrospective, sound, records and collectibles.
 - **Second opinion's allocation for the cycle:** UI/UX 35%, art and portraits 25%, presentation and sound 15%, mechanics, balance and bugs 15%, groundwork for later depth 10%; major mechanics frozen meanwhile; then put the polished Road to December in front of 20–50 strangers.
 
+## 82. The television show: production, the network's notes, and stars made on TV (raised 2026-12-14)
+
+**Status:** open; belongs with the game hub's step 4 (television-style big moments) and item 80 (the commentator). The
+owner (2026-12-14): "more communication/production/art related to the TV show. Maybe a highly rendered screen showing
+the cameras, feedback from the network on how the show is doing, but designed to give you information that's useful.
+TV feedback should be how you know more about your stars. And stars that make it on TV should get a noticeable bump."
+
+- **The production screen:** a painted, highly rendered view of the televised hour (the cameras, the booth, the
+  floor), in the hub's poster look, shown on broadcast weeks.
+- **The network's notes as information, not decoration:** the station's feedback on how the show did, worded so each
+  note tells the player something they can act on (who came across, which segment lost the audience, what the station
+  wants more of).
+- **Television as scouting:** the network's notes are how the player learns more about their stars. A wrestler seen on
+  the broadcast is read more sharply afterwards (today's TV Presence and talk reads are estimates through the office,
+  `EstimateBook`); the notes narrow those reads, so putting someone on TV is also how you find out what they have.
+- **A noticeable bump for stars who make it on TV:** a wrestler featured on the broadcast gains visibly, beyond today's
+  gradual TV recognition by town, and the player sees the gain named (the Courier, the Talent File, the hub's tiles).
+  This is a rule change: it needs a harness to size the bump and a check that it doesn't move the scenarios' calibrated
+  goals.
+- Not decided: which stations and scenarios get it (Channel 6, the bids' stations, the sandbox), how big the bump is and
+  what it raises (recognition, Star Power, draw), how much a note sharpens a read on each difficulty, and the art brief.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
