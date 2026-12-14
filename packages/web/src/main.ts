@@ -7384,6 +7384,11 @@ function satWhyText(adv: SaturdaysAdvice, fig: SaturdaysFigures): string {
     return w.clears ? `${lead} ${Cap(bookerName())} forecasts ${pro}'s first match with him at ${starsText(w.stars ?? 0)}.`
       : `${lead} ${Cap(bookerName())} forecasts ${pro}'s first match with him at ${starsText(w.stars ?? 0)}, but his forecast for a first meeting is often under the night: the first date decides.`;
   }
+  // His last date (I330): the manager will put the prospect over, but the prospect is too far under the takeover.
+  if (w.kind === 'switch' && w.reason === 'gain') {
+    const down = Math.round(Math.abs(fig.prospectGain ?? 0));
+    return `${v}'s manager will put ${pro} over at this week's date, but ${pro} is ${down} Star Power under the takeover, too far from the +${fig.bars.starGain} the star ending needs. ${v} worked a date in ${satPlanName('town')}, so the Saturday after goes there too.`;
+  }
   if (w.kind === 'switch' && w.reason === 'closed') return `${v}'s manager won't put ${pro} over, his dates are behind the money's pace, and none of them can reach ${satPlanName('town')} now. The money is the one ending still open, so the Office plays the rest for it.`;
   if (w.kind === 'switch') return w.reason === 'manager'
     ? `${v}'s manager won't put ${pro} over. His dates are on the money's pace, so the Office plays the rest for the money.`
