@@ -52,14 +52,31 @@ function answerApi(req, res) {
 }
 function serve() {
   const site = path.join(__dirname, '..', 'dist', 'site');
-  const headers = {};
-  for (const line of fs.readFileSync(path.join(site, '_headers'), 'utf8').split('\n').slice(1)) {
+  // Header blocks by path pattern: only the indented lines under a path line belong to it.
+  const blocks = {};
+  let cur = null;
+  for (const line of fs.readFileSync(path.join(site, '_headers'), 'utf8').split('\n')) {
+    if (/^\S/.test(line)) { cur = line.trim(); blocks[cur] = {}; continue; }
     const m = line.match(/^\s+([^:]+):\s*(.+)$/);
-    if (m) headers[m[1]] = m[2];
+    if (m && cur) blocks[cur][m[1]] = m[2];
   }
+  const headers = blocks['/*'] ?? {};
+  const finishHeaders = blocks['/finishes/*'] ?? {};
   const server = http.createServer((req, res) => {
     if (req.url.startsWith('/api/')) { answerApi(req, res); return; }
     if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8'); res.end(demoSite ? html.replace('<meta name="payoff-site" content="beta">', '<meta name="payoff-site" content="demo">') : html); return; }
+    if (req.url.startsWith('/finishes/')) {
+      // Test hook (check 188, set from Node): 'block' answers 404, a number delays the answer by that many ms.
+      const name = decodeURIComponent(req.url.slice('/finishes/'.length).split('?')[0]);
+      const hook = globalThis.__finishBlock;
+      const file = path.join(site, 'finishes', name);
+      const answer = () => {
+        if (hook === 'block' || !name || name.includes('/') || name.includes('..') || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'content-type': 'image/webp', ...finishHeaders }); res.end(fs.readFileSync(file));
+      };
+      if (typeof hook === 'number') setTimeout(answer, hook); else answer();
+      return;
+    }
     res.writeHead(404); res.end();
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => { PAGE = `http://127.0.0.1:${server.address().port}/payoff.html`; resolve(server); }));
