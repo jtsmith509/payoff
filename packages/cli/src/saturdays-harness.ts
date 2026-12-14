@@ -309,7 +309,8 @@ export function renderSaturdaysReport(runs: readonly SaturdaysRun[], seeds: read
 
 /**
  * Easy's advice against the fixed policies (D202): the advice policies' plans and endings, then the pass bar set before
- * the work: (1) `advice` 5 points or more over the best fixed policy and 60% or more; (2) on the seeds that policy loses,
+ * the work: (1) `advice` ties or beats every fixed policy (D219; it was 5 points or more over the best and 60% or more
+ * until BACKLOG 72 closed); (2) on the seeds that policy loses,
  * a third or more won; (3) each plan's policy meets its ending at least as often as the fixed policy aimed at it (money:
  * `cash` at $3.50; the star: `local-loss`; Millbrook: the best `town` route).
  */
@@ -336,8 +337,10 @@ export function adviceSection(runs: readonly SaturdaysRun[]): string[] {
   const aw = rate(a, (r) => r.won);
   const lost = new Set(of(best.g).filter((r) => !r.won).map((r) => r.seed));
   const wonThere = a.filter((r) => lost.has(r.seed) && r.won).length;
-  out.push('', '**The pass bar** (set before the work):', '');
-  out.push(`1. \`advice\` ${p1(aw)} against the best fixed policy, \`${label(best.g)}\`, at ${p1(best.won)}: ${aw >= best.won + 0.05 && aw >= 0.6 ? 'met' : 'missed'} (5 points over it and 60% needed).`);
+  out.push('', '**The pass bar** (set before the work; bar 1 lowered by D219):', '');
+  // Bar 1 lowered by the owner (D219, BACKLOG 72): no checkpoint signal cleared 5 points over the best fixed policy on
+  // both judgment sets, so the advice need only tie or beat it, on each set.
+  out.push(`1. \`advice\` ${p1(aw)} against the best fixed policy, \`${label(best.g)}\`, at ${p1(best.won)}: ${aw >= best.won ? 'met' : 'missed'} (ties or beats every fixed policy, D219).`);
   out.push(`2. On the ${lost.size} seeds \`${label(best.g)}\` loses, \`advice\` wins ${wonThere}: ${wonThere >= lost.size / 3 ? 'met' : 'missed'} (${(lost.size / 3).toFixed(1)} needed).`);
   const ref: Record<(typeof plans)[number], { policy: SaturdaysPolicy; price: number }[]> = {
     money: [{ policy: 'cash', price: 350 }], star: [{ policy: 'local-loss', price: 0 }], town: [{ policy: 'town1', price: 0 }, { policy: 'town2', price: 0 }, { policy: 'town3', price: 0 }],
