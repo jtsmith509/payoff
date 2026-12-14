@@ -27,7 +27,13 @@ import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
-import { drawnKey, fightersOf, planFinish, readFinishIndex, type FinishIndex, type FinishInput, type PaintingPlan } from './finish-plan';
+import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
+import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
+import { planFlash, type FlashPlan } from './flash-plan';
+import { planShow } from './show-plan';
+import { playShow, type PlayOpts } from './show-play';
+import { makeMixer, setSound, soundBase, soundOn, type Mixer } from './show-sound';
+import { nextAfterShow, showDue } from './show-after';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
 import { readSceneData, type SceneEntry } from './scenes';
@@ -82,7 +88,7 @@ import { activePlans, applyEdits, feudEndOf, unavailableConflict, pairKey, planC
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
-import { ringMoment, ringRevealKey, type RingMoment } from './moment';
+import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, sceneOf, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
@@ -664,6 +670,13 @@ let showSheet: 'poster' | 'handbill' | 'ticket' | 'program' | 'ad' | 'cards' = '
  * marquee still play once it's closed. "Don't open" is a per-browser convenience, turned back on from any Show File.
  */
 let showFileFirst = false;
+/**
+ * The match show (the match-show plan, Task 6): the week whose big night is playing over its results, or null. While
+ * it plays nothing behind it reveals itself, as behind the Show File, which waits for it. `payoff-match-show` = `off`
+ * is the browser suite's switch, never shown in the game.
+ */
+let showPlaying: number | null = null;
+const matchShowOff = (): boolean => { try { return localStorage.getItem('payoff-match-show') === 'off'; } catch { return false; } };
 const SHOW_AUTO_KEY = 'payoff-show-file-auto';
 const showAutoOff = (): boolean => { try { return localStorage.getItem(SHOW_AUTO_KEY) === 'off'; } catch { return false; } };
 const setShowAutoOff = (off: boolean): void => { try { localStorage.setItem(SHOW_AUTO_KEY, off ? 'off' : 'on'); } catch { /* this session only */ } };
@@ -2475,7 +2488,10 @@ function commitWeek(result: TickResult): void {
   if (!game.guide) game.resultsDue = game.reports.at(-1)!.week;
   resultsOpen = false;
   const ran = game.reports.at(-1)!;
-  if (game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
+  // A big night plays out first (the match show), over its results; the Show File and the reveals wait for it to end.
+  const show = showDue({ resultsDue: game.resultsDue, week: ran.week, bigNight: bigNightOf(ran) !== null, motion: motionOn(), testOff: matchShowOff() }) ? matchShowOf(ran) : null;
+  if (show) showPlaying = ran.week;
+  else if (game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
     dialogFor = { kind: 'show', week: ran.week, back: 'results-bill' };
     showSheet = 'poster';
     showFileFirst = true;
@@ -2485,6 +2501,7 @@ function commitWeek(result: TickResult): void {
   save();
   render();
   window.scrollTo({ top: 0 });
+  if (show) playShow(document.body, show);
 }
 
 function setDraft(key: string, value: unknown, rerender = true): void {
@@ -2700,6 +2717,9 @@ function titleScreen(): HTMLElement[] {
         : 'Payoff collects nothing: your games are saved only in this browser.'),
       h('p', {}, h('button', { class: 'link', id: 'motion-toggle', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); focusAfter = 'motion-toggle'; render(); } },
         `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
+      // The match show's sound (the match-show plan, Task 6), beside Motion: kept in this browser, as Motion is.
+      h('p', {}, h('button', { class: 'link', id: 'sound-toggle', 'aria-pressed': String(soundOn()), onclick: () => { setSound(!soundOn()); focusAfter = 'sound-toggle'; render(); } },
+        soundOn() ? 'Sound on' : 'Sound off')),
       h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
         h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))];
 }
@@ -5190,8 +5210,9 @@ function posterInfo(main?: readonly [string, string], result?: { line: string; s
 /** Each picture that reveals itself does it once (reveal.ts); held back behind the Show File (I225). */
 const revealMem = revealMemory();
 function firstReveal(key: string): boolean {
-  // Behind the Show File that opens after a big show, a picture waits to reveal itself until it's closed (I225).
-  if (showFileFirst) return false;
+  // Behind the Show File that opens after a big show, a picture waits to reveal itself until it's closed (I225); behind
+  // the match show, until it ends.
+  if (showFileFirst || showPlaying !== null) return false;
   return revealMem.first(game, key, game?.revealed, (keep) => { game!.revealed = keep; queueMicrotask(() => { if (game) save(); }); });
 }
 /**
@@ -5208,7 +5229,8 @@ function setMotion(on: boolean): void { try { localStorage.setItem(MOTION_KEY, o
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
 const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .ring-moment .pv-anim, .marquee-change .pv-anim, .title-wall .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
-try { document.addEventListener('keydown', (e) => { if (e.key === 'Escape') skipReveal(); }); } catch { /* no document */ }
+// Not the match show's own Escape: it has just ended the show, and the results under it reveal now.
+try { document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(e.target instanceof Element && e.target.closest('#match-show'))) skipReveal(); }); } catch { /* no document */ }
 /** The arena preview (D167, ?arena): the same shot with a poor house, a strong one and a sellout, the numbers hidden. */
 const ARENA_PREVIEW = (() => { try { return new URLSearchParams(location.search).has('arena'); } catch { return false; } })();
 function arenaPreview(): HTMLElement {
@@ -5402,19 +5424,131 @@ const finishNote = (key: string, reason: string) => { if (!finishNoted.has(key))
 /** The last shot's canvases, kept across the page's redraws so each is painted once a visit (drawPainting recolours per call). */
 let finishCanvases: { key: string; moment?: HTMLCanvasElement; react?: HTMLCanvasElement; result?: HTMLCanvasElement } | null = null;
 type FinishReady = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan; fighters: [string, string] };
+/** A wrestler as the paintings draw him, by ID: his build, his painted head (null: drawn only in pixels) and his trunks. */
+function fighterLook(id: string): { build: PaintedBuild; head: string | null; trunks: string } {
+  const world = game!.world, ch = world.characters[id];
+  return { build: ch ? buildOf(world.identity.seed, ch) : 'light', head: ch ? paintedRef(world, id, portraitsOnPage())?.key ?? null : null, trunks: lookOf(id, portraitOpts(id)).trunks };
+}
 /** The painted finish for a ring moment: its files and draw steps, the two wrestlers by ID as the bout was wrestled, or why not. */
 function finishPlanOf(m: RingMoment): FinishReady | { ok: false; reason: string } {
   const index = finishIndex();
   if (!index || !game) return { ok: false, reason: 'no finish index on the page' };
-  const world = game.world, data = portraitsOnPage();
   // m.winner, m.loser and m.ids only: a substitute's own figure, never the billed name's.
-  const f = fightersOf(m, (id) => {
-    const ch = world.characters[id];
-    return { build: ch ? buildOf(world.identity.seed, ch) : 'light', head: ch ? paintedRef(world, id, data)?.key ?? null : null, trunks: lookOf(id, portraitOpts(id)).trunks };
-  });
+  const f = fightersOf(m, fighterLook);
   if (!f) return { ok: false, reason: 'a wrestler without a painted portrait' };
   const p = planFinish({ kind: m.kind, a: f.a, b: f.b, house: m.house, cage: m.bout.stip === 'cage' }, index);
   return p.ok ? { ...p, fighters: [f.a.id, f.b.id] } : p;
+}
+/** The match show's flash index, shipped in the page (`#flash-data`), read once. */
+let flashIdx: FlashIndex | null | undefined;
+const flashIndex = (): FlashIndex | null => (flashIdx === undefined ? (flashIdx = readFlashIndex(document)) : flashIdx);
+/**
+ * The show's sound for this page: one context, made in the first big Run's click (null where the browser has none or
+ * refuses one: the show plays silent), and one mixer over it, so the sounds decode once. A later Run's click wakes the
+ * context if the browser has suspended it since.
+ */
+let showAudio: { ctx: AudioContext | null; mixer: Mixer } | null = null;
+function showMixer(): Mixer {
+  if (!showAudio) {
+    const ctx = ((): AudioContext | null => { try { return typeof AudioContext === 'undefined' ? null : new AudioContext(); } catch { return null; } })();
+    showAudio = { ctx, mixer: makeMixer(soundBase(location), ctx) };
+  }
+  try { if (showAudio.ctx?.state === 'suspended') void showAudio.ctx.resume().catch(() => {}); } catch { /* silent */ }
+  return showAudio.mixer;
+}
+/** A bout's result line on the show, in the results table's words: who beat whom, the finish, the minutes. */
+function showResultLine(m: MatchLine): string {
+  const who = m.winner ? `${m.winner} beat ${m.winner === m.a ? m.b : m.a}` : `${m.a} and ${m.b}`;
+  return `${who} · ${m.broken ? 'the finish broke down' : finishCell(m)}, ${m.minutes} min.`;
+}
+/**
+ * The match show for a week just run (the match-show plan, Task 6): the big night's plan, each frame's painting, the
+ * ring moment's finish, the files and the sound, and the hand-over when it ends. Null when it can't play (no flash or
+ * finish index, no bout with its wrestlers' IDs). Called inside the Run click, so its sound may start; the night's files
+ * start loading here: the first bout's, the finish's, then the rest.
+ */
+function matchShowOf(r: WeekReport): PlayOpts | null {
+  const flashes = flashIndex(), finIdx = finishIndex(), big = bigNightOf(r), g = game;
+  if (!g || !flashes || !finIdx || !big) return null;
+  const world = g.world, heads = finIdx.heads, state = venueState(big.attendance, big.capacity);
+  // The shared cage, as the finishes lay it over a cage match; its file sits with the finishes, as the heads do.
+  const cage = Object.values(finIdx.paintings).map((p) => ('cage' in p ? p.cage : undefined)).find((x): x is Layer => !!x) ?? null;
+  const fighter = (id: string): PaintedFighter | null => {
+    const l = fighterLook(id);
+    return l.head === null ? null : { id, build: l.build, head: l.head, trunks: l.trunks };
+  };
+  const flash = (id: FlashId, a: string, b: string, caged: boolean): FlashPlan => {
+    const f: FlashIndex['frames'][FlashId] | undefined = flashes.frames[id], fa = fighter(a), fb = fighter(b);
+    if (!f || !fa || !fb) return { ok: false, reason: `${id} can't be drawn for ${a} and ${b}` };
+    const p = planFlash(f, fa, fb, heads, { thin: state === 'light', cage: caged ? cage : null });
+    // The cage's file is in neither list (the planner leaves it to the caller): it loads beside the heads.
+    return p.ok && caged && cage && f.kind === 'wide' ? { ...p, heads: [...p.heads, cage.file] } : p;
+  };
+  const m = ringMoment(r, titleOf(world)?.lineage ?? []);
+  const fin = m && m.night === big ? finishPlanOf(m) : null;
+  const finishAt = fin?.ok && m ? big.matches.indexOf(m.bout) : -1;
+  const sounds = Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.sound])) as Record<FlashId, string>;
+  const plan = planShow({
+    night: big, nightIndex: r.nights.indexOf(big), week: r.week,
+    sides: (id) => world.wrestlers[id]?.alignment ?? 'face',
+    canDraw: (id, a, b) => flash(id, a, b, false).ok,
+    finishBout: finishAt >= 0 ? finishAt : null,
+    sellout: state === 'sellout',
+  }, sounds, showResultLine);
+  if (!plan.bouts.length) return null;
+  const frameAt = (bout: number, frame: number): FlashPlan => {
+    const bt = plan.bouts[bout], f = bt?.frames[frame];
+    return bt && f ? flash(f.frame, f.a, f.b, big.matches[bt.index]?.stip === 'cage') : { ok: false, reason: 'no such frame' };
+  };
+  // Each file from its own folder: the heads and the cage from the finishes', the rest from the flashes'.
+  const finBase = finishBase(location), flashDir = flashBase(location);
+  const finSide = new Set([...Object.values(heads).map((x) => x.file), ...(cage ? [cage.file] : [])]);
+  const split = (files: readonly string[]) => ({ fin: files.filter((x) => finSide.has(x)), fl: files.filter((x) => !finSide.has(x)) });
+  const load = (files: readonly string[]) => { const s = split(files); prefetch(s.fl, flashDir); prefetch(s.fin, finBase); };
+  const boutFiles = (bout: number) => (plan.bouts[bout]?.frames ?? []).flatMap((_, i) => { const p = frameAt(bout, i); return p.ok ? [...p.files, ...p.heads] : []; });
+  load(boutFiles(0));
+  if (fin?.ok) prefetch(fin.files, finBase);
+  for (let i = 1; i < plan.bouts.length; i++) load(boutFiles(i));
+  const ringKey = fin?.ok && m ? ringRevealKey(m) : null;
+  return {
+    plan,
+    nightLine: `${big.kind === 'tentpole' ? classic() : dayName(nightDate(r.week, big.day as Weekday))} · ${big.town} · ${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`,
+    frame: frameAt,
+    finish: fin?.ok ? (ctx, which) => {
+      const images = loadedImages(fin.files, finBase);
+      if (!images) return false;
+      drawPainting(ctx, which === 'moment' ? fin.moment : fin.result, images, { react: which === 'moment' ? 0 : 1 });
+      return true;
+    } : null,
+    images: (files) => {
+      const s = split(files), fl = loadedImages(s.fl, flashDir), fi = loadedImages(s.fin, finBase);
+      if (fl && fi) return new Map<string, CanvasImageSource>([...fl, ...fi]);
+      load(files);
+      return null;
+    },
+    mixer: showMixer(), bed: `house-${state}`, soundOn: soundOn(), onSound: (on) => setSound(on),
+    name: (id) => nameOf(id),
+    onEnd: ({ finishShown }) => matchShowEnded(g, r.week, finishShown ? ringKey : null),
+  };
+}
+/**
+ * The match show is over, played out or skipped (spec: the order of screens): the ring moment is seen when its finish
+ * drew (`seen`, its reveal key), so the results show its still, and a skip before it leaves it to play its own reveal;
+ * then the Show File when today's rule opens it, else the results from the top with focus on their heading.
+ */
+function matchShowEnded(g: Save, week: number, seen: string | null): void {
+  if (showPlaying !== week) return;
+  showPlaying = null;
+  if (game === g) {
+    if (seen) firstReveal(seen);
+    if (nextAfterShow({ autoOff: showAutoOff(), hasBill: !!billOfWeek(week) }) === 'show-file') {
+      dialogFor = { kind: 'show', week, back: 'results-bill' };
+      showSheet = 'poster';
+      showFileFirst = true;
+    } else focusAfter = 'results-title';
+  }
+  render();
+  window.scrollTo({ top: 0 });
 }
 /**
  * The painted finish in the ring shot's 5:3 place (the painted-finishes plan, I323), dark while its files load. Once
