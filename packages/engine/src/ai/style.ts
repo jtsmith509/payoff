@@ -247,6 +247,8 @@ export interface StyleDecision {
   readonly speakers: ReadonlyArray<readonly [string, string]>;
   /** Undercard bouts the roster philosophy put on the card in place of the booker's usual ones (D158, step 2). */
   readonly roster?: ReadonlyArray<readonly [string, string]>;
+  /** Develop prospects' newcomer for this card, as the booker chose him from who was free (BACKLOG 52a); null for none. */
+  readonly newcomer?: string | null;
 }
 
 /**
@@ -279,8 +281,9 @@ export function styleNote(view: BookerView, decision: StyleDecision): string | n
   }
   const roster = decision.roster ?? [];
   if (roster.length && view.rosterStyle === 'develop') {
-    // The newcomer whose spot it is: the view's credible one, else (when he couldn't be booked, BACKLOG 52a) the newcomer in the changed bout.
-    const nc = credibleNewcomer(view);
+    // The newcomer whose spot it is: the card's (the booker's choice from who was free, BACKLOG 52a), else the view's
+    // credible one; with neither in a changed bout, the newcomer in one.
+    const nc = decision.newcomer !== undefined ? (decision.newcomer === null ? null : byId.get(decision.newcomer) ?? null) : credibleNewcomer(view);
     const rookie = (id: string) => { const r = byId.get(id); return !!r && experienceBand(r.careerMatches) === 'newcomer'; };
     const fixed = !!view.bookableNewcomer;
     const [a, b] = roster.find((p) => nc && p.includes(nc.id)) ?? (fixed ? roster.find((p) => p.some(rookie)) : undefined) ?? roster[0]!;

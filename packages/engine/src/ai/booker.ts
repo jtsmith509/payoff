@@ -166,13 +166,14 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   }
   // The rest of the card, best value first (across the alignments, then within them). The roster philosophy (D158, step
   // 2) weighs the undercard's close calls by experience (`rosterLift`); the usual fill is kept to name what it changed.
+  // Develop prospects keeps the credible newcomer's regular spot first (D158, I240), across the alignments if he can.
+  // He is the best-rated newcomer still free with a legal, free opponent (BACKLOG 52a), so a booked or unmatched one
+  // doesn't cost a bookable one his spot. Chosen once: the fill, the running order and the booker's line all mean him.
+  const cardNewcomer = view.rosterStyle === 'develop' ? credibleNewcomer(view, new Set(roster.filter((r) => !used.has(r.id)).map((r) => r.id))) : null;
   const fillCard = (lifted: boolean) => {
     const taken = new Set(used);
     const out: typeof pairs = [];
-    // Develop prospects keeps the credible newcomer's regular spot first (D158, I240), across the alignments if he can.
-    // He is the best-rated newcomer still free with a legal, free opponent (BACKLOG 52a), so a booked or unmatched one
-    // doesn't cost a bookable one his spot.
-    const nc = lifted && view.rosterStyle === 'develop' ? credibleNewcomer(view, new Set(roster.filter((r) => !taken.has(r.id)).map((r) => r.id))) : null;
+    const nc = lifted ? cardNewcomer : null;
     if (nc && !taken.has(nc.id) && pairs.length < c.MAX_CARD_MATCHES) {
       const spot = newcomerBout(view, nc, candidates(true, taken)) ?? newcomerBout(view, nc, candidates(false, taken));
       if (spot) { out.push({ a: spot[0], b: spot[1], program: false, blowoff: false }); taken.add(spot[0]).add(spot[1]); }
@@ -218,7 +219,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
    * A card's running order: the philosophy's featured bouts (D158; Balanced keeps the order as it is), then a Special
    * Attraction's date advertised (D164 step 5): his bout goes no lower than third from the top.
    */
-  const lift = (p: (typeof pairs)[number]) => rosterLift(view, byId.get(p.a)!, byId.get(p.b)!);
+  const lift = (p: (typeof pairs)[number]) => rosterLift(view, byId.get(p.a)!, byId.get(p.b)!, view.bookableNewcomer ? cardNewcomer : undefined);
   const orderFor = (kind: CardKind, from: typeof base) => {
     const n = from.length;
     const { order, decided } = styledOrder(view, from, score, kind);
@@ -289,7 +290,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     if (view.promos && kind === 'loop') segments = promoPlan(view, matches, segments, loopBase.filter((p) => p.program).flatMap((p) => [p.a, p.b]), c);
     const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
     // The booker's one line for what his philosophy decided here (D158). A feud run on keeps its promo on the loop too.
-    const styled = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))] });
+    const styled = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))], ...(view.bookableNewcomer ? { newcomer: cardNewcomer?.id ?? null } : {}) });
     // His premise lines (D178): what he's selling a feud he starts on (on the loop), and a bout he booked to its route.
     const name = (id: string) => byId.get(id)?.name ?? id;
     const lines = [

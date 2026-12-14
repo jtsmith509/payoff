@@ -8,7 +8,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, FEUD_PROVEN_HEAT, NEWCOMER_MATCHES, ROSTER_LIFT, RULESET_VERSION, SPEAKER_MARGIN, STANDARD_SCENARIO, STYLE_BAND, FEUD_SPEAKER_MARGIN, VETERAN_MATCHES,
   DEFAULT_HOOKS, bookerViewOf, credibleNewcomer, experienceBand, ownerPolicy, rosterLift, rosterStyleOf, calendarWeek, closeCall, featuredSlots, feudRunsOn, generateWorld, greedyBooker, matchValue, openStreams,
-  pairKey, pairQuality, promoSpeaker, seedStreams, styleNote, styledOrder, styleOf, suggestBout, tick,
+  pairKey, pairQuality, promoSpeaker, runningPrograms, seedStreams, styleNote, styledOrder, styleOf, suggestBout, tick,
   HARBOR_STYLE, startRoadToDecember, stepWeek, styleChoiceOf, withBookableNewcomer, withStyle, type WeekAnswers,
   CIRCUIT_TASTE, SMART_FINISH_K, nextBuzz, smartFactor, townFinishCost, syntheticWeek, calendarWeek as calWeek,
   type BookerRosterEntry, type BookerView, type BoutPlan, type FeatureStyle, type OwnerView, type RosterStyle, type SimEvent, type WeekCards, type World,
@@ -304,6 +304,35 @@ describe('the roster philosophy (step 2)', () => {
       return slots.flatMap((p) => p?.wrestlers ?? []);
     };
     expect(fill(true)).toContain(second.id);
+  });
+
+  it('with the best newcomer in a running feud, the line, the lifted bout and the booked newcomer are the same man (BACKLOG 52a review)', () => {
+    // Seed 2's stock world under Develop with the bookable newcomer, two years: in each week whose best-rated newcomer is
+    // in a running program while another is free, the card's newcomer is the free one (the review found seed 2 week 70).
+    let w = withBookableNewcomer(built(generateWorld(id(2), c), 'develop'));
+    let weeks = 0;
+    for (let k = 0; k < 104 && w.status === 'running'; k++) {
+      const hooks = { ...DEFAULT_HOOKS, bookCards: (input: Parameters<typeof DEFAULT_HOOKS.bookCards>[0]) => {
+        const out = DEFAULT_HOOKS.bookCards(input);
+        const view = input.view;
+        const busy = new Set(runningPrograms(view, c).flatMap((p) => [p.a, p.b]));
+        const best = credibleNewcomer(view);
+        const booked = credibleNewcomer(view, new Set(view.roster.filter((r) => !busy.has(r.id) && !r.attraction).map((r) => r.id)));
+        if (!best || !booked || !busy.has(best.id) || booked.id === best.id) return out;
+        weeks++;
+        // The line names the newcomer he booked in his regular spot, not the one in the feud.
+        const named = /^(.+?) gets his regular spot/.exec(out.notes?.loop ?? '')?.[1];
+        if (named !== undefined) expect(named).toBe(booked.name);
+        // The running order is the one the same week would have with the feuding newcomer a veteran: his feud isn't lifted.
+        const veteranView: BookerView = { ...view, roster: view.roster.map((r) => (r.id === best.id ? { ...r, careerMatches: VETERAN_MATCHES } : r)) };
+        const order = (wc: WeekCards) => wc.loop.matches.map((m) => m.wrestlers.join('-'));
+        const again = (v: BookerView) => order(greedyBooker(v, input.constants, openStreams(seedStreams(w.week)).ai));
+        expect(again(view)).toEqual(again(veteranView));
+        return out;
+      } };
+      w = tick(w, { constants: c, hooks }).world;
+    }
+    expect(weeks).toBeGreaterThan(0);
   });
 
   it('the bookable newcomer changes nothing outside Develop: a written scenario under Harbor\'s Mixed plays event for event the same (BACKLOG 52a)', () => {
