@@ -102,4 +102,5 @@ This proposal amends two approved specs.
 
 ## Still open
 
-Heat decimals: keep two decimals on Easy and Normal, or round to one everywhere? This is the owner's call. It is not part of A, B or C.
+Nothing. Heat decimals, the one question left open, are settled: the owner chose to keep two decimals on Easy and Normal
+(2026-12-14, "Keep two decimals"). Nothing changes.
