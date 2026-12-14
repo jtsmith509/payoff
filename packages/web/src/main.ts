@@ -34,7 +34,7 @@ import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
 import { makeMixer, setSound, soundBase, soundOn, type Mixer } from './show-sound';
-import { guardedPlay, guardedShow, nextAfterShow, showDue } from './show-after';
+import { guardedPlay, guardedShow, showDue } from './show-after';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
 import { readSceneData, type SceneEntry } from './scenes';
@@ -5604,18 +5604,14 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
 /**
  * The match show is over, played out or skipped (spec: the order of screens): the ring moment is seen when its finish
  * drew (`seen`, its reveal key), so the results show its still, and a skip before it leaves it to play its own reveal;
- * then the Show File when today's rule opens it, else the results from the top with focus on their heading.
+ * then always the results from the top with focus on their heading (the Show File stays a click away on the results).
  */
 function matchShowEnded(g: Save, week: number, seen: string | null): void {
   if (showPlaying !== week) return;
   showPlaying = null;
   if (game === g) {
     if (seen) firstReveal(seen);
-    if (nextAfterShow({ autoOff: showAutoOff(), hasBill: !!billOfWeek(week) }) === 'show-file') {
-      dialogFor = { kind: 'show', week, back: 'results-bill' };
-      showSheet = 'poster';
-      showFileFirst = true;
-    } else focusAfter = 'results-title';
+    focusAfter = 'results-title';
   }
   render();
   window.scrollTo({ top: 0 });
