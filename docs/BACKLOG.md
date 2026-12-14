@@ -682,7 +682,8 @@ TV feedback should be how you know more about your stars. And stars that make it
 
 ## 83. Watch the week play out: results one at a time, with flashes of the match (raised 2026-12-14)
 
-**Status:** open; a presentation layer until the in-ring game exists. The owner (2026-12-14): "explore slowing each
+**Status:** open; a presentation layer until the in-ring game exists. Sound for it is ready: the item 89 library
+(`packages/web/art/sounds/`, the owner chose the recorded B set). The owner (2026-12-14): "explore slowing each
 week, or at least each monthly big show, down. Each result can come one at a time, maybe there can be cut scenes or
 'loading' scenes in between. Eventually, this won't matter once we develop the actual in-ring variations of the game,
 but for now, a way to watch progress live. Something that simulates the match, maybe anime/Street Fighter style flashing
@@ -701,8 +702,10 @@ images that fade in every few seconds, that way you can build some anticipation 
   slice 1), the week turn's road scene (D167 slice 2) and the Show File already set the stage around it.
 - **Where it fits:** the hub's step 4 (television-style big moments) and item 82's production screen; the TV
   commentator and the ring announcer (item 80) could carry the words between bouts.
-- **Anti-goal:** a routine week must not get slower for a player who doesn't want it. Not decided: every week or only
-  the monthly big shows and the Classic; how long a bout plays; skip, speed-up and "show results now" controls; what the
+- **Where it plays (the owner, 2026-12-14): "just the big Saturday shows."** An ordinary week stays as fast as today.
+  The flashes are briefed for Codex in `docs/art/FLASH-BRIEF.md` (branch `flashes-art`): wide beats composited like the
+  finishes, and close-up inserts with no heads, each with its sound from the item 89 library.
+- **Anti-goal:** a routine week must not get slower for a player who doesn't want it. Not decided: how long a bout plays; skip, speed-up and "show results now" controls; what the
   player sees for a bout with no painted art yet; sound; and the phone layout.
 - **Ends when** the in-ring variations of the game are built: then the bout is played or watched for real, and this
   becomes their replay.
@@ -791,6 +794,115 @@ item 74 (into the 1960s).
   Evolution down or delay it; how a storyline's goals read when it arrives inside the sandbox (a goal, a headline, or
   nothing); what the closing screen shows beyond the line (a retrospective of the eight years, item 76's victory
   screen); and how Evolutions relate to item 84's events.
+
+## 87. The promotion's identity as a scheme: choose what kind of show to run, with fit bonuses and misfit costs (raised 2026-12-14)
+
+**Status:** raised. Builds on item 38 (the booking and roster philosophies, D158, `docs/STYLE-PLAN.md`), which today
+decide the booker's close calls but give no bonus for fitting and no cost for not fitting.
+
+The owner (2026-12-14) wants the promoter to choose what kind of promotion they run, and the choice to matter
+mechanically, in the spirit of a football game's schemes, playbooks, coaches and players:
+
+- **The choice:** a small set of identities, not many. The owner's examples: a technical promotion (the wrestling
+  itself), a spectacle show (attractions, giants, masks, stipulations), a promotion of slick talking heels (promos and
+  heat). Item 38's four feature styles (Ring-first, Feud-first, Attraction-led, Balanced) and three roster philosophies
+  are the natural starting point; whether this replaces, renames or sits above them is open.
+- **A recommendation:** the game proposes the identity that best fits what the promoter has (the roster's strengths, the
+  towns' tastes, the booker, the era), with the reason, and the player chooses.
+- **Alignment pays:** when the roster, the booker, the cards and the towns fit the identity, buffs, bonuses or
+  multipliers apply (for example a technical promotion's well-worked matches rate higher and its Smart towns reward them
+  more; a talking-heel promotion's promos earn more heat).
+- **Misalignment costs and causes problems:** a roster or card that doesn't fit the identity weakens results, and it
+  should cause trouble beyond the numbers: wrestlers unhappy with their place, a booker who disagrees, crowds that feel
+  shortchanged, the paper noticing.
+- **Like a football game's layers:** the identity is the scheme; the booker is the coach, with an identity of their own
+  that fits it or not; each wrestler fits the scheme or not, the way a player fits a system; the cards are the plays.
+- **Ties:** item 38 (philosophies, the Smart grade), item 16 (Mark and Smart crowds), item 86 (Evolutions may open new
+  identities over the eight years), item 84 (the problems as events), D182's ring styles that fit.
+- Not decided: the list of identities and how many; whether the player can change identity and at what cost; the size
+  of the bonuses and costs (a harness first, as with every rule change); which problems a misfit causes; how a wrestler's
+  fit is shown on the roster and in signing.
+
+## 88. Success buys talent: money, a run of good weeks, the budget and hiring linked (raised 2026-12-14)
+
+**Status:** raised. The owner (2026-12-14): there are only three levels of pay, doing well doesn't feel like it lets you
+hire new and better wrestlers, and the way free agents work makes it worse. Doing well locally should pay off early with
+fun things: hiring a giant, or a bunch of talent at once.
+
+- **How it works today:**
+  - A year from scratch opens with a hiring allowance of $35,000 that the draft and signings through week 8 draw on.
+    Every wrestler costs one of three fixed charges by card rank: star $5,000, regular $2,500, prospect $1,000
+    (`gen/draft.ts` `DRAFT`, `econ/allowance.ts`). After week 8 the allowance closes.
+  - Each wrestler's deal is priced by his Star Power, temperament and a market factor (`econ/payroll.ts`). That market
+    factor rises with the loop shows' gate, so a promotion that draws well finds every wrestler asking more. Success
+    raises the price of talent rather than opening doors to it.
+  - The free agents are this week's arrivals (prospects, and in a mixed world a woman prospect every six weeks), a thin
+    list with nobody you would build around. Touring attractions (the giant) come by scenario or offer, not by hiring.
+- **What the owner wants:** a visible chain from a good week, or a good run of weeks, to money in a budget, to talent you
+  can go out and get. Early wins should unlock something fun and soon: a giant, a masked attraction, a name from
+  another territory, or several new hands at once.
+- **What to explore:**
+  - a talent budget that grows with profit or with a run of strong weeks (a share of the gate set aside, or a backer's
+    money that follows results), shown on the books and in the Office;
+  - a deeper free-agent market: wrestlers of every level, names from other territories who come at a price, touring
+    attractions for hire for a run of dates, and who is available changing with the promotion's standing (Prestige,
+    item 85) as well as its money, so success opens doors and doesn't only raise prices;
+  - more than three levels of pay, or pay that follows each wrestler's own worth when you sign him, not only at renewal;
+  - the moment of signing as a reward: an offer that arrives because you did well, the paper announcing a big signing.
+- **Ties:** item 70 (the allowance's refunds), item 85 (Prestige), item 86 (Evolutions: travelling attractions as a
+  feature), item 87 (fit: a giant suits a spectacle promotion), item 84 (offers as events), the salary plan
+  (`docs/SALARY-PLAN.md`, D156–D157), D135 (the allowance), the touring giant (Attraction step 5).
+- Not decided: where the money comes from and how fast it builds; whether the market factor keeps rising with the gate;
+  how wide the free-agent list should be and how often it changes; how a big signing's cost is balanced against what
+  he draws (a harness first).
+
+## 89. Sound: the crowd, the bell, the bodies hitting the mat (raised 2026-12-14)
+
+**Status:** step 1 delivered and heard; parked as a library for item 83. The owner (2026-12-14) wants sound worked into
+the game: crowd noise, cheering, the bell, grunting and the like. The game has no audio today (no sound files, no Web
+Audio). Step 1 is a listening set made by Codex, each sound made in code (A) and from CC0 recordings (B), to settle the
+open questions below by ear (`docs/art/SOUND-BRIEF.md`). It is merged as a library, not wired into the game:
+`packages/web/art/sounds/` (13 sounds in A and B as 48 kHz WAV masters and MP3 listening copies, three 24-second
+sequences, `listen.html`, `manifest.json` with every source and licence, `make_sounds.py` to rebuild them).
+
+- **What the owner decided by listening (2026-12-14):**
+  - **Recorded:** "I generally like the 'B' sounds." B is the direction. B's crowd is built from CC0 recordings of other
+    things (cloth, footsteps on wood, filtered saxophone and flute, a handclap), because no CC0 recording of a real crowd
+    was found; its bells and ring sounds are real hits.
+  - **The house:** "It's slight, but I can tell them a bit." The crowd's sound backs up what the screen shows (empty
+    seats, the gate) and never carries the information alone. When it is wired in, widen the gap: the thin house
+    sparser and more echoey, the sell-out denser and louder, then listen again.
+  - **Where it goes:** "I want to have those sounds saved and ready to go for when we work on developing our cut
+    scenes/loading scenes." The first use is item 83 (the week played out). Which sounds go in the first release is
+    decided there; the proposal on the table is the three house murmurs, the opening and finishing bells (the fall bell
+    in two-out-of-three-falls bouts), the pop and the groan.
+- **Checked on delivery:** lengths within ±20%; ring sounds about −16 LUFS, crowd beds 7–11 dB under; true peak at or
+  below −1.4 dBTP; A and B matched within 0.5 LU; loops without a jump at the seam; the page makes no outside requests.
+  Licences traced to their CC0 releases (VCSL, VSCO-2-CE, Kenney via the jinglescript copy, a Freesound CC0 pack); the
+  two melon slaps come through a copy of the lavender CC0 pack, a secondhand trail.
+
+- **What it covers, first ideas:**
+  - **The building:** the house's murmur before the bell, sized by the crowd (a thin house sounds thin); cheers for a
+    face's comeback, boos for a heel, the pop on a finish, the groan on a DQ or a draw, the hush before a fall.
+  - **The ring:** the bell (opening, the fall, the finish), the referee's count, bodies on the mat, slaps and chops,
+    grunts and effort, the ropes.
+  - **The period's own sounds:** the ring announcer (item 80), an organ or a band on big nights (item 21), a 1950s
+    television hum and the station's sign-on for the broadcast (item 82), the typewriter and the telegram for the
+    office and the inbox.
+  - **Where it plays:** the result reveal and the painted finishes (the pop on the hit, the bell on the result), the
+    week played out live (item 83), the arena crowd reveal, the big Saturday's marquee, the title change.
+- **How it should behave:** off until the player turns it on, or on after their first tap (browsers block sound before
+  a gesture); one sound switch and a volume, remembered; never in the way on a phone in a quiet room; reduced motion
+  and the screen reader unaffected; the sound follows what the simulation decided (a bigger crowd and a bigger pop for a
+  hotter match), never made up.
+- **Making it:** recorded or synthesised effects with clear rights (made for the game, or public-domain/CC0 with the
+  source recorded in the licences block), small files loaded beside the page like the painted finishes (not inside the
+  6 MiB page), period-plausible (no modern arena music).
+- **Ties:** item 83 (the week played live), item 80 (the announcer and commentator), item 82 (the television show),
+  item 21 (production budgets: an organist or band), item 84 (events: a sound for an interruption), the painted
+  finishes (I323 when shipped), the arena crowd reveal (D167).
+- Not decided: on or off by default; how many sounds the first release has (decided with item 83); voices (a recorded
+  announcer saying names is a large job; a generic call is small).
 
 ## Talent follow-ups (from D164, 2026-12-04)
 
