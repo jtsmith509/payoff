@@ -3,6 +3,7 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
+import { handoffAlert, plainRejection } from './rejection';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
@@ -614,7 +615,7 @@ function planHandoff(d: CardsDecision, base: WeekCards): HandoffPlan {
   }
   cards = bookedDeclarations(cards);
   const st = stepWeek(game!.world, C, { ...game!.answers, cards });
-  if (st.kind === 'invalid') return { ok: false, which: cardTab, alert: `${st.message} Nothing was handed off; your cards are as you left them.`, focus: 'cards-alert' };
+  if (st.kind === 'invalid') return { ok: false, which: cardTab, alert: handoffAlert(st.message), focus: 'cards-alert' };
   return { ok: true, cards };
 }
 /** Finish every card being built, for a hand-off: the planned cards, or null with the card that failed open and every build kept. */
@@ -8796,7 +8797,6 @@ function deskTitle(s: StepResult): string {
 }
 
 /** A rejection as the owner reads it: without the engine's prefix or a bout's id ("big-3: …"), one sentence a problem. */
-const plainRejection = (message: string): string => message.replace(/^tick: /, '').replace(/(^|; )\w+(?:-\w+)*-S?\d+: /g, '$1').split('; ').map((x) => Cap(x)).join('. ');
 /** What a refused answer asks of the owner, as the desk's Change button words it (the week button's line, NAMING.md). */
 const changeWords = (key: string): string => `Change ${key === 'owner' ? 'your office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'your answer to the refusal' : key.startsWith('renewal') ? 'your offer' : key === 'broadcast' ? 'the broadcast' : 'your answer to the broken finish'}`;
 function invalidPanel(key: string, message: string): HTMLElement {
@@ -9525,7 +9525,7 @@ function cardsRules(d: CardsDecision, fallback: WeekCards = d.proposal as WeekCa
     if (!p) return null;
     const id = p.slice(0, p.indexOf(':')), which = all.big?.matches.some((m) => m.id === id) ? 'big' : 'loop';
     const text = p.slice(p.indexOf(':') + 2);
-    return { which, text: /hasn't agreed to a loss/.test(text) ? `${text}: book a win, a DQ or a draw for him, or ask his manager at the Office.` : `${text}.` };
+    return { which, text: /hasn't agreed to a loss/.test(text) ? `${text}: book a win, a DQ or a draw instead, or ask the manager at the Office.` : `${text}.` };
   };
   const blocked = () => anyOver() || building().length > 0 || calling() !== null || promoBlock() !== null || managerBlock() !== null;
   /**
