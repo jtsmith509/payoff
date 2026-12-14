@@ -83,7 +83,8 @@ import { ringMoment, ringRevealKey } from './moment';
 import { lookOf, ringShotSvg } from './ringshot';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
-import type { Call, FrameFacts, NextAction, OfficeReason, StepKind, View, WeekFacts } from './hub/facts';
+import { callOpenId } from './ui/Home';
+import type { Call, FrameFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
 import { callsFor } from './hub/calls';
 import { nextAction } from './hub/next';
 import { frameModel } from './hub/model';
@@ -256,6 +257,19 @@ let loadNotice = '';
 /** The views across the top (D134 M1): this week's desk and result, the feuds, the roster, the inbox and the books. */
 /** The tab on screen (hub T4): Home is the week as it stands; the others are pages in the frame. */
 let view: View = 'home';
+/**
+ * The open panel (hub T5, spec §3), always over Home: what it hosts, the control focus goes back to when it closes
+ * without an answer, and the call it was opened for (by key and stamp: once that call is gone, the panel closes).
+ */
+let panel: PanelKey | null = null;
+let panelOpener: string | null = null;
+let panelCall: Pick<Call, 'key' | 'stamp' | 'title'> | null = null;
+/** Each opening's own number: a new opening mounts a new panel, which slides in; a re-render keeps the one that's up. */
+let panelSerial = 0;
+/** The week the panel was opened in: a week run under it (Play ahead) closes it. */
+let panelWeek = -1;
+/** Where a Change door's answer, taken back, is shown again (hub T5): its step's desk, or the Office tab it was pressed on. */
+let landing: 'desk' | 'office' | null = null;
 /** The card editor's open card and open bout (D119 item 6). */
 let cardTab: 'loop' | 'big' = 'loop';
 let openBout: string | null = null;
@@ -598,7 +612,7 @@ function completeBuilds(d: CardsDecision, base: WeekCards): WeekCards | null {
     return plan.cards;
   }
   if (plan.problems) { const b = builds[plan.which]!; b.problems = [...plan.problems]; b.fixes = [...(plan.fixes ?? [])]; }
-  cardTab = plan.which; cardsAlert = plan.alert; focusAfter = plan.focus; view = 'home';
+  cardTab = plan.which; cardsAlert = plan.alert; focusAfter = plan.focus; showBuilder();
   return null;
 }
 /** A build with anything booked in it; an untouched builder (opened for a big Saturday) still means the booker's card. */
@@ -1684,6 +1698,11 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     // The call of the main event (BACKLOG 78) is the same: its finish or winner once picked, else the call's heading.
     focusAfter = lastPaperDue() ? 'results-title' : builds[cardTab] && step?.kind === 'decision' && step.decision.kind === 'cards'
       ? (cur?.wrestlers && cur.finish ? `finish-${cur.finish}` : cur?.wrestlers && cur.plannedWinner ? `winner-${cur.plannedWinner}` : builds[cardTab]!.call ? 'call-title' : 'bout-title') : 'desk-title';
+    // That bout is on the Card tab (hub T5, spec §5's resume rule): the builder and the call in progress are there, not
+    // on Home. Anything else resumes Home, an unread paper's banner and the year's review first among them.
+    view = !lastPaperDue() && !dueReview() && builds[cardTab] && step?.kind === 'decision' && step.decision.kind === 'cards' ? 'card' : 'home';
+    dropPanel();
+    if (view === 'home' && focusAfter === 'desk-title' && !dueReview()) focusAfter = 'home-title';
     render();
   } catch (e) {
     game = null;
@@ -1725,6 +1744,8 @@ function resetViews(): void {
 /** Switch to a tab (D134 M1), its tab focused; the calendar and the talent board now live in the Feuds and Roster views. */
 function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = []): void {
   view = tab === 'calendar' ? 'feuds' : tab === 'talent' ? 'roster' : tab;
+  // A tab is a page of its own: a panel open over Home closes (hub T5).
+  dropPanel();
   // A tab opens the pile on the newest paper; showInboxItem opens it on the one it asks for.
   if (view === 'inbox' && !keepInboxOpen) inboxOpen = null;
   booksTowns = view === 'books' && towns.length ? [...new Set(towns)] : null;
@@ -1899,7 +1920,11 @@ function afterChange(): void {
   delegateOpen = false;
   if (builds.week !== game.world.week + 1) builds = { week: game.world.week + 1 };
   if (heldCards && (heldCards.week !== game.world.week + 1 || step.kind === 'invalid' || (step.kind === 'decision' && step.decision.kind !== 'cards' && step.decision.kind !== 'owner'))) heldCards = null;
-  if (heldCards && step.kind === 'decision' && step.decision.kind === 'cards') cardsNotice = restoreHeld(step.decision);
+  if (heldCards && step.kind === 'decision' && step.decision.kind === 'cards') {
+    cardsNotice = restoreHeld(step.decision);
+    // Said on Home too (hub T5): the Office confirmed from a door off its step lands there, away from the Cards' bar.
+    if (cardsNotice) { if (committed?.fresh) committed = { ...committed, text: `${committed.text} ${cardsNotice}` }; else announce(cardsNotice); }
+  }
   // A call stands only on the cards it was locked into (the final review): with no cards edit of the player's left (a
   // save whose edit was dropped, an Office change that brought the booker's cards back), the call opens afresh.
   if (step.kind === 'decision' && step.decision.kind === 'cards' && game.called?.week === game.world.week + 1 && game.draft?.key !== 'cards') delete game.called;
@@ -1909,7 +1934,10 @@ function afterChange(): void {
   if (step.kind !== 'invalid' && (step.kind !== 'decision' || step.decision.kind !== 'cards')) { if (builds.loop || builds.big) builds = settled(); }
   reconcileGuide();
   focusDesk = true;
+  // An answer closes its panel and returns Home (hub T5, spec §3); a Change door shows the step it took back.
   view = 'home';
+  dropPanel();
+  if (landing) { const to = landing; landing = null; landOn(to); }
 }
 
 /**
@@ -2440,7 +2468,8 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
 function commitWeek(result: TickResult): void {
   if (!game) return;
   // The one plan check (I141): the week's decisions stay as they are, and the desk shows the question.
-  if (planStops(result)) { afterChange(); focusAfter = 'plan-ask'; save(); render(); return; }
+  // A plan stop asks at once, in the plans' panel (hub T5, A5), as it once did at the head of the desk.
+  if (planStops(result)) { afterChange(); save(); openPanel('plans', 'week-answer', null, 'plan-ask'); return; }
   planAck = null;
   applyWeek(result);
   // The week's results come first, the morning after (D140); the first-week guide shows its own result instead, unless
@@ -2503,9 +2532,13 @@ function render(): void {
   }
   applyMotion();
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
+  // A panel whose call is gone closes before anything is drawn (hub T5, A3).
+  if (panel && game && (screen === 'play' || screen === 'end')) settlePanel();
   const content = screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen();
   // In a game, the frame goes around the page (hub T4): built after it, from the state the page has just settled.
   frameContent = game && (screen === 'play' || screen === 'end') ? content : null;
+  // The panel's nodes are built after the page's, from the same state; refreshFrame reuses them.
+  framePanel = frameContent ? panelProps() : null;
   mountApp(app, frameContent ? { inGame: true, content: frameContent, ...frameProps() } : { inGame: false, content });
   if (feedback) {
     const dlg = feedbackDialog();
@@ -2577,8 +2610,9 @@ function render(): void {
     return;
   }
   if (newDecision) {
-    // A new decision: bring its heading into view and give it focus (I111).
-    const head = document.getElementById('desk-title');
+    // A new decision: bring its heading into view and give it focus (I111); on Home, with the desk in its panels and
+    // tabs (hub T5), Home's own heading.
+    const head = document.getElementById('desk-title') ?? (view === 'home' ? document.getElementById('home-title') : null);
     head?.scrollIntoView({ block: 'start' });
     head?.focus({ preventScroll: true });
   } else if (focusedId) {
@@ -3290,7 +3324,23 @@ function resultsDueNow(): boolean {
   const last = game!.reports.at(-1);
   return !!last && (resultsOpen || game!.resultsDue === last.week);
 }
-/** Home under the frame (hub T4): the week's results, the year's review, or This week's desk as it was; another tab's page. */
+/**
+ * What the last answer committed (D146), on Home under the calls (hub T5): said once, from #announcer, where a panel
+ * closed by the answer returns. The Ready desk's own bar says it at the run.
+ */
+function homeCommit(): HTMLElement | null {
+  const c = committed;
+  if (!c || (c.where === 'run' && step?.kind === 'done')) return null;
+  if (c.fresh) announce(c.text);
+  c.fresh = false;
+  return h('p', { class: 'msg ok home-commit', id: 'home-commit' }, ic('check', 14), h('span', {}, c.text));
+}
+/**
+ * Home under the frame (hub T4): the week's results, the year's review, or This week; another tab's page. This week's
+ * desk is in the panels and the Card and Office tabs (hub T5), apart from the Ready desk at the run, which keeps the
+ * receipt and its Change links here until the home screen's big panel carries them (hub T6). What a panel hosts stands
+ * aside while it's open, so no id is on the page twice.
+ */
 function playScreen(): HTMLElement[] {
   const last = game!.reports.at(-1);
   return [view !== 'home' ? viewPanel(view)
@@ -3299,7 +3349,8 @@ function playScreen(): HTMLElement[] {
     : dueReview() ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, reviewPanel(dueReview()!))) : h('div', { class: 'layout', 'data-view': 'week' },
       h('main', {}, folded(weekTurn()), !introDismissed && !game!.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null,
         // While the first-week guide shows how it went, the full review stays on the desk; otherwise one line (D140).
-        last ? (game!.guide?.step === 'result' && step?.kind === 'decision' && step.decision.kind === 'owner' ? [weekReview(last, recap), guideCoach('results')] : folded(lastWeekLine(last))) : null, desk(), weekFeudPanels(), goalsPanel()),
+        last ? (game!.guide?.step === 'result' && step?.kind === 'decision' && step.decision.kind === 'owner' ? [weekReview(last, recap), guideCoach('results')] : folded(lastWeekLine(last))) : null,
+        homeCommit(), step?.kind === 'done' ? desk() : null, panel === 'goals' ? null : weekFeudPanels(panel === 'headliner'), panel === 'goals' ? null : goalsPanel()),
     )].filter((x): x is HTMLElement => x !== null);
 }
 /** What stands above the page in the frame: the storage warning, an unsaved finale, the playtest banner, the start notice. */
@@ -3324,7 +3375,7 @@ function deskOnScreen(): boolean {
  */
 function officeReason(cal: Parameters<typeof isEventBudgetWeek>[0]): OfficeReason | null {
   const g = game!, gs = g.guide?.step;
-  if (g.officeOpen === g.world.week + 1) return 'changing';
+  if (g.officeOpen === g.world.week + 1 || officeTouched()) return 'changing';
   if (g.reports.length === 0) return 'opening';
   if (isEventBudgetWeek(cal, C)) return 'budget';
   if (tvOfferDue(g.world)) return 'tv';
@@ -3332,6 +3383,16 @@ function officeReason(cal: Parameters<typeof isEventBudgetWeek>[0]): OfficeReaso
   if (satVisitor()) return 'visitor';
   if (bidsShown()) return 'bids';
   return gs === 'price' || gs === 'result' ? 'held' : null;
+}
+/**
+ * The Office changed on its desk and not yet confirmed (hub T5): this week's draft no longer the office's own, so a
+ * panel closed with ✕ leaves its call reading "not confirmed". Keys sorted, so the draft's own order doesn't count.
+ */
+function officeTouched(): boolean {
+  const g = game!, s = step;
+  if (s?.kind !== 'decision' || s.decision.kind !== 'owner' || g.draft?.key !== 'owner' || g.draft.week !== g.world.week + 1) return false;
+  const norm = (x: unknown): string => JSON.stringify(x, (_k, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, y]) => y !== undefined).sort(([a], [b]) => a.localeCompare(b))) : v));
+  return norm(g.draft.value) !== norm(clearEchoedPicks(ownerInit(s.decision.proposal), s.decision.proposal));
 }
 /**
  * Where the engine's week stands, for the frame's view models: each decision by its kind, the finished week as Run. A
@@ -3440,17 +3501,170 @@ function toCardControl(which: 'loop' | 'big', find: () => HTMLElement | null): v
 /** Fix the card: the row that blocks the card. */
 const toBlockingRow = (focus: string) => toCardControl(focus.startsWith('big') ? 'big' : 'loop', () => document.getElementById(focus));
 /**
- * Call the main event or Finish the card: the step's own control on the page, the call's Lock or the builder bar's
- * primary, or, while Lock waits on a pick, the first step still open (hub T5's call panel takes over the call's half).
+ * Call the main event or Finish the card: the step's own control on the page. The call's Lock once its picks are made;
+ * else the active bout's current step, the first one still open (A2); else the builder bar's primary.
  */
-const pageAction = (): HTMLElement | null => document.querySelector<HTMLElement>('#call-lock:not(:disabled), #action-bar button.primary:not([hidden]):not(:disabled)')
+const pageAction = (): HTMLElement | null => document.querySelector<HTMLElement>('#call-lock:not(:disabled)')
   ?? document.querySelector<HTMLElement>('#view-card fieldset.bout-step:not(.waiting):not(:has([aria-pressed="true"]))')
+  ?? document.querySelector<HTMLElement>('#action-bar button.primary:not([hidden]):not(:disabled)')
   ?? document.getElementById('complete-card');
+// ---- the panels (hub T5, spec §3) ------------------------------------------------------------------------------------
+
+const atCardsStep = (): boolean => step?.kind === 'decision' && step.decision.kind === 'cards';
+/** The panel's state gone, with nothing rendered: an answer, a tab, or the builder took its place. */
+function dropPanel(): void { panel = null; panelOpener = null; panelCall = null; }
 /**
- * Press the week button (spec §4). Until the panels arrive (hub T5), a call goes to the tab that holds it: the Office's
- * to the Office tab, the main event's and the card's to the Card tab at its own control (Lock, or the builder bar's
- * primary), any other step's to Home's desk. Fix the card goes to its blocking row; a plan stop to Home's #plan-ask
- * (until the plans panel); a refused answer to Home's desk; the results and the review on, to Home.
+ * Open a panel over Home (spec §3): `opener` is where focus goes back when it closes without an answer, `call` the call
+ * it answers (it closes once that call is gone). The builder never goes in a panel (A2): at the cards step a request
+ * for the step's desk goes to the Card tab; at the run, the Ready desk is Home's.
+ */
+function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus = 'panel-title'): void {
+  if (k === 'step' && atCardsStep()) { toCard(); return; }
+  if (k === 'step' && step?.kind === 'done') { dropPanel(); view = 'home'; dialogFor = null; focusDesk = true; render(); return; }
+  panel = k; panelOpener = opener; panelSerial++; panelWeek = game?.world.week ?? -1;
+  panelCall = call ? { key: call.key, stamp: call.stamp, title: call.title } : null;
+  view = 'home';
+  dialogFor = null;
+  focusAfter = focus;
+  render();
+}
+/** ✕ or Escape: the panel closes without an answer, and focus goes back to the call that opened it (spec §3, §9). */
+function closePanel(): void {
+  if (!panel) return;
+  const back = panelOpener;
+  dropPanel();
+  focusAfter = back;
+  render();
+  if (!document.activeElement || document.activeElement === document.body) document.getElementById('home-title')?.focus();
+}
+/**
+ * The panel's lifecycle (A3): one whose call is gone (the call locked in it, a build finished, December's plan made, a
+ * plan fixed) closes to Home, its commit line kept and focus on the week button, the one press on; and nothing stays
+ * open over the results, the year's review or the finale.
+ */
+function settlePanel(): void {
+  if (!panel || !game) return;
+  const away = screen !== 'play' || resultsDueNow() || !!dueReview() || game.world.week !== panelWeek;
+  const pc = panelCall;
+  const gone = away || (pc !== null && !callsFor(weekFacts()).some((c) => c.key === pc.key && c.stamp === pc.stamp));
+  if (!gone) return;
+  dropPanel();
+  view = 'home';
+  if (away) return;
+  const wf = weekFacts(), next = nextAction(wf, callsFor(wf));
+  focusAfter = next?.id ?? 'home-title';
+}
+/** The Card tab at what the week needs there: the call on the Card tab, the bout being built, or the card itself. */
+function toCard(): void {
+  const s = step;
+  const rules = s?.kind === 'decision' && s.decision.kind === 'cards' ? cardsRules(s.decision) : null;
+  const which = rules ? rules.calling() ?? rules.building()[0] ?? null : null;
+  dropPanel();
+  if (which) { toCardControl(which, pageAction); return; }
+  openFile('card');
+}
+/** Where the builder works (A2): the Card tab at the cards step, any panel closed; the caller renders. */
+function showBuilder(): void {
+  dropPanel();
+  view = atCardsStep() ? 'card' : 'home';
+}
+/** The week's first owed call, the main event's own aside: what a step's panel answers. */
+function firstOwed(calls: readonly Call[] = callsFor(weekFacts())): Call | null {
+  return calls.find((c) => c.stamp === 'owed' && c.kind !== 'call') ?? null;
+}
+/** The current step's desk: the Card tab at the cards, Home's Ready desk at the run, the step's panel otherwise. */
+function toStepDesk(): void {
+  if (atCardsStep()) { toCard(); return; }
+  if (!step || step.kind === 'done') { openFile('home'); return; }
+  const c = firstOwed();
+  openPanel('step', c ? callOpenId(c) : 'home-title', c);
+}
+/**
+ * After a Change door's answer is taken back (afterChange): the step it reopened, shown. The cards on the Card tab, the
+ * Office on the Office tab when that's where Change was pressed, any other step in its panel. Nothing is rendered.
+ */
+function landOn(to: 'desk' | 'office'): void {
+  const s = step;
+  if (atCardsStep()) { view = 'card'; return; }
+  if (to === 'office' && s?.kind === 'decision' && s.decision.kind === 'owner') { view = 'office'; return; }
+  if (!s || s.kind === 'done') return;
+  const c = firstOwed();
+  panel = 'step'; panelOpener = c ? callOpenId(c) : 'home-title'; panelSerial++; panelWeek = game?.world.week ?? -1;
+  panelCall = c ? { key: c.key, stamp: c.stamp, title: c.title } : null;
+}
+/**
+ * Change the Office after it was answered (A1, spec §3): at the cards step through changeOffice, which holds the call
+ * and the built bouts and gives them back; before it, by taking the answer back. Every Change door of the Office.
+ */
+function reopenOffice(): void {
+  if (atCardsStep()) changeOffice(); else changeAnswer('owner');
+}
+/** A call card's Open (spec §2): its panel, or the Card tab for the card in progress. */
+function openCallCard(c: Call): void {
+  if (c.tab === 'card') { toCard(); return; }
+  // The underpaid and the prices are the Office's: its desk while the Office is the step, else the Office as answered.
+  const k: PanelKey = c.panel === 'office' && step?.kind === 'decision' && step.decision.kind === 'owner' ? 'step' : c.panel;
+  if (k === 'call' && view === 'card' && atCardsStep()) { toCard(); return; }
+  openPanel(k, callOpenId(c), c);
+}
+/**
+ * The Office as answered (spec §3's off-step views), in a panel or on the Office tab: read-only, its receipt row and a
+ * Change that reopens it; before the Office's step, what comes first, with that call's button.
+ */
+function officeOffStep(where: 'panel' | 'tab'): HTMLElement {
+  const at = stepKindOf(step);
+  const before = at === 'renewal' || at === 'recovery';
+  if (before || !game?.answers.owner) return stepElsewhere('office', where === 'tab' ? 'office' : 'office-panel');
+  const row = receipt().find((x) => x.key === 'owner');
+  return h('section', { class: 'stack off-step', id: `office-answered${where === 'tab' ? '' : '-panel'}`, 'aria-label': 'The office as answered' },
+    row ? receiptRows([row], `office-receipt${where === 'tab' ? '' : '-panel'}`) : null,
+    h('p', { class: 'note', id: `office-change-line${where === 'tab' ? '-tab' : '-panel'}` }, 'Changing the office reopens it; the week waits until you confirm.'),
+    h('div', { class: 'row' }, h('button', { id: where === 'tab' ? 'office-change-tab' : 'office-change-panel', 'aria-describedby': `office-change-line${where === 'tab' ? '-tab' : '-panel'}`, onclick: reopenOffice }, ic('edit', 14), 'Change the office')));
+}
+/** The cards as approved (the Card tab past the cards step): their receipt row and a Change that reopens them. */
+function cardsOffStep(): HTMLElement {
+  const row = receipt().find((x) => x.key === 'cards');
+  if (!row) return stepElsewhere('card');
+  return h('section', { class: 'stack off-step', id: 'cards-answered', 'aria-label': 'The cards as approved' },
+    receiptRows([row], 'cards-receipt'),
+    h('p', { class: 'note', id: 'card-change-line' }, 'Changing the cards reopens them as you approved them; the week waits until you approve them again.'),
+    h('div', { class: 'row' }, h('button', { id: 'card-change', 'aria-describedby': 'card-change-line', onclick: () => changeAnswer('cards') }, ic('edit', 14), 'Change the cards')));
+}
+/** Receipt rows read-only (the off-step views): what was answered and whose it is. */
+function receiptRows(rows: readonly ReceiptRow[], id: string): HTMLElement {
+  return h('ul', { class: 'receipt', id }, rows.map((x) => h('li', {},
+    h('b', {}, x.what), h('span', { class: 'note' }, x.detail), h('span', { class: `whose${x.mine ? ' mine' : ''}` }, x.mine ? 'yours' : 'office'))));
+}
+/** What each panel hosts (spec §3): today's section renderers, unchanged. */
+function panelContent(k: PanelKey): { title: string; nodes: Node[] } {
+  const s = step!, t = panelCall?.title;
+  const some = (...xs: Array<HTMLElement | null>): Node[] => xs.filter((x): x is HTMLElement => x !== null);
+  switch (k) {
+    case 'step': return { title: t ?? deskTitle(s), nodes: [desk()] };
+    case 'call': return { title: t ?? 'Call the main event', nodes: atCardsStep() ? [desk('call')] : [] };
+    case 'office': return { title: t ?? 'The office', nodes: [officeOffStep('panel')] };
+    case 'headliner': return { title: t ?? 'December headliner', nodes: some(headlinerPanel()) };
+    case 'plans': return { title: 'Your plans', nodes: some(plansStrip(true)) };
+    case 'goals': return { title: 'Goals', nodes: some(weekFeudPanels(), goalsPanel()) };
+  }
+}
+/** The open panel's props, built with the page in render() and kept for refreshFrame, which redraws the frame alone. */
+let framePanel: FrameProps['panel'] = null;
+function panelProps(): FrameProps['panel'] {
+  if (!panel || !game || screen !== 'play') return null;
+  const c = panelContent(panel);
+  return { id: `${panel}-${panelSerial}`, kind: panel, title: c.title, nodes: c.nodes, onClose: closePanel };
+}
+/** A call's portrait: the wrestler it's about, when one is named (the underpaid by id, a renewal or refusal by name). */
+function callFace(c: Call): Node | null {
+  const id = c.kind === 'underpaid' ? c.key.slice('underpaid:'.length) : c.who ? idByName(c.who) : null;
+  return id ? face(id, 48) : null;
+}
+/**
+ * Press the week button (spec §4). An owed call opens its panel (the Office's, a renewal's, a refusal's, the plans at a
+ * plan stop); Call the main event opens the call's panel, or on the Card tab goes to the call there; Fix the card goes
+ * to its blocking row and Finish the card to the bout being built, on the Card tab (the builder is never in a panel);
+ * the results and the review on, to Home.
  */
 function runNext(a: NextAction): void {
   const s = step;
@@ -3465,28 +3679,33 @@ function runNext(a: NextAction): void {
     return;
   }
   // The results and the year's review lead Home from whichever tab the press came from (spec §4, §5).
-  if (a.act === 'continue') { view = 'home'; dialogFor = null; continueFromResults(); return; }
-  if (a.act === 'review') { view = 'home'; dialogFor = null; continueReview(); return; }
-  if (a.act === 'card' && a.focus) { toBlockingRow(a.focus); return; }
-  if (a.panel === 'call' || a.act === 'card') {
-    const rules = s?.kind === 'decision' && s.decision.kind === 'cards' ? cardsRules(s.decision) : null;
-    const which = !rules ? null : a.panel === 'call' ? rules.calling() : rules.building()[0] ?? null;
-    if (which) { toCardControl(which, pageAction); return; }
+  if (a.act === 'continue') { view = 'home'; dialogFor = null; dropPanel(); continueFromResults(); return; }
+  if (a.act === 'review') { view = 'home'; dialogFor = null; dropPanel(); continueReview(); return; }
+  if (a.act === 'card') { if (a.focus) toBlockingRow(a.focus); else toCard(); return; }
+  const calls = callsFor(weekFacts());
+  if (a.panel === 'plans') { openPanel('plans', a.id, null, planAsk ? 'plan-ask' : 'panel-title'); return; }
+  if (a.panel === 'call') {
+    const c = calls.find((x) => x.kind === 'call') ?? null;
+    if (view === 'card') { toCard(); return; }
+    // The call's next pick, or Lock once the picks are made (spec §6: the one primary does the step).
+    openPanel('call', c ? callOpenId(c) : a.id, c, 'call-title');
+    const at = document.querySelector<HTMLElement>('dialog.panel #call-lock:not(:disabled)') ?? document.querySelector<HTMLElement>('dialog.panel fieldset.bout-step:not(.waiting):not(:has([aria-pressed="true"]))');
+    const el = at && at.matches('fieldset') ? at.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? at : at;
+    if (at && el) { at.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }
+    return;
   }
-  if (s?.kind === 'invalid' || s?.kind === 'error') { view = 'home'; dialogFor = null; focusDesk = true; render(); return; }
-  if (a.panel === 'plans') { view = 'home'; dialogFor = null; focusAfter = planAsk ? 'plan-ask' : 'plans-strip'; render(); return; }
-  const at = stepKindOf(s);
-  const to: View = a.act === 'card' || a.panel === 'call' || (a.panel === 'step' && at === 'cards') ? 'card' : a.panel === 'office' || (a.panel === 'step' && at === 'owner') ? 'office' : 'home';
-  if (to === 'home') { view = 'home'; focusDesk = true; render(); return; }
-  openFile(to);
+  const c = firstOwed(calls);
+  if (c) { openCallCard(c); return; }
+  toStepDesk();
 }
-/** The frame around the page (hub T4): the view models, today's top-bar elements, the week button and its guard. */
+/** The frame around the page (hub T4): the view models, today's top-bar elements, the week button, Home's calls and the panel. */
 function frameProps(): FrameProps {
   const wf = weekFacts(), calls = callsFor(wf);
   const week = weekAction(wf, calls);
   const fm = frameModel(frameFacts(wf, calls));
   // A finished run's finale stands alone: no tabs, the menu still there.
   const finale = screen === 'end' && !lastPaperDue();
+  const home = screen === 'play' && view === 'home' && !wf.results && !wf.review;
   return {
     frame: finale ? { ...fm, tabsHidden: true } : fm,
     brand: frameBrand(),
@@ -3496,6 +3715,11 @@ function frameProps(): FrameProps {
     banners: finale ? [] : banners(),
     steps: deskOnScreen() ? weekSteps() : null,
     guard: guardBar,
+    calls: home ? calls : null,
+    onCall: openCallCard,
+    callFace,
+    promotion: game!.world.promotion?.name ?? profile().shortName,
+    panel: framePanel,
   };
 }
 
@@ -4472,7 +4696,7 @@ function openFeudBout(which: 'loop' | 'big', slots: Array<BoutPlan | null>, at: 
   builds = { ...builds, week: game!.world.week + 1, started: true, [which]: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: at, listOpen: false, problems: [], fixes: [], suggested } };
   feudAsk = null;
   cardTab = which;
-  view = 'home';
+  showBuilder();
   focusAfter = locked ? 'bout-title' : 'step-winner';
   save(); render();
 }
@@ -4695,20 +4919,27 @@ function viewPanel(v: Exclude<View, 'home'>): HTMLElement {
   const body = v === 'feuds' ? [boxed('feuds-board-panel', feudsBoard())]
     : v === 'roster' ? [boxed('talent-panel', talentScreen())] : v === 'inbox' ? [inboxFile()] : v === 'books' ? [booksFile()]
     : v === 'circuit' ? [circuitPage()]
-    : v === 'card' ? [step?.kind === 'decision' && at === 'cards' ? desk() : stepElsewhere('card')]
-    : [step?.kind === 'decision' && at === 'owner' ? desk() : stepElsewhere('office')];
+    // The Card and Office tabs (hub T5): the desk at their step; before it, what comes first; after it, the answer as
+    // taken, read-only, with Change. Visiting never changes an answer.
+    : v === 'card' ? [step?.kind === 'decision' && at === 'cards' ? desk() : stepBefore('cards') ? stepElsewhere('card') : cardsOffStep()]
+    : [step?.kind === 'decision' && at === 'owner' ? desk() : officeOffStep('tab')];
   return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, 'aria-label': title }, ...body);
 }
-/** The Card or the Office tab away from its step (hub T4): one line saying where the week is, with a way there. */
-function stepElsewhere(tab: 'card' | 'office'): HTMLElement {
+/** The engine's order: a broken finish, the renewals, the Office, the cards, a refusal, the broadcast pick, the run. */
+const STEP_ORDER: StepKind[] = ['recovery', 'renewal', 'owner', 'cards', 'refusal', 'broadcast', 'run'];
+/** Whether the week hasn't reached `mine` yet. */
+const stepBefore = (mine: StepKind): boolean => STEP_ORDER.indexOf(stepKindOf(step)) < STEP_ORDER.indexOf(mine);
+/**
+ * The Card or the Office tab away from its step (hub T4): one line saying where the week is, with that call's button
+ * (hub T5: the step's panel, or the Card tab). `id` names it where it stands (the Office's panel has its own).
+ */
+function stepElsewhere(tab: 'card' | 'office', id: string = tab): HTMLElement {
   const at = stepKindOf(step);
   const NAMES: Record<StepKind, string> = { renewal: 'the contract renewals', recovery: 'the broken finish', owner: 'the office', cards: 'the cards', broadcast: 'the broadcast pick', refusal: 'a refusal', run: 'running the week' };
-  // The engine's order: a broken finish, the renewals, the Office, the cards, a refusal, the broadcast pick, the run.
-  const ORDER: StepKind[] = ['recovery', 'renewal', 'owner', 'cards', 'refusal', 'broadcast', 'run'];
   const mine: StepKind = tab === 'card' ? 'cards' : 'owner';
-  const text = ORDER.indexOf(at) < ORDER.indexOf(mine) ? `First this week: ${NAMES[at]}.` : `${tab === 'card' ? 'The cards are' : 'The office is'} settled for this week. Now: ${NAMES[at]}.`;
-  const to: View = at === 'cards' ? 'card' : at === 'owner' ? 'office' : 'home';
-  return h('p', { class: 'view-line', id: `${tab}-elsewhere` }, text, ' ', h('button', { class: 'link', id: `${tab}-elsewhere-go`, onclick: () => openFile(to) }, 'Go there'));
+  const text = stepBefore(mine) ? `First this week: ${NAMES[at]}.` : `${tab === 'card' ? 'The cards are' : 'The office is'} settled for this week. Now: ${NAMES[at]}.`;
+  const c = at === 'cards' || at === 'run' ? null : firstOwed();
+  return h('p', { class: 'view-line', id: `${id}-elsewhere` }, text, ' ', h('button', { class: 'link', id: `${id}-elsewhere-go`, onclick: toStepDesk }, c ? `Open: ${c.title}` : 'Go there'));
 }
 /** The Circuit tab (hub T4): the circuit's card as a page, and the calendar, which stays in Feuds until the map (step 3). */
 function circuitPage(): HTMLElement {
@@ -4968,8 +5199,8 @@ function introPanel(): HTMLElement {
 }
 
 /** This week's feud panels (D209, moved from the Feuds tab): the scenario's goal panel, the Classic strip and the three questions. */
-function weekFeudPanels(): HTMLElement | null {
-  const parts = [bidsRun() ? bidsPanel() : null, headlinerPanel(), classicStrip()].filter((x): x is HTMLElement => x !== null);
+function weekFeudPanels(noHeadliner = false): HTMLElement | null {
+  const parts = [bidsRun() ? bidsPanel() : null, noHeadliner ? null : headlinerPanel(), classicStrip()].filter((x): x is HTMLElement => x !== null);
   return parts.length ? h('section', { class: 'panel week-feuds' }, parts) : null;
 }
 /** The run's first goal in a line (BACKLOG 78), for the call. */
@@ -6137,7 +6368,8 @@ function yearsTable(): HTMLElement | null {
 
 // ---- the desk ---------------------------------------------------------------------
 
-function desk(): HTMLElement {
+/** This week's desk: the step's head and its section. `call` (hub T5): at the cards, the call's panel, its section alone. */
+function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
   const w = game!.world;
   const s = step!;
   const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert', renewal: 'edit', broadcast: 'tv' } as const)[s.decision.kind];
@@ -6152,7 +6384,7 @@ function desk(): HTMLElement {
   if (s.kind === 'done') body = runWeekPanel(s.result);
   else if (s.kind === 'invalid') body = invalidPanel(s.key, s.message);
   else if (s.kind === 'error') body = errorPanel(s.message);
-  else body = decisionPanel(s.decision);
+  else body = s.decision.kind === 'cards' ? cardsPanel(s.decision, mode) : decisionPanel(s.decision);
   // Built after the body, which creates this decision's draft and sets the desk's bar (D146).
   const bar = deskBar as BarSpec | null;
   deskBar = null;
@@ -6164,7 +6396,8 @@ function desk(): HTMLElement {
     const k = bar.actions.findIndex((x) => x instanceof HTMLElement && (x.classList.contains('primary') || x.dataset.main === 'true'));
     bar.actions = k < 0 ? [...bar.actions, menu] : [...bar.actions.slice(0, k), menu, ...bar.actions.slice(k)];
   }
-  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, atCards ? showLine() : officeFold(), guideCoach(), plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
+  // The plans strip stands aside while the plans' own panel is up (no id twice, A3).
+  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, atCards ? showLine() : officeFold(), guideCoach(), panel === 'plans' ? null : plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
 }
 /** Whether the bar's Delegate… is open, kept across renders of the same step, and the step it was open on. */
 let delegateOpen = false;
@@ -6373,7 +6606,8 @@ function applyPlanFix(c0: PlanConflict): void {
   const fix = c.fix;
   if (!fix || !game) return;
   planAsk = null;
-  view = 'home';
+  // The desk the fix lands on: the Card tab at the cards, Home at the run; from the plans' panel, its lifecycle decides.
+  if (!panel) view = atCardsStep() ? 'card' : 'home';
   const note = `Fixed for your plan: ${planText(c.plan, planCtx(), showName)}.`;
   if ('edits' in fix) {
     const now = cardsNow();
@@ -6390,6 +6624,7 @@ function applyPlanFix(c0: PlanConflict): void {
   const n = step.decision.proposal.big.matches.length;
   builds = { ...builds, week: game.world.week + 1, big: { slots: [{ wrestlers: fix.book, blowoff: true, blowoffBy: 'owner' }, ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false }, started: true };
   cardTab = 'big';
+  showBuilder();
   focusAfter = 'bout-title';
   save(); render();
 }
@@ -6403,7 +6638,7 @@ function runReadyWeek(): void {
  * cards break one (the draft at the Cards step, the cards that will run once they're approved), why, with its
  * one-click fix; and the question when a week about to run breaks one.
  */
-function plansStrip(): HTMLElement | null {
+function plansStrip(withAsk = false): HTMLElement | null {
   const g = game;
   if (!g || !step || screen !== 'play') return null;
   const wk = g.world.week + 1, live = activePlans(g.plans ?? [], wk);
@@ -6421,7 +6656,8 @@ function plansStrip(): HTMLElement | null {
     const alt = c.alt ? h('button', { class: 'link', id: `${at}-alt-${c.plan.id}`, onclick: () => applyPlanFix({ ...c, fix: c.alt! }) }, c.alt.label) : null;
     return ('edits' in c.fix) || ('reschedule' in c.fix) || atCards ? [h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label), alt ? [' · ', alt] : null] : null;
   };
-  const ask = planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
+  // The question asks only in the plans' own panel (hub T5, A5).
+  const ask = withAsk && planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
   return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': 'Your plans' },
     ask ? h('div', { class: 'msg warn plan-ask', id: 'plan-ask', tabindex: -1, role: 'alert' },
       h('p', {}, h('b', {}, 'Before this week runs: '), ask.conflicts.length === 1 ? 'it breaks one of your plans.' : `it breaks ${ask.conflicts.length} of your plans.`),
@@ -6461,13 +6697,13 @@ function placePair(a: string, b: string): boolean {
   const n = step.decision.proposal.loop.matches.length;
   const cur = touched(builds.loop) ? builds.loop! : null;
   const slots = cur ? [...cur.slots] : new Array<BoutPlan | null>(n).fill(null);
-  if (slots.some((x) => x?.wrestlers && pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(a, b))) { cardTab = 'loop'; view = 'home'; focusAfter = 'bout-title'; return false; }
+  if (slots.some((x) => x?.wrestlers && pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(a, b))) { cardTab = 'loop'; showBuilder(); focusAfter = 'bout-title'; return false; }
   const at = slots[0] === null ? 0 : cur && slots[cur.active] === null ? cur.active : slots.findIndex((x) => x === null);
   if (at < 0) { cardsNotice = 'The loop card is full: clear a bout to book this pairing.'; return false; }
   slots[at] = { wrestlers: [a, b] };
   builds = { ...builds, week: game.world.week + 1, started: true, loop: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: at, listOpen: false, problems: [], fixes: [] } };
   cardTab = 'loop';
-  view = 'home';
+  showBuilder();
   focusAfter = 'step-winner';
   return true;
 }
@@ -6781,7 +7017,7 @@ function placeBigMain(a: string, b: string): void {
   slots[0] = { wrestlers: [a, b] };
   builds = { ...builds, week: game.world.week + 1, started: true, big: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: 0, listOpen: false, problems: [], fixes: [] } };
   cardTab = 'big';
-  view = 'home';
+  showBuilder();
   focusAfter = 'step-winner';
   save(); render();
 }
@@ -7279,6 +7515,8 @@ function satEndingList() {
 }
 /** Focus his counter in his block at the Office, as the priority line's link does. */
 function toVisitorTerms(): void {
+  // His terms are the Office's (hub T5): from Home's opening, its panel opens first.
+  if (!document.getElementById('visitor') && officeStep()) toStepDesk();
   const el = document.getElementById('visitor');
   el?.scrollIntoView({ block: 'start' });
   (document.getElementById('visitor-counter') ?? el?.querySelector('input, select') as HTMLElement | null)?.focus({ preventScroll: true });
@@ -7587,7 +7825,7 @@ function placePlanMain(a: string, b: string, winner: string, finish: FinishType)
   const segments = big.segments?.filter((g) => on.has(g.wrestlerId) && (g.targetId === undefined || on.has(g.targetId)));
   delete builds.big;
   cardTab = 'big';
-  view = 'home';
+  showBuilder();
   focusAfter = 'sat-plan-booked';
   setDraft('cards', { ...cards, big: { ...big, matches, ...(segments ? { segments } : {}) } });
 }
@@ -8016,7 +8254,7 @@ function recapOffer(r: Recap): HTMLElement | null {
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'recap-accept', onclick: go('accept') }, 'Accept the pilot and play on'),
       h('button', { id: 'recap-decline', onclick: go('decline') }, 'Decline and play on'),
-      h('button', { class: 'ghost', id: 'recap-office', onclick: () => { recap = null; openFile('home'); render(); const el = document.getElementById('tv-offer'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('tv-accept') as HTMLElement | null)?.focus({ preventScroll: true }); } }, 'Open the Office')));
+      h('button', { class: 'ghost', id: 'recap-office', onclick: () => { recap = null; toStepDesk(); const el = document.getElementById('tv-offer'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('tv-accept') as HTMLElement | null)?.focus({ preventScroll: true }); } }, 'Open the Office')));
 }
 
 function deskTitle(s: StepResult): string {
@@ -8055,6 +8293,8 @@ function errorPanel(message: string): HTMLElement {
  */
 function changeAnswer(key: string): void {
   if (!game) return;
+  // The step taken back is shown again (hub T5): the Office on the Office tab where Change was pressed there, else its desk.
+  landing = key === 'owner' && view === 'office' ? 'office' : 'desk';
   const kept = key === 'cards' ? game.answers.cards : undefined;
   const office = key === 'owner' ? game.answers.owner : undefined;
   // A locked call comes back with the cards it was locked into (the final review), even when they match the booker's.
@@ -8107,7 +8347,7 @@ function officeFold(): HTMLElement | null {
   if (!o || step?.kind !== 'decision' || step.decision.kind === 'owner') return null;
   return h('div', { class: 'office-fold', id: 'office-fold' },
     h('span', { class: 'label' }, 'The office'), h('span', { class: 'num', id: 'office-line' }, officeLine(o)),
-    h('button', { class: 'link', id: 'change-office', onclick: changeOffice }, 'Change'));
+    h('button', { class: 'link', id: 'change-office', onclick: reopenOffice }, 'Change'));
 }
 /**
  * The Cards' one line under the show's name (D191): the admission and the office's other calls, which open the Office,
@@ -8125,8 +8365,8 @@ function showLine(): Child {
   return [h('div', { class: 'show-line', id: 'office-fold' },
     auto ? h('span', { class: 'office-auto' }, h('span', { class: 'num', id: 'office-line' }, autoOfficeLine({ price: o.ticketPrice, was: game!.world.promotion?.ticketPrice ?? o.ticketPrice,
       ...(game!.world.admission ? { sat: { price: satPriceOf(o, game!.world.promotion), was: satPriceOf(undefined, game!.world.promotion) } } : {}), also: officeCalls(o, true) }, price)), ' · ',
-      h('button', { class: 'link', id: 'office-change', onclick: changeOffice }, 'Change', h('span', { class: 'sr-only' }, ' the office')))
-      : o ? h('button', { class: 'link', id: 'change-office', onclick: changeOffice }, h('span', { class: 'num', id: 'office-line' }, officeLine(o, true)), h('span', { class: 'sr-only' }, ': change the office')) : null,
+      h('button', { class: 'link', id: 'office-change', onclick: reopenOffice }, 'Change', h('span', { class: 'sr-only' }, ' the office')))
+      : o ? h('button', { class: 'link', id: 'change-office', onclick: reopenOffice }, h('span', { class: 'num', id: 'office-line' }, officeLine(o, true)), h('span', { class: 'sr-only' }, ': change the office')) : null,
     short), p && !p.short ? officePriority() : null];
 }
 /** Reopen the Office from a later step, holding the owner's bouts on the Cards for when they come back. */
@@ -8262,7 +8502,7 @@ function runWeekPanel(r: TickResult): HTMLElement {
     h('p', {}, `Everything for ${weekLabel(r.summary.calendar.week).replace(/^Year \d+ · /, '')} is decided. The shows run ${loopDays(r.summary.calendar.week)}${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
     rows.length ? h('ul', { class: 'receipt', id: 'receipt' }, rows.map((x) => h('li', {},
       h('b', {}, x.what), h('span', { class: 'note' }, x.detail), h('span', { class: `whose${x.mine ? ' mine' : ''}` }, x.mine ? 'yours' : 'office'),
-      x.key === 'owner' || x.key === 'cards' || x.key === 'broadcast' ? h('button', { class: 'link', id: `revise-${x.key}`, onclick: () => changeAnswer(x.key) }, x.key === 'owner' ? 'Change the office decisions' : x.key === 'cards' ? 'Change the cards' : 'Change the broadcast') : null))) : null);
+      x.key === 'owner' || x.key === 'cards' || x.key === 'broadcast' ? h('button', { class: 'link', id: `revise-${x.key}`, onclick: () => (x.key === 'owner' ? reopenOffice() : changeAnswer(x.key)) }, x.key === 'owner' ? 'Change the office decisions' : x.key === 'cards' ? 'Change the cards' : 'Change the broadcast') : null))) : null);
 }
 
 function decisionPanel(d: Decision): Child {
@@ -8774,7 +9014,11 @@ function cardsApproval(d: CardsDecision, fallback?: WeekCards): { run: () => voi
     get blocked() { return r.blocked(); },
   };
 }
-function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
+/**
+ * The Cards step. `call` (hub T5, spec §3): the call's panel, the call's own section (callView) and what sits with it
+ * (the premise, the manager's reply, the Saturday plan), its bar the desk's; never the builder, which is the Card tab's.
+ */
+function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'call' = 'desk'): HTMLElement {
   const cards = draftFor<WeekCards>('cards', () => structuredClone(d.proposal) as WeekCards);
   const roster = d.view.roster;
   const programOf = (a: string, b: string) => d.view.pairs.get(pairKeyOf(a, b))?.program ?? null;
@@ -9160,7 +9404,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     // A loser-leaves-town match goes with its blowoff (the engine's rule for a substitute).
     return out.map((x) => (x === m || x === other ? notBlowoff(x) : x));
   });
-  const active: 'loop' | 'big' = latest().big && cardTab === 'big' ? 'big' : 'loop';
+  const active: 'loop' | 'big' = mode === 'call' && calling() ? calling()! : latest().big && cardTab === 'big' ? 'big' : 'loop';
   const SLOT_NAMES: Record<string, string> = { main: 'Main event', semi: 'Semi', opener: 'Opener', third: 'Third', fourth: 'Fourth', fifth: 'Fifth', sixth: 'Sixth' };
   /** A card as a lineup (D121): one row per bout with its winner, finish, minutes and blowoff; one bout opens for swaps and moves. */
   /**
@@ -9308,6 +9552,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   };
   // ---- building a card bout by bout (D122, I120) ----
   const startBuild = (which: 'loop' | 'big') => {
+    // From the call's panel the build goes to the Card tab (A2: the builder never goes in a panel).
+    showBuilder();
     builds[which] = { slots: new Array<BoutPlan | null>(baseCardOf(d, which).matches.length).fill(null), active: 0, pick: 'feuds', problems: [], fixes: [] };
     clearBadMinutes(which);
     committed = null; // the Office's receipt has done its job once booking starts; the bar is the bout's now (D146)
@@ -10034,7 +10280,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           cr.figs.length ? detailsBox('crowd-details', 'Crowd forecast', cr.figs) : null) : null))(cardCrowds(which)),
         idea ? h('p', { class: 'note booker-why', id: 'call-why' }, h('b', {}, `${jobTitle(idea.job, name(idea.winner))}: `), ideaReason(idea.why, idea.finish, name, pro, level() as IdeaLevel)) : null,
         est.length ? h('p', { class: 'note num', id: 'call-estimate' }, est.join(' · ')) : null,
-        h('button', { class: 'link', id: 'call-change', onclick: () => { delete b.call; b.listOpen = false; focusAfter = 'bout-title'; save(); render(); } }, 'Different pairing or format'));
+        h('button', { class: 'link', id: 'call-change', onclick: () => { delete b.call; b.listOpen = false; showBuilder(); focusAfter = 'bout-title'; save(); render(); } }, 'Different pairing or format'));
     };
     if (b.call) return callView();
     // The bar (D146): Suggest this bout, Booker finishes card, and Lock & next, always in that order and place.
@@ -10316,6 +10562,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       // week's on its row, where it read as a footnote).
       h('button', { class: rule.book, id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel),
       rule.runBooker !== null ? runBookerButton(bigNight, rule.runBooker) : null] };
+  }
+  if (mode === 'call') {
+    return h('div', { class: 'stack' },
+      premiseDeskBox(d),
+      ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
+      satPlanCard(),
+      cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
+      shown);
   }
   return h('div', { class: 'stack' },
     weekChoice(),
@@ -12811,7 +13065,8 @@ const helpOpen = (): boolean => { try { return !!document.querySelector('.help-c
 /** Escape on another tab goes back to Home (D134 M1, hub T4), unless a dialog or a help card is open or a field has focus. */
 try {
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || screen !== 'play' || view === 'home' || dialogFor || helpOpen()) return;
+    // An Escape something nearer already took (the Delegate… menu on the Card tab closing) goes no further.
+    if (e.key !== 'Escape' || e.defaultPrevented || screen !== 'play' || view === 'home' || dialogFor || helpOpen()) return;
     const t = e.target as HTMLElement | null;
     if (t && t.closest('input, select, textarea, dialog')) return;
     openFile('home');

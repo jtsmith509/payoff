@@ -7,9 +7,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { iconSvg } from '../art';
 import { markDetail } from '../marks';
-import type { NextAction, View } from '../hub/facts';
+import type { Call, NextAction, View } from '../hub/facts';
 import type { FrameModel } from '../hub/model';
-import { Legacy } from './mount';
+import { CallList, type CallListProps } from './Home';
+import { Legacy } from './legacy';
+import { Panel, type PanelProps } from './Panel';
 
 /** Today's top-bar elements, built by main.ts with their ids: the crest, the name with the week and dates, the next show, the menu's links. */
 export interface FrameBrand { crest: Node; dates: Node; nextShow: Node | null; menu: readonly Node[] }
@@ -27,6 +29,13 @@ export interface FrameProps {
   steps: Node | null;
   /** The double-press guard (`guardBar`), put on the week button's wrapper once. */
   guard: (el: HTMLElement) => void;
+  /** Home's calls (hub T5), above today's This week content; null on another tab, the results or the year's review. */
+  calls: readonly Call[] | null;
+  onCall: (c: Call) => void;
+  callFace: CallListProps['face'];
+  promotion: string;
+  /** The open panel (hub T5) over the dimmed page; `id` names what opened it, so a new opening mounts a new panel. */
+  panel: (PanelProps & { id: string }) | null;
 }
 
 /** The frame's phone rule (spec §1, the approved mock's 760 px); the old pages keep their own 640 px rules. */
@@ -206,8 +215,10 @@ export function Frame(p: FrameProps & { content: readonly Node[] }) {
       {phone || p.frame.tabsHidden ? null : <Tabs frame={p.frame} onTab={p.onTab} />}
       {p.banners.length ? <div class="frame-banners"><Legacy nodes={p.banners} /></div> : null}
       {p.steps ? <div class="step-strip"><Legacy nodes={[p.steps]} /></div> : null}
+      {p.calls ? <CallList calls={p.calls} face={p.callFace} onCall={p.onCall} promotion={p.promotion} /> : null}
       <Legacy nodes={p.content} />
       {phone ? <BottomBar {...p} /> : null}
+      {p.panel ? <Panel key={p.panel.id} kind={p.panel.kind} title={p.panel.title} nodes={p.panel.nodes} onClose={p.panel.onClose} /> : null}
     </>
   );
 }

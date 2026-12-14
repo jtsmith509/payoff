@@ -128,3 +128,57 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); 
 @media (min-width: 761px) { .week-dock { display: none; } }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .sheet-body { animation: none !important; } }
+
+/* ---- Home's calls (spec §2, §7): a handbill of the week's decisions, each a card with its stamp and one Open ---- */
+.home-calls { margin-bottom: 16px; }
+.calls-box { display: grid; gap: 10px; padding: 14px 16px 16px; background: var(--p-card); border: 2px solid var(--p-ink); outline: 1px solid var(--p-ink); outline-offset: -6px; box-shadow: var(--p-shadow); }
+.calls-head { margin: 0; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .05em; text-transform: uppercase; }
+.call-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.call-card { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 10px; border: 1px solid var(--line-2); background: var(--p-paper); }
+.call-card.stamp-owed { border-left: 4px solid var(--p-red); }
+.call-card.stamp-waiting { opacity: .62; border-style: dashed; }
+.call-pic { display: grid; place-items: center; width: 48px; height: 48px; border: 2px solid var(--p-paper); outline: 1px solid var(--line-2); background: var(--p-tab); overflow: hidden; }
+.call-pic svg { display: block; width: 48px; height: 48px; filter: sepia(.15); }
+.call-pic .icw svg { width: 22px; height: 22px; }
+.call-text { display: grid; gap: 1px; min-width: 0; }
+.call-name { font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
+.call-line { font-size: 13px; color: var(--p-muted); }
+.call-stamp { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1.5px solid currentColor; font-family: var(--display); font-weight: 700; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.call-stamp.stamp-owed { color: var(--p-red); }
+.call-stamp.stamp-yours { color: var(--p-ink); }
+.call-stamp.stamp-waiting, .call-stamp.stamp-optional { color: var(--p-muted); border-style: dashed; }
+.call-open { min-height: 44px; min-width: 64px; }
+@media (max-width: 760px) {
+  .call-card { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  .call-stamp { grid-column: 2; justify-self: start; }
+  .call-open { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* ---- panels (spec §3, A2): a native dialog over the dimmed page; desk-wide on a desktop, the call's 480 px; a sheet on a phone ---- */
+dialog.panel {
+  --ink: var(--p-ink); --ink-2: var(--p-ink); --muted: var(--p-muted);
+  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; width: min(940px, calc(100vw - 48px)); max-width: none; height: 100%; max-height: none;
+  flex-direction: column; gap: 0; overflow: hidden; background: var(--p-paper) var(--p-stock) repeat; background-blend-mode: multiply; color: var(--p-ink);
+  border: 0; border-left: 2px solid var(--p-ink); box-shadow: -6px 0 0 color-mix(in srgb, var(--p-ink) 35%, transparent);
+}
+dialog.panel[data-kind="call"] { width: min(480px, calc(100vw - 48px)); }
+dialog.panel[open] { display: flex; }
+dialog.panel:not([open]) { display: none; }
+dialog.panel::backdrop { background: rgba(5, 8, 15, .5); }
+.panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--p-band); color: var(--p-on-band); border-bottom: 4px solid var(--p-gold); }
+.panel-head h2 { margin: 0; min-width: 0; font-family: var(--display); font-weight: 800; font-size: 22px; line-height: 1.1; letter-spacing: .05em; text-transform: uppercase; color: var(--p-on-band); }
+.panel-head h2:focus-visible { outline: 2px solid #f2c46b; outline-offset: 4px; }
+.panel-close { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 1px solid color-mix(in srgb, var(--p-on-band) 50%, transparent); border-radius: 0; background: none; color: var(--p-on-band); font-size: 18px; }
+.panel-close:focus-visible { outline: 2px solid #f2c46b; outline-offset: 2px; }
+.panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 14px; align-content: start; padding: 16px 20px 28px; }
+.panel-body > * { min-width: 0; }
+.off-step .receipt { margin: 0; }
+:root[data-motion="on"] dialog.panel[open] { animation: panel-in .18s ease-out; }
+@keyframes panel-in { from { transform: translateX(100%); } }
+@media (max-width: 760px) {
+  dialog.panel, dialog.panel[data-kind="call"] { inset: auto 0 0 0; width: 100%; height: auto; max-height: 92vh; border-left: 0; border-top: 2px solid var(--p-ink); box-shadow: 0 -8px 20px -12px rgba(0, 0, 0, .5); }
+  .panel-head { padding: 10px 16px; }
+  .panel-body { padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  :root[data-motion="on"] dialog.panel[open] { animation-name: sheet-up; }
+}
+@media (prefers-reduced-motion: reduce) { dialog.panel { animation: none !important; } }

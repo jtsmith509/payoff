@@ -4,10 +4,11 @@
  * stay as they are.
  */
 import { render } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Frame, type FrameProps } from './Frame';
+import { Legacy } from './legacy';
 
 export type { FrameBrand, FrameProps } from './Frame';
+export { Legacy } from './legacy';
 
 /** The current screen's nodes, built by `render()` each time; in a game (`screen` play or end), the frame's too. */
 export type AppProps = { inGame: false; content: readonly Node[] } | (FrameProps & { inGame: true; content: readonly Node[] });
@@ -16,16 +17,6 @@ export type AppProps = { inGame: false; content: readonly Node[] } | (FrameProps
 const root = document.createElement('div');
 root.id = 'frame-root';
 root.style.display = 'contents';
-
-/**
- * Hosts DOM nodes built outside Preact. They are moved in by a layout effect, which Preact flushes before `render`
- * returns, so the caller can focus and scroll them right after mounting.
- */
-export function Legacy({ nodes }: { nodes: readonly Node[] }) {
-  const el = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { el.current?.replaceChildren(...nodes); }, [nodes]);
-  return <div ref={el} style={{ display: 'contents' }} />;
-}
 
 function App(props: AppProps) {
   return props.inGame ? <Frame {...props} /> : <Legacy nodes={props.content} />;
