@@ -72,6 +72,16 @@ function serve() {
       if (typeof hook === 'number') setTimeout(answer, hook); else answer();
       return;
     }
+    // The match show's art and sounds (the match-show plan, Task 7): served as the finishes are. `globalThis.__flashBlock`
+    // is the test hook, from Node: 'block' answers every /flashes/ file 404.
+    const beside = /^\/(flashes|sounds)\//.exec(req.url);
+    if (beside) {
+      const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
+      const file = path.join(site, dir, name ?? '');
+      if ((dir === 'flashes' && globalThis.__flashBlock === 'block') || !name || name.includes('/') || name.includes('..') || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-type': dir === 'sounds' ? 'audio/mpeg' : 'image/webp', ...(blocks[`/${dir}/*`] ?? {}) }); res.end(fs.readFileSync(file));
+      return;
+    }
     res.writeHead(404); res.end();
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => { PAGE = `http://127.0.0.1:${server.address().port}/payoff.html`; resolve(server); }));
@@ -295,6 +305,8 @@ async function fresh(browser, init, opts = {}) {
   const ctx = await browser.newContext(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : { viewport: { width: 1100, height: 900 } });
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a newcomer.
   if (init) await ctx.addInitScript(init);
+  // The match show is off in every check but its own ({ show: true }), as a player's Run would otherwise open it first.
+  if (!opts.show) await ctx.addInitScript(() => { try { localStorage.setItem('payoff-match-show', 'off'); } catch { /* none */ } });
   const page = shimResults(await ctx.newPage());
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -315,6 +327,52 @@ async function fresh(browser, init, opts = {}) {
   }
   return { ctx, page, errors };
 }
+/**
+ * The match show's checks (the match-show plan, Task 7). A new sandbox game played to its first big Saturday and run,
+ * with the show on (`{ show: true }`): the main event a clean finish, so a vacant title is crowned and the night has
+ * its ring moment. `motionOff` switches Motion off on the title page first; `ordinary` runs week 1 instead.
+ * Resolves with the page after Run's click, so the show (or the Show File) is on its way.
+ */
+async function toShowRun(browser, { motionOff = false, ordinary = false, viewport = null } = {}) {
+  const x = await fresh(browser, undefined, { show: true });
+  const { page } = x;
+  if (viewport) await page.setViewportSize(viewport);
+  if (motionOff) await page.click('#motion-toggle');
+  await page.click('#new-game');
+  await page.click('#scenario-sandbox-year');
+  await page.click('#start-scenario');
+  await page.waitForSelector('#draft-start', { timeout: 60000 });
+  await page.click('#draft-start');
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  await page.click('#intro-close');
+  if (ordinary) { await page.click('#confirm-owner'); await runCards(page); return x; }
+  await page.click('#play-ahead summary');
+  await page.click('#play-go');
+  await page.waitForSelector('#recap');
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  await page.click('#card-tab-big');
+  await page.waitForSelector('#big-card .bout.main');
+  await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+  // The page notes when the finish's own painting is first drawn on the show's canvas (its moment, 1.6 s before its result).
+  await page.evaluate(() => {
+    window.__finishAt = null;
+    const draw = window.CanvasRenderingContext2D.prototype.drawImage;
+    window.CanvasRenderingContext2D.prototype.drawImage = function (img, ...a) {
+      try { if (window.__finishAt === null && this.canvas && this.canvas.id === 'ms-canvas' && /\/finishes\/(belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(img.src || '')) window.__finishAt = window.performance.now(); } catch { /* none */ }
+      return draw.call(this, img, ...a);
+    };
+  });
+  await runCards(page);
+  return x;
+}
+/** The show's canvas has paint on it (a sample of its alpha channel). */
+const showPainted = (page) => page.evaluate(() => {
+  const c = document.querySelector('#ms-canvas'); if (!c) return false;
+  try { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return true; } catch { return 'unreadable'; }
+  return false;
+});
+const showUp = (page) => page.raw.waitForSelector('#match-show', { timeout: 120000 });
 const title = (page) => page.textContent('#desk-title');
 /**
  * Whether Run the week is held (hub T4): the week button carries #approve-run only while the cards can be approved, so
@@ -13560,6 +13618,160 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(bad.length === 0 && errors.length === 0,
       `the title page: PAYOFF on the painting's plain right side in light ink at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
+  }
+  // 210. The match show opens after a big Saturday's Run (the match-show plan, Task 7): the bout line, a painted frame,
+  // then Show results now closes it onto the Show File, and the results' arena reveal plays only after that. Sound is
+  // toggled mid-show: the button's aria-pressed changes at once, and the title footer agrees after.
+  {
+    const { ctx, page, errors } = await toShowRun(browser);
+    await showUp(page);
+    await page.waitForFunction(() => document.querySelector('#ms-live')?.textContent, null, { timeout: 15000 });
+    const open = await page.evaluate(() => ({ live: document.querySelector('#ms-live')?.textContent ?? '', night: document.querySelector('#ms-night')?.textContent ?? '',
+      sound: document.querySelector('#ms-sound')?.getAttribute('aria-pressed') ?? '', modal: document.querySelector('#match-show')?.open === true }));
+    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    const first = await page.evaluate(() => document.querySelector('#ms-bout').textContent);
+    const total = Number(/of (\d+)/.exec(open.live)?.[1] ?? 0);
+    await page.waitForFunction(() => { const c = document.querySelector('#ms-canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return true; return false; }, null, { timeout: 20000 });
+    const painted = await showPainted(page);
+    const behind = await page.evaluate(() => ({ scene: !!document.querySelector('.night-scene'), anim: document.querySelectorAll('.night-scene .pv-anim, .ring-moment .pv-anim').length }));
+    await page.raw.click('#ms-sound');
+    const muted = await page.evaluate(() => ({ pressed: document.querySelector('#ms-sound').getAttribute('aria-pressed'), label: document.querySelector('#ms-sound').textContent, stored: localStorage.getItem('payoff-sound') }));
+    await page.raw.click('#ms-skip');
+    await page.raw.waitForSelector('#sf-continue', { timeout: 20000 });
+    const file = await page.evaluate(() => ({ show: !!document.querySelector('#match-show'), results: !!document.querySelector('#results-screen'), anim: document.querySelectorAll('.night-scene .pv-anim').length }));
+    await page.raw.click('#sf-continue');
+    await page.waitForSelector('#file-dialog', { state: 'detached' });
+    await page.waitForFunction(() => document.querySelectorAll('.night-scene .pv-anim').length > 0, null, { timeout: 8000, polling: 'raf' }).catch(() => {});
+    const after = await page.evaluate(() => ({ anim: document.querySelectorAll('.night-scene .pv-anim').length, results: !!document.querySelector('#results-screen') }));
+    await page.reload();
+    await page.waitForSelector('#sound-toggle');
+    const foot = await page.evaluate(() => ({ pressed: document.querySelector('#sound-toggle').getAttribute('aria-pressed'), label: document.querySelector('#sound-toggle').textContent }));
+    await ctx.close();
+    check(open.modal && total >= 2 && /^Bout 1 of \d+/.test(open.live) && first.length > 0 && painted === true && open.sound === 'true' && behind.scene && behind.anim === 0
+      && muted.pressed === 'false' && muted.stored === 'off' && /off/.test(muted.label)
+      && !file.show && file.results && file.anim === 0 && after.results && after.anim > 0 && foot.pressed === 'false' && foot.label === 'Sound: off' && errors.length === 0,
+      `a big Saturday's Run opens the match show on its first bout with a painted frame; Show results now goes to the Show File, then the results, whose arena reveal plays only after it; Sound toggled mid-show agrees in the footer (${JSON.stringify({ open, first, painted, behind, muted, file, after, foot, errors })})`);
+  }
+  // 211. Next bout and Escape, on a 360 × 800 phone (Task 7): the Next bout button moves from bout to bout; the dialog
+  // is no taller than the screen and its Next and Show results now buttons are in view; Escape ends the show onto the
+  // Show File. Between the bouts the cut is looked at in a screenshot (the paper, not a dark box).
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { viewport: { width: 360, height: 800 } });
+    await showUp(page);
+    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    const live = () => page.evaluate(() => document.querySelector('#ms-live')?.textContent ?? '');
+    const l1 = await live();
+    const box = await page.evaluate(() => {
+      const d = document.querySelector('#match-show'), r = (s) => document.querySelector(s).getBoundingClientRect();
+      return { sh: d.scrollHeight, ch: d.clientHeight, sw: d.scrollWidth, cw: d.clientWidth, next: [r('#ms-next').top, r('#ms-next').bottom], skip: [r('#ms-skip').top, r('#ms-skip').bottom], w: window.innerWidth, h: window.innerHeight };
+    });
+    const names = [await page.evaluate(() => document.querySelector('#ms-bout').textContent)];
+    const lines = [l1];
+    let cut = null;
+    for (let k = 0; k < 2; k++) {
+      await page.raw.click('#ms-next');          // to the bout's result
+      await page.raw.click('#ms-next');          // and on to the next bout, at once
+      await page.waitForFunction((was) => (document.querySelector('#ms-live')?.textContent ?? '') !== was && /^Bout/.test(document.querySelector('#ms-live')?.textContent ?? ''), lines.at(-1), { timeout: 15000 });
+      if (!cut) {
+        const blank = await page.evaluate(() => { const c = document.querySelector('#ms-canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return false; return true; });
+        if (blank) { cut = await page.locator('#match-show').screenshot({ path: '/tmp/claude-0/-home-user-payoff/0c8c0043-164d-57f3-a845-c0af69538437/scratchpad/ms-between-bouts.png' }).then(() => true); }
+      }
+      lines.push(await live());
+      names.push(await page.evaluate(() => document.querySelector('#ms-bout').textContent));
+    }
+    await page.keyboard.press('Escape');
+    await page.raw.waitForSelector('#sf-continue', { timeout: 20000 });
+    const gone = await page.evaluate(() => !document.querySelector('#match-show'));
+    await ctx.close();
+    check(/^Bout 1 of \d+/.test(lines[0]) && /^Bout 2 of \d+/.test(lines[1]) && /^Bout 3 of \d+/.test(lines[2]) && new Set(names).size === 3
+      && box.sh <= 800 && box.sw <= box.cw && box.next[0] >= 0 && box.next[1] <= 800 && box.skip[0] >= 0 && box.skip[1] <= 800 && gone && errors.length === 0,
+      `Next bout moves the show from bout to bout; at 360 × 800 the show fits the screen with Next bout and Show results now in view; Escape ends it onto the Show File (${JSON.stringify({ lines, names, box, cut, gone, errors })})`);
+  }
+  // 212. Let it run to its end (Task 7): the show plays the night's last bout to its painted finish and ends by itself;
+  // the Show File follows, and the ring moment on the results is then its still, with no reveal to play.
+  {
+    const { ctx, page, errors } = await toShowRun(browser);
+    await showUp(page);
+    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    const total = Number(/of (\d+)/.exec(await page.evaluate(() => document.querySelector('#ms-live').textContent))?.[1] ?? 0);
+    // The earlier bouts are moved through with Next bout; the last plays as it is timed.
+    for (let n = 1; n < total; n++) {
+      await page.raw.click('#ms-next');
+      await page.raw.click('#ms-next');
+      await page.waitForFunction((n) => new RegExp(`^Bout ${n + 1} of`).test(document.querySelector('#ms-live')?.textContent ?? ''), n, { timeout: 15000 });
+    }
+    await page.waitForFunction(() => window.__finishAt !== null, null, { timeout: 60000 });
+    await page.raw.waitForSelector('#sf-continue', { timeout: 60000 });
+    const shown = await page.evaluate(() => ({ show: !!document.querySelector('#match-show'), stored: (JSON.parse(localStorage.getItem('payoff-road-to-december')).revealed ?? []).filter((k) => k.startsWith('ring:')).length }));
+    await page.raw.click('#sf-continue');
+    await page.waitForSelector('#file-dialog', { state: 'detached' });
+    await page.waitForSelector('#ring-moment', { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector('#ring-moment')?.dataset.art === 'painted' || !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
+    await page.waitForTimeout(500);
+    const still = await page.evaluate(() => ({ anim: document.querySelectorAll('#ring-moment .pv-anim').length, wait: document.querySelectorAll('#ring-moment .pv-wait').length, art: document.querySelector('#ring-moment').dataset.art ?? null }));
+    await ctx.close();
+    check(total >= 2 && !shown.show && shown.stored >= 1 && still.anim === 0 && still.wait === 0 && errors.length === 0,
+      `the show played to its painted finish and ended by itself, the Show File after it, and the ring moment on the results is its still (${JSON.stringify({ total, shown, still, errors })})`);
+  }
+  // 213. Skipping during the finish (Task 7): the finish was on the canvas but not yet at its result, so the ring moment is
+  // not marked seen and plays its own reveal on the results.
+  {
+    const { ctx, page, errors } = await toShowRun(browser);
+    await showUp(page);
+    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    const total = Number(/of (\d+)/.exec(await page.evaluate(() => document.querySelector('#ms-live').textContent))?.[1] ?? 0);
+    for (let n = 1; n < total; n++) {
+      await page.raw.click('#ms-next');
+      await page.raw.click('#ms-next');
+      await page.waitForFunction((n) => new RegExp(`^Bout ${n + 1} of`).test(document.querySelector('#ms-live')?.textContent ?? ''), n, { timeout: 15000 });
+    }
+    await page.waitForFunction(() => window.__finishAt !== null, null, { timeout: 60000 });
+    await page.waitForTimeout(300);
+    await page.raw.click('#ms-skip');
+    await page.raw.waitForSelector('#sf-continue', { timeout: 20000 });
+    const stored = await page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).revealed ?? []).filter((k) => k.startsWith('ring:')).length);
+    await page.raw.click('#sf-continue');
+    await page.waitForSelector('#file-dialog', { state: 'detached' });
+    await page.waitForSelector('#ring-moment', { timeout: 30000 });
+    await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
+    await page.waitForFunction(() => document.querySelector('#ring-moment')?.dataset.art === 'painted' || !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelectorAll('#ring-moment .pv-anim').length > 0, null, { timeout: 5000 }).catch(() => {});
+    const plays = await page.evaluate(() => ({ anim: document.querySelectorAll('#ring-moment .pv-anim').length, art: document.querySelector('#ring-moment').dataset.art ?? null }));
+    await ctx.close();
+    check(total >= 2 && stored === 0 && plays.anim > 0 && errors.length === 0,
+      `skipping during the finish leaves the ring moment unseen: it plays its own reveal on the results (${JSON.stringify({ total, stored, plays, errors })})`);
+  }
+  // 214. Motion off (Task 7): set on the title page, a big Saturday's Run goes to the Show File with no match show.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { motionOff: true });
+    await page.raw.waitForSelector('#sf-continue', { timeout: 120000 });
+    const seen = await page.evaluate(() => ({ show: !!document.querySelector('#match-show'), motion: document.documentElement.dataset.motion }));
+    await ctx.close();
+    check(!seen.show && seen.motion === 'off' && errors.length === 0, `with Motion off a big Saturday's Run opens no match show, only the Show File (${JSON.stringify({ seen, errors })})`);
+  }
+  // 215. An ordinary week (Task 7): its Run opens no match show.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { ordinary: true });
+    await page.raw.waitForSelector('#results-continue', { timeout: 120000 });
+    await page.waitForTimeout(1500);
+    const seen = await page.evaluate(() => ({ show: !!document.querySelector('#match-show'), file: !!document.querySelector('#file-dialog') }));
+    await ctx.close();
+    check(!seen.show && errors.length === 0, `an ordinary week's Run opens no match show (${JSON.stringify({ seen, errors })})`);
+  }
+  // 216. The flash files missing (Task 7): with /flashes/ answering 404, a first bout with nothing to show ends the show
+  // within FIRST_WAIT_MS (1.5 s from its open) and the Show File follows.
+  {
+    globalThis.__flashBlock = 'block';
+    try {
+      const { ctx, page, errors } = await toShowRun(browser);
+      await showUp(page);
+      const t0 = Date.now();
+      await page.raw.waitForSelector('#sf-continue', { timeout: 20000 });
+      const took = Date.now() - t0;
+      const gone = await page.evaluate(() => !document.querySelector('#match-show'));
+      await ctx.close();
+      check(gone && took <= 1500 + 500 && errors.length === 0, `with the flash files missing the show ends within FIRST_WAIT_MS + 500 ms and the Show File follows (${JSON.stringify({ took, gone, errors })})`);
+    } finally { globalThis.__flashBlock = undefined; }
   }
   await browser.close();
   server.close();

@@ -682,7 +682,7 @@ TV feedback should be how you know more about your stars. And stars that make it
 
 ## 83. Watch the week play out: results one at a time, with flashes of the match (raised 2026-12-14)
 
-**Status:** open; a presentation layer until the in-ring game exists. Sound for it is ready: the item 89 library
+**Status:** shipped (D223, I333): after Run on a big Saturday the night plays bout by bout with the painted flashes and sound, ending the ring moment's bout on its painted finish, then the Show File, then the results. Still open: commentary over the frames (item 80) and a Watch again for a past night. A presentation layer until the in-ring game exists. Sound for it is ready: the item 89 library
 (`packages/web/art/sounds/`, the owner chose the recorded B set). The owner (2026-12-14): "explore slowing each
 week, or at least each monthly big show, down. Each result can come one at a time, maybe there can be cut scenes or
 'loading' scenes in between. Eventually, this won't matter once we develop the actual in-ring variations of the game,

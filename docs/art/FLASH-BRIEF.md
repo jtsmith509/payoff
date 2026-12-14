@@ -232,3 +232,7 @@ women.
    manifest; no suit colour in the ink; the suits tint fully in `#6b4c35` and `#1f3a6b`; `b`'s `-over` fist and arm sit
    in front of her own head (`"tone": "b"`); the referee is the beat's one shared `strike-ref`. Every beat now has men's
    and women's builds: the flash art is complete.
+
+## Wired
+
+The flashes are in the game (D223, I333; BACKLOG 83). `pnpm art:flashes` derives 720 × 432 copies and an index; the page draws them with the finishes' compositor and plays them after Run on a big Saturday, bout by bout, with each frame's sound. The files serve beside the page under `/flashes/`. A frame whose files are missing is skipped, never replaced.
