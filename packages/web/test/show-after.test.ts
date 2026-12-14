@@ -1,6 +1,6 @@
 /** When the match show opens after Run, and what follows it (the match-show plan, Task 6). */
 import { describe, expect, it } from 'vitest';
-import { nextAfterShow, showDue } from '../src/show-after';
+import { guardedPlay, guardedShow, nextAfterShow, showDue } from '../src/show-after';
 
 describe('showDue', () => {
   const due = { resultsDue: 12, week: 12, bigNight: true, motion: true, testOff: false };
@@ -31,5 +31,20 @@ describe('nextAfterShow', () => {
     expect(nextAfterShow({ autoOff: true, hasBill: true })).toBe('results');
     expect(nextAfterShow({ autoOff: false, hasBill: false })).toBe('results');
     expect(nextAfterShow({ autoOff: true, hasBill: false })).toBe('results');
+  });
+});
+
+describe('the show never blocks the results (guards)', () => {
+  it('guardedShow: a build that throws gives no show, and does not throw', () => {
+    expect(guardedShow(() => { throw new TypeError('bad flash index'); })).toBeNull();
+    expect(guardedShow(() => 'plan')).toBe('plan');
+    expect(guardedShow(() => null)).toBeNull();
+  });
+  it('guardedPlay: a play that throws calls onFail once, and does not throw', () => {
+    let failed = 0;
+    expect(() => guardedPlay(() => { throw new Error('draw'); }, () => { failed++; })).not.toThrow();
+    expect(failed).toBe(1);
+    guardedPlay(() => undefined, () => { failed++; });
+    expect(failed).toBe(1);
   });
 });

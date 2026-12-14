@@ -34,7 +34,7 @@ import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
 import { makeMixer, setSound, soundBase, soundOn, type Mixer } from './show-sound';
-import { nextAfterShow, showDue } from './show-after';
+import { guardedPlay, guardedShow, nextAfterShow, showDue } from './show-after';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
 import { readSceneData, type SceneEntry } from './scenes';
@@ -2496,7 +2496,7 @@ function commitWeek(result: TickResult): void {
   resultsOpen = false;
   const ran = game.reports.at(-1)!;
   // A big night plays out first (the match show), over its results; the Show File and the reveals wait for it to end.
-  const show = showDue({ resultsDue: game.resultsDue, week: ran.week, bigNight: bigNightOf(ran) !== null, motion: motionOn(), testOff: matchShowOff() }) ? matchShowOf(ran) : null;
+  const show = showDue({ resultsDue: game.resultsDue, week: ran.week, bigNight: bigNightOf(ran) !== null, motion: motionOn(), testOff: matchShowOff() }) ? guardedShow(() => matchShowOf(ran)) : null;
   if (show) showPlaying = ran.week;
   else if (game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
     dialogFor = { kind: 'show', week: ran.week, back: 'results-bill' };
@@ -2508,7 +2508,7 @@ function commitWeek(result: TickResult): void {
   save();
   render();
   window.scrollTo({ top: 0 });
-  if (show) playShow(document.body, show);
+  if (show) guardedPlay(() => playShow(document.body, show), () => matchShowEnded(game!, ran.week, null));
 }
 
 function setDraft(key: string, value: unknown, rerender = true): void {

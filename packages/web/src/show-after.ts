@@ -12,3 +12,13 @@ export function showDue(o: { resultsDue: number | undefined; week: number; bigNi
 export function nextAfterShow(o: { autoOff: boolean; hasBill: boolean }): 'show-file' | 'results' {
   return !o.autoOff && o.hasBill ? 'show-file' : 'results';
 }
+
+/** The show must never block the results: a build that throws (a malformed flash index, say) is no show. */
+export function guardedShow<T>(build: () => T | null): T | null {
+  try { return build(); } catch { return null; }
+}
+
+/** A play that throws hands over at once through `onFail`, so the results go on and the show is not left "playing". */
+export function guardedPlay(play: () => void, onFail: () => void): void {
+  try { play(); } catch { onFail(); }
+}
