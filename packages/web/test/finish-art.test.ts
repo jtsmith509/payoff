@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { portraitParts } from '../src/art';
 import { MASKED_NAMED, NAMED_PORTRAITS } from '../src/portraits';
-import { headColours } from '../art/derive-finishes';
+import { headColours, maskColour } from '../art/derive-finishes';
 
 const ART = join(__dirname, '../art');
 const DIR = join(ART, 'finishes/derived');
@@ -95,7 +95,11 @@ describe('the painted finishes\' derived copies', () => {
 
   it('has a head for exactly every delivered cutout, each with a skin colour and each masked man a mask colour', () => {
     const stems = manifest.heads.map((h) => stem(h.portrait)).sort();
-    expect(stems).toHaveLength(95);
+    // Not a literal: a head added to the manifest is a head here. Each stem is one portrait, named or pooled, once.
+    expect(stems).toHaveLength(manifest.heads.length);
+    expect(new Set(stems).size).toBe(stems.length);
+    const known = new Set<string>([...NAMED_PORTRAITS.map((n) => n.key), ...portraits.pool.map((e) => e.key)]);
+    for (const k of stems) expect(known.has(k), k).toBe(true);
     expect(Object.keys(idx.heads).sort()).toEqual(stems);
     const masked = new Set([...MASKED_NAMED, ...portraits.pool.filter((e) => e.masked).map((e) => e.key)].filter((k) => stems.includes(k)));
     expect(masked.size).toBe(14);
@@ -148,6 +152,14 @@ describe('a head\'s skin', () => {
     expect(headColours('x', sampled, { x: { skin: '#112233' } })).toEqual({ skin: '#112233', source: 'override', mask: '#c9a227' });
     expect(headColours('x', sampled, { x: { mask: '#445566' } })).toEqual({ skin: '#d9a274', source: 'portrait', mask: '#445566' });
     expect(headColours('x', sampled, {})).toEqual({ skin: '#d9a274', source: 'portrait', mask: '#c9a227' });
+  });
+
+  it('maskColour: the saturated pixels\' median, else the band\'s grey, and never NaN for an empty band', () => {
+    const red = Array.from({ length: 300 }, () => [200, 20, 30]);
+    expect(maskColour(red)).toBe('#c8141e');
+    const grey = Array.from({ length: 10 }, () => [100, 100, 100]);
+    expect(maskColour(grey)).toBe('#646464');
+    expect(maskColour([])).toBe('#808080');
   });
 
   it('keeps a sampled mask on midnight-condor', () => {

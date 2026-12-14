@@ -29,6 +29,8 @@ const out = await build({
   minify: true,
   write: false,
   legalComments: 'none',
+  jsx: 'automatic',
+  jsxImportSource: 'preact',
 });
 const js = out.outputFiles[0]!.text.replace(/<\/script/gi, '<\\/script');
 /**
@@ -58,13 +60,19 @@ const fontFaces = FONTS.flatMap(({ pkg, family, weights }) => {
 }).join('\n');
 const shell = readFileSync(join(here, 'src/page.html'), 'utf8');
 if (!shell.includes('/* FONTS */')) throw new Error('page.html has no /* FONTS */ marker');
+if (!shell.includes('/* UI */')) throw new Error('page.html has no /* UI */ marker');
+const uiCss = readFileSync(join(here, 'src/ui/frame.css'), 'utf8');
 // Each typeface's copyright notice and licence travel with it, as the OFL asks: inert text at the end of the page.
-const licences = FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`).join('\n\n----\n\n').replace(/<\//g, '<\\/');
+const licences = [
+  ...FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`),
+  // Preact (MIT) is bundled into the script: its licence travels with the page too.
+  `Preact\n\n${readFileSync(join(here, '../../third-party/preact/LICENSE'), 'utf8').trim()}`,
+].join('\n\n----\n\n').replace(/<\//g, '<\\/');
 // The painted scenes (BACKLOG 76): each base, variant and layer as a data URL, read once by the page (src/scenes.ts).
 // They go ahead of the script: the title screen draws them in the first render, while the page is still being read.
 const scenes = packScenes(join(here, 'art/scenes/derived'));
 if (scenes.length > SCENE_BUDGET) throw new Error(`packed scenes are ${scenes.length} bytes, over the 1.25 MiB budget (${SCENE_BUDGET})`);
-const page = shell.replace('/* FONTS */', () => fontFaces).replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes}</script>\n<script>${js}</script>`)
+const page = shell.replace('/* FONTS */', () => fontFaces).replace('/* UI */', () => uiCss).replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes}</script>\n<script>${js}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
   // The painted portraits (BACKLOG 76): each head and bust as a data URL, read once by the page (src/portraits.ts).
   + `<script type="application/json" id="portrait-data">${packPortraits(join(here, 'art/portraits/derived'))}</script>\n`

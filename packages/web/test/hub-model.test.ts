@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import { feudGrade } from '@payoff/engine';
+import { HARD_HEAT_WIDTHS, changeMark, frameModel, heatShown, hubModel, prestigeText } from '../src/hub/model';
+import type { FrameFacts, HubFacts } from '../src/hub/facts';
+import type { Call } from '../src/hub/facts';
+
+describe('prestigeText', () => {
+  it('rounds and groups', () => {
+    expect(prestigeText(1240.4)).toBe('Prestige 1,240');
+    expect(prestigeText(0)).toBe('Prestige 0');
+    expect(prestigeText(18234.6)).toBe('Prestige 18,235');
+    expect(prestigeText(-3)).toBe('Prestige 0');
+  });
+  it('no promotion (a fold), or no number: a dash', () => {
+    expect(prestigeText(null)).toBe('Prestige —');
+    expect(prestigeText(NaN)).toBe('Prestige —');
+  });
+});
+
+describe('changeMark', () => {
+  it('marks up, down, flat and none', () => {
+    expect(changeMark(12)).toEqual({ text: '▲ 12', dir: 'up' });
+    expect(changeMark(-3)).toEqual({ text: '▼ 3', dir: 'down' });
+    expect(changeMark(0)).toEqual({ text: '—', dir: 'flat' });
+    expect(changeMark(null)).toBeNull();
+  });
+});
+
+const ff: FrameFacts = { view: 'home', cash: 9855700, prestige: 1240, countdown: null, owed: 0, results: false, review: false };
+
+describe('frameModel', () => {
+  it('lists the tabs in order with labels', () => {
+    const m = frameModel(ff);
+    expect(m.tabs.map((t) => t.view)).toEqual(['home', 'card', 'roster', 'feuds', 'circuit', 'books', 'inbox', 'office']);
+    expect(m.tabs.map((t) => t.label)).toEqual(['Home', 'Card', 'Roster', 'Feuds', 'Circuit', 'Books', 'Inbox', 'Office']);
+    expect(m.phoneTabs).toEqual(['home', 'card', 'roster', 'feuds']);
+    expect(m.more).toEqual(['circuit', 'books', 'inbox', 'office']);
+  });
+  it('badges: Home owed, null at zero', () => {
+    const none = frameModel(ff).tabs;
+    expect(none.every((t) => t.badge === null)).toBe(true);
+    const m = frameModel({ ...ff, owed: 2 }).tabs;
+    expect(m.find((t) => t.view === 'home')!.badge).toBe(2);
+    expect(m.find((t) => t.view === 'card')!.badge).toBeNull();
+  });
+  it('the Inbox carries no count: no unread fact, never a badge', () => {
+    expect('inboxUnread' in ff).toBe(false);
+    // An old caller's unread count is ignored.
+    const m = frameModel({ ...ff, owed: 2, inboxUnread: 5 } as FrameFacts).tabs;
+    expect(m.find((t) => t.view === 'inbox')!.badge).toBeNull();
+  });
+  it('Prestige with no promotion reads a dash', () => {
+    expect(frameModel({ ...ff, prestige: null }).prestige).toBe('Prestige —');
+  });
+  it('marks the current tab', () => {
+    expect(frameModel({ ...ff, view: 'roster' }).tabs.filter((t) => t.current).map((t) => t.view)).toEqual(['roster']);
+  });
+  it('formats cash and prestige, passes the countdown', () => {
+    const countdown = { id: 'classic', label: 'The Classic', weeks: 4 };
+    const m = frameModel({ ...ff, countdown });
+    expect(m.cash).toBe('$98,557');
+    expect(m.prestige).toBe('Prestige 1,240');
+    expect(m.countdown).toEqual(countdown);
+  });
+  it('hides the tabs at results and review', () => {
+    expect(frameModel(ff).tabsHidden).toBe(false);
+    expect(frameModel({ ...ff, results: true }).tabsHidden).toBe(true);
+    expect(frameModel({ ...ff, review: true }).tabsHidden).toBe(true);
+  });
+});
+
+const fighter = (id: string, name: string, side: string) => ({ id, name, side, style: 'Brawler' });
+const hf: HubFacts = {
+  step: 'cards', call: 'open', started: false, owedTitle: null,
+  night: { kind: 'big', label: 'Saturday night', date: 'Oct. 4', town: 'Harbor City', seats: 4000 },
+  pair: [fighter('c', 'Condor', 'Heel'), fighter('t', 'Tully', 'Face')],
+  heat: { text: '1.56', arrow: '▲', pct: 28 }, price: '$1.75', crowd: '2,754–3,100 expected',
+  called: null, bookerName: 'Stan', goal: null, plannedEnd: null,
+  star: { id: 's', name: 'Condor', power: 71 },
+  feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 } },
+  gate: { lately: 410000, weeks: [300000, 350000, 410000] },
+  date: { label: 'The Classic', weeks: 6, classic: true, headliner: false, carry: 2, where: null },
+  courier: true,
+};
+const call: Call = { key: 'k', kind: 'call', stamp: 'owed', title: 't', line: '', panel: 'call' };
+
+describe('heatShown (B2)', () => {
+  it('Normal and Easy: the figure, its arrow, the bar across heat 1 to 3', () => {
+    expect(heatShown(2.134, 2, false)).toEqual({ text: '2.13', arrow: '▲', pct: 57 });
+    expect(heatShown(1.5, 1.7, false)).toEqual({ text: '1.50', arrow: '▼', pct: 25 });
+    expect(heatShown(1.5, 1.503, false).arrow).toBe('');
+    expect(heatShown(1.5, null, false).arrow).toBe('');
+    expect(heatShown(4, null, false).pct).toBe(100);
+  });
+  it('Hard: the grade, never a digit; the bar snapped to the grade\'s band', () => {
+    for (const h of [1, 1.3, 1.56, 2, 2.4, 3, 4.5, 6, 9]) {
+      const x = heatShown(h, 1.2, true);
+      expect(x.text).toBe(feudGrade(h));
+      expect(x.text).not.toMatch(/\d/);
+      expect(HARD_HEAT_WIDTHS).toContain(x.pct);
+    }
+    // Two heats in one grade draw the same bar.
+    const a = heatShown(2.1, null, true), b = heatShown(2.15, null, true);
+    expect(a.text).toBe(b.text);
+    expect(a.pct).toBe(b.pct);
+    expect(heatShown(2, 1.5, true).arrow).toBe('▲');
+  });
+});
+
+describe('hubModel', () => {
+  const big = (o: Partial<HubFacts>) => hubModel({ ...hf, ...o }, []).big;
+  it('big panel state follows the step and the call', () => {
+    const st = (o: Partial<HubFacts>) => big(o).state;
+    expect(st({ step: 'owner' })).toBe('office-first');
+    expect(st({ step: 'renewal' })).toBe('office-first');
+    expect(st({ step: 'cards', call: 'open' })).toBe('call');
+    expect(st({ step: 'cards', call: 'open', started: true })).toBe('building');
+    expect(st({ step: 'cards', call: 'building' })).toBe('building');
+    expect(st({ step: 'cards', call: 'called' })).toBe('locked');
+    expect(st({ step: 'run', call: 'called' })).toBe('locked');
+    expect(st({ step: 'run', call: 'booker' })).toBe('booker');
+    expect(st({ step: 'cards', call: 'mine' })).toBe('mine');
+    expect(st({ step: 'run', call: 'mine' })).toBe('mine');
+  });
+  it('the night: a Saturday, the Classic, or the loop (B4)', () => {
+    expect(big({}).night).toBe('Saturday night · Oct. 4 · Harbor City · 4,000 seats');
+    expect(big({ night: { kind: 'tentpole', label: 'The Lamplight Classic', date: 'Dec. 20', town: 'Harbor City', seats: null } }).night).toBe('The Lamplight Classic · Dec. 20 · Harbor City');
+    expect(big({ night: { kind: 'loop', days: 'Mon–Fri', towns: 5 } }).night).toBe('The loop · Mon–Fri · 5 towns');
+    expect(big({ night: null }).night).toBeNull();
+  });
+  it('the line, by state (B4)', () => {
+    expect(big({ step: 'owner', owedTitle: 'Opening prices' }).line).toBe('First: Opening prices');
+    expect(big({ step: 'renewal', owedTitle: null }).line).toBeNull();
+    expect(big({}).line).toBeNull();
+    expect(big({ call: 'building' }).line).toBe('Card in progress');
+    expect(big({ call: 'called', called: { a: 'Condor', b: 'Tully', winner: 'Tully', finish: 'by pinfall' } }).line).toBe('Your call: Tully over Condor by pinfall');
+    expect(big({ call: 'called', called: { a: 'Condor', b: 'Tully', winner: null, finish: 'to a draw' } }).line).toBe('Your call: Condor and Tully to a draw');
+    expect(big({ call: 'mine' }).line).toBe('Your card');
+    expect(big({ step: 'run', call: 'booker' }).line).toBe('Stan\'s card');
+  });
+  it('a feud\'s planned end: the booker ends it tonight, said while the call is open (spec §2)', () => {
+    expect(big({ plannedEnd: { booker: 'Stan Colter' } }).end).toBe('Stan Colter ends the feud tonight');
+    expect(big({ plannedEnd: { booker: 'Stan Colter' }, started: true }).end).toBe('Stan Colter ends the feud tonight');
+    expect(big({}).end).toBeNull();
+    expect(big({ call: 'called', plannedEnd: { booker: 'Stan Colter' } }).end).toBeNull();
+    expect(big({ step: 'owner', plannedEnd: { booker: 'Stan Colter' } }).end).toBeNull();
+  });
+  it('before the cards: the night alone, no face-off, no chips', () => {
+    const b = big({ step: 'owner', owedTitle: 'Opening prices' });
+    expect(b.pair).toBeNull();
+    expect(b.chips).toEqual([]);
+    expect(b.night).not.toBeNull();
+  });
+  it('chips: heat, tickets and crowd, each only when known', () => {
+    expect(big({}).chips.map((c) => [c.key, c.value])).toEqual([['heat', '1.56'], ['price', '$1.75'], ['crowd', '2,754–3,100 expected']]);
+    expect(big({ heat: null, crowd: null }).chips.map((c) => c.key)).toEqual(['price']);
+  });
+  it('empty line', () => {
+    expect(hubModel(hf, []).empty).toBe('Nothing needs you this week. The office has it in hand.');
+    expect(hubModel(hf, [call]).empty).toBeNull();
+  });
+  it('tiles: five kinds in order', () => {
+    expect(hubModel(hf, []).tiles.map((t) => t.kind)).toEqual(['star', 'feud', 'gate', 'date', 'courier']);
+  });
+  it('a scenario goal replaces the date tile', () => {
+    const m = hubModel({ ...hf, goal: { line: 'Reach Prestige 2,000 by week 52' } }, []);
+    expect(m.tiles.map((t) => t.kind)).toEqual(['star', 'feud', 'gate', 'goal', 'courier']);
+  });
+  it('a tile with no facts is omitted', () => {
+    const m = hubModel({ ...hf, feud: null, gate: null, courier: false }, []);
+    expect(m.tiles.map((t) => t.kind)).toEqual(['star', 'date']);
+  });
+  it('no tile carries a change figure (B1)', () => {
+    for (const t of hubModel(hf, []).tiles) expect('change' in t).toBe(false);
+  });
+  it('the gate tile: the figure lately, in whole dollars', () => {
+    expect(hubModel(hf, []).tiles.find((t) => t.kind === 'gate')).toMatchObject({ figure: '$4,100', weeks: [300000, 350000, 410000] });
+  });
+  it('the big date: the headliner shortlist\'s count, and where it opens (B3)', () => {
+    const d = (o: Partial<NonNullable<HubFacts['date']>>) => hubModel({ ...hf, date: { ...hf.date!, ...o } }, []).tiles.find((t) => t.kind === 'date');
+    expect(d({})).toMatchObject({ line: 'No headliner yet. Two feuds could carry it.', opens: 'headliner' });
+    expect(d({ carry: 1 })).toMatchObject({ line: 'No headliner yet. One feud could carry it.' });
+    expect(d({ carry: 0 })).toMatchObject({ line: 'No headliner yet.' });
+    expect(d({ headliner: true })).toMatchObject({ line: 'Headliner chosen.', opens: 'goals' });
+    expect(d({ classic: false, label: 'Next big show', where: 'Sat. Oct. 25 · Millbrook' })).toMatchObject({ line: 'Sat. Oct. 25 · Millbrook', opens: 'goals' });
+  });
+});
