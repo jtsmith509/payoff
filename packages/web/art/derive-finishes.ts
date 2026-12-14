@@ -87,6 +87,13 @@ export function headColours(stem: string, sampled: HeadColours, overrides: Recor
 /** Fewer saturated pixels than this and a mask falls back to a grey. */
 const MIN_PIXELS = 200;
 
+/** A mask's colour from the opaque pixels of its band: the saturated pixels' median, else the band's grey; an empty band (a cutout with nothing there) gives mid grey, never NaN. */
+export function maskColour(band: number[][]): string {
+  const sat = band.filter((c) => chroma(c) > CHROMA_LIMIT);
+  if (sat.length >= MIN_PIXELS) return hex([0, 1, 2].map((k) => median(sat.map((c) => c[k]!))));
+  return hex(Array<number>(3).fill(band.length ? round(median(band.map(luma))) : 128));
+}
+
 /** Writes every copy and the index; removes anything in `derived/` the index doesn't list. */
 export async function deriveFinishes(root: string): Promise<{ files: number; bytes: number; heads: Record<string, HeadColours> }> {
   const { default: sharp } = await import('sharp');
@@ -171,8 +178,7 @@ export async function deriveFinishes(root: string): Promise<{ files: number; byt
       // Mask: the saturated pixels of the mask band, crown to chin (10-90 %), middle 60 % of the width: the 55-75 % face band
       // is mostly eye holes and mouth.
       const mband = pixelsIn(full, box.x + box.w * 0.2, h.crown[1] + span * 0.1, box.x + box.w * 0.8, h.crown[1] + span * 0.9);
-      const sat = mband.filter((c) => chroma(c) > CHROMA_LIMIT);
-      mask = sat.length >= MIN_PIXELS ? hex([0, 1, 2].map((k) => median(sat.map((c) => c[k]!)))) : hex(Array<number>(3).fill(round(median(mband.map(luma)))));
+      mask = maskColour(mband);
     }
     const named = NAMED_PORTRAITS.find((n) => n.key === key);
     const pool = portraits.pool.find((e) => e.key === key);
