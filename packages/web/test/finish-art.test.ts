@@ -6,8 +6,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MASKED_NAMED } from '../src/portraits';
-import { skinRamp } from '../art/derive-finishes';
+import { portraitParts } from '../src/art';
+import { MASKED_NAMED, NAMED_PORTRAITS } from '../src/portraits';
+import { headColours } from '../art/derive-finishes';
 
 const ART = join(__dirname, '../art');
 const DIR = join(ART, 'finishes/derived');
@@ -100,7 +101,7 @@ describe('the painted finishes\' derived copies', () => {
     expect(masked.size).toBe(14);
     for (const [k, h] of Object.entries(idx.heads)) {
       expect(h.skin, k).toMatch(/^#[0-9a-f]{6}$/);
-      if (masked.has(k)) { expect(h.mask, k).toMatch(/^#[0-9a-f]{6}$/); if (!overrides[k]?.skin) expect(h.skin, k).toBe('#9a6a48'); }
+      if (masked.has(k)) { expect(h.mask, k).toMatch(/^#[0-9a-f]{6}$/); }
       else expect(h.mask, k).toBeUndefined();
     }
   });
@@ -117,13 +118,39 @@ describe('the painted finishes\' derived copies', () => {
   });
 });
 
-describe('the skin ramp', () => {
-  it('maps the halftone\'s luminance onto a warm complexion', () => {
-    expect(skinRamp(40)).toBe('#5c3b28');
-    expect(skinRamp(90)).toBe('#5c3b28');
-    expect(skinRamp(125)).toBe('#9a6a48');
-    expect(skinRamp(165)).toBe('#e0b48e');
-    expect(skinRamp(230)).toBe('#e0b48e');
-    expect(skinRamp(107.5)).toBe('#7b5338'); // halfway between the first two anchors
+/** COMPOSITE.md's swatches for the pool's painted skin categories. */
+const CATEGORY_SKIN: Record<string, string> = { light: '#e9bd94', medium: '#d9a274', tan: '#c4885a', brown: '#a56b43', dark: '#7b4b2c' };
+
+describe('a head\'s skin', () => {
+  const castId = (key: string) => NAMED_PORTRAITS.find((n) => n.key === key)!.id;
+  const poolSkin = (key: string) => (portraits.pool as unknown as { key: string; skin: string }[]).find((e) => e.key === key)!.skin;
+
+  it('is the portrait\'s own swatch for a named man', () => {
+    const want: Record<string, string> = { 'abe-slade': '#d9a274', 'ed-easton': '#f3d5b9', 'flash-radford': '#e9bd94', 'midnight-condor': '#d9a274' };
+    for (const [k, skin] of Object.entries(want)) {
+      expect(portraitParts(castId(k)).skin, k).toBe(skin);
+      if (!overrides[k]?.skin) expect(idx.heads[k]!.skin, k).toBe(portraitParts(castId(k)).skin);
+    }
+    for (const n of NAMED_PORTRAITS) if (idx.heads[n.key] && !overrides[n.key]?.skin) expect(idx.heads[n.key]!.skin, n.key).toBe(portraitParts(castId(n.key)).skin);
+  });
+
+  it('is the painted category\'s swatch for a pool head', () => {
+    expect(idx.heads['w-strong-u30-01']!.skin).toBe('#a56b43');
+    expect(idx.heads['w-lean-u30-01']!.skin).toBe('#e9bd94');
+    for (const e of portraits.pool) {
+      if (!idx.heads[e.key] || overrides[e.key]?.skin) continue;
+      expect(idx.heads[e.key]!.skin, e.key).toBe(CATEGORY_SKIN[poolSkin(e.key)]);
+    }
+  });
+
+  it('is overridden by colours.json, and the mask stays sampled', () => {
+    const sampled = { skin: '#d9a274', source: 'portrait', mask: '#c9a227' };
+    expect(headColours('x', sampled, { x: { skin: '#112233' } })).toEqual({ skin: '#112233', source: 'override', mask: '#c9a227' });
+    expect(headColours('x', sampled, { x: { mask: '#445566' } })).toEqual({ skin: '#d9a274', source: 'portrait', mask: '#445566' });
+    expect(headColours('x', sampled, {})).toEqual({ skin: '#d9a274', source: 'portrait', mask: '#c9a227' });
+  });
+
+  it('keeps a sampled mask on midnight-condor', () => {
+    expect(idx.heads['midnight-condor']!.mask).toMatch(/^#[0-9a-f]{6}$/);
   });
 });

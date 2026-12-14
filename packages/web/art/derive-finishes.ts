@@ -2,9 +2,10 @@
  * The painted finishes' copies (BACKLOG 76, finishes): from the masters in `finishes/manifest.json`, trimmed, packed,
  * content-hashed WebP files at 720 × 432 and an index of where every layer sits, written to `finishes/derived/`. One
  * file per painting's shared layers (base, react, ropes, referee), one for the `-thin` house and one for the cage
- * (each the same for every painting, so written once), one per figure-build and one per head. Each head's skin (the halftone's luminance mapped
- * onto a warm complexion ramp) and mask colour are sampled from its cutout (`finishes/colours.json` overrides). Committed, so the build needs no
- * image library.
+ * (each the same for every painting, so written once), one per figure-build and one per head. Each head's skin is its portrait's own swatch, never
+ * estimated from the halftone (`finishes/COMPOSITE.md`, "Body colours"): a named man's is `portraitParts(<cast id>).skin`, a pool
+ * head's is its painted category's swatch (light, medium, tan, brown, dark). A masked man's mask colour is sampled from his cutout.
+ * `finishes/colours.json` overrides either. Committed, so the build needs no image library.
  *
  *   pnpm art:finishes
  */
@@ -12,7 +13,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MASKED_NAMED } from '../src/portraits';
+import { portraitParts } from '../src/art';
+import { MASKED_NAMED, NAMED_PORTRAITS } from '../src/portraits';
 
 /** The copy's size as a share of the masters': 720 / 1920. */
 export const FINISH_SCALE = 0.375;
@@ -64,32 +66,33 @@ function pixelsIn(p: Pixels, x0: number, y0: number, x1: number, y1: number): nu
   return out;
 }
 
-/** Above this chroma (max - min of r, g, b) a pixel is coloured (mask, tinted hair), below it navy or cream halftone. */
+/** Above this chroma (max - min of r, g, b) a pixel is coloured (the mask), below it navy or cream halftone. */
 export const CHROMA_LIMIT = 45;
 const chroma = (c: number[]) => Math.max(...c) - Math.min(...c);
 /** Rec. 709 luminance of an sRGB colour, 0-255. */
 const luma = (c: number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
-const SKIN_RAMP: [number, number[]][] = [[90, [0x5c, 0x3b, 0x28]], [125, [0x9a, 0x6a, 0x48]], [165, [0xe0, 0xb4, 0x8e]]];
 
-/** The halftone's luminance as a warm complexion: piecewise linear in sRGB, #5c3b28 at 90 and below, #9a6a48 at 125, #e0b48e at 165 and above. */
-export function skinRamp(L: number): string {
-  if (L <= SKIN_RAMP[0]![0]) return hex(SKIN_RAMP[0]![1]);
-  for (let i = 1; i < SKIN_RAMP.length; i++) {
-    const [l0, c0] = SKIN_RAMP[i - 1]!, [l1, c1] = SKIN_RAMP[i]!;
-    if (L <= l1) return hex(c0!.map((v, k) => round(v + (c1![k]! - v) * (L - l0) / (l1 - l0))));
-  }
-  return hex(SKIN_RAMP[SKIN_RAMP.length - 1]![1]);
+/** The pool's painted skin categories as the portrait art's swatches (COMPOSITE.md). */
+export const CATEGORY_SKIN: Readonly<Record<string, string>> = { light: '#e9bd94', medium: '#d9a274', tan: '#c4885a', brown: '#a56b43', dark: '#7b4b2c' };
+
+export interface HeadColours { skin: string; source: string; mask?: string }
+
+/** A head's colours: the swatch and sampled mask, then `colours.json`'s override for either; `source` says where the skin came from. */
+export function headColours(stem: string, sampled: HeadColours, overrides: Record<string, { skin?: string; mask?: string }>): HeadColours {
+  const o = overrides[stem] ?? {};
+  const mask = o.mask ?? sampled.mask;
+  return { skin: o.skin ?? sampled.skin, source: o.skin ? 'override' : sampled.source, ...(mask ? { mask } : {}) };
 }
 
 /** Fewer saturated pixels than this and a mask falls back to a grey. */
 const MIN_PIXELS = 200;
 
 /** Writes every copy and the index; removes anything in `derived/` the index doesn't list. */
-export async function deriveFinishes(root: string): Promise<{ files: number; bytes: number; heads: Record<string, { skin: string; mask?: string; L: number }> }> {
+export async function deriveFinishes(root: string): Promise<{ files: number; bytes: number; heads: Record<string, HeadColours> }> {
   const { default: sharp } = await import('sharp');
   const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')) as Manifest;
   const overrides = JSON.parse(readFileSync(join(root, 'colours.json'), 'utf8')) as Record<string, { skin?: string; mask?: string }>;
-  const portraits = JSON.parse(readFileSync(join(root, '..', 'portraits', 'derived', 'index.json'), 'utf8')) as { pool: { key: string; masked: boolean }[] };
+  const portraits = JSON.parse(readFileSync(join(root, '..', 'portraits', 'derived', 'index.json'), 'utf8')) as { pool: { key: string; masked: boolean; skin: string }[] };
   const masked = new Set<string>([...MASKED_NAMED, ...portraits.pool.filter((e) => e.masked).map((e) => e.key)]);
   const out = join(root, 'derived');
   mkdirSync(out, { recursive: true });
@@ -155,7 +158,7 @@ export async function deriveFinishes(root: string): Promise<{ files: number; byt
   }
 
   const heads: Record<string, unknown> = {};
-  const colours: Record<string, { skin: string; mask?: string; L: number }> = {};
+  const colours: Record<string, HeadColours> = {};
   for (const h of [...manifest.heads].sort((a, b) => a.portrait.localeCompare(b.portrait))) {
     const key = h.portrait.replace(/^.*\//, '').replace(/\.webp$/, '');
     // The cutout at its own resolution: sample the colours here, then scale and trim it with its chin and crown.
@@ -163,27 +166,22 @@ export async function deriveFinishes(root: string): Promise<{ files: number; byt
     const full: Pixels = { data, w: info.width, h: info.height };
     const box = alphaBox(full)!;
     const span = h.chin[1] - h.crown[1];
-    const band = pixelsIn(full, box.x + box.w * 0.3, h.crown[1] + span * 0.55, box.x + box.w * 0.7, h.crown[1] + span * 0.75);
-    const isMasked = masked.has(key);
-    const lows = (px: number[][]) => px.filter((c) => chroma(c) <= CHROMA_LIMIT).map(luma);
-    let L: number;
     let mask: string | undefined;
-    if (isMasked) {
-      // Skin: a masked man's lower half is collar and shadow, not skin, so the mid ramp stands in (colours.json overrides).
+    if (masked.has(key)) {
       // Mask: the saturated pixels of the mask band, crown to chin (10-90 %), middle 60 % of the width: the 55-75 % face band
       // is mostly eye holes and mouth.
-      L = 125;
       const mband = pixelsIn(full, box.x + box.w * 0.2, h.crown[1] + span * 0.1, box.x + box.w * 0.8, h.crown[1] + span * 0.9);
       const sat = mband.filter((c) => chroma(c) > CHROMA_LIMIT);
       mask = sat.length >= MIN_PIXELS ? hex([0, 1, 2].map((k) => median(sat.map((c) => c[k]!)))) : hex(Array<number>(3).fill(round(median(mband.map(luma)))));
-    } else {
-      const l = lows(band);
-      if (!l.length) throw new Error(`no halftone pixels in the face band of head ${key}`);
-      L = median(l);
     }
-    const sampled = { skin: skinRamp(L), ...(mask ? { mask } : {}), L: round(L) };
-    const set = { skin: sampled.skin, ...(sampled.mask ? { mask: sampled.mask } : {}), ...overrides[key] } as { skin: string; mask?: string };
-    colours[key] = { ...set, L: sampled.L };
+    const named = NAMED_PORTRAITS.find((n) => n.key === key);
+    const pool = portraits.pool.find((e) => e.key === key);
+    let swatch: HeadColours;
+    if (named) swatch = { skin: portraitParts(named.id).skin, source: 'portrait' };
+    else if (pool && CATEGORY_SKIN[pool.skin]) swatch = { skin: CATEGORY_SKIN[pool.skin]!, source: `pool:${pool.skin}` };
+    else throw new Error(`head ${key} is neither a named portrait nor a pool entry with a known skin category`);
+    const set = headColours(key, { ...swatch, ...(mask ? { mask } : {}) }, overrides);
+    colours[key] = set;
     const w = Math.max(1, round(full.w * FINISH_SCALE)), hh = Math.max(1, round(full.h * FINISH_SCALE));
     const small = await sharp(data, { raw: { width: full.w, height: full.h, channels: 4 } }).resize(w, hh, { fit: 'fill' }).raw().toBuffer();
     const sp: Pixels = { data: small, w, h: hh };
@@ -201,6 +199,6 @@ export async function deriveFinishes(root: string): Promise<{ files: number; byt
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = join(dirname(fileURLToPath(import.meta.url)), 'finishes');
   const r = await deriveFinishes(root);
-  for (const [k, c] of Object.entries(r.heads)) console.log(`${k.padEnd(24)} L ${String(c.L).padStart(3)} skin ${c.skin}${c.mask ? ` mask ${c.mask}` : ''}`);
+  for (const [k, c] of Object.entries(r.heads)) console.log(`${k.padEnd(24)} skin ${c.skin} (${c.source})${c.mask ? ` mask ${c.mask}` : ''}`);
   console.log(`derived ${r.files} files, ${r.bytes} bytes (${(r.bytes / 1048576).toFixed(2)} MiB) into ${join(root, 'derived')}`);
 }
