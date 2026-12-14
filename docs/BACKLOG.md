@@ -792,6 +792,34 @@ item 74 (into the 1960s).
   nothing); what the closing screen shows beyond the line (a retrospective of the eight years, item 76's victory
   screen); and how Evolutions relate to item 84's events.
 
+## 87. The promotion's identity as a scheme: choose what kind of show to run, with fit bonuses and misfit costs (raised 2026-12-14)
+
+**Status:** raised. Builds on item 38 (the booking and roster philosophies, D158, `docs/STYLE-PLAN.md`), which today
+decide the booker's close calls but give no bonus for fitting and no cost for not fitting.
+
+The owner (2026-12-14) wants the promoter to choose what kind of promotion they run, and the choice to matter
+mechanically, in the spirit of a football game's schemes, playbooks, coaches and players:
+
+- **The choice:** a small set of identities, not many. The owner's examples: a technical promotion (the wrestling
+  itself), a spectacle show (attractions, giants, masks, stipulations), a promotion of slick talking heels (promos and
+  heat). Item 38's four feature styles (Ring-first, Feud-first, Attraction-led, Balanced) and three roster philosophies
+  are the natural starting point; whether this replaces, renames or sits above them is open.
+- **A recommendation:** the game proposes the identity that best fits what the promoter has (the roster's strengths, the
+  towns' tastes, the booker, the era), with the reason, and the player chooses.
+- **Alignment pays:** when the roster, the booker, the cards and the towns fit the identity, buffs, bonuses or
+  multipliers apply (for example a technical promotion's well-worked matches rate higher and its Smart towns reward them
+  more; a talking-heel promotion's promos earn more heat).
+- **Misalignment costs and causes problems:** a roster or card that doesn't fit the identity weakens results, and it
+  should cause trouble beyond the numbers: wrestlers unhappy with their place, a booker who disagrees, crowds that feel
+  shortchanged, the paper noticing.
+- **Like a football game's layers:** the identity is the scheme; the booker is the coach, with an identity of their own
+  that fits it or not; each wrestler fits the scheme or not, the way a player fits a system; the cards are the plays.
+- **Ties:** item 38 (philosophies, the Smart grade), item 16 (Mark and Smart crowds), item 86 (Evolutions may open new
+  identities over the eight years), item 84 (the problems as events), D182's ring styles that fit.
+- Not decided: the list of identities and how many; whether the player can change identity and at what cost; the size
+  of the bonuses and costs (a harness first, as with every rule change); which problems a misfit causes; how a wrestler's
+  fit is shown on the roster and in signing.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
