@@ -234,6 +234,11 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
   it('0.65.0\'s saves still load under 0.66.0 (D218)', () => {
     expect(COMPATIBLE_ENGINES).toContain('0.65.0');
   });
+  it('the bookable newcomer (BACKLOG 52a, I331) is read as version 1 only; 0.66.0\'s saves still load under 0.67.0', () => {
+    expect(rulesProblem({ ...world, bookableNewcomer: { version: 1 } })).toBeNull();
+    expect(rulesProblem({ ...world, bookableNewcomer: { version: 2 } })).toMatch(/booking rules/);
+    expect(COMPATIBLE_ENGINES).toContain('0.66.0');
+  });
   it('Saturday\'s own price (D199) needs the admission rules and a price on the steps', () => {
     const w = world as unknown as { promotion: object };
     expect(rulesProblem({ ...world, admission: { version: 1 }, promotion: { ...w.promotion, saturdayPrice: 250 } })).toBeNull();

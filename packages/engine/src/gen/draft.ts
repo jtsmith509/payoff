@@ -2,7 +2,7 @@ import { withEconomy } from '../econ/payroll';
 import { withFinishes } from '../sim/stipulation';
 import { withFeuds } from '../rel/feuds';
 import { withPromoEnds, withPromos } from '../rel/promos';
-import { withStyle, type StyleChoice } from '../ai/style';
+import { withBookableNewcomer, withStyle, type StyleChoice } from '../ai/style';
 import { withPresence } from '../sim/presence';
 import { withPremises } from '../rel/premise';
 import { withTownMemory } from '../rel/towns';
@@ -494,7 +494,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; bookableNewcomer?: boolean } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
@@ -520,7 +520,9 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   // The promo rules (D211), with them.
   const premised9 = opts.promos ? withPromos(premised8) : premised8;
   // The promo ends (D218), with them.
-  const premised = opts.promoEnds ? withPromoEnds(premised9) : premised9;
+  const premised10 = opts.promoEnds ? withPromoEnds(premised9) : premised9;
+  // Develop prospects' bookable newcomer (BACKLOG 52a, I331), on a new game.
+  const premised = opts.bookableNewcomer ? withBookableNewcomer(premised10) : premised10;
   return opts.presence ? withPresence(premised) : premised;
 }
 

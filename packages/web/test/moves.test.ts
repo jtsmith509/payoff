@@ -30,6 +30,12 @@ describe('signature moves, parked (D203)', () => {
     expect(world.promos).toEqual({ version: 1 });
     expect(world.promoEnds).toEqual({ version: 1 });
   });
+  it('every start passes the bookable newcomer through (BACKLOG 52a, I331), and leaves it off unless asked', () => {
+    for (const def of SCENARIOS) {
+      expect(def.start(4, C, undefined, { economy: { version: 1 }, ...NEW_GAME, bookableNewcomer: true }).world.bookableNewcomer, def.id).toEqual({ version: 1 });
+      expect(def.start(4, C, undefined, { economy: { version: 1 }, ...NEW_GAME }).world.bookableNewcomer, def.id).toBeUndefined();
+    }
+  });
   it('the file\'s line names his move', () => {
     const { world } = SCENARIOS[0]!.start(4, C, undefined, { economy: { version: 1 }, ...NEW_GAME });
     for (const id of world.promotion!.roster) expect(moveName(signatureMoveId(world, id)!)).toMatch(/^[a-z][a-z' -]+$/i);

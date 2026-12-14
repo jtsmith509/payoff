@@ -96,3 +96,23 @@ describe('a new game under the promo ends (D218)', () => {
     for (const x of [ROAD_TO_DECEMBER, FIRST_CHAMPION, CHANNEL_SIX, VACANT_BELT, THREE_SATURDAYS] as readonly { readonly id: string; readonly withPromoEnds?: object }[]) expect(barsOf(x, now), x.id).toEqual(barsOf(x, was));
   });
 });
+
+describe('a new game with the bookable newcomer (BACKLOG 52a, I331)', () => {
+  it('every start takes it when asked, and none otherwise; the draft world too; the booker sees it only under Develop', async () => {
+    const { constantsHash } = await import('@payoff/constants');
+    const { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, startFirstChampion, startChannelSix, startVacantBelt, startThreeSaturdays, startTelevisionBids, createDraftWorld, generateDraftPool, officeDraft, bookerViewOf } = await import('../src');
+    const { C } = await import('./fixtures/territory');
+    const id = { seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) };
+    for (const start of [startRoadToDecember, startFirstChampion, startChannelSix, startVacantBelt, startThreeSaturdays, startTelevisionBids]) {
+      expect(start(id, C, { bookableNewcomer: true }).world.bookableNewcomer, start.name).toEqual({ version: 1 });
+      expect(start(id, C, {}).world.bookableNewcomer, start.name).toBeUndefined();
+    }
+    const pool = generateDraftPool(id, C);
+    const develop = { featureStyle: 'balanced', rosterStyle: 'develop' } as const;
+    const drafted = createDraftWorld(pool, officeDraft(pool, 'booker'), C, { style: develop, bookableNewcomer: true });
+    expect(drafted.bookableNewcomer).toEqual({ version: 1 });
+    expect(createDraftWorld(pool, officeDraft(pool, 'booker'), C, {}).bookableNewcomer).toBeUndefined();
+    expect(bookerViewOf(drafted, C)?.bookableNewcomer).toBe(true);
+    expect(bookerViewOf(createDraftWorld(pool, officeDraft(pool, 'booker'), C, { style: { ...develop, rosterStyle: 'mixed' }, bookableNewcomer: true }), C)?.bookableNewcomer).toBeUndefined();
+  });
+});
