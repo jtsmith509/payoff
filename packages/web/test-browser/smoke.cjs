@@ -11840,7 +11840,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const text = (e) => { const g = document.createRange(); g.selectNodeContents(e); return r(g); };
       const hero = document.querySelector('.title-hero .title-art-wrap svg');
       return {
-        w: innerWidth, sw: document.documentElement.scrollWidth, h1s: document.querySelectorAll('h1').length,
+        w: window.innerWidth, sw: document.documentElement.scrollWidth, h1s: document.querySelectorAll('h1').length,
         hero: r(hero), text: ['.kicker', '#title-word', '.tagline'].map((s) => text(document.querySelector(`.title-hero ${s}`))),
         h1: r(document.getElementById('title-word')),
         load: r(document.getElementById('load-game')).bottom, ng: r(document.getElementById('new-game')).bottom,
