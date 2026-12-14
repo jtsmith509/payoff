@@ -71,7 +71,7 @@ Each step ships on its own and is designed with the owner before it's built. Thi
 - Television-style Saturday night: step 4. The run flow keeps today's scenes.
 - Any engine, rule, balance or save-format change.
 - New information: the hub shows nothing the page doesn't already show at the same difficulty (one exception, the
-  Prestige letter, is called out below).
+  promotion's Prestige, is called out below).
 - Week-on-week change figures that need history the save doesn't keep (that is the Progress design's weekly record).
 
 ## Anti-goals (a failure even if it works)
@@ -113,11 +113,15 @@ New Game, Load and draft screens keep their own layouts, restyled by the tokens 
 - The crest (opens the promotion card, as `#mast-crest` does today), the promotion's name, the week and dates
   (`#mast-dates`), and the next big show (`#next-show`, `#next-bill`), kept as today's elements and ids.
 - Stats, in the display face: cash; the scenario's countdown (`#mast-bids`, `#mast-tv`, `#mast-sat`, `#mast-belt`, the
-  champion countdown or "To the Classic", whichever applies today); and the **promotion's Prestige as a letter**.
-  *My call, to confirm with the owner:* the page today shows only the championship's Prestige, not the promotion's.
-  If the owner says yes, it's read through the office like the Roster's grades: the exact letter on Easy, the office's
-  letter on Normal, a two-letter range on Hard ("C to B−"), from `LETTER_BANDS` (engine `core/grades.ts`). If no, the
-  top bar shows no Prestige.
+  champion countdown or "To the Classic", whichever applies today); and the **promotion's Prestige as a number**
+  ("Prestige 1,240"). Its week-on-week change waits for the Progress design's weekly record: the engine's week summary
+  has `prestigeBefore` and `prestigeAfter`, but the page's saved week report doesn't keep them, and adding them would
+  be a save-format change (a non-goal here).
+  Prestige is the game's prime metric. It is already an unbounded standing value of 0 or more (Formula Spec §1.2,
+  `Promotion.prestige`, engine `dev/ratings.ts` `prestigeWeek`), so it is never shown as a letter or on a 0–100 scale.
+  It is public (`o.prestige` in the interaction map), so it reads the same at every difficulty. The page today shows
+  only the championship's Prestige (a separate 0–100 value); this is the promotion's. *My call, after the owner's
+  question of 2026-12-14 ("shouldn't it be era agnostic and unbounded?"); awaiting the owner's approval of this doc.*
 - A **menu button** (☰) holding Save as… (`#save-as`), Feedback (`#feedback-open`) and Main menu (`#to-menu`), with the
   same ids and behaviour. The difficulty and territory (`#mast-level`) and style (`#mast-style`) move into it as text.
 - **The week button** (§4), the frame's one primary action.
