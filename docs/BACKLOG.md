@@ -855,8 +855,10 @@ fun things: hiring a giant, or a bunch of talent at once.
 
 ## 89. Sound: the crowd, the bell, the bodies hitting the mat (raised 2026-12-14)
 
-**Status:** raised. The owner (2026-12-14) wants sound worked into the game: crowd noise, cheering, the bell, grunting
-and the like. The game has no audio today (no sound files, no Web Audio).
+**Status:** raised; step 1 briefed. The owner (2026-12-14) wants sound worked into the game: crowd noise, cheering, the
+bell, grunting and the like. The game has no audio today (no sound files, no Web Audio). Step 1 is a listening set made
+by Codex, each sound made in code and from CC0 recordings, to settle the open questions below by ear
+(`docs/art/SOUND-BRIEF.md`, branch `sound-samples`).
 
 - **What it covers, first ideas:**
   - **The building:** the house's murmur before the bell, sized by the crowd (a thin house sounds thin); cheers for a
