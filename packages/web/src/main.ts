@@ -158,6 +158,13 @@ function classicWeek(): number {
 /** The last week this run can be played to from now (Play ahead, pins): the scenario's end, or the year's end. */
 const horizon = (): number => runDef().horizon(game!.scenario, game!.world.week + 1);
 /**
+ * The last show a feud is timed to (BACKLOG 91): the Classic in December, or a short run's own last week (the First
+ * Champion, Channel 6, the Vacant Belt, Three Saturdays), which never reaches December. With its words.
+ */
+const feudEndWeek = (): number => (noClassic() ? Math.min(classicWeek(), horizon()) : classicWeek());
+const byEnd = (): string => (noClassic() ? 'by the last show' : 'by December');
+const atEnd = (): string => (noClassic() ? 'at the last show' : 'in December');
+/**
  * A week on this run's calendar (D192): the monthly calendar with the Saturdays its scenario added (Three Saturdays'
  * dates, and the towns the owner moved them to). Every other run has none, so it reads as the monthly calendar.
  */
@@ -4911,7 +4918,7 @@ const GRADE_ORDER = ['F-', 'F', 'F+', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B
 function classicStrip(): HTMLElement | null {
   const { rows } = feudRows();
   if (!rows.length) return null;
-  const g = game!, now = g.world.week + 1, end = noClassic() ? Math.min(classicWeek(), horizon()) : classicWeek(), tonight = now === end;
+  const g = game!, now = g.world.week + 1, end = feudEndWeek(), tonight = now === end;
   const tags = feudTags(rows), heatText = (v: number) => (blind() ? feudGrade(v) : v.toFixed(2));
   const classicOf = (r: FeudRow) => r.path.find((p) => p.week === end);
   const eligible = rows.filter((r) => classicOf(r)?.canEnd && r.status !== 'hold');
@@ -4923,10 +4930,10 @@ function classicStrip(): HTMLElement | null {
   return h('div', { class: 'stack', id: 'week-feuds' },
     !decemberOpen() ? null : h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${wkNo(end)}${tonight ? ' · this Saturday' : ''}`),
       eligible.length ? [
-        h('p', { id: 'classic-eligible' }, tonight ? 'Eligible for a payoff tonight: ' : 'Eligible by December and fresh in December: ', list(tonight ? eligible : fresh, true), tonight || fresh.length ? '.' : 'none: every eligible feud is stale by then.'),
+        h('p', { id: 'classic-eligible' }, tonight ? 'Eligible for a payoff tonight: ' : `Eligible ${byEnd()} and fresh ${atEnd()}: `, list(tonight ? eligible : fresh, true), tonight || fresh.length ? '.' : 'none: every eligible feud is stale by then.'),
         tags.saved.size ? h('p', { id: 'classic-recommended' }, h('b', {}, tonight ? 'The booker would end tonight: ' : 'The booker would save: '), list(eligible.filter((r) => tags.saved.has(r.key)), false), '.') : null,
-        stale.length ? h('p', { class: 'warn-line', id: 'classic-stale' }, `${tonight ? 'Stale, its heat draining' : 'Stale by December'}: `, stale.length > 3 && !tonight ? `${stale.length === eligible.length ? 'every running feud' : `${stale.length} feuds`}` : list(stale, false), tonight ? '. Tonight is its last chance to pay off.' : '. End them sooner, at a big show while they\'re fresh, or start new feuds for December.') : null,
-      ] : h('p', { class: 'note' }, `No running feud is eligible by December yet. A feud needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then.`)),
+        stale.length ? h('p', { class: 'warn-line', id: 'classic-stale' }, `${tonight ? 'Stale, its heat draining' : `Stale ${byEnd()}`}: `, stale.length > 3 && !tonight ? `${stale.length === eligible.length ? 'every running feud' : `${stale.length} feuds`}` : list(stale, false), tonight ? '. Tonight is its last chance to pay off.' : '. End them sooner, at a big show while they\'re fresh, or start new feuds for December.') : null,
+      ] : h('p', { class: 'note' }, `No running feud is eligible ${byEnd()} yet. A feud needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then.`)),
     hot || paper ? h('p', { class: 'note three-questions', id: 'three-questions' },
       hot ? [h('b', {}, 'Hottest feud'), ` sells the house (${names(hot)}). `] : null,
       paper ? [h('b', {}, 'Best match on paper'), ` wins ratings (${names(paper)}). `] : null,
@@ -5032,7 +5039,7 @@ function feudShareRow(a: string | undefined, b: string | undefined, rowOf: Reado
     a && b ? h('span', { class: 'row share-pair', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(a, b, 22), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`)) : h('span', { class: 'note share-pair' }, 'Not set yet'),
     r ? heatBar(r) : h('span', { class: 'note' }, '—'),
     r ? builtBar(r.weeks) : h('span', { class: 'note' }, '—'),
-    r ? h('span', { class: `fresh ${STATUS_CHIP[r.status][1]}`, title: r.statusText }, STATUS_CHIP[r.status][0]) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
+    r ? h('span', { class: `fresh ${STATUS_CHIP(r.status)[1]}`, title: r.statusText }, STATUS_CHIP(r.status)[0]) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
     act ?? null);
 }
 /** The full card's question (D209), above the table: this week's bouts in the shared row, each with Replace. */
@@ -5204,7 +5211,7 @@ function feudsBoard(): HTMLElement {
         cell: (x) => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
           : x.kind === 'pending' ? ((later, blk) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${blk && !later ? 'stale' : 'fresh-ok'}` }, later ? `Starts week ${wkNo(x.p.script!.start)}` : blk ? 'Can\'t start yet' : 'Starts this week'), blk, offFlag(x)))(!!x.p.script && x.p.script.start > now, blockNote(x.a, x.b, 'row'))
           : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
-          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP[x.r.status][1]}`, title: x.r.statusText }, STATUS_CHIP[x.r.status][0]),
+          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r.status)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r.status)[0]),
             x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
             offFlag(x))) },
       ...(noClassic() ? [] : [{ key: 'december', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
@@ -5219,7 +5226,7 @@ function feudsBoard(): HTMLElement {
       ...(feudRulesOn() ? { only: { key: 'ended', test: (x: BoardRow) => x.kind === 'ended' } } : {}),
       filters: [
         { key: 'now', label: 'Eligible for a payoff', group: 'status', test: (x) => run(x)?.status === 'now' },
-        { key: 'december', label: 'Eligible by December', group: 'status', test: (x) => run(x)?.status === 'december' || run(x)?.status === 'now' },
+        { key: 'december', label: `Eligible ${byEnd()}`, group: 'status', test: (x) => run(x)?.status === 'december' || run(x)?.status === 'now' },
         { key: 'stale', label: 'Going stale', test: (x) => run(x)?.fresh === 'stale' || run(x)?.fresh === 'peaking' },
         { key: 'booked', label: 'On the card', test: (x) => x.kind !== 'ended' && slotsThisWeek().has(x.key) },
         ...(feudRulesOn() ? [{ key: 'ended', label: 'Ended', group: 'status', test: (x: BoardRow) => x.kind === 'ended' }] : []),
@@ -6005,7 +6012,7 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
   const prevHeat = game!.reports.at(-1)?.forecast?.heat;
   const slots = slotsThisWeek();
   // A short run (the First Champion, Channel 6) lays its feuds out to its own last week, not to a Classic it never reaches.
-  const end = noClassic() ? Math.min(classicWeek(), horizon()) : classicWeek();
+  const end = feudEndWeek();
   const rows = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b)).map((r): FeudRow => {
     const weeks = r.program!.weeks, key = pairKeyOf(r.a, r.b);
     const path = feudPath(r, week, end, pv), timing = feudTiming(weeks, path, end);
@@ -6017,8 +6024,8 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     const statusText = away.length
       ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'})`
       : timing.eligible ? `Eligible for a payoff · ${built}${date}`
-      : timing.december ? `Eligible by December · needs ${need} more week${need === 1 ? '' : 's'}${date}`
-      : `Not eligible by December · needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then`;
+      : timing.december ? `Eligible ${byEnd()} · needs ${need} more week${need === 1 ? '' : 's'}${date}`
+      : `Not eligible ${byEnd()} · needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then`;
     let last: FeudRow['last'] = null;
     const na = nameOf(r.a), nb = nameOf(r.b);
     outer: for (const rep of [...game!.reports].reverse()) for (const n of [...rep.nights].reverse()) for (const m of n.matches) if ((m.a === na && m.b === nb) || (m.a === nb && m.b === na)) {
@@ -6033,9 +6040,9 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
   rows.sort((x, y) => (y.heat ?? 0) - (x.heat ?? 0) || y.weeks - x.weeks);
   return { rows, heatWeek: bv ? calendarWeek(bv.week).weekOfYear : null, ended: game!.reports.at(-1)?.feudsEnded ?? [] };
 }
-const STATUS_CHIP: Record<FeudRow['status'], [string, string]> = { now: ['Eligible for a payoff', 'ready'], december: ['Eligible by December', 'fresh-ok'], late: ['Not eligible by December', 'stale'], hold: ['On hold', 'peaking'] };
+const STATUS_CHIP = (st: FeudRow['status']): [string, string] => ({ now: ['Eligible for a payoff', 'ready'], december: [`Eligible ${byEnd()}`, 'fresh-ok'], late: [`Not eligible ${byEnd()}`, 'stale'], hold: ['On hold', 'peaking'] } as Record<FeudRow['status'], [string, string]>)[st];
 /** December's second fact (D181), apart from eligibility: fresh or stale at the Classic, for a feud eligible by then. */
-const decemberWords = (r: FeudRow) => (!r.timing.december ? null : r.timing.staleDecember ? ['Stale by December', 'stale'] as const : ['Fresh in December', 'ready'] as const);
+const decemberWords = (r: FeudRow) => (!r.timing.december ? null : r.timing.staleDecember ? [`Stale ${byEnd()}`, 'stale'] as const : [`Fresh ${atEnd()}`, 'ready'] as const);
 /** A heat bar: estimated heat 1–3 across the bar, with last week's change. */
 function heatBar(r: FeudRow): HTMLElement {
   // The figure and the bar as every surface shows them (B2): the grade on Hard, its bar snapped to the grade's band.
@@ -6086,9 +6093,9 @@ function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved:
   if (!path.length) text = 'No read yet: the booker projects feuds once he has a read on both wrestlers.';
   else if (path[0]!.week === end) text = !first ? `Not eligible for a payoff tonight: it needs ${C.BLOWOFF_MIN_WEEKS} completed weeks.`
     : `Eligible for a payoff tonight at ${classicShort()}${path[0]!.stale ? ', and should: it\'s stale and its heat is draining' : ''}.${saved ? ' The booker would end it tonight.' : ' The booker would give the featured bouts to hotter feuds.'}`;
-  else if (!first) text = `Not eligible by December (${r.weeks} wk built): use it to build heat for next year, or let it go.`;
+  else if (!first) text = `Not eligible ${byEnd()} (${r.weeks} wk built): ${noClassic() ? 'it can still build heat, but it can\'t be paid off before the run ends' : 'use it to build heat for next year, or let it go'}.`;
   else if (path[0]!.stale) text = `Past its peak at ${r.weeks} weeks: its heat is draining. End it at ${show(first.week)}.`;
-  else if (atClassic?.canEnd && !atClassic.stale && saved) text = `${from}Save it for ${classicShort()}: it's eligible there and fresh in December${at(atClassic)}.`;
+  else if (atClassic?.canEnd && !atClassic.stale && saved) text = `${from}Save it for ${classicShort()}: it's eligible there and fresh ${atEnd()}${at(atClassic)}.`;
   else if (best) text = `${from}Blow it off at ${show(best.week)}${at(best)}${staleFrom ? `, before it goes stale in week ${wk(staleFrom)}` : atClassic?.canEnd && !atClassic.stale ? `: ${classicShort()}'s featured bouts go to hotter feuds` : ''}.`;
   else if (atClassic?.canEnd && !atClassic.stale) text = `${from}It's eligible at ${classicShort()} too, lower on the card${at(atClassic)}.`;
   else text = `It goes stale${staleFrom ? ` from week ${wk(staleFrom)}` : ''}: end it at ${show(first.week)}.`;
@@ -6675,7 +6682,7 @@ function booksFile(): HTMLElement {
   const figure = (id: string, label: string, value: Child, sub: Child, tone = '') =>
     h('div', { class: `ledger-figure${tone ? ` ${tone}` : ''}`, id }, h('span', { class: 'label' }, label), h('b', { class: 'ledger-value num' }, value), h('span', { class: 'note' }, sub));
   const totals = h('div', { class: 'ledger-totals', id: 'books-summary' },
-    figure('fig-cash', 'Cash on hand', dollars(cash), `${change >= 0 ? `${dollars(change)} ahead of` : `${dollars(-change)} behind`} ${behind}${scorecard() ? '' : ` · you need more than ${dollars(g.scenario.startCash)} at the end`}`, 'lead'),
+    figure('fig-cash', 'Cash on hand', dollars(cash), `${change >= 0 ? `${dollars(change)} ahead of` : `${dollars(-change)} behind`} ${behind}${([ROAD_TO_DECEMBER.id, CHANNEL_SIX.id, FIRST_CHAMPION.id] as readonly string[]).includes(g.scenario.id) ? ` · you need more than ${dollars(g.scenario.startCash)} at the end` : ''}`, 'lead'),
     figure('fig-last', 'Week\'s net', signedDollars(lastNet), `Gate ${dollars(weekGate(last))} · ${weekCrowd(last).toLocaleString('en-US')} paid`, lastNet >= 0 ? 'up' : 'down'),
     figure('fig-gate', scorecard() ? `${yearName(thisYear)}'s gate` : 'Gate so far', dollars(yearReports.reduce((a, r) => a + weekGate(r), 0)), `${yearReports.length} week${yearReports.length === 1 ? '' : 's'}`));
   const weeks = h('div', { class: 'scroll books-weeks' }, h('table', { id: 'books-table', class: 'ledger-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Paid'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
@@ -10196,7 +10203,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const fr = freshness(program.weeks, C);
       const why = end
         ? (assist.kind === 'tentpole' ? (b.slots.some((x2, k) => k !== b.active && x2?.blowoff) ? 'another feud already ends tonight; a second blowoff is a second shot at the goal' : `the ${classicMark()}★ goal needs a blowoff tonight`) : fr === 'stale' ? `it's going stale at ${program.weeks} weeks` : fr === 'peaking' ? `it's peaking at ${program.weeks} weeks` : `it has built ${program.weeks} weeks and is ready to pay off`)
-        : (fr !== 'stale' ? 'it can keep building toward December' : 'he has others to end tonight');
+        : (fr !== 'stale' ? `it can keep building toward ${noClassic() ? 'the last show' : 'December'}` : 'he has others to end tonight');
       return { end, why };
     };
     /** Why the bout can't be locked yet, or null: the reason sits beside the disabled button. */
@@ -10684,13 +10691,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       // Ending sets a clean finish unless the owner has picked one; the heat shown is the heat he sees, before and after.
       const endHeat = pairHeat(true, s.finish ?? 'clean'), hf = pairHeat(false);
       const heatMove = (x2: HeatForecast | null) => (x2 && !blind() ? `Heat ${x2.now.toFixed(2)} → ${x2.after.toFixed(2)}` : '');
-      const end = blind() ? (tentpole ? `Ends it tonight. Whether it reaches the ${target}★ goal is up to the match.` : 'Ends it tonight: it won\'t be there to pay off in December.') : tentpole
+      const end = blind() ? (tentpole ? `Ends it tonight. Whether it reaches the ${target}★ goal is up to the match.` : `Ends it tonight: it won't be there to pay off ${atEnd()}.`) : tentpole
         ? `Ends it tonight. At about ${starText(q4(stars))} expected, it's ${((lo, hi) => (lo >= target ? `on course for the ${target}★ goal` : hi >= target ? `able to clear the ${target}★ goal: the range ${starText(lo).replace('★', '')}–${starText(hi)} crosses it` : `short of the ${target}★ goal`))(q4(x.f.stars.low), q4(x.f.stars.high))}. ${heatMove(endHeat)} as it's paid off.`
-        : `Ends it tonight: it won't be there to pay off in December. ${heatMove(endHeat)} as it's paid off.`;
-      const byDec = program.weeks + 1 + weeksToTentpole(d.view.calendar.week + 1);
+        : `Ends it tonight: it won't be there to pay off ${atEnd()}. ${heatMove(endHeat)} as it's paid off.`;
+      const next = d.view.calendar.week + 1;
+      const byDec = program.weeks + 1 + (noClassic() ? Math.max(0, feudEndWeek() - next) : weeksToTentpole(next));
       const cont = tentpole
         ? `Tonight is the tentpole, ${classicShort()}: a feud still running after it doesn't count toward December's goal.`
-        : `${heatMove(hf) || 'Heat builds'}; by December it will be ${byDec} weeks old${byDec > C.MAX_RUN ? `, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud` : ''}.`;
+        : `${heatMove(hf) || 'Heat builds'}; ${byEnd()} it will be ${byDec} weeks old${byDec > C.MAX_RUN ? `, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud` : ''}.`;
       return { end, cont };
     };
     /** A draw or a stipulation says what's booked in words (D207): "a 30-minute draw", "X wins in straight falls". */

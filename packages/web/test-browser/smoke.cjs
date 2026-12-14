@@ -13915,7 +13915,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `a time-limit draw locks with no winner chosen (${JSON.stringify({ before, after, slot, errors }).slice(0, 1200)})`);
   }
   // 219. Three Saturdays' Home through the dates (BACKLOG 91): a Saturday shows its own house and gate and calls the road
-  // apart; wrestlers who want more money come as one call; the visitor's call is gone once his dates are done.
+  // apart; wrestlers who want more money come as one call; the visitor's call is gone once his dates are done; the Feuds
+  // tab times feuds to the last show, not December, and the Books name no cash goal the run hasn't got.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -13925,7 +13926,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const seen = [];
+    const seen = [], words = { feuds: '', cash: '' };
     for (let k = 0; k < 8; k++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
@@ -13943,6 +13944,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         chips: Object.fromEntries([...document.querySelectorAll('#home .big-chip')].map((c) => [c.dataset.chip, [c.querySelector('dt')?.textContent ?? '', c.querySelector('dd')?.textContent ?? '']])),
         calls: [...document.querySelectorAll('#home .call-card')].map((c) => ({ key: c.dataset.key, name: c.querySelector('.call-name')?.textContent ?? '', open: c.querySelector('.call-open')?.id ?? null })),
       }), { office, ww: sv.world.week, sats: (sv.world.saturdays ?? []).map((x) => x.week) }));
+      // Midway, the Feuds tab and the Books: a run that ends in July says nothing of December or of a cash goal it hasn't got.
+      if (k === 3) {
+        await page.click('#tab-feuds');
+        await page.waitForSelector('#view-feuds', { timeout: 10000 });
+        await page.waitForTimeout(300);
+        words.feuds = await page.evaluate(() => (document.querySelector('#view-feuds')?.textContent ?? '').replace(/\s+/g, ' '));
+        await page.click('#tab-books');
+        await page.waitForSelector('#fig-cash', { timeout: 10000 });
+        words.cash = await page.textContent('#fig-cash');
+      }
       await page.click('#tab-card');
       await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
       await page.click((await page.isVisible('#approve-run')) ? '#approve-run' : '#run-booker');
@@ -13955,8 +13966,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(seen.length >= 5 && sats.length >= 1 && sats.every((w) => w.chips.take && /^Road a night$/.test(w.chips.crowd?.[0] ?? 'Road a night'))
       && opens.every((ids) => new Set(ids).size === ids.length) && grouped.every((c) => c.open === 'call-open-underpaid' && /^[A-Z][a-z]+ wrestlers want more money$/.test(c.name))
       && seen.every((w) => w.calls.filter((c) => c.key.startsWith('underpaid')).length <= 2)
-      && seen.every((w) => !w.office.some((n) => /visitor/i.test(n)) || w.sats.some((x) => x >= w.ww + 1)) && seen.some((w) => w.office.some((n) => /visitor/i.test(n))) && errors.length === 0,
-      `Three Saturdays' Home: a Saturday's house and gate, the road apart, one call for the underpaid, no visitor call after his dates (${JSON.stringify({ seen, errors }).slice(0, 2400)})`);
+      && seen.every((w) => !w.office.some((n) => /visitor/i.test(n)) || w.sats.some((x) => x >= w.ww + 1)) && seen.some((w) => w.office.some((n) => /visitor/i.test(n)))
+      && words.feuds.length > 0 && !/December/.test(words.feuds) && !!words.cash && !/you need more than/.test(words.cash) && errors.length === 0,
+      `Three Saturdays' Home: a Saturday's house and gate, the road apart, one call for the underpaid, no visitor call after his dates, no December (${JSON.stringify({ words: { cash: words.cash, len: words.feuds.length, dec: words.feuds.match(/.{0,80}December.{0,80}/g) }, seen, errors }).slice(0, 2400)})`);
   }
   await browser.close();
   server.close();
