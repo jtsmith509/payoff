@@ -12,6 +12,7 @@ const path = require('path');
 
 const http = require('http');
 const fs = require('fs');
+const { parseHeaders, safeDecode } = require('../scripts/site-server.cjs');
 /**
  * The page is served from a local HTTP origin (Codex, I141): browser storage for file:// pages is undefined behaviour,
  * and reloads and two tabs must be tested where the game really runs. Set once the server is listening.
@@ -53,13 +54,7 @@ function answerApi(req, res) {
 function serve() {
   const site = path.join(__dirname, '..', 'dist', 'site');
   // Header blocks by path pattern: only the indented lines under a path line belong to it.
-  const blocks = {};
-  let cur = null;
-  for (const line of fs.readFileSync(path.join(site, '_headers'), 'utf8').split('\n')) {
-    if (/^\S/.test(line)) { cur = line.trim(); blocks[cur] = {}; continue; }
-    const m = line.match(/^\s+([^:]+):\s*(.+)$/);
-    if (m && cur) blocks[cur][m[1]] = m[2];
-  }
+  const blocks = parseHeaders(fs.readFileSync(path.join(site, '_headers'), 'utf8'));
   const headers = blocks['/*'] ?? {};
   const finishHeaders = blocks['/finishes/*'] ?? {};
   const server = http.createServer((req, res) => {
@@ -67,9 +62,9 @@ function serve() {
     if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8'); res.end(demoSite ? html.replace('<meta name="payoff-site" content="beta">', '<meta name="payoff-site" content="demo">') : html); return; }
     if (req.url.startsWith('/finishes/')) {
       // Test hook (check 188, set from Node): 'block' answers 404, a number delays the answer by that many ms.
-      const name = decodeURIComponent(req.url.slice('/finishes/'.length).split('?')[0]);
+      const name = safeDecode(req.url.slice('/finishes/'.length).split('?')[0]);
       const hook = globalThis.__finishBlock;
-      const file = path.join(site, 'finishes', name);
+      const file = path.join(site, 'finishes', name ?? '');
       const answer = () => {
         if (hook === 'block' || !name || name.includes('/') || name.includes('..') || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
         res.writeHead(200, { 'content-type': 'image/webp', ...finishHeaders }); res.end(fs.readFileSync(file));
