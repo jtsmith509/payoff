@@ -23,7 +23,10 @@
  * Balanced's); crowd taste is learnable (Millbrook's buzz lower and Harbor City's higher than without their tastes over
  * year one, and Millbrook's finishes cost at least LEARN_RATIO of an ordinary town's within its first LEARN_VISITS shows).
  *
- *   pnpm sim style --seeds 1-40 [--years 2] [--out out/style]
+ *   pnpm sim style --seeds 1-40 [--years 2] [--newcomer-check on|off] [--out out/style]
+ *
+ * The Develop arm plays as a new game does, with the bookable newcomer (BACKLOG 52a); `--newcomer-check off` plays the old
+ * choice, the best-rated newcomer whether or not he can be booked.
  *
  * Writes style.csv (a row per run) and style-report.md. Read-only: worlds are played with the default hooks.
  */
@@ -32,7 +35,7 @@ import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   CIRCUIT_TASTE, DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, experienceBand, featuredSlots, generateDraftPool, generateWorld, greedyBooker,
-  officeDraft, pairKey, RngRecorder, RngReplay, tick, townFinishCost, withBookableNewcomer, withStyle,
+  officeDraft, pairKey, RngRecorder, RngReplay, runningPrograms, tick, townFinishCost, withBookableNewcomer, withStyle,
   type BookerView, type Card, type FeatureStyle, type RosterStyle, type SimEvent, type SimHooks, type WeekCards, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
@@ -96,6 +99,20 @@ function fnv(s: string, h = 0x811c9dc5): number {
 let newcomerCheck = true;
 export function setStyleNewcomerCheck(on: boolean): void { newcomerCheck = on; }
 
+/**
+ * Whether a card's line names the newcomer actually given his regular spot (the 52a review): a line "X gets his regular
+ * spot" counts as explained only when X is on the card outside a running feud. Any other line, or none, is left as it is.
+ */
+export function namesBookedNewcomer(view: BookerView, card: Card | undefined, note: string | undefined, c: Constants): boolean {
+  const named = note ? /^(.+?) gets his regular spot/.exec(note)?.[1] : undefined;
+  if (named === undefined) return true;
+  const who = view.roster.find((r) => r.name === named);
+  const bout = who && card?.matches.find((m) => m.wrestlers.includes(who.id));
+  if (!who || !bout) return false;
+  const [a, b] = bout.wrestlers;
+  return !runningPrograms(view, c).some((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a));
+}
+
 /** The world as an arm starts it: the legacy rules, or the style rules with the promotion's feature style. */
 export function armWorld(world: World, arm: StyleArm): World {
   if (arm === 'legacy') return world;
@@ -125,7 +142,8 @@ export function playStyle(start: World, years: number, c: Constants, arm: StyleA
       // Every changed card carries the booker's line.
       const loopCard = order(styled.loop) !== order(balanced.loop) || speakers(styled.loop) !== speakers(balanced.loop);
       const bigCard = order(styled.big) !== order(balanced.big) || [...blowoffs(styled)].join() !== [...blowoffs(balanced)].join();
-      const named = (!loopCard || !!styled.notes?.loop) && (!bigCard || !!styled.notes?.big);
+      const named = (!loopCard || (!!styled.notes?.loop && namesBookedNewcomer(view, styled.loop, styled.notes.loop, input.constants)))
+        && (!bigCard || (!!styled.notes?.big && namesBookedNewcomer(view, styled.big, styled.notes.big, input.constants)));
       if (view.rosterStyle) {
         // A roster philosophy acts in the weeks with a newcomer on the roster: his bout and slot on either card.
         const newcomers = view.roster.filter((r) => experienceBand(r.careerMatches) === 'newcomer');
@@ -235,7 +253,7 @@ export function renderStyleReport(runs: readonly StyleRun[], seeds: readonly num
       gates.push([`${world}, ${NAME[arm]}: every change named by the booker's line`, '0 unexplained', fmt(sum('unexplained')), sum('unexplained') === 0]);
     }
   }
-  L.push('', '## What each roster philosophy changes', '', 'Played with the feature style at Balanced. Weeks it can act in: those with a newcomer (fewer than NEWCOMER_MATCHES career matches) on the roster. A change is a newcomer\'s bout or slot on either card; the hires are the AI owner\'s, read against Mixed\'s on the same view.', '');
+  L.push('', '## What each roster philosophy changes', '', `Played with the feature style at Balanced. Weeks it can act in: those with a newcomer (fewer than NEWCOMER_MATCHES career matches) on the roster. A change is a newcomer's bout or slot on either card; the hires are the AI owner's, read against Mixed's on the same view. ${newcomerCheck ? 'Develop prospects plays as a new game does, with the bookable newcomer (BACKLOG 52a): the best-rated newcomer free that week with a legal, free opponent; a change is explained only when the booker\'s line names the newcomer he booked, outside a running feud.' : 'Develop prospects plays the old choice (`--newcomer-check off`): the best-rated newcomer, whether or not he can be booked.'}`, '');
   L.push('| World | Philosophy | Weeks with a newcomer | Newcomer\'s assignment changed | Share | Featured bouts changed | Unexplained | Hires | Hires changed | Mean age of hires |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const world of ['stock', 'sandbox'] as const) {
     for (const arm of ['balanced', ...ROSTERS] as const) {
