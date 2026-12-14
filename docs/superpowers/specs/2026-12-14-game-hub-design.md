@@ -42,7 +42,7 @@ Each step ships on its own and is designed with the owner before it's built. Thi
 ## Owner decisions (2026-12-14)
 
 - The central board: B, the franchise home screen (over a territory map or a feud web).
-- The look: **A, the 1952 fight poster** (over a modern broadcast look). Mockups: `scratchpad/home-mock/` (poster-desk,
+- The look: **A, the 1952 fight poster** (over a modern broadcast look). Mockups: `design/hub/` (poster-desk,
   broadcast-desk, phones). My call, stated to the owner: borrow the broadcast look's big bold numbers and its bright Run
   the week button.
 - Tapping a call: **A, a panel slides over the home screen** (over going to a page, or opening in place). On a phone, a
