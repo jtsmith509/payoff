@@ -1,7 +1,7 @@
 /**
  * One flash frame for two fighters (the match-show plan, Task 3): the finishes' draw steps, drawn unchanged by
  * `drawPainting`. A wide frame lays base (thin for a thin house), react, then each figure whole in `order` as the
- * painted finish does, ropes, and the cage last; an insert lays base then each fighter's part, the women's version for
+ * painted finish does, ropes, and the cage last; an insert lays base then each fighter's part (b first, so the striking a is on top), the women's version for
  * women. `a` is the side on top at that beat. The burst comes back apart for the player to flash on the hit.
  * Head files live in the finishes' folder (`heads`), every other file in the flashes' (`files`); the cage layer comes
  * from the caller and its file is in neither list, the caller loads it.
@@ -55,7 +55,7 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
     if (frame.ropes) layer(frame.ropes);
     if (o.cage) layer(o.cage);
   } else {
-    for (const s of ['a', 'b'] as const) {
+    for (const s of ['b', 'a'] as const) {
       const p = frame.parts?.[s];
       const part = women ? (p?.w ?? p) : p;
       if (!part) continue;

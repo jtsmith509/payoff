@@ -56,6 +56,15 @@ describe('planFlash', () => {
     expect(m.some((x) => x.startsWith('chop-b'))).toBe(true);
   });
 
+  it('draws the b part before the a part in an insert, so the striker is on top', () => {
+    for (const id of ['chop', 'count'] as const) {
+      const s = ok(planFlash(flashes.frames[id], m1, m2, heads, o)).plan.steps.map(file);
+      const first = (pre: string) => s.findIndex((x) => x.startsWith(pre));
+      expect(first(`${id}-b`)).toBeGreaterThan(-1);
+      expect(first(`${id}-b`)).toBeLessThan(first(`${id}-a`));
+    }
+  });
+
   it('tints an insert part with skin and trunks, and a bell has no tint', () => {
     const s = ok(planFlash(flashes.frames.chop, m1, m2, heads, o)).plan.steps;
     expect(s.filter((x) => x.op === 'tint').length).toBeGreaterThanOrEqual(3);
