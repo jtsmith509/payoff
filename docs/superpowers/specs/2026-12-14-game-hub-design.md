@@ -5,6 +5,17 @@ balance and saves are unchanged.
 
 **Approved (the owner, 2026-12-14).**
 
+**Amended 2026-12-14 after the design review** (owner: "Apply the hub amendments, then resume Task 5"):
+- the phone rule is 760 px;
+- panels that host a desk are page-wide, and the builder never goes in a panel;
+- changing the Office keeps the call (`reopenOffice`);
+- the week button has two lines that say what pressing does;
+- the Inbox carries no unread count;
+- step 1 has no change figures;
+- heat is shown through one helper that respects Hard.
+
+The amended passages say so.
+
 ## Intent
 
 The owner, looking at This week: "This still feels very much like a website form, and not a viable AAA game yet." The
@@ -128,7 +139,7 @@ New Game, Load and draft screens keep their own layouts, restyled by the tokens 
   same ids and behaviour. The difficulty and territory (`#mast-level`) and style (`#mast-style`) move into it as text.
 - **The week button** (§4), the frame's one primary action.
 
-The top bar is sticky on wider screens. On phones (the page's 640 px rule) it shrinks to the crest, week, cash and
+The top bar is sticky on wider screens. On phones (760 px and narrower, the approved mock's rule; the old pages keep their own 640 px rules; *amended*) it shrinks to the crest, week, cash and
 Prestige; the countdown, menu and week button move to the bottom bar.
 
 **Tabs** (replace `nav.views`, main.ts:3273): Home, Card, Roster, Feuds, Circuit, Books, Inbox, Office.
@@ -141,7 +152,7 @@ Prestige; the countdown, menu and week button move to the bottom bar.
   calendar, which stays in Feuds until step 3 redesigns Circuit as the territory map.
 - **Office:** today's `ownerPanel` as a page: the standing settings (prices, talent, budget adjustments). It's where a
   player goes to change something no call is asking about.
-- The week tab's "due" mark moves to Home (the count of open calls). Inbox keeps its unread count.
+- The week tab's "due" mark moves to Home (the count of open calls). The Inbox carries no count. Mail never needs an answer, and the save holds no unread state *(amended)*.
 
 On phones the tabs become a bottom bar of five: Home, Card, Roster, Feuds, More. More opens a sheet with Circuit,
 Books, Inbox, Office, and the menu's items. The week button sits full-width above the bottom bar.
@@ -165,7 +176,7 @@ Classic's on its week, the loop's otherwise):
 - Actions, by the week's state:
   - Before the engine reaches the Cards step (a renewal, or the Office owed: week 1's opening price, the December
     budget, Channel 6, a visitor, bids): *my call (builder check)* the big panel shows the night (venue, date, the arena
-    painting) and "First, the office: <the owed call's title>", with no face-off and no crowd figure, since the booker's
+    painting) and "First: <the owed call's title>" *(amended)*, with no face-off and no crowd figure, since the booker's
     card doesn't exist until the Office is answered. Its one button opens the owed call (styled secondary, §4).
   - Before the call: **Call the finish** (opens the call's panel, §3), **Book every bout myself**
     (the Card tab, empty builder, as `#call-book-all`), link **Different pairing or format** (as `#call-change`), and
@@ -175,7 +186,12 @@ Classic's on its week, the loop's otherwise):
     also carries what today's Ready screen shows: the receipt (`#receipt`), the `#revise-*` links and Start the week
     over (`#restart-week`), so pressing the week button runs straight from the hub without losing them *(my call,
     builder check)*.
+  - A drawn call reads "Your call: Condor and Tully to a draw". The line comes from the call's record (`callRecordOf`),
+    the Courier lead's source *(amended)*.
+  - A card the player booked bout by bout (no call): "Your card", with **Change the card** *(amended)*.
   - Delegated: "Stan's card", with **Take it back** where today's page allows it.
+  - On phones the big panel drops **Call the finish**, which duplicates the week button below it. It folds Book every
+    bout, Different pairing and Delegate… into one **Other ways** disclosure *(amended)*.
 - The arena painting behind, darkened at the top for the night line.
 
 **This week's calls** lists every decision the week holds, most urgent first, each as a card: a portrait or an icon, a
@@ -184,9 +200,11 @@ title, one line, and its buttons. Kinds:
   answer: renewals (`renewalPanel`), the broken-finish step, the Office when `officeOwed` is true (the opening price, the
   December budget week, the Channel 6 offer, the commission, a visitor, a bids ask), the broadcast pick
   (`broadcastPanel`), refusals (`refusalPanel`), recovery (`recoveryPanel`), and the main event's call. Owed cards carry
-  a red "Needs an answer" stamp.
+  a red "Needs an answer" stamp. The main event's own call is stamped "Your call" and isn't counted in Home's badge
+  *(amended)*.
 - **Waiting** (owed later this week, not answerable yet): an owed decision the engine's step order hasn't reached
-  (e.g. the broadcast pick before the card is locked). Shown greyed with "after the card" or similar, so the player sees
+  (e.g. the broadcast pick before the card is locked, or the Office while a renewal or the broken finish comes first,
+  *amended*). Shown greyed with "after the card" or similar, so the player sees
   the whole week. *My call:* the step order is the engine's and doesn't change.
 - **Optional** *(rules: my call, builder check)*: each shows only while its condition holds, so the list empties on
   its own:
@@ -196,8 +214,10 @@ title, one line, and its buttons. Kinds:
   - **your plans**, when a plan has a warning or a fix (`plansStrip` and its fixes).
 
   Optional cards have **Open** only, no quick answers, so nothing needs remembering in the save. Opening one and
-  changing an answer the Office already took goes through today's Change path: the Office becomes owed again and shows
-  as an owed call ("Office changes not confirmed · Confirm") until the player confirms or undoes it. Optional cards
+  changing an answer the Office already took goes through `reopenOffice()` *(amended)*. At the Cards step that is
+  today's `changeOffice()`, which holds the call and the built bouts and restores them; before it, it is
+  `changeAnswer('owner')`. The Office becomes owed again and shows as an owed call ("Office changes not confirmed ·
+  Confirm them to go on") until the player confirms it. Optional cards
   never block the week unless the player starts such a change.
 - Home's badge counts **owed** calls only.
 - When nothing is owed or optional: "Nothing needs you this week. The office has it in hand."
@@ -210,8 +230,9 @@ stamp, and its order.
   on phones as today (`foldLine`).
 - Last week's line and review, with the guide's results coach: the Courier tile opens them; the guide's coach shows
   on the hub while the guide is at "result".
-- The recap, the Saturday slip box, the office priority, the premise box, the plan card and the manager's reply: in
-  the panel of the call they belong to (the call's, the Office's), as they sit in the desk today.
+- Play ahead's recap: a strip above the big panel, like the week turn *(amended)*.
+- The Saturday slip box, the office priority, the premise box, the plan card and the manager's reply: in the panel of
+  the call they belong to (the call's, the Office's), as they sit in the desk today.
 - `weekFeudPanels()` (the scenario goal, the Classic strip, the three questions) and `goalsPanel()`: the big-date
   tile opens them in a panel.
 - `weekSteps` (Deals › Office › Cards › …): a thin step strip under the top bar, since it shows where the week stands.
@@ -219,25 +240,30 @@ stamp, and its order.
 
 **Tiles** (each opens its page or card when tapped):
 - **Top star:** the roster's highest Star Power, portrait, the figure as the Roster shows it at the player's level.
-- **Hottest feud:** the two faces, the names, a heat bar and figure as the Feuds view shows it.
+- **Hottest feud:** the two faces, the names, and a heat bar and figure as the Feuds view shows it. All three surfaces
+  (the tile, the big panel's chip and the Feuds view) go through one helper, `heatShown`. On Hard it gives the grade and
+  arrow, with the bar snapped to the grade's band. A feud the booker drops this week is left out *(amended)*.
 - **The gate:** the weekly gate lately (as the Office's status line words it) and a small column chart of recent weeks
   from `game.reports`.
 - **The big date:** the next big show or the Classic: the belt art, the weeks to go, and its state (headliner chosen or
-  not, from the headliner plan). In a scenario run the scenario's goal takes this tile (its goal line, as the goals
+  not, from the headliner plan). A count of feuds that could carry it is the headliner shortlist's visible length,
+  counting only feuds that exist on the date and are old enough *(amended)*. In a scenario run the scenario's goal takes this tile (its goal line, as the goals
   panel words it).
 - **The Courier:** last week's headline and photo (`frontPage`'s title and `courierPhoto`). Tapping opens last week's
   results.
 
-Change figures (▲ green, ▼ red, both with the arrow for colour-blind players) show only where the save already holds
-the history: the gate (weekly reports) and feud heat (its meetings). Star Power and Prestige changes wait for the
-Progress design's weekly record.
+Step 1 shows no change figures *(amended)*. Change over time waits for the Progress design's weekly record (step 3), so
+that all change figures arrive together, from one record.
 
 The hub is one pure view model, `hubModel(state) → HubModel`, built from the same functions the pages use, so no figure
 can disagree with its page.
 
 ### 3. Panels
 
-A panel slides in from the right over the dimmed hub (desktop, 480 px wide, full height) or up from the bottom as a
+A panel slides in from the right over the dimmed hub (desktop, full height), or up from the bottom as a sheet at 760 px and narrower *(amended)*. A panel that hosts a desk (the current
+step's, the Office) is as wide as the page's layout, `min(940px, 100vw − 48px)`. Today's sections switch layout on the
+viewport, so a 480 px panel on a wide screen overflows them. The call's panel, measured to fit, is 480 px. The builder
+never goes in a panel: at the Cards step the desk is the Card tab. The panel slides or up from the bottom as a
 sheet (phones, up to 92% of the height). One component, `Panel`, for every call.
 
 - Built on a native `<dialog>` opened with `showModal()`, so focus is trapped and the hub is inert. It is a separate
@@ -250,14 +276,19 @@ sheet (phones, up to 92% of the height). One component, `Panel`, for every call.
   `recoveryPanel`, `headlinerPanel`, `underpaidList`. Their buttons, ids, rules and engine answers are untouched.
 - Answering closes the panel and returns to the hub, with the commit line (`commitNote`) shown on the hub and announced
   in `#announcer`.
-- **Answering the Office after it was taken as it stands** is today's Change path (`changeAnswer('owner')`), with its
-  rules about keeping the call's picks.
+- **Answering the Office after it was taken as it stands** goes through `reopenOffice()` *(amended)*: at the Cards step
+  it is `changeOffice()`, which keeps the call's picks and the built bouts, and before it, `changeAnswer('owner')`.
+- **Lifecycle** *(amended)*:
+  - A panel whose call is gone closes to Home with the commit line. Examples: the call locked inside it, or the
+    December plan made.
+  - No id appears twice while a panel is open.
+  - A tap within 600 ms of a panel opening is ignored.
 - An unconfirmed edit in a panel (a price changed, not confirmed) closes without a prompt and survives in
   `game.draft`, as drafts survive navigation today; the call shows "not confirmed" until it is *(my call, builder
   check)*.
 - **Off-step views** *(my call, builder check)*: the Office page, the Card tab and the call's panel, opened when the
   engine is past their step, are read-only views of the answer as taken, with an explicit **Change** button that runs
-  today's `changeAnswer` path and says what it reopens ("Changing the office reopens it; the week waits until you
+  `reopenOffice()` for the Office and `changeAnswer('cards')` for the Card *(amended)* and says what it reopens ("Changing the office reopens it; the week waits until you
   confirm"). Opened before their step, they say what comes first, with a link to that call. Visiting never changes an
   answer. The builder extracts the call's view from `cardsPanel` (main.ts:9696) into a function both the panel and the
   Card tab use; its behaviour and ids don't change.
@@ -269,13 +300,21 @@ One button in the frame, always the primary. Its label and action come from one 
 
 | State | Label | Action |
 |---|---|---|
-| An owed call at the current step | "Answer: Renewal — Sid Tully" (the call's title) | opens that call's panel |
-| More than one owed | "Answer 2 calls" | opens the first |
+| The engine refused an answer | "Answer: That won't work" / the engine's message | opens the step's panel |
+| An owed call at the current step | "Answer: Renewal — Sid Tully" (the call's title) / its line | opens that call's panel |
+| More than one owed | "Answer 2 calls" / "First: <title>" | opens the first |
+| A plan stop waiting | "Answer: Your plans" | opens the plans panel at `#plan-ask` |
+| The card breaks the card rules | "Fix the card" / the reason | the Card tab, at the blocking row |
 | The main event not yet called | "Call the main event" | opens the call's panel |
+| Called, or the player's own card, with a broadcast pick to follow | "Approve the card ▶" / "then the broadcast pick" | approves the card |
 | Called and locked, or delegated, at Run | "Run the week ▶" | runs the week (`commitWeek`) |
-| Results open | "On to next week ▶" | `continueFromResults`, then Home |
+| Results open | what comes next, as the results page words it: "On to Week 12 ▶", "Review 1953 ▶", "See the season's verdict ▶", "See how it ended ▶", "Back to this week ▶" | `continueFromResults`, then Home |
 | Year review due | "On to the new year ▶" | as today's review panel's continue |
 | End of the run | hidden; the finale's own actions stay |
+
+*Amended:* the button has two lines, the label and a smaller line saying what pressing does or where it stops (after
+the slash above). A change of label is announced. No state leaves it disabled: a blocked card says why and goes
+there.
 
 The double-tap guard (`guardBar`, `strayPress`) moves to the week button. Plan stops (`#plan-ask`) and the Show File's
 first opening keep their behaviour.
@@ -283,8 +322,7 @@ first opening keep their behaviour.
 ### 5. The week's flow and the hub rule
 
 - Run the week → plan stops if any → the Show File first after a big show, as today → the **results screen** in the
-  frame: today's `resultsScreen()` (scenes, Courier, week in review), tabs hidden, the week button reading "On to next
-  week". The results screen's own Books and Inbox links stay.
+  frame: today's `resultsScreen()` (scenes, Courier, week in review), tabs hidden, the week button reading what comes next ("On to Week 12 ▶", *amended*). The results screen's own Books and Inbox links stay.
 - "On to next week" → `continueFromResults` → **Home**, with the new week's calls and the commit line.
 - **Every in-game route leads back to Home:** `afterChange()` sets the view to Home where it set `week` today; Escape on
   any tab returns to Home (where it returned to This week); every panel closes to Home; the Card tab's lock or run
