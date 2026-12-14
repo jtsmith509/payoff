@@ -77,15 +77,17 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (skipped) o.mixer.stop();
     try { dlg.close(); } catch { /* already closed */ }
     dlg.remove();
-    o.onEnd({ skipped, finishShown: skipped ? false : finishShown });
+    o.onEnd({ skipped, finishShown });
   };
 
   /** What `frame` needs to be drawn right now, or null. */
   const drawable = (bout: number, frame: number): { fp: Extract<FlashPlan, { ok: true }>; images: Map<string, CanvasImageSource> } | null => {
-    const fp = o.frame(bout, frame);
-    if (!fp.ok) return null;
-    const images = o.images([...fp.files, ...fp.heads]);
-    return images ? { fp, images } : null;
+    try {
+      const fp = o.frame(bout, frame);
+      if (!fp.ok) return null;
+      const images = o.images([...fp.files, ...fp.heads]);
+      return images ? { fp, images } : null;
+    } catch { return null; }
   };
 
   const paper = (): void => { ctx?.clearRect(0, 0, 720, 432); };
@@ -94,16 +96,20 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     const f = o.plan.bouts[bout]!.frames[frame]!;
     const d = ctx ? drawable(bout, frame) : null;
     if (!d || !ctx) return 0;
-    paper();
-    drawPainting(ctx, d.fp.plan, d.images, { react: 1 });
+    try { paper(); drawPainting(ctx, d.fp.plan, d.images, { react: 1 }); } catch { return 0; }
     const at = Math.max(0, Math.min(1, d.fp.hit ?? DEFAULT_HIT)) * f.ms;
     later(() => {
-      if (d.fp.burst) drawPainting(ctx, { id: d.fp.plan.id, steps: [{ op: 'layer', layer: d.fp.burst }] }, d.images, { react: 1 });
+      const burst = d.fp.burst;
+      if (burst) { try { drawPainting(ctx, { id: d.fp.plan.id, steps: [{ op: 'layer', layer: burst }] }, d.images, { react: 1 }); } catch { /* the flash is only a flourish */ } }
       if (f.sound) o.mixer.play(f.sound);
       canvas.setAttribute('data-hit', '');
       later(() => canvas.removeAttribute('data-hit'), HIT_MS);
     }, at);
     return f.ms;
+  };
+
+  const tryFinish = (fin: NonNullable<PlayOpts['finish']>, c: CanvasRenderingContext2D, which: 'moment' | 'result'): boolean => {
+    try { return fin(c, which); } catch { return false; }
   };
 
   const run = (i: number): void => {
@@ -142,10 +148,10 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
       case 'finish': {
         const fin = o.finish;
         paper();
-        if (!ctx || !fin || !fin(ctx, 'moment')) { go(0); return; }
+        if (!ctx || !fin || !tryFinish(fin, ctx, 'moment')) { go(0); return; }
         later(() => {
           if (ended) return;
-          const shown = fin(ctx, 'result');
+          const shown = tryFinish(fin, ctx, 'result');
           if (shown) { finishShown = true; o.mixer.play('bell-finish'); o.mixer.play('pop'); }
         }, FINISH_MS / 2);
         go(FINISH_MS);
@@ -197,17 +203,18 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   // the dialog's own Escape arrives as `cancel`; it ends the show the same way
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); skip(); });
 
-  if (!sound) o.mixer.mute(true);
+  o.mixer.mute(!o.soundOn);
   if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
   next.focus();
 
   // start the bed now (a no-op until its sound decodes), and again once the mixer says it is ready; `ready` is only
   // listened to, so a fetch that hangs leaves the show silent but running
   if (o.bed) o.mixer.bed(o.bed);
+  // the bed loads on its own, so a one-shot that hangs never keeps the house silent
+  if (o.bed) void o.mixer.ready([o.bed]).then(() => { if (!ended && o.bed) o.mixer.bed(o.bed); }, () => {});
   const ids = new Set<string>(['bell-finish', 'pop']);
-  if (o.bed) ids.add(o.bed);
   o.plan.bouts.forEach((bt) => bt.frames.forEach((f) => { if (f.sound) ids.add(f.sound); }));
-  void o.mixer.ready([...ids]).then(() => { if (!ended && o.bed) o.mixer.bed(o.bed); }, () => {});
+  void o.mixer.ready([...ids]).catch(() => {});
 
   run(0);
   return { next: advance, skip };

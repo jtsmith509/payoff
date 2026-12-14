@@ -55,9 +55,6 @@ const setup = () => {
   const doc = new Doc();
   const root = new El('div', doc);
   (root as unknown as { ownerDocument: Doc }).ownerDocument = doc;
-  // append wires parents so key events reach the dialog
-  const orig = El.prototype.append;
-  void orig;
   return { doc, root };
 };
 
@@ -178,7 +175,6 @@ describe('playShow', () => {
     const canvas = () => id(doc, 'ms-canvas') as unknown as El;
     playShow(root as unknown as HTMLElement, o);
     await vi.advanceTimersByTimeAsync(OPEN_MS);
-    
     // frame 0 is skipped with no time spent, so frame 1 is already up: one image draw so far
     expect(canvas().calls.filter((c) => c === 'drawImage')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(WIDE_MS + RESULT_MS + GAP_MS + 2 * WIDE_MS + RESULT_MS);
@@ -255,4 +251,51 @@ describe('playShow', () => {
     id(doc, 'match-show').fire('keydown', { key: 'Escape', target: id(doc, 'match-show') });
     expect(ends).toEqual([{ skipped: true, finishShown: false }]);
   });
+  it('starts the bed on its own load even when a one-shot never loads', async () => {
+    const { root } = setup();
+    const { o, m } = opts();
+    m.ready.mockImplementation((ids: readonly string[]) => (ids.length === 1 && ids[0] === 'house-strong' ? Promise.resolve() : new Promise<void>(() => {})));
+    playShow(root as unknown as HTMLElement, o);
+    expect(m.bed).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(m.bed).toHaveBeenCalledTimes(2);
+    expect(m.ready.mock.calls.some((c) => (c[0] as string[]).includes('snd-0-0'))).toBe(true);
+  });
+
+  it('a skip after the finish was shown still reports it shown', async () => {
+    const { root } = setup();
+    const withFinish: ShowPlan = { bouts: [bout(0, 1, { finish: true })] };
+    const { o, ends } = opts({ plan: withFinish, finish: () => true });
+    const p = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS + WIDE_MS + FINISH_MS / 2 + 10);
+    p.skip();
+    expect(ends).toEqual([{ skipped: true, finishShown: true }]);
+  });
+
+  it('a frame that throws is skipped and the show goes on', async () => {
+    const { root } = setup();
+    const { o, ends } = opts({ frame: (b, f) => { if (b === 0 && f === 0) throw new Error('bad'); return okPlan(`f${b}-${f}`); } });
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(ends).toEqual([{ skipped: false, finishShown: false }]);
+  });
+
+  it('a finish that throws is skipped and the show goes on', async () => {
+    const { root } = setup();
+    const withFinish: ShowPlan = { bouts: [bout(0, 1, { finish: true })] };
+    const { o, ends } = opts({ plan: withFinish, finish: () => { throw new Error('bad'); } });
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(ends).toEqual([{ skipped: false, finishShown: false }]);
+  });
+
+  it('sets the mixer to match the sound setting at the open, on or off', () => {
+    const a = opts();
+    playShow(setup().root as unknown as HTMLElement, a.o);
+    expect(a.m.mute).toHaveBeenCalledWith(false);
+    const b = opts({ soundOn: false });
+    playShow(setup().root as unknown as HTMLElement, b.o);
+    expect(b.m.mute).toHaveBeenCalledWith(true);
+  });
+
 });
