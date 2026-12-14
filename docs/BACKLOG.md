@@ -679,6 +679,33 @@ TV feedback should be how you know more about your stars. And stars that make it
 - Not decided: which stations and scenarios get it (Channel 6, the bids' stations, the sandbox), how big the bump is and
   what it raises (recognition, Star Power, draw), how much a note sharpens a read on each difficulty, and the art brief.
 
+## 83. Watch the week play out: results one at a time, with flashes of the match (raised 2026-12-14)
+
+**Status:** open; a presentation layer until the in-ring game exists. The owner (2026-12-14): "explore slowing each
+week, or at least each monthly big show, down. Each result can come one at a time, maybe there can be cut scenes or
+'loading' scenes in between. Eventually, this won't matter once we develop the actual in-ring variations of the game,
+but for now, a way to watch progress live. Something that simulates the match, maybe anime/Street Fighter style flashing
+images that fade in every few seconds, that way you can build some anticipation while things are simulating."
+
+- **Results one at a time:** after Run, the card plays bout by bout instead of landing as one results page: each bout
+  gets its build-up, then its result, then the next. The results screen follows as today, as the summary.
+- **Flashes of the match:** while a bout "runs", painted impact frames fade in every few seconds, in the anime/fighting
+  game style the owner described (hard cuts, speed lines, a freeze on the hit), building to the finish.
+- **The finish lands on the painted finishes** (`docs/art/FINISH-BRIEF.md`, items 317 and 318): the moment with the
+  crowd rising on the impact, then the result held. The flashes before it are new art: a brief for mid-match frames
+  (holds, strikes, a near fall, a comeback) on the same layered bodies and cutout heads, so any two wrestlers can appear.
+- **What it builds on:** the week is settled instantly by the engine, so this replays a known result for drama. The
+  sequence comes from what the settlement already records (each bout's finish, rating, falls, heat, the crowd's
+  reaction), as the animation pass did (#231, "from settled results"). No engine change. The arena reveal (D167
+  slice 1), the week turn's road scene (D167 slice 2) and the Show File already set the stage around it.
+- **Where it fits:** the hub's step 4 (television-style big moments) and item 82's production screen; the TV
+  commentator and the ring announcer (item 80) could carry the words between bouts.
+- **Anti-goal:** a routine week must not get slower for a player who doesn't want it. Not decided: every week or only
+  the monthly big shows and the Classic; how long a bout plays; skip, speed-up and "show results now" controls; what the
+  player sees for a bout with no painted art yet; sound; and the phone layout.
+- **Ends when** the in-ring variations of the game are built: then the bout is played or watched for real, and this
+  becomes their replay.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
