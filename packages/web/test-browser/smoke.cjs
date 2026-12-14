@@ -6041,7 +6041,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       titles: [...document.querySelectorAll('#booker-ideas .idea .so-top b')].map((b) => b.textContent), pick: document.querySelector('#idea-0 .booker-call')?.textContent ?? '',
       tableHead: [...document.querySelectorAll('#step-finish .ft-head span')].map((s) => s.textContent), length: document.querySelector('#forecast-length')?.textContent ?? '' }));
     check(desk.heads === 1 && desk.faces === 1 && !desk.modes && /^(Feud \S+ · week \d+ · |A new pairing)/.test(desk.feud) && desk.change && desk.titles.length === 2 && desk.titles[0] !== desk.titles[1]
-      && desk.titles.every((t) => !/^(Build the feud|Settle the score|Put .+ over)$/.test(t)) && desk.pick === "Booker's pick" && desk.tableHead.join('|') === 'Finish|Heat|Star Power|Crowd'
+      && desk.titles.every((t) => !/^(Build the feud|Settle the score|Put .+ over)$/.test(t)) && desk.pick === "Booker's pick" && /^Finish\|Heat\|Star Power, if .+ wins\|Crowd$/.test(desk.tableHead.join('|'))
       && /^This pair's ideal length is about \d+ minutes; they tire after about \d+\./.test(desk.length),
       `the bout has one header, pitches titled by the decision, the finishes as one table, and the ideal length apart from the pitch (${JSON.stringify(desk)})`);
     // Ranges are explained once, where the forecast first books a bout (the recap review): a player who hasn't seen it
@@ -11546,6 +11546,73 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(/Book Saturday/.test(goText) && landed.big && landed.call && landed.focus === 'call-title'
       && rebuilt.rebuilt && rebuilt.called && rebuilt.auto && rebuilt.autoLine && rebuilt.locked && /^You called /.test(lead) && errs.length === 0,
       `the Office's Book Saturday's main event goes to Saturday's call from the loop tab; a rebuilt save keeps the locked call, the Office taken as it stood and the Courier's lead (${JSON.stringify({ goText, landed, rebuilt, lead: lead.slice(0, 80) })}; ${errs.join(' | ').slice(0, 200)})`);
+  }
+  // 186. Star power in numbers, for each wrestler (the star-power-numbers plan, Task 2; I327): the Finish table's Star
+  // Power cell reads "Name +x" and "Name −x" for every finish, labelled by the booker's winner until a pick; each Winner
+  // card says its star power now and after; the table keeps its columns at 360 px; Easy one decimal, Hard none.
+  {
+    const seen = {};
+    for (const lvl of ['standard', 'easy', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${lvl}"]`);
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await buildLoop(page);
+      await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.waitForSelector('#step-finish .ft-row', { timeout: 60000 });
+      const read = () => page.evaluate(() => {
+        const last = (el) => (el?.querySelector('b')?.textContent ?? '').replace(/["“”]/g, '').trim().split(/\s+/).at(-1) ?? '';
+        const opts = [...document.querySelectorAll('#step-winner .step-opt')];
+        const booker = opts.find((o) => o.querySelector('.booker-call')), other = opts.find((o) => o !== booker);
+        return {
+          W: last(booker), L: last(other), otherId: other?.id ?? '',
+          head: document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? null,
+          sides: Object.fromEntries([...document.querySelectorAll('#step-finish .ft-row')].map((r) => [r.id.replace('finish-', ''), [...r.querySelectorAll('.sp-side')].map((s) => s.textContent)])),
+          note: document.getElementById('finish-sp-note')?.textContent ?? null,
+          cards: opts.map((o) => [...o.querySelectorAll('.so-sp')].map((s) => s.textContent)),
+          anySide: document.querySelectorAll('.sp-side').length, anyCard: document.querySelectorAll('.so-sp').length,
+        };
+      });
+      const t = { first: await read() };
+      if (lvl !== 'hard') {
+        await page.click(`#${t.first.otherId}`);
+        await page.waitForFunction((L) => (document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? '') === `Star Power, if ${L} wins`, t.first.L, { timeout: 10000 }).catch(() => {});
+        t.second = await read();
+      }
+      if (lvl === 'standard') {
+        await page.setViewportSize({ width: 360, height: 780 });
+        t.narrow = await page.evaluate(() => {
+          const spill = [];
+          for (const row of document.querySelectorAll('#step-finish .ft-row')) {
+            const r = row.getBoundingClientRect();
+            for (const el of row.querySelectorAll('*')) { const b = el.getBoundingClientRect(); if (b.width && (b.left < r.left - 1 || b.right > r.right + 1)) spill.push(row.id + ' ' + el.className); }
+          }
+          return { sw: document.documentElement.scrollWidth, spill };
+        });
+      }
+      t.errors = errors;
+      seen[lvl] = t;
+      await ctx.close();
+    }
+    const n = seen.standard, e = seen.easy, hd = seen.hard;
+    const f1 = n.first;
+    const sidesOk = (t) => Object.keys(t.sides).length >= 3 && Object.values(t.sides).every((s) => s.length === 2)
+      && Object.values(t.sides).every((s) => new RegExp(`^${t.W} (\\+\\d+|0)$`).test(s[0]) && new RegExp(`^${t.L} (−\\d+|0)$`).test(s[1]) && (s[0].endsWith(' 0') === s[1].endsWith(' 0')))
+      && (!t.sides.draw || (t.sides.draw[0] === `${t.W} 0` && t.sides.draw[1] === `${t.L} 0`));
+    const amt = (s) => Number((s ?? '').split(' ').at(-1).replace('+', '').replace('−', '-'));
+    check(f1.head === `Star Power, if ${f1.W} wins` && sidesOk(f1) && amt(f1.sides.dirty?.[0]) <= amt(f1.sides.clean[0])
+      && f1.note === 'Star power before what the match itself earns them.'
+      && f1.cards.length === 2 && f1.cards.every((c) => c.length === 1 && /^Star power \d+( → \d+ with a clean win)?$/.test(c[0]))
+      && n.second.head === `Star Power, if ${f1.L} wins` && n.second.sides.clean[0].startsWith(`${f1.L} `)
+      && n.narrow.sw <= 360 && n.narrow.spill.length === 0
+      && Object.values(e.first.sides).every((s) => s.length === 2 && s.every((x) => /^\S+ ([+−]\d+\.\d|0)$/.test(x)))
+      && hd.first.anySide === 0 && hd.first.anyCard === 0 && hd.first.note === null
+      && [n, e, hd].every((t) => t.errors.length === 0),
+      `star power in numbers by level (${JSON.stringify(seen)})`);
   }
   // 187. The running order's locked rows (the owner's screenshot, 2026-12-13): at a desktop width with the editor beside
   // it, a locked row's label reads "Locked" and stays clear of its Change button (the winner is on the line beneath it,

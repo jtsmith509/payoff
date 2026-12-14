@@ -28,6 +28,7 @@ import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type FinishIndex, type FinishInput, type PaintingPlan } from './finish-plan';
+import { SP_NOTE, spHead, spNowAfter, spNum, spSides } from './sp-numbers';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
 import { readSceneData, type SceneEntry } from './scenes';
@@ -9538,7 +9539,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
       const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
       const swing = (winner: string, finish: FinishType) => nights * starPowerTransfer(sp.get(winner) ?? 0, sp.get(pair[0] === winner ? pair[1] : pair[0]) ?? 0, finish, base.kind, C);
-      const spText = (x: number) => (level() === 'easy' ? x.toFixed(1) : String(Math.round(x)));
+      const easy = level() === 'easy';
       const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true, body?: HTMLElement) =>
         h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick, title: detail ? `${label}: ${detail}` : undefined },
           h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, markText) : null),
@@ -9563,13 +9564,17 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const t = swing(w, s.finish ?? 'clean');
         const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C, headlinerWarn()).find((x) => x.index === b.active && x.kind === 'refusal-risk');
         const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
-          : `${t >= 0.05 ? `takes about ${spText(t)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
+          : `${t >= 0.05 ? `takes about ${spNum(t, easy)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
         const mark = premMark(w, s.finish ?? 'clean');
+        // Their star power now and after the win (the finish chosen, or a clean one); none on Hard.
+        const spNow = blind() ? null : h('span', { class: 'note so-sp' }, spNowAfter(sp.get(w) ?? 0, t, s.finish ?? 'clean', easy));
         return opt(`winner-${w}`, s.plannedWinner === w, markWinner === w, name(w), detail, () => { focusAfter = s.finish ? `winner-${w}` : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); }, true,
-          mark ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'note so-detail' }, detail ?? ''), mark) : undefined);
+          mark || spNow ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'note so-detail' }, detail ?? ''), spNow, mark) : undefined);
       });
       // The Hard level's reasons are the booker's judgment in words (D165).
       const [recIdea] = ideasOf(pair).ideas;
+      // The Finish table's Star Power numbers are the booker's winner's until the owner picks one (spec 2026-12-13).
+      const spWin = s.plannedWinner ?? markWinner ?? recIdea.winner, spLoser = pair[0] === spWin ? pair[1] : pair[0];
       const winWhy = `He'd put ${name(recIdea.winner)} over: ${ideaReason(recIdea.why, recIdea.finish, name, pro, 'hard')}${premLine ? ` ${premLine}` : ''}`;
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the same labelled lines on every option, in the same places (D159): the heat it leaves, the star power
@@ -9580,18 +9585,17 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const FINS = fopts.map((o) => o.finish);
       const heats = new Map(FINS.map((f) => [f, blind() ? null : pairHeat(s.blowoff === true, f)] as const));
       const CROWD: Record<string, string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more', draw: 'wants the rematch' };
-      // The Star Power bar (spec §5): before a winner each finish's share of the swing, after it the amount it moves; one
-      // scale over the table; the words stay beside it. Hard has no Star Power column, so no bar.
-      const SHARE: Record<string, number> = { clean: 1, dirty: 0.5, dq: 0.2, draw: 0 };
-      const spW = barWidths(fopts.map(({ finish: f }) => (f === 'draw' ? 0 : s.plannedWinner ? swing(s.plannedWinner, f) : SHARE[f] ?? 0)));
+      // The Star Power bar (spec §5): the winner's gain at each finish (the booker's winner until one is picked); one
+      // scale over the table; the numbers stay beside it. Hard has no Star Power column, so no bar.
+      const spW = barWidths(fopts.map(({ finish: f }) => (f === 'draw' ? 0 : swing(spWin, f))));
       const finishOpts = fopts.map(({ finish: f, falls, enabled, why: off }, fi) => {
         const hf = heats.get(f) ?? null;
-        const share = f === 'clean' ? 'the full swing' : f === 'dirty' ? 'half the swing' : f === 'draw' ? 'none: nobody wins' : 'a fifth of the swing';
+        const spSide = spSides(shortName(spWin), shortName(spLoser), f === 'draw' ? 0 : swing(spWin, f), easy);
         const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
         const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${d0 >= 0 ? '+' : '−'}${Math.abs(d0).toFixed(2)})`;
         const rows: Array<[string, string]> = blind()
           ? [['Feud', f === 'clean' ? 'settles it' : f === 'draw' ? 'keeps them even' : 'leaves it unresolved'], ['Crowd', CROWD[f]!]]
-          : [['Heat', heat], ['Star Power', f === 'draw' ? '0' : s.plannedWinner ? spText(swing(s.plannedWinner, f)) : share], ['Crowd', CROWD[f]!]];
+          : [['Heat', heat], ['Star Power', spSide.join(', ')], ['Crowd', CROWD[f]!]];
         const detail = rows.map(([k, v]) => `${k} ${v}`).join(' · ');
         const label = f === 'draw' ? 'Time-limit draw' : FINISH_WORDS[f]!;
         // A row of the comparison table (the desk review): the finish, then one cell per column; each cell keeps its
@@ -9607,7 +9611,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             off ? h('span', { class: 'note ft-off' }, off) : null),
           rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `),
             k === 'Star Power' ? h('span', { class: 'sp-bar', 'aria-hidden': 'true', 'data-w': spW[fi]!.toFixed(3), style: `--w: ${spW[fi]!.toFixed(3)}` }) : null,
-            h('span', { class: 'so-v num' }, v))));
+            k === 'Star Power'
+              ? h('span', { class: 'so-v num' }, h('span', { class: 'sp-side' }, spSide[0]), h('span', { class: 'sr' }, ', '), h('span', { class: 'sp-side' }, spSide[1]))
+              : h('span', { class: 'so-v num' }, v))));
       });
       // A falls bout won: 2–1, or 2–0 in straight falls (a sweep moves more Star Power and rates a little lower).
       const fallsPick = rules && s.stip === 'falls' && s.finish && s.finish !== 'draw'
@@ -9620,9 +9626,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const pairs = sameHeat ? [] : FINS.flatMap((f, i) => FINS.slice(i + 1).filter((g) => { const p = heats.get(f), q = heats.get(g); return !!p && !!q && !p.ends && !q.ends && Math.abs(p.after - q.after) < 0.05; }).map((g) => [f, g] as const));
       const tieNote = sameHeat ? 'Similar heat across finishes: choose on star power and the crowd.' : pairs.length ? `${pairs.map(([f, g]) => `${FINISH_WORDS[f]} and ${FINISH_WORDS[g]}`).join('; ')} leave about the same heat.` : null;
       const finishTable = h('div', { class: 'finish-table', role: 'group', 'aria-label': 'Finishes compared', style: `--ft-cols: ${blind() ? 2 : 3}` },
-        h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', 'Star Power', 'Crowd']).map((k) => h('span', {}, k))),
+        h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', spHead(shortName(spWin)), 'Crowd']).map((k) => h('span', {}, k))),
         finishOpts,
-        tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null, fallsPick);
+        tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null, fallsPick,
+        !blind() ? h('p', { class: 'note ft-sp-note', id: 'finish-sp-note' }, SP_NOTE) : null);
       const finWhy = `He'd go ${FINISH_WORDS[recIdea.finish] === 'DQ' ? 'with a DQ' : FINISH_WORDS[recIdea.finish]}: ${jobTitle(recIdea.job, name(recIdea.winner)).toLowerCase()}.`;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
       // A stipulation's floor (two out of three falls: 20) holds for the lengths offered and the ideal, whether the owner
