@@ -165,6 +165,12 @@ export interface World {
    */
   readonly promoEnds?: PromoEndsRules;
   /**
+   * Develop prospects' bookable newcomer (BACKLOG 52a, I331): absent keeps every older world's booking, where the booker
+   * takes the best-rated newcomer as the credible one even when he can't be booked that week; version 1 takes the
+   * best-rated one with a legal, free opponent. Only read under the style rules' Develop prospects.
+   */
+  readonly bookableNewcomer?: BookableNewcomerRules;
+  /**
    * Saturdays a scenario added to the calendar (D192), oldest first: each a big card in its town that week. Absent: the
    * monthly calendar only.
    */
@@ -218,6 +224,11 @@ export interface PromoEndsRules {
 }
 
 export interface AdmissionRules {
+  readonly version: 1;
+}
+
+/** Develop prospects' bookable newcomer (BACKLOG 52a, I331). */
+export interface BookableNewcomerRules {
   readonly version: 1;
 }
 

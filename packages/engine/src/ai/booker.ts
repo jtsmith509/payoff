@@ -170,13 +170,15 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     const taken = new Set(used);
     const out: typeof pairs = [];
     // Develop prospects keeps the credible newcomer's regular spot first (D158, I240), across the alignments if he can.
-    const nc = lifted && view.rosterStyle === 'develop' ? credibleNewcomer(view) : null;
+    // He is the best-rated newcomer still free with a legal, free opponent (BACKLOG 52a), so a booked or unmatched one
+    // doesn't cost a bookable one his spot.
+    const nc = lifted && view.rosterStyle === 'develop' ? credibleNewcomer(view, new Set(roster.filter((r) => !taken.has(r.id)).map((r) => r.id))) : null;
     if (nc && !taken.has(nc.id) && pairs.length < c.MAX_CARD_MATCHES) {
       const spot = newcomerBout(view, nc, candidates(true, taken)) ?? newcomerBout(view, nc, candidates(false, taken));
       if (spot) { out.push({ a: spot[0], b: spot[1], program: false, blowoff: false }); taken.add(spot[0]).add(spot[1]); }
     }
     for (const opposite of [true, false]) {
-      const weigh = ([a, b, v]: readonly [string, string, number]) => (lifted ? v * rosterLift(view, byId.get(a)!, byId.get(b)!) : v);
+      const weigh = ([a, b, v]: readonly [string, string, number]) => (lifted ? v * rosterLift(view, byId.get(a)!, byId.get(b)!, view.bookableNewcomer ? nc : undefined) : v);
       const fill = candidates(opposite, taken).sort((p, q) => weigh(q) - weigh(p) || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1));
       for (const [a, b] of fill) {
         if (pairs.length + out.length >= c.MAX_CARD_MATCHES) break;

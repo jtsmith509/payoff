@@ -4,6 +4,7 @@ import type { World } from '../model/world';
 import { qbasePair } from '../match/quality';
 import { pairKey } from '../rel/relationships';
 import { calendarWeek, type AddedSaturday } from '../sim/calendar';
+import { sameDivision } from '../sim/card';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
 
 /**
@@ -61,15 +62,23 @@ const estSum = (x: BookerRosterEntry) => x.est.physicality + x.est.storytelling 
 const credible = new WeakMap<BookerView, BookerRosterEntry | null>();
 /**
  * Develop prospects' credible newcomer (D158): the newcomer the booker rates best (estimated Ring, Talk and Look), not a
- * Special Attraction. Null under any other philosophy, or with no newcomer on the roster.
+ * Special Attraction, among those he can book: free, with a legal, free opponent (another wrestler in his division,
+ * D144). `free` is who is still unbooked where the booker is filling a card; without it, everyone on the roster is
+ * (BACKLOG 52a: the best-rated newcomer was chosen first, and when he couldn't be used the week skipped a bookable one).
+ * A world from before the fix (no `bookableNewcomer`) keeps the best-rated, bookable or not, and ignores `free`.
+ * Null under any other philosophy, or with no (bookable) newcomer.
  */
-export function credibleNewcomer(view: BookerView): BookerRosterEntry | null {
+export function credibleNewcomer(view: BookerView, free?: ReadonlySet<string>): BookerRosterEntry | null {
   if (view.rosterStyle !== 'develop') return null;
-  if (!credible.has(view)) {
-    const best = view.roster.filter((r) => !r.attraction && experienceBand(r.careerMatches) === 'newcomer')
-      .sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0] ?? null;
-    credible.set(view, best);
-  }
+  if (!view.bookableNewcomer) free = undefined;
+  const pick = () => {
+    const open = (r: BookerRosterEntry) => !free || free.has(r.id);
+    const bookable = (r: BookerRosterEntry) => !view.bookableNewcomer || (open(r) && view.roster.some((o) => o.id !== r.id && open(o) && sameDivision(o.division, r.division)));
+    return view.roster.filter((r) => !r.attraction && experienceBand(r.careerMatches) === 'newcomer')
+      .sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1)).find(bookable) ?? null;
+  };
+  if (free) return pick();
+  if (!credible.has(view)) credible.set(view, pick());
   return credible.get(view)!;
 }
 /**
@@ -88,9 +97,10 @@ export function newcomerBout<T extends readonly [string, string, number]>(view: 
  * credible newcomer's bouts (fully with a veteran opposite him), Veteran-led lowers a bout for each newcomer in it, and
  * Mixed leaves it at 1. It orders the booker's choices; the values themselves (and their draws) are untouched.
  */
-export function rosterLift(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry): number {
+export function rosterLift(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry, newcomer?: BookerRosterEntry | null): number {
   if (view.rosterStyle === 'develop') {
-    const nc = credibleNewcomer(view);
+    // The newcomer the caller chose for this card, else the view's.
+    const nc = newcomer === undefined ? credibleNewcomer(view) : newcomer;
     if (!nc || (x.id !== nc.id && y.id !== nc.id)) return 1;
     const other = x.id === nc.id ? y : x;
     return 1 + (experienceBand(other.careerMatches) === 'veteran' ? ROSTER_LIFT : ROSTER_LIFT / 2);
@@ -269,9 +279,12 @@ export function styleNote(view: BookerView, decision: StyleDecision): string | n
   }
   const roster = decision.roster ?? [];
   if (roster.length && view.rosterStyle === 'develop') {
+    // The newcomer whose spot it is: the view's credible one, else (when he couldn't be booked, BACKLOG 52a) the newcomer in the changed bout.
     const nc = credibleNewcomer(view);
-    const [a, b] = roster.find((p) => nc && p.includes(nc.id)) ?? roster[0]!;
-    const [young, other] = nc && b === nc.id ? [b, a] : [a, b];
+    const rookie = (id: string) => { const r = byId.get(id); return !!r && experienceBand(r.careerMatches) === 'newcomer'; };
+    const fixed = !!view.bookableNewcomer;
+    const [a, b] = roster.find((p) => nc && p.includes(nc.id)) ?? (fixed ? roster.find((p) => p.some(rookie)) : undefined) ?? roster[0]!;
+    const [young, other] = (nc && b === nc.id) || (fixed && !(nc && a === nc.id) && rookie(b) && !rookie(a)) ? [b, a] : [a, b];
     const vet = byId.get(other) && experienceBand(byId.get(other)!.careerMatches) === 'veteran';
     return vet ? `${name(young)} gets his regular spot, with ${name(other)} across the ring: a veteran to bring him along.`
       : `${name(young)} gets his regular spot on the undercard, against ${name(other)}.`;
@@ -297,6 +310,9 @@ export const FEATURE_STYLES: readonly FeatureStyle[] = ['balanced', 'ring', 'feu
 export const ROSTER_STYLES: readonly RosterStyle[] = ['mixed', 'veteran', 'develop'];
 /** Harbor City Wrestling under the style rules (D158): Feud-first, matching "long-running grudges and big Saturday rematches", with a mixed roster. */
 export const HARBOR_STYLE: StyleChoice = Object.freeze({ featureStyle: 'feud', rosterStyle: 'mixed' });
+
+/** A world whose Develop booker books a newcomer he can use (BACKLOG 52a, I331): every new game from 0.67.0. */
+export const withBookableNewcomer = (world: World): World => Object.freeze({ ...world, bookableNewcomer: Object.freeze({ version: 1 as const }) });
 
 /**
  * A world under the style rules (D158, the style plan's step 3): version 1, with the promotion's two choices. `undefined`

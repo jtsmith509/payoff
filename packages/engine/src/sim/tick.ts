@@ -850,6 +850,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     booker: bookerGrades,
     ...(styleOf(world) ? { style: styleOf(world)! } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
+    ...(rosterStyleOf(world) === 'develop' && world.bookableNewcomer ? { bookableNewcomer: true as const } : {}),
     ...(world.premises ? { premises: true as const } : {}),
     ...(world.feuds ? { feuds: true as const, feuding: Object.freeze([...feudingIds].sort()) } : {}),
     ...(world.promos ? { promos: true as const } : {}),

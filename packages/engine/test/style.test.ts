@@ -9,7 +9,7 @@ import {
   ENGINE_VERSION, FEUD_PROVEN_HEAT, NEWCOMER_MATCHES, ROSTER_LIFT, RULESET_VERSION, SPEAKER_MARGIN, STANDARD_SCENARIO, STYLE_BAND, FEUD_SPEAKER_MARGIN, VETERAN_MATCHES,
   DEFAULT_HOOKS, bookerViewOf, credibleNewcomer, experienceBand, ownerPolicy, rosterLift, rosterStyleOf, calendarWeek, closeCall, featuredSlots, feudRunsOn, generateWorld, greedyBooker, matchValue, openStreams,
   pairKey, pairQuality, promoSpeaker, seedStreams, styleNote, styledOrder, styleOf, suggestBout, tick,
-  HARBOR_STYLE, startRoadToDecember, stepWeek, styleChoiceOf, withStyle, type WeekAnswers,
+  HARBOR_STYLE, startRoadToDecember, stepWeek, styleChoiceOf, withBookableNewcomer, withStyle, type WeekAnswers,
   CIRCUIT_TASTE, SMART_FINISH_K, nextBuzz, smartFactor, townFinishCost, syntheticWeek, calendarWeek as calWeek,
   type BookerRosterEntry, type BookerView, type BoutPlan, type FeatureStyle, type OwnerView, type RosterStyle, type SimEvent, type WeekCards, type World,
 } from '../src/index';
@@ -258,6 +258,71 @@ describe('the roster philosophy (step 2)', () => {
     };
     expect(fill('develop')).toContain(nc.id);
     expect(fill()).not.toContain(nc.id);
+  });
+
+  it('Develop prospects passes over a newcomer with no legal, free opponent for the next one (BACKLOG 52a)', () => {
+    const view: BookerView = { ...view0, roster, rosterStyle: 'develop', bookableNewcomer: true };
+    // The best newcomer alone in his division: no legal opponent, so the next newcomer is the credible one.
+    const alone: BookerView = { ...view, roster: roster.map((r) => (r.id === best.id ? { ...r, division: 'women' as const } : r)) };
+    expect(credibleNewcomer(alone)?.id).toBe(next.id);
+    // A run from before the fix (0.66.0) keeps the old choice: the best-rated, bookable or not.
+    const { bookableNewcomer: _b, ...old } = alone;
+    expect(credibleNewcomer(old)?.id).toBe(best.id);
+    expect(credibleNewcomer({ ...view, bookableNewcomer: undefined }, new Set([next.id]))?.id).toBe(best.id);
+    // The best newcomer already booked (not free): the next, who has a free opponent.
+    expect(credibleNewcomer(view, new Set([vet.id, mid.id, next.id]))?.id).toBe(next.id);
+    // The next newcomer free but every opponent taken: none.
+    expect(credibleNewcomer(view, new Set([next.id]))).toBeNull();
+    // With everyone free, the best as before.
+    expect(credibleNewcomer(view, new Set(roster.map((r) => r.id)))?.id).toBe(best.id);
+    // His bouts take the lift, and the unbookable newcomer's don't.
+    expect(rosterLift(alone, next, vet)).toBeCloseTo(1 + ROSTER_LIFT);
+    expect(rosterLift(alone, best, vet)).toBe(1);
+  });
+
+  it('Develop prospects gives the second newcomer his regular spot when the first can\'t be booked (BACKLOG 52a)', () => {
+    const weak = { physicality: 5, storytelling: 5, persona: 5 };
+    const more = view0.roster.slice(0, 4).map((r, k) => ({ ...r, id: `ZX${k}`, name: `Extra ${k}` }));
+    // Two rookies far below the rest: the better-rated one the only wrestler in his division.
+    const rost = [...view0.roster, ...more].map((r, k) => (k === 0 ? { ...r, careerMatches: 0, est: { ...r.est, ...weak, physicality: 9 }, division: 'women' as const }
+      : k === 1 ? { ...r, careerMatches: 0, est: { ...r.est, ...weak } } : { ...r, careerMatches: VETERAN_MATCHES }));
+    const second = rost[1]!;
+    const card = (rosterStyle?: 'develop', fixed = true) => greedyBooker({ ...view0, roster: rost, ...(rosterStyle ? { rosterStyle } : {}), ...(fixed ? { bookableNewcomer: true as const } : {}) }, c, openStreams(seedStreams(12)).ai);
+    const on = (wc: WeekCards) => wc.loop.matches.find((m) => m.wrestlers.includes(second.id));
+    expect(on(card())).toBeUndefined();
+    // Before the fix he was skipped.
+    expect(on(card('develop', false))).toBeUndefined();
+    const bout = on(card('develop'));
+    expect(bout).toBeDefined();
+    expect(experienceBand(rost.find((r) => r.id === bout!.wrestlers.find((w) => w !== second.id))!.careerMatches)).toBe('veteran');
+    expect(card('develop').notes?.loop).toMatch(new RegExp(`^${second.name.replace(/[.*+?^${}()|[\]\\"]/g, '\\$&')} gets his regular spot`));
+    // The booking assistant's undercard fill gives him the spot too.
+    const fill = (fixed: boolean) => {
+      const view = { ...view0, roster: rost, rosterStyle: 'develop' as const, ...(fixed ? { bookableNewcomer: true as const } : {}) };
+      const slots: (BoutPlan | null)[] = Array.from({ length: card().loop.matches.length }, () => null);
+      for (let k = slots.length - 1; k >= 0; k--) slots[k] = suggestBout({ kind: 'loop', view }, slots, k, c);
+      return slots.flatMap((p) => p?.wrestlers ?? []);
+    };
+    expect(fill(true)).toContain(second.id);
+  });
+
+  it('the bookable newcomer changes nothing outside Develop: a written scenario under Harbor\'s Mixed plays event for event the same (BACKLOG 52a)', () => {
+    const start = (bookableNewcomer: boolean) => startRoadToDecember(id(5), c, { style: HARBOR_STYLE, economy: { version: 1 }, feuds: true, promos: true, ...(bookableNewcomer ? { bookableNewcomer } : {}) }).world;
+    const on = start(true);
+    expect(on.bookableNewcomer).toEqual({ version: 1 });
+    const { bookableNewcomer: _b, ...rest } = on;
+    expect(JSON.stringify(play(on, 8).events)).toBe(JSON.stringify(play(rest as World, 8).events));
+  });
+
+  it('the week\'s own booker view carries the bookable newcomer, so a Develop world with it books by it (BACKLOG 52a)', () => {
+    const develop = (seed: number) => built(generateWorld(id(seed), c), 'develop');
+    const seen: Array<true | undefined> = [];
+    const spy = (w: World) => tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, bookCards: (input) => { seen.push(input.view.bookableNewcomer); return DEFAULT_HOOKS.bookCards(input); } } });
+    spy(withBookableNewcomer(develop(3)));
+    spy(develop(3));
+    expect(seen).toEqual([true, undefined]);
+    // Seed 3's stock world meets a week whose best-rated newcomer is already in a program: the two rules part.
+    expect(JSON.stringify(play(withBookableNewcomer(develop(3)), 104).events)).not.toBe(JSON.stringify(play(develop(3), 104).events));
   });
 
   it('under Develop prospects the office never releases a newcomer, even the least value for the money (I240)', () => {

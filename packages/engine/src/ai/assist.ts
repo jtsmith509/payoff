@@ -154,7 +154,8 @@ function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | 
   if (withAnchor.length) return [withAnchor[0]!.a, withAnchor[0]!.b];
   const heat = (a: string, b: string) => view.pairs.get(pairKey(a, b))?.estHeat ?? 1;
   // Develop prospects (D158, I240): the first undercard bout left to the booker is the credible newcomer's, while he's free.
-  const nc = undercard && !anchor && view.rosterStyle === 'develop' ? credibleNewcomer(view) : null;
+  // The best-rated newcomer still free with a legal, free opponent (BACKLOG 52a).
+  const nc = undercard && !anchor && view.rosterStyle === 'develop' ? credibleNewcomer(view, free) : null;
   if (nc && free.has(nc.id)) {
     for (const opposite of [true, false]) {
       const cands: Array<[string, string, number]> = [];
@@ -168,6 +169,7 @@ function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | 
     }
   }
   let best: [string, string, number] | null = null;
+  const lifted = undercard && view.bookableNewcomer ? credibleNewcomer(view, free) : undefined;
   for (const opposite of [true, false]) {
     for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
       const x = roster[i]!, y = roster[j]!;
@@ -175,7 +177,7 @@ function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | 
       if (opposite !== (x.alignment !== y.alignment)) continue;
       if (!sameDivision(x.division, y.division)) continue;
       // Below the featured bouts, the roster philosophy weighs the close calls by experience (D158, step 2).
-      const v = matchValue(x, y, heat(x.id, y.id), c) * (undercard ? rosterLift(view, x, y) : 1);
+      const v = matchValue(x, y, heat(x.id, y.id), c) * (undercard ? rosterLift(view, x, y, lifted) : 1);
       if (!best || v > best[2]) best = [x.id, y.id, v];
     }
     if (best) break;
