@@ -159,6 +159,12 @@ export interface World {
    */
   readonly promos?: PromoRules;
   /**
+   * The promo ends (D218): absent keeps every older world's hashes, where an opening or closing promo has only a promo's
+   * own effects; version 1 lets a promo before the first bout lift its rating and one after the main event lift the
+   * town's next crowd. Only read with the promo rules.
+   */
+  readonly promoEnds?: PromoEndsRules;
+  /**
    * Saturdays a scenario added to the calendar (D192), oldest first: each a big card in its town that week. Absent: the
    * monthly calendar only.
    */
@@ -202,6 +208,13 @@ export interface FeudRules {
 /** The promo rules (D211). */
 export interface PromoRules {
   readonly version: 1;
+}
+
+/** The promo ends (D218). `opener`/`closer`: the harness's sweep only; absent uses PROMO_OPENER_LIFT and PROMO_CLOSER_LIFT. */
+export interface PromoEndsRules {
+  readonly version: 1;
+  readonly opener?: number;
+  readonly closer?: number;
 }
 
 export interface AdmissionRules {

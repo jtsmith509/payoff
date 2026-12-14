@@ -8,7 +8,7 @@ import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, bestKnown, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
-  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
+  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
@@ -28,6 +28,7 @@ import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
+import { SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
 import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
@@ -65,8 +66,8 @@ import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesI
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { keptFalls, lineWords } from './finish-words';
-import { defaultPlace, fitTargets, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
-import { bookerPromoCall, promoForecast } from '@payoff/engine';
+import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
+import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
@@ -248,6 +249,8 @@ const EASY_NARROW = 0.674 / 1.2816;
 let setupError = '';
 /** Asking before a new run replaces a game in progress. */
 let confirmReplace = false;
+/** The title's open dialog (D222): Continue's card for your game, or Settings & info. */
+let titleMenu: 'continue' | 'info' | null = null;
 /** An element to focus after the next render (navigation between screens). */
 let focusAfter: string | null = null;
 /** Set when a matchup is picked: the render that follows scrolls the whole bout into view where it fits (the desk review). */
@@ -1548,10 +1551,12 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const feuds = !!(raw.world as { feuds?: unknown }).feuds;
     // Its promo rules (D211), likewise.
     const promos = !!(raw.world as { promos?: unknown }).promos;
+    // Its promo ends (D218), likewise.
+    const promoEnds = !!(raw.world as { promoEnds?: unknown }).promoEnds;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -1785,8 +1790,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: false | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: false | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds });
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
@@ -1823,7 +1828,9 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       const feuds = inherit === undefined ? STYLE_ON : inherit.feuds;
       // And the promo rules (D211): a promo's focus, tone and place, every scenario, its goals set for them.
       const promos = inherit === undefined ? STYLE_ON : inherit.promos;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}) });
+      // And the promo ends (D218): an opening promo warms the first bout, a closing one the town's next crowd.
+      const promoEnds = inherit === undefined ? STYLE_ON : inherit.promoEnds;
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -2567,6 +2574,21 @@ function render(): void {
     return;
   }
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
+  // The title's card or panel (D222), drawn afresh with the page: focus on its first action, or where a control inside it
+  // asked, or (a redraw while it's open, as when the beta's sign-in answers) where it was.
+  if (screen === 'title' && titleMenu) {
+    const dlg = titleMenuDialog(titleMenu);
+    if (dlg) {
+      app.append(dlg);
+      dlg.showModal();
+      const at = [focusAfter, focusedId].find((id) => id && dlg.querySelector(`#${CSS.escape(id)}`));
+      const to = at ?? (titleMenu === 'continue' ? 'resume' : 'motion-toggle');
+      focusAfter = null;
+      document.getElementById(to)?.focus();
+      return;
+    }
+    titleMenu = null;
+  }
   // The guide's control is outlined on every render, before any early return (D132 K2).
   // The frame keeps its elements across renders (the week button among them), so last render's outline comes off first.
   document.querySelectorAll('.coach-target').forEach((e) => e.classList.remove('coach-target'));
@@ -2663,65 +2685,107 @@ function autosaveProblem(): string | null {
   const i = infoOf(parsed);
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
-function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); }
 function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
-/** The title (D120): the wordmark, one line, and the menu framed by a thin rule. Continue leads when there is a game to resume. */
+/**
+ * The title (D120, D217, D222): the painting with the cover on its plain right side, and the menu under PAYOFF in that
+ * column; on a phone, a narrow window or over the flat art, painting, cover and menu stacked. Continue leads when there is
+ * a game to resume and opens its card; nothing is printed under a button, and the fine print is behind Settings & info.
+ */
 function titleScreen(): HTMLElement[] {
   const saved = rejectedSave === null ? resumableSave() : null;
+  const old = saved || rejectedSave !== null ? null : oldAutosave();
+  const draft = storedDraft();
+  const why = discardStuck === null ? rejectedSave ?? autosaveProblem() : null;
+  // The rare states (the last game can't be continued, the draft's notice, a damaged autosave): warnings under the menu,
+  // in the same column, below the painting where the menu sits on it.
+  const rare = [
+    old ? h('div', { class: 'stack', id: 'autosave-old', style: 'gap: 6px' },
+      h('p', { class: 'note' }, h('b', {}, 'Your last game: '), infoLine(old.info)),
+      h('p', { class: 'note', id: 'autosave-old-why' }, oldSaveText(old.info)),
+      h('div', { class: 'row', style: 'justify-content: center' },
+        h('button', { id: 'autosave-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(old.text, null), fileName(old.info), (m) => { titleNotice = m; render(); }) }, 'Export original'),
+        old.info.territory !== null ? h('button', { id: 'autosave-restart', onclick: () => startOver(old.info, old.parsed) }, startOverLabel(old.info)) : null),
+      titleNotice ? h('p', { class: 'msg', role: 'status', id: 'title-notice' }, titleNotice) : null) : null,
+    !draft && draftNotice ? h('p', { class: 'msg', role: 'status', id: 'draft-notice' }, draftNotice) : null,
+    discardStuck !== null ? discardStuckPanel(discardStuck)
+      : why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
+        h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null,
+  ].filter((x): x is HTMLElement => x !== null);
+  const beta = [SITE_MODE === 'demo' ? null : playtestsMenu(), repliesPanel()].filter((x): x is HTMLElement => x !== null);
   return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
-    // The painting opens the page with the cover on its plain right side; on a phone, or over the flat art, under it (D217).
     h('div', { class: sceneOf('title') ? 'title-hero painted' : 'title-hero' },
       raw(titleArtSvg(), 'title-art-wrap'),
-      h('div', { class: 'cover' },
-        h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
-        h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
-        h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.'))),
-    h('nav', { class: 'menu', 'aria-label': 'Main menu' },
-      // The public demo (D176 B4): one action into a game, until there's one to continue.
-      SITE_MODE === 'demo' && !saved ? h('div', { class: 'menu-item' },
-        h('button', { class: 'primary', id: 'play-demo', 'aria-describedby': 'play-demo-detail', onclick: playDemo }, ic('play', 16), 'Play Demo'),
-        h('p', { class: 'note', id: 'play-demo-detail' }, `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`)) : null,
-      saved ? h('div', { class: 'menu-item' },
-        h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: continueAuto }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue'),
-        h('p', { class: 'note', id: 'continue-detail' }, `${infoLine(saved.info)}${saved.info.status === 'rebuild' ? ' · rebuilt on this version when you continue' : ''}`))
-        : ((old) => old ? h('div', { class: 'menu-item stack', id: 'autosave-old', style: 'gap: 6px' },
-          h('p', { class: 'note' }, h('b', {}, 'Your last game: '), infoLine(old.info)),
-          h('p', { class: 'note', id: 'autosave-old-why' }, oldSaveText(old.info)),
-          h('div', { class: 'row', style: 'justify-content: center' },
-            h('button', { id: 'autosave-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(old.text, null), fileName(old.info), (m) => { titleNotice = m; render(); }) }, 'Export original'),
-            old.info.territory !== null ? h('button', { id: 'autosave-restart', onclick: () => startOver(old.info, old.parsed) }, startOverLabel(old.info)) : null),
-          titleNotice ? h('p', { class: 'msg', role: 'status', id: 'title-notice' }, titleNotice) : null) : null)(rejectedSave === null ? oldAutosave() : null),
-      // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
-      ((dr) => dr ? h('div', { class: 'menu-item' },
-        h('button', { class: saved ? '' : 'primary', id: 'resume-draft', 'aria-describedby': 'resume-draft-detail', onclick: resumeDraft }, ic('play', 16), 'Resume roster draft'),
-        h('p', { class: 'note', id: 'resume-draft-detail' }, `${scenarioDef(dr.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${dr.seed} · ${dr.picks.length} pick${dr.picks.length === 1 ? '' : 's'} · ${dr.left >= 0 ? `${dollars(dr.left)} left` : `${dollars(-dr.left)} over`} · ${Cap(dr.setup.difficulty)}`))
-        : draftNotice ? h('p', { class: 'msg', role: 'status', id: 'draft-notice' }, draftNotice) : null)(storedDraft()),
-      // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
-      h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')),
-      h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || storedDraft() ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
-      SITE_MODE === 'demo' ? null : playtestsMenu(),
-      repliesPanel()),
-    discardStuck !== null ? discardStuckPanel(discardStuck)
-      : ((why) => (why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
-        h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null))(rejectedSave ?? autosaveProblem()),
-    // Ownership, privacy and the typefaces' licence (I146).
-    h('footer', { class: 'title-foot', id: 'title-foot' },
-      h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
-      h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')]),
-      betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
-        betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: openOwner }, 'Reports and testers')] : null) : null,
-      h('p', { class: 'note num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
-      h('p', { id: 'privacy-note' }, betaMe
-        ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
-        : 'Payoff collects nothing: your games are saved only in this browser.'),
+      h('div', { class: 'cover-col' },
+        h('div', { class: 'cover' },
+          h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
+          h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
+          h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.')),
+        h('nav', { class: 'menu', 'aria-label': 'Main menu' },
+          // The public demo (D176 B4): one action into a game, until there's one to continue.
+          SITE_MODE === 'demo' && !saved ? h('div', { class: 'menu-item lead' },
+            h('button', { class: 'primary', id: 'play-demo', title: `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`, onclick: playDemo }, ic('play', 16), 'Play Demo')) : null,
+          saved ? h('div', { class: 'menu-item lead' },
+            h('button', { class: 'primary', id: 'continue', 'aria-haspopup': 'dialog', onclick: () => { titleMenu = 'continue'; render(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue')) : null,
+          // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
+          draft ? h('div', { class: 'menu-item lead' },
+            h('button', { class: saved ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draft.left >= 0 ? `${dollars(draft.left)} left` : `${dollars(-draft.left)} over`} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
+          // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
+          h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: goLoad }, 'Load Game')),
+          h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || draft ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
+          h('div', { class: 'menu-item title-more' }, h('button', { class: 'link', id: 'title-info', 'aria-haspopup': 'dialog', onclick: () => { titleMenu = 'info'; render(); } }, 'Settings & info'))))),
+    rare.length ? h('div', { class: 'title-rare' }, rare) : null,
+    // Beta testers' playtests and replies stay below the title.
+    beta.length ? h('div', { class: 'title-beta' }, beta) : null)];
+}
+/**
+ * The title's dialogs (D222), like the page's others: Escape or Close shuts them, and focus goes back to what opened
+ * them. Continue's card names your game, read from the autosave as it is now, with Resume (which reads it again when
+ * pressed) and Other saves; Settings & info holds the Motion setting, feedback, and the build, privacy, copyright and
+ * credits that were the title's fine print (`#title-foot`, I146).
+ */
+function titleMenuDialog(which: 'continue' | 'info'): HTMLDialogElement | null {
+  const shut = () => { focusAfter = which === 'continue' ? 'continue' : 'title-info'; titleMenu = null; render(); };
+  const head = (id: string, text: string) => h('div', { class: 'row', style: 'justify-content: space-between' }, h('h2', { class: 'label', id }, text),
+    h('button', { class: 'ghost', id: `${which === 'continue' ? 'continue-menu' : 'title-info'}-close`, onclick: shut }, 'Close'));
+  if (which === 'continue') {
+    const saved = rejectedSave === null ? resumableSave() : null;
+    if (!saved) return null;
+    const p = infoParts(saved.info);
+    return h('dialog', { class: 'file-dialog title-dialog', id: 'continue-menu', 'aria-labelledby': 'continue-menu-title', 'aria-describedby': 'continue-menu-detail', oncancel: (e: Event) => { e.preventDefault(); shut(); } },
+      head('continue-menu-title', 'Your game'),
+      h('div', { class: 'cm-detail', id: 'continue-menu-detail' },
+        h('p', { class: 'cm-promo' }, p.promotion),
+        h('p', {}, [p.scenario, p.difficulty].join(' · ')),
+        h('p', {}, [p.when, p.stage, p.territory].filter(Boolean).join(' · ')),
+        saved.info.status === 'rebuild' ? h('p', { class: 'note', id: 'continue-rebuild' }, 'Rebuilt on this version when you resume.') : null),
+      h('div', { class: 'row cm-actions' },
+        h('button', { class: 'link', id: 'other-saves', onclick: goLoad }, 'Other saves'),
+        h('button', { class: 'primary', id: 'resume', onclick: () => { titleMenu = null; continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Resume'))) as HTMLDialogElement;
+  }
+  return h('dialog', { class: 'file-dialog title-dialog', id: 'title-info-dialog', 'aria-labelledby': 'title-info-title', oncancel: (e: Event) => { e.preventDefault(); shut(); } },
+    head('title-info-title', 'Settings & info'),
+    // In order of use (D222): the setting, feedback, then the fine print. Ownership, privacy and the typefaces' licence (I146).
+    h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', {}, h('button', { class: 'link', id: 'motion-toggle', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); focusAfter = 'motion-toggle'; render(); } },
         `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
       // The match show's sound (the match-show plan, Task 6), beside Motion: kept in this browser, as Motion is.
       h('p', {}, h('button', { class: 'link', id: 'sound-toggle', 'aria-pressed': String(soundOn()), onclick: () => { setSound(!soundOn()); focusAfter = 'sound-toggle'; render(); } },
         `Sound: ${soundOn() ? 'on' : 'off'}`)),
-      h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
-        h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))];
+      // Feedback and Reports open their own form or page: the panel closes first, one dialog at a time.
+      h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => { titleMenu = null; openFeedback('title-info'); } }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')]),
+      betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
+        betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: () => { titleMenu = null; openOwner(); } }, 'Reports and testers')] : null) : null,
+      h('div', { class: 'foot-fine' },
+        h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
+        h('p', { id: 'privacy-note' }, betaMe
+          ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
+          : 'Payoff collects nothing: your games are saved only in this browser.'),
+        h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
+        h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
+          h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))) as HTMLDialogElement;
 }
 /** Continue: the autosave as it is now, read when the button is pressed, never as the title found it (Codex R8). */
 function continueAuto(): void {
@@ -2781,7 +2845,13 @@ let titleNotice = '';
 /** An export's file name, with the save's own name first so two branches of one week download apart (save test, 0.46.0). */
 const fileName = (i: SaveInfo, name?: string | null) => { const n = (name ?? i.name)?.trim(); return safeFileName(`payoff-${n ? `${n}-` : ''}${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}${i.finished ? '-final' : ''}`); };
 function infoLine(i: SaveInfo): string {
-  return [i.promotion ?? 'A promotion', scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal', whenText(i), i.stage, i.territory !== null ? `Territory ${i.territory}` : null].filter(Boolean).join(' · ');
+  const p = infoParts(i);
+  return [p.promotion, p.scenario, p.difficulty, p.when, p.stage, p.territory].filter(Boolean).join(' · ');
+}
+/** The facts infoLine joins, for the title's card (D222), which sets them out a line or two at a time. */
+function infoParts(i: SaveInfo): { promotion: string; scenario: string; difficulty: string; when: string | null; stage: string | null; territory: string | null } {
+  return { promotion: i.promotion ?? 'A promotion', scenario: scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', difficulty: DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal',
+    when: whenText(i), stage: i.stage, territory: i.territory !== null ? `Territory ${i.territory}` : null };
 }
 const savedWhen = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 /**
@@ -4272,7 +4342,7 @@ function ownerScreen(): HTMLElement[] {
   return [h('section', { class: 'panel desk owner-page', 'aria-labelledby': 'owner-title' },
     h('div', { class: 'row', style: 'justify-content: space-between; align-items: baseline' },
       h('h2', { id: 'owner-title', tabindex: -1 }, 'Reports and testers'),
-      h('button', { class: 'ghost', id: 'owner-back', onclick: () => { admin = null; screen = 'title'; focusAfter = 'owner-open'; render(); } }, 'Back to the title')),
+      h('button', { class: 'ghost', id: 'owner-back', onclick: () => { admin = null; screen = 'title'; focusAfter = 'title-info'; render(); } }, 'Back to the title')),
     h('p', { class: 'msg', role: 'status', id: 'owner-notice' }, a.notice),
     a.status === 'loading' ? h('p', { class: 'note', id: 'owner-loading' }, 'Loading reports…')
     : a.status === 'failed' ? h('p', { class: 'error', role: 'alert', id: 'owner-error' }, 'The beta\'s service didn\'t answer. Reload to try again.')
@@ -9710,13 +9780,34 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const s3 = (['self', 'match'] as const).map((f) => opt(`promo-focus-${f}`, p.focus === f, call?.focus === f, f === 'self' ? 'Sell himself' : 'Sell the match', focusDetail(promoCast(which, p, f, toneNow), p), pick({ focus: f }, 'promo-step-4')));
     const s4 = (['over', 'heat'] as const).map((t) => opt(`promo-tone-${t}`, p.tone === t, call?.tone === t, t === 'over' ? 'Get over' : 'Get heat', p.wrestlerId ? toneDetail(promoCast(which, p, focusNow, t), t, p.wrestlerId) : null, pick({ tone: t }, `${which}-promo-${p.id}-edit`)));
     const need = promoReady(p, refsOf(card.matches));
+    const end = endLine(which, p);
     return h('div', { class: 'promo-editor', id: 'promo-editor' },
       step(1, 'Speaker', true, '', s1),
       step(2, 'Target', !!p.wrestlerId, 'Pick the speaker first.', s2),
       step(3, 'Focus', !!p.wrestlerId, 'Pick the speaker first.', s3),
       step(4, 'Tone', !!p.wrestlerId, 'Pick the speaker first.', s4),
       blind() && call ? h('p', { class: 'note booker-why', id: 'promo-why' }, call.why) : null,
-      need === 'needs a place' ? h('p', { class: 'note warn-line', id: 'promo-place-note' }, 'Its bout left the card: move it up or down to place it.') : null);
+      need === 'needs a place' ? h('p', { class: 'note warn-line', id: 'promo-place-note' }, 'Its bout left the card: move it up or down to place it.') : null,
+      end ? h('p', { class: 'note promo-end', id: 'promo-end' }, end) : null);
+  };
+  /**
+   * The promo ends (D218): a promo before the first bout opens the show, one after the main event closes it. Its line
+   * for the editor, by difficulty; null at neither end or without the rules. The opener's lift is read at the booker's
+   * forecast for the first bout; the closer lifts each of the card's towns (the market's show takes none).
+   */
+  const endLine = (which: 'loop' | 'big', p: PromoDraft): string | null => {
+    const lifts = game ? promoLifts(game.world) : null, card = cardOf(which);
+    const spot = lifts && p.at ? promoSpot({ at: p.at as SegmentBooking['at'] }, refsOf(card.matches)) : null;
+    if (!lifts || !spot) return null;
+    const f = spot === 'opens' ? boutForecastOf(which, 0) : null;
+    const opener = f ? { low: openerStars(f.stars.low, lifts.opener, C), mid: openerStars(f.stars.mid, lifts.opener, C), high: openerStars(f.stars.high, lifts.opener, C) } : null;
+    const towns = weekNights(d.view.calendar).filter((n) => n.card === which && n.townIndex !== MARKET_INDEX).map((n) => townAtIndex(game!.world, n.townIndex)?.name).filter((t): t is string => !!t);
+    // A card played only in the market lifts no crowd.
+    if (spot === 'closes' && !towns.length) return null;
+    // Its place counts as D211's does: the speaker in that bout, or before the first bout his target.
+    const bout = spot === 'opens' ? card.matches[0]! : card.matches[card.matches.length - 1]!;
+    const counts = !!p.wrestlerId && (bout.wrestlers.includes(p.wrestlerId) || (spot === 'opens' && !!p.targetId && bout.wrestlers.includes(p.targetId)));
+    return spotLine(spot, level(), { opener, closer: lifts.closer, towns, counts });
   };
   /** A promo row: its words, the before/after switch between two bouts, and Move, Drop and Edit. */
   const promoRow = (which: 'loop' | 'big', id: string, rows: ReturnType<typeof orderRows>): HTMLElement => {
@@ -10417,8 +10508,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         ? { stip: his.stip ?? null } : ask(askFor('stip', s));
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
       const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
-      const swing = (winner: string, finish: FinishType) => nights * starPowerTransfer(sp.get(winner) ?? 0, sp.get(pair[0] === winner ? pair[1] : pair[0]) ?? 0, finish, base.kind, C);
-      const spText = (x: number) => (level() === 'easy' ? x.toFixed(1) : String(Math.round(x)));
+      // What a win moves: the engine's own sum (falls sweep, premise payoff), each night the bout runs this week. The
+      // signature move's lift at a blowoff depends on the town's recognition on the night, so it can't show here.
+      const swing = (winner: string, finish: FinishType) => spMoved(nights, {
+        sWinner: sp.get(winner) ?? 0, sLoser: sp.get(pair[0] === winner ? pair[1] : pair[0]) ?? 0, finish, kind: base.kind,
+        falls: finishOptions(s, rules).find((o) => o.finish === finish)?.falls, blowoff: s.blowoff === true,
+        paidOff: s.blowoff === true && !!prem && premisePaidOff(prem.premise, { winner, finish, blowoff: true }),
+      }, C);
+      const easy = level() === 'easy';
       const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true, body?: HTMLElement) =>
         h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick, title: detail ? `${label}: ${detail}` : undefined },
           h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, markText) : null),
@@ -10443,13 +10540,20 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         const t = swing(w, s.finish ?? 'clean');
         const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C, headlinerWarn()).find((x) => x.index === b.active && x.kind === 'refusal-risk');
         const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
-          : `${t >= 0.05 ? `takes about ${spText(t)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
+          : `${t >= 0.05 ? `takes about ${spNum(t, easy)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
         const mark = premMark(w, s.finish ?? 'clean');
+        // Their star power now and after the win (the finish chosen, or a clean one); none on Hard. It is the card's one
+        // star power line (the owner, 2026-12-14: the call fits a 360-px phone); the sentence stays in the tooltip, and a
+        // refusal risk still shows.
+        const spNow = blind() ? null : h('span', { class: 'note so-sp' }, spNowAfter(sp.get(w) ?? 0, t, s.finish ?? 'clean', easy));
         return opt(`winner-${w}`, s.plannedWinner === w, markWinner === w, name(w), detail, () => { focusAfter = s.finish ? `winner-${w}` : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); }, true,
-          mark ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'note so-detail' }, detail ?? ''), mark) : undefined);
+          spNow ? h('span', { class: 'stack', style: 'gap: 2px' }, spNow, risk ? h('span', { class: 'note so-risk' }, `${name(loser)} may refuse to lose`) : null, mark)
+            : mark ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'note so-detail' }, detail ?? ''), mark) : undefined);
       });
       // The Hard level's reasons are the booker's judgment in words (D165).
       const [recIdea] = ideasOf(pair).ideas;
+      // The Finish table's Star Power numbers are the booker's winner's until the owner picks one (spec 2026-12-13).
+      const spWin = s.plannedWinner ?? markWinner ?? recIdea.winner, spLoser = pair[0] === spWin ? pair[1] : pair[0];
       const winWhy = `He'd put ${name(recIdea.winner)} over: ${ideaReason(recIdea.why, recIdea.finish, name, pro, 'hard')}${premLine ? ` ${premLine}` : ''}`;
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the same labelled lines on every option, in the same places (D159): the heat it leaves, the star power
@@ -10460,18 +10564,17 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const FINS = fopts.map((o) => o.finish);
       const heats = new Map(FINS.map((f) => [f, blind() ? null : pairHeat(s.blowoff === true, f)] as const));
       const CROWD: Record<string, string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more', draw: 'wants the rematch' };
-      // The Star Power bar (spec §5): before a winner each finish's share of the swing, after it the amount it moves; one
-      // scale over the table; the words stay beside it. Hard has no Star Power column, so no bar.
-      const SHARE: Record<string, number> = { clean: 1, dirty: 0.5, dq: 0.2, draw: 0 };
-      const spW = barWidths(fopts.map(({ finish: f }) => (f === 'draw' ? 0 : s.plannedWinner ? swing(s.plannedWinner, f) : SHARE[f] ?? 0)));
+      // The Star Power bar (spec §5): the winner's gain at each finish (the booker's winner until one is picked); one
+      // scale over the table; the numbers stay beside it. Hard has no Star Power column, so no bar.
+      const spW = barWidths(fopts.map(({ finish: f }) => (f === 'draw' ? 0 : swing(spWin, f))));
       const finishOpts = fopts.map(({ finish: f, falls, enabled, why: off }, fi) => {
         const hf = heats.get(f) ?? null;
-        const share = f === 'clean' ? 'the full swing' : f === 'dirty' ? 'half the swing' : f === 'draw' ? 'none: nobody wins' : 'a fifth of the swing';
+        const spSide = spSides(shortName(spWin), shortName(spLoser), f === 'draw' ? 0 : swing(spWin, f), easy);
         const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
         const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${d0 >= 0 ? '+' : '−'}${Math.abs(d0).toFixed(2)})`;
         const rows: Array<[string, string]> = blind()
           ? [['Feud', f === 'clean' ? 'settles it' : f === 'draw' ? 'keeps them even' : 'leaves it unresolved'], ['Crowd', CROWD[f]!]]
-          : [['Heat', heat], ['Star Power', f === 'draw' ? '0' : s.plannedWinner ? spText(swing(s.plannedWinner, f)) : share], ['Crowd', CROWD[f]!]];
+          : [['Heat', heat], ['Star Power', spSide.join(', ')], ['Crowd', CROWD[f]!]];
         const detail = rows.map(([k, v]) => `${k} ${v}`).join(' · ');
         const label = f === 'draw' ? 'Time-limit draw' : FINISH_WORDS[f]!;
         // A row of the comparison table (the desk review): the finish, then one cell per column; each cell keeps its
@@ -10487,7 +10590,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             off ? h('span', { class: 'note ft-off' }, off) : null),
           rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `),
             k === 'Star Power' ? h('span', { class: 'sp-bar', 'aria-hidden': 'true', 'data-w': spW[fi]!.toFixed(3), style: `--w: ${spW[fi]!.toFixed(3)}` }) : null,
-            h('span', { class: 'so-v num' }, v))));
+            k === 'Star Power'
+              ? h('span', { class: 'so-v num' }, h('span', { class: 'sp-side' }, spSide[0]), h('span', { class: 'sr' }, ', '), h('span', { class: 'sp-side' }, spSide[1]))
+              : h('span', { class: 'so-v num' }, v))));
       });
       // A falls bout won: 2–1, or 2–0 in straight falls (a sweep moves more Star Power and rates a little lower).
       const fallsPick = rules && s.stip === 'falls' && s.finish && s.finish !== 'draw'
@@ -10500,9 +10605,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const pairs = sameHeat ? [] : FINS.flatMap((f, i) => FINS.slice(i + 1).filter((g) => { const p = heats.get(f), q = heats.get(g); return !!p && !!q && !p.ends && !q.ends && Math.abs(p.after - q.after) < 0.05; }).map((g) => [f, g] as const));
       const tieNote = sameHeat ? 'Similar heat across finishes: choose on star power and the crowd.' : pairs.length ? `${pairs.map(([f, g]) => `${FINISH_WORDS[f]} and ${FINISH_WORDS[g]}`).join('; ')} leave about the same heat.` : null;
       const finishTable = h('div', { class: 'finish-table', role: 'group', 'aria-label': 'Finishes compared', style: `--ft-cols: ${blind() ? 2 : 3}` },
-        h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', 'Star Power', 'Crowd']).map((k) => h('span', {}, k))),
+        h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', spHead(shortName(spWin)), 'Crowd']).map((k) => h('span', {}, k))),
         finishOpts,
-        tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null, fallsPick);
+        tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null, fallsPick,
+        !blind() ? h('p', { class: 'note ft-sp-note', id: 'finish-sp-note' }, SP_NOTE) : null);
       const finWhy = `He'd go ${FINISH_WORDS[recIdea.finish] === 'DQ' ? 'with a DQ' : FINISH_WORDS[recIdea.finish]}: ${jobTitle(recIdea.job, name(recIdea.winner)).toLowerCase()}.`;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
       // A stipulation's floor (two out of three falls: 20) holds for the lengths offered and the ideal, whether the owner
@@ -10778,7 +10884,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         if (s.finish !== 'draw') {
           const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const)), loser = pair[0] === s.plannedWinner ? pair[1] : pair[0];
           const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
-          const t = nights * starPowerTransfer(sp.get(s.plannedWinner) ?? 0, sp.get(loser) ?? 0, s.finish, base.kind, C);
+          const pm = s.blowoff === true && game!.world.premises ? premiseFor(d.view, d.proposal, pair[0], pair[1]) : null;
+          const t = spMoved(nights, { sWinner: sp.get(s.plannedWinner) ?? 0, sLoser: sp.get(loser) ?? 0, finish: s.finish, kind: base.kind,
+            falls: finishOptions(s, game!.world.finishes).find((o) => o.finish === s.finish)?.falls, blowoff: s.blowoff === true,
+            paidOff: !!pm && premisePaidOff(pm.premise, { winner: s.plannedWinner, finish: s.finish, blowoff: true }) }, C);
           est.push(`${level() === 'easy' ? t.toFixed(1) : Math.round(t)} star power to ${name(s.plannedWinner)}`);
         }
       }
@@ -13249,6 +13358,8 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
               : game!.world.halls ? ((hr) => h('span', { class: `note night-rent${n.gate < hr ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-rent` }, ` · hall ${dollars(hr)}`))(nightRent(r.week, n)) : null)),
         // The night's house as a strip (spec §4): the actual fill, never a bracket.
         n.capacity > 0 ? h('p', { class: 'night-house' }, fillStrip(n.capacity, n.attendance, null, stripLabel(n.attendance, n.capacity), r.week)) : null,
+        // The promo ends (D218): the crowd a closing promo on the town's last show brought in.
+        n.closerLift !== undefined ? h('p', { class: 'note night-closer', id: `${nightId(r, n.day, prefix)}-closer` }, `${closerNightLine(n.closerLift, level(), n.attendance, n.capacity)}.`) : null,
         n.money ? nightBooks(n, `${nightId(r, n.day, prefix)}-books`) : null,
         h('div', { class: 'scroll' }, h('table', {},
           h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),

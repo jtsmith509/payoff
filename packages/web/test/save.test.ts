@@ -38,6 +38,18 @@ describe('checking a save', () => {
     expect(checkSave(withPromos([{ ...promo, who: 3 }]), id)).toMatch(/promos/);
     expect(checkSave(withPromos('x'), id)).toMatch(/promos/);
   });
+  it('takes a night\'s promo ends (D218) only when whole', () => {
+    const promo = { segmentId: 'P1', cardId: 'c', wrestlerId: 'a', targetId: null, focus: 'self', tone: 'over', at: 'after', anchorId: 'm1', placed: true, ran: true, nights: 1, starPower: 1, targetStarPower: 0, feud: 'none', face: 0.5, heel: 0, who: 'A', target: null };
+    const withPromos = (ps: unknown) => { const r = whole(); r.reports[0].nights[0].promos = ps; return r; };
+    expect(typeof checkSave(withPromos([{ ...promo, opened: 0.02 }]), id)).toBe('object');
+    expect(typeof checkSave(withPromos([{ ...promo, closed: { lift: 0.02, towns: ['t1'] }, closedTowns: ['Millbrook'] }]), id)).toBe('object');
+    expect(checkSave(withPromos([{ ...promo, opened: 'a lot' }]), id)).toMatch(/promos/);
+    expect(checkSave(withPromos([{ ...promo, closed: { lift: 0.02, towns: 't1' } }]), id)).toMatch(/promos/);
+    expect(checkSave(withPromos([{ ...promo, closedTowns: [3] }]), id)).toMatch(/promos/);
+    const lifted = (x: unknown) => { const r = whole(); r.reports[0].nights[0].closerLift = x; return r; };
+    expect(typeof checkSave(lifted(0.02), id)).toBe('object');
+    expect(checkSave(lifted('some'), id)).toMatch(/closing promo/);
+  });
   it('takes a report item\'s paper only when it is a whole paper (Parking lot 73)', () => {
     const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'HCW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
     const withItem = (it: unknown) => { const r = whole(); r.reports[0].items = [it]; return r; };
@@ -212,6 +224,15 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
   });
   it('0.64.0\'s saves still load under 0.65.0 (D211)', () => {
     expect(COMPATIBLE_ENGINES).toContain('0.64.0');
+  });
+  it('the promo ends (D218) are read as version 1 only, with or without the harness\'s sizes', () => {
+    expect(rulesProblem({ ...world, promos: { version: 1 }, promoEnds: { version: 1 } })).toBeNull();
+    expect(rulesProblem({ ...world, promos: { version: 1 }, promoEnds: { version: 1, opener: 1.05, closer: 0.03 } })).toBeNull();
+    expect(rulesProblem({ ...world, promos: { version: 1 }, promoEnds: { version: 2 } })).toMatch(/booking rules/);
+    expect(rulesProblem({ ...world, promos: { version: 1 }, promoEnds: true })).toMatch(/booking rules/);
+  });
+  it('0.65.0\'s saves still load under 0.66.0 (D218)', () => {
+    expect(COMPATIBLE_ENGINES).toContain('0.65.0');
   });
   it('Saturday\'s own price (D199) needs the admission rules and a price on the steps', () => {
     const w = world as unknown as { promotion: object };

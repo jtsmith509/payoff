@@ -80,6 +80,7 @@ export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
     extraShows: ctx.extraShows,
     trust: trust(ctx.town.reputation),
   }, c);
-  const d = demand(fans(ctx.town.population, ctx.town.popularity, c), appeal, nightPrice(frozen, ctx.night) / 100, c, reputationDemand(ctx.town.reputation, c));
+  // The promo ends (D218): a closing promo's lift waiting in the town comes in with tonight's crowd.
+  const d = demand(fans(ctx.town.population, ctx.town.popularity, c), appeal, nightPrice(frozen, ctx.night) / 100, c, reputationDemand(ctx.town.reputation, c)) * (1 + (ctx.crowdLift ?? 0));
   return { attendance: attendanceFrom(d, ctx.town.capacity, ctx.rng), appeal, demand: d };
 }

@@ -337,7 +337,7 @@ async function toShowRun(browser, { motionOff = false, ordinary = false, viewpor
   const x = await fresh(browser, undefined, { show: true });
   const { page } = x;
   if (viewport) await page.setViewportSize(viewport);
-  if (motionOff) await page.click('#motion-toggle');
+  if (motionOff) { await titleInfo(page); await page.click('#motion-toggle'); await page.keyboard.press('Escape'); await page.waitForSelector('#title-info-dialog[open]', { state: 'detached' }).catch(() => {}); }
   await page.click('#new-game');
   await page.click('#scenario-sandbox-year');
   await page.click('#start-scenario');
@@ -468,10 +468,26 @@ async function newRun(page, territory) {
   if (territory !== undefined) { await page.click('#customize summary'); await page.fill('#seed', String(territory)); }
   await page.click('#start-scenario');
 }
-/** A reload opens the title screen; Continue resumes the saved game. */
+/** A reload opens the title screen; Continue opens the saved game's card (D222), and its Resume resumes the game. */
 async function continueRun(page) {
   await page.waitForSelector('#continue', { timeout: 30000 });
   await page.click('#continue');
+  await page.click('#resume');
+}
+/** The saved game's details, as the line under Continue read before D222: Continue's card opened, read and closed. */
+async function continueDetail(page) {
+  await page.click('#continue');
+  await page.waitForSelector('#continue-menu[open]');
+  const detail = await page.$$eval('#continue-menu-detail > p', (ps) => ps.map((x) => x.textContent.trim()).join(' · '));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#continue-menu', { state: 'detached' });
+  return detail;
+}
+/** The title's fine print is in Settings & info (D222): open the panel (Escape closes it). */
+async function titleInfo(page) {
+  if (await page.$('#title-info-dialog[open]')) return;
+  await page.click('#title-info');
+  await page.waitForSelector('#title-info-dialog[open]');
 }
 /** A week that opens on the call (BACKLOG 78) folds the Office to one line: its Change reopens the Office. */
 async function openOffice(page) {
@@ -1188,8 +1204,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#run-booker, #approve-run');
     await page.reload();
     await page.waitForSelector('#new-game');
-    const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await page.textContent('#continue-detail'), newGame: await page.getAttribute('#new-game', 'class') };
+    const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await continueDetail(page), newGame: await page.getAttribute('#new-game', 'class') };
     await page.click('#continue');
+    await page.click('#resume');
     // Continue lands on Home (hub T6): the call waits behind its card's Open, a build behind the big panel's Continue.
     await page.raw.waitForSelector('#call-open-call, #home-continue', { timeout: 60000 });
     await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#call-open-call');
@@ -1925,7 +1942,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && whys.length >= 3 && last.length === 3 && new Set(last).size === 3 && !whys.some((t) => /★/.test(t)),
         `Hard: the three steps show no projections, only the booker's call and his reasons (${last.join(' | ').slice(0, 120)})`);
     } else {
-      check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /Heat.+Star Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
+      check(base && winners.every((t) => /[Ss]tar power \d/.test(t)) && finishes.every((t) => /Heat.+Star Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
         `${lvl}: winner, finish and minutes are chosen in turn, chosen steps fold to a line, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
     }
     await ctx.close();
@@ -3257,8 +3274,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#delegate-run');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const newer = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
-    const detail = await titleTab.textContent('#continue-detail');
+    const detail = await continueDetail(titleTab);
     await titleTab.click('#continue');
+    await titleTab.click('#resume');
     // The resumed week opens on its Office or on the call of its main event (BACKLOG 78).
     await titleTab.waitForSelector('#confirm-owner, #call', { timeout: 60000 });
     const after = await titleTab.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
@@ -3467,11 +3485,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.startsWith(PAGE.replace(/\/payoff\.html$/, '')) || u.startsWith('data:')) return r.continue(); outside.push(u); return r.abort(); });
     const resp = await page.reload();
     const csp = resp.headers()['content-security-policy'] ?? '';
-    await page.waitForSelector('#title-foot');
+    await titleInfo(page);
     const fonts = await page.evaluate(async () => { await document.fonts.ready; return { display: document.fonts.check('800 40px "Big Shoulders Display"'), body: document.fonts.check('400 16px "Public Sans"'), loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')) }; });
     const foot = await page.textContent('#title-foot');
     const mail = await page.$eval('#feedback-title', (a) => a.getAttribute('href'));
     const licences = await page.$eval('#font-licences', (e) => e.textContent).catch(() => '');
+    await page.keyboard.press('Escape');
     check(/default-src 'none'/.test(csp) && /font-src data:/.test(csp) && resp.headers()['x-robots-tag'] === 'noindex, nofollow', `the site is served with its content policy and no indexing (${csp.slice(0, 60)}…)`);
     check(outside.length === 0 && fonts.display && fonts.body && fonts.loaded.includes('Big Shoulders Display') && fonts.loaded.includes('Public Sans')
       && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20feedback$/.test(mail) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 10 && errors.length === 0,
@@ -4455,8 +4474,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const n = s.reports.at(-1).nights.find((x) => x.kind === 'loop' && x.capacity > 0); n.attendance = 1; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.reload();
     await page.waitForSelector('#continue', { timeout: 30000 });
-    const label = await page.textContent('#continue'), detail = await page.textContent('#continue-detail');
+    const label = await page.textContent('#continue'), detail = await continueDetail(page);
     await page.click('#continue');
+    const resumeLabel = await page.textContent('#resume');
+    await page.click('#resume');
     await page.waitForSelector('#results-screen', { timeout: 60000 });
     // The hint names the thin town's house (the text pilot): "Try this week: Lone Pine: 1 of 600, …".
     const takeaway = /Try this week: [^:·]+?:? [\d,]+ of [\d,]+/.test(await page.textContent('#lead-take').catch(() => ''));
@@ -4464,7 +4485,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const onward = await page.textContent('#results-next');
     await page.click('#results-continue');
     await page.waitForSelector('.verdict', { timeout: 60000 });
-    check(/Read the final paper/.test(label) && /Final paper unread/.test(detail) && /See the season's verdict/.test(onward) && takeaway && links === 0 && errors.length === 0,
+    check(/Read the final paper/.test(label) && /Read the final paper/.test(resumeLabel) && /Final paper unread/.test(detail) && /See the season's verdict/.test(onward) && takeaway && links === 0 && errors.length === 0,
       `a finished run with its final paper unread is offered on the title and opens on it, with no Ticket price link (${label.trim()}; ${detail.trim().slice(0, 80)}; takeaway ${takeaway})`);
     await ctx.close();
   }
@@ -4860,7 +4881,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
           widths: new Set(row.map((e) => Math.round(r(e).width))).size,
           heights: new Set(row.map((e) => Math.round(r(e).height))).size,
           titles: new Set(row.map((e) => Math.round(r(e.querySelector('b')).top))).size,
-          details: new Set(row.map((e) => Math.round(r(e.querySelector('.so-detail')).top))).size,
+          // a Winner card's one line is its star power now and after (D221, the owner's phone fit); the other steps keep .so-detail
+          details: new Set(row.map((e) => Math.round(r(e.querySelector('.so-detail, .so-sp')).top))).size,
         }));
         const spill = opts.filter((e) => [...e.querySelectorAll('*')].some((c) => { const a = r(c), b = r(e); return a.width > 0 && (a.right > b.right + 1 || a.left < b.left - 1); })).length;
         return { st, ok: rs.every((x) => x.widths === 1 && x.heights === 1 && x.titles === 1 && x.details === 1), spill, rows: rs.length };
@@ -5169,8 +5191,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // The reveal is recorded in the save (D167): after a reload the same night is its still.
     await page.waitForTimeout(300);
     await page.reload();
-    await page.waitForSelector('#continue');
-    await page.click('#continue');
+    await continueRun(page);
     await page.waitForSelector('#night-scene', { timeout: 60000 });
     const again = await page.$eval('#night-scene .venue-pic', (e) => e.classList.contains('pv-anim'));
     check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /^Inside the .+ arena on the night.*4,000 of 4,000/.test(night.label)
@@ -6300,7 +6321,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       titles: [...document.querySelectorAll('#booker-ideas .idea .so-top b')].map((b) => b.textContent), pick: document.querySelector('#idea-0 .booker-call')?.textContent ?? '',
       tableHead: [...document.querySelectorAll('#step-finish .ft-head span')].map((s) => s.textContent), length: document.querySelector('#forecast-length')?.textContent ?? '' }));
     check(desk.heads === 1 && desk.faces === 1 && !desk.modes && /^(Feud \S+ · week \d+ · |A new pairing)/.test(desk.feud) && desk.change && desk.titles.length === 2 && desk.titles[0] !== desk.titles[1]
-      && desk.titles.every((t) => !/^(Build the feud|Settle the score|Put .+ over)$/.test(t)) && desk.pick === "Booker's pick" && desk.tableHead.join('|') === 'Finish|Heat|Star Power|Crowd'
+      && desk.titles.every((t) => !/^(Build the feud|Settle the score|Put .+ over)$/.test(t)) && desk.pick === "Booker's pick" && /^Finish\|Heat\|Star Power, if .+ wins\|Crowd$/.test(desk.tableHead.join('|'))
       && /^This pair's ideal length is about \d+ minutes; they tire after about \d+\./.test(desk.length),
       `the bout has one header, pitches titled by the decision, the finishes as one table, and the ideal length apart from the pitch (${JSON.stringify(desk)})`);
     // Ranges are explained once, where the forecast first books a bout (the recap review): a player who hasn't seen it
@@ -6476,11 +6497,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#ap-replay');
     const same = (await page.$eval('#ap-a svg', picture)) === first;
     await page.goto(PAGE);
-    await page.waitForSelector('#motion-toggle');
+    await titleInfo(page);
     const on = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle') };
     await page.click('#motion-toggle');
     await page.reload();
-    await page.waitForSelector('#motion-toggle');
+    await titleInfo(page);
     const off = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle'), pressed: await page.getAttribute('#motion-toggle', 'aria-pressed') };
     await page.goto(`${PAGE}?arena`);
     await page.waitForSelector('#arena-preview');
@@ -7246,7 +7267,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.waitForSelector('#new-game');
     const ownBefore = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    await titleInfo(page);
     const stamp = await page.$eval('#build-stamp', (e) => e.textContent);
+    await page.keyboard.press('Escape');
     await page.click('#playtests summary');
     await page.click('#playtest-open-c6-w14');
     await page.waitForSelector('#test-banner', { timeout: 120000 });
@@ -7262,6 +7285,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#new-game');
     const back = await page.evaluate(() => ({ resume: document.querySelector('#playtest-open-c6-w14')?.textContent ?? '', cont: !!document.querySelector('#continue') }));
     await page.click('#continue');
+    await page.click('#resume');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const ownWeek = await page.$eval('#mast-week', (e) => e.textContent);
     await page.click('#to-menu');
@@ -7323,8 +7347,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 0, assignments: [{ id: 'c6-w14', position: 'c6-w14', cohorts: ['*'], open: true }], replies: [], progress: [] }, requests: [], failNext: false };
     const { ctx, page, errors } = await fresh(browser);
+    await titleInfo(page);
     await page.waitForSelector('button#feedback-title');
     const title = await page.evaluate(() => ({ privacy: document.querySelector('#privacy-note')?.textContent ?? '', mailto: !!document.querySelector('a#feedback-title') }));
+    await page.keyboard.press('Escape');
     await page.evaluate(() => { document.querySelector('#playtests').open = true; });
     await page.click('#playtest-open-c6-w14');
     await page.waitForSelector('#test-banner', { timeout: 120000 });
@@ -7383,6 +7409,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const replies = [{ id: 4, created: Date.UTC(2026, 11, 3), assignment: 'c6-w26', week: 26, text: 'I thought I needed 20.50 tonight.', reply: 'It needed 16.87: the average of six.', replied: Date.UTC(2026, 11, 4), reply_seen: null }];
     betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 1, assignments, replies, progress: [{ assignment: 'c6-w26', started: 1, finished: 2 }] }, requests: [], failNext: false };
     const { ctx, page, errors } = await fresh(browser);
+    await titleInfo(page);
     await page.waitForSelector('#tester-line');
     const home = await page.evaluate(() => ({
       line: document.querySelector('#tester-line')?.textContent ?? '', open: (document.querySelector('#playtests'))?.open ?? false,
@@ -7390,6 +7417,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       done: document.querySelector('#playtest-state-c6-w26')?.textContent ?? '', fresh: document.querySelector('#playtest-state-road-easy-1')?.textContent ?? null,
       replies: document.querySelector('#replies-title')?.textContent ?? '', reply: document.querySelector('#reply-4')?.textContent ?? '', owner: !!document.querySelector('#owner-open'),
     }));
+    await page.keyboard.press('Escape');
     await page.click('#replies-seen');
     const read = await page.evaluate(() => ({ title: document.querySelector('#replies-title')?.textContent ?? '', button: !!document.querySelector('#replies-seen'), focus: document.activeElement?.id ?? '' }));
     const seenPosted = betaApi.requests.some((r) => r.path === '/api/seen' && r.method === 'POST');
@@ -7411,6 +7439,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       saves: { 2: JSON.stringify({ v: 2, note: 'a saved game' }) },
     };
     const o = await fresh(browser);
+    await titleInfo(o.page);
     await o.page.waitForSelector('#owner-open');
     const ownerMenu = await o.page.evaluate(() => ({ shut: document.querySelector('#playtest-for-shut')?.textContent ?? '', all: document.querySelector('#playtest-for-c6-w26')?.textContent ?? '' }));
     await o.page.click('#owner-open');
@@ -7445,7 +7474,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /not read yet: Good call/.test(replied.text) && /Reply sent/.test(replied.notice)
       && file !== null && JSON.parse(file).note === 'a saved game'
       && JSON.stringify(posts) === JSON.stringify([['/api/admin/reply', { id: 2, reply: 'Good call: it settled the feud.' }], ['/api/admin/tester', { id: 'ana-sub', cohort: 'B', name: 'Ana' }]])
-      && backFocus === 'owner-open' && errors.length === 0 && o.errors.length === 0,
+      && backFocus === 'title-info' && errors.length === 0 && o.errors.length === 0,
       `Beta home and owner page: assignments by state, replies read, a fresh campaign, reports with context, a reply, the attached game, a cohort (${JSON.stringify({ home, read, seenPosted, camp, started, ownerMenu, list, filtered, replied, file, posts, backFocus, errors, oerrors: o.errors })})`);
     betaApi = null;
     await o.ctx.close();
@@ -7461,11 +7490,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     page.on('request', (q) => { if (/^https?:\/\/[^/]+\/api(\/|$)/.test(q.url())) api.push(q.url()); });
     await page.reload();
     await page.waitForSelector('#play-demo');
+    await titleInfo(page);
     const title = await page.evaluate(() => ({
       kicker: document.querySelector('.kicker')?.textContent ?? '', primary: document.querySelector('#play-demo')?.classList.contains('primary') ?? false,
-      detail: document.querySelector('#play-demo-detail')?.textContent ?? '', newPrimary: document.querySelector('#new-game')?.classList.contains('primary') ?? null,
+      detail: document.querySelector('#play-demo')?.title ?? '', newPrimary: document.querySelector('#new-game')?.classList.contains('primary') ?? null,
       playtests: !!document.querySelector('#playtests'), mail: document.querySelector('a#feedback-title')?.getAttribute('href') ?? '', privacy: document.querySelector('#privacy-note')?.textContent ?? '',
     }));
+    await page.keyboard.press('Escape');
     await page.click('#play-demo');
     await page.waitForSelector('#to-menu', { timeout: 60000 });
     const run = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december') ?? 'null'); return { week: document.querySelector('#mast-week')?.textContent ?? '', difficulty: g?.difficulty ?? null, scenario: g?.scenario?.id ?? null, seed: g?.world?.identity?.seed ?? null }; });
@@ -8384,7 +8415,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const before = { picks: await picks(), left: (await page.textContent('#draft-left')).trim() };
     await page.reload();
     await page.waitForSelector('#resume-draft');
-    const title = { note: (await page.textContent('#resume-draft-detail')).trim(), primary: /primary/.test(await page.getAttribute('#resume-draft', 'class')), newGame: /primary/.test(await page.getAttribute('#new-game', 'class')) };
+    const title = { note: (await page.getAttribute('#resume-draft', 'title')).trim(), primary: /primary/.test(await page.getAttribute('#resume-draft', 'class')), newGame: /primary/.test(await page.getAttribute('#new-game', 'class')) };
     await page.click('#resume-draft');
     await page.waitForSelector('#draft-table', { timeout: 60000 });
     const after = { picks: await picks(), left: (await page.textContent('#draft-left')).trim() };
@@ -8786,7 +8817,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const s = await saved(page);
       check(/Two networks want your telecast/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
         && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && /Port Adair not reached/.test(office.market[0]) && /Port Adair, \w+: its Saturday can be booked once you sign/.test(office.market[1]) && /Port Adair not reached/.test(office.market[2]) && office.prio === 'bids'
-        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Money: \$26,000 net/.test(office.money)
+        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Money: \$26,500 net/.test(office.money)
         && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
         && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)
         && weeks.length > 0 && /Port Adair|never run/.test(mhelp)
@@ -8842,7 +8873,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
         && /Keystone/.test(books) && /guaranteed/.test(books)
-        && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,000 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
+        && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line; the finale with the accountant's report and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, end, errors })})`);
       await ctx.close();
     }
@@ -8851,11 +8882,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // route, each is played through the page to its finale. Money: the Meridian network's half-hour, no new market, the
   // booker's picks on the air. A face: the Keystone hour with the office's prospect (the camera's favourite among the
   // bottom third by Star Power) talking every week and his bout as the hour's second. Port Adair: the network with its
-  // Saturday in week 50, the loop card's main event and its biggest star on the air. The money ending's bar is $26,000
-  // under the feud rules every new game has (D209; $28,000 before).
+  // Saturday in week 50, the loop card's main event and its biggest star on the air. The money ending's bar is $26,500
+  // under the promo ends every new game has (D218; $26,000 under the feud rules alone, D209; $28,000 before).
   {
     const ROUTES = [
-      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,000 or more/, not: [/known in 3 towns/, /A Saturday in Port Adair/] },
+      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,500 or more/, not: [/known in 3 towns/, /A Saturday in Port Adair/] },
       { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /known in 3 towns/, not: [/A Saturday in Port Adair/] },
       { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,300/, not: [/known in 3 towns/] },
     ];
@@ -11848,6 +11879,108 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && rebuilt.rebuilt && rebuilt.called && rebuilt.auto && rebuilt.autoLine && rebuilt.locked && /^You called /.test(lead) && errs.length === 0,
       `the Office's Book Saturday's main event goes to Saturday's call from the loop tab; a rebuilt save keeps the locked call, the Office taken as it stood and the Courier's lead (${JSON.stringify({ goText, landed, rebuilt, lead: lead.slice(0, 80) })}; ${errs.join(' | ').slice(0, 200)})`);
   }
+  // 186. Star power in numbers, for each wrestler (the star-power-numbers plan, Task 2; I327): the Finish table's Star
+  // Power cell reads "Name +x" and "Name −x" for every finish, labelled by the booker's winner until a pick; each Winner
+  // card says its star power now and after; the table keeps its columns at 360 px; Easy one decimal, Hard none.
+  {
+    const seen = {};
+    for (const lvl of ['standard', 'easy', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${lvl}"]`);
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await buildLoop(page);
+      await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.waitForSelector('#step-finish .ft-row', { timeout: 60000 });
+      const read = () => page.evaluate(() => {
+        const last = (el) => (el?.querySelector('b')?.textContent ?? '').replace(/["“”]/g, '').trim().split(/\s+/).at(-1) ?? '';
+        const opts = [...document.querySelectorAll('#step-winner .step-opt')];
+        const booker = opts.find((o) => o.querySelector('.booker-call')), other = opts.find((o) => o !== booker);
+        return {
+          W: last(booker), L: last(other), otherId: other?.id ?? '', bookerId: booker?.id ?? '',
+          head: document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? null,
+          sides: Object.fromEntries([...document.querySelectorAll('#step-finish .ft-row')].map((r) => [r.id.replace('finish-', ''), [...r.querySelectorAll('.sp-side')].map((s) => s.textContent)])),
+          note: document.getElementById('finish-sp-note')?.textContent ?? null,
+          cards: opts.map((o) => [...o.querySelectorAll('.so-sp')].map((s) => s.textContent)),
+          anySide: document.querySelectorAll('.sp-side').length, anyCard: document.querySelectorAll('.so-sp').length,
+        };
+      });
+      const t = { first: await read() };
+      if (lvl !== 'hard') {
+        await page.click(`#${t.first.otherId}`);
+        await page.waitForFunction((L) => (document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? '') === `Star Power, if ${L} wins`, t.first.L, { timeout: 10000 }).catch(() => {});
+        t.second = await read();
+        // Changing back to the booker's winner: the header and the numbers follow the pick each time.
+        await page.click(`#${t.first.bookerId}`);
+        await page.waitForFunction((W) => (document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? '') === `Star Power, if ${W} wins`, t.first.W, { timeout: 10000 }).catch(() => {});
+        t.third = await read();
+      }
+      if (lvl === 'standard') {
+        await page.setViewportSize({ width: 360, height: 780 });
+        t.narrow = await page.evaluate(() => {
+          const spill = [];
+          for (const row of document.querySelectorAll('#step-finish .ft-row')) {
+            const r = row.getBoundingClientRect();
+            for (const el of row.querySelectorAll('*')) { const b = el.getBoundingClientRect(); if (b.width && (b.left < r.left - 1 || b.right > r.right + 1)) spill.push(row.id + ' ' + el.className); }
+          }
+          return { sw: document.documentElement.scrollWidth, spill };
+        });
+      }
+      t.errors = errors;
+      seen[lvl] = t;
+      await ctx.close();
+    }
+    // A blowoff in the cage: the DQ row is turned away, yet its Star Power cell still reads as numbers; in falls the
+    // 2-0 sweep takes 1.25 times what the 2-1 does (the engine's own factor).
+    const cg = {};
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await newRun(page, 1);
+      await toFirstBig(page);
+      await feudMain(page);
+      await callFeud(page, true);
+      if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+      const sp = (id) => page.$$eval(`#${id} .sp-side`, (xs) => xs.map((x) => x.textContent)).catch(() => []);
+      await page.click('#stip-cage');
+      if (await page.$('#change-finish')) await page.click('#change-finish');
+      cg.off = await page.$eval('#finish-dq', (b) => b.disabled);
+      cg.dq = await sp('finish-dq');
+      cg.clean = await sp('finish-clean');
+      await page.click('#stip-falls');
+      if (await page.$('#change-finish')) await page.click('#change-finish');
+      await page.click('#finish-clean');
+      cg.f21 = await sp('finish-clean');
+      await page.click('#falls-2-0');
+      cg.f20 = await sp('finish-clean');
+      cg.errors = errors;
+      await ctx.close();
+    }
+    const num = (x) => Number((x ?? '').split(' ').at(-1).replace('+', '').replace('−', '-'));
+    const n = seen.standard, e = seen.easy, hd = seen.hard;
+    const f1 = n.first;
+    const sidesOk = (t) => Object.keys(t.sides).length >= 3 && Object.values(t.sides).every((s) => s.length === 2)
+      && Object.values(t.sides).every((s) => new RegExp(`^${t.W} (\\+\\d+|0)$`).test(s[0]) && new RegExp(`^${t.L} (−\\d+|0)$`).test(s[1]) && (s[0].endsWith(' 0') === s[1].endsWith(' 0')))
+      && !!t.sides.draw && t.sides.draw[0] === `${t.W} 0` && t.sides.draw[1] === `${t.L} 0`
+      && Object.values(t.sides).flat().every((x) => !/[+−]0$/.test(x));
+    const amt = (s) => Number((s ?? '').split(' ').at(-1).replace('+', '').replace('−', '-'));
+    check(f1.head === `Star Power, if ${f1.W} wins` && sidesOk(f1) && amt(f1.sides.dirty?.[0]) <= amt(f1.sides.clean[0])
+      && f1.note === 'Star power before what the match itself earns them.'
+      && f1.cards.length === 2 && f1.cards.every((c) => c.length === 1 && /^Star power \d+( → \d+ with a clean win)?$/.test(c[0]))
+      && n.second.head === `Star Power, if ${f1.L} wins` && n.second.sides.clean[0].startsWith(`${f1.L} `)
+      && n.third.head === `Star Power, if ${f1.W} wins` && JSON.stringify(n.third.sides) === JSON.stringify(f1.sides) && sidesOk(n.third)
+      && cg.off === true && cg.dq.length === 2 && /^\S+ [+−]?\d+$/.test(cg.dq[0]) && /^\S+ [−+]?\d+$|^\S+ 0$/.test(cg.dq[1])
+      && cg.f21.length === 2 && Math.abs(num(cg.f20[0]) - 1.25 * num(cg.f21[0])) <= 1 && num(cg.f20[0]) > num(cg.f21[0])
+      && cg.errors.length === 0
+      && n.narrow.sw <= 360 && n.narrow.spill.length === 0
+      && Object.values(e.first.sides).every((s) => s.length === 2 && s.every((x) => /^\S+ ([+−]\d+\.\d|0)$/.test(x)))
+      && hd.first.anySide === 0 && hd.first.anyCard === 0 && hd.first.note === null
+      && [n, e, hd].every((t) => t.errors.length === 0),
+      `star power in numbers by level, a turned-away finish and the 2–0 sweep (${JSON.stringify({ seen, cg })})`);
+  }
   // 187. The running order's locked rows (the owner's screenshot, 2026-12-13): at a desktop width with the editor beside
   // it, a locked row's label reads "Locked" and stays clear of its Change button (the winner is on the line beneath it,
   // and in the mark's detail), however long the wrestlers' names; a draw names no winner.
@@ -12093,6 +12226,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         sv3.revealed = [];
         await rt.page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), sv3);
         await rt.page.click('#continue');
+        await rt.page.click('#resume');
         await rt.page.waitForSelector('#see-results, #ring-moment', { timeout: 60000 });
         if (!(await rt.page.$('#ring-moment'))) await rt.page.click('#see-results');
         await rt.page.waitForSelector('#ring-moment', { timeout: 60000 });
@@ -13466,7 +13600,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await R.click('#panel-close').catch(() => {});
       await page.waitForTimeout(200);
     };
-    const toggle = async () => { await page.reload(); await page.click('#motion-toggle'); await page.waitForTimeout(100); await page.click('#continue'); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
+    const toggle = async () => { await page.reload(); await titleInfo(page); await page.click('#motion-toggle'); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.click('#continue'); await page.click('#resume'); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
     await slide('on');
     await toggle();
     await slide('off');
@@ -13619,9 +13753,200 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(bad.length === 0 && errors.length === 0,
       `the title page: PAYOFF on the painting's plain right side in light ink at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
   }
-  // 210. The match show opens after a big Saturday's Run (the match-show plan, Task 7): the bout line, a painted frame,
+  // 205. The promo ends (D218): a new game books a promo below the opener (before the first bout: it opens the show)
+  // and one above the main event (after it: it closes the show). On Normal, on a 390px phone, the promo editor says
+  // what each end does in numbers, the page stays inside the phone, and after the week the results name the lift where
+  // it landed; the next week a town the closer played says its crowd came in, or, where the house was already full, says
+  // so with the night's house (a full hall held no more, so it claims no extra crowd). The opener never reads "+0.00★" or
+  // "+0.01★" (the owner's ruling: noticeable). On Hard the editor has words only.
+  {
+    const ends = async (page) => {
+      await page.waitForSelector('#loop-card .promo-add button');
+      // The booker's own promos off the card first, so two more fit the show's minutes.
+      for (let k = 0; k < 8; k++) {
+        const drop = await page.$('#loop-card .promo-row button[id$="-drop"]');
+        if (!drop) break;
+        await drop.click();
+      }
+      // Each end's speaker works that end's bout (its place counts then, D211): the opener's for the opener, the main event's for the closer.
+      const who = (main) => page.$$eval('#loop-card .lineup > .bout', (els, main) => { const e = main ? els.find((x) => x.classList.contains('main')) : els[els.length - 1]; return [...e.querySelectorAll('select[id$="-winner"] option')].map((o) => o.value).filter(Boolean); }, main);
+      const book = async (pickAdd, main) => {
+        const ws = await who(main);
+        const adds = await page.$$eval('#loop-card .lineup > .promo-add button', (bs) => bs.map((b) => b.id));
+        await page.click('#' + pickAdd(adds));
+        await page.waitForSelector('#promo-editor');
+        const id = await page.$eval('#loop-card .promo-row.open', (e) => e.id.replace(/^loop-promo-/, ''));
+        const before = await page.textContent('#promo-end').catch(() => '');
+        const sp = await page.$$eval('#promo-step-1 .step-opt', (bs, ws) => bs.map((b) => b.id).find((id) => ws.some((w) => id === `promo-speaker-${w}`)), ws);
+        await page.click('#' + sp);
+        await page.click('#promo-target-none');
+        await page.click('#promo-focus-self');
+        const b = (await page.$('#promo-step-4 .step-opt:has(.booker-call)')) ?? (await page.$('#promo-tone-over'));
+        await b.click();
+        const line = await page.textContent('#promo-end').catch(() => '');
+        const words = await page.textContent(`#loop-promo-${id} .promo-words`);
+        await page.click(`#loop-promo-${id}-edit`);
+        return { id, before, line, words };
+      };
+      // The last add point is below the opener (the card reads from the main event down); the first, above the main event.
+      const opens = await book((adds) => adds[adds.length - 1], false);
+      const closes = await book((adds) => adds[0], true);
+      return { opens, closes };
+    };
+    const start = async (level, opts) => {
+      const { ctx, page, errors } = await fresh(browser, null, opts);
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${level}"]`);
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
+      await page.click('#confirm-owner');
+      await lineup(page);
+      return { ctx, page, errors };
+    };
+    const toResults = async (page) => {
+      await runCards(page);
+      for (let k = 0; k < 10 && !(await page.$('#results-continue')); k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) await page.click('#run-week');
+      }
+      await page.waitForSelector('#results-continue', { timeout: 120000 });
+    };
+    // Normal, on a phone.
+    const n = await start('standard', { touch: true });
+    const normal = await ends(n.page);
+    normal.width = await n.page.evaluate(() => document.documentElement.scrollWidth);
+    await toResults(n.page);
+    normal.rows = await n.page.$$eval('tr.promo-result', (rs) => rs.map((r) => r.textContent.replace(/\s+/g, ' ')));
+    normal.resultsWidth = await n.page.evaluate(() => document.documentElement.scrollWidth);
+    await n.page.click('#results-continue');
+    await n.page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await n.page.$('#intro-close')) await n.page.$eval('#intro-close', (x) => x.click());
+    await n.page.click('#confirm-owner');
+    await lineup(n.page);
+    await toResults(n.page);
+    // Each closer line with its night's house as the summary shows it ("1,234 / 1,800").
+    normal.closer = await n.page.$$eval('.night-closer', (ps) => ps.map((p) => ({ line: p.textContent, house: p.closest('details.night')?.querySelector('summary .num')?.textContent ?? '' })));
+    normal.errors = n.errors;
+    await n.ctx.close();
+    // Hard: words only.
+    const hd = await start('hard');
+    const hard = await ends(hd.page);
+    hard.errors = hd.errors;
+    await hd.ctx.close();
+    // Before a speaker the place doesn't count yet: the line says what it needs.
+    const okNormal = /^At the top of the show: opens it only with/.test(normal.opens.before) && /^At the end of the show: closes it only with/.test(normal.closes.before)
+      && /^Opens the show: first bout (\+0\.(0[2-9]|[1-9]\d)★|under \+0\.02★ \(a weak bout gains little\))$/.test(normal.opens.line) && /before /.test(normal.opens.words)
+      && /^Closes the show: next crowd in .+ \+2%$/.test(normal.closes.line) && /after /.test(normal.closes.words)
+      && normal.width <= 390 && normal.resultsWidth <= 390
+      && normal.rows.some((x) => /opened the show, first bout (\+0\.(0[2-9]|[1-9]\d)★|under \+0\.02★)/.test(x)) && normal.rows.some((x) => /closed the show, next crowd \+2% in /.test(x))
+      && normal.closer.length > 0 && normal.closer.every((x) => {
+        const [att, cap] = x.house.split('/').map((t) => Number((t.match(/[\d,]+/) ?? ['0'])[0].replace(/,/g, '')));
+        const full = cap > 0 && att >= cap;
+        const m = x.line.match(/^A full house, ([\d,]+) of ([\d,]+): the last closing promo here lifted demand \+2%, but the hall held no more\.$/);
+        return full ? !!m && m[1] === att.toLocaleString('en-US') && m[2] === cap.toLocaleString('en-US') : /^Crowd \+2% from the last closing promo here\.$/.test(x.line);
+      })
+      && normal.errors.length === 0;
+    const okHard = hard.opens.line === 'Opens the show: warms the house for the first bout' && hard.closes.line === 'Closes the show: sends the crowd home wanting the next show'
+      && !/\d/.test(hard.opens.line + hard.closes.line) && hard.errors.length === 0;
+    check(okNormal && okHard, `the promo ends: the editor's opener and closer lines on Normal (numbers, on a phone) and Hard (words); the results name the lift; the next week's town says its crowd came in (${JSON.stringify({ normal, hard })})`);
+  }
+  // 210. The title on one screen (D222): with a game to continue, at 1280×800 and 1440×900 the title has no vertical
+  // scroll, the menu sits in the painting's cover column, nothing is printed under a button and nothing but the beta's
+  // panels follows the painting. Continue opens the card naming your game (focus on Resume; labelled and described;
+  // Escape back to Continue); Settings & info opens the panel with Motion, feedback, the build, privacy and Credits in
+  // that order (focus on Motion, which toggles in place; Escape back to the link); Other saves goes to Load Game. On a
+  // 390×844 phone the buttons sit under the painting, the card fits, and nothing scrolls sideways; Resume enters the
+  // game, and the title it leaves to has no dialog open.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const bad = [];
+    const layout = () => page.evaluate(() => {
+      const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+      const sec = document.querySelector('.title-screen'), hero = sec?.querySelector('.title-hero');
+      const kids = sec ? [...sec.children] : [];
+      return {
+        sh: document.scrollingElement.scrollHeight, ih: window.innerHeight, sw: document.scrollingElement.scrollWidth, iw: window.innerWidth,
+        hero: r(hero), art: r(document.querySelector('.title-art-wrap svg')), cont: r(document.getElementById('continue')), info: r(document.getElementById('title-info')),
+        load: r(document.getElementById('load-game')), ng: r(document.getElementById('new-game')),
+        after: kids.slice(kids.indexOf(hero) + 1).filter((e) => !e.matches('.title-beta')).map((e) => e.outerHTML.slice(0, 80)),
+        notes: [...document.querySelectorAll('.title-screen .menu .note, #continue-detail, .title-screen footer, .title-foot')].filter((e) => !e.closest('dialog')).length,
+      };
+    });
+    const inside = (a, b) => !!a && !!b && a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1;
+    for (const [width, height] of [[1280, 800], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await page.waitForSelector('#continue');
+      const m = await layout();
+      if (m.sh > m.ih || m.sw > m.iw || !inside(m.cont, m.hero) || !inside(m.info, m.hero) || !inside(m.load, m.hero) || !inside(m.ng, m.hero) || m.cont.l < m.hero.l + 0.58 * (m.hero.r - m.hero.l) - 1 || m.after.length || m.notes)
+        bad.push({ where: `${width}×${height}`, m });
+    }
+    // The card: your game, Resume first.
+    await page.click('#continue');
+    await page.waitForSelector('#continue-menu[open]');
+    const card = await page.evaluate(() => {
+      const d = document.getElementById('continue-menu');
+      const by = (a) => (d.getAttribute(a) ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+      return { focus: document.activeElement?.id, label: by('aria-labelledby'), desc: by('aria-describedby'), resume: document.getElementById('resume')?.textContent ?? '', other: !!d.querySelector('#other-saves'), modal: d.matches(':modal') };
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#continue-menu', { state: 'detached' });
+    const cardBack = await page.evaluate(() => document.activeElement?.id);
+    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Harbor City Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December · Normal/.test(card.desc)
+      || card.resume.trim() !== 'Resume' || !card.other || cardBack !== 'continue') bad.push({ card, cardBack });
+    // The panel: the fine print, in order of use; Motion toggles without closing it.
+    await page.click('#title-info');
+    await page.waitForSelector('#title-info-dialog[open]');
+    const ids = ['motion-toggle', 'feedback-note', 'build-stamp', 'privacy-note', 'credits'];
+    const panel = await page.evaluate((ids) => {
+      const d = document.getElementById('title-info-dialog'), els = ids.map((id) => document.getElementById(id));
+      return { focus: document.activeElement?.id, foot: !!d.querySelector('#title-foot'), inside: els.map((e) => !!e && d.contains(e)), ordered: els.every((e, k) => k === 0 || (els[k - 1] && e && (els[k - 1].compareDocumentPosition(e) & 4 /* follows */))),
+        text: d.textContent, label: document.getElementById(d.getAttribute('aria-labelledby') ?? '')?.textContent ?? '' };
+    }, ids);
+    const motionWas = await page.textContent('#motion-toggle');
+    await page.click('#motion-toggle');
+    const toggled = await page.evaluate(() => ({ open: !!document.querySelector('#title-info-dialog[open]'), focus: document.activeElement?.id, text: document.getElementById('motion-toggle')?.textContent ?? '' }));
+    await page.click('#motion-toggle');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#title-info-dialog', { state: 'detached' });
+    const panelBack = await page.evaluate(() => document.activeElement?.id);
+    if (panel.focus !== 'motion-toggle' || !panel.foot || !panel.inside.every(Boolean) || !panel.ordered || !/© 2026/.test(panel.text) || !/Settings & info/.test(panel.label)
+      || !toggled.open || toggled.focus !== 'motion-toggle' || toggled.text === motionWas || panelBack !== 'title-info') bad.push({ panel: { ...panel, text: panel.text.slice(0, 200) }, toggled, panelBack });
+    // Other saves: Load Game.
+    await page.click('#continue');
+    await page.click('#other-saves');
+    await page.waitForSelector('#load-title');
+    const load = { focus: await page.evaluate(() => document.activeElement?.id), dialogs: await page.evaluate(() => document.querySelectorAll('dialog[open]').length) };
+    if (load.focus !== 'load-title' || load.dialogs) bad.push({ load });
+    // A phone: painting, cover, buttons stacked; the card fits.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await page.waitForSelector('#continue');
+    const ph = await layout();
+    if (ph.sw > ph.iw || ph.cont.t < ph.art.b - 1 || ph.notes || ph.after.length) bad.push({ where: 'phone', ph });
+    await page.click('#continue');
+    await page.waitForSelector('#continue-menu[open]');
+    const phCard = await page.evaluate(() => { const b = document.getElementById('continue-menu').getBoundingClientRect(); return { l: b.left, r: b.right, sw: document.scrollingElement.scrollWidth }; });
+    if (phCard.l < 0 || phCard.r > 390 || phCard.sw > 390) bad.push({ phCard });
+    // Resume enters the game; back on the title, nothing is open.
+    await page.click('#resume');
+    await page.raw.waitForSelector('#home', { timeout: 60000 });
+    await page.click('#to-menu');
+    await page.waitForSelector('#continue');
+    const left = await page.evaluate(() => document.querySelectorAll('dialog[open]').length);
+    if (left) bad.push({ left });
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0,
+      `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings & info (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
+  }
+  // 211. The match show opens after a big Saturday's Run (the match-show plan, Task 7): the bout line, a painted frame,
   // then Show results now closes it onto the Show File, and the results' arena reveal plays only after that. Sound is
-  // toggled mid-show: the button's aria-pressed changes at once, and the title footer agrees after.
+  // toggled mid-show: the button's aria-pressed changes at once, and the title's Settings & info agrees after.
   {
     const { ctx, page, errors } = await toShowRun(browser);
     await showUp(page);
@@ -13644,6 +13969,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForFunction(() => document.querySelectorAll('.night-scene .pv-anim').length > 0, null, { timeout: 8000, polling: 'raf' }).catch(() => {});
     const after = await page.evaluate(() => ({ anim: document.querySelectorAll('.night-scene .pv-anim').length, results: !!document.querySelector('#results-screen') }));
     await page.reload();
+    await titleInfo(page);
     await page.waitForSelector('#sound-toggle');
     const foot = await page.evaluate(() => ({ pressed: document.querySelector('#sound-toggle').getAttribute('aria-pressed'), label: document.querySelector('#sound-toggle').textContent }));
     await ctx.close();
@@ -13652,7 +13978,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !file.show && file.results && file.anim === 0 && after.results && after.anim > 0 && foot.pressed === 'false' && foot.label === 'Sound: off' && errors.length === 0,
       `a big Saturday's Run opens the match show on its first bout with a painted frame; Show results now goes to the Show File, then the results, whose arena reveal plays only after it; Sound toggled mid-show agrees in the footer (${JSON.stringify({ open, first, painted, behind, muted, file, after, foot, errors })})`);
   }
-  // 211. Next bout and Escape, on a 360 × 800 phone (Task 7): the Next bout button moves from bout to bout; the dialog
+  // 212. Next bout and Escape, on a 360 × 800 phone (Task 7): the Next bout button moves from bout to bout; the dialog
   // is no taller than the screen and its Next and Show results now buttons are in view; Escape ends the show onto the
   // Show File. Between the bouts the cut is looked at in a screenshot (the paper, not a dark box).
   {
@@ -13687,7 +14013,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && box.sh <= 800 && box.sw <= box.cw && box.next[0] >= 0 && box.next[1] <= 800 && box.skip[0] >= 0 && box.skip[1] <= 800 && gone && errors.length === 0,
       `Next bout moves the show from bout to bout; at 360 × 800 the show fits the screen with Next bout and Show results now in view; Escape ends it onto the Show File (${JSON.stringify({ lines, names, box, cut, gone, errors })})`);
   }
-  // 212. Let it run to its end (Task 7): the show plays the night's last bout to its painted finish and ends by itself;
+  // 213. Let it run to its end (Task 7): the show plays the night's last bout to its painted finish and ends by itself;
   // the Show File follows, and the ring moment on the results is then its still, with no reveal to play.
   {
     const { ctx, page, errors } = await toShowRun(browser);
@@ -13713,7 +14039,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(total >= 2 && !shown.show && shown.stored >= 1 && still.anim === 0 && still.wait === 0 && errors.length === 0,
       `the show played to its painted finish and ended by itself, the Show File after it, and the ring moment on the results is its still (${JSON.stringify({ total, shown, still, errors })})`);
   }
-  // 213. Skipping during the finish (Task 7): the finish was on the canvas but not yet at its result, so the ring moment is
+  // 214. Skipping during the finish (Task 7): the finish was on the canvas but not yet at its result, so the ring moment is
   // not marked seen and plays its own reveal on the results.
   {
     const { ctx, page, errors } = await toShowRun(browser);
@@ -13741,7 +14067,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(total >= 2 && stored === 0 && plays.anim > 0 && errors.length === 0,
       `skipping during the finish leaves the ring moment unseen: it plays its own reveal on the results (${JSON.stringify({ total, stored, plays, errors })})`);
   }
-  // 214. Motion off (Task 7): set on the title page, a big Saturday's Run goes to the Show File with no match show.
+  // 215. Motion off (Task 7): set on the title page, a big Saturday's Run goes to the Show File with no match show.
   {
     const { ctx, page, errors } = await toShowRun(browser, { motionOff: true });
     await page.raw.waitForSelector('#sf-continue', { timeout: 120000 });
@@ -13749,7 +14075,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(!seen.show && seen.motion === 'off' && errors.length === 0, `with Motion off a big Saturday's Run opens no match show, only the Show File (${JSON.stringify({ seen, errors })})`);
   }
-  // 215. An ordinary week (Task 7): its Run opens no match show.
+  // 216. An ordinary week (Task 7): its Run opens no match show.
   {
     const { ctx, page, errors } = await toShowRun(browser, { ordinary: true });
     await page.raw.waitForSelector('#results-continue', { timeout: 120000 });
@@ -13758,7 +14084,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(!seen.show && errors.length === 0, `an ordinary week's Run opens no match show (${JSON.stringify({ seen, errors })})`);
   }
-  // 216. The flash files missing (Task 7): with /flashes/ answering 404, a first bout with nothing to show ends the show
+  // 217. The flash files missing (Task 7): with /flashes/ answering 404, a first bout with nothing to show ends the show
   // within FIRST_WAIT_MS (1.5 s from its open) and the Show File follows.
   {
     globalThis.__flashBlock = 'block';

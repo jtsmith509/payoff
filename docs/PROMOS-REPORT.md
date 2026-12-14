@@ -103,3 +103,54 @@ A new game starts under the promo rules from 0.65.0. Each storyline's harness ra
 The booker gives promos on the loop card only, so the big nights these goals are judged on change little. Channel 6's booker renews a little more often (35% to 43% of seeds).
 
 **A harness fix the rules needed.** The belt harness books its veteran on top by swapping wrestlers between the booker's bouts, and left his promos anchored to bouts their speakers no longer worked. Under the rules that card is refused, so its first `--promos on` run fell back to the office's card in 129 weeks against 2, and won 24. The harnesses' card edit (`withMatches`, now one helper in packages/cli/src/card-edit.ts, with a test) clears a place that no longer holds, so the promo runs at the old default, before the first match. The row above is from the rerun.
+
+## The promo ends (D218)
+
+`pnpm sim promos --seeds 1-100 --policy booker,ends` (engine 0.65.0 with this branch's rules, before the 0.66.0 stamp). The `ends` arm is the `booker` arm with the promo ends on top: a promo before the night's first bout multiplies that bout's rating by `PROMO_OPENER_LIFT`; one after the main event lifts its town's next show's demand by `PROMO_CLOSER_LIFT`, spent at that show (packages/engine/src/rel/promos.ts). The booker opens the show with a feud's promo when its pair works the opener and the spot reads worth more than after the bout (`openingWorth`); a main-event feud's promo, after its bout as before, is in the closing spot.
+
+**The yardstick** (the spec: a lift a player notices, smaller than one step of a feud's heat on the same bout). One step is a running feud's heat over a loop week it rose, a ratio of 1.088 on the heat on average: ×1.035 on a bout's rating (`HEAT_MULT_EXP` 0.41), and, on a show's main event, +2.6% on the show's demand (its appeal ^`HEAT_APPEAL_EXP` 0.69 among the show's top three, ^0.8). Each lift is read on the bouts and shows it actually lifted.
+
+| `PROMO_OPENER_LIFT` | `PROMO_CLOSER_LIFT` | Seeds | Opener: stars a lifted bout | Step on the same bouts | Closer: crowd a lifted show | Step on the same shows' demand | Season money against `booker` |
+|---|---|---|---|---|---|---|---|
+| 1.04 | 0.03 | 1–40 | +0.028★ | +0.023★ (×1.035) | +1.7% (25) | +2.6% | +$5,115 (±$2,254) |
+| 1.03 | 0.03 | 1–40 | +0.021★ | +0.023★ | +1.7% (25) | +2.6% | +$5,113 (±$2,254) |
+| 1.02 | 0.02 | 1–40 | +0.012★ | +0.020★ | +1.1% (17) | +2.6% | +$3,598 (±$1,864) |
+| **1.03** | **0.02** | 1–40 | +0.018★ | +0.020★ | +1.1% (17) | +2.6% | +$3,599 (±$1,865) |
+| **1.03** | **0.02** | **1–100** | **+0.022★** | **+0.026★ (×1.035)** | **+1.1% (17)** | **+2.6%** | **+$4,056 (±$984)** |
+
+The first sizes were the largest round ones under one step: ×1.04 on the opener passes the step (×1.035), and a 3% closer passes it on demand. The closer is a share of demand; a full house can't grow, so the crowd it brings is about half its size (+1.1% at 2%). The closer stays at 2%.
+
+**The opener resized (the owner's ruling, 2026-12-14).** At ×1.03 the opener added +0.02★ to a lifted bout: invisible in a rating shown to the ¼★, and "+0.01★" or "+0.00★" in the editor on a weak opener. On an opener the spec's two halves can't both hold, since one step of a feud's heat there is itself only +0.02–0.03★. Told so, the owner ruled: "Make it noticeable". The plan's own target is +0.05★ or more a lifted first bout. The sweep now also reads typical openers: every night's first bout of the year, read without any lift, and what the lift would add there (`firstStars`, `firstClear` in `sim promos`). `pnpm sim promos --seeds 1-40 --policy ends --closer 0.02 --opener X`:
+
+| `PROMO_OPENER_LIFT` | Typical openers (10,400 first bouts): mean added | Of them, +0.05★ or more | The booker's lifted first bouts: mean added | Of them, +0.05★ or more | Step on those bouts |
+|---|---|---|---|---|---|
+| 1.05 | +0.042★ | 30% | +0.030★ | 14% | +0.020★ |
+| 1.06 | +0.050★ | 49% | +0.036★ | 19% | +0.020★ |
+| 1.07 | +0.059★ | 62% | +0.042★ | 31% | +0.020★ |
+| **1.08** | **+0.067★** | **72%** | **+0.048★** | **46%** | **+0.020★** |
+| 1.10 | +0.084★ | 84% | +0.060★ | 61% | +0.020★ |
+
+The median first bout reads about 1.5★: at ×1.06, a lift that adds +0.050★ at 1.5★, 49% of first bouts clear +0.05★. ×1.06 only just reaches +0.05★ on the median opener, and ×1.07 clears it on fewer than two in three. ×1.08 is the smallest round size that clears it reliably: +0.067★ on the median opener and on average, nearly three openers in four, and about +0.05★ on the booker's own (weaker) lifted openers. It is more than one step of a feud's heat on an opener (×1.035), which is the half of the spec that gave way. Seeds 1–100 at ×1.08 and 2% (`pnpm sim promos --seeds 1-100 --policy booker,ends`): typical openers +0.070★ (77% of 25,965 clear +0.05★); the booker's 358 lifted first bouts +0.060★ (56% clear); one step on those bouts +0.026★.
+
+**The year under the ends** (seeds 1–100, ×1.08 and 2%, against `booker` paired by seed): 0.8 promos a year opened the show and 44.2 closed it; 3.6 first bouts a year were lifted and 211 shows spent a closer's lift. Season money $30,220 against $26,156 (+$4,064 ±$984), feud money $76,779 against $75,057 (+$1,722 ±$1,453). At ×1.03 these were 0.7 opened, 3.5 lifted, +$4,056 and +$1,721: the bigger opener barely changes how often the booker opens the show, or what he earns.
+
+**Reading it.** The closer is the one that pays: the booker's feuds are at the top of the card, so most weeks his main event's feud promo closes the show and every loop town's next show draws a little more. Seventeen more a show over 211 shows is about 3,600 tickets, which is the season's +$4,056: the season money moves by about a sixth, and every storyline was rerun for it (below). The opener is rare for the booker (his feuds seldom work the opener). At ×1.08 it is the owner's to use, and he can see it: +0.07★ on a typical first bout, more than a feud's heat step there. Neither lift reaches the tentpole: the booker gives no promos on a big card, and the Classic's 5★ column reads 0% on both arms (a first year's tentpoles are not elite).
+
+### The storylines under the ends (D218)
+
+A new game takes the promo ends from 0.66.0. Each storyline's harness ran `--promo-ends off` and `--promo-ends on` (a new game's other rules either way, the promo rules included) on the seeds and anchors of the table above. A goal whose win rate moved more than 2 points takes a `withPromoEnds` bar (`barsOf`, packages/engine/src/play/scenario.ts) back to its old rate, where a bar can reach it.
+
+| Storyline | Seeds | Anchor | Off | On, 0.65.0's bars | On, retuned |
+|---|---|---|---:|---:|---:|
+| Road to December | 1–100 | the office, 3.25★ blowoff and a sellout | 36 | 36 | — |
+| The First Champion | 1–40 | `main`, the defense at 3★ | 21 | 22 | 22 (kept) |
+| The First Champion | 1–100 | `main`, the defense at 3★ | 37 | 39 | 39 (kept) |
+| Wrestling on Channel 6 | 1–40 | the booker, $9,500 | 10 | 10 | — |
+| The Vacant Belt | 1–40 | `veteran` at $1.75 | 21 | 21 | — |
+| Three Saturdays | 1–25 | `town2`, Millbrook 2,400 | 14 | 14 | — |
+| Television Bids | 1–40 | Easy's `advice` | 33 | 34 | 33 (money $26,500) |
+
+- **Television Bids** moved one seed (seed 21: the closer's crowds took the office's net from $25,486 to $26,338, over the $26,000 money bar). `withPromoEnds: { money: $26,500 }` puts `advice` back at 33 of 40 (82.5%); the pass bar's first test still holds (82.5% against late-slot 75.0%).
+- **The First Champion** moved one seed on 1–40 (seed 18: the title match rated 3★ either way; the closer's crowds put the run's cash above the takeover's) and two on 1–100 (37 to 39, exactly 2 points). Its only star bar can't bring it back: at 3.25★ `main` wins 16 of 40 against today's 22, further from the old 21 than 3★ is. The bar stays at 3★.
+- Neither lift reaches the goals' big nights: the booker gives no promos on a big card, so the moves come from the loop's crowds, through cash.
+- **Rerun at ×1.08** (the opener resized, above), every storyline `--promo-ends on` on the same seeds with today's bars: every goal's win count is unchanged. Road 36, First Champion 22 of 40 and 39 of 100, Channel 6's booker 10 of 40 (all three at $9,500; its bars table reads the same to the seed), Vacant Belt 21, Three Saturdays 14, and Television Bids' `advice` 33 of 40 (82.5%) at $26,500. Only a few dollars move (the booker opens a show slightly more often), so no goal moves past 2 points from its pre-ends rate, and nothing is retuned.

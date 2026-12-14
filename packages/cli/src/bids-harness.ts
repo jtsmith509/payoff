@@ -46,7 +46,7 @@ import {
   type BidsDecision, type BidsFigures, type BidsPlanId, type BroadcastPick, type OfferId, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
-import { harnessAdmission, harnessFeuds, harnessFinishes, harnessHalls, harnessMoves, harnessPromos, pageRules, pageWorld, setHarnessAdmission, setHarnessFeuds, setHarnessFinishes, setHarnessHalls, setHarnessMoves, setHarnessPromos } from './rules';
+import { harnessAdmission, harnessFeuds, harnessFinishes, harnessHalls, harnessMoves, harnessPromoEnds, harnessPromos, pageRules, pageWorld, setHarnessAdmission, setHarnessFeuds, setHarnessFinishes, setHarnessHalls, setHarnessMoves, setHarnessPromoEnds, setHarnessPromos } from './rules';
 
 export type AdvicePolicy = 'advice' | 'advice-money' | 'advice-face' | 'advice-market';
 export type BidsPolicy = 'local' | 'hour' | 'hour-prospect' | 'hour-giveaway' | 'hour-station' | 'late' | 'late-market' | 'late-stars' | 'late-slot' | 'forecast' | AdvicePolicy;
@@ -112,6 +112,8 @@ export function bidsStart(seed: number, c: Constants): { world: World; scenario:
   if (harnessFeuds() === null) setHarnessFeuds(true);
   // And the promo rules since 0.65.0 (D211).
   if (harnessPromos() === null) setHarnessPromos(true);
+  // And the promo ends since 0.66.0 (D218).
+  if (harnessPromoEnds() === null) setHarnessPromoEnds(true);
   const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
   return startTelevisionBids(id, c, { economy: { version: 1 }, ...pageRules(), presence: true });
 }
@@ -291,7 +293,7 @@ const MARKET_BARS = [1_200, 1_300, 1_500, 1_800, 2_100, 2_400];
 const FLOORS = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
 
 /** The rules the runs started under, as the report's first line says them (the 0.54.0 review). */
-export const rulesProfile = (): string => { const w = pageWorld(); return `moves ${w.moves ? 'on' : 'off'}, halls ${w.halls ? 'on' : 'off'}, admission ${w.admission ? 'on' : 'off'}, finishes ${w.finishes ? 'on' : 'off'}, feuds ${w.feuds ? 'on' : 'off'}, promos ${w.promos ? 'on' : 'off'}${!w.moves && w.halls && w.admission && w.finishes && w.feuds && w.promos ? ' (the page\'s New Game)' : !w.moves && w.halls && w.admission && w.finishes && w.feuds ? ' (0.64.0\'s New Game)' : !w.moves && w.halls && w.admission && w.finishes ? ' (0.63.0\'s New Game)' : !w.moves && w.halls && w.admission ? ' (0.62.0\'s New Game)' : w.moves && w.halls && w.admission && !w.finishes ? ' (0.59.0\'s New Game)' : ''}`; };
+export const rulesProfile = (): string => { const w = pageWorld(); return `moves ${w.moves ? 'on' : 'off'}, halls ${w.halls ? 'on' : 'off'}, admission ${w.admission ? 'on' : 'off'}, finishes ${w.finishes ? 'on' : 'off'}, feuds ${w.feuds ? 'on' : 'off'}, promos ${w.promos ? 'on' : 'off'}, promo ends ${w.promoEnds ? 'on' : 'off'}${!w.moves && w.halls && w.admission && w.finishes && w.feuds && w.promos && w.promoEnds ? ' (the page\'s New Game)' : !w.moves && w.halls && w.admission && w.finishes && w.feuds && w.promos ? ' (0.65.0\'s New Game)' : !w.moves && w.halls && w.admission && w.finishes && w.feuds ? ' (0.64.0\'s New Game)' : !w.moves && w.halls && w.admission && w.finishes ? ' (0.63.0\'s New Game)' : !w.moves && w.halls && w.admission ? ' (0.62.0\'s New Game)' : w.moves && w.halls && w.admission && !w.finishes ? ' (0.59.0\'s New Game)' : ''}`; };
 
 export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly number[]): string {
   const by = (p: BidsPolicy) => runs.filter((r) => r.policy === p);
