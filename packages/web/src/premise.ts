@@ -102,14 +102,25 @@ export function markWords(m: OptionMark, title: string, easy: boolean): string {
   }
 }
 
-/** The handbill and poster's line for a premise feud's bout. */
-export function premiseTagline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, name: (id: string) => string): string {
+/** A line's first letter in capitals, for a name that opens a sentence ("the Giant" → "The Giant"). */
+const opening = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * The handbill and poster's lines for a premise feud's bout, best first. A bill takes the first line no bout above it
+ * has used, so two feuds sold on the same premise never read alike (I324).
+ */
+export function premiseTaglines(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, name: (id: string) => string): string[] {
   const { fav, other } = roles(p, a, b), F = name(fav), O = name(other);
   switch (p.kind) {
-    case 'size': return `Can anyone cut ${O} down to size?`;
-    case 'lastWord': return `${F} and ${O}: who gets the last word?`;
-    case 'oldGuard': return `Can ${F} get past the old guard?`;
+    case 'size': return [`Can anyone cut ${O} down to size?`, `Who finally stops ${O}?`, `${opening(O)} has run through everyone. Is ${F} the one?`, `${opening(F)} says ${O}'s luck runs out tonight.`];
+    case 'lastWord': return ['Who gets the last word?', "They've said plenty. Tonight it's settled in the ring.", 'Words are cheap. Who backs them up?', 'One of them eats those words tonight.'];
+    case 'oldGuard': return [`Can ${F} get past the old guard?`, `${opening(O)} has seen kids like ${F} before.`, 'The young lion against the old pro.', `Has ${O} got one more good night left?`];
   }
+}
+
+/** The handbill and poster's first line for a premise feud's bout. */
+export function premiseTagline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, name: (id: string) => string): string {
+  return premiseTaglines(p, a, b, name)[0]!;
 }
 
 /** The Courier's headline and line after a premise feud's blowoff or a stalled week. */

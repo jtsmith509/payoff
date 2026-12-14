@@ -22,7 +22,7 @@ import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feu
 import { seasonHead } from './season-head';
 import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
-import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
+import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
@@ -9804,7 +9804,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       h('ol', { class: 'slots', 'aria-label': 'The card so far' }, b.slots.map((s, k) => {
         const state = k === b.active ? 'active' : s?.locked ? 'locked' : s && (s.wrestlers || s.one) ? 'draft' : 'open';
         return h('li', { class: `slot-row ${state}${k === flash ? ' just-locked' : ''}`, id: `slot-${k}`, tabindex: -1, 'aria-current': state === 'active' ? 'step' : undefined },
-          h('span', { class: 'slot-name' }, slotTitle(k, size), state === 'locked' ? mark('locked', s?.plannedWinner ? { winner: name(s.plannedWinner) } : {}) : null, state === 'draft' ? h('span', { class: 'badge warn' }, 'Draft') : null, state === 'active' ? h('span', { class: 'now-tag' }, 'Booking now') : null),
+          h('span', { class: 'slot-name' }, slotTitle(k, size), state === 'locked' ? mark('locked', s?.plannedWinner && s.finish !== 'draw' ? { winner: name(s.plannedWinner) } : {}) : null, state === 'draft' ? h('span', { class: 'badge warn' }, 'Draft') : null, state === 'active' ? h('span', { class: 'now-tag' }, 'Booking now') : null),
           titled(state === 'active' ? h('span', { class: 'now slot-what' }, s?.wrestlers ? h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`) : s?.one ? h('b', { class: 'slot-pair' }, `${name(s.one)} vs …`) : h('span', { class: 'note' }, 'Pick a matchup')) : h('span', { class: 'slot-what' }, s ? slotLine(s) : h('span', { class: 'note' }, 'Open'))),
           state === 'locked' || state === 'draft' ? h('span', { class: 'row', style: 'gap: 4px' },
             h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Change the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s!, locked: false }; b.active = k; focusAfter = 'bout-title'; commitNote(`Reopened the ${slotTitle(k, size).toLowerCase()}: it's unlocked until you lock it again.`, 'cards'); save(); render(); } }, ic('edit', 13), 'Change'),
@@ -10524,7 +10524,7 @@ function billSource(week: number, kind: 'big' | 'tentpole', price: number, premi
     // A belt that has never had a champion bills its crowning (D168).
     title: (m) => (belt && carriesTitle(m, belt) ? (belt.holder === null && !belt.lineage.length ? `${belt.name}: First Champion to Be Crowned` : `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}`) : undefined),
     attraction: (id) => { const a = g.world.wrestlers[id]?.attraction; return !!a && attractionOpen(a, week); },
-    ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); return p ? premiseTagline(p, a, b, (id) => nameIn(g.world, id)) : undefined; } } : {}),
+    ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); return p ? premiseTaglines(p, a, b, (id) => nameIn(g.world, id)) : undefined; } } : {}),
   };
 }
 /**

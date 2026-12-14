@@ -10557,7 +10557,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `the minutes plot and the Star Power bar by level (${JSON.stringify(seen)})`);
   }
   // 167. Marks and Lock's focus (the UI polish pass, spec §7): locking a bout moves focus into the bout the builder opens
-  // next, and the running order marks the locked row "Locked · <winner>". In week 42 the renewal due in week 45 (inside four weeks)
+  // next, and the running order marks the locked row "Locked" (who wins is its detail). In week 42 the renewal due in week 45 (inside four weeks)
   // shows "W<n>" on the roster with its detail as the title, and an answer due (a renewal) puts a bell and a count on This week.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -10591,7 +10591,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // Inside the tab button the mark is no Tab stop of its own: the button carries its detail (the final review).
     t.due = await page.$eval('#tab-week', (b) => { const m = b.querySelector('.mark-due'); const d = document.getElementById(b.getAttribute('aria-describedby') ?? ''); return m ? [m.querySelector('.mark-word')?.textContent ?? '', !!m.querySelector('svg'), m.getAttribute('title'), m.getAttribute('tabindex'), d?.textContent ?? null] : null; });
     t.errors = errors;
-    check(t.focus && t.locked.length === 1 && /^Locked · \S/.test(t.locked[0][0]) && /^Locked in: .+ wins$/.test(t.locked[0][1]) && t.locked[0][2] === '0'
+    check(t.focus && t.locked.length === 1 && t.locked[0][0] === 'Locked' && /^Locked in: .+ wins$/.test(t.locked[0][1]) && t.locked[0][2] === '0'
       && !!t.contract && /^W\d+$/.test(t.contract[0]) && t.contract[1] === `Deal runs out in week ${t.contract[0].slice(1)}`
       && !!t.due && /^\d+$/.test(t.due[0]) && t.due[1] && /to answer this week$/.test(t.due[2]) && t.due[3] === null && /to answer this week$/.test(t.due[4] ?? '') && errors.length === 0,
       `marks and Lock's focus: the locked row, a deal inside four weeks, an answer due on This week (${JSON.stringify(t)})`);
@@ -11513,6 +11513,38 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(/Book Saturday/.test(goText) && landed.big && landed.call && landed.focus === 'call-title'
       && rebuilt.rebuilt && rebuilt.called && rebuilt.auto && rebuilt.autoLine && rebuilt.locked && /^You called /.test(lead) && errs.length === 0,
       `the Office's Book Saturday's main event goes to Saturday's call from the loop tab; a rebuilt save keeps the locked call, the Office taken as it stood and the Courier's lead (${JSON.stringify({ goText, landed, rebuilt, lead: lead.slice(0, 80) })}; ${errs.join(' | ').slice(0, 200)})`);
+  }
+  // 187. The running order's locked rows (the owner's screenshot, 2026-12-13): at a desktop width with the editor beside
+  // it, a locked row's label reads "Locked" and stays clear of its Change button (the winner is on the line beneath it,
+  // and in the mark's detail), however long the wrestlers' names; a draw names no winner.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.click('#new-game');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    for (let i = 0; i < 4; i++) {
+      if (await page.$('#book-next')) await page.click('#book-next');
+      await openList(page);
+      await page.waitForSelector('#loop-card.builder #matchups tbody tr button[id^="match-"]', { timeout: 60000 });
+      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.click('#suggest-bout');
+      await callFeud(page);
+      await page.click('#lock-bout');
+    }
+    const rows = await page.$$eval('.running-order .slot-row.locked', (rs) => rs.map((r) => {
+      const n = r.querySelector('.slot-name'), b = r.querySelector('button[id$="-edit"]'), m = n.querySelector('.mark-locked');
+      const nr = n.getBoundingClientRect(), br = b.getBoundingClientRect();
+      // The label's painted right edge: its own box, or what spills past it.
+      const right = Math.max(nr.right, ...[...n.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right));
+      return { word: m?.querySelector('.mark-word')?.textContent ?? '', title: m?.getAttribute('title') ?? '', clear: right <= br.left + 0.5, what: r.querySelector('.slot-what')?.textContent ?? '' };
+    }));
+    await ctx.close();
+    check(rows.length === 4 && rows.every((r) => r.word === 'Locked' && r.clear && (/draw$/.test(r.what) ? r.title === 'Locked in' : /^Locked in: .+ wins$/.test(r.title) && / wins/.test(r.what))) && errors.length === 0,
+      `the running order's locked rows read "Locked", clear of Change, the winner beneath (${JSON.stringify(rows)}; ${errors.join(' | ').slice(0, 200)})`);
   }
   await browser.close();
   server.close();
