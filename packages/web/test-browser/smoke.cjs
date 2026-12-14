@@ -14199,8 +14199,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
   // 223. Notices belong to their career, and small false screens (the 0.66.0 playtest (proposal A)): a New Game in the same
   // tab opens with no green line from the old career; "Lay it out" with a pair chosen doesn't say no pair is free; the Circuit
-  // card is on paper with a tagline that reads against it (contrast computed here with the WCAG formula); and the calendar
-  // link lands focus inside the Feuds page's board, not on a tab.
+  // card is on paper with a tagline that reads against it (contrast computed here with the WCAG formula); and the Circuit page
+  // promises no calendar; the next show's date lands focus on the Feuds heading, not on a tab.
   {
     const out = {}, errs = [];
     const part = async (name, fn) => {
@@ -14249,18 +14249,20 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         const [l1, l2] = [lum(bg), lum(fg)].sort((a, b) => b - a);
         return { bg: getComputedStyle(sheet).backgroundColor, fg: getComputedStyle(tag).color, opaque: opaque && bg.length > 0, ratio: (l1 + 0.05) / (l2 + 0.05) };
       });
-      await page.click('#circuit-calendar');
+      const link = !!(await page.$('#circuit-calendar'));
+      await page.click('#next-show');
       await page.waitForTimeout(200);
-      const land = await page.evaluate(() => ({ id: document.activeElement?.id ?? null, inside: !!document.activeElement?.closest('#feuds-board-panel') }));
+      const land = await page.evaluate(() => ({ id: document.activeElement?.id ?? null, inside: document.activeElement?.id === 'feuds-board-title' }));
+      land.link = link;
       return { paint, land };
     });
     const { carry: c, layout: l, circuit: k } = out;
     const ok1 = !!c && /bouts set/.test(c.before ?? '') && c.after === null;
     const ok2 = !!l && l.form && !/No pair is free/.test(l.text);
     const ok3 = !!k?.paint && k.paint.opaque && k.paint.ratio >= 4.5;
-    const ok4 = !!k?.land && k.land.inside;
+    const ok4 = !!k?.land && k.land.inside && k.land.link === false;
     check(ok1 && ok2 && ok3 && ok4 && errs.length === 0,
-      `notices belong to their career and the small screens tell the truth: no old green line on a New Game ${ok1}, Lay it out with a pair chosen ${ok2}, the Circuit card on paper with a readable tagline ${ok3}, the calendar link lands inside the Feuds board ${ok4} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+      `notices belong to their career and the small screens tell the truth: no old green line on a New Game ${ok1}, Lay it out with a pair chosen ${ok2}, the Circuit card on paper with a readable tagline ${ok3}, no calendar link on the Circuit page and the next show's date lands on the Feuds heading ${ok4} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
   }
   await browser.close();
   server.close();

@@ -1822,7 +1822,7 @@ function resetViews(): void {
   feudAsk = null;
 }
 
-/** Switch to a tab (D134 M1), its tab focused; the calendar and the talent board now live in the Feuds and Roster views. */
+/** Switch to a tab (D134 M1), its tab focused. 'calendar' is the next big show's date: it opens the Feuds page at its heading, where the feuds that end at a big show are listed; the game has no calendar screen. 'talent' opens the Roster. */
 function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = []): void {
   view = tab === 'calendar' ? 'feuds' : tab === 'talent' ? 'roster' : tab;
   // A tab is a page of its own: a panel open over Home closes (hub T5).
@@ -1838,7 +1838,7 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
   const at = booksTowns ? document.getElementById('books-visits') : null;
   if (at) { at.scrollIntoView({ block: 'start' }); document.getElementById('books-visits-title')?.focus({ preventScroll: true }); }
   else if (tab === 'calendar' && document.getElementById('feuds-board-title')) {
-    // The calendar links land on the Feuds page's own heading, not the tab (the 0.66.0 playtest, proposal A).
+    // The next show's date lands on the Feuds page's own heading, not the tab (the 0.66.0 playtest, proposal A).
     document.getElementById('feuds-board-title')!.focus({ preventScroll: true });
   } else document.getElementById(`tab-${view}`)?.focus({ preventScroll: true });
 }
@@ -5336,12 +5336,12 @@ function stepElsewhere(tab: 'card' | 'office', id: string = tab): HTMLElement {
   const c = at === 'cards' || at === 'run' ? null : firstOwed();
   return h('p', { class: 'view-line', id: `${id}-elsewhere` }, text, ' ', h('button', { class: 'link', id: `${id}-elsewhere-go`, onclick: toStepDesk }, c ? `Open: ${c.title}` : 'Go there'));
 }
-/** The Circuit tab (hub T4): the circuit's card as a page, and the calendar, which stays in Feuds until the map (step 3). */
+/** The Circuit tab (hub T4): the circuit's card as a page. The game has no calendar screen to link to (the 0.66.0 playtest, proposal A). */
 function circuitPage(): HTMLElement {
   const card = circuitCard();
   // The card's heading is the dialog's title in a dialog; on the page it is the page's own.
   card.querySelector('#dialog-title')?.setAttribute('id', 'circuit-title');
-  return h('div', { class: 'stack circuit-page' }, card, h('p', {}, h('button', { class: 'link', id: 'circuit-calendar', onclick: () => openFile('calendar') }, ic('calendar', 13), 'The calendar')));
+  return h('div', { class: 'stack circuit-page' }, card);
 }
 
 /** The engine's "the tentpole" in a goal's label, as the promotion calls it. */
