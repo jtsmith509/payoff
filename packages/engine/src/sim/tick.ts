@@ -853,6 +853,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.premises ? { premises: true as const } : {}),
     ...(world.feuds ? { feuds: true as const, feuding: Object.freeze([...feudingIds].sort()) } : {}),
     ...(world.promos ? { promos: true as const } : {}),
+    ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)),
     ...(world.townMemory ? { townMemory: true as const } : {}),
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),

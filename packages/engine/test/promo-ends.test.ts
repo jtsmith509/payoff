@@ -139,3 +139,13 @@ describe('the closer sells the next show', () => {
     for (const t of b.r.world.towns) if (t.closerLift !== undefined) expect(t.closerLift).toBe(0.02);
   });
 });
+
+describe('the booker\'s view in the week', () => {
+  it('carries the two lifts with the ends, and nothing without them', () => {
+    const seen: unknown[] = [];
+    const spy: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => { seen.push(input.view.promoEnds); return DEFAULT_HOOKS.bookCards(input); } };
+    step(W, spy);
+    step(W0, spy);
+    expect(seen).toEqual([{ opener: PROMO_OPENER_LIFT, closer: PROMO_CLOSER_LIFT }, undefined]);
+  });
+});
