@@ -204,6 +204,13 @@ women.
 
    Deliver it in the batch 3 commit.
 3. **The rest of the inserts:** `bell`, `mat` (and `mat-w`), `count`.
+
+   **Approved (2026-12-14):** batch 3 as delivered (920320d). The inserts `bell`, `mat` (with `mat-w`) and `count`, with
+   their bursts, manifest entries and `sheets/inserts.jpg`. The women's chop repaint (`chop-b-w`, `chop-b-w-skin`,
+   `chop-b-w-trunks`): the whole suit is in the trunks layer and takes each of the four suit colours, and the hand
+   reads through its rim and burst, the brown suit included. In `count` the referee's arm stays in the base painting;
+   the tinted parts are the pinning wrestler's hand (`a`) and the pinned wrestler's leg (`b`). When inserts are wired,
+   the striking part draws over the struck one (the chop's `a` over `b`).
 4. **The women's wide beats,** `lean` and `strong` for both figures, the men's approved compositions repainted for
    women's builds and ring wear. Contact sheet `sheets/women.jpg`, `w-strong-u30-01` over `w-lean-u30-01` and the
    reverse.
