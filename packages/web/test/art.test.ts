@@ -188,11 +188,12 @@ describe('the Saturday night, painted (BACKLOG 76, scenes)', () => {
     for (const svg of before) expect(svg).not.toContain('painted');
   });
 
-  it('paints the title as a strip of its lit ring, without the quiet right side left for a wordmark', () => {
+  it('paints the title as the whole painting, sliced from the left so a narrow box keeps the ring', () => {
     setSceneSource(fakeSource);
     const svg = titleArtSvg();
     expect(svg).toContain('class="title-art painted"');
-    expect(svg).toContain('viewBox="60 200 400 180"');
+    expect(svg).toContain('viewBox="60 200 680 180"');
+    expect(svg).toContain('preserveAspectRatio="xMinYMid slice"');
     expect(svg.match(/<image/g)).toHaveLength(1);
     expect(svg).toContain('<image href="data:base" x="60" y="200" width="680" height="180"');
   });

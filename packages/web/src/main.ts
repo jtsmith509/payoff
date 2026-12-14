@@ -85,7 +85,7 @@ import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, sceneOf, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -2617,11 +2617,13 @@ function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(
 function titleScreen(): HTMLElement[] {
   const saved = rejectedSave === null ? resumableSave() : null;
   return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
-    raw(titleArtSvg(), 'title-art-wrap'),
-    h('div', { class: 'cover' },
-      h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
-      h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
-      h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.')),
+    // The painting opens the page with the cover on its plain right side; on a phone, or over the flat art, under it (D217).
+    h('div', { class: sceneOf('title') ? 'title-hero painted' : 'title-hero' },
+      raw(titleArtSvg(), 'title-art-wrap'),
+      h('div', { class: 'cover' },
+        h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
+        h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
+        h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.'))),
     h('nav', { class: 'menu', 'aria-label': 'Main menu' },
       // The public demo (D176 B4): one action into a game, until there's one to continue.
       SITE_MODE === 'demo' && !saved ? h('div', { class: 'menu-item' },
