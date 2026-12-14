@@ -178,6 +178,12 @@ women.
    - Their manifest entries and `sheets/style-frames.jpg`.
 
    The owner reviews them at 200 px and 480 px. Nothing else is painted until they are approved.
+
+   **Approved (2026-12-14):** all of batch 1 as delivered (9550013): `strike` in every build for both figures, the
+   `chop` insert (men's and women's) and `crowd` with its `-thin`. One change: the women's chop is too dark. At 200 px the
+   hand is lost against the suit (`w-strong-u30-01`'s tone over a brown suit). Repaint `chop-b-w`, `chop-b-w-skin` and
+   `chop-b-w-trunks` so the hand and the burst read clearly against the suit, with more light on the suit and a
+   brighter edge where the palm lands, and re-render its row of the sheet. Deliver it in the batch 2 commit.
 2. **The rest of the men's wide beats,** all builds: `lockup`, `hold`, `nearfall`, `comeback`, `cheat`. Contact sheet
    `sheets/men.jpg`, each frame in three pairings that put every build in both roles: Radford over Slade, Slade over
    Easton (`heavy`), Easton over Radford.
