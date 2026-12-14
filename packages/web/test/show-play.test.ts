@@ -68,7 +68,7 @@ const bout = (index: number, frames: number, o: Partial<ShowPlan['bouts'][0]> = 
 const plan: ShowPlan = { bouts: [bout(0, 2), bout(1, 2)] };
 
 const mixer = () => {
-  const m = { ready: vi.fn(() => Promise.resolve()), play: vi.fn(), bed: vi.fn(), mute: vi.fn(), stop: vi.fn() };
+  const m = { ready: vi.fn((_ids: readonly string[]) => Promise.resolve()), play: vi.fn(), bed: vi.fn(), mute: vi.fn(), stop: vi.fn() };
   return m as typeof m & Mixer;
 };
 const opts = (o: Partial<PlayOpts> = {}) => {

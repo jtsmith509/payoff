@@ -2719,7 +2719,7 @@ function titleScreen(): HTMLElement[] {
         `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
       // The match show's sound (the match-show plan, Task 6), beside Motion: kept in this browser, as Motion is.
       h('p', {}, h('button', { class: 'link', id: 'sound-toggle', 'aria-pressed': String(soundOn()), onclick: () => { setSound(!soundOn()); focusAfter = 'sound-toggle'; render(); } },
-        soundOn() ? 'Sound on' : 'Sound off')),
+        `Sound: ${soundOn() ? 'on' : 'off'}`)),
       h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
         h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))];
 }
