@@ -240,3 +240,6 @@ result's layers with another's.
    script, or the formula, behind setting a head (the pivot for scaling and `rotate`, what `shade` and `light` do to the
    cutout) and behind tinting a grey layer (is white the full colour?), committed as `finishes/COMPOSITE.md` or a script
    beside it. Can ride with 4 and 5.
+
+   **Delivered (2026-12-13)** (commit `ab3d76c`): `finishes/COMPOSITE.md`, the three head-colouring
+   formulas by sheet, and `finishes/composite.cpp`, the consolidated program behind the five approved sheets.
