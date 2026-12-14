@@ -410,10 +410,26 @@ async function newRun(page, territory) {
   if (territory !== undefined) { await page.click('#customize summary'); await page.fill('#seed', String(territory)); }
   await page.click('#start-scenario');
 }
-/** A reload opens the title screen; Continue resumes the saved game. */
+/** A reload opens the title screen; Continue opens the saved game's card (D222), and its Resume resumes the game. */
 async function continueRun(page) {
   await page.waitForSelector('#continue', { timeout: 30000 });
   await page.click('#continue');
+  await page.click('#resume');
+}
+/** The saved game's details, as the line under Continue read before D222: Continue's card opened, read and closed. */
+async function continueDetail(page) {
+  await page.click('#continue');
+  await page.waitForSelector('#continue-menu[open]');
+  const detail = await page.$$eval('#continue-menu-detail > p', (ps) => ps.map((x) => x.textContent.trim()).join(' · '));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#continue-menu', { state: 'detached' });
+  return detail;
+}
+/** The title's fine print is in Settings & info (D222): open the panel (Escape closes it). */
+async function titleInfo(page) {
+  if (await page.$('#title-info-dialog[open]')) return;
+  await page.click('#title-info');
+  await page.waitForSelector('#title-info-dialog[open]');
 }
 /** A week that opens on the call (BACKLOG 78) folds the Office to one line: its Change reopens the Office. */
 async function openOffice(page) {
@@ -1130,8 +1146,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#run-booker, #approve-run');
     await page.reload();
     await page.waitForSelector('#new-game');
-    const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await page.textContent('#continue-detail'), newGame: await page.getAttribute('#new-game', 'class') };
+    const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await continueDetail(page), newGame: await page.getAttribute('#new-game', 'class') };
     await page.click('#continue');
+    await page.click('#resume');
     // Continue lands on Home (hub T6): the call waits behind its card's Open, a build behind the big panel's Continue.
     await page.raw.waitForSelector('#call-open-call, #home-continue', { timeout: 60000 });
     await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#call-open-call');
@@ -3199,8 +3216,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#delegate-run');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const newer = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
-    const detail = await titleTab.textContent('#continue-detail');
+    const detail = await continueDetail(titleTab);
     await titleTab.click('#continue');
+    await titleTab.click('#resume');
     // The resumed week opens on its Office or on the call of its main event (BACKLOG 78).
     await titleTab.waitForSelector('#confirm-owner, #call', { timeout: 60000 });
     const after = await titleTab.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
@@ -3409,11 +3427,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.startsWith(PAGE.replace(/\/payoff\.html$/, '')) || u.startsWith('data:')) return r.continue(); outside.push(u); return r.abort(); });
     const resp = await page.reload();
     const csp = resp.headers()['content-security-policy'] ?? '';
-    await page.waitForSelector('#title-foot');
+    await titleInfo(page);
     const fonts = await page.evaluate(async () => { await document.fonts.ready; return { display: document.fonts.check('800 40px "Big Shoulders Display"'), body: document.fonts.check('400 16px "Public Sans"'), loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')) }; });
     const foot = await page.textContent('#title-foot');
     const mail = await page.$eval('#feedback-title', (a) => a.getAttribute('href'));
     const licences = await page.$eval('#font-licences', (e) => e.textContent).catch(() => '');
+    await page.keyboard.press('Escape');
     check(/default-src 'none'/.test(csp) && /font-src data:/.test(csp) && resp.headers()['x-robots-tag'] === 'noindex, nofollow', `the site is served with its content policy and no indexing (${csp.slice(0, 60)}…)`);
     check(outside.length === 0 && fonts.display && fonts.body && fonts.loaded.includes('Big Shoulders Display') && fonts.loaded.includes('Public Sans')
       && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20feedback$/.test(mail) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 10 && errors.length === 0,
@@ -4397,8 +4416,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const n = s.reports.at(-1).nights.find((x) => x.kind === 'loop' && x.capacity > 0); n.attendance = 1; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.reload();
     await page.waitForSelector('#continue', { timeout: 30000 });
-    const label = await page.textContent('#continue'), detail = await page.textContent('#continue-detail');
+    const label = await page.textContent('#continue'), detail = await continueDetail(page);
     await page.click('#continue');
+    const resumeLabel = await page.textContent('#resume');
+    await page.click('#resume');
     await page.waitForSelector('#results-screen', { timeout: 60000 });
     // The hint names the thin town's house (the text pilot): "Try this week: Lone Pine: 1 of 600, …".
     const takeaway = /Try this week: [^:·]+?:? [\d,]+ of [\d,]+/.test(await page.textContent('#lead-take').catch(() => ''));
@@ -4406,7 +4427,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const onward = await page.textContent('#results-next');
     await page.click('#results-continue');
     await page.waitForSelector('.verdict', { timeout: 60000 });
-    check(/Read the final paper/.test(label) && /Final paper unread/.test(detail) && /See the season's verdict/.test(onward) && takeaway && links === 0 && errors.length === 0,
+    check(/Read the final paper/.test(label) && /Read the final paper/.test(resumeLabel) && /Final paper unread/.test(detail) && /See the season's verdict/.test(onward) && takeaway && links === 0 && errors.length === 0,
       `a finished run with its final paper unread is offered on the title and opens on it, with no Ticket price link (${label.trim()}; ${detail.trim().slice(0, 80)}; takeaway ${takeaway})`);
     await ctx.close();
   }
@@ -5112,8 +5133,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // The reveal is recorded in the save (D167): after a reload the same night is its still.
     await page.waitForTimeout(300);
     await page.reload();
-    await page.waitForSelector('#continue');
-    await page.click('#continue');
+    await continueRun(page);
     await page.waitForSelector('#night-scene', { timeout: 60000 });
     const again = await page.$eval('#night-scene .venue-pic', (e) => e.classList.contains('pv-anim'));
     check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /^Inside the .+ arena on the night.*4,000 of 4,000/.test(night.label)
@@ -6419,11 +6439,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#ap-replay');
     const same = (await page.$eval('#ap-a svg', picture)) === first;
     await page.goto(PAGE);
-    await page.waitForSelector('#motion-toggle');
+    await titleInfo(page);
     const on = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle') };
     await page.click('#motion-toggle');
     await page.reload();
-    await page.waitForSelector('#motion-toggle');
+    await titleInfo(page);
     const off = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle'), pressed: await page.getAttribute('#motion-toggle', 'aria-pressed') };
     await page.goto(`${PAGE}?arena`);
     await page.waitForSelector('#arena-preview');
@@ -7189,7 +7209,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.waitForSelector('#new-game');
     const ownBefore = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    await titleInfo(page);
     const stamp = await page.$eval('#build-stamp', (e) => e.textContent);
+    await page.keyboard.press('Escape');
     await page.click('#playtests summary');
     await page.click('#playtest-open-c6-w14');
     await page.waitForSelector('#test-banner', { timeout: 120000 });
@@ -7205,6 +7227,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#new-game');
     const back = await page.evaluate(() => ({ resume: document.querySelector('#playtest-open-c6-w14')?.textContent ?? '', cont: !!document.querySelector('#continue') }));
     await page.click('#continue');
+    await page.click('#resume');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const ownWeek = await page.$eval('#mast-week', (e) => e.textContent);
     await page.click('#to-menu');
@@ -7266,8 +7289,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 0, assignments: [{ id: 'c6-w14', position: 'c6-w14', cohorts: ['*'], open: true }], replies: [], progress: [] }, requests: [], failNext: false };
     const { ctx, page, errors } = await fresh(browser);
+    await titleInfo(page);
     await page.waitForSelector('button#feedback-title');
     const title = await page.evaluate(() => ({ privacy: document.querySelector('#privacy-note')?.textContent ?? '', mailto: !!document.querySelector('a#feedback-title') }));
+    await page.keyboard.press('Escape');
     await page.evaluate(() => { document.querySelector('#playtests').open = true; });
     await page.click('#playtest-open-c6-w14');
     await page.waitForSelector('#test-banner', { timeout: 120000 });
@@ -7326,6 +7351,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const replies = [{ id: 4, created: Date.UTC(2026, 11, 3), assignment: 'c6-w26', week: 26, text: 'I thought I needed 20.50 tonight.', reply: 'It needed 16.87: the average of six.', replied: Date.UTC(2026, 11, 4), reply_seen: null }];
     betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 1, assignments, replies, progress: [{ assignment: 'c6-w26', started: 1, finished: 2 }] }, requests: [], failNext: false };
     const { ctx, page, errors } = await fresh(browser);
+    await titleInfo(page);
     await page.waitForSelector('#tester-line');
     const home = await page.evaluate(() => ({
       line: document.querySelector('#tester-line')?.textContent ?? '', open: (document.querySelector('#playtests'))?.open ?? false,
@@ -7333,6 +7359,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       done: document.querySelector('#playtest-state-c6-w26')?.textContent ?? '', fresh: document.querySelector('#playtest-state-road-easy-1')?.textContent ?? null,
       replies: document.querySelector('#replies-title')?.textContent ?? '', reply: document.querySelector('#reply-4')?.textContent ?? '', owner: !!document.querySelector('#owner-open'),
     }));
+    await page.keyboard.press('Escape');
     await page.click('#replies-seen');
     const read = await page.evaluate(() => ({ title: document.querySelector('#replies-title')?.textContent ?? '', button: !!document.querySelector('#replies-seen'), focus: document.activeElement?.id ?? '' }));
     const seenPosted = betaApi.requests.some((r) => r.path === '/api/seen' && r.method === 'POST');
@@ -7354,6 +7381,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       saves: { 2: JSON.stringify({ v: 2, note: 'a saved game' }) },
     };
     const o = await fresh(browser);
+    await titleInfo(o.page);
     await o.page.waitForSelector('#owner-open');
     const ownerMenu = await o.page.evaluate(() => ({ shut: document.querySelector('#playtest-for-shut')?.textContent ?? '', all: document.querySelector('#playtest-for-c6-w26')?.textContent ?? '' }));
     await o.page.click('#owner-open');
@@ -7388,7 +7416,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /not read yet: Good call/.test(replied.text) && /Reply sent/.test(replied.notice)
       && file !== null && JSON.parse(file).note === 'a saved game'
       && JSON.stringify(posts) === JSON.stringify([['/api/admin/reply', { id: 2, reply: 'Good call: it settled the feud.' }], ['/api/admin/tester', { id: 'ana-sub', cohort: 'B', name: 'Ana' }]])
-      && backFocus === 'owner-open' && errors.length === 0 && o.errors.length === 0,
+      && backFocus === 'title-info' && errors.length === 0 && o.errors.length === 0,
       `Beta home and owner page: assignments by state, replies read, a fresh campaign, reports with context, a reply, the attached game, a cohort (${JSON.stringify({ home, read, seenPosted, camp, started, ownerMenu, list, filtered, replied, file, posts, backFocus, errors, oerrors: o.errors })})`);
     betaApi = null;
     await o.ctx.close();
@@ -7404,11 +7432,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     page.on('request', (q) => { if (/^https?:\/\/[^/]+\/api(\/|$)/.test(q.url())) api.push(q.url()); });
     await page.reload();
     await page.waitForSelector('#play-demo');
+    await titleInfo(page);
     const title = await page.evaluate(() => ({
       kicker: document.querySelector('.kicker')?.textContent ?? '', primary: document.querySelector('#play-demo')?.classList.contains('primary') ?? false,
-      detail: document.querySelector('#play-demo-detail')?.textContent ?? '', newPrimary: document.querySelector('#new-game')?.classList.contains('primary') ?? null,
+      detail: document.querySelector('#play-demo')?.title ?? '', newPrimary: document.querySelector('#new-game')?.classList.contains('primary') ?? null,
       playtests: !!document.querySelector('#playtests'), mail: document.querySelector('a#feedback-title')?.getAttribute('href') ?? '', privacy: document.querySelector('#privacy-note')?.textContent ?? '',
     }));
+    await page.keyboard.press('Escape');
     await page.click('#play-demo');
     await page.waitForSelector('#to-menu', { timeout: 60000 });
     const run = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december') ?? 'null'); return { week: document.querySelector('#mast-week')?.textContent ?? '', difficulty: g?.difficulty ?? null, scenario: g?.scenario?.id ?? null, seed: g?.world?.identity?.seed ?? null }; });
@@ -8327,7 +8357,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const before = { picks: await picks(), left: (await page.textContent('#draft-left')).trim() };
     await page.reload();
     await page.waitForSelector('#resume-draft');
-    const title = { note: (await page.textContent('#resume-draft-detail')).trim(), primary: /primary/.test(await page.getAttribute('#resume-draft', 'class')), newGame: /primary/.test(await page.getAttribute('#new-game', 'class')) };
+    const title = { note: (await page.getAttribute('#resume-draft', 'title')).trim(), primary: /primary/.test(await page.getAttribute('#resume-draft', 'class')), newGame: /primary/.test(await page.getAttribute('#new-game', 'class')) };
     await page.click('#resume-draft');
     await page.waitForSelector('#draft-table', { timeout: 60000 });
     const after = { picks: await picks(), left: (await page.textContent('#draft-left')).trim() };
@@ -12138,6 +12168,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         sv3.revealed = [];
         await rt.page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), sv3);
         await rt.page.click('#continue');
+        await rt.page.click('#resume');
         await rt.page.waitForSelector('#see-results, #ring-moment', { timeout: 60000 });
         if (!(await rt.page.$('#ring-moment'))) await rt.page.click('#see-results');
         await rt.page.waitForSelector('#ring-moment', { timeout: 60000 });
@@ -13511,7 +13542,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await R.click('#panel-close').catch(() => {});
       await page.waitForTimeout(200);
     };
-    const toggle = async () => { await page.reload(); await page.click('#motion-toggle'); await page.waitForTimeout(100); await page.click('#continue'); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
+    const toggle = async () => { await page.reload(); await titleInfo(page); await page.click('#motion-toggle'); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.click('#continue'); await page.click('#resume'); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
     await slide('on');
     await toggle();
     await slide('off');

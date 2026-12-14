@@ -2553,13 +2553,15 @@ function render(): void {
     return;
   }
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
-  // The title's card or panel (D222), drawn afresh with the page: focus on its first action, or where a control inside it asked.
+  // The title's card or panel (D222), drawn afresh with the page: focus on its first action, or where a control inside it
+  // asked, or (a redraw while it's open, as when the beta's sign-in answers) where it was.
   if (screen === 'title' && titleMenu) {
     const dlg = titleMenuDialog(titleMenu);
     if (dlg) {
       app.append(dlg);
       dlg.showModal();
-      const to = focusAfter && dlg.querySelector(`#${CSS.escape(focusAfter)}`) ? focusAfter : titleMenu === 'continue' ? 'resume' : 'motion-toggle';
+      const at = [focusAfter, focusedId].find((id) => id && dlg.querySelector(`#${CSS.escape(id)}`));
+      const to = at ?? (titleMenu === 'continue' ? 'resume' : 'motion-toggle');
       focusAfter = null;
       document.getElementById(to)?.focus();
       return;
@@ -4316,7 +4318,7 @@ function ownerScreen(): HTMLElement[] {
   return [h('section', { class: 'panel desk owner-page', 'aria-labelledby': 'owner-title' },
     h('div', { class: 'row', style: 'justify-content: space-between; align-items: baseline' },
       h('h2', { id: 'owner-title', tabindex: -1 }, 'Reports and testers'),
-      h('button', { class: 'ghost', id: 'owner-back', onclick: () => { admin = null; screen = 'title'; focusAfter = 'owner-open'; render(); } }, 'Back to the title')),
+      h('button', { class: 'ghost', id: 'owner-back', onclick: () => { admin = null; screen = 'title'; focusAfter = 'title-info'; render(); } }, 'Back to the title')),
     h('p', { class: 'msg', role: 'status', id: 'owner-notice' }, a.notice),
     a.status === 'loading' ? h('p', { class: 'note', id: 'owner-loading' }, 'Loading reports…')
     : a.status === 'failed' ? h('p', { class: 'error', role: 'alert', id: 'owner-error' }, 'The beta\'s service didn\'t answer. Reload to try again.')
