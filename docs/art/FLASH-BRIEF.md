@@ -227,3 +227,8 @@ women.
    no suit colour in the ink layer. Its manifest entries under `strike`'s `figures`, every file 1920×1152. Add its rows
    to `sheets/women.jpg`: `w-strong-u30-01` over `w-lean-u30-01` and the reverse, in suit colours `#6b4c35` and
    `#1f3a6b`.
+
+   **Approved (the owner, 2026-12-14, acd73a1).** Every file 1920×1152; `lean` and `strong` for both figures in the
+   manifest; no suit colour in the ink; the suits tint fully in `#6b4c35` and `#1f3a6b`; `b`'s `-over` fist and arm sit
+   in front of her own head (`"tone": "b"`); the referee is the beat's one shared `strike-ref`. Every beat now has men's
+   and women's builds: the flash art is complete.
