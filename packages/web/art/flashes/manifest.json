@@ -77,6 +77,42 @@
                 "shade": 0.29,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "strike-a-lean.webp",
+              "skin": "strike-a-lean-skin.webp",
+              "trunks": "strike-a-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  641,
+                  410
+                ],
+                "crown": [
+                  682,
+                  150
+                ],
+                "rotate": 9,
+                "shade": 0.29,
+                "light": "left"
+              }
+            },
+            "strong": {
+              "ink": "strike-a-strong.webp",
+              "skin": "strike-a-strong-skin.webp",
+              "trunks": "strike-a-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  629,
+                  375
+                ],
+                "crown": [
+                  677,
+                  104
+                ],
+                "rotate": 10,
+                "shade": 0.29,
+                "light": "left"
+              }
             }
           }
         },
@@ -144,6 +180,48 @@
                 "shade": 0.47,
                 "light": "left"
               }
+            },
+            "lean": {
+              "ink": "strike-b-lean.webp",
+              "skin": "strike-b-lean-skin.webp",
+              "trunks": "strike-b-lean-trunks.webp",
+              "head": {
+                "chin": [
+                  1473,
+                  394
+                ],
+                "crown": [
+                  1575,
+                  185
+                ],
+                "rotate": 26,
+                "shade": 0.47,
+                "light": "left"
+              },
+              "over": "strike-b-lean-over.webp",
+              "overSkin": "strike-b-lean-over-skin.webp",
+              "tone": "b"
+            },
+            "strong": {
+              "ink": "strike-b-strong.webp",
+              "skin": "strike-b-strong-skin.webp",
+              "trunks": "strike-b-strong-trunks.webp",
+              "head": {
+                "chin": [
+                  1518,
+                  370
+                ],
+                "crown": [
+                  1626,
+                  149
+                ],
+                "rotate": 26,
+                "shade": 0.47,
+                "light": "left"
+              },
+              "over": "strike-b-strong-over.webp",
+              "overSkin": "strike-b-strong-over-skin.webp",
+              "tone": "b"
             }
           }
         },
