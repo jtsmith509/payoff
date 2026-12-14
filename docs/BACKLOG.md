@@ -682,7 +682,8 @@ TV feedback should be how you know more about your stars. And stars that make it
 
 ## 83. Watch the week play out: results one at a time, with flashes of the match (raised 2026-12-14)
 
-**Status:** open; a presentation layer until the in-ring game exists. The owner (2026-12-14): "explore slowing each
+**Status:** open; a presentation layer until the in-ring game exists. Sound for it is ready: the item 89 library
+(`packages/web/art/sounds/`, the owner chose the recorded B set). The owner (2026-12-14): "explore slowing each
 week, or at least each monthly big show, down. Each result can come one at a time, maybe there can be cut scenes or
 'loading' scenes in between. Eventually, this won't matter once we develop the actual in-ring variations of the game,
 but for now, a way to watch progress live. Something that simulates the match, maybe anime/Street Fighter style flashing
@@ -855,10 +856,28 @@ fun things: hiring a giant, or a bunch of talent at once.
 
 ## 89. Sound: the crowd, the bell, the bodies hitting the mat (raised 2026-12-14)
 
-**Status:** raised; step 1 briefed. The owner (2026-12-14) wants sound worked into the game: crowd noise, cheering, the
-bell, grunting and the like. The game has no audio today (no sound files, no Web Audio). Step 1 is a listening set made
-by Codex, each sound made in code and from CC0 recordings, to settle the open questions below by ear
-(`docs/art/SOUND-BRIEF.md`, branch `sound-samples`).
+**Status:** step 1 delivered and heard; parked as a library for item 83. The owner (2026-12-14) wants sound worked into
+the game: crowd noise, cheering, the bell, grunting and the like. The game has no audio today (no sound files, no Web
+Audio). Step 1 is a listening set made by Codex, each sound made in code (A) and from CC0 recordings (B), to settle the
+open questions below by ear (`docs/art/SOUND-BRIEF.md`). It is merged as a library, not wired into the game:
+`packages/web/art/sounds/` (13 sounds in A and B as 48 kHz WAV masters and MP3 listening copies, three 24-second
+sequences, `listen.html`, `manifest.json` with every source and licence, `make_sounds.py` to rebuild them).
+
+- **What the owner decided by listening (2026-12-14):**
+  - **Recorded:** "I generally like the 'B' sounds." B is the direction. B's crowd is built from CC0 recordings of other
+    things (cloth, footsteps on wood, filtered saxophone and flute, a handclap), because no CC0 recording of a real crowd
+    was found; its bells and ring sounds are real hits.
+  - **The house:** "It's slight, but I can tell them a bit." The crowd's sound backs up what the screen shows (empty
+    seats, the gate) and never carries the information alone. When it is wired in, widen the gap: the thin house
+    sparser and more echoey, the sell-out denser and louder, then listen again.
+  - **Where it goes:** "I want to have those sounds saved and ready to go for when we work on developing our cut
+    scenes/loading scenes." The first use is item 83 (the week played out). Which sounds go in the first release is
+    decided there; the proposal on the table is the three house murmurs, the opening and finishing bells (the fall bell
+    in two-out-of-three-falls bouts), the pop and the groan.
+- **Checked on delivery:** lengths within ±20%; ring sounds about −16 LUFS, crowd beds 7–11 dB under; true peak at or
+  below −1.4 dBTP; A and B matched within 0.5 LU; loops without a jump at the seam; the page makes no outside requests.
+  Licences traced to their CC0 releases (VCSL, VSCO-2-CE, Kenney via the jinglescript copy, a Freesound CC0 pack); the
+  two melon slaps come through a copy of the lavender CC0 pack, a secondhand trail.
 
 - **What it covers, first ideas:**
   - **The building:** the house's murmur before the bell, sized by the crowd (a thin house sounds thin); cheers for a
@@ -880,9 +899,8 @@ by Codex, each sound made in code and from CC0 recordings, to settle the open qu
 - **Ties:** item 83 (the week played live), item 80 (the announcer and commentator), item 82 (the television show),
   item 21 (production budgets: an organist or band), item 84 (events: a sound for an interruption), the painted
   finishes (I323 when shipped), the arena crowd reveal (D167).
-- Not decided: on or off by default; synthesised (Web Audio) or recorded; how many sounds the first release has; whether
-  the crowd's sound carries information (a cold house you can hear) or is only atmosphere; voices (a recorded announcer
-  saying names is a large job; a generic call is small).
+- Not decided: on or off by default; how many sounds the first release has (decided with item 83); voices (a recorded
+  announcer saying names is a large job; a generic call is small).
 
 ## Talent follow-ups (from D164, 2026-12-04)
 
