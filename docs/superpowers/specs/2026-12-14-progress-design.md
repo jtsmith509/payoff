@@ -57,6 +57,11 @@ standing push). Cause next to effect also teaches the game: "I put him on top th
 5. The promotion card and the look-back's contents (below) are right.
 6. The look-back is both: the story up front, with links to the cards.
 7. Built as approach B: record each week as it runs, then fill in older saves by replay.
+8. Rating histories: true numbers on Easy only; Stan's letter for each week on Normal and Hard (asked after the builder
+   check).
+9. A town's feelings (how much its fans like you, how far they trust you) are shown, though no level shows them today:
+   true numbers on Easy, a letter grade per week on Normal and Hard (asked after the builder check). This is new
+   information on every level and gets its own decision entry when it ships.
 
 ## What is recorded today, and what isn't
 
@@ -94,7 +99,8 @@ At each Run, after the week settles (where the year's facts are recorded today),
 
 - **Wrestlers** on the roster, by wrestler ID: Star Power, Ring, Talk, Look, Potential, Face grade, Heel grade, and
   alignment (true values, as the engine holds them).
-- **Towns** by town ID (the circuit's and a TV market's): popularity, reputation, buzz.
+- **Towns** by town ID (the circuit's and a TV market's): popularity and reputation. (Buzz is short-term and the crowd
+  line already shows it, so it isn't recorded; my call.)
 - **Feuds** running that week, by pair key: heat (true), and whether it was declared and by whom.
 - **The promotion:** Prestige; the belt's holder.
 - **Marks:** the owner's calls that week that the lines annotate (below), by subject ID.
@@ -104,23 +110,32 @@ The record lives in the save beside `reports` as its own versioned field, valida
 a save without it opens with an empty record. Exact encoding: the builder's call, within the budget below.
 
 **Budget:** a full 52-week season with a 40-wrestler roster adds no more than 60 KB to the save as stored. If it can't
-fit, wrestler ratings that change rarely (Look, Potential) record only on change, as already planned, and the rest are
-rounded to the precision the Easy card shows.
+fit, true values are rounded to whole numbers (Easy's ratings show whole numbers).
 
-**Marks** (what the owner did, set on the lines): main event; a win or loss in a featured bout; a title win or loss; a
+**Marks** (my call: every such event, whoever booked it; the owner runs the promotion and the booker books under him.
+Attribution of who chose a bout isn't kept for past weeks and can't be replayed, so it isn't shown): main event; a win or loss in a featured bout; a title win or loss; a
 promo he cut; a turn; a feud declared, blown off or dropped; a Saturday show in a town; a broken finish or a refusal in a
 town; a TV deal or first episode; the Classic. Most come from the week's report already; the record keeps them keyed
 by subject so a card doesn't have to search every report.
+
+To keep a headliner's line readable (my call), a run of consecutive weeks with the same mark (main event after main
+event) draws as one band with a count, not a mark per week; title changes, turns and feud ends always get their own mark.
 
 ### 2. What each difficulty shows
 
 The record holds true values. Each card shows them through the lens the card already uses today:
 
-- **Easy:** the true numbers (one decimal where Easy shows one today).
-- **Normal:** no finer than Stan's current read. A rating's line moves in steps the size of his current range, so the
-  line shows real movement but never a number more precise than today's card. Star Power and heat show as Normal shows
-  them today.
-- **Hard:** words and letter grades only. A sparkline becomes steps ("C → B → B+"); heat and a town's feelings become
+- **Ratings (Ring, Talk, Look, Potential, Face/Heel grades), the owner's answer (2026-12-14):** Easy shows the true
+  numbers moving ("Ring 54 → 61"), which fits Easy's job of showing the numbers behind things. Normal and Hard show
+  Stan's letter grade as it stood each week ("C+ → B → B+"), labelled "Stan's read", exactly the letters the card showed
+  that week. So the record also keeps, per wrestler per week, the letter the card showed (from the office's estimate).
+  A letter that changed only because Stan's read sharpened is still his read; the label says so, and the season's
+  "most improved" and the look-back's lead use true values, never his letters.
+- **Easy, everything else:** the true numbers (one decimal where Easy shows one today).
+- **Normal, Star Power and heat:** as Normal shows them today.
+- **Hard:** Star Power keeps the one number Hard shows today, his current Star Power (my call). The line is drawn as a
+  shape with that number at its end, with no starting number, no change ("+38") and no numbered axis, because Hard
+  hides Star Power changes today. Everything else is words and letter grades only. A sparkline becomes steps ("C → B → B+"); heat and a town's feelings become
   words ("cold → warm → hot"). Charts with numbered axes don't appear on Hard; a wordless line (shape only, no scale) may.
 
 The builder lists every number each card shows on each level, and a browser check confirms that Hard shows none that
@@ -139,9 +154,10 @@ CAPT. CLIFF CALDER                                   ▲ rising
      └ Jan ─────── Mar ─────── May ─────── Jul
 
 ─ Ratings this season ────────────────────────────────
- Ring   ▁▁▂▂▃▃▃▄   54 → 61  ▲      Look       B  all season
- Talk   ▃▃▃▃▃▃▃▃   steady 48       Potential  B+ all season
- Face   ▂▃▄▅▅▆▆▇   C → A−   ▲  (turned face Wk 18)
+ Ring   C+ → B → B+   ▲            Look       B  all season       (Normal/Hard: Stan's read)
+ Talk   C  all season               Potential  B+ all season
+ Face   C → B → A−   ▲  (turned face Wk 18)
+ (Easy: Ring ▁▁▂▂▃▃▃▄ 54 → 61 ▲, Talk steady 48, Face ▂▃▄▅▅▆▆▇ 38 → 71 ▲)
 
 ─ His bouts ───────────────────────────────────────────
  ★★½ ★★★ ★★ ★★★½ ★★★★ ★★★ ...   best: ★★★★ vs. Vic Sutter, Wk 27
@@ -175,7 +191,10 @@ MILLBROOK · Elks Hall, 2,400 seats                 ▲ growing
 ```
 
 - Crowds come from the reports, so they go back to week one on any save.
-- "Like you" is popularity; "Trust you" is reputation.
+- "Like you" is popularity; "Trust you" is reputation. Easy shows the numbers (as sketched); Normal and Hard show a
+  letter grade for each week ("Trust you: B → C → B"), graded from the true value on the same letter bands the
+  wrestler card uses (no estimate exists for a town). No level shows these today; this is new information by the
+  owner's choice.
 - The town's ▲/▼ (by its crowds over its last 4 shows) shows beside the town on the price screen and the Saturday town
   choice.
 
@@ -255,7 +274,7 @@ The Books keep their ledger and trend charts; the promotion card links to them r
   - town of the year: the biggest rise in its crowds a show, first quarter of its shows against its last;
   - match of the year: the best stars (the critic's where kept, else official);
   - the night it went wrong: the biggest single drop in a town's trust, else a broken finish, else a refusal; left out if
-    none happened;
+    none happened. Easy says "trust fell 12"; Normal and Hard say "trust fell from B to C";
   - the office: Prestige and cash, start → end.
   A box with nothing to say is left out, never filled with a non-event.
 - **The words:** the Courier's voice, from fixed wording with the names and numbers filled in, as the clippings are
@@ -272,8 +291,12 @@ week one and fills in the record. Requirements:
 - Measure first: time a full season's replay on a mid-range phone profile. If it takes longer than about 3 seconds, it
   runs in the background (off the main thread or in slices) with a small "filling in your season…" note, and the cards
   show what's recorded until it finishes.
-- The replay must agree with the save: if the replayed world at the save's week doesn't match the saved world (the same
-  check the rebuild uses), the filled-in weeks are thrown away and the save keeps what it has, with no error shown.
+- The replay must agree with what the player saw (my call). Week by week, the replayed week's results are compared with
+  the saved report for that week: each night's town and attendance, and each bout's pair, winner and finish. Filled-in
+  values are kept for every week up to the first week that differs, and dropped from there on. (`rebuildSave` today
+  doesn't compare worlds, and an exact world match would fail on saves played across versions that changed running
+  games, such as 0.37.0, 0.41.0 and 0.61.0.) A save that went through the cross-version rebuild is treated the same way:
+  its record is kept only for weeks whose replay matches its saved reports.
 - Saves without a complete log, and saves whose replay diverges: lines start the week the save was first opened on the
   new version; everything the reports already hold still goes back to week one. The card says "recorded from Week N".
 - Runs once per save; the result is kept.
