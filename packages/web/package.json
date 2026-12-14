@@ -8,7 +8,8 @@
     "build": "tsx build.ts",
     "art": "tsx art/derive.ts",
     "art:scenes": "tsx art/derive-scenes.ts",
-    "art:finishes": "tsx art/derive-finishes.ts"
+    "art:finishes": "tsx art/derive-finishes.ts",
+    "art:flashes": "tsx art/derive-flashes.ts"
   },
   "dependencies": {
     "@payoff/constants": "workspace:*",

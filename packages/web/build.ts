@@ -77,7 +77,9 @@ const page = shell.replace('/* FONTS */', () => fontFaces).replace('/* UI */', (
   // The painted portraits (BACKLOG 76): each head and bust as a data URL, read once by the page (src/portraits.ts).
   + `<script type="application/json" id="portrait-data">${packPortraits(join(here, 'art/portraits/derived'))}</script>\n`
   // The painted finishes: only the small index goes inside the page; the hashed files ship beside it (finishes/).
-  + `<script type="application/json" id="finish-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/finishes/derived/index.json'), 'utf8')))}</script>\n`;
+  + `<script type="application/json" id="finish-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/finishes/derived/index.json'), 'utf8')))}</script>\n`
+  // The match show's flashes: the same, an index inside the page and the hashed files beside it (flashes/).
+  + `<script type="application/json" id="flash-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8')))}</script>\n`;
 if (page.length > PAGE_BUDGET) throw new Error(`page is ${page.length} bytes, over the 6 MiB budget (${PAGE_BUDGET})`);
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist/payoff.html'), page);
@@ -137,7 +139,7 @@ for (const f of pinned) {
   copyFileSync(join(pinnedDir, f), join(dir, 'index.html'));
 }
 writeFileSync(join(siteDir, '_headers'), `/*
-  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self' blob:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
@@ -145,16 +147,25 @@ writeFileSync(join(siteDir, '_headers'), `/*
 
 /finishes/*
   Cache-Control: public, max-age=31536000, immutable
+
+/flashes/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/sounds/*
+  Cache-Control: public, max-age=31536000, immutable
 `);
-// The painted finish files, beside the page: dist/site/finishes/ (hosted) and dist/finishes/ (the published page's folder).
-const finishSrc = join(here, 'art/finishes/derived');
-const finishFiles = readdirSync(finishSrc).filter((f) => f.endsWith('.webp'));
-let finishBytes = 0;
-for (const dir of [join(siteDir, 'finishes'), join(here, 'dist/finishes')]) {
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  for (const f of finishFiles) copyFileSync(join(finishSrc, f), join(dir, f));
+// The painted finish and flash files and the show's sounds, beside the page: dist/site/<name>/ (hosted) and dist/<name>/ (the published page's folder).
+function ship(name: string, srcDir: string, ext: string): { count: number; bytes: number } {
+  const files = readdirSync(srcDir).filter((f) => f.endsWith(ext));
+  for (const dir of [join(siteDir, name), join(here, 'dist', name)]) {
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    for (const f of files) copyFileSync(join(srcDir, f), join(dir, f));
+  }
+  return { count: files.length, bytes: files.reduce((n, f) => n + statSync(join(srcDir, f)).size, 0) };
 }
-for (const f of finishFiles) finishBytes += statSync(join(finishSrc, f)).size;
-console.log(`finishes: ${finishFiles.length} files, ${(finishBytes / 1048576).toFixed(1)} MB`);
+for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3']] as const) {
+  const { count, bytes } = ship(name, join(here, dir), ext);
+  console.log(`${name}: ${count} files, ${(bytes / 1048576).toFixed(1)} MB`);
+}
 console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB), dist/payoff-preview.html and dist/site/${pinned.length ? ` with ${pinned.length} pinned build${pinned.length === 1 ? '' : 's'}` : ''}`);
