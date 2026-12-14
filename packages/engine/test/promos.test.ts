@@ -3,9 +3,10 @@
  * the card (before or after a match), and what each does to the speaker's Star Power, the feud's heat and his grades.
  */
 import { describe, expect, it } from 'vitest';
+import { loadPinnedConstants } from '@payoff/constants';
 import {
   PROMO_AFTER_LOSS_TERM, PROMO_AFTER_WIN, PROMO_MATCH_EXPOSURE, PROMO_OFFSIDE_COST, PROMO_REPEAT_FADE, PROMO_SELF_EXPOSURE,
-  PROMO_TONE_DRIVER, cardShapeProblems, chapterValue, promoExposureMult, promoHeatPart, promoProblems, promoTerm, toneDrivers, withPromos,
+  PROMO_CLOSER_LIFT, PROMO_OPENER_LIFT, PROMO_TONE_DRIVER, cardShapeProblems, openerStars, promoLifts, promoSpot, withPromoEnds, chapterValue, promoExposureMult, promoHeatPart, promoProblems, promoTerm, toneDrivers, withPromos,
   type Card, type Division, type PromoCtx, type SegmentBooking,
 } from '../src/index';
 
@@ -152,3 +153,48 @@ describe('promoHeatPart: what one promo adds to its pair’s heat chapter (final
     expect(promoHeatPart({ wrestlerId: 'a', tone: 'heat', at: { after: 'm1' } }, matches, 'face', true)).toEqual({ term: 1 + PROMO_AFTER_LOSS_TERM, showUp: 0 });
   });
 });
+
+describe('the promo ends (D218)', () => {
+  const ms = [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }];
+  it('promoSpot: before the first bout opens the show, after the main event closes it', () => {
+    expect(promoSpot({ at: { before: 'm1' } }, ms)).toBe('opens');
+    expect(promoSpot({ at: { after: 'm3' } }, ms)).toBe('closes');
+    expect(promoSpot({ at: { after: 'm1' } }, ms)).toBeNull();
+    expect(promoSpot({ at: { before: 'm3' } }, ms)).toBeNull();
+    expect(promoSpot({ at: { before: 'm2' } }, ms)).toBeNull();
+    expect(promoSpot({}, ms)).toBeNull();
+    expect(promoSpot({ at: { before: 'gone' } }, ms)).toBeNull();
+  });
+  it('promoSpot: on a one-bout card, before opens and after closes', () => {
+    expect(promoSpot({ at: { before: 'm1' } }, [{ id: 'm1' }])).toBe('opens');
+    expect(promoSpot({ at: { after: 'm1' } }, [{ id: 'm1' }])).toBe('closes');
+    expect(promoSpot({ at: { after: 'm1' } }, [])).toBeNull();
+  });
+  it('promoLifts: only with both rules; the sweep values when set', () => {
+    expect(promoLifts({})).toBeNull();
+    expect(promoLifts({ promos: { version: 1 } })).toBeNull();
+    expect(promoLifts({ promoEnds: { version: 1 } })).toBeNull();
+    expect(promoLifts({ promos: { version: 1 }, promoEnds: { version: 1 } })).toEqual({ opener: PROMO_OPENER_LIFT, closer: PROMO_CLOSER_LIFT });
+    expect(promoLifts({ promos: { version: 1 }, promoEnds: { version: 1, opener: 1.1, closer: 0.05 } })).toEqual({ opener: 1.1, closer: 0.05 });
+  });
+  it('withPromoEnds adds the rules', () => {
+    expect(withPromoEnds(withPromos({ week: 1 } as never)).promoEnds).toEqual({ version: 1 });
+  });
+  it('the sizes are small lifts', () => {
+    expect(PROMO_OPENER_LIFT).toBeGreaterThan(1);
+    expect(PROMO_OPENER_LIFT).toBeLessThan(PROMO_BEFORE_LIFT_MAX);
+    expect(PROMO_CLOSER_LIFT).toBeGreaterThan(0);
+    expect(PROMO_CLOSER_LIFT).toBeLessThan(0.1);
+  });
+  it('openerStars: what a rating lift adds at a star level', () => {
+    const c = loadPinnedConstants();
+    expect(openerStars(2.5, 1, c)).toBeCloseTo(0, 12);
+    const mid = openerStars(2.5, 1.05, c);
+    expect(mid).toBeGreaterThan(0);
+    expect(openerStars(0.3, 1.05, c)).toBeLessThan(mid);
+    expect(openerStars(4.9, 1.05, c)).toBeLessThan(mid);
+    expect(openerStars(5, 1.05, c)).toBe(0);
+    expect(openerStars(0, 1.05, c)).toBe(0);
+  });
+});
+const PROMO_BEFORE_LIFT_MAX = 1.2;

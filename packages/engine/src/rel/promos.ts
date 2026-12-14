@@ -10,12 +10,18 @@
  * - Before a match, a promo lifts that bout's heat tonight; after it, the winner's self push pays more and the loser's
  *   heat promo selling the rematch builds more heat.
  *
+ * The promo ends (D218, docs/superpowers/specs/2026-12-14-promo-ends-design.md), their own rules on top: a promo before the
+ * night's first bout lifts that bout's rating (the opener warms the house), and a promo after the main event lifts the
+ * town's next show's crowd (the closer sells the next show).
+ *
  * The constants live here, not in constants.json, so the constants hash (and every older world's) holds; `sim promos`
  * set them (docs/PROMOS-REPORT.md).
  */
+import type { Constants } from '@payoff/constants';
 import type { Alignment, Card, Division, SegmentBooking } from '../model/types';
 import type { World } from '../model/world';
 import { sameDivision } from '../sim/card';
+import { starsFrom } from '../match/quality';
 
 /** A self push's exposure, × today's segment exposure. */
 export const PROMO_SELF_EXPOSURE = 5;
@@ -40,8 +46,41 @@ export const PROMO_AFTER_LOSS_TERM = 0.5;
 /** The booker's self push goes to a top-two-slot wrestler this far behind the others' Star Power. */
 export const BOOKER_SELF_PUSH_GAP = 10;
 
+/** The promo ends (D218): a promo before the night's first bout multiplies that bout's rating by this, tonight. */
+export const PROMO_OPENER_LIFT = 1.04;
+/** The promo ends (D218): a promo after the main event lifts its town's next show's demand by this share. */
+export const PROMO_CLOSER_LIFT = 0.03;
+
 /** The promo rules' version 1 (D211). */
 export const withPromos = (world: World): World => ({ ...world, promos: { version: 1 } });
+
+/** The promo ends' version 1 (D218); they do nothing without the promo rules. */
+export const withPromoEnds = (world: World): World => ({ ...world, promoEnds: { version: 1 } });
+
+/** The two lifts in a world with the promo rules and the promo ends (the harness's sweep values when set); null otherwise. */
+export function promoLifts(world: Pick<World, 'promos' | 'promoEnds'>): { opener: number; closer: number } | null {
+  if (!world.promos || !world.promoEnds) return null;
+  return { opener: world.promoEnds.opener ?? PROMO_OPENER_LIFT, closer: world.promoEnds.closer ?? PROMO_CLOSER_LIFT };
+}
+
+/**
+ * Which end of the card a promo is at (D218), by its place among `matches` in running order (the opener first): before
+ * the first bout opens the show, after the main event closes it. A promo with no place is at neither.
+ */
+export function promoSpot(s: Pick<SegmentBooking, 'at'>, matches: readonly { readonly id: string }[]): 'opens' | 'closes' | null {
+  const p = placeOf(s);
+  if (!p || !matches.length) return null;
+  if (p.when === 'before' && matches[0]!.id === p.matchId) return 'opens';
+  if (p.when === 'after' && matches[matches.length - 1]!.id === p.matchId) return 'closes';
+  return null;
+}
+
+/** The stars a rating lift adds to a bout expected at `stars` (the rating read back from the star scale, then lifted). */
+export function openerStars(stars: number, lift: number, c: Pick<Constants, 'STAR_MID' | 'STAR_WIDTH'>): number {
+  if (!(stars > 0) || stars >= 5) return 0;
+  const m = c.STAR_MID - c.STAR_WIDTH * Math.log(5.3 / stars - 1);
+  return starsFrom(m * lift, c as Constants) - stars;
+}
 
 /** A promo's focus, with the old rule's default. */
 export const focusOf = (s: Pick<SegmentBooking, 'focus'>): 'self' | 'match' => s.focus ?? 'match';
