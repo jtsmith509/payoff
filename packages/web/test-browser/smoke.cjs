@@ -14197,6 +14197,71 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(ok1 && ok2 && errs.length === 0,
       `Home tells the truth about this week: the main event locked by hand is the pair pictured ${ok1}, a plan stop is owed in the list as on the button ${ok2} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
   }
+  // 223. Notices belong to their career, and small false screens (the 0.66.0 playtest (proposal A)): a New Game in the same
+  // tab opens with no green line from the old career; "Lay it out" with a pair chosen doesn't say no pair is free; the Circuit
+  // card is on paper with a tagline that reads against it (contrast computed here with the WCAG formula); and the calendar
+  // link lands focus inside the Feuds page's board, not on a tab.
+  {
+    const out = {}, errs = [];
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    await part('carry', async (page) => {
+      await toCards(page);
+      await buildLoop(page);
+      await page.click('#suggest-bout');
+      await page.click('#complete-card');
+      await page.raw.waitForSelector('#home-commit', { timeout: 10000 });
+      const before = await page.evaluate(() => document.getElementById('home-commit')?.textContent ?? null);
+      await page.click('#to-menu');
+      await page.click('#new-game');
+      await page.click('#start-scenario');
+      if (await page.$('#confirm-replace')) await page.click('#confirm-replace');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      const after = await page.evaluate(() => document.getElementById('home-commit')?.textContent ?? null);
+      return { before, after };
+    });
+    await part('layout', async (page) => {
+      await newRun(page, 24);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.waitForSelector('#headliner-list');
+      const id = await page.$$eval('#headliner-list button[id^="open-feud-"]', (bs) => bs.find((b) => /Lay it out/.test(b.textContent))?.id ?? null);
+      await page.click(`#${id}`);
+      await page.waitForSelector('#feud-start-form');
+      return { id, text: await page.evaluate(() => document.getElementById('feud-start-panel')?.textContent ?? ''), form: await page.evaluate(() => !!document.getElementById('feud-start-form')) };
+    });
+    await part('circuit', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#tab-circuit');
+      await page.raw.waitForSelector('.wc-sheet', { timeout: 10000 });
+      const paint = await page.evaluate(() => {
+        const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number);
+        const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const sheet = document.querySelector('.wc-sheet'), tag = document.querySelector('.wc-tagline');
+        const bg = rgb(getComputedStyle(sheet).backgroundColor), fg = rgb(getComputedStyle(tag).color);
+        const opaque = bg.length < 4 || bg[3] > 0.99;
+        const [l1, l2] = [lum(bg), lum(fg)].sort((a, b) => b - a);
+        return { bg: getComputedStyle(sheet).backgroundColor, fg: getComputedStyle(tag).color, opaque: opaque && bg.length > 0, ratio: (l1 + 0.05) / (l2 + 0.05) };
+      });
+      await page.click('#circuit-calendar');
+      await page.waitForTimeout(200);
+      const land = await page.evaluate(() => ({ id: document.activeElement?.id ?? null, inside: !!document.activeElement?.closest('#feuds-board-panel') }));
+      return { paint, land };
+    });
+    const { carry: c, layout: l, circuit: k } = out;
+    const ok1 = !!c && /bouts set/.test(c.before ?? '') && c.after === null;
+    const ok2 = !!l && l.form && !/No pair is free/.test(l.text);
+    const ok3 = !!k?.paint && k.paint.opaque && k.paint.ratio >= 4.5;
+    const ok4 = !!k?.land && k.land.inside;
+    check(ok1 && ok2 && ok3 && ok4 && errs.length === 0,
+      `notices belong to their career and the small screens tell the truth: no old green line on a New Game ${ok1}, Lay it out with a pair chosen ${ok2}, the Circuit card on paper with a readable tagline ${ok3}, the calendar link lands inside the Feuds board ${ok4} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

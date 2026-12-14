@@ -1810,6 +1810,11 @@ function resetViews(): void {
   builds = { week: -1 };
   planAsk = null;
   planAck = null;
+  // A notice belongs to the career that earned it: the green receipt, the call's note and the start line don't follow a New Game
+  // or a load into the next career (the 0.66.0 playtest, proposal A). The callers write their own notices after this.
+  committed = null;
+  callNote = '';
+  startNotice = '';
   headlinerMemo = null;
   feudOpen = null;
   feudStart = null;
@@ -1832,7 +1837,10 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
   // Opened for some towns (I207), the Books land on their recent visits; otherwise on the tab.
   const at = booksTowns ? document.getElementById('books-visits') : null;
   if (at) { at.scrollIntoView({ block: 'start' }); document.getElementById('books-visits-title')?.focus({ preventScroll: true }); }
-  else document.getElementById(`tab-${view}`)?.focus({ preventScroll: true });
+  else if (tab === 'calendar' && document.getElementById('feuds-board-title')) {
+    // The calendar links land on the Feuds page's own heading, not the tab (the 0.66.0 playtest, proposal A).
+    document.getElementById('feuds-board-title')!.focus({ preventScroll: true });
+  } else document.getElementById(`tab-${view}`)?.focus({ preventScroll: true });
 }
 /** The towns the Books were opened for (I207): their recent visits lead the file until another file is opened. */
 let booksTowns: string[] | null = null;
@@ -5203,7 +5211,7 @@ function feudStartPanel(): HTMLElement {
       ...(blind() ? [] : [{ key: 'stars', label: 'First match', title: 'The booker\'s forecast for their first match, as this week\'s loop main event', sort: (x: StartRow, y: StartRow) => (x.p.f?.stars.mid ?? 0) - (y.p.f?.stars.mid ?? 0), cell: (r: StartRow) => (r.p.f ? h('span', { class: 'stars num' }, starRange(r.p.f)) : h('span', { class: 'note' }, '—')) }]),
       ...(pv.styleFit ? [{ key: 'fit', label: 'Styles', title: 'How their ring styles fit', cell: (r: StartRow) => (r.fit ? h('span', { class: 'note' }, fitWords(r.fit, nameOf)) : h('span', { class: 'note' }, '—')) }] : []),
       { key: 'act', label: '', cls: 'pin-act', cell: (r) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; focusAfter = 'feud-start-go'; render(); } }, 'Start') },
-    ], { sort: blind() ? 'heat' : 'stars', caption: 'Pairs that could start a feud', empty: 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25 }));
+    ], { sort: blind() ? 'heat' : 'stars', caption: 'Pairs that could start a feud', empty: f ? 'No other pair is free to start a feud.' : 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25 }));
 }
 
 /** A row of the Feuds table (D209): a running feud, one started this week, or (the Ended filter) one that ended. */
@@ -5255,7 +5263,7 @@ function feudsBoard(): HTMLElement {
       ((o, ls) => (o || ls.length ? h('span', { class: 'row feud-labels', style: 'gap: 4px' }, o ? h('span', { class: 'badge' }, o) : null,
         ls.map((l) => h('span', { class: `badge ${l === 'Eligible for a payoff' ? 'ok tag-ends' : l === 'Hottest feud' ? 'tag-hot' : 'tag-paper'}` }, l))) : null))(origin(x), x.kind === 'run' && x.r.status !== 'hold' ? labelsOf(x.key, tags) : [])));
   return h('div', { class: 'stack' },
-    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'feuds-board-title' }, 'All feuds'),
+    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'),
       feudStart ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
     feudStart ? feudStartPanel() : null,
     feudAskPanel(),
