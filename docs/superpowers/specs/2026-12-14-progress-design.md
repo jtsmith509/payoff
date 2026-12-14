@@ -1,6 +1,6 @@
 # Progress over time — design
 
-Status: written 2026-12-14, awaiting the owner's approval.
+Status: written 2026-12-14; approved by the owner 2026-12-14. Release 1 plan: docs/superpowers/plans/2026-12-14-progress-r1.md.
 
 ## Intent
 
