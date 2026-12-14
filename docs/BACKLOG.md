@@ -702,8 +702,10 @@ images that fade in every few seconds, that way you can build some anticipation 
   slice 1), the week turn's road scene (D167 slice 2) and the Show File already set the stage around it.
 - **Where it fits:** the hub's step 4 (television-style big moments) and item 82's production screen; the TV
   commentator and the ring announcer (item 80) could carry the words between bouts.
-- **Anti-goal:** a routine week must not get slower for a player who doesn't want it. Not decided: every week or only
-  the monthly big shows and the Classic; how long a bout plays; skip, speed-up and "show results now" controls; what the
+- **Where it plays (the owner, 2026-12-14): "just the big Saturday shows."** An ordinary week stays as fast as today.
+  The flashes are briefed for Codex in `docs/art/FLASH-BRIEF.md` (branch `flashes-art`): wide beats composited like the
+  finishes, and close-up inserts with no heads, each with its sound from the item 89 library.
+- **Anti-goal:** a routine week must not get slower for a player who doesn't want it. Not decided: how long a bout plays; skip, speed-up and "show results now" controls; what the
   player sees for a bout with no painted art yet; sound; and the phone layout.
 - **Ends when** the in-ring variations of the game are built: then the bout is played or watched for real, and this
   becomes their replay.
