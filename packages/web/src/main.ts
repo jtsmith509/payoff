@@ -3383,7 +3383,8 @@ function weekFacts(): WeekFacts {
     planAsk: !!planAsk && s?.kind === 'done' && planAsk.key === planKey(s.result),
     // The card rules' own refusal, as #card-status says it: only while no call or build holds the card (they say so themselves).
     cardsBlocked: rules && !rules.calling() && !rules.building().length ? rules.problem() : null,
-    fault: s?.kind === 'invalid' ? { key: s.key, message: plainRejection(s.message) } : s?.kind === 'error' ? { key: 'error', message: s.message } : null,
+    // In the desk's plain words, its own button's (NAMING.md): the engine's text carries wrestler and card ids.
+    fault: s?.kind === 'invalid' ? { key: s.key, message: changeWords(s.key) } : s?.kind === 'error' ? { key: 'error', message: 'Start the week\'s decisions over' } : null,
     officeNext: ahead && ahead !== 'held' ? ahead : null,
     underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id) })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
@@ -3405,7 +3406,7 @@ function frameFacts(wf: WeekFacts, calls: readonly Call[]): FrameFacts {
     results: wf.results && view === 'home', review: wf.review && view === 'home',
   };
 }
-/** The week button's action (spec §4); a refused answer or a fault reads Answer: That won't work, with the desk's message. */
+/** The week button's action (spec §4); a refused answer or a fault reads Answer: That won't work, in the desk's plain words. */
 function weekAction(wf: WeekFacts, calls: readonly Call[]): NextAction | null {
   return nextAction(wf, calls);
 }
@@ -3419,23 +3420,37 @@ function continueReview(): void {
   save();
   render();
 }
-/** The Card tab at the row that blocks the card (Fix the card): its card's tab, the row in view and focused. */
-function toBlockingRow(focus: string): void {
+/**
+ * The Card tab at what the week needs there (spec §6: the one primary does the step): that card's tab, the control in
+ * view and focused. A step's fieldset gives the focus to its first option.
+ */
+function toCardControl(which: 'loop' | 'big', find: () => HTMLElement | null): void {
   view = 'card';
   dialogFor = null;
-  cardTab = focus.startsWith('big') ? 'big' : 'loop';
+  cardTab = which;
   render();
-  const el = document.getElementById(focus);
-  if (!el) return;
+  const at = find();
+  if (!at) return;
+  const el = at.matches('fieldset') ? at.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? at : at;
   // A running time or a promo row is not a control: it takes focus for this visit only (the next render rebuilds it).
   if (!el.matches('button, input, select, textarea, a[href], summary, [tabindex]')) el.tabIndex = -1;
-  el.scrollIntoView({ block: 'center' });
+  at.scrollIntoView({ block: 'center' });
   el.focus({ preventScroll: true });
 }
+/** Fix the card: the row that blocks the card. */
+const toBlockingRow = (focus: string) => toCardControl(focus.startsWith('big') ? 'big' : 'loop', () => document.getElementById(focus));
+/**
+ * Call the main event or Finish the card: the step's own control on the page, the call's Lock or the builder bar's
+ * primary, or, while Lock waits on a pick, the first step still open (hub T5's call panel takes over the call's half).
+ */
+const pageAction = (): HTMLElement | null => document.querySelector<HTMLElement>('#call-lock:not(:disabled), #action-bar button.primary:not([hidden]):not(:disabled)')
+  ?? document.querySelector<HTMLElement>('#view-card fieldset.bout-step:not(.waiting):not(:has([aria-pressed="true"]))')
+  ?? document.getElementById('complete-card');
 /**
  * Press the week button (spec §4). Until the panels arrive (hub T5), a call goes to the tab that holds it: the Office's
- * to the Office tab, the main event's and the card's to the Card tab, any other step's to Home's desk. Fix the card goes
- * to its blocking row; a plan stop to Home's #plan-ask (until the plans panel); a refused answer to Home's desk.
+ * to the Office tab, the main event's and the card's to the Card tab at its own control (Lock, or the builder bar's
+ * primary), any other step's to Home's desk. Fix the card goes to its blocking row; a plan stop to Home's #plan-ask
+ * (until the plans panel); a refused answer to Home's desk; the results and the review on, to Home.
  */
 function runNext(a: NextAction): void {
   const s = step;
@@ -3449,9 +3464,15 @@ function runNext(a: NextAction): void {
     if (problem) toBlockingRow(problem.focus); else render();
     return;
   }
-  if (a.act === 'continue') { continueFromResults(); return; }
-  if (a.act === 'review') { continueReview(); return; }
+  // The results and the year's review lead Home from whichever tab the press came from (spec §4, §5).
+  if (a.act === 'continue') { view = 'home'; dialogFor = null; continueFromResults(); return; }
+  if (a.act === 'review') { view = 'home'; dialogFor = null; continueReview(); return; }
   if (a.act === 'card' && a.focus) { toBlockingRow(a.focus); return; }
+  if (a.panel === 'call' || a.act === 'card') {
+    const rules = s?.kind === 'decision' && s.decision.kind === 'cards' ? cardsRules(s.decision) : null;
+    const which = !rules ? null : a.panel === 'call' ? rules.calling() : rules.building()[0] ?? null;
+    if (which) { toCardControl(which, pageAction); return; }
+  }
   if (s?.kind === 'invalid' || s?.kind === 'error') { view = 'home'; dialogFor = null; focusDesk = true; render(); return; }
   if (a.panel === 'plans') { view = 'home'; dialogFor = null; focusAfter = planAsk ? 'plan-ask' : 'plans-strip'; render(); return; }
   const at = stepKindOf(s);
@@ -8014,10 +8035,11 @@ function deskTitle(s: StepResult): string {
 
 /** A rejection as the owner reads it: without the engine's prefix or a bout's id ("big-3: …"), one sentence a problem. */
 const plainRejection = (message: string): string => message.replace(/^tick: /, '').replace(/(^|; )\w+(?:-\w+)*-S?\d+: /g, '$1').split('; ').map((x) => Cap(x)).join('. ');
+/** What a refused answer asks of the owner, as the desk's Change button words it (the week button's line, NAMING.md). */
+const changeWords = (key: string): string => `Change ${key === 'owner' ? 'your office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'your answer to the refusal' : key.startsWith('renewal') ? 'your offer' : key === 'broadcast' ? 'the broadcast' : 'your answer to the broken finish'}`;
 function invalidPanel(key: string, message: string): HTMLElement {
-  const which = key === 'owner' ? 'your office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'your answer to the refusal' : key.startsWith('renewal') ? 'your offer' : key === 'broadcast' ? 'the broadcast' : 'your answer to the broken finish';
   return h('div', { class: 'stack' }, h('p', { class: 'error' }, plainRejection(message)),
-    h('button', { id: 'change-decision', onclick: () => changeAnswer(key) }, `Change ${which}`));
+    h('button', { id: 'change-decision', onclick: () => changeAnswer(key) }, changeWords(key)));
 }
 
 function errorPanel(message: string): HTMLElement {
@@ -12308,12 +12330,14 @@ function resultsNextOf(r: WeekReport): NonNullable<WeekFacts['resultsNext']> {
   if (screen === 'end') return { kind: game!.world.status === 'folded' || !game!.world.promotion ? 'ended' : 'verdict', name: '' };
   if (game!.resultsDue === r.week && scorecard() && closesYear(r.week)) return { kind: 'review', name: yearName(calendarWeek(r.week).year) };
   if (resultsOpen && game!.resultsDue !== r.week) return { kind: 'back', name: '' };
-  return { kind: 'week', name: weekLabel(game!.world.week + 1).replace(/^Year \d+ · /, '') };
+  // The week button names the week short (spec §4: "On to Week 12 ▶"); the results' own Next line keeps its dates.
+  return { kind: 'week', name: `Week ${calendarWeek(game!.world.week + 1).weekOfYear}` };
 }
 /** Where Continue on a paper leads, in words (the results bar's Next line; the week button words the same place). */
 function continueLabel(r: WeekReport): string {
   const n = resultsNextOf(r);
-  return n.kind === 'ended' ? 'See how it ended' : n.kind === 'verdict' ? 'See the season\'s verdict' : n.kind === 'review' ? `Review ${n.name}` : n.kind === 'back' ? 'Back to this week' : `Continue to ${n.name}`;
+  return n.kind === 'ended' ? 'See how it ended' : n.kind === 'verdict' ? 'See the season\'s verdict' : n.kind === 'review' ? `Review ${n.name}` : n.kind === 'back' ? 'Back to this week'
+    : `Continue to ${weekLabel(game!.world.week + 1).replace(/^Year \d+ · /, '')}`;
 }
 /** Leave the results for the week ahead. */
 function continueFromResults(): void {

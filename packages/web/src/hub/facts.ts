@@ -15,11 +15,11 @@ export interface WeekFacts {
   call: 'open' | 'building' | 'called' | 'mine' | 'booker';
   broadcastLater: boolean;              // a broadcast pick follows this week (at the cards and refusal steps, and before them)
   results: boolean; review: boolean; finished: boolean;
-  /** What the results page continues to (continueLabel's branches); name = the next week's label or the year. */
+  /** What the results page continues to (continueLabel's branches); name = the next week, short ("Week 12"), or the year. */
   resultsNext: { kind: 'week' | 'review' | 'verdict' | 'ended' | 'back'; name: string } | null;
   planAsk: boolean;                     // a plan stop is waiting for an answer (#plan-ask)
   cardsBlocked: { reason: string; focus: string } | null; // the card rules refuse the card: #card-status's text, the blocking row's id
-  fault: { key: string; message: string } | null; // the engine refused an answer (or the week hit a fault): the desk's message
+  fault: { key: string; message: string } | null; // the engine refused an answer (or the week hit a fault): the desk's plain words, no ids
   officeNext: OfficeReason | null;      // at renewal/recovery: the Office will be owed next (any reason but 'held')
   underpaid: ReadonlyArray<{ id: string; name: string }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's

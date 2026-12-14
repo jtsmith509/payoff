@@ -231,6 +231,24 @@ const weekButton = (page) => page.evaluate(() => {
   const b = document.querySelector('[data-week-button]'), t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null);
   return b ? { id: b.id, label: t(b.querySelector('.week-label')), sub: t(b.querySelector('.week-sub')) } : null;
 });
+/**
+ * Press the week button from the top of the page and say where the focus went (hub T4, spec §6: the one primary does
+ * the step): the focused control's id, the step or bar it sits in, and whether it is on screen, clear of a sticky top
+ * bar and of the phone's dock.
+ */
+async function pressWeek(page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
+  await page.click('[data-week-button]');
+  await page.waitForTimeout(300);
+  return page.evaluate(() => {
+    const el = document.activeElement, r = el?.getBoundingClientRect();
+    const bar = document.querySelector('header.topbar'), dock = document.querySelector('.week-dock');
+    const top = bar && window.getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
+    const bottom = dock && window.getComputedStyle(dock).display !== 'none' ? dock.getBoundingClientRect().top : window.innerHeight;
+    return { id: el?.id || null, in: el?.closest('fieldset[id], #action-bar')?.id ?? null, onScreen: !!r && r.width > 0 && r.top >= top && r.bottom <= bottom && r.left >= 0 && r.right <= window.innerWidth };
+  });
+}
 /** The tabs across the top (D134 M1): open a view and read its text, or go back to This week's desk. */
 async function viewText(page, v) { await page.click(`#tab-${v}`); return page.textContent(`#view-${v}`); }
 /** On personal deals (D175) a week can open on a contract renewal before the Office: each taken at the ask. */
@@ -828,7 +846,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
   // 14. Phase A of the UI/UX pass (D119): the phone Office fits, delegation keeps a valid edit and says so, Approve and
-  // run runs the week, and Play ahead lands on week 51's first decision with a recap.
+  // run runs the week, and Play ahead lands on week 51's first decision with a recap; the week button reading Finish the
+  // card reaches the builder bar's primary.
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = shimResults(await ctx.newPage());
@@ -891,6 +910,23 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const bar = await page.$eval('#action-bar', (el) => { const w = document.querySelector('[data-week-button]'), r = w?.getBoundingClientRect(); return { pos: w ? window.getComputedStyle(w.closest('.week-dock') ?? w).position : null, top: r ? Math.round(r.top) : null, bottom: r ? Math.round(r.bottom) : null, bars: document.querySelectorAll('.action-bar').length, builder: !!el.querySelector('#complete-card') }; });
     check(bar.bars === 1 && bar.builder && bookPrimary && filesShown && /Lamplight Classic (\d+\/130|building)/.test(tabText) && bigFirst && loopVisible && bigHidden && swapped && bar.pos === 'fixed' && bar.top >= 0 && bar.bottom <= 844,
       `phone: the header's next show opens the Feuds view; the tentpole card has its own tab; Approve stays in reach (${tabText.trim()}, ${JSON.stringify({ ...bar, bookPrimary, filesShown, bigFirst, loopVisible, bigHidden, swapped })})`);
+    // The week button reads Finish the card and reaches the builder's own primary (hub T4 fix round 1, spec §6): from
+    // the top of the page, the bar's primary comes into view with the focus, on a phone and on a desktop. A bout locked
+    // makes the card the player's own build.
+    await page.click('#suggest-bout');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.waitForTimeout(400);
+    const reach = [];
+    for (const [w, hgt] of [[360, 800], [1280, 800]]) {
+      await page.setViewportSize({ width: w, height: hgt });
+      await page.waitForTimeout(300);
+      const wb = await weekButton(page), to = await pressWeek(page);
+      const primary = to.id ? await page.$eval(`#${to.id}`, (b) => b.classList.contains('primary') && !b.hidden && !b.disabled) : false;
+      reach.push({ w, label: wb?.label, ...to, primary });
+    }
+    check(reach.every((x) => x.label === 'Finish the card' && x.in === 'action-bar' && x.primary && x.onScreen),
+      `the week button reading Finish the card brings the builder bar's primary into view with the focus, at 360 and 1280 px (${JSON.stringify(reach)})`);
     await ctx.close();
   }
 
@@ -1863,8 +1899,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
   // 32. D131 J1: an ordinary week runs the booker's card without scrolling, at desktop and phone size; a big Saturday
   // makes booking its main event the primary action and lists the feuds the booker would end, each of which can be kept
-  // going; after a lock the one primary action is to let the booker finish the card.
-  for (const [w, hgt] of [[1280, 800], [390, 844]]) {
+  // going; after a lock the one primary action is to let the booker finish the card. The week button reading Call the
+  // main event reaches the call's next pick, then Lock (hub T4, spec §6).
+  for (const [w, hgt] of [[1280, 800], [360, 800]]) {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: w, height: hgt });
     await newRun(page);
@@ -1879,6 +1916,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const primaries = (await page.$$('#action-bar .primary, .bar .primary')).length;
     const gone = !(await page.$('#run-booker'));
     check(run.inView && run.primary && /Lock & fill \w+ bouts/.test(run.text) && primaries <= 1 && gone && errors.length === 0, `${w}px: an ordinary week opens on the call, Lock its primary action, and the week button in view says so (${JSON.stringify(run)})`);
+    // Pressing it reaches the call itself (hub T4 fix round 1, spec §6): from the top of the page, the call's next pick
+    // while Lock waits on one, then, with the booker's picks taken, Lock, in view with the focus.
+    const first = await pressWeek(page);
+    for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:has(.booker-call)`);
+    const lock = await pressWeek(page);
+    check(((first.in ?? '').startsWith('step-') || first.id === 'call-lock') && first.onScreen && lock.id === 'call-lock' && lock.onScreen && errors.length === 0,
+      `${w}px: the week button reading Call the main event brings the call's next pick, then Lock, into view with the focus (${JSON.stringify({ first, lock })})`);
     await ctx.close();
   }
   {
@@ -3482,13 +3526,22 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const packedSlots = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-') && (localStorage.getItem(k).match(/"packed":1/g) ?? []).length === 44).length);
     await page.click('#' + loadId);
     await page.waitForSelector('#year-review', { timeout: 60000 });
-    await page.click('#review-continue');
+    // Continue from another tab (spec §4, §5): the top bar's next show opens the Feuds, the week button still reads On to
+    // the new year, and it leads Home.
+    await page.click('#next-show');
+    await page.waitForSelector('#tab-feuds[aria-pressed="true"]');
+    await page.waitForTimeout(600);
+    const awayWb = await weekButton(page);
+    await page.click('[data-week-button]');
+    await page.waitForTimeout(600);
+    const reviewHome = awayWb?.label === 'On to the new year ▶' && !!(await page.$('#tab-home[aria-pressed="true"]')) && !(await page.$('#year-review'));
+    if (!reviewHome) await toWeek(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const y2 = await page.textContent('.tb-when');
     const s2 = await saved(page);
-    check(/Imported/.test(imported) && /Normal · Week 52, 1952 · 1952 review pending/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
+    check(reviewHome && /Imported/.test(imported) && /Normal · Week 52, 1952 · 1952 review pending/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
       && s2.reports.filter((r) => r.packed === 1).length === 44 && errors.length === 0,
-      `the review survives a reload, Save As, export and import; Continue opens year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed)`);
+      `the review survives a reload, Save As, export and import; On to the new year from the Feuds leads Home to year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed; away ${JSON.stringify(awayWb)}, home ${reviewHome})`);
     // the save list names the year; a rebuild by replay crosses the year's end and keeps the review read
     await page.click('#to-menu');
     await page.click('#load-game');
@@ -6199,7 +6252,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       second.picked = (await page.$$('#books-visits tr.town-row')).length;
       await page.click('#books-visits-all');
       second.all = (await page.$$('#books-visits tr.town-row')).length;
-      second.gone = !(await page.$('#books-visits-all')) && second.all > second.picked && !!(await page.$('#books-summary'));
+      // Read in the page, not through the shim's page.$: on the Books the week button still carries #results-continue, and
+      // the shim would take a missing element for the results' end and press it (hub T4: that press now leads Home).
+      second.gone = await page.evaluate(() => !document.querySelector('#books-visits-all') && !!document.querySelector('#books-summary')) && second.all > second.picked;
     }
     await ctx.close();
     check(/^Try this week: ([^:·]+?: [\d,]+ of [\d,]+(, (under the forecast|about what the office forecast|partly foreseen by the office))?|[^:·]+? [\d,]+ of [\d,]+( · [^:·]+? [\d,]+ of [\d,]+)+(: (under the forecast|about what the office forecast|partly foreseen by the office))?)\./.test(first.take)
@@ -11164,7 +11219,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
   // 177. Call the main event (BACKLOG 78): an ordinary week opens on the call of its main event, nothing ticked and Stan's
   // choices marked; a pick survives a reload and a trip to the Office; Lock writes it onto Stan's card and keeps his
-  // other bouts; on a phone the call's controls are thumb-sized and fit the screen.
+  // other bouts; on a phone the call's controls are thumb-sized and fit the screen; the week button reaches Lock at 1280
+  // and 360 px.
   {
     const toWeek2 = async (page) => {
       await newRun(page);
@@ -11210,6 +11266,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await a.page.click('#confirm-owner');
     await a.page.waitForSelector('#call', { timeout: 60000 });
     const afterOffice = await pressed(a.page);
+    // The week button reaches Lock (hub T4 fix round 1, spec §6): at 1280 × 800, from the top of the page, Lock comes into
+    // view with the focus.
+    await a.page.setViewportSize({ width: 1280, height: 800 });
+    const reachA = await pressWeek(a.page);
     await a.page.click('#call-lock');
     await a.page.waitForSelector('#loop-card .bout.main', { timeout: 60000 });
     const primary = await a.page.$eval('#approve-run', (e) => e.classList.contains('primary') && !e.hidden);
@@ -11232,6 +11292,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const small = await p.page.$$eval('#call .step-opt', (es) => es.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.id));
     const mp = await marks(p.page);
     for (const x of mp) await p.page.click(`#${x.id}`);
+    const reachB = await pressWeek(p.page);
     await p.page.click('#call-lock');
     await p.page.waitForSelector('#loop-card .bout.main', { timeout: 60000 });
     const cardB = (await saved(p.page)).draft?.value?.loop;
@@ -11243,8 +11304,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && lock0.disabled && /^Lock & fill \w+ bouts?$/.test(lock0.text) && noRun && afterReload === want && afterOffice === want
       && primary && yourCall && mainA && `winner-${mainA.plannedWinner}` === other && `finish-${mainA.finish}` === stanF[0].id
       && mainB && `winner-${mainB.plannedWinner}` === stanW[0].id && `finish-${mainB.finish}` === stanF[0].id && pairs(cardA) === pairs(cardB)
-      && fit.every(Boolean) && small.length === 0 && errs.length === 0,
-      `the week opens on the call (opened ${JSON.stringify(opened)}, marks ${JSON.stringify(m)}, lock ${JSON.stringify(lock0)}, no run ${noRun}, kept ${afterReload}/${afterOffice} vs ${want}, primary ${primary}, your call ${yourCall}, main ${mainA?.plannedWinner}/${mainA?.finish} and ${mainB?.plannedWinner}/${mainB?.finish}, undercard ${pairs(cardA) === pairs(cardB)}, fit ${fit}, small ${small}; ${errs.join(' | ').slice(0, 200)})`);
+      && fit.every(Boolean) && small.length === 0 && [reachA, reachB].every((x) => x.id === 'call-lock' && x.onScreen) && errs.length === 0,
+      `the week opens on the call (opened ${JSON.stringify(opened)}, marks ${JSON.stringify(m)}, lock ${JSON.stringify(lock0)}, no run ${noRun}, kept ${afterReload}/${afterOffice} vs ${want}, primary ${primary}, your call ${yourCall}, main ${mainA?.plannedWinner}/${mainA?.finish} and ${mainB?.plannedWinner}/${mainB?.finish}, undercard ${pairs(cardA) === pairs(cardB)}, fit ${fit}, small ${small}, week button to ${JSON.stringify([reachA, reachB])}; ${errs.join(' | ').slice(0, 200)})`);
   }
   // 178. Call the main event (BACKLOG 78): a big week calls Saturday's main event and Lock fills both cards, the loop as
   // Stan proposed it; Stan's blowoff shows on the call with Keep it going (a blowoff needs a winner, so the draw opens
@@ -11728,7 +11789,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 192. The week button walks a week (hub T4, spec §4): Answer or Call the main event, then Run the week once the call
   // is locked, then On to <next week> on the results, the week the results page names (hub T4a), then Home. A
   // double-click on Run the week runs the week once and leaves its results showing: the second click is the stray half
-  // of the double press, not On to the next week.
+  // of the double press, not On to the next week. From the results' Books link, On to the next week still leads Home.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
@@ -11750,7 +11811,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#tab-home[aria-pressed="true"]', { timeout: 60000 });
     const home = !(await page.$('#results-continue'));
     const walked = /^(Answer: .+|Answer \d+ calls|Call the main event)$/.test(labels[0]?.label ?? '') && labels[1]?.label === 'Call the main event'
-      && labels[2]?.label === 'Run the week ▶' && labels[2]?.id === 'approve-run' && labels[3]?.label === `On to ${named} ▶` && /^Week \d+/.test(named) && labels[3]?.id === 'results-continue' && home;
+      && labels[2]?.label === 'Run the week ▶' && labels[2]?.id === 'approve-run' && labels[3]?.label === `On to ${named.split(' · ')[0]} ▶` && /^Week \d+ · \w+\.? \d+/.test(named) && labels[3]?.id === 'results-continue' && home;
     // The next week: the call locked, then a double-click on Run the week.
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
@@ -11768,8 +11829,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForTimeout(400);
     const s1 = await saved(page);
     const after = { reports: s1.reports.length - s0.reports.length, week: s1.world.week - s0.world.week, results: await page.evaluate(() => !!document.querySelector('#results-continue')) };
-    check(walked && ready?.id === 'approve-run' && after.reports === 1 && after.week === 1 && after.results && errors.length === 0,
-      `the week button walks a week, and a double-click on Run the week runs it once (${JSON.stringify({ labels, named, ready, after, errors })})`);
+    // From the results' own Books link, the week button still reads On to the next week, and it leads Home (spec §4, §5).
+    await page.click('#results-books');
+    await page.waitForSelector('#tab-books[aria-pressed="true"]');
+    await page.waitForTimeout(600);
+    const fromBooks = { wb: await wb() };
+    await page.click('[data-week-button]');
+    await page.waitForTimeout(400);
+    fromBooks.home = !!(await page.$('#tab-home[aria-pressed="true"]')) && !(await page.$('#results-continue'));
+    check(walked && ready?.id === 'approve-run' && after.reports === 1 && after.week === 1 && after.results && /^On to Week \d+ ▶$/.test(fromBooks.wb?.label ?? '') && fromBooks.home && errors.length === 0,
+      `the week button walks a week, a double-click on Run the week runs it once, and On to the next week from the Books leads Home (${JSON.stringify({ labels, named, ready, after, fromBooks, errors })})`);
     await ctx.close();
   }
   // 203. The week button tells the truth at the week's edges (hub T4a, spec §4): on a broadcast week, with the call
@@ -11777,7 +11846,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // breaks a pinned plan reads Answer: Your plans after Run, which lands on #plan-ask, and Run anyway there runs the week
   // once; a card over its time reads Fix the card with #card-status's words and goes to the Card tab at the running
   // time; Road's week 51 results read See the season's verdict ▶, and a fold's results See how it ended ▶ with the top
-  // bar's Prestige a dash; a save whose cards the engine refuses reads Answer: That won't work with the engine's message.
+  // bar's Prestige a dash; a save whose cards the engine refuses reads Answer: That won't work, with the desk's own plain
+  // words (its Change button), never the engine's ids.
   {
     const out = {}, errs = [];
     const part = async (name, fn) => {
@@ -11892,15 +11962,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.reload();
       await continueRun(page);
       await page.waitForSelector('#change-decision', { timeout: 60000 });
-      const message = (await page.textContent('.desk p.error')).trim();
-      return { wb: await weekButton(page), message };
+      const change = (await page.textContent('#change-decision')).trim();
+      return { wb: await weekButton(page), change };
     });
     const { broadcast: b, plan, fix, verdict, fold, fault } = out;
     const ok1 = !!b?.first && b.before?.label === 'Approve the card ▶' && b.before.sub === 'then the broadcast pick' && b.before.id === 'approve-run' && b.after?.label === 'Answer: The broadcast pick';
     const ok2 = plan?.ready?.label === 'Run the week ▶' && plan.asked?.label === 'Answer: Your plans' && plan.focus === 'plan-ask' && plan.reports === 1;
     const ok3 = fix?.wb?.label === 'Fix the card' && fix.wb.id === 'week-card' && !!fix.status && fix.wb.sub === fix.status && fix.landed?.card && fix.landed.focus === 'loop-time';
     const ok4 = verdict?.wb?.label === 'See the season\'s verdict ▶' && fold?.wb?.label === 'See how it ended ▶' && fold.prestige === 'Prestige —';
-    const ok5 = fault?.wb?.label === 'Answer: That won\'t work' && fault.wb.id === 'week-answer' && !!fault.message && fault.wb.sub === fault.message;
+    const ok5 = fault?.wb?.label === 'Answer: That won\'t work' && fault.wb.id === 'week-answer' && !!fault.change && fault.wb.sub === fault.change && !/C\d{2,}|Illegal card/.test(fault.wb.sub);
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errs.length === 0,
       `the week button tells the truth: broadcast ${ok1}, plans ${ok2}, fix ${ok3}, verdict and fold ${ok4}, refused ${ok5} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
