@@ -82,7 +82,7 @@ import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine
 import { buildingOf, companyOf } from './places';
 import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
-import { activePlans, applyEdits, feudEndOf, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
@@ -7373,18 +7373,11 @@ function headlinerCandidates(): Headliner[] {
 }
 /** The headliner plan, if one is running. */
 const headlinerPlan = (): Plan | undefined => game?.plans?.find((p) => p.headliner && !p.result && p.until >= game!.world.week + 1);
-/**
- * Why the headliner plan can't run, in the big-date tile's words: a wrestler gone ("Hale has left"), or the planner's own
- * check (`unavailableConflict`, the plans strip's "can't be booked together"), which counts anyone off this week's
- * roster. The 0.66.0 playtest (proposal A): the tile said "Headliner chosen" over a plan that couldn't run. Stopgap:
- * proposal B's plan check replaces this.
- */
+/** Why the headliner plan can't run, as the big-date tile says it (`headlinerOut`): a departure only, not a week out. */
 function headlinerOutOf(p: Plan | undefined): string | null {
   if (!p) return null;
-  const ctx = planCtx();
-  if (!unavailableConflict(p, ctx)) return null;
-  const gone = p.who.find((id) => /left|leaving|retired|released/.test(ctx.unavailable?.(id) ?? ''));
-  return gone ? `${nameOf(gone)} has left` : `${p.who.map(nameOf).join(' and ')} can no longer be booked`;
+  const why = planCtx().unavailable;
+  return why ? headlinerOut(p.who, nameOf, why) : null;
 }
 /** Make a pairing the Classic's headliner: one end plan for the Classic, replacing any earlier headliner or plan for the pair. */
 function pinHeadliner(a: string, b: string): void {
