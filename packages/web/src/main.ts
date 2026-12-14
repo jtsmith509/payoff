@@ -8478,13 +8478,61 @@ function budgetAdjustSection(v: OwnerView, o: OwnerDraft, set: (patch: Partial<O
 
 // ---- the cards ---------------------------------------------------------------------
 
+/**
+ * The cards' rules outside their panel (hub T4), so the frame's week button reads and runs them too: the latest draft,
+ * the promo rows, the running times, the builds and the open call, and the one approval rule (Codex, I126): no card over
+ * its time or with a flagged length, no card still being built, no call still open, no promo short of what it needs.
+ * `fallback` is the cards as the panel holds them when there's no draft; elsewhere the booker's proposal.
+ */
+function cardsRules(d: CardsDecision, fallback: WeekCards = d.proposal as WeekCards) {
+  /** The latest draft: every edit reads it, so earlier edits made without a re-render are never lost (I111). */
+  const latest = (): WeekCards => (game!.draft?.key === 'cards' ? game!.draft.value as WeekCards : fallback);
+  const cardOf = (which: 'loop' | 'big') => (which === 'loop' ? latest().loop : latest().big!);
+  const cardName = (which: 'loop' | 'big') => (which === 'loop' ? 'Loop' : cardOf('big').kind === 'tentpole' ? Cap(classicShort().replace(/^the /, '')) : 'Saturday');
+  /** The promo rules: a promo is a row in the running order, booked step by step. Without them the card is as it was. */
+  const promoRules = !!game!.world.promos;
+  /** A card's bouts in the night's order (the opener first), as the promo rows read them; the card shows them the other way up. */
+  const refsOf = (list: readonly MatchBooking[]): BoutRef[] => list.map((m) => ({ id: m.id, wrestlers: m.wrestlers }));
+  const sideOf = (id: string) => d.view.roster.find((r) => r.id === id)?.alignment ?? 'face';
+  /** The card's promos as drafts: the owner's once he has touched them, else the card's own, each placed. */
+  const draftsOf = (which: 'loop' | 'big'): PromoDraft[] => builds.promos?.[which]
+    ?? seedDrafts(cardOf(which).segments ?? [], refsOf(cardOf(which).matches)).map((p) => (p.wrestlerId ? { ...p, focus: p.focus ?? 'match', tone: p.tone ?? (sideOf(p.wrestlerId) === 'face' ? 'over' : 'heat') } : p));
+  /** The first promo that isn't ready on either card, with what it needs; null when every promo is. */
+  const promoBlock = (): { which: 'loop' | 'big'; id: string; text: string } | null => {
+    if (!promoRules) return null;
+    for (const which of ['loop', 'big'] as const) {
+      if (which === 'big' && !latest().big) continue;
+      const refs = refsOf(cardOf(which).matches);
+      for (const p of draftsOf(which)) { const r = promoReady(p, refs); if (r) return { which, id: p.id, text: `A promo on the ${cardName(which).toLowerCase()} card ${r}.` }; }
+    }
+    return null;
+  };
+  /** The minutes a card's promos take: every promo row, ready or not. */
+  const promoCountOf = (which: 'loop' | 'big') => (promoRules ? draftsOf(which).length : cardOf(which).segments?.length ?? 0);
+  const whichOf = (card: Card): 'loop' | 'big' => (card === latest().big ? 'big' : 'loop');
+  /** Under the promo rules (D211) every promo row counts, ready or not. */
+  const over = (card: Card) => { const tw = timeWithPromos(card.matches.map((m) => m.minutes), promoCountOf(whichOf(card)), card.kind, C); return tw.used > tw.limit; };
+  const anyOver = () => [latest().loop, latest().big].some((cd) => cd !== undefined && over(cd)) || badMinutes.size > 0;
+  const building = () => (['loop', 'big'] as const).filter((x) => touched(builds[x]) && (x === 'loop' || latest().big));
+  /** A call still open (BACKLOG 78; the final review): the week waits for it, from either card's tab. */
+  const calling = (): 'loop' | 'big' | null => (builds.big?.call && latest().big ? 'big' : builds.loop?.call ? 'loop' : null);
+  const blocked = () => anyOver() || building().length > 0 || calling() !== null || promoBlock() !== null;
+  return { latest, cardOf, cardName, promoRules, refsOf, draftsOf, promoBlock, promoCountOf, whichOf, anyOver, building, calling, blocked };
+}
+/** Approve the cards and run the week (the bar's Run week, now the week button's): nothing while the approval rule holds it. */
+function cardsApproval(d: CardsDecision, fallback?: WeekCards): { run: () => void; readonly blocked: boolean } {
+  const r = cardsRules(d, fallback);
+  return {
+    run: () => { if (r.blocked()) return; approvingCards = true; try { answerAndRun((a) => ({ ...a, cards: r.latest() })); } finally { approvingCards = false; } },
+    get blocked() { return r.blocked(); },
+  };
+}
 function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const cards = draftFor<WeekCards>('cards', () => structuredClone(d.proposal) as WeekCards);
   const roster = d.view.roster;
   const programOf = (a: string, b: string) => d.view.pairs.get(pairKeyOf(a, b))?.program ?? null;
-  /** The latest draft: every edit reads it, so earlier edits made without a re-render are never lost (I111). */
-  const latest = (): WeekCards => (game!.draft?.key === 'cards' ? game!.draft.value as WeekCards : cards);
-  const cardOf = (which: 'loop' | 'big') => (which === 'loop' ? latest().loop : latest().big!);
+  const rules = cardsRules(d, cards);
+  const { latest, cardOf, promoRules, refsOf, draftsOf, promoBlock, promoCountOf, whichOf, building, calling } = rules;
   /** Apply an edit to one card of the latest draft; drops promos whose speaker or target left the card, and says so. */
   const edit = (which: 'loop' | 'big', fn: (list: MatchBooking[]) => MatchBooking[], rerender = true) => {
     const all = latest(), card = cardOf(which);
@@ -8510,14 +8558,6 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   };
   const byId = (which: 'loop' | 'big', id: string, fn: (m: MatchBooking) => MatchBooking, rerender = true) => edit(which, (list) => list.map((m) => (m.id === id ? fn(m) : m)), rerender);
   // ---- promos as rows in the running order (D211) ----
-  /** The promo rules: a promo is a row in the running order, booked step by step. Without them the card is as it was. */
-  const promoRules = !!game!.world.promos;
-  /** A card's bouts in the night's order (the opener first), as the promo rows read them; the card shows them the other way up. */
-  const refsOf = (list: readonly MatchBooking[]): BoutRef[] => list.map((m) => ({ id: m.id, wrestlers: m.wrestlers }));
-  const sideOf = (id: string) => d.view.roster.find((r) => r.id === id)?.alignment ?? 'face';
-  /** The card's promos as drafts: the owner's once he has touched them, else the card's own, each placed. */
-  const draftsOf = (which: 'loop' | 'big'): PromoDraft[] => builds.promos?.[which]
-    ?? seedDrafts(cardOf(which).segments ?? [], refsOf(cardOf(which).matches)).map((p) => (p.wrestlerId ? { ...p, focus: p.focus ?? 'match', tone: p.tone ?? (sideOf(p.wrestlerId) === 'face' ? 'over' : 'heat') } : p));
   /** Book the promos: the drafts are kept for the week, and the card carries the ready ones. */
   const setPromos = (which: 'loop' | 'big', drafts: PromoDraft[], rerender = true) => {
     builds.promos = { ...builds.promos, [which]: drafts };
@@ -8533,19 +8573,6 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     if (!m) return 'a bout no longer on the card';
     return m === ms[ms.length - 1] ? 'the main event' : `${shortName(m.wrestlers[0])}–${shortName(m.wrestlers[1])}`;
   };
-  /** The first promo that isn't ready on either card, with what it needs; null when every promo is. */
-  const promoBlock = (): { which: 'loop' | 'big'; id: string; text: string } | null => {
-    if (!promoRules) return null;
-    for (const which of ['loop', 'big'] as const) {
-      if (which === 'big' && !latest().big) continue;
-      const refs = refsOf(cardOf(which).matches);
-      for (const p of draftsOf(which)) { const r = promoReady(p, refs); if (r) return { which, id: p.id, text: `A promo on the ${cardName(which).toLowerCase()} card ${r}.` }; }
-    }
-    return null;
-  };
-  /** The minutes a card's promos take: every promo row, ready or not. */
-  const promoCountOf = (which: 'loop' | 'big') => (promoRules ? draftsOf(which).length : cardOf(which).segments?.length ?? 0);
-  const whichOf = (card: Card): 'loop' | 'big' => (card === latest().big ? 'big' : 'loop');
   /** A promo moved to row `index` of the rows without it, placed after the bout above unless its speaker qualifies for the one below. */
   const placeAt = (which: 'loop' | 'big', p: PromoDraft, index: number): PromoDraft[] => {
     const refs = refsOf(cardOf(which).matches), without = draftsOf(which).filter((x) => x.id !== p.id);
@@ -8707,7 +8734,6 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const ringText = `${ring} minutes in the ring${promos ? `, ${used - ring} on the microphone` : ''}; ${used > limit ? `${used - limit} over` : `${limit - used} to spare`}.`;
     return { over: used > limit, text, ringText, used, limit };
   };
-  const anyOver = () => [latest().loop, latest().big].some((cd) => cd !== undefined && timeOf(cd).over) || badMinutes.size > 0;
   /** Typing a length updates the running time and the Approve button in place (no re-render, so the field keeps focus). */
   /** Every booking the pair has on this week's cards as they stand, with the booker's forecast stars (D125 E2). */
   const weekBookings = (a: string, b: string): WeekBooking[] => {
@@ -9891,12 +9917,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             f.kind === 'shorten' ? `Shorten the ${slotTitle(f.index, size).toLowerCase()} to ${f.to} min` : `Book ${f.size} bouts instead`))) : null) : null)),
   );
   };
-  const building = () => (['loop', 'big'] as const).filter((x) => touched(builds[x]) && (x === 'loop' || latest().big));
-  /** One approval rule (Codex, I126): no card over its time or with a flagged length, and no card still being built. Used at render, after inline edits, and again inside both handlers. */
-  /** A call still open (BACKLOG 78; the final review): the week waits for it, from either card's tab. */
-  const calling = (): 'loop' | 'big' | null => (builds.big?.call && latest().big ? 'big' : builds.loop?.call ? 'loop' : null);
-  const approvalBlocked = () => anyOver() || building().length > 0 || calling() !== null || promoBlock() !== null;
-  const approve = (run: boolean) => () => { if (approvalBlocked()) return; approvingCards = true; try { (run ? answerAndRun : answer)((a) => ({ ...a, cards: latest() })); } finally { approvingCards = false; } };
+  const approvalBlocked = rules.blocked;
+  const approve = (run: boolean) => (run ? cardsApproval(d, cards).run : () => { if (approvalBlocked()) return; approvingCards = true; try { answer((a) => ({ ...a, cards: latest() })); } finally { approvingCards = false; } });
   const tabs = latest().big ? h('div', { class: 'tabs card-tabs' }, (['loop', 'big'] as const).map((which) => {
     const cd = cardOf(which), over = timeOf(cd).over;
     return h('button', { id: `card-tab-${which}`, class: 'tab', 'aria-pressed': String(active === which), 'aria-controls': `${which}-card`, onclick: () => { cardTab = which; render(); } },
