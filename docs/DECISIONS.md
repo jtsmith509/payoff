@@ -450,6 +450,7 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *On a phone:* the week turn and last week's results fold to one line each above the call (640 px rule only).
 - *The guide:* its steps are the Office, the call, the run and the result; the call is the guide's main-event step.
 - *The Courier:* a week with a call leads with it: what was called against what ran, the forecast crowd a night against the house (Easy and Normal), the feud's heat before and after (words on Hard), and one decision for next week. The week in review ends on that decision. A delegated week has no lead.
+
 **D217. The title page opens on the painting, with PAYOFF on its plain right side** (the owner, 2026-12-14, on the live title at about 1000×560: "This is our homepage, and our primary image isn't fully visible on the homescreen with scrolling."; then "Go with PAYOFF on the painting"; spec `docs/superpowers/specs/2026-12-14-title-hero-design.md`, plan `docs/superpowers/plans/2026-12-14-title-hero.md`).
 - *Wide (above 640px):* one banner opens the page: the whole title painting at full strength, up to 1100px, with the kicker, PAYOFF and the tagline on its plain right 42% (the side the painting leaves quiet for a wordmark), sized to the banner and in fixed light ink whatever the theme; the menu and the footer follow. At 1000×560 the painting, Load Game and New Game all show without a scroll.
 - *Phones:* the banner is the painting's lit ring; the cover, with its double rules, sits under it. The flat fallback art never takes text on it.
