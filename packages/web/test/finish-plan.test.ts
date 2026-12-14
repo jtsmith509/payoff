@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fightersOf, planFinish, readFinishIndex, type Build, type DrawStep, type Fighter, type FigureBuild, type FinishIndex, type Layer, type Painting } from '../src/finish-plan';
@@ -11,8 +11,7 @@ const fig = (tag: string, tone?: 'a' | 'b'): FigureBuild => ({
   head: { chin: [5, 5], crown: [5, 0], rotate: -6, shade: 0.2, light: 'left' },
 });
 const builds = (side: string, tone?: 'a' | 'b'): Partial<Record<Build, FigureBuild>> =>
-  Object.fromEntries((['light', 'heavy', 'giant', 'lean', 'strong'] as Build[]).map((b) => [b, fig(`${id(side)}-${b}`, tone)]));
-const id = (s: string) => s;
+  Object.fromEntries((['light', 'heavy', 'giant', 'lean', 'strong'] as Build[]).map((b) => [b, fig(`${side}-${b}`, tone)]));
 const painting = (pid: string, extra: Partial<Painting> = {}): Painting => ({
   id: pid, hit: 0.5, order: ['ref', 'a', 'b'], base: L(`${pid}.webp`), thin: L('thin.webp'), react: L(`${pid}.webp`, 7),
   ropes: L(`${pid}.webp`, 8), cage: L('cage.webp'), ref: L(`${pid}.webp`, 9),
@@ -134,6 +133,7 @@ describe('planFinish', () => {
     expect(heads.map((h) => h.head)).toEqual([index.heads.abe, index.heads.abe]);
     expect(heads[0]!.place).toBe(t.figures.a.giant!.head);
     expect(heads[1]!.place).toBe(t.figures.b.giant!.head);
+    for (const side of ['a', 'b'] as const) expect(tintOf(p.moment.steps, t.figures[side].giant!.skin!)!.colour).toBe('#875c3e');
     const q = ok(planFinish(input({ b: { ...fb, head: 'abe', build: 'heavy' } }), index));
     const hs = q.moment.steps.filter((s) => s.op === 'head') as Extract<DrawStep, { op: 'head' }>[];
     expect(hs[1]!.place).toBe(t.figures.b.heavy!.head);
@@ -167,17 +167,22 @@ describe('readFinishIndex', () => {
 });
 
 describe('against the real index', () => {
-  const real = JSON.parse(readFileSync(join(__dirname, '../art/finishes/derived/index.json'), 'utf8')) as FinishIndex;
+  const derived = join(__dirname, '../art/finishes/derived');
+  const real = JSON.parse(readFileSync(join(derived, 'index.json'), 'utf8')) as FinishIndex;
   const files = new Set<string>();
   const walk = (v: unknown): void => {
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'file' && typeof x === 'string') files.add(x); else walk(x); }
   };
   walk(real);
-  it('tap, giant over light, plans and every file is in the index', () => {
+  it('every file the index names exists on disk', () => {
+    expect(files.size).toBeGreaterThan(0);
+    for (const f of files) expect(existsSync(join(derived, f)), f).toBe(true);
+  });
+  it('tap, giant over light, plans and every file it names exists on disk', () => {
     const p = ok(planFinish({ kind: 'tap', a: { id: 'a', build: 'giant', head: 'abe-slade', trunks: '#223344' }, b: { id: 'b', build: 'light', head: 'flash-radford', trunks: '#aa2222' }, house: 'strong', cage: false }, real));
     expect(p.files.length).toBeGreaterThan(0);
-    for (const f of p.files) expect(files.has(f)).toBe(true);
+    for (const f of p.files) expect(existsSync(join(derived, f)), f).toBe(true);
     expect(p.files).toContain(real.heads['abe-slade']!.file);
   });
 });
