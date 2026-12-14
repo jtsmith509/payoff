@@ -222,10 +222,15 @@ async function fresh(browser, init, opts = {}) {
 const title = (page) => page.textContent('#desk-title');
 /**
  * Whether Run the week is held (hub T4): the week button carries #approve-run only while the cards can be approved, so
- * a build still open (it reads Finish the card) or a held approval (disabled) both count, as the old bar's disabled
- * Run the week did.
+ * a build still open (it reads Finish the card) or a card the rules refuse (it reads Fix the card, hub T4a) both
+ * count, as the old bar's disabled Run the week did. The week button itself is never disabled.
  */
 const runHeld = (page) => page.evaluate(() => { const b = document.querySelector('#approve-run'); return !b || b.disabled; });
+/** The week button as it reads (hub T4a): its id, its label and the smaller line under it (null when it has none). */
+const weekButton = (page) => page.evaluate(() => {
+  const b = document.querySelector('[data-week-button]'), t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null);
+  return b ? { id: b.id, label: t(b.querySelector('.week-label')), sub: t(b.querySelector('.week-sub')) } : null;
+});
 /** The tabs across the top (D134 M1): open a view and read its text, or go back to This week's desk. */
 async function viewText(page, v) { await page.click(`#tab-${v}`); return page.textContent(`#view-${v}`); }
 /** On personal deals (D175) a week can open on a contract renewal before the Office: each taken at the ask. */
@@ -1870,7 +1875,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // has left the bar.
     await page.waitForSelector('#call-lock');
     await page.waitForTimeout(400);
-    const run = await page.$eval('#call-lock', (b) => { const w = document.querySelector('[data-week-button]'), r = w?.getBoundingClientRect(); return { inView: !!r && r.top >= 0 && r.bottom <= window.innerHeight && w.textContent === 'Call the main event', primary: b.classList.contains('primary'), text: b.textContent }; });
+    const run = await page.$eval('#call-lock', (b) => { const w = document.querySelector('[data-week-button]'), r = w?.getBoundingClientRect(); return { inView: !!r && r.top >= 0 && r.bottom <= window.innerHeight && w.querySelector('.week-label')?.textContent === 'Call the main event', primary: b.classList.contains('primary'), text: b.textContent }; });
     const primaries = (await page.$$('#action-bar .primary, .bar .primary')).length;
     const gone = !(await page.$('#run-booker'));
     check(run.inView && run.primary && /Lock & fill \w+ bouts/.test(run.text) && primaries <= 1 && gone && errors.length === 0, `${w}px: an ordinary week opens on the call, Lock its primary action, and the week button in view says so (${JSON.stringify(run)})`);
@@ -2423,12 +2428,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await lineup(page);
     // The call taken (BACKLOG 78), the bar's one primary is already Run week, and an inline edit keeps it so.
-    const before = await page.textContent('#approve-run');
-    const mainMin = await page.$eval('[id^="loop-"][id$="-minutes"]', (e) => e.id);
-    await page.fill('#' + mainMin, String(Number(await page.inputValue('#' + mainMin)) - 1));
+    const before = await page.textContent('#approve-run .week-label');
+    // A valid edit (hub T4a): a minute off the first bout that stays above its stipulation's floor. A length below the
+    // floor is refused, and the week button then truthfully reads Fix the card rather than a disabled Run the week.
+    for (const id of await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))) {
+      const v = Number(await page.inputValue('#' + id));
+      await page.fill('#' + id, String(v - 1));
+      if (!(await page.$(`#${id}-error:not([hidden])`))) break;
+      await page.fill('#' + id, String(v));
+    }
     // D146: the booker's Run gives way to Approve and run in the bar, still the one primary.
     const after = await page.evaluate(() => ({ booker: !!document.getElementById('run-booker'), primaries: [...document.querySelectorAll('#action-bar button.primary, [data-week-button]')].filter((x) => !x.hidden).length }))
-      .then(async (x) => ({ ...x, run: (await page.isVisible('#approve-run')) ? (await page.textContent('#approve-run')).trim() : '' }));
+      .then(async (x) => ({ ...x, run: (await page.isVisible('#approve-run')) ? (await page.textContent('#approve-run .week-label')).trim() : '' }));
     check(/Run the week/.test(before) && !after.booker && /Run the week/.test(after.run) && after.primaries === 1, `the call taken, Run the week (the week button, hub T4) is the one primary and stays so after an inline edit (${before.trim()} → ${after.run})`);
     // territory 2, week 47: the booker plans a Saturday blowoff (Feud-first's first, I240); build the loop, keep that feud going, complete and delegate
     await more(page); await page.click('#reset-cards');
@@ -5193,7 +5204,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const lines40 = await page.$$eval('#office-priority', (els) => els.map((e) => e.dataset.kind));
     await page.click('#confirm-owner');
     await page.waitForSelector('#approve-cards');
-    const bar = { review: (await page.textContent('#approve-cards')).trim(), run: (await page.textContent('#approve-run')).trim() };
+    const bar = { review: (await page.textContent('#approve-cards')).trim(), run: (await page.textContent('#approve-run .week-label')).trim() };
     // The shortlist (on This week from D209): three aligned lines, and its first candidate opened in the Feuds tab and back.
     await page.waitForSelector('#headliner-list');
     const rows = await page.$eval('#headliner-list li', (li) => ({ keys: [...li.querySelectorAll('.hl-rows .so-k')].map((k) => k.textContent), tops: [...li.querySelectorAll('.hl-rows .so-k')].map((k) => Math.round(k.getBoundingClientRect().left)) }));
@@ -11632,10 +11643,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `the frame's Preact root carries today's screens (root ${one}, after card ${afterCard.roots}/${afterCard.dialogs}, stepper ${stepper}→${focusKept}, feedback ${during}/${afterFeedback}, reload ${afterReload}; ${errors.join(' | ').slice(0, 200)})`);
     await ctx.close();
   }
-  // 190. The frame on a desktop (hub T4, spec §1): at 1100 and 700 px a new game's top bar holds the crest, the dates, the
+  // 190. The frame on a desktop (hub T4, spec §1): at 1100 and 800 px a new game's top bar holds the crest, the dates, the
   // next show, cash, the promotion's Prestige as a number and the Classic's countdown, a menu holding Save as…, Feedback,
   // Main menu and the territory, and the week button as its one primary; nothing in it overflows, the tabs run Home to
-  // Office below it, and no page's action bar sticks to the screen.
+  // Office below it, and no page's action bar sticks to the screen. At 700 px the frame is on its phone layout (the
+  // 760 px rule, hub T4a): the bottom bar shows, no Circuit tab is out, and nothing scrolls sideways.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
@@ -11663,14 +11675,22 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       };
     });
     const wide = await read();
-    await page.setViewportSize({ width: 700, height: 900 });
+    await page.setViewportSize({ width: 800, height: 900 });
     await page.waitForTimeout(100);
     const narrow = await read();
+    await page.setViewportSize({ width: 700, height: 900 });
+    await page.waitForTimeout(100);
+    const phone = await page.evaluate(() => ({
+      bottombar: !!document.querySelector('nav.bottombar')?.checkVisibility(),
+      circuit: [...document.querySelectorAll('#tab-circuit')].some((e) => e.checkVisibility()),
+      page: document.documentElement.scrollWidth,
+    }));
     const ok = (x) => !!x && x.brand.length === 5 && x.prestige === want && /^To the .*Classic \d+ wk$/.test(x.countdown) && x.menu.length === 4
       && x.tabs.join() === 'tab-home,tab-card,tab-roster,tab-feuds,tab-circuit,tab-books,tab-inbox,tab-office' && x.home === 'true'
       && x.primaries.length === 1 && x.primaries[0] && x.fits && x.out.length === 0 && x.bars.length > 0 && x.bars.every((p) => !/sticky|fixed/.test(p));
-    check(ok(wide) && ok(narrow) && narrow.below && errors.length === 0,
-      `the frame on a desktop: top bar, ${want}, the menu, the tabs and the week button at 1100 and 700 px (${JSON.stringify({ wide, narrow, errors }).slice(0, 900)})`);
+    const phoneOk = phone.bottombar && !phone.circuit && phone.page <= 700;
+    check(ok(wide) && ok(narrow) && narrow.below && phoneOk && errors.length === 0,
+      `the frame on a desktop: top bar, ${want}, the menu, the tabs and the week button at 1100 and 800 px; the phone layout at 700 (${JSON.stringify({ wide, narrow, phone, errors }).slice(0, 900)})`);
     await ctx.close();
   }
   // 191. The frame on a phone (hub T4, spec §1): at 390 px the top bar keeps the crest, the week, cash and Prestige; the
@@ -11706,14 +11726,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
   // 192. The week button walks a week (hub T4, spec §4): Answer or Call the main event, then Run the week once the call
-  // is locked, then On to next week on the results, then Home. A double-click on Run the week runs the week once and
-  // leaves its results showing: the second click is the stray half of the double press, not On to next week.
+  // is locked, then On to <next week> on the results, the week the results page names (hub T4a), then Home. A
+  // double-click on Run the week runs the week once and leaves its results showing: the second click is the stray half
+  // of the double press, not On to the next week.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const wb = () => page.evaluate(() => { const b = document.querySelector('[data-week-button]'); return b ? { id: b.id, label: b.textContent.replace(/\s+/g, ' ').trim() } : null; });
+    const wb = () => weekButton(page);
     const labels = [await wb()];
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#call-lock', { timeout: 60000 });
@@ -11723,11 +11744,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#approve-run');
     await page.waitForSelector('#results-continue', { timeout: 120000 });
     labels.push(await wb());
+    // The results page's own line: "Next: Continue to <week>."
+    const named = (await page.textContent('#results-next')).trim().replace(/^Next: Continue to /, '').replace(/\.$/, '');
     await page.click('#results-continue');
     await page.waitForSelector('#tab-home[aria-pressed="true"]', { timeout: 60000 });
     const home = !(await page.$('#results-continue'));
     const walked = /^(Answer: .+|Answer \d+ calls|Call the main event)$/.test(labels[0]?.label ?? '') && labels[1]?.label === 'Call the main event'
-      && labels[2]?.label === 'Run the week ▶' && labels[2]?.id === 'approve-run' && labels[3]?.label === 'On to next week ▶' && labels[3]?.id === 'results-continue' && home;
+      && labels[2]?.label === 'Run the week ▶' && labels[2]?.id === 'approve-run' && labels[3]?.label === `On to ${named} ▶` && /^Week \d+/.test(named) && labels[3]?.id === 'results-continue' && home;
     // The next week: the call locked, then a double-click on Run the week.
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
@@ -11746,8 +11769,140 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const s1 = await saved(page);
     const after = { reports: s1.reports.length - s0.reports.length, week: s1.world.week - s0.world.week, results: await page.evaluate(() => !!document.querySelector('#results-continue')) };
     check(walked && ready?.id === 'approve-run' && after.reports === 1 && after.week === 1 && after.results && errors.length === 0,
-      `the week button walks a week, and a double-click on Run the week runs it once (${JSON.stringify({ labels, ready, after, errors })})`);
+      `the week button walks a week, and a double-click on Run the week runs it once (${JSON.stringify({ labels, named, ready, after, errors })})`);
     await ctx.close();
+  }
+  // 203. The week button tells the truth at the week's edges (hub T4a, spec §4): on a broadcast week, with the call
+  // locked, it reads Approve the card ▶ and says the broadcast pick follows, then Answer: The broadcast pick; a card that
+  // breaks a pinned plan reads Answer: Your plans after Run, which lands on #plan-ask, and Run anyway there runs the week
+  // once; a card over its time reads Fix the card with #card-status's words and goes to the Card tab at the running
+  // time; Road's week 51 results read See the season's verdict ▶, and a fold's results See how it ended ▶ with the top
+  // bar's Prestige a dash; a save whose cards the engine refuses reads Answer: That won't work with the engine's message.
+  {
+    const out = {}, errs = [];
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 200) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    // 1. A broadcast week (the Channel 6 scenario's first broadcast, as check 101 plays it).
+    await part('broadcast', async (page) => {
+      await page.goto(PAGE + '?legacy');
+      await page.click('#new-game');
+      await page.click('#scenario-channel-6');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      const ahead = async () => {
+        await page.click('#tab-home');
+        await page.click('#play-ahead summary');
+        await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+        await page.click('#play-go');
+        await page.waitForSelector('#recap', { timeout: 180000 });
+        return page.textContent('#recap');
+      };
+      await ahead();
+      const stop = await ahead();
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      await takeCall(page);
+      const before = await weekButton(page);
+      await page.click('#approve-run');
+      await page.waitForSelector('#broadcast', { timeout: 60000 });
+      return { first: /first broadcast/.test(stop), before, after: await weekButton(page) };
+    });
+    // 2. Cards that break a pinned plan (the plan checks' protect pin on C0012, whom the booker's card has losing).
+    await part('plan', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      await takeCall(page);
+      await page.click('#tab-roster');
+      await page.click('#roster-board [data-wrestler="C0012"]');
+      await page.click('#pin-C0012');
+      await page.waitForSelector('#plan-kind-protect');
+      await page.click('#plan-pin');
+      await toWeek(page);
+      const ready = await weekButton(page);
+      const s0 = await saved(page);
+      await page.click('#approve-run');
+      await page.waitForSelector('#week-answer', { timeout: 60000 });
+      const asked = await weekButton(page);
+      await page.click('#week-answer');
+      await page.waitForTimeout(200);
+      const focus = await page.evaluate(() => document.activeElement?.id ?? null);
+      await page.click('#plan-anyway');
+      await page.waitForSelector('#results-next', { timeout: 120000 });
+      const s1 = await saved(page);
+      return { ready, asked, focus, reports: s1.reports.length - s0.reports.length };
+    });
+    // 3. A card over its time: the main event's length past what the loop card holds.
+    await part('fix', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      await takeCall(page);
+      const mm = await page.$eval('[id^="loop-"][id$="-minutes"]', (e) => e.id);
+      const [used, limit] = (await page.textContent('#loop-time')).match(/\d+/g).map(Number);
+      await page.fill('#' + mm, String(Math.min(60, Number(await page.inputValue('#' + mm)) + limit - used + 3)));
+      await page.waitForTimeout(100);
+      const wb = await weekButton(page);
+      const status = await page.evaluate(() => (document.querySelector('#card-status > span')?.textContent ?? '').trim());
+      await page.click('#week-card');
+      await page.waitForTimeout(200);
+      const landed = await page.evaluate(() => ({ card: !!document.querySelector('#tab-card[aria-pressed="true"]'), focus: document.activeElement?.id ?? null }));
+      return { wb, status, landed };
+    });
+    // 4. Road's week 51 results (check 59's path), then a fold's (check 48's: the cash taken away).
+    await part('verdict', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await playAheadTo(page, 'Week 51', '#recap');
+      await page.click('#delegate-run');
+      await page.waitForSelector('#results-screen', { timeout: 120000 });
+      return { wb: await weekButton(page) };
+    });
+    await part('fold', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.world.promotion.cash = -50000000; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#delegate-run');
+      await page.waitForSelector('#results-next', { timeout: 120000 });
+      const prestige = await page.evaluate(() => (document.querySelector('header.topbar [data-stat="prestige"]')?.textContent ?? '').replace(/\s+/g, ' ').trim());
+      return { wb: await weekButton(page), prestige };
+    });
+    // 5. A save whose cards the engine refuses: a wrestler booked in two bouts.
+    await part('fault', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#approve-cards');
+      await more(page); await page.click('#approve-cards');
+      await page.waitForSelector('#run-week');
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const m = s.answers.cards.loop.matches; m[0].wrestlers[0] = m[1].wrestlers[0]; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#change-decision', { timeout: 60000 });
+      const message = (await page.textContent('.desk p.error')).trim();
+      return { wb: await weekButton(page), message };
+    });
+    const { broadcast: b, plan, fix, verdict, fold, fault } = out;
+    const ok1 = !!b?.first && b.before?.label === 'Approve the card ▶' && b.before.sub === 'then the broadcast pick' && b.before.id === 'approve-run' && b.after?.label === 'Answer: The broadcast pick';
+    const ok2 = plan?.ready?.label === 'Run the week ▶' && plan.asked?.label === 'Answer: Your plans' && plan.focus === 'plan-ask' && plan.reports === 1;
+    const ok3 = fix?.wb?.label === 'Fix the card' && fix.wb.id === 'week-card' && !!fix.status && fix.wb.sub === fix.status && fix.landed?.card && fix.landed.focus === 'loop-time';
+    const ok4 = verdict?.wb?.label === 'See the season\'s verdict ▶' && fold?.wb?.label === 'See how it ended ▶' && fold.prestige === 'Prestige —';
+    const ok5 = fault?.wb?.label === 'Answer: That won\'t work' && fault.wb.id === 'week-answer' && !!fault.message && fault.wb.sub === fault.message;
+    check(ok1 && ok2 && ok3 && ok4 && ok5 && errs.length === 0,
+      `the week button tells the truth: broadcast ${ok1}, plans ${ok2}, fix ${ok3}, verdict and fold ${ok4}, refused ${ok5} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
   await browser.close();
   server.close();

@@ -11,39 +11,49 @@ const OFFICE_TITLE: Record<OfficeReason, string> = {
   changing: 'Office changes not confirmed',
 };
 
-/** The week's calls, ordered: owed, then waiting, then optional, each group in the order the week reaches them. */
+/**
+ * The week's calls, ordered: owed, then waiting, then optional, each group in the order the week reaches them. A refused
+ * answer comes first and stands for its own step, so that step's card isn't owed twice.
+ */
 export function callsFor(f: WeekFacts): Call[] {
   const owed: Call[] = [];
   const waiting: Call[] = [];
   const optional: Call[] = [];
   const beforeCards = f.step === 'renewal' || f.step === 'recovery' || f.step === 'owner';
+  const own = !f.fault;
 
-  if (f.step === 'renewal') {
+  if (f.fault) {
+    owed.push({ key: 'fault', kind: 'fault', stamp: 'owed', title: 'That won\'t work', line: f.fault.message, panel: 'step' });
+  }
+  if (f.step === 'renewal' && own) {
     owed.push({ key: 'renewal', kind: 'renewal', stamp: 'owed', title: f.who ? `Renewal — ${f.who}` : 'Renewals', line: 'A contract is up', panel: 'step', ...(f.who ? { who: f.who } : {}) });
   }
-  if (f.step === 'recovery') {
-    owed.push({ key: 'recovery', kind: 'recovery', stamp: 'owed', title: 'Recovery', line: 'Someone is hurt or worn down', panel: 'step' });
+  if (f.step === 'recovery' && own) {
+    owed.push({ key: 'recovery', kind: 'recovery', stamp: 'owed', title: 'Recovery', line: 'A broken finish to settle', panel: 'step' });
   }
   if (f.office) {
     owed.push({
       key: 'office', kind: 'office', stamp: 'owed', title: OFFICE_TITLE[f.office],
-      line: f.office === 'changing' ? 'Confirm or undo them' : `${f.bookerName} needs your answer`,
+      line: f.office === 'changing' ? 'Confirm them to go on' : `${f.bookerName} needs your answer`,
       panel: f.step === 'owner' ? 'step' : 'office',
     });
+  } else if (f.officeNext && (f.step === 'renewal' || f.step === 'recovery')) {
+    waiting.push({ key: 'office', kind: 'office', stamp: 'waiting', title: OFFICE_TITLE[f.officeNext], line: f.step === 'renewal' ? 'After the deals' : 'After the broken finish', panel: 'office' });
   }
   if (f.step === 'cards' && f.call === 'open') {
     owed.push({ key: 'call', kind: 'call', stamp: 'owed', title: 'Call the main event', line: 'Pick the finish, or book every bout yourself', panel: 'call' });
   } else if (f.step === 'cards' && f.call === 'building') {
-    owed.push({ key: 'call', kind: 'call', stamp: 'owed', title: 'Card in progress', line: 'Finish the card', panel: 'step' });
+    owed.push({ key: 'call', kind: 'call', stamp: 'owed', title: 'Card in progress', line: 'Finish the card', panel: 'step', tab: 'card' });
   } else if (beforeCards && (f.call === 'open' || f.call === 'building')) {
-    waiting.push({ key: 'call', kind: 'call', stamp: 'waiting', title: 'Call the main event', line: f.step === 'renewal' ? 'After the deals' : 'After the office', panel: 'call' });
+    const line = f.step === 'owner' || f.officeNext ? 'After the office' : f.step === 'renewal' ? 'After the deals' : 'After the broken finish';
+    waiting.push({ key: 'call', kind: 'call', stamp: 'waiting', title: 'Call the main event', line, panel: 'call' });
   }
-  if (f.step === 'broadcast') {
+  if (f.step === 'broadcast' && own) {
     owed.push({ key: 'broadcast', kind: 'broadcast', stamp: 'owed', title: 'The broadcast pick', line: 'Choose what goes on air', panel: 'step' });
-  } else if (f.broadcastLater) {
-    waiting.push({ key: 'broadcast', kind: 'broadcast', stamp: 'waiting', title: 'The broadcast pick', line: 'After the card', panel: 'step' });
+  } else if (f.broadcastLater && f.step !== 'broadcast') {
+    waiting.push({ key: 'broadcast', kind: 'broadcast', stamp: 'waiting', title: 'The broadcast pick', line: f.step === 'refusal' ? 'After the refusal' : 'After the card', panel: 'step' });
   }
-  if (f.step === 'refusal') {
+  if (f.step === 'refusal' && own) {
     owed.push({ key: 'refusal', kind: 'refusal', stamp: 'owed', title: f.who ? `Refusal — ${f.who}` : 'A refusal', line: 'A wrestler turned the booking down', panel: 'step', ...(f.who ? { who: f.who } : {}) });
   }
 

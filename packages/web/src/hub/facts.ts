@@ -11,9 +11,16 @@ export interface WeekFacts {
   step: StepKind;
   office: OfficeReason | null;          // non-null only when the Office is owed now
   who: string | null;                   // the renewal's or refusal's wrestler, by name
-  call: 'open' | 'building' | 'called' | 'booker'; // the main event at the cards step and after it
-  broadcastLater: boolean;              // a broadcast pick is due after the cards this week
+  /** The main event at the cards step and after it; 'mine' = the player's own card (a draft or answer that differs from the proposal, or bouts of their own) without a call. */
+  call: 'open' | 'building' | 'called' | 'mine' | 'booker';
+  broadcastLater: boolean;              // a broadcast pick follows this week (at the cards and refusal steps, and before them)
   results: boolean; review: boolean; finished: boolean;
+  /** What the results page continues to (continueLabel's branches); name = the next week's label or the year. */
+  resultsNext: { kind: 'week' | 'review' | 'verdict' | 'ended' | 'back'; name: string } | null;
+  planAsk: boolean;                     // a plan stop is waiting for an answer (#plan-ask)
+  cardsBlocked: { reason: string; focus: string } | null; // the card rules refuse the card: #card-status's text, the blocking row's id
+  fault: { key: string; message: string } | null; // the engine refused an answer (or the week hit a fault): the desk's message
+  officeNext: OfficeReason | null;      // at renewal/recovery: the Office will be owed next (any reason but 'held')
   underpaid: ReadonlyArray<{ id: string; name: string }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
   headliner: boolean;                   // week 40+ and no headliner plan yet
@@ -22,24 +29,28 @@ export interface WeekFacts {
   bookerName: string;
 }
 
-export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' | 'refusal' | 'underpaid' | 'prices' | 'headliner' | 'plans';
-export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string }
+export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' | 'refusal' | 'underpaid' | 'prices' | 'headliner' | 'plans' | 'fault';
+/** One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab). */
+export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View }
 
 export interface NextAction {
   label: string;
+  /** The second line: what pressing does, or where it stops. */
+  sub: string | null;
   id: 'week-answer' | 'week-call' | 'week-card' | 'approve-run' | 'run-week' | 'results-continue' | 'review-continue';
   act: 'panel' | 'card' | 'approve' | 'run' | 'continue' | 'review';
   panel?: PanelKey;
+  /** The element the Card tab focuses (Fix the card). */
+  focus?: string;
 }
 
-/** What the top bar and tabs read. Cash is in cents. */
+/** What the top bar and tabs read. Cash is in cents; Prestige is null with no promotion (a fold). The Inbox has no count. */
 export interface FrameFacts {
   view: View;
   cash: number;
-  prestige: number;
+  prestige: number | null;
   countdown: { id: string; label: string; weeks: number } | null;
   owed: number;
-  inboxUnread: number;
   results: boolean;
   review: boolean;
 }

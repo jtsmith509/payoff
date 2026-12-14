@@ -2474,6 +2474,19 @@ function draftFor<T>(key: string, init: () => T): T {
 
 // ---- rendering -------------------------------------------------------------------
 
+/** The page's nodes the frame last went around, so an inline edit can redraw the frame alone (refreshFrame). */
+let frameContent: readonly Node[] | null = null;
+/**
+ * Redraw the frame around the same page nodes (hub T4a): the week button follows an edit made without a re-render (a
+ * running time), and the page, hosted unchanged, keeps its focus. Not while a dialog stands beside the frame.
+ */
+function refreshFrame(): void {
+  const app = document.getElementById('app');
+  // Only the frame's root in #app: no dialog beside it, and not the stale-tab screen in its place.
+  if (!app || !frameContent || !game || otherTab || (screen !== 'play' && screen !== 'end') || app.childElementCount !== 1 || app.firstElementChild?.id !== 'frame-root') return;
+  mountApp(app, { inGame: true, content: frameContent, ...frameProps() });
+}
+
 function render(): void {
   const app = document.getElementById('app')!;
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
@@ -2492,7 +2505,8 @@ function render(): void {
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   const content = screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen();
   // In a game, the frame goes around the page (hub T4): built after it, from the state the page has just settled.
-  mountApp(app, game && (screen === 'play' || screen === 'end') ? { inGame: true, content, ...frameProps() } : { inGame: false, content });
+  frameContent = game && (screen === 'play' || screen === 'end') ? content : null;
+  mountApp(app, frameContent ? { inGame: true, content: frameContent, ...frameProps() } : { inGame: false, content });
   if (feedback) {
     const dlg = feedbackDialog();
     app.append(dlg);
@@ -3212,7 +3226,7 @@ function frameBrand(): FrameBrand {
   const crest = p ? h('button', { class: 'crest', id: 'mast-crest', title: `${p.name} · ${profile().brand.label}`, 'aria-label': `${p.name}: the promotion's card`, style: `--brand-a: ${profile().brand.primary}; --brand-b: ${profile().brand.secondary}`, onclick: () => openWorldCard({ kind: 'promotion', back: 'mast-crest' }) }, profile().shortName)
     : h('span', { class: 'crest' }, profile().shortName);
   // The menu's way back (focus) is its own button, the page's on a phone: the links inside close with it.
-  const back = () => (typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches ? 'more-open' : 'menu-open');
+  const back = () => (typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches ? 'more-open' : 'menu-open');
   return {
     crest,
     dates: h('div', { class: 'tb-title' }, h('span', { class: 'promo' }, p?.name ?? 'Out of business'),
@@ -3304,12 +3318,15 @@ function deskOnScreen(): boolean {
 
 // ---- the frame's facts (hub T4) ----------------------------------------------------------------------------------------
 
-/** Why this week's Office is owed (officeOwedNow's inputs, in the order a player meets them), or null. */
-function officeReason(d: Extract<Decision, { kind: 'owner' }>): OfficeReason | null {
+/**
+ * Why this week's Office is owed (officeOwedNow's inputs, in the order a player meets them), or null. From the week's
+ * calendar, so the renewals and a broken finish ahead of the Office can say it is owed next.
+ */
+function officeReason(cal: Parameters<typeof isEventBudgetWeek>[0]): OfficeReason | null {
   const g = game!, gs = g.guide?.step;
   if (g.officeOpen === g.world.week + 1) return 'changing';
   if (g.reports.length === 0) return 'opening';
-  if (isEventBudgetWeek(d.view.calendar, C)) return 'budget';
+  if (isEventBudgetWeek(cal, C)) return 'budget';
   if (tvOfferDue(g.world)) return 'tv';
   if (commissionDue(g.world)) return 'commission';
   if (satVisitor()) return 'visitor';
@@ -3344,18 +3361,30 @@ function weekFacts(): WeekFacts {
   const d = s?.kind === 'decision' ? s.decision : null;
   const before = at === 'renewal' || at === 'recovery' || at === 'owner';
   const rules = d?.kind === 'cards' ? cardsRules(d) : null;
-  const called = g.called?.week === wk ? 'called' : 'booker';
+  // The player's own card without a call (hub T4a): a draft that differs from the booker's, or bouts of their own (a
+  // card built bout by bout never sets the call), so it never reads as the booker's.
+  const own = (g.mine?.week === wk && g.mine.ids.length > 0) || (!!rules && d?.kind === 'cards' && (!!builds.promos || JSON.stringify(rules.latest()) !== JSON.stringify(d.proposal)));
+  const called = g.called?.week === wk ? 'called' : own ? 'mine' : 'booker';
   const results = resultsDueNow();
+  const last = g.reports.at(-1);
   const promo = w.promotion;
+  const ahead = at === 'renewal' || at === 'recovery' ? officeReason(calendarWeek(wk)) : null;
   return {
     step: at,
-    office: d?.kind === 'owner' ? officeReason(d) ?? 'held' : null,
+    office: d?.kind === 'owner' ? officeReason(d.view.calendar) ?? 'held' : null,
     who: d?.kind === 'renewal' || d?.kind === 'refusal' ? nameOf(d.situation.wrestlerId) : null,
     call: rules ? (rules.calling() ? 'open' : rules.building().length ? 'building' : called) : before ? 'open' : called,
-    broadcastLater: (before || at === 'cards') && !g.answers.broadcast && onAir(w.tv, wk),
+    // A broadcast pick follows the cards and any refusal (the engine's order), until it is answered.
+    broadcastLater: (before || at === 'cards' || at === 'refusal') && !g.answers.broadcast && onAir(w.tv, wk),
     results,
     review: !results && !!dueReview(),
     finished: screen === 'end',
+    resultsNext: results && last ? resultsNextOf(last) : null,
+    planAsk: !!planAsk && s?.kind === 'done' && planAsk.key === planKey(s.result),
+    // The card rules' own refusal, as #card-status says it: only while no call or build holds the card (they say so themselves).
+    cardsBlocked: rules && !rules.calling() && !rules.building().length ? rules.problem() : null,
+    fault: s?.kind === 'invalid' ? { key: s.key, message: plainRejection(s.message) } : s?.kind === 'error' ? { key: 'error', message: s.message } : null,
+    officeNext: ahead && ahead !== 'held' ? ahead : null,
     underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id) })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
     headliner: !champRun() && !beltRun() && !tvRun() && !satRun() && wk <= classicWeek() && decemberOpen() && !headlinerPlan(),
@@ -3368,17 +3397,16 @@ function weekFacts(): WeekFacts {
 function frameFacts(wf: WeekFacts, calls: readonly Call[]): FrameFacts {
   const p = game!.world.promotion;
   return {
-    view, cash: p?.cash ?? 0, prestige: p?.prestige ?? 0, countdown: countdown(),
+    // A fold keeps the promotion's last figures in the world, but it has no standing: the top bar reads a dash.
+    view, cash: p?.cash ?? 0, prestige: p && game!.world.status !== 'folded' ? p.prestige : null, countdown: countdown(),
     // The answers due this week (spec §7), the main event's own call aside; none while the first-week guide leads.
     owed: game!.guide ? 0 : calls.filter((c) => c.stamp === 'owed' && c.kind !== 'call').length,
-    inboxUnread: 0,
     // The tabs step aside while the results or the year's review are on Home (spec §5).
     results: wf.results && view === 'home', review: wf.review && view === 'home',
   };
 }
-/** The week button's action (spec §4); none while the week stands on a refused answer or a fault, whose desk says what to do. */
+/** The week button's action (spec §4); a refused answer or a fault reads Answer: That won't work, with the desk's message. */
 function weekAction(wf: WeekFacts, calls: readonly Call[]): NextAction | null {
-  if (!wf.results && !wf.review && (step?.kind === 'invalid' || step?.kind === 'error')) return null;
   return nextAction(wf, calls);
 }
 /** Continue past the year's review (D148): the year is marked read and the week ahead opens. */
@@ -3391,16 +3419,41 @@ function continueReview(): void {
   save();
   render();
 }
+/** The Card tab at the row that blocks the card (Fix the card): its card's tab, the row in view and focused. */
+function toBlockingRow(focus: string): void {
+  view = 'card';
+  dialogFor = null;
+  cardTab = focus.startsWith('big') ? 'big' : 'loop';
+  render();
+  const el = document.getElementById(focus);
+  if (!el) return;
+  // A running time or a promo row is not a control: it takes focus for this visit only (the next render rebuilds it).
+  if (!el.matches('button, input, select, textarea, a[href], summary, [tabindex]')) el.tabIndex = -1;
+  el.scrollIntoView({ block: 'center' });
+  el.focus({ preventScroll: true });
+}
 /**
  * Press the week button (spec §4). Until the panels arrive (hub T5), a call goes to the tab that holds it: the Office's
- * to the Office tab, the main event's and the card's to the Card tab, any other step's to Home's desk.
+ * to the Office tab, the main event's and the card's to the Card tab, any other step's to Home's desk. Fix the card goes
+ * to its blocking row; a plan stop to Home's #plan-ask (until the plans panel); a refused answer to Home's desk.
  */
 function runNext(a: NextAction): void {
   const s = step;
   if (a.act === 'run') { if (s?.kind === 'done') commitWeek(s.result); return; }
-  if (a.act === 'approve') { if (s?.kind === 'decision' && s.decision.kind === 'cards') cardsApproval(s.decision).run(); return; }
+  if (a.act === 'approve') {
+    if (s?.kind !== 'decision' || s.decision.kind !== 'cards') return;
+    const approval = cardsApproval(s.decision);
+    if (!approval.blocked) { approval.run(); return; }
+    // An inline edit broke the card since the button was drawn: the press goes where Fix the card would.
+    const problem = cardsRules(s.decision).problem();
+    if (problem) toBlockingRow(problem.focus); else render();
+    return;
+  }
   if (a.act === 'continue') { continueFromResults(); return; }
   if (a.act === 'review') { continueReview(); return; }
+  if (a.act === 'card' && a.focus) { toBlockingRow(a.focus); return; }
+  if (s?.kind === 'invalid' || s?.kind === 'error') { view = 'home'; dialogFor = null; focusDesk = true; render(); return; }
+  if (a.panel === 'plans') { view = 'home'; dialogFor = null; focusAfter = planAsk ? 'plan-ask' : 'plans-strip'; render(); return; }
   const at = stepKindOf(s);
   const to: View = a.act === 'card' || a.panel === 'call' || (a.panel === 'step' && at === 'cards') ? 'card' : a.panel === 'office' || (a.panel === 'step' && at === 'owner') ? 'office' : 'home';
   if (to === 'home') { view = 'home'; focusDesk = true; render(); return; }
@@ -3411,14 +3464,12 @@ function frameProps(): FrameProps {
   const wf = weekFacts(), calls = callsFor(wf);
   const week = weekAction(wf, calls);
   const fm = frameModel(frameFacts(wf, calls));
-  const s = step;
   // A finished run's finale stands alone: no tabs, the menu still there.
   const finale = screen === 'end' && !lastPaperDue();
   return {
     frame: finale ? { ...fm, tabsHidden: true } : fm,
     brand: frameBrand(),
     week,
-    weekBlocked: week?.act === 'approve' && s?.kind === 'decision' && s.decision.kind === 'cards' ? cardsApproval(s.decision).blocked : false,
     onWeek: () => { if (week) runNext(week); },
     onTab: (v) => openFile(v),
     banners: finale ? [] : banners(),
@@ -4631,7 +4682,8 @@ function viewPanel(v: Exclude<View, 'home'>): HTMLElement {
 function stepElsewhere(tab: 'card' | 'office'): HTMLElement {
   const at = stepKindOf(step);
   const NAMES: Record<StepKind, string> = { renewal: 'the contract renewals', recovery: 'the broken finish', owner: 'the office', cards: 'the cards', broadcast: 'the broadcast pick', refusal: 'a refusal', run: 'running the week' };
-  const ORDER: StepKind[] = ['renewal', 'recovery', 'owner', 'cards', 'broadcast', 'refusal', 'run'];
+  // The engine's order: a broken finish, the renewals, the Office, the cards, a refusal, the broadcast pick, the run.
+  const ORDER: StepKind[] = ['recovery', 'renewal', 'owner', 'cards', 'refusal', 'broadcast', 'run'];
   const mine: StepKind = tab === 'card' ? 'cards' : 'owner';
   const text = ORDER.indexOf(at) < ORDER.indexOf(mine) ? `First this week: ${NAMES[at]}.` : `${tab === 'card' ? 'The cards are' : 'The office is'} settled for this week. Now: ${NAMES[at]}.`;
   const to: View = at === 'cards' ? 'card' : at === 'owner' ? 'office' : 'home';
@@ -8678,7 +8730,19 @@ function cardsRules(d: CardsDecision, fallback: WeekCards = d.proposal as WeekCa
   /** A call still open (BACKLOG 78; the final review): the week waits for it, from either card's tab. */
   const calling = (): 'loop' | 'big' | null => (builds.big?.call && latest().big ? 'big' : builds.loop?.call ? 'loop' : null);
   const blocked = () => anyOver() || building().length > 0 || calling() !== null || promoBlock() !== null;
-  return { latest, cardOf, cardName, promoRules, refsOf, draftsOf, promoBlock, promoCountOf, whichOf, anyOver, building, calling, blocked };
+  /**
+   * What the card rules refuse, as the bar's status says it (#card-status), and the row to go to: a length to fix, the
+   * minutes over, or a promo short of what it needs. Null when the card fits (a call or a build says so itself).
+   */
+  const problem = (): { reason: string; focus: string } | null => {
+    const minutesOver = (cd: Card) => { const tw = timeWithPromos(cd.matches.map((m) => m.minutes), promoCountOf(whichOf(cd)), cd.kind, C); return tw.used - tw.limit; };
+    const over = (['loop', 'big'] as const).filter((x) => (x === 'loop' || latest().big) && minutesOver(cardOf(x)) > 0);
+    const pb = promoBlock();
+    if (badMinutes.size) return { reason: `${badMinutes.size} length${badMinutes.size === 1 ? '' : 's'} to fix`, focus: [...badMinutes.keys()][0]! };
+    if (over.length) return { reason: over.map((x) => `${minutesOver(cardOf(x))} min over on the ${cardName(x).toLowerCase()} card`).join(' · '), focus: `${over[0]}-time` };
+    return pb ? { reason: pb.text, focus: `${pb.which}-promo-${pb.id}` } : null;
+  };
+  return { latest, cardOf, cardName, promoRules, refsOf, draftsOf, promoBlock, promoCountOf, whichOf, anyOver, building, calling, blocked, problem };
 }
 /** Approve the cards and run the week (the bar's Run week, now the week button's): nothing while the approval rule holds it. */
 function cardsApproval(d: CardsDecision, fallback?: WeekCards): { run: () => void; readonly blocked: boolean } {
@@ -8693,7 +8757,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const roster = d.view.roster;
   const programOf = (a: string, b: string) => d.view.pairs.get(pairKeyOf(a, b))?.program ?? null;
   const rules = cardsRules(d, cards);
-  const { latest, cardOf, promoRules, refsOf, draftsOf, promoBlock, promoCountOf, whichOf, building, calling } = rules;
+  const { latest, cardOf, promoRules, refsOf, draftsOf, promoCountOf, whichOf, building, calling } = rules;
   /** Apply an edit to one card of the latest draft; drops promos whose speaker or target left the card, and says so. */
   const edit = (which: 'loop' | 'big', fn: (list: MatchBooking[]) => MatchBooking[], rerender = true) => {
     const all = latest(), card = cardOf(which);
@@ -9009,8 +9073,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     if (ringEl) ringEl.textContent = t.ringText;
     const tab = document.getElementById(`${which}-tab-time`), cd = cardOf(which);
     if (tab) { tab.textContent = `${t.used}/${t.limit}`; tab.className = `num${t.over ? ' bad' : ''}`; void cd; }
-    // Review changes and the week button's Run the week follow the draft too (Codex, I141; hub T4).
-    for (const bid of ['approve-cards', 'approve-run']) { const b = document.getElementById(bid) as HTMLButtonElement | null; if (b) b.disabled = approvalBlocked(); }
+    // Review changes follows the draft too (Codex, I141); the week button is redrawn in place, so it reads Fix the card
+    // with the reason as soon as a length breaks the card (hub T4a), and the field keeps its focus.
+    const ac = document.getElementById('approve-cards') as HTMLButtonElement | null;
+    if (ac) ac.disabled = approvalBlocked();
+    refreshFrame();
     const same = !badMinutes.size && JSON.stringify(latest()) === JSON.stringify(d.proposal) && !builds.promos;
     // The booker's own run gives way once the cards differ, leaving one primary (D146).
     if (!document.querySelector('.builder') && !builds.loop && !builds.big) syncWeekBar(same);
@@ -9025,15 +9092,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const cardName = (which: 'loop' | 'big') => (which === 'loop' ? 'Loop' : cardOf('big').kind === 'tentpole' ? Cap(classicShort().replace(/^the /, '')) : 'Saturday');
   /** The sticky bar's status (D119 item 6): what's over, what's flagged, and a way to the first problem. */
   const cardStatus = (): HTMLElement => {
-    const which = (['loop', 'big'] as const).filter((x) => x === 'loop' || latest().big);
-    const over = which.filter((x) => timeOf(cardOf(x)).over).map((x) => `${timeOf(cardOf(x)).used - timeOf(cardOf(x)).limit} min over on the ${cardName(x).toLowerCase()} card`);
-    // Problems only (D183): the minutes are on the card and on its tab, so a card that fits says nothing here.
-    const pb = promoBlock();
-    const text = badMinutes.size ? `${badMinutes.size} length${badMinutes.size === 1 ? '' : 's'} to fix` : over.length ? over.join(' · ') : pb ? pb.text : '';
-    const firstBad = [...badMinutes.keys()][0] ?? (over.length ? `${which.find((x) => timeOf(cardOf(x)).over)}-time` : pb ? `${pb.which}-promo-${pb.id}` : null);
+    // Problems only (D183): the minutes are on the card and on its tab, so a card that fits says nothing here. The week
+    // button's Fix the card reads the same words (hub T4a).
+    const p = rules.problem();
     return h('div', { class: 'row', id: 'card-status' },
-      h('span', { class: badMinutes.size || over.length || pb ? 'error' : 'note num', 'aria-live': 'polite' }, text),
-      firstBad ? h('button', { class: 'link', id: 'first-error', onclick: () => goTo(firstBad) }, 'Go to it') : null);
+      h('span', { class: p ? 'error' : 'note num', 'aria-live': 'polite' }, p?.reason ?? ''),
+      p ? h('button', { class: 'link', id: 'first-error', onclick: () => goTo(p.focus) }, 'Go to it') : null);
   };
   /** Show the card holding an element (switching tabs if needed) and focus it. */
   const goTo = (elId: string) => {
@@ -12239,12 +12303,17 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
 }
 /** The run's last week is still to be read (D140; Codex R12): its paper comes before the finale. */
 const lastPaperDue = () => !!game && game.resultsDue !== undefined && game.reports.at(-1)?.week === game.resultsDue;
-/** Where Continue on a paper leads, in words: the finale, the year's review, or the next week. */
+/** Where Continue on a paper leads: the finale (a fold's or the season's verdict), the year's review, back, or the next week. */
+function resultsNextOf(r: WeekReport): NonNullable<WeekFacts['resultsNext']> {
+  if (screen === 'end') return { kind: game!.world.status === 'folded' || !game!.world.promotion ? 'ended' : 'verdict', name: '' };
+  if (game!.resultsDue === r.week && scorecard() && closesYear(r.week)) return { kind: 'review', name: yearName(calendarWeek(r.week).year) };
+  if (resultsOpen && game!.resultsDue !== r.week) return { kind: 'back', name: '' };
+  return { kind: 'week', name: weekLabel(game!.world.week + 1).replace(/^Year \d+ · /, '') };
+}
+/** Where Continue on a paper leads, in words (the results bar's Next line; the week button words the same place). */
 function continueLabel(r: WeekReport): string {
-  if (screen === 'end') return game!.world.status === 'folded' || !game!.world.promotion ? 'See how it ended' : 'See the season\'s verdict';
-  if (game!.resultsDue === r.week && scorecard() && closesYear(r.week)) return `Review ${yearName(calendarWeek(r.week).year)}`;
-  if (resultsOpen && game!.resultsDue !== r.week) return 'Back to this week';
-  return `Continue to ${weekLabel(game!.world.week + 1).replace(/^Year \d+ · /, '')}`;
+  const n = resultsNextOf(r);
+  return n.kind === 'ended' ? 'See how it ended' : n.kind === 'verdict' ? 'See the season\'s verdict' : n.kind === 'review' ? `Review ${n.name}` : n.kind === 'back' ? 'Back to this week' : `Continue to ${n.name}`;
 }
 /** Leave the results for the week ahead. */
 function continueFromResults(): void {

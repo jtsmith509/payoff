@@ -17,9 +17,8 @@ export interface FrameBrand { crest: Node; dates: Node; nextShow: Node | null; m
 export interface FrameProps {
   frame: FrameModel;
   brand: FrameBrand;
+  /** The week button: never disabled (a blocked card reads Fix the card and goes there). */
   week: NextAction | null;
-  /** The week button can't run yet (the cards' approval rule): shown disabled, as the bar's Run week was. */
-  weekBlocked: boolean;
   onWeek: () => void;
   onTab: (v: View) => void;
   /** The storage warning, the unsaved finale, the playtest banner and the start notice, above the page. */
@@ -30,8 +29,8 @@ export interface FrameProps {
   guard: (el: HTMLElement) => void;
 }
 
-/** The page's phone rule. */
-const PHONE = '(max-width: 640px)';
+/** The frame's phone rule (spec §1, the approved mock's 760 px); the old pages keep their own 640 px rules. */
+const PHONE = '(max-width: 760px)';
 function usePhone(): boolean {
   const [phone, setPhone] = useState(() => typeof matchMedia === 'function' && matchMedia(PHONE).matches);
   useEffect(() => {
@@ -113,23 +112,38 @@ function Countdown({ frame }: { frame: FrameModel }) {
   return c ? <Stat stat="countdown" id={c.id} label={c.label} value={`${c.weeks} wk`} /> : null;
 }
 
-/** The week button (spec §4): the frame's one primary, labelled with what the week needs next. */
-function WeekButton({ week, blocked, onWeek, guard }: { week: NextAction; blocked: boolean; onWeek: () => void; guard: (el: HTMLElement) => void }) {
-  const wrap = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
+/**
+ * The week button (spec §4): the frame's one primary, labelled with what the week needs next, and under it a smaller
+ * line saying what pressing does or where it stops. Its name is the label; the line describes it. A new label is said
+ * once, from a polite live region in the wrapper (not at mount: only a change is news).
+ */
+function WeekButton({ week, onWeek, guard }: { week: NextAction; onWeek: () => void; guard: (el: HTMLElement) => void }) {
+  const wrap = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null), live = useRef<HTMLSpanElement>(null);
+  const shown = useRef<string | null>(null);
   // Once per element: the guard listens on the wrapper while capturing, ahead of the button's own handler.
   useLayoutEffect(() => { if (wrap.current) guard(wrap.current); }, []);
-  // Every render: an inline edit can set its state between renders (the running time), and the render's answer stands.
+  // Every render: the guide's outline is put back after each render, and nothing hides or disables the button.
   useLayoutEffect(() => {
     const b = btn.current;
     if (!b) return;
-    // The render's own class and state: the guide's outline is put back after each render, and nothing hides it.
     b.className = 'primary';
     b.hidden = false;
-    b.disabled = blocked;
+    b.disabled = false;
   });
+  // Written straight into the region, not through state: a re-render of its own would put back the button's class
+  // after the page outlined it for the first-week guide.
+  useEffect(() => {
+    const now = `${week.id}|${week.label}`;
+    if (shown.current !== null && shown.current !== now && live.current) live.current.textContent = week.label;
+    shown.current = now;
+  }, [week.id, week.label]);
   return (
     <div class="week-button" ref={wrap}>
-      <button type="button" ref={btn} class="primary" id={week.id} data-week-button="" onClick={onWeek}>{week.label}</button>
+      <button type="button" ref={btn} class="primary" id={week.id} data-week-button="" aria-labelledby="week-label" aria-describedby={week.sub ? 'week-sub' : undefined} onClick={onWeek}>
+        <span class="week-label" id="week-label">{week.label}</span>
+        {week.sub ? <span class="week-sub" id="week-sub">{week.sub}</span> : null}
+      </button>
+      <span class="visually-hidden" role="status" aria-live="polite" ref={live} />
     </div>
   );
 }
@@ -150,7 +164,7 @@ function TopBar(p: FrameProps & { phone: boolean }) {
           <Legacy nodes={p.brand.menu} />
         </Sheet>
       )}
-      {!p.phone && p.week ? <WeekButton week={p.week} blocked={p.weekBlocked} onWeek={p.onWeek} guard={p.guard} /> : null}
+      {!p.phone && p.week ? <WeekButton week={p.week} onWeek={p.onWeek} guard={p.guard} /> : null}
     </header>
   );
 }
@@ -163,14 +177,14 @@ function Tabs({ frame, onTab }: { frame: FrameModel; onTab: (v: View) => void })
 function BottomBar(p: FrameProps) {
   const dock = useHeightVar<HTMLDivElement>('--dock-h');
   const tab = (v: View) => p.frame.tabs.find((t) => t.view === v)!;
+  // More carries no count: the Inbox has none, and the answers owed are on Home.
   const more = p.frame.more.map(tab);
-  const moreBadge = more.reduce((n, t) => n + (t.badge ?? 0), 0);
   return (
     <div class="week-dock" ref={dock}>
-      {p.week ? <WeekButton week={p.week} blocked={p.weekBlocked} onWeek={p.onWeek} guard={p.guard} /> : null}
+      {p.week ? <WeekButton week={p.week} onWeek={p.onWeek} guard={p.guard} /> : null}
       <nav class="bottombar" aria-label="Views">
         {p.frame.tabsHidden ? null : p.frame.phoneTabs.map((v) => <TabButton key={v} tab={tab(v)} onTab={p.onTab} />)}
-        <Sheet id="more" buttonId="more-open" sheetId="more-sheet" label="More" summary={<><span class="tab-label">More</span>{moreBadge && !p.frame.tabsHidden ? <em class="tab-count">{moreBadge}</em> : null}</>}>
+        <Sheet id="more" buttonId="more-open" sheetId="more-sheet" label="More" summary={<span class="tab-label">More</span>}>
           {p.frame.tabsHidden ? null : <div class="more-views">{more.map((t) => <TabButton key={t.view} tab={t} onTab={p.onTab} />)}</div>}
           <div class="more-facts">
             {p.brand.nextShow ? <Legacy nodes={[p.brand.nextShow]} /> : null}

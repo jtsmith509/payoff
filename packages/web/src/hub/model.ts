@@ -3,7 +3,8 @@ import type { Call, FrameFacts, HubFacts, View } from './facts';
 /** Whole dollars from cents, as the masthead's own `dollars()` in main.ts words it. */
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
 
-export const prestigeText = (p: number): string => `Prestige ${Math.max(0, Math.round(p)).toLocaleString('en-US')}`;
+/** The promotion's Prestige on the top bar; a dash with no promotion (a fold) or no number. */
+export const prestigeText = (p: number | null): string => (p === null || !Number.isFinite(p) ? 'Prestige —' : `Prestige ${Math.max(0, Math.round(p)).toLocaleString('en-US')}`);
 
 export type ChangeDir = 'up' | 'down' | 'flat';
 /** A change figure with its arrow (colour never carries it alone). Rounding the delta is the caller's. */
@@ -33,10 +34,8 @@ export interface FrameModel {
 }
 
 export function frameModel(f: FrameFacts): FrameModel {
-  const badge = (view: View): number | null => {
-    const n = view === 'home' ? f.owed : view === 'inbox' ? f.inboxUnread : 0;
-    return n > 0 ? n : null;
-  };
+  // Only Home counts (the answers owed); the Inbox carries no count, since mail never needs an answer.
+  const badge = (view: View): number | null => (view === 'home' && f.owed > 0 ? f.owed : null);
   return {
     cash: dollars(f.cash),
     prestige: prestigeText(f.prestige),
@@ -48,7 +47,7 @@ export function frameModel(f: FrameFacts): FrameModel {
   };
 }
 
-export type BigState = 'office-first' | 'call' | 'building' | 'locked' | 'booker';
+export type BigState = 'office-first' | 'call' | 'building' | 'locked' | 'mine' | 'booker';
 export type Tile =
   | { kind: 'star'; id: string; name: string; power: number }
   | { kind: 'feud'; aId: string; bId: string; aName: string; bName: string; heat: number; change: ReturnType<typeof changeMark> }
@@ -66,6 +65,7 @@ function bigState(f: HubFacts): BigState {
   if (f.step === 'renewal' || f.step === 'recovery' || f.step === 'owner') return 'office-first';
   if (f.call === 'booker') return 'booker';
   if (f.call === 'called') return 'locked';
+  if (f.call === 'mine') return 'mine';
   return f.call === 'building' ? 'building' : 'call';
 }
 

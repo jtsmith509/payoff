@@ -10,6 +10,10 @@ describe('prestigeText', () => {
     expect(prestigeText(18234.6)).toBe('Prestige 18,235');
     expect(prestigeText(-3)).toBe('Prestige 0');
   });
+  it('no promotion (a fold), or no number: a dash', () => {
+    expect(prestigeText(null)).toBe('Prestige —');
+    expect(prestigeText(NaN)).toBe('Prestige —');
+  });
 });
 
 describe('changeMark', () => {
@@ -21,7 +25,7 @@ describe('changeMark', () => {
   });
 });
 
-const ff: FrameFacts = { view: 'home', cash: 9855700, prestige: 1240, countdown: null, owed: 0, inboxUnread: 0, results: false, review: false };
+const ff: FrameFacts = { view: 'home', cash: 9855700, prestige: 1240, countdown: null, owed: 0, results: false, review: false };
 
 describe('frameModel', () => {
   it('lists the tabs in order with labels', () => {
@@ -31,13 +35,21 @@ describe('frameModel', () => {
     expect(m.phoneTabs).toEqual(['home', 'card', 'roster', 'feuds']);
     expect(m.more).toEqual(['circuit', 'books', 'inbox', 'office']);
   });
-  it('badges: Home owed, Inbox unread, null at zero', () => {
+  it('badges: Home owed, null at zero', () => {
     const none = frameModel(ff).tabs;
     expect(none.every((t) => t.badge === null)).toBe(true);
-    const m = frameModel({ ...ff, owed: 2, inboxUnread: 5 }).tabs;
+    const m = frameModel({ ...ff, owed: 2 }).tabs;
     expect(m.find((t) => t.view === 'home')!.badge).toBe(2);
-    expect(m.find((t) => t.view === 'inbox')!.badge).toBe(5);
     expect(m.find((t) => t.view === 'card')!.badge).toBeNull();
+  });
+  it('the Inbox carries no count: no unread fact, never a badge', () => {
+    expect('inboxUnread' in ff).toBe(false);
+    // An old caller's unread count is ignored.
+    const m = frameModel({ ...ff, owed: 2, inboxUnread: 5 } as FrameFacts).tabs;
+    expect(m.find((t) => t.view === 'inbox')!.badge).toBeNull();
+  });
+  it('Prestige with no promotion reads a dash', () => {
+    expect(frameModel({ ...ff, prestige: null }).prestige).toBe('Prestige —');
   });
   it('marks the current tab', () => {
     expect(frameModel({ ...ff, view: 'roster' }).tabs.filter((t) => t.current).map((t) => t.view)).toEqual(['roster']);
@@ -76,6 +88,8 @@ describe('hubModel', () => {
     expect(st({ step: 'cards', call: 'called' })).toBe('locked');
     expect(st({ step: 'run', call: 'called' })).toBe('locked');
     expect(st({ step: 'run', call: 'booker' })).toBe('booker');
+    expect(st({ step: 'cards', call: 'mine' })).toBe('mine');
+    expect(st({ step: 'run', call: 'mine' })).toBe('mine');
   });
   it('office-first carries the owed call title', () => {
     expect(hubModel({ ...hf, step: 'owner', owedTitle: 'Opening prices' }, []).big.owedTitle).toBe('Opening prices');

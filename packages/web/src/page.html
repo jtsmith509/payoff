@@ -1573,7 +1573,8 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .feud-share > :first-child:not(.share-pair) { min-width: 84px; }
 .feud-ask-list { list-style: none; padding-left: 0; margin: 0; }
 .feud-ask-list li { padding: 6px 0; border-bottom: 1px solid var(--line-2); }
-@media (max-width: 640px) { .feud-share { grid-template-columns: 1fr 1fr; } .feud-share .share-pair { grid-column: 1 / -1; } }
+/* Its six columns need about 900 px of page: narrower, it stacks (hub T4a: it overflowed 641–900 px, now the frame's phone and narrow desktop). */
+@media (max-width: 940px) { .feud-share { grid-template-columns: 1fr 1fr; } .feud-share .share-pair { grid-column: 1 / -1; } }
 .feud-toggle { font-weight: 600; text-align: left; }
 .feud-toggle[aria-expanded="true"]::after { content: ' ▴'; }
 .feud-toggle[aria-expanded="false"]::after { content: ' ▾'; }
