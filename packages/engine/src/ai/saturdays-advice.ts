@@ -20,7 +20,8 @@
  * From the takeover the star plan is recommended (money only without a prospect): the booker's forecast for the first
  * meeting is shown with its checkpoint but doesn't decide, since on the tuning seeds it ran under the meeting's stars
  * three times in four. After his first date the checkpoint chooses: the star plan if the manager will put the prospect
- * over, else money if the first date is on the line's pace, else Millbrook.
+ * over, else money if the first date is on the line's pace, else Millbrook. At his last date the star plan holds only
+ * while the prospect is within reach of the star ending (`SATURDAYS_ADVICE.lastGain`, I330); further off, Millbrook.
  */
 import type { Constants } from '@payoff/constants';
 import type { World } from '../model/world';
@@ -42,6 +43,12 @@ export const SATURDAYS_ADVICE = {
   cashPrice: 350,
   /** The first meeting's length in the forecast (minutes): a main event's. */
   firstMinutes: 20,
+  /**
+   * At his last date, the star plan holds only while the prospect's Star Power is at least this far on the takeover
+   * (BACKLOG 72, I330): further under it, the clean win and the Saturday after rarely reach +10, and Millbrook, one of
+   * his dates there already by the hedge, wins more. Tuned on seeds 1–40 under a new game's rules (engine 0.65.0).
+   */
+  lastGain: -16,
 };
 
 /** What the page shows the owner, all the advice reads. */
@@ -156,7 +163,7 @@ export type SaturdaysWhy =
   | { readonly kind: 'kept'; readonly plan: SaturdaysPlanId }
   | { readonly kind: 'pick'; readonly plan: SaturdaysPlanId }
   | { readonly kind: 'lost'; readonly plan: SaturdaysPlanId }
-  | { readonly kind: 'switch'; readonly from: SaturdaysPlanId; readonly to: SaturdaysPlanId; readonly reason: 'manager' | 'pace' | 'closed' };
+  | { readonly kind: 'switch'; readonly from: SaturdaysPlanId; readonly to: SaturdaysPlanId; readonly reason: 'manager' | 'pace' | 'closed' | 'gain' };
 
 export interface SaturdaysAdvice {
   readonly plans: Readonly<Record<SaturdaysPlanId, SaturdaysPlanAdvice>>;
@@ -313,6 +320,12 @@ export function saturdaysAdvice(f: SaturdaysFigures, followed: SaturdaysPlanId |
     const to: SaturdaysPlanId | null = onPace ? 'money' : plans.town.open ? 'town' : plans.money.open ? 'money' : null;
     if (!to) return { plans, recommended: 'money', why: { kind: 'lost', plan: from } };
     return { plans, recommended: to, why: { kind: 'switch', from, to, reason: to === 'town' ? 'pace' : onPace ? 'manager' : 'closed' } };
+  }
+  // His last date (BACKLOG 72, I330): the manager will put the prospect over, but the prospect is too far under the
+  // takeover for the clean win and the Saturday after to reach the star ending; Millbrook, while it can still be made,
+  // wins more there. Only that week: after it the plan followed carries the switch.
+  if (from === 'star' && f.week === f.dates.at(-1) && plans.town.open && f.prospectGain !== null && f.prospectGain < SATURDAYS_ADVICE.lastGain) {
+    return { plans, recommended: 'town', why: { kind: 'switch', from, to: 'town', reason: 'gain' } };
   }
   if (!followed) return { plans, recommended: from, why: { kind: 'pick', plan: from } };
   return { plans, recommended: from, why: plans[from].open ? { kind: 'kept', plan: from } : { kind: 'lost', plan: from } };
