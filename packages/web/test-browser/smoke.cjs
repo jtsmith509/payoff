@@ -13970,6 +13970,98 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && words.feuds.length > 0 && !/December/.test(words.feuds) && !!words.cash && !/you need more than/.test(words.cash) && errors.length === 0,
       `Three Saturdays' Home: a Saturday's house and gate, the road apart, one call for the underpaid, no visitor call after his dates, no December (${JSON.stringify({ words: { cash: words.cash, len: words.feuds.length, dec: words.feuds.match(/.{0,80}December.{0,80}/g) }, seen, errors }).slice(0, 2400)})`);
   }
+  // 220. The call follows the card (the 0.66.0 playtest (proposal A)): a headliner pinned from the shortlist, a pairing
+  // that isn't the main event, changes the booker's main event while the call is open. The call reopens on the new pair
+  // (it kept the old one, and Lock wrote the old pair's winner onto the new main event: "Illegal card"), and its Lock runs
+  // the week. A pick already made on the old pair (a save holding it, loaded after the change) is dropped with one line,
+  // the call's own, not also the load's "couldn't be restored".
+  {
+    const out = {}, errs = [];
+    const key = (ids) => [...ids].sort().join('-');
+    const callPair = async (page) => { const s = await saved(page), b = s.build?.big?.call ? s.build.big : s.build?.loop; return [...(b?.slots?.[0]?.wrestlers ?? [])]; };
+    const versus = (page) => page.$eval('#call .versus', (e) => e.textContent.replace(/\s+/g, ' ').trim());
+    // Home's headliner panel: a shortlisted pairing that isn't the main event, a running feud first (it starts this week).
+    const pinOther = async (page, pair) => {
+      await toWeek(page);
+      await page.raw.waitForSelector('#call-open-headliner', { timeout: 30000 });
+      await page.raw.click('#call-open-headliner');
+      await page.raw.waitForSelector('dialog.panel[open][data-kind="headliner"]', { timeout: 10000 });
+      if (await page.raw.$('dialog.panel[open] #december-early')) await page.raw.click('dialog.panel[open] #december-early');
+      await page.raw.waitForSelector('dialog.panel[open] #headliner-list button[id^="headline-"]', { timeout: 10000 });
+      const cands = await page.evaluate(() => [...document.querySelectorAll('dialog.panel[open] #headliner-list > li')].map((e) => ({ id: e.id, hot: !!e.querySelector('.tag-hot') })));
+      const other = cands.filter((c) => key(c.id.replace(/^cand-/, '').split('-')) !== key(pair));
+      const pin = other.find((c) => c.hot) ?? other[0];
+      await page.raw.click('dialog.panel[open] #' + pin.id.replace(/^cand-/, 'headline-'));
+      await page.waitForTimeout(500);
+      await toWeek(page);
+      return pin.id.replace(/^cand-/, '').split('-');
+    };
+    // The call as it reopens, then locked: the headliner's storyline already ticks its beat; anything left open takes the
+    // first choice. The week then runs, anything it still owes answered as advised; no "Illegal card" anywhere on the way.
+    const lockAndRun = async (page) => {
+      await page.waitForSelector('#call-lock', { timeout: 30000 });
+      const now = { pair: await callPair(page), versus: await versus(page), note: (await page.textContent('#call-note').catch(() => '')) ?? '' };
+      for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:not([disabled])`);
+      await page.waitForTimeout(200);
+      const lock = await page.$eval('#call-lock', (b) => ({ disabled: b.disabled, why: document.getElementById('call-status')?.textContent ?? '' }));
+      await page.click('#call-lock');
+      await page.waitForTimeout(400);
+      const bodies = [];
+      for (let k = 0; k < 14; k++) {
+        bodies.push(await page.evaluate(() => document.body.innerText));
+        if ((await page.raw.$('#results-continue')) || /Illegal card/i.test(bodies.at(-1))) break;
+        if (await page.raw.$('#plan-anyway')) await page.raw.click('#plan-anyway');
+        else if (await page.raw.$('#refusal-card')) await page.raw.click('button[id^="refusal-"].suggested');
+        else if (await page.raw.$('#broadcast-air')) await page.raw.click('#broadcast-air');
+        else if (await page.raw.$('#run-week')) await page.raw.click('#run-week');
+        else await page.raw.click('[data-week-button]');
+        await page.raw.waitForSelector('#results-continue, #refusal-card, #broadcast-air, #run-week, #plan-anyway', { timeout: 30000 }).catch(() => {});
+      }
+      return { ...now, lock, illegal: bodies.some((t) => /Illegal card/i.test(t)), ran: !!(await page.raw.$('#results-continue')), end: bodies.at(-1).replace(/\s+/g, ' ').slice(0, 200) };
+    };
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    // The headliner pinned from Home with the call open and nothing picked yet: the playtest's path.
+    await part('open', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.raw.waitForSelector('#call-open-headliner', { timeout: 60000 });
+      const was = await callPair(page), pinned = await pinOther(page, was);
+      return { was, pinned, ...(await lockAndRun(page)) };
+    });
+    // A winner and finish picked on the call, the headliner pinned, and the save loaded again without the booker's card
+    // in hand (the panel's unedited copy of it held the old pair): the pick is dropped with one line, and the call opens
+    // on the new pair.
+    await part('picked', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      await page.click('#step-winner .step-opt');
+      await page.click('#finish-dirty');
+      await page.waitForTimeout(200);
+      const was = await callPair(page), wasPick = (await saved(page)).build?.loop?.slots?.[0] ?? null, pinned = await pinOther(page, was);
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.draft = null; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+      await page.reload();
+      await continueRun(page);
+      await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+      const restoreLine = /couldn't be restored/.test(await page.evaluate(() => document.body.innerText));
+      return { was, restoreLine, wasPick: wasPick && { winner: wasPick.plannedWinner, finish: wasPick.finish }, pinned, ...(await lockAndRun(page)) };
+    });
+    const { open: o, picked: p } = out;
+    const moved = (x) => !!x?.pair && x.pair.length === 2 && key(x.pair) === key(x.pinned ?? []) && key(x.pair) !== key(x.was ?? []) && !x.lock?.disabled && !x.illegal && x.ran;
+    const ok1 = moved(o) && o.note === '';
+    const ok2 = moved(p) && !!p.wasPick?.winner && p.wasPick.finish === 'dirty' && !p.restoreLine && /^.+ vs .+ is no longer the main event; .+'s new pairing is below\.$/.test(p.note);
+    check(ok1 && ok2 && errs.length === 0,
+      `the call follows the card: a pinned headliner reopens the call on the new pair ${ok1}, a pick on the old pair is dropped with a line ${ok2}, and Lock runs the week (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

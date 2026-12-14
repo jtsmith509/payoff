@@ -663,6 +663,22 @@ function openCall(d: CardsDecision): void {
   builds.started = true;
   cardTab = which;
 }
+/**
+ * A call whose pair is no longer the main event is dropped, so openCall opens it again on the new pair (the 0.66.0
+ * playtest (proposal A)): a headliner pinned with the call open changed the booker's main event, and Lock wrote the old
+ * pair's winner onto the new one, an illegal card. A pick already made says why it went, as restoreHeldCards does.
+ */
+function dropStaleCall(d: CardsDecision): void {
+  for (const which of ['loop', 'big'] as const) {
+    const b = builds[which];
+    if (!b?.call) continue;
+    const cards = game?.draft?.key === d.key ? game.draft.value as WeekCards : d.proposal;
+    const main = (which === 'big' ? cards.big : cards.loop)?.matches.at(-1), pick = b.slots[0];
+    if (main && pick && keepCall(pick, main)) continue;
+    delete builds[which];
+    if (pick?.wrestlers && (pick.plannedWinner || pick.finish)) callNote = `${nameOf(pick.wrestlers[0])} vs ${nameOf(pick.wrestlers[1])} is no longer the main event; ${bookerName()}'s new pairing is below.`;
+  }
+}
 /** Back to the call after a builder is dropped with the cards still the booker's (BACKLOG 78); focus lands on its heading. */
 function backToCall(): void {
   if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return;
@@ -1959,7 +1975,7 @@ function afterChange(): void {
   // A call stands only on the cards it was locked into (the final review): with no cards edit of the player's left (a
   // save whose edit was dropped, an Office change that brought the booker's cards back), the call opens afresh.
   if (step.kind === 'decision' && step.decision.kind === 'cards' && game.called?.week === game.world.week + 1 && game.draft?.key !== 'cards') delete game.called;
-  if (step.kind === 'decision' && step.decision.kind === 'cards') openCall(step.decision);
+  if (step.kind === 'decision' && step.decision.kind === 'cards') { dropStaleCall(step.decision); openCall(step.decision); }
   snapshotForecast(game.answers);
   // A refused week keeps the builds, so going back to the cards finds them (D126 F2).
   if (step.kind !== 'invalid' && (step.kind !== 'decision' || step.decision.kind !== 'cards')) { if (builds.loop || builds.big) builds = settled(); }
@@ -10211,6 +10227,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const s = b.slots[b.active];
       if (s?.one && !s.wrestlers) return 'Pick an opponent, or let the booker suggest one.';
       if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return 'Pick a matchup or two wrestlers first.';
+      // A call left on a pair that is no longer the main event would lock an illegal card (the 0.66.0 playtest (proposal
+      // A)); dropStaleCall reopens it on the new pair, so this is the backstop.
+      const main = cardOf(which).matches.at(-1);
+      if (b.call && main && !keepCall(s, main)) return 'The main event changed; call it again.';
       // A time-limit draw has no winner to choose (the 0.66.0 playtest).
       if (!s.plannedWinner && s.finish !== 'draw') return 'Choose the winner.';
       if (!s.finish) return 'Choose the finish.';
