@@ -967,18 +967,15 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 - **The auto-taken Office line:** it names only the loop ticket; an old save's pending Office draft (turns, raises, a hire or release) and an office-set Saturday price are taken without being named.
 - **Rebuilt saves:** a save rebuilt by replaying its log drops `officeAuto`, `called` and `mine.call`, so a rebuilt locked call loses its Courier lead.
 
-## 90. Painted finishes: the final review's minors (raised 2026-12-14, I323)
+## 90. Painted finishes: the final review's minors that live in main.ts (raised 2026-12-14, I323; part done, I328)
 
-**Status:** not started. The branch review of the painted finishes (BACKLOG 76, I323) found these. Each is small, and none changes what a player normally sees; the two Important findings (a stale painting after a Replay, and one failed load keeping the pixel shot all session) were fixed before shipping (Version 195).
+**Status:** waiting on the game-hub merge, which is rewriting large parts of `main.ts`. The branch review of the painted finishes (BACKLOG 76, I323) found these; the ones outside `main.ts` are fixed (I328: pinned pages off the main host, the zero-width-image test, `hex()` shorthand, the NaN mask band, the head-count test, the test servers' parsers, `finish-sheet.cjs`'s output path, the FINISH-BRIEF "Delivered" line). What is left is all in `main.ts`, small, and none of it changes what a player normally sees:
 
 - **The planner isn't guarded:** `finishPlanOf` and `planFinish` run outside a try in `main.ts`; a throw from a bad index would blank the ring scene instead of giving the pixel shot. Wrap it so a throw gives `{ ok: false, reason }`.
 - **Two cases have no test:** a substitute working the bout (the figures come from `m.ids`, correct by reading) and leaving the results before the art loads, then coming back. Add a browser step for each.
-- **Pinned pages off the main host:** on `*.workers.dev` or a preview, a pinned `/b/<build>/` page resolves the relative `finishes/` under `/b/<build>/` and falls back to pixel. Resolve against the site root when the path starts `/b/`.
 - **Timers and observers:** the 4-second timer is never cleared, and an observer on a frame left unseen never disconnects.
 - **Skipping during the wait:** a click or Escape while the art loads doesn't stop the painted moment that arrives later; remember the skip on the frame.
 - **Another tab from open results** counts as leaving the visit, so coming back may show painted where pixel was seen (a fresh frame, never a swap in view).
-- **Tooling and docs:** `scripts/finish-sheet.cjs` defaults its output to a scratch path from the session that made it (use the system temp folder or require the argument); FINISH-BRIEF item 6 lacks its "Delivered" line.
-- **Smaller:** a masked head with an empty mask band gives NaN (guard like the skin path); `hex()` mis-reads `#abc` shorthand; the test server's `_headers` parser and `decodeURIComponent` (test-only); tests that hard-code 95 heads; no unit test for an image with `naturalWidth` 0.
 
 ## 80. Two voices: the TV commentator and the ring announcer (raised 2026-12-13)
 

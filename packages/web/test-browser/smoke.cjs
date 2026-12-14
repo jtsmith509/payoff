@@ -12,6 +12,7 @@ const path = require('path');
 
 const http = require('http');
 const fs = require('fs');
+const { parseHeaders, safeDecode } = require('../scripts/site-server.cjs');
 /**
  * The page is served from a local HTTP origin (Codex, I141): browser storage for file:// pages is undefined behaviour,
  * and reloads and two tabs must be tested where the game really runs. Set once the server is listening.
@@ -53,13 +54,7 @@ function answerApi(req, res) {
 function serve() {
   const site = path.join(__dirname, '..', 'dist', 'site');
   // Header blocks by path pattern: only the indented lines under a path line belong to it.
-  const blocks = {};
-  let cur = null;
-  for (const line of fs.readFileSync(path.join(site, '_headers'), 'utf8').split('\n')) {
-    if (/^\S/.test(line)) { cur = line.trim(); blocks[cur] = {}; continue; }
-    const m = line.match(/^\s+([^:]+):\s*(.+)$/);
-    if (m && cur) blocks[cur][m[1]] = m[2];
-  }
+  const blocks = parseHeaders(fs.readFileSync(path.join(site, '_headers'), 'utf8'));
   const headers = blocks['/*'] ?? {};
   const finishHeaders = blocks['/finishes/*'] ?? {};
   const server = http.createServer((req, res) => {
@@ -67,9 +62,9 @@ function serve() {
     if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8'); res.end(demoSite ? html.replace('<meta name="payoff-site" content="beta">', '<meta name="payoff-site" content="demo">') : html); return; }
     if (req.url.startsWith('/finishes/')) {
       // Test hook (check 188, set from Node): 'block' answers 404, a number delays the answer by that many ms.
-      const name = decodeURIComponent(req.url.slice('/finishes/'.length).split('?')[0]);
+      const name = safeDecode(req.url.slice('/finishes/'.length).split('?')[0]);
       const hook = globalThis.__finishBlock;
-      const file = path.join(site, 'finishes', name);
+      const file = path.join(site, 'finishes', name ?? '');
       const answer = () => {
         if (hook === 'block' || !name || name.includes('/') || name.includes('..') || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
         res.writeHead(200, { 'content-type': 'image/webp', ...finishHeaders }); res.end(fs.readFileSync(file));
@@ -11827,6 +11822,57 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && swapped?.fresh?.newCanvas === true && swapped.fresh.newPixels === true && swapped.errors.length === 0
       && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0;
     check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning, the wait not run behind the Show File, the pixel shot when the painting can't be drawn (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped }).slice(-3500)})`);
+  }
+  // 203. The title page: PAYOFF on the painting (D217). Above 640px the whole painting opens the page at full strength
+  // with the kicker, PAYOFF and the tagline inside its plain right 42% in fixed light ink, whatever the theme; at the
+  // owner's 1000×560 the painting, Load Game and New Game all show without a scroll, with a game to continue too; at
+  // phone widths PAYOFF sits under the ring; one h1 and no sideways scroll anywhere.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.waitForSelector('.title-hero.painted svg.painted');
+    const measure = () => page.evaluate(() => {
+      const r = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width }; };
+      const text = (e) => { const g = document.createRange(); g.selectNodeContents(e); return r(g); };
+      const hero = document.querySelector('.title-hero .title-art-wrap svg');
+      return {
+        w: window.innerWidth, sw: document.documentElement.scrollWidth, h1s: document.querySelectorAll('h1').length,
+        hero: r(hero), text: ['.kicker', '#title-word', '.tagline'].map((s) => text(document.querySelector(`.title-hero ${s}`))),
+        h1: r(document.getElementById('title-word')),
+        load: r(document.getElementById('load-game')).bottom, ng: r(document.getElementById('new-game')).bottom,
+        first: r(document.querySelector('.menu button')).bottom,
+        op: getComputedStyle(document.querySelector('.title-art-wrap')).opacity, ink: getComputedStyle(document.getElementById('title-word')).color,
+      };
+    });
+    const bad = [];
+    for (const scheme of ['dark', 'light']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [width, height] of [[1000, 560], [700, 560], [1440, 820], [390, 664], [360, 640]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const m = await measure();
+        const where = `${scheme} ${width}×${height}`;
+        if (m.h1s !== 1 || m.sw > m.w) bad.push({ where, h1s: m.h1s, sw: m.sw });
+        if (width > 640) {
+          const left = m.hero.left + 0.58 * m.hero.width - 1;
+          const out = m.text.filter((t) => t.left < left || t.right > m.hero.right + 1 || t.top < m.hero.top - 1 || t.bottom > m.hero.bottom + 1);
+          if (out.length || m.op !== '1' || m.ink !== 'rgb(228, 230, 235)') bad.push({ where, out, hero: m.hero, op: m.op, ink: m.ink });
+          if (width === 1000 && (m.hero.bottom > 560 || m.load > 560 || m.ng > 560)) bad.push({ where, fold: [m.hero.bottom, m.load, m.ng] });
+        } else if (m.h1.top < m.hero.bottom - 1) bad.push({ where, h1: m.h1, hero: m.hero });
+      }
+    }
+    // With a game to continue, the menu is taller: the painting and the first button still show at 1000×560.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.setViewportSize({ width: 1000, height: 560 });
+    await page.reload();
+    await page.waitForSelector('#continue');
+    const resumed = await measure();
+    if (resumed.hero.bottom > 560 || resumed.first > 560) bad.push({ where: 'continue 1000×560', hero: resumed.hero.bottom, first: resumed.first });
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0,
+      `the title page: PAYOFF on the painting's plain right side in light ink at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
   }
   await browser.close();
   server.close();
