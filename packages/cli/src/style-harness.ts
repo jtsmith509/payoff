@@ -32,7 +32,7 @@ import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   CIRCUIT_TASTE, DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, experienceBand, featuredSlots, generateDraftPool, generateWorld, greedyBooker,
-  officeDraft, pairKey, RngRecorder, RngReplay, tick, townFinishCost, withStyle,
+  officeDraft, pairKey, RngRecorder, RngReplay, tick, townFinishCost, withBookableNewcomer, withStyle,
   type BookerView, type Card, type FeatureStyle, type RosterStyle, type SimEvent, type SimHooks, type WeekCards, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
@@ -92,12 +92,17 @@ function fnv(s: string, h = 0x811c9dc5): number {
   return h;
 }
 
+/** Develop prospects' bookable newcomer (BACKLOG 52a, I331): on, as a new game has it; `--newcomer-check off` plays the arm as 0.66.0 did. */
+let newcomerCheck = true;
+export function setStyleNewcomerCheck(on: boolean): void { newcomerCheck = on; }
+
 /** The world as an arm starts it: the legacy rules, or the style rules with the promotion's feature style. */
 export function armWorld(world: World, arm: StyleArm): World {
   if (arm === 'legacy') return world;
   if (arm === 'harbor') return withStyle(world, HARBOR_STYLE);
   const [featureStyle, rosterStyle]: [FeatureStyle, RosterStyle] = isRoster(arm) ? ['balanced', arm] : [arm, 'mixed'];
-  return Object.freeze({ ...world, style: { version: 1 as const }, promotion: { ...world.promotion!, featureStyle, rosterStyle } });
+  const styled: World = Object.freeze({ ...world, style: { version: 1 as const }, promotion: { ...world.promotion!, featureStyle, rosterStyle } });
+  return arm === 'develop' && newcomerCheck ? withBookableNewcomer(styled) : styled;
 }
 
 export function playStyle(start: World, years: number, c: Constants, arm: StyleArm): Omit<StyleRun, 'seed' | 'world' | 'arm'> {
