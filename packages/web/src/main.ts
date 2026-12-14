@@ -2546,6 +2546,8 @@ function render(): void {
   }
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   // The guide's control is outlined on every render, before any early return (D132 K2).
+  // The frame keeps its elements across renders (the week button among them), so last render's outline comes off first.
+  document.querySelectorAll('.coach-target').forEach((e) => e.classList.remove('coach-target'));
   { const t = screen === 'play' ? guideTarget() : null; if (t) document.getElementById(t)?.classList.add('coach-target'); }
   // A matchup just picked brings its whole bout into view, from its title down to the forecast, where the bout fits
   // between the frame's bars (the desk review: the forecast was left under it); the focus still goes to the next decision.
@@ -3467,8 +3469,20 @@ function continueReview(): void {
   if (!g || !r) return;
   g.lastReviewedYear = r.year;
   introDismissed = true;
-  focusDesk = true;
   save();
+  goHome();
+}
+/**
+ * Home (spec §5): where every in-game route comes back to, a panel or a card closed, Home's heading focused. `note` is
+ * the commit line said there (and on the bar of `where`). Where the results, the year's review or the finale stand on
+ * Home in its place, their own heading takes the focus, as a new decision's does.
+ */
+function goHome(note?: string, where: BarWhere = 'owner'): void {
+  if (note) commitNote(note, where);
+  view = 'home';
+  dialogFor = null;
+  dropPanel();
+  if (game && screen === 'play' && !resultsDueNow() && !dueReview()) focusAfter = 'home-title'; else focusDesk = true;
   render();
 }
 /**
@@ -3687,8 +3701,8 @@ function runNext(a: NextAction): void {
     return;
   }
   // The results and the year's review lead Home from whichever tab the press came from (spec §4, §5).
-  if (a.act === 'continue') { view = 'home'; dialogFor = null; dropPanel(); continueFromResults(); return; }
-  if (a.act === 'review') { view = 'home'; dialogFor = null; dropPanel(); continueReview(); return; }
+  if (a.act === 'continue') { continueFromResults(); return; }
+  if (a.act === 'review') { continueReview(); return; }
   if (a.act === 'card') { if (a.focus) toBlockingRow(a.focus); else toCard(); return; }
   const calls = callsFor(weekFacts());
   if (a.panel === 'plans') { openPanel('plans', a.id, null, planAsk ? 'plan-ask' : 'panel-title'); return; }
@@ -8181,15 +8195,23 @@ function guideEnd(): void {
   focusAfter = 'desk-title';
   save(); render();
 }
-/** The element the guide's current step is about, outlined on the page. */
+/**
+ * The element the guide's current step is about, outlined on the page: the step's own control where it is on screen;
+ * on the hub, where the step is behind the week button (the Office's panel, the call's), the week button (spec §10).
+ */
 function guideTarget(): string | null {
   const st = guideStep();
   if (!st || step?.kind !== 'decision' && st !== 'finish') return null;
-  if (st === 'price') return 'price';
-  // The call's controls (BACKLOG 78), or a bout the player opened themselves: the first without a choice, then Lock.
-  if (st === 'details') return !document.querySelector('#step-winner [aria-pressed="true"]') ? 'step-winner' : !document.querySelector('#step-finish [aria-pressed="true"]') ? 'step-finish' : document.getElementById('call-lock') ? 'call-lock' : 'lock-bout';
-  if (st === 'finish') return document.getElementById('complete-rest') ? 'complete-rest' : document.getElementById('complete-card') ? 'complete-card' : 'approve-run';
-  return 'week-headline';
+  const t = st === 'price' ? 'price'
+    // The call's controls (BACKLOG 78), or a bout the player opened themselves: the first without a choice, then Lock.
+    : st === 'details' ? (!document.querySelector('#step-winner [aria-pressed="true"]') ? 'step-winner' : !document.querySelector('#step-finish [aria-pressed="true"]') ? 'step-finish' : document.getElementById('call-lock') ? 'call-lock' : 'lock-bout')
+    : st === 'finish' ? (document.getElementById('complete-rest') ? 'complete-rest' : document.getElementById('complete-card') ? 'complete-card' : 'approve-run')
+    : 'week-headline';
+  if (document.getElementById(t)) return t;
+  const wb = document.querySelector<HTMLElement>('[data-week-button]')?.id ?? null;
+  const at = step?.kind === 'decision' ? step.decision.kind : null;
+  const via = st === 'price' ? at === 'owner' && wb === 'week-answer' : st === 'details' ? wb === 'week-call' || wb === 'week-card' : st === 'finish' && (wb === 'week-card' || wb === 'approve-run');
+  return via ? wb : null;
 }
 /**
  * The first-week guide (D132 K2): one short card at the head of the desk for each step, with the control it's about
@@ -12780,11 +12802,11 @@ function continueFromResults(): void {
   // The week ahead opens on the Office, or, with nothing owed there, on the call of its main event (BACKLOG 78).
   const wk = weekLabel(game.world.week + 1).replace(/^Year \d+ · /, '');
   const calling = game.officeAuto === game.world.week + 1 && (builds.big?.call || builds.loop?.call);
-  if (!wasOpen) commitNote(calling ? `Results filed. ${wk} opens on the call of ${builds.big?.call ? 'Saturday\'s' : 'its'} main event.` : `Results filed. ${wk} opens on the office.`, calling ? 'cards' : 'owner');
+  const note = wasOpen ? undefined : calling ? `Results filed. ${wk} opens on the call of ${builds.big?.call ? 'Saturday\'s' : 'its'} main event.` : `Results filed. ${wk} opens on the office.`;
   if (!wasOpen && !dueReview() && screen !== 'end') pickTurn();
-  focusDesk = true;
   save();
-  render();
+  // On to Home (spec §5), from whichever tab the press came from.
+  goHome(note, calling ? 'cards' : 'owner');
   window.scrollTo({ top: 0 });
 }
 /** The week's results screen (D140): the front page, then the office's review, the night-by-night report and the money. */
@@ -13240,14 +13262,14 @@ try {
 
 /** An open help card (D208): Escape closes it and nothing else. Older browsers without popovers have none open. */
 const helpOpen = (): boolean => { try { return !!document.querySelector('.help-card:popover-open'); } catch { return false; } };
-/** Escape on another tab goes back to Home (D134 M1, hub T4), unless a dialog or a help card is open or a field has focus. */
+/** Escape on another tab goes back to Home (D134 M1, hub T7: goHome), unless a dialog or a help card is open or a field has focus. */
 try {
   document.addEventListener('keydown', (e) => {
     // An Escape something nearer already took (the Delegate… menu on the Card tab closing) goes no further.
     if (e.key !== 'Escape' || e.defaultPrevented || screen !== 'play' || view === 'home' || dialogFor || helpOpen()) return;
     const t = e.target as HTMLElement | null;
     if (t && t.closest('input, select, textarea, dialog')) return;
-    openFile('home');
+    goHome();
   });
 } catch { /* no keyboard */ }
 

@@ -12806,6 +12806,197 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(ok1 && ok2 && ok3 && same && errs.length === 0,
       `tiles match their pages: Normal ${ok1}, Hard ${ok2}, the booker's drops left out ${ok3}, one game state and each level's count its own shortlist's ${same} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
   }
+  // 198. Through the night and home (hub T7, spec §5): an ordinary week run from Home opens its results in the frame, the
+  // tabs hidden and the week button reading On to Week N ▶; the results' own Books and Inbox links still open their
+  // tabs. Pressed, it lands on Home: the new week's calls, the commit line on Home and in #announcer, the focus on Home's
+  // heading. A big-show week opens its Show File first, which closes onto the results, then Home. Play ahead to a target
+  // week lands on Home, and Escape on the Roster goes Home, its heading focused.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const frameOf = () => page.evaluate(() => ({
+      results: !!document.querySelector('#results-screen'), home: !!document.querySelector('#home'), tabs: document.querySelectorAll('[id^="tab-"]').length,
+      homeTab: !!document.querySelector('#tab-home[aria-pressed="true"]'), focus: document.activeElement?.id ?? null,
+      wb: document.querySelector('[data-week-button] .week-label')?.textContent.trim() ?? null, wbId: document.querySelector('[data-week-button]')?.id ?? null,
+      calls: document.querySelectorAll('.call-card').length, commit: document.getElementById('home-commit')?.textContent.trim() ?? null, announcer: document.getElementById('announcer')?.textContent.trim() ?? null,
+      dialog: !!document.querySelector('dialog[open]') }));
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock', { timeout: 60000 });
+    await takeCall(page);
+    await toWeek(page);
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#results-screen', { timeout: 120000 });
+    const night = await frameOf();
+    const links = { books: !!(await page.raw.$('#results-books')), inbox: !!(await page.raw.$('#results-inbox')) };
+    await page.raw.click('#results-books');
+    await page.raw.waitForSelector('#view-books', { timeout: 10000 }).catch(() => {});
+    links.toBooks = !!(await page.raw.$('#view-books')) && !!(await page.raw.$('#tab-books[aria-pressed="true"]'));
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#results-screen', { timeout: 10000 }).catch(() => {});
+    links.back = !!(await page.raw.$('#results-screen'));
+    if (links.inbox) {
+      await page.raw.click('#results-inbox');
+      await page.raw.waitForSelector('#view-inbox', { timeout: 10000 }).catch(() => {});
+      links.toInbox = !!(await page.raw.$('#view-inbox'));
+      await page.raw.click('#tab-home');
+      await page.raw.waitForSelector('#results-screen', { timeout: 10000 }).catch(() => {});
+    }
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#home', { timeout: 60000 });
+    await page.waitForTimeout(300);
+    const home = await frameOf();
+    // A big-show week: its Show File first, then the results, then Home.
+    await playAheadTo(page, 'Week 47 ', '#recap');
+    await toWeek(page);
+    for (let k = 0; k < 14 && !(await page.raw.$('#sf-continue, #results-screen')); k++) {
+      const wb = await weekButton(page);
+      if (wb?.id === 'approve-run' || wb?.id === 'run-week') { await page.raw.click('[data-week-button]'); await page.raw.waitForSelector('#sf-continue, #results-screen', { timeout: 120000 }).catch(() => {}); continue; }
+      if (await page.raw.$('#renewal-accept')) await page.click('#renewal-accept');
+      else if (wb?.id === 'week-answer') await page.click('#confirm-owner');
+      else await runCards(page).catch(() => {});
+      await page.waitForTimeout(200);
+    }
+    const sf = { file: !!(await page.raw.$('dialog#file-dialog[open].show-file')), behind: !!(await page.raw.$('#results-screen')) };
+    await page.raw.click('#sf-continue');
+    await page.raw.waitForSelector('#file-dialog', { state: 'detached', timeout: 10000 }).catch(() => {});
+    const afterFile = await frameOf();
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#home', { timeout: 60000 });
+    const bigHome = await frameOf();
+    // Play ahead to a target week lands on Home; Escape on the Roster goes Home.
+    await playAheadTo(page, 'Week 50 ', '#recap');
+    await page.waitForTimeout(300);
+    const ahead = await frameOf();
+    await page.raw.click('#tab-roster');
+    await page.raw.waitForSelector('#view-roster', { timeout: 10000 });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    const escaped = await frameOf();
+    await ctx.close();
+    const ok1 = night.results && night.tabs === 0 && /^On to Week \d+ ▶$/.test(night.wb ?? '') && night.wbId === 'results-continue' && links.books && links.toBooks && links.back && (!links.inbox || links.toInbox);
+    const ok2 = home.home && !home.results && home.homeTab && home.tabs > 0 && home.calls > 0 && /^Results filed\./.test(home.commit ?? '') && home.announcer === home.commit && home.focus === 'home-title';
+    const ok3 = sf.file && sf.behind && afterFile.results && !afterFile.dialog && afterFile.tabs === 0 && bigHome.home && !bigHome.results && bigHome.homeTab && bigHome.focus === 'home-title';
+    const ok4 = ahead.home && ahead.homeTab && !ahead.results && ahead.focus === 'home-title' && escaped.home && escaped.homeTab && escaped.focus === 'home-title';
+    check(ok1 && ok2 && ok3 && ok4 && errors.length === 0,
+      `through the night and home: the results in the frame ${ok1}, On to Home ${ok2}, a big show's Show File then Home ${ok3}, Play ahead and Escape land Home ${ok4} (${JSON.stringify({ night, links, home, sf, afterFile, bigHome, ahead, escaped, errors })})`);
+  }
+  // 199. The newcomer's first week on the hub (hub T7, spec §10): the guide outlines the week button at Answer: Opening
+  // prices, then the price inside the Office's panel; the week button at Call the main event, then the winner step inside
+  // the call's panel; the week button at Run the week ▶. The guided week's results are its own (the guide's result, in
+  // place of the results screen): Run lands on Home with the week's review, its headline outlined and the last step's
+  // coach line beside it, where Got it ends the guide for good.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    const at = () => page.evaluate(() => ({
+      wb: document.querySelector('[data-week-button] .week-label')?.textContent.trim() ?? null, wbId: document.querySelector('[data-week-button]')?.id ?? null,
+      target: [...document.querySelectorAll('.coach-target')].map((e) => e.id), coach: document.getElementById('guide-coach')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) ?? null,
+      inPanel: !!document.querySelector('dialog.panel[open] #guide-coach'), panel: !!document.querySelector('dialog.panel[open]'),
+      results: !!document.querySelector('#results-screen'), home: !!document.querySelector('#home'), review: !!document.querySelector('#week-review') }));
+    await page.click('#new-game');
+    await page.click('#start-scenario');
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.waitForTimeout(200);
+    const s = [await at()];
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('dialog.panel[open] #price', { timeout: 10000 });
+    s.push(await at());
+    await page.raw.click('#confirm-owner');
+    await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    s.push(await at());
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('dialog.panel[open] #step-winner', { timeout: 10000 });
+    s.push(await at());
+    await page.raw.click('#step-winner .step-opt:has(.booker-call)');
+    await page.raw.click('#step-finish .step-opt:has(.booker-call)');
+    await page.raw.click('#call-lock');
+    await page.raw.waitForSelector('#approve-run', { timeout: 60000 });
+    await page.waitForTimeout(300);
+    s.push(await at());
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#home #guide-coach', { timeout: 120000 });
+    await page.waitForTimeout(300);
+    s.push(await at());
+    await page.raw.click('#guide-done');
+    await page.waitForTimeout(300);
+    const done = { coach: !!(await page.raw.$('#guide-coach')), home: !!(await page.raw.$('#home')), flag: await page.evaluate(() => localStorage.getItem('payoff-guide-done')) };
+    await ctx.close();
+    const [a, b, c, d, e, f] = s;
+    const ok = a.wb === 'Answer: Opening prices' && a.target.join() === a.wbId && !a.panel
+      && b.target.join() === 'price' && b.inPanel && /^Step 1 of 4/.test(b.coach ?? '')
+      && c.wb === 'Call the main event' && !c.panel && c.target.join() === c.wbId
+      && d.target.join() === 'step-winner' && d.inPanel && /^Step 2 of 4/.test(d.coach ?? '')
+      && e.wb === 'Run the week ▶' && e.wbId === 'approve-run' && e.target.join() === 'approve-run'
+      && f.home && !f.results && !f.panel && f.review && f.target.join() === 'week-headline' && /^Step 4 of 4/.test(f.coach ?? '')
+      && !done.coach && done.home && done.flag === '1';
+    check(ok && errors.length === 0, `the newcomer's first week walks the hub: the week button, the panels, the results and Home (${JSON.stringify({ s, done, errors })})`);
+  }
+  // 200. Old saves land on Home (hub T7, spec §10): a save stopped at a contract renewal continues onto Home with the
+  // renewal owed; one with its results unread continues onto the results in the frame, the tabs hidden; one with a bout
+  // being built continues onto Home's Card in progress, whose Continue goes back to the bout as it was left (check 174).
+  {
+    const out = {}, errs = [];
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    const landed = (page) => page.evaluate(() => ({
+      home: !!document.querySelector('#home'), homeTab: !!document.querySelector('#tab-home[aria-pressed="true"]'), results: !!document.querySelector('#results-screen'),
+      tabs: document.querySelectorAll('[id^="tab-"]').length, panel: !!document.querySelector('dialog[open]'), focus: document.activeElement?.id ?? null,
+      wb: document.querySelector('[data-week-button] .week-label')?.textContent.trim() ?? null,
+      calls: [...document.querySelectorAll('.call-card')].map((c) => `${c.dataset.kind}:${(c.className.match(/stamp-(\w+)/) ?? [])[1] ?? ''}`),
+      big: document.querySelector('#home .big-panel')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) ?? null, cont: !!document.querySelector('#home-continue') }));
+    const reopen = async (page) => { await page.reload(); await continueRun(page); await page.raw.waitForSelector('#home, #results-screen', { timeout: 60000 }); await page.waitForTimeout(300); };
+    await part('renewal', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await playAheadTo(page, 'Week 45', '#recap');
+      await page.raw.waitForSelector('.call-card[data-kind="renewal"]', { timeout: 60000 });
+      await reopen(page);
+      return landed(page);
+    });
+    await part('results', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      await takeCall(page);
+      await toWeek(page);
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('#results-screen', { timeout: 120000 });
+      const s = await saved(page);
+      await reopen(page);
+      return { ...(await landed(page)), due: s.resultsDue === s.reports.at(-1)?.week };
+    });
+    await part('build', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      await page.click('#step-winner .step-opt:not(:has(.booker-call))');
+      const winner = await page.$eval('#step-winner .step-opt[aria-pressed="true"]', (e) => e.id);
+      await reopen(page);
+      const at = await landed(page);
+      await page.raw.click('#home-continue');
+      await page.raw.waitForSelector('#step-winner', { timeout: 60000 });
+      await page.waitForTimeout(300);
+      const back = await page.evaluate(() => ({ winner: document.querySelector('#step-winner .step-opt[aria-pressed="true"]')?.id ?? null, focus: document.activeElement?.closest('fieldset[id]')?.id ?? document.activeElement?.id ?? null }));
+      return { ...at, winner, back };
+    });
+    const { renewal: r, results: rs, build: b } = out;
+    const ok1 = !!r && r.home && r.homeTab && !r.results && !r.panel && r.focus === 'home-title' && r.calls.includes('renewal:owed') && /^Answer/.test(r.wb ?? '');
+    const ok2 = !!rs && rs.due && rs.results && !rs.home && rs.tabs === 0 && !rs.panel && rs.focus === 'results-title' && /^On to Week \d+ ▶$/.test(rs.wb ?? '');
+    const ok3 = !!b && b.home && b.homeTab && !b.panel && b.focus === 'home-title' && /Card in progress/.test(b.big ?? '') && b.cont && !!b.winner && b.back?.winner === b.winner && b.back?.focus === 'step-finish';
+    check(ok1 && ok2 && ok3 && errs.length === 0,
+      `old saves land on Home: a renewal owed ${ok1}, the results unread ${ok2}, a bout being built ${ok3} (${JSON.stringify({ out, errs })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
