@@ -16,6 +16,10 @@ balance and saves are unchanged.
 
 The amended passages say so.
 
+**Amended again after the 0.66.0 playtest review** (owner: "Approve A, B and C"): §11, the week model (one obligation
+list, rows that point at the thing, one plan check, typed forecasts, keyed notices and one current main event). It
+lands after the trust pass and before step 2.
+
 ## Intent
 
 The owner, looking at This week: "This still feels very much like a website form, and not a viable AAA game yet." The
@@ -386,6 +390,172 @@ The fight poster, from the mockup:
 - The first-week guide: its steps (the opening price, the call, run the week, how it went) point at the hub's call
   cards and the week button instead of the desk *(my call)*; `reconcileGuide` follows.
 - The demo site and pinned builds: unchanged mechanics; they take the new frame like any build.
+
+### 11. The week model *(amended after the 0.66.0 playtest; owner: "Approve A, B and C")*
+
+Two playtests on 0.66.0 found the hub's surfaces disagreeing with each other:
+- the week button owed a plan stop that the calls list called optional;
+- six underpaid rows each opened the whole Office;
+- "Headliner chosen" was shown with a plan that could no longer run;
+- one chip called a five-night loop total "a night";
+- notices from one career showed in the next;
+- the poster kept a pairing after the lock had changed it.
+
+Each surface had worked out its own version of the week. This section gives every surface one model to read. It is
+built on top of the trust pass (proposal A, `2026-12-14-playtest-review-design.md`), which fixes those bugs one by one,
+and it must land before step 2, which rebuilds the Office decisions as cards on top of it.
+
+Everything here is pure (no DOM) and lives under `packages/web/src/hub/` unless named otherwise. Each part has unit
+tests in vitest. main.ts only gathers facts and calls these functions.
+
+#### 11.1 One obligation list
+
+`callsFor(f) → Call[]` is the only place where the week's obligations are worked out. `Call.stamp` becomes:
+
+| Stamp | Meaning | Rank |
+|---|---|---|
+| `owed` | The week can't go on until it is answered: the current step's decision, the main event's call, a Play ahead stop | 1 |
+| `threat` | Answerable now, and ignoring it puts a plan at risk (§11.3), but the week can still run | 2 |
+| `waiting` | Owed later this week; the engine's step order hasn't reached it | 3 |
+| `optional` | Worth a look and never blocks the week: pay, prices, the shortlist | 4 |
+
+- The list is sorted by rank. Within a rank, the order is the order the week reaches the rows, as today.
+- A Play ahead stop (`planAsk`) is an `owed` row of kind `plan`. Its line is "Play ahead stopped: answer your plans".
+  The trust pass adds this row; this section makes it the only source.
+- `nextAction(f, calls)` takes the first owed row other than the main event's call. If there is none, it takes the
+  step's own action: Fix the card, Call the main event, Finish the card, Approve, or Run. The separate `f.planAsk`
+  branch in `nextAction` goes.
+- **Invariant, tested over every fixture in `test/hub/`:** when the button reads "Answer…", the row it opens is in the
+  list with stamp `owed`. No row the list calls `threat`, `waiting` or `optional` ever puts its title on the button.
+- Home's badge counts `owed` rows (except the call, as now). A `threat` row carries an amber "Plan at risk" stamp, in
+  text with an icon, never colour alone.
+
+#### 11.2 Rows that point at the thing itself
+
+`Call.panel` becomes `Call.target`:
+
+```ts
+type Focus =
+  | { kind: 'wrestler'; id: string }
+  | { kind: 'offer'; key: string }   // an Office section: 'tv', 'bids', 'visitor', 'budget', 'prices'
+  | { kind: 'feud'; pair: string }   // pairKey
+  | { kind: 'night'; week: number }
+  | { kind: 'plan'; id: string };
+interface Target { panel: PanelKey; focus?: Focus }
+```
+
+- Opening a row opens its panel. If the row has a focus, the panel then scrolls the focused element into view and
+  moves focus to it. Panels mark these elements with `data-focus="<kind>:<id>"`; for example, the Office's underpaid
+  row for a wrestler carries `data-focus="wrestler:<id>"`.
+- If the element is missing, the panel opens at its top and nothing fails. A browser check covers both cases.
+- **Supersession.** A wrestler with an owed renewal and an underpaid concern shows one row, the renewal. The renewal
+  panel already shows the pay. The rule is general: `callsFor` drops any `optional` row whose focus matches the focus
+  of an `owed` or `threat` row.
+- **Grouping.** Rows of the same kind and stamp (today only pay) are grouped. The most pressing one is named: the
+  champion first, then the one owed the most. The rest become one row, for example "Three other pay concerns", which
+  opens the Office at its underpaid list (`focus: { kind: 'offer', key: 'underpaid' }`). Counts are written in words up
+  to ten.
+
+#### 11.3 One plan check
+
+`planStatus(plan, ctx, now) → PlanStatus`, in `packages/web/src/plans.ts` beside `planConflicts`:
+
+```ts
+type PlanStatus =
+  | { state: 'on-track' }
+  | { state: 'at-risk'; reason: string; latestSafeWeek: number }
+  | { state: 'cannot-run'; reason: string }
+  | { state: 'replaced'; by: string };   // the plan id that took its place
+```
+
+The check looks from this week to the plan's show (`plan.until`). It does not look only at this week's cards; that
+check stays as `planConflicts`.
+
+- **Facts make a plan `cannot-run`:**
+  - a wrestler in the plan has been released, has left, or has retired (`unavailableConflict`'s rule);
+  - the feud can't reach `minWeeks` built by the show, even if it is booked every week from now;
+  - the show is past.
+- **Risks make a plan `at-risk`:**
+  - a contract ends before the show; the latest safe week is the contract's renewal week;
+  - this week's cards break the plan (`conflictsNow()` has an entry for it); the latest safe week is this week;
+  - an `end` plan whose feud isn't running yet, on or after the last week it can start and still reach `minWeeks`; the
+    latest safe week is that week.
+- **A plan is `replaced`** when a later headliner plan for the same show has taken over its headliner flag.
+- **The inputs come from `planCtx()`.** It gains `contractEnds(id) → number | null`, the week the deal ends, and
+  `week`. `conflictsNow()` and `plansStrip()` stay as they are and read the same context.
+- **Readers.** Every surface that judges a plan reads `planStatus`:
+  - the big-date tile, which shows "Headliner: on track", "at risk", "can't run" or "none" in place of "Headliner
+    chosen" on plan existence;
+  - the calls list: `at-risk` becomes a `threat` row; `cannot-run` becomes a `threat` row with the reason and a link to
+    the plans panel; a Play ahead stop is the `owed` row of §11.1;
+  - the Goals panel, the feud planner, the call when its pair is a plan's pair, the Courier's advice line;
+  - Play ahead, which stops when a plan becomes `cannot-run`, or reaches its latest safe week while still `at-risk`.
+- **On Hard**, reasons speak in words. Any heat or Star Power in a reason goes through `heatShown` or the Roster's
+  grade, and no figure appears that the Roster wouldn't show at that level.
+
+#### 11.4 Typed forecasts
+
+The trust pass's `crowd-scope.ts` (`RoadCrowd`, `roadChip`, `classicChips`) becomes `forecast.ts`:
+
+```ts
+type Scope = 'night' | 'road' | 'saturday' | 'classic';
+interface Forecast {
+  scope: Scope;
+  nights: number;
+  towns: readonly string[];
+  price: number;                    // cents, per seat
+  seats: number | null;             // the venue's, where there is one
+  range: readonly [number, number] | null;
+  withheld: 'hard' | 'no-card' | null;   // why there's no range
+  previous?: Forecast;              // the projection before this week's price change
+}
+const forecastLabel: (f: Forecast) => string;
+```
+
+- `forecastLabel` comes from the scope alone: "Crowd a night", "Road crowd · 5 nights", "Saturday house", "The
+  Classic's house". No caller writes its own label.
+- One builder in main.ts, `forecastFor(scope)`, makes the object from `cardCrowdFigures`, `saturdayHouse` and
+  `loopTowns`. The hub chip, the call editor's estimate, the price screen, the Office line and the Show File all read
+  it. A unit test pins each label and each withheld reason. A browser check compares the chip with the price screen on
+  the same week.
+- When the player has changed a price this week, `previous` holds the earlier projection, and the price screen and the
+  chip show "was 6,100–7,200" beside the new range.
+- When a figure is withheld, no number is shown. On Hard the chip shows the difficulty's words. With no card yet, it
+  shows "after the card". The withheld state never falls back to a stale figure.
+
+#### 11.5 Notices and the current main event
+
+```ts
+interface Notice { career: string; week: number; source: 'call' | 'commit' | 'start' | 'plan'; text: string;
+                   until: 'step' | 'week' | 'lock' }
+const noticesFor: (all: readonly Notice[], career: string, week: number) => Notice[];
+```
+
+- `callNote`, `startNotice` and `committed` become notices in one list. `career` is the run's identity: `runIdentity`
+  for a sandbox run, the scenario id plus the save's creation time otherwise.
+- A notice expires on the first transition named by its `until`: the engine moving to the next step, the week turning,
+  or the main event being locked. `noticesFor` drops notices from another career, which makes the trust pass's
+  `resetViews` fix structural.
+- `currentMain(state) → { a: string; b: string; card: 'loop' | 'big' | 'tentpole'; locked: boolean } | null` is one
+  function for the main event as it stands, locked slots included. The big panel's poster, the call, `dropStaleCall`,
+  the Courier lead and the date tile read it. Nothing else reads `slot.wrestlers` for the main event.
+
+#### 11.6 What this section does not change
+
+- The engine, the save format, and the engine's step order.
+- What any panel lets the player do. The Office's sections still render unchanged inside panels until step 2.
+- The week button's labels in §4, except that a plan stop now arrives through the obligation list.
+- No new difficulty rule. On Hard, `planStatus` and `forecast` withhold what the Roster and the price screen already
+  withhold.
+
+#### 11.7 Left to the builder
+
+- Where `forecastFor` and `currentMain` live in main.ts, and how the existing call sites move to them.
+- The words of the threat stamp and each status line, within the house style; no "his" or "her" for wrestlers.
+- The order of tasks. The first task must be the obligation list with its invariant test, because the other parts add
+  rows to it.
+- New browser checks are numbered after whatever the trust pass and match-show use when this is planned. The DECISIONS
+  entry and implementation note take the next free numbers at that time.
 
 ## Constraints
 
