@@ -12440,7 +12440,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // links and Start the week over on Home, and the week button runs the week from there. A drawn call reads "<a> and <b>
   // to a draw". Bouts of the player's own, reviewed: "Your card", the receipt's cards row yours. Delegate, then review:
   // "<booker>'s card", and the receipt's Change the cards takes it back. A build left for Home: "Card in progress" and
-  // Continue back to its slot. On a phone the big panel drops Call the finish and folds the rest into Other ways.
+  // Continue back to its slot. On a phone the big panel drops Call the finish and folds the rest into Other ways. A call
+  // that ends a feud says so on the big panel as the call does, "<booker> ends the feud tonight", and its Keep it going
+  // keeps the feud going in the call's panel.
   {
     const out = {}, errs = [];
     const part = async (name, fn) => {
@@ -12587,7 +12589,38 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       ready.back = { wb: await weekButton(page), cards: !!(await page.raw.$('#view-card, #call')) || (await weekButton(page))?.id !== 'run-week' };
       return ready;
     });
-    const { opening: o, locked: l, draw: dr, mine: m, booker: bk } = out;
+    await part('end', async (page) => {
+      await start(page);
+      // On to a week whose call ends a feud: one week at a time on the booker's cards, as check 178 does.
+      for (let k = 0; k < 14; k++) {
+        await page.waitForSelector('#call, #confirm-owner, #approve-run:not([hidden]), .verdict', { timeout: 120000 });
+        if (await page.$('.verdict')) break;
+        if (await page.$('#call-blowoff #call-keep')) {
+          const call = (await page.textContent('#call-blowoff')).replace(/\s+/g, ' ').trim();
+          await toWeek(page);
+          await page.waitForTimeout(200);
+          const end = await page.evaluate(() => { const e = document.querySelector('#home .big-panel #big-end'); return e ? { text: e.textContent.replace(/\s+/g, ' ').trim(), keep: !!e.querySelector('button#home-keep') } : null; });
+          const dup = (await bigOf(page)).dup;
+          await page.raw.click('#home-keep');
+          await page.raw.waitForSelector('dialog.panel[open] #call-end', { timeout: 10000 }).catch(() => {});
+          const after = await page.evaluate(() => ({ panel: document.querySelector('dialog.panel[open]')?.dataset.kind ?? null, kept: !!document.querySelector('dialog.panel[open] #call-end'), focus: document.activeElement?.id ?? null }));
+          const sv = await saved(page), b = sv.build?.big?.call ? sv.build.big : sv.build?.loop;
+          after.blowoff = b?.slots?.[b.active ?? 0]?.blowoff ?? null;
+          await toWeek(page);
+          await page.waitForTimeout(200);
+          after.endGone = !(await page.raw.$('#big-end'));
+          return { call, end, dup, after };
+        }
+        if ((await page.$('#confirm-owner')) && !(await page.$('#call'))) { await page.click('#confirm-owner'); continue; }
+        if (await page.$('#delegate-menu:not([open])')) await page.click('#delegate-menu > summary');
+        if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+        await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[0].value));
+        await page.click((await page.$('#play-go')) ? '#play-go' : '#play-keep');
+        await page.waitForSelector('#recap', { timeout: 120000 });
+      }
+      return { none: true };
+    });
+    const { opening: o, locked: l, draw: dr, mine: m, booker: bk, end: en } = out;
     const NIGHT = /^(Saturday night|.+) · .+ · .+/;
     const ok1 = NIGHT.test(o?.before?.night ?? '') && o.before.line === 'First: Opening prices' && !o.before.faceOff && !o.before.chips.includes('crowd')
       && o.before.buttons.length === 1 && !o.before.buttons[0].primary && o.before.opens;
@@ -12606,15 +12639,19 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok5 = !!m?.building && m.building.line === 'Card in progress' && m.building.buttons.some((b) => b.id === 'home-continue') && m.back.tab && m.left.slot === 'slot-2' && m.back.slot === m.left.slot && m.back.inStep && m.back.same
       && m.ready.line === 'Your card' && m.ready.rows.some((r) => /card/i.test(r.what ?? '') && r.whose === 'yours');
     const ok6 = !!bk && /^.+'s card$/.test(bk.line ?? '') && bk.line !== 'Your card' && bk.receipt && bk.back?.cards;
-    check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && errs.length === 0,
-      `the big panel's states: before the Office ${ok1}, the call ${ok2}, locked and ready ${ok3}, a draw and the phone ${ok4}, a build and your card ${ok5}, the booker's card ${ok6} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
+    // The booker by name, as the call says it ("Stan Colter ends the feud tonight · Keep it going").
+    const ok7 = !!en?.end && /^\S.* ends the feud tonight · Keep it going$/.test(en.call) && en.end.text === en.call && en.end.keep && en.dup.length === 0
+      && en.after.panel === 'call' && en.after.kept && en.after.focus === 'call-end' && en.after.blowoff === false && en.after.endGone;
+    check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && errs.length === 0,
+      `the big panel's states: before the Office ${ok1}, the call ${ok2}, locked and ready ${ok3}, a draw and the phone ${ok4}, a build and your card ${ok5}, the booker's card ${ok6}, a feud's planned end ${ok7} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
   }
   // 197. Tiles match their pages (hub T6, spec §2, B1–B3): the Top star tile's figure is the Roster's Star Power cell for
   // that wrestler; the Hottest feud tile's heat is the Feuds view's figure for the pair; the gate tile's figure is the
   // Office status line's "Lately about $… a week at the gate"; the big-date tile names the Classic and its weeks to go, the
   // top bar's countdown; the Courier tile shows last week's headline and opens last week's results. No tile shows a
-  // change figure. On Hard no tile or chip text or aria-label carries a heat digit, the tile's grade is the Feuds
-  // cell's, and the bar's width is a grade band's. Seed 2 at week 50 (Normal): the big-date tile doesn't count
+  // change figure. Once the Office is answered, the big panel's heat chip is the Feuds figure for the call's pair (B2:
+  // one reading). On Hard no tile or chip text or aria-label carries a heat digit, the tile's and the chip's grade are
+  // the Feuds cell's, and the bar's width is a grade band's. Seed 2 at week 50 (Normal): the big-date tile doesn't count
   // Weasel–Calder, a feud the booker drops this week.
   {
     const out = {}, errs = [];
@@ -12655,6 +12692,35 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await toWeek(page);
       await page.waitForTimeout(200);
     };
+    // The shortlist behind the big-date tile, and the game state it reads (the same on every level: B2's levels only
+    // change what is shown).
+    const shortOf = async (page) => {
+      await page.raw.click('#tile-date');
+      await page.raw.waitForSelector('dialog.panel[open] #headliner', { timeout: 10000 }).catch(() => {});
+      const r = await page.evaluate(() => [...document.querySelectorAll('dialog.panel[open] [id^="cand-"]')].map((li) => ({ id: li.id, text: li.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) })));
+      await page.raw.click('#panel-close');
+      const sv = await saved(page), running = (id) => sv.world.relationships.some((x) => x.program && id === `cand-${x.a}-${x.b}` || x.program && id === `cand-${x.b}-${x.a}`);
+      return { list: r, running: r.filter((x) => running(x.id)).length, week: sv.world.week, feuds: sv.world.relationships.filter((x) => x.program).map((x) => `${x.a}-${x.b}:${x.program.weeks}`).sort().join() };
+    };
+    // The call (the Office answered): the big panel's heat chip, its pair, and that pair's Feuds figure.
+    const chipOf = async (page) => {
+      await page.click('#confirm-owner');
+      await page.raw.waitForSelector('#home .big-panel.big-call', { timeout: 60000 });
+      await toWeek(page);
+      await page.waitForTimeout(200);
+      const c = await page.evaluate(() => {
+        const big = document.querySelector('#home .big-panel'), chip = big?.querySelector('[data-chip="heat"]'), fo = big?.querySelector('.face-off');
+        return { a: fo?.dataset.a ?? null, b: fo?.dataset.b ?? null, text: chip?.querySelector('dd')?.textContent.trim() ?? null,
+          words: chip ? [chip.textContent, ...[...chip.querySelectorAll('[aria-label]'), chip].map((x) => x.getAttribute('aria-label') ?? '')] : [] };
+      });
+      await page.raw.click('#tab-feuds');
+      await page.raw.waitForSelector('#feuds-board', { timeout: 10000 });
+      c.feuds = await page.evaluate(({ a, b }) => {
+        const row = document.getElementById(`feud-row-${a}-${b}`) ?? document.getElementById(`feud-row-${b}-${a}`);
+        return row?.querySelector('.bar-cell .num')?.textContent.trim() ?? null;
+      }, c);
+      return c;
+    };
     const pages = async (page, t) => {
       const res = {};
       if (t.star) {
@@ -12684,6 +12750,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await part('normal', async (page) => {
       await weekOn(page, false);
       const t = await tilesOf(page);
+      t.short = await shortOf(page);
       const last = (await saved(page)).reports.at(-1)?.week ?? null;
       await page.raw.click('#see-results');
       await page.raw.waitForSelector('#results-screen', { timeout: 10000 }).catch(() => {});
@@ -12691,12 +12758,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       t.last = last;
       await page.raw.click('[data-week-button]');
       await page.waitForTimeout(400);
-      return { t, p: await pages(page, t) };
+      const p = await pages(page, t);
+      return { t, p, c: await chipOf(page) };
     });
     await part('hard', async (page) => {
       await weekOn(page, true);
       const t = await tilesOf(page);
-      return { t, p: await pages(page, t) };
+      t.short = await shortOf(page);
+      const p = await pages(page, t);
+      return { t, p, c: await chipOf(page) };
     });
     await part('drops', async (page) => {
       await newRun(page, 2);
@@ -12722,12 +12792,19 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const HARD = Array.from({ length: 15 }, (_, k) => `${Math.round((100 * (k + 0.5)) / 15)}%`);
     const ok1 = !!n?.t && n.t.kinds.join() === 'star,feud,gate,date,courier' && n.t.star.figure === n.p.star && !!n.t.feud && n.t.feud.heat === n.p.feud?.text && n.t.feud.width === n.p.feud?.width
       && n.t.gate === n.p.gate && /Classic/.test(n.t.date?.label ?? '') && n.t.date.weeks === n.t.countdown?.replace(/ wk$/, '') && !n.t.marks
-      && (n.t.courier?.head ?? '').length > 0 && n.t.courier.open && n.t.results.shown;
-    const ok2 = !!hd?.t && !!hd.t.feud && hd.t.heatWords.every((w) => !/\d/.test(w)) && hd.t.feud.heat === hd.p.feud?.text && HARD.includes(hd.t.feud.width) && hd.p.feud?.width === hd.t.feud.width && !hd.t.marks;
+      && (n.t.courier?.head ?? '').length > 0 && n.t.courier.open && n.t.results.shown
+      && !!n.c?.text && n.c.text === n.c.feuds;
+    const ok2 = !!hd?.t && !!hd.t.feud && hd.t.heatWords.every((w) => !/\d/.test(w)) && hd.t.feud.heat === hd.p.feud?.text && HARD.includes(hd.t.feud.width) && hd.p.feud?.width === hd.t.feud.width && !hd.t.marks
+      && !!hd.c?.text && hd.c.words.length > 0 && hd.c.words.every((w) => !/\d/.test(w)) && hd.c.text === hd.c.feuds;
     const COUNT = ['No', 'One', 'Two', 'Three'];
+    // The count is its page's (B3): the running feuds on the shortlist the tile opens. Normal and Hard reach the same
+    // game state; the shortlist itself is the level's (on Hard the office ranks by today's heat and has no best shot),
+    // so each level's count is checked against its own panel.
+    const carries = (x) => (x?.t?.date?.line ?? '') === `No headliner yet. ${COUNT[x.t.short?.running] ?? x.t.short?.running} feud${x.t.short?.running === 1 ? '' : 's'} could carry it.`;
+    const same = !!n?.t?.short && !!hd?.t?.short && n.t.short.week === hd.t.short.week && n.t.short.feuds === hd.t.short.feuds && carries(n) && carries(hd);
     const ok3 = !!dp?.date && dp.week === 50 && dp.wcListed && dp.others > 0 && dp.date.line === `No headliner yet. ${COUNT[dp.others]} feud${dp.others === 1 ? '' : 's'} could carry it.`;
-    check(ok1 && ok2 && ok3 && errs.length === 0,
-      `tiles match their pages: Normal ${ok1}, Hard ${ok2}, the booker's drops left out ${ok3} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
+    check(ok1 && ok2 && ok3 && same && errs.length === 0,
+      `tiles match their pages: Normal ${ok1}, Hard ${ok2}, the booker's drops left out ${ok3}, one game state and each level's count its own shortlist's ${same} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
   }
   await browser.close();
   server.close();

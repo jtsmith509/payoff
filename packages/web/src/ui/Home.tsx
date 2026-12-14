@@ -67,7 +67,7 @@ function CallBox({ calls, face, onCall }: Omit<CallListProps, 'promotion'>) {
 }
 
 /** What a big-panel button does (main.ts carries it out). */
-export type BigAct = 'first' | 'call' | 'book-all' | 'pairing' | 'continue' | 'change-card' | 'take-back';
+export type BigAct = 'first' | 'call' | 'book-all' | 'pairing' | 'continue' | 'change-card' | 'take-back' | 'keep';
 
 /** What main.ts builds for Home: today's elements, hosted as they are, and the pictures. */
 export interface HomeNodes {
@@ -137,7 +137,7 @@ function BigPanel({ model, nodes, phone, canChange, onBig }: { model: HubModel['
     <section class={`big-panel big-${model.state}`} aria-labelledby="big-night" style={nodes.art ? { '--big-art': `url("${nodes.art}")` } : undefined}>
       <p class="big-night" id="big-night">{model.night}</p>
       {a && b && nodes.busts ? (
-        <div class="face-off" role="group" aria-label={`${a.name} against ${b.name}`}>
+        <div class="face-off" role="group" aria-label={`${a.name} against ${b.name}`} data-a={a.id} data-b={b.id}>
           <figure class="fo-side">
             <span class="fo-bust" aria-hidden="true"><Legacy nodes={[nodes.busts[0]]} /></span>
             <figcaption><small class="fo-meta">{a.side} · {a.style}</small><b class="fo-name">{a.name}</b></figcaption>
@@ -156,6 +156,8 @@ function BigPanel({ model, nodes, phone, canChange, onBig }: { model: HubModel['
           </dl>
         ) : null}
         {model.line ? <p class="big-line" id="big-line">{model.line}</p> : null}
+        {/* A feud's planned end (spec §2), as the call says it: Keep it going keeps it going in the call. */}
+        {model.end ? <p class="big-end" id="big-end">{model.end} · <button type="button" class="link" id="home-keep" onClick={() => onBig('keep')}>Keep it going</button></p> : null}
         <div class="big-acts"><BigActions state={model.state} phone={phone} nodes={nodes} canChange={canChange} onBig={onBig} /></div>
       </div>
       {nodes.planAsk ? <div class="big-plan"><Legacy nodes={[nodes.planAsk]} /></div> : null}

@@ -73,7 +73,8 @@ export type Tile =
   | { kind: 'courier' };
 export interface Chip { key: 'heat' | 'price' | 'crowd'; label: string; value: string }
 export interface HubModel {
-  big: { state: BigState; night: string | null; line: string | null; pair: readonly [Fighter, Fighter] | null; chips: Chip[] };
+  /** `end`: "<booker> ends the feud tonight" while the call is open on a feud's planned end (spec §2), else null. */
+  big: { state: BigState; night: string | null; line: string | null; pair: readonly [Fighter, Fighter] | null; chips: Chip[]; end: string | null };
   tiles: Tile[];
   empty: string | null;
 }
@@ -135,7 +136,8 @@ export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
   else if (f.date) tiles.push({ kind: 'date', label: f.date.label, weeks: f.date.weeks, line: dateLine(f.date), opens: f.date.classic && !f.date.headliner ? 'headliner' : 'goals' });
   if (f.courier) tiles.push({ kind: 'courier' });
   return {
-    big: { state, night: nightLine(f.night), line: bigLine(f, state), pair: state === 'office-first' ? null : f.pair, chips },
+    big: { state, night: nightLine(f.night), line: bigLine(f, state), pair: state === 'office-first' ? null : f.pair, chips,
+      end: f.plannedEnd && (state === 'call' || state === 'building') && f.call === 'open' ? `${f.plannedEnd.booker} ends the feud tonight` : null },
     tiles,
     empty: calls.length === 0 ? 'Nothing needs you this week. The office has it in hand.' : null,
   };

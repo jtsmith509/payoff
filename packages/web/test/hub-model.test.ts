@@ -75,7 +75,7 @@ const hf: HubFacts = {
   night: { kind: 'big', label: 'Saturday night', date: 'Oct. 4', town: 'Harbor City', seats: 4000 },
   pair: [fighter('c', 'Condor', 'Heel'), fighter('t', 'Tully', 'Face')],
   heat: { text: '1.56', arrow: '▲', pct: 28 }, price: '$1.75', crowd: '2,754–3,100 expected',
-  called: null, bookerName: 'Stan', goal: null,
+  called: null, bookerName: 'Stan', goal: null, plannedEnd: null,
   star: { id: 's', name: 'Condor', power: 71 },
   feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 } },
   gate: { lately: 410000, weeks: [300000, 350000, 410000] },
@@ -137,6 +137,13 @@ describe('hubModel', () => {
     expect(big({ call: 'called', called: { a: 'Condor', b: 'Tully', winner: null, finish: 'to a draw' } }).line).toBe('Your call: Condor and Tully to a draw');
     expect(big({ call: 'mine' }).line).toBe('Your card');
     expect(big({ step: 'run', call: 'booker' }).line).toBe('Stan\'s card');
+  });
+  it('a feud\'s planned end: the booker ends it tonight, said while the call is open (spec §2)', () => {
+    expect(big({ plannedEnd: { booker: 'Stan Colter' } }).end).toBe('Stan Colter ends the feud tonight');
+    expect(big({ plannedEnd: { booker: 'Stan Colter' }, started: true }).end).toBe('Stan Colter ends the feud tonight');
+    expect(big({}).end).toBeNull();
+    expect(big({ call: 'called', plannedEnd: { booker: 'Stan Colter' } }).end).toBeNull();
+    expect(big({ step: 'owner', plannedEnd: { booker: 'Stan Colter' } }).end).toBeNull();
   });
   it('before the cards: the night alone, no face-off, no chips', () => {
     const b = big({ step: 'owner', owedTitle: 'Opening prices' });

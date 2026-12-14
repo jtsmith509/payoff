@@ -3778,24 +3778,27 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const rules = d ? cardsRules(d) : null;
   const cards: WeekCards | null = rules ? rules.latest() : s?.kind === 'done' ? g.answers.cards ?? null : null;
   const cal = calendarWeek(wk), nights = weekNights(cal), sat = nights.find((n) => n.card === 'big');
-  const which: 'loop' | 'big' = cards ? (cards.big ? 'big' : 'loop') : sat ? 'big' : 'loop';
+  // The night the big panel is about: the open call's card (Saturday's on a big week, `openCall`), else the card's main.
+  const calling = rules?.calling() ?? null;
+  const which: 'loop' | 'big' = calling ?? (cards ? (cards.big ? 'big' : 'loop') : sat ? 'big' : 'loop');
   const town = sat ? townAtIndex(w, sat.townIndex) : undefined;
   const night: HubFacts['night'] = which === 'big' && sat
     ? { kind: cal.isTentpole ? 'tentpole' : 'big', label: cal.isTentpole ? classic() : 'Saturday night', date: dateShort(nightDate(wk, 'Sat')), town: town?.name ?? '', seats: town?.capacity ?? null }
     : { kind: 'loop', days: cal.isBigShowWeek ? 'Tue–Fri' : 'Mon–Fri', towns: nights.filter((n) => n.card === 'loop').length };
   // The main event: the call's pairing while it is open, else the card's last bout.
-  const calling = rules?.calling() ?? null, callB = calling ? builds[calling] : undefined;
+  const callB = calling ? builds[calling] : undefined, callSlotNow = callB?.slots[callB.active];
   const main = cards ? (which === 'big' ? cards.big : cards.loop)?.matches.at(-1) : undefined;
   const ids = callB?.slots[0]?.wrestlers ?? main?.wrestlers ?? null;
   const base = calling && d ? baseCardOf(d, calling).matches.at(-1) : undefined;
   const started = !!callB?.slots[0] && !!base && JSON.stringify(callB.slots[0]) !== JSON.stringify(callSlot(base, planOf(base)));
-  const pk = ids ? pairKeyOf(ids[0], ids[1]) : null, pv = pk ? plannerView() : null, pp = pk ? pv?.pairs.get(pk) : undefined;
+  // One reading of heat (B2): the chip is the pair's Feuds row, as the Feuds bar and the Hottest feud tile read it.
+  const pk = ids ? pairKeyOf(ids[0], ids[1]) : null, fr = feudRows().rows, prow = pk ? fr.find((r) => pairKeyOf(r.a, r.b) === pk) : undefined;
   const o = g.answers.owner, promo = w.promotion;
   const crowd = d && cards ? cardCrowd(d, which === 'big' ? cards.big! : cards.loop).short.replace(/^ · /, '') : '';
   const rec = cards && g.called?.week === wk ? callRecordOf(d, cards, wk) : null;
   // The tiles: the Roster's Star Power, the Feuds view's heat, the Office's gate lately.
   const star = (rosterRows() ?? []).filter((x) => !x.out).sort((x, y) => y.r.starPower - x.r.starPower)[0];
-  const hot = feudRows().rows.find((r) => r.heat !== null && !droppedNow(r.a, r.b));
+  const hot = fr.find((r) => r.heat !== null && !droppedNow(r.a, r.b));
   const hist = lastOwnerView?.history ?? [], gateOf = (x: (typeof hist)[number]) => x.shows.reduce((a, sh) => a + sh.gate, 0);
   const last4 = hist.slice(-4);
   // The big date: the Classic once December's plan is open (or a headliner is set), else the next big show.
@@ -3817,11 +3820,13 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
     owedTitle: firstOwed(calls)?.title ?? null,
     night,
     pair: ids ? [fighterOf(ids[0]), fighterOf(ids[1])] : null,
-    heat: pk && pp?.program ? heatShown(pp.estHeat, g.reports.at(-1)?.forecast?.heat?.[pk] ?? null, hard) : null,
+    heat: prow && prow.heat !== null ? heatShown(prow.heat, prow.prev, hard) : null,
     price: o || promo ? price(which === 'big' ? satPriceOf(o, promo) : o?.ticketPrice ?? promo?.ticketPrice ?? 0) : null,
     crowd: crowd ? `${crowd[0]!.toUpperCase()}${crowd.slice(1)}` : null,
     called: rec ? { a: rec.a, b: rec.b, winner: rec.winner, finish: CALL_FINISH[rec.finish] ?? rec.finish } : null,
     bookerName: Cap(bookerName()),
+    // The call's "<booker> ends the feud tonight" (callView): his blowoff on the call's main event, not yet kept going.
+    plannedEnd: callSlotNow?.blowoff && callSlotNow.blowoffBy === 'booker' ? { booker: Cap(bookerName()) } : null,
     goal: gl ? { line: gl } : null,
     star: star ? { id: star.r.id, name: star.name, power: star.r.starPower } : null,
     feud: hot ? { aId: hot.a, bId: hot.b, aName: nameOf(hot.a), bName: nameOf(hot.b), heat: heatShown(hot.heat!, hot.prev, hard) } : null,
@@ -3876,6 +3881,13 @@ function homeProps(): HomeProps {
     if (a === 'book-all') { if (d && which) startBuildOf(d, which); return; }
     if (a === 'pairing') { if (which) changePairing(which); return; }
     if (a === 'continue') { continueCard(); return; }
+    // Keep it going (spec §2): the call's own Keep it going, in the call's panel, where its End it tonight undoes it.
+    if (a === 'keep') {
+      openPanel('call', 'home-keep', now.find((x) => x.kind === 'call') ?? null, 'call-keep');
+      document.getElementById('call-keep')?.click();
+      document.getElementById('call-end')?.focus();
+      return;
+    }
     // Change the card, or Take it back from the booker: the cards reopened as approved, or the Card tab before that.
     if (cardsAnswered) changeAnswer('cards'); else toCard();
   };

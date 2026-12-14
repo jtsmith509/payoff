@@ -85,6 +85,8 @@ export interface HubFacts {
   /** The locked call, from its record (`callRecordOf`): the finish in the Courier's words ("by pinfall", "to a draw"). */
   called: { a: string; b: string; winner: string | null; finish: string } | null;
   bookerName: string;
+  /** The open call's main event ends a feud on the booker's plan (spec §2): the big panel says so, as the call does. */
+  plannedEnd: { booker: string } | null;
   /** A scenario run's goal line; it takes the big-date tile. */
   goal: { line: string } | null;
   /** Star Power as the Roster shows it (rounded). */

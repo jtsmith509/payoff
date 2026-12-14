@@ -181,6 +181,9 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); 
 .big-chip dt { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--p-muted); }
 .big-chip dd { margin: 0; font-family: var(--display); font-weight: 800; font-size: 21px; font-variant-numeric: tabular-nums; }
 .big-line { flex: 1 1 220px; margin: 0; font-family: var(--display); font-weight: 800; font-size: 19px; letter-spacing: .03em; text-transform: uppercase; }
+/* A feud's planned end (spec §2): the call's own note, on its own row of the foot, its Keep it going a 44px link. */
+.big-end { flex: 1 0 100%; margin: 0; color: var(--p-red); font-weight: 700; }
+.big-end .link { min-height: 44px; font-weight: 700; }
 .big-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
 .big-act { min-height: 44px; }
 .big-delegate { display: contents; }
