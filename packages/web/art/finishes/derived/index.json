@@ -8977,7 +8977,7 @@
     59,
     2
    ],
-   "skin": "#6e7379"
+   "skin": "#875c3e"
   },
   "cliff-calder": {
    "file": "head-cliff-calder.99c645b9.webp",
@@ -8995,7 +8995,7 @@
     65,
     3
    ],
-   "skin": "#696f75"
+   "skin": "#7f563a"
   },
   "ed-easton": {
    "file": "head-ed-easton.d4d53fcc.webp",
@@ -9013,7 +9013,7 @@
     62,
     2
    ],
-   "skin": "#7b7f83"
+   "skin": "#9c6c4a"
   },
   "flash-radford": {
    "file": "head-flash-radford.9b391157.webp",
@@ -9031,7 +9031,7 @@
     70,
     2
    ],
-   "skin": "#7c8185"
+   "skin": "#a0704e"
   },
   "lefty-logan": {
    "file": "head-lefty-logan.c95070d5.webp",
@@ -9049,7 +9049,7 @@
     56,
     3
    ],
-   "skin": "#777c81"
+   "skin": "#976746"
   },
   "midnight-condor": {
    "file": "head-midnight-condor.aaf5adf7.webp",
@@ -9067,8 +9067,8 @@
     54,
     2
    ],
-   "skin": "#57606a",
-   "mask": "#524b41"
+   "skin": "#5c3b28",
+   "mask": "#947c4f"
   },
   "otto-rourke": {
    "file": "head-otto-rourke.243e8a7e.webp",
@@ -9086,7 +9086,7 @@
     64,
     3
    ],
-   "skin": "#84878a"
+   "skin": "#ab7c59"
   },
   "phantom-terror": {
    "file": "head-phantom-terror.968e3a8e.webp",
@@ -9104,8 +9104,8 @@
     48,
     3
    ],
-   "skin": "#4d5662",
-   "mask": "#aeaeab"
+   "skin": "#c49772",
+   "mask": "#b6b6b6"
   },
   "professor-kruger": {
    "file": "head-professor-kruger.57626ce3.webp",
@@ -9123,7 +9123,7 @@
     55,
     3
    ],
-   "skin": "#828689"
+   "skin": "#a87956"
   },
   "red-gil-boyle": {
    "file": "head-red-gil-boyle.ca830d73.webp",
@@ -9141,7 +9141,7 @@
     73,
     4
    ],
-   "skin": "#8f9292"
+   "skin": "#bd8f6b"
   },
   "rocky-oakes": {
    "file": "head-rocky-oakes.0be42cc3.webp",
@@ -9159,7 +9159,7 @@
     63,
     4
    ],
-   "skin": "#919394"
+   "skin": "#c0926e"
   },
   "sailor-pat-conley": {
    "file": "head-sailor-pat-conley.77ec0e7c.webp",
@@ -9177,7 +9177,7 @@
     85,
     4
    ],
-   "skin": "#8d9092"
+   "skin": "#ba8c68"
   },
   "sid-tully": {
    "file": "head-sid-tully.f42e1580.webp",
@@ -9195,7 +9195,7 @@
     75,
     3
    ],
-   "skin": "#909393"
+   "skin": "#bf916d"
   },
   "steady-sam-calder": {
    "file": "head-steady-sam-calder.b9ae7fa7.webp",
@@ -9213,7 +9213,7 @@
     67,
     3
    ],
-   "skin": "#929494"
+   "skin": "#c29470"
   },
   "sunny-sam-hale": {
    "file": "head-sunny-sam-hale.75576692.webp",
@@ -9231,7 +9231,7 @@
     68,
     8
    ],
-   "skin": "#7d8185"
+   "skin": "#a0704e"
   },
   "vern-graves": {
    "file": "head-vern-graves.85e1d6c5.webp",
@@ -9249,7 +9249,7 @@
     69,
     3
    ],
-   "skin": "#949595"
+   "skin": "#c49672"
   },
   "weasel": {
    "file": "head-weasel.512ef05e.webp",
@@ -9267,7 +9267,7 @@
     70,
     3
    ],
-   "skin": "#a3a4a1"
+   "skin": "#deb28c"
   },
   "m-giant-any-01": {
    "file": "head-m-giant-any-01.6fb8f7a9.webp",
@@ -9285,7 +9285,7 @@
     54,
     5
    ],
-   "skin": "#676d74"
+   "skin": "#7d5439"
   },
   "m-giant-any-02": {
    "file": "head-m-giant-any-02.e8c65a69.webp",
@@ -9303,7 +9303,7 @@
     51,
     3
    ],
-   "skin": "#344150"
+   "skin": "#5c3b28"
   },
   "m-giant-any-03": {
    "file": "head-m-giant-any-03.c6cee583.webp",
@@ -9321,7 +9321,7 @@
     52,
     3
    ],
-   "skin": "#515a65"
+   "skin": "#5c3b28"
   },
   "m-giant-any-04": {
    "file": "head-m-giant-any-04.bbba3d9c.webp",
@@ -9339,7 +9339,7 @@
     53,
     3
    ],
-   "skin": "#808488"
+   "skin": "#a67654"
   },
   "m-giant-any-mask-01": {
    "file": "head-m-giant-any-mask-01.c2909501.webp",
@@ -9357,8 +9357,8 @@
     50,
     3
    ],
-   "skin": "#1e2d40",
-   "mask": "#253345"
+   "skin": "#5c3b28",
+   "mask": "#744246"
   },
   "m-giant-any-mask-02": {
    "file": "head-m-giant-any-mask-02.1ff2f745.webp",
@@ -9376,8 +9376,8 @@
     52,
     3
    ],
-   "skin": "#2a3849",
-   "mask": "#767a7f"
+   "skin": "#5c3b28",
+   "mask": "#b6a077"
   },
   "m-heavy-30s-01": {
    "file": "head-m-heavy-30s-01.12187375.webp",
@@ -9395,7 +9395,7 @@
     60,
     5
    ],
-   "skin": "#888b8d"
+   "skin": "#b28360"
   },
   "m-heavy-30s-02": {
    "file": "head-m-heavy-30s-02.0fdaceeb.webp",
@@ -9413,7 +9413,7 @@
     50,
     3
    ],
-   "skin": "#6b7178"
+   "skin": "#84593d"
   },
   "m-heavy-30s-03": {
    "file": "head-m-heavy-30s-03.0d655037.webp",
@@ -9431,7 +9431,7 @@
     58,
     3
    ],
-   "skin": "#3a4655"
+   "skin": "#5c3b28"
   },
   "m-heavy-30s-04": {
    "file": "head-m-heavy-30s-04.06a8ee3f.webp",
@@ -9449,7 +9449,7 @@
     59,
     4
    ],
-   "skin": "#888b8d"
+   "skin": "#b28360"
   },
   "m-heavy-30s-05": {
    "file": "head-m-heavy-30s-05.651e06dc.webp",
@@ -9467,7 +9467,7 @@
     55,
     5
    ],
-   "skin": "#878a8d"
+   "skin": "#b0815e"
   },
   "m-heavy-30s-06": {
    "file": "head-m-heavy-30s-06.84448ed5.webp",
@@ -9485,7 +9485,7 @@
     59,
     3
    ],
-   "skin": "#646a72"
+   "skin": "#774f36"
   },
   "m-heavy-30s-07": {
    "file": "head-m-heavy-30s-07.ac33cbbd.webp",
@@ -9503,7 +9503,7 @@
     63,
     3
    ],
-   "skin": "#71777d"
+   "skin": "#8e6142"
   },
   "m-heavy-30s-08": {
    "file": "head-m-heavy-30s-08.8884c8d7.webp",
@@ -9521,7 +9521,7 @@
     52,
     5
    ],
-   "skin": "#8c8f91"
+   "skin": "#b98a67"
   },
   "m-heavy-30s-09": {
    "file": "head-m-heavy-30s-09.2c150803.webp",
@@ -9539,7 +9539,7 @@
     59,
     3
    ],
-   "skin": "#595f67"
+   "skin": "#64412c"
   },
   "m-heavy-30s-10": {
    "file": "head-m-heavy-30s-10.875b7103.webp",
@@ -9557,7 +9557,7 @@
     60,
     3
    ],
-   "skin": "#878b8d"
+   "skin": "#b1825f"
   },
   "m-heavy-30s-11": {
    "file": "head-m-heavy-30s-11.e979023d.webp",
@@ -9575,7 +9575,7 @@
     62,
     3
    ],
-   "skin": "#5f666f"
+   "skin": "#6f4932"
   },
   "m-heavy-30s-12": {
    "file": "head-m-heavy-30s-12.3100a458.webp",
@@ -9593,7 +9593,7 @@
     62,
     3
    ],
-   "skin": "#6c7178"
+   "skin": "#845a3d"
   },
   "m-heavy-37p-01": {
    "file": "head-m-heavy-37p-01.3ee3721e.webp",
@@ -9611,7 +9611,7 @@
     54,
     3
    ],
-   "skin": "#818489"
+   "skin": "#a67754"
   },
   "m-heavy-37p-02": {
    "file": "head-m-heavy-37p-02.bfa6124b.webp",
@@ -9629,7 +9629,7 @@
     59,
     4
    ],
-   "skin": "#5e656e"
+   "skin": "#6e4931"
   },
   "m-heavy-37p-03": {
    "file": "head-m-heavy-37p-03.4a18a7af.webp",
@@ -9647,7 +9647,7 @@
     59,
     3
    ],
-   "skin": "#828689"
+   "skin": "#a97957"
   },
   "m-heavy-37p-04": {
    "file": "head-m-heavy-37p-04.2900df9e.webp",
@@ -9665,7 +9665,7 @@
     67,
     3
    ],
-   "skin": "#6d737a"
+   "skin": "#875b3e"
   },
   "m-heavy-37p-05": {
    "file": "head-m-heavy-37p-05.e7f448ef.webp",
@@ -9683,7 +9683,7 @@
     63,
     3
    ],
-   "skin": "#46505c"
+   "skin": "#5c3b28"
   },
   "m-heavy-37p-06": {
    "file": "head-m-heavy-37p-06.7684d484.webp",
@@ -9701,7 +9701,7 @@
     55,
     3
    ],
-   "skin": "#8b8d8f"
+   "skin": "#b68764"
   },
   "m-heavy-37p-07": {
    "file": "head-m-heavy-37p-07.50fcaa37.webp",
@@ -9719,7 +9719,7 @@
     63,
     6
    ],
-   "skin": "#696e76"
+   "skin": "#7f553a"
   },
   "m-heavy-37p-08": {
    "file": "head-m-heavy-37p-08.dc3b8142.webp",
@@ -9737,7 +9737,7 @@
     49,
     4
    ],
-   "skin": "#8b8e90"
+   "skin": "#b68864"
   },
   "m-heavy-any-mask-01": {
    "file": "head-m-heavy-any-mask-01.3fcaa292.webp",
@@ -9755,8 +9755,8 @@
     53,
     3
    ],
-   "skin": "#1c2b3e",
-   "mask": "#1f2e40"
+   "skin": "#5c3b28",
+   "mask": "#303030"
   },
   "m-heavy-any-mask-02": {
    "file": "head-m-heavy-any-mask-02.25f561ba.webp",
@@ -9774,8 +9774,8 @@
     54,
     3
    ],
-   "skin": "#1e2d40",
-   "mask": "#62666e"
+   "skin": "#5c3b28",
+   "mask": "#733839"
   },
   "m-heavy-any-mask-03": {
    "file": "head-m-heavy-any-mask-03.5d3e2770.webp",
@@ -9793,8 +9793,8 @@
     54,
     3
    ],
-   "skin": "#3c4856",
-   "mask": "#283546"
+   "skin": "#5c3b28",
+   "mask": "#a3854f"
   },
   "m-heavy-any-mask-04": {
    "file": "head-m-heavy-any-mask-04.34053e1c.webp",
@@ -9812,8 +9812,8 @@
     56,
     3
    ],
-   "skin": "#16253a",
-   "mask": "#1f2e40"
+   "skin": "#5c3b28",
+   "mask": "#333333"
   },
   "m-heavy-u30-01": {
    "file": "head-m-heavy-u30-01.313f0f3c.webp",
@@ -9831,7 +9831,7 @@
     52,
     3
    ],
-   "skin": "#7d8186"
+   "skin": "#a0704e"
   },
   "m-heavy-u30-02": {
    "file": "head-m-heavy-u30-02.94934e38.webp",
@@ -9849,7 +9849,7 @@
     58,
     5
    ],
-   "skin": "#6e747a"
+   "skin": "#895d3f"
   },
   "m-heavy-u30-03": {
    "file": "head-m-heavy-u30-03.1407deeb.webp",
@@ -9867,7 +9867,7 @@
     54,
     4
    ],
-   "skin": "#a1a1a0"
+   "skin": "#d9ac87"
   },
   "m-heavy-u30-04": {
    "file": "head-m-heavy-u30-04.6c9c5a1a.webp",
@@ -9885,7 +9885,7 @@
     55,
     3
    ],
-   "skin": "#85898b"
+   "skin": "#ae7f5c"
   },
   "m-heavy-u30-05": {
    "file": "head-m-heavy-u30-05.20fd1077.webp",
@@ -9903,7 +9903,7 @@
     67,
     5
    ],
-   "skin": "#6f757b"
+   "skin": "#8a5e40"
   },
   "m-heavy-u30-06": {
    "file": "head-m-heavy-u30-06.0ce9161c.webp",
@@ -9921,7 +9921,7 @@
     63,
     3
    ],
-   "skin": "#8e9192"
+   "skin": "#bc8e6a"
   },
   "m-heavy-u30-07": {
    "file": "head-m-heavy-u30-07.62252add.webp",
@@ -9939,7 +9939,7 @@
     69,
     4
    ],
-   "skin": "#7f8487"
+   "skin": "#a47552"
   },
   "m-heavy-u30-08": {
    "file": "head-m-heavy-u30-08.8151e5e9.webp",
@@ -9957,7 +9957,7 @@
     62,
     3
    ],
-   "skin": "#767a7c"
+   "skin": "#936545"
   },
   "m-heavy-u30-09": {
    "file": "head-m-heavy-u30-09.2f97700d.webp",
@@ -9975,7 +9975,7 @@
     58,
     4
    ],
-   "skin": "#6e747b"
+   "skin": "#895d3f"
   },
   "m-heavy-u30-10": {
    "file": "head-m-heavy-u30-10.f43237da.webp",
@@ -9993,7 +9993,7 @@
     53,
     3
    ],
-   "skin": "#878a8d"
+   "skin": "#b0815e"
   },
   "m-heavy-u30-11": {
    "file": "head-m-heavy-u30-11.7f760c50.webp",
@@ -10011,7 +10011,7 @@
     61,
     3
    ],
-   "skin": "#82868a"
+   "skin": "#a97a57"
   },
   "m-heavy-u30-12": {
    "file": "head-m-heavy-u30-12.fa076175.webp",
@@ -10029,7 +10029,7 @@
     59,
     3
    ],
-   "skin": "#797e83"
+   "skin": "#9a6a48"
   },
   "m-light-30s-01": {
    "file": "head-m-light-30s-01.b86b8ccb.webp",
@@ -10047,7 +10047,7 @@
     59,
     5
    ],
-   "skin": "#5b636c"
+   "skin": "#6a452f"
   },
   "m-light-30s-02": {
    "file": "head-m-light-30s-02.96098748.webp",
@@ -10065,7 +10065,7 @@
     65,
     3
    ],
-   "skin": "#8e9091"
+   "skin": "#bb8c69"
   },
   "m-light-30s-03": {
    "file": "head-m-light-30s-03.9e6123c0.webp",
@@ -10083,7 +10083,7 @@
     87,
     3
    ],
-   "skin": "#939494"
+   "skin": "#c29470"
   },
   "m-light-30s-04": {
    "file": "head-m-light-30s-04.46221205.webp",
@@ -10101,7 +10101,7 @@
     60,
     3
    ],
-   "skin": "#828689"
+   "skin": "#a97a57"
   },
   "m-light-30s-05": {
    "file": "head-m-light-30s-05.d61425eb.webp",
@@ -10119,7 +10119,7 @@
     64,
     6
    ],
-   "skin": "#888b8c"
+   "skin": "#b28360"
   },
   "m-light-30s-06": {
    "file": "head-m-light-30s-06.ac9ada07.webp",
@@ -10137,7 +10137,7 @@
     74,
     5
    ],
-   "skin": "#676e75"
+   "skin": "#7d5439"
   },
   "m-light-30s-07": {
    "file": "head-m-light-30s-07.15bb1bea.webp",
@@ -10155,7 +10155,7 @@
     70,
     4
    ],
-   "skin": "#8c8f90"
+   "skin": "#b88a66"
   },
   "m-light-30s-08": {
    "file": "head-m-light-30s-08.ff2f0d22.webp",
@@ -10173,7 +10173,7 @@
     64,
     4
    ],
-   "skin": "#8f9293"
+   "skin": "#be906c"
   },
   "m-light-37p-01": {
    "file": "head-m-light-37p-01.74cbabda.webp",
@@ -10191,7 +10191,7 @@
     72,
     6
    ],
-   "skin": "#888a8d"
+   "skin": "#b0825e"
   },
   "m-light-37p-02": {
    "file": "head-m-light-37p-02.82021e0b.webp",
@@ -10209,7 +10209,7 @@
     60,
     4
    ],
-   "skin": "#82868a"
+   "skin": "#aa7b58"
   },
   "m-light-37p-03": {
    "file": "head-m-light-37p-03.c9d1613f.webp",
@@ -10227,7 +10227,7 @@
     55,
     3
    ],
-   "skin": "#686e75"
+   "skin": "#7f553a"
   },
   "m-light-37p-04": {
    "file": "head-m-light-37p-04.44a9200f.webp",
@@ -10245,7 +10245,7 @@
     72,
     3
    ],
-   "skin": "#7b7f83"
+   "skin": "#9d6d4b"
   },
   "m-light-37p-05": {
    "file": "head-m-light-37p-05.d4504329.webp",
@@ -10263,7 +10263,7 @@
     54,
     3
    ],
-   "skin": "#60676f"
+   "skin": "#714b33"
   },
   "m-light-37p-06": {
    "file": "head-m-light-37p-06.3be03ef0.webp",
@@ -10281,7 +10281,7 @@
     74,
     6
    ],
-   "skin": "#9e9e9e"
+   "skin": "#d4a782"
   },
   "m-light-any-mask-01": {
    "file": "head-m-light-any-mask-01.ee02b977.webp",
@@ -10299,8 +10299,8 @@
     57,
     3
    ],
-   "skin": "#5b646d",
-   "mask": "#223043"
+   "skin": "#5c3b28",
+   "mask": "#3f3f3f"
   },
   "m-light-any-mask-02": {
    "file": "head-m-light-any-mask-02.6bb2fc3c.webp",
@@ -10318,8 +10318,8 @@
     57,
     3
    ],
-   "skin": "#747a80",
-   "mask": "#6d4047"
+   "skin": "#5c3b28",
+   "mask": "#682e31"
   },
   "m-light-any-mask-03": {
    "file": "head-m-light-any-mask-03.275f4d4b.webp",
@@ -10337,8 +10337,8 @@
     56,
     3
    ],
-   "skin": "#5d646c",
-   "mask": "#334050"
+   "skin": "#5c3b28",
+   "mask": "#3f3f3f"
   },
   "m-light-any-mask-04": {
    "file": "head-m-light-any-mask-04.d5539203.webp",
@@ -10356,8 +10356,8 @@
     59,
     3
    ],
-   "skin": "#757a7d",
-   "mask": "#212e40"
+   "skin": "#5c3b28",
+   "mask": "#a78955"
   },
   "m-light-u30-01": {
    "file": "head-m-light-u30-01.50e985a7.webp",
@@ -10375,7 +10375,7 @@
     60,
     4
    ],
-   "skin": "#8c8f91"
+   "skin": "#b88a66"
   },
   "m-light-u30-02": {
    "file": "head-m-light-u30-02.17fcd88c.webp",
@@ -10393,7 +10393,7 @@
     59,
     3
    ],
-   "skin": "#626971"
+   "skin": "#754e35"
   },
   "m-light-u30-03": {
    "file": "head-m-light-u30-03.1a273899.webp",
@@ -10411,7 +10411,7 @@
     57,
     5
    ],
-   "skin": "#8e9092"
+   "skin": "#ba8c68"
   },
   "m-light-u30-04": {
    "file": "head-m-light-u30-04.8e32dfe7.webp",
@@ -10429,7 +10429,7 @@
     65,
     5
    ],
-   "skin": "#86898c"
+   "skin": "#ae7f5c"
   },
   "m-light-u30-05": {
    "file": "head-m-light-u30-05.72a3f4a8.webp",
@@ -10447,7 +10447,7 @@
     60,
     4
    ],
-   "skin": "#898b8d"
+   "skin": "#b28460"
   },
   "m-light-u30-06": {
    "file": "head-m-light-u30-06.106b1252.webp",
@@ -10465,7 +10465,7 @@
     66,
     3
    ],
-   "skin": "#6b7279"
+   "skin": "#855a3d"
   },
   "m-light-u30-07": {
    "file": "head-m-light-u30-07.10e259d6.webp",
@@ -10483,7 +10483,7 @@
     65,
     4
    ],
-   "skin": "#999b9a"
+   "skin": "#cda07b"
   },
   "m-light-u30-08": {
    "file": "head-m-light-u30-08.f6f952ed.webp",
@@ -10501,7 +10501,7 @@
     64,
     4
    ],
-   "skin": "#838588"
+   "skin": "#a87956"
   },
   "w-lean-30s-01": {
    "file": "head-w-lean-30s-01.657d74cf.webp",
@@ -10519,7 +10519,7 @@
     73,
     3
    ],
-   "skin": "#8c8f91"
+   "skin": "#b98b67"
   },
   "w-lean-30s-02": {
    "file": "head-w-lean-30s-02.76ad6afd.webp",
@@ -10537,7 +10537,7 @@
     51,
     5
    ],
-   "skin": "#828689"
+   "skin": "#a97957"
   },
   "w-lean-any-mask-01": {
    "file": "head-w-lean-any-mask-01.d003ff19.webp",
@@ -10555,8 +10555,8 @@
     61,
     4
    ],
-   "skin": "#48535f",
-   "mask": "#5f6161"
+   "skin": "#63412c",
+   "mask": "#997f4d"
   },
   "w-lean-u30-01": {
    "file": "head-w-lean-u30-01.eceaa36e.webp",
@@ -10574,7 +10574,7 @@
     58,
     9
    ],
-   "skin": "#6c7279"
+   "skin": "#855a3d"
   },
   "w-lean-u30-02": {
    "file": "head-w-lean-u30-02.5277cd9a.webp",
@@ -10592,7 +10592,7 @@
     63,
     5
    ],
-   "skin": "#6d747a"
+   "skin": "#885c3e"
   },
   "w-strong-30s-01": {
    "file": "head-w-strong-30s-01.a9f4ece4.webp",
@@ -10610,7 +10610,7 @@
     82,
     4
    ],
-   "skin": "#666c73"
+   "skin": "#7b5338"
   },
   "w-strong-30s-02": {
    "file": "head-w-strong-30s-02.4a24aed1.webp",
@@ -10628,7 +10628,7 @@
     75,
     3
    ],
-   "skin": "#8a8e90"
+   "skin": "#b78865"
   },
   "w-strong-any-mask-01": {
    "file": "head-w-strong-any-mask-01.5e92958f.webp",
@@ -10646,8 +10646,8 @@
     54,
     3
    ],
-   "skin": "#223042",
-   "mask": "#5e616a"
+   "skin": "#5c3b28",
+   "mask": "#6a3336"
   },
   "w-strong-u30-01": {
    "file": "head-w-strong-u30-01.c547c6a9.webp",
@@ -10665,7 +10665,7 @@
     77,
     2
    ],
-   "skin": "#7d8287"
+   "skin": "#a27250"
   },
   "w-strong-u30-02": {
    "file": "head-w-strong-u30-02.87169391.webp",
@@ -10683,7 +10683,7 @@
     80,
     4
    ],
-   "skin": "#999a9a"
+   "skin": "#cc9f7a"
   }
  }
 }

@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MASKED_NAMED } from '../src/portraits';
+import { skinRamp } from '../art/derive-finishes';
 
 const ART = join(__dirname, '../art');
 const DIR = join(ART, 'finishes/derived');
@@ -112,5 +113,16 @@ describe('the painted finishes\' derived copies', () => {
     const bytes = files.reduce((n, f) => n + statSync(join(DIR, f)).size, 0);
     expect(files.length).toBeLessThanOrEqual(400);
     expect(bytes).toBeLessThanOrEqual(9.5 * 1024 * 1024);
+  });
+});
+
+describe('the skin ramp', () => {
+  it('maps the halftone\'s luminance onto a warm complexion', () => {
+    expect(skinRamp(40)).toBe('#5c3b28');
+    expect(skinRamp(90)).toBe('#5c3b28');
+    expect(skinRamp(125)).toBe('#9a6a48');
+    expect(skinRamp(165)).toBe('#e0b48e');
+    expect(skinRamp(230)).toBe('#e0b48e');
+    expect(skinRamp(107.5)).toBe('#7b5338'); // halfway between the first two anchors
   });
 });

@@ -2,8 +2,8 @@
  * The painted finishes' copies (BACKLOG 76, finishes): from the masters in `finishes/manifest.json`, trimmed, packed,
  * content-hashed WebP files at 720 × 432 and an index of where every layer sits, written to `finishes/derived/`. One
  * file per painting's shared layers (base, react, ropes, referee), one for the `-thin` house and one for the cage
- * (each the same for every painting, so written once), one per figure-build and one per head. Skin and trunks colours
- * for each head are sampled from its cutout (`finishes/colours.json` overrides). Committed, so the build needs no
+ * (each the same for every painting, so written once), one per figure-build and one per head. Each head's skin (the halftone's luminance mapped
+ * onto a warm complexion ramp) and mask colour are sampled from its cutout (`finishes/colours.json` overrides). Committed, so the build needs no
  * image library.
  *
  *   pnpm art:finishes
@@ -52,20 +52,40 @@ function alphaBox(p: Pixels): Rect | null {
   return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
-/** The colour of the opaque pixels in a region: the median of each channel; null when fewer than 20 are opaque. */
-function medianColour(p: Pixels, x0: number, y0: number, x1: number, y1: number): string | null {
-  const c: number[][] = [[], [], []];
+/** The opaque pixels (alpha above 200) in a region, as [r, g, b]. */
+function pixelsIn(p: Pixels, x0: number, y0: number, x1: number, y1: number): number[][] {
+  const out: number[][] = [];
   for (let y = Math.max(0, round(y0)); y < Math.min(p.h, round(y1)); y++) {
     for (let x = Math.max(0, round(x0)); x < Math.min(p.w, round(x1)); x++) {
       const i = (y * p.w + x) * 4;
-      if (p.data[i + 3]! > 200) for (let k = 0; k < 3; k++) c[k]!.push(p.data[i + k]!);
+      if (p.data[i + 3]! > 200) out.push([p.data[i]!, p.data[i + 1]!, p.data[i + 2]!]);
     }
   }
-  return c[0]!.length < 20 ? null : hex(c.map(median));
+  return out;
 }
 
+/** Above this chroma (max - min of r, g, b) a pixel is coloured (mask, tinted hair), below it navy or cream halftone. */
+export const CHROMA_LIMIT = 45;
+const chroma = (c: number[]) => Math.max(...c) - Math.min(...c);
+/** Rec. 709 luminance of an sRGB colour, 0-255. */
+const luma = (c: number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+const SKIN_RAMP: [number, number[]][] = [[90, [0x5c, 0x3b, 0x28]], [125, [0x9a, 0x6a, 0x48]], [165, [0xe0, 0xb4, 0x8e]]];
+
+/** The halftone's luminance as a warm complexion: piecewise linear in sRGB, #5c3b28 at 90 and below, #9a6a48 at 125, #e0b48e at 165 and above. */
+export function skinRamp(L: number): string {
+  if (L <= SKIN_RAMP[0]![0]) return hex(SKIN_RAMP[0]![1]);
+  for (let i = 1; i < SKIN_RAMP.length; i++) {
+    const [l0, c0] = SKIN_RAMP[i - 1]!, [l1, c1] = SKIN_RAMP[i]!;
+    if (L <= l1) return hex(c0!.map((v, k) => round(v + (c1![k]! - v) * (L - l0) / (l1 - l0))));
+  }
+  return hex(SKIN_RAMP[SKIN_RAMP.length - 1]![1]);
+}
+
+/** Fewer low-chroma or saturated pixels than this and a masked head falls back to the neutral colours. */
+const MIN_PIXELS = 200;
+
 /** Writes every copy and the index; removes anything in `derived/` the index doesn't list. */
-export async function deriveFinishes(root: string): Promise<{ files: number; bytes: number; heads: Record<string, { skin: string; mask?: string }> }> {
+export async function deriveFinishes(root: string): Promise<{ files: number; bytes: number; heads: Record<string, { skin: string; mask?: string; L: number }> }> {
   const { default: sharp } = await import('sharp');
   const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')) as Manifest;
   const overrides = JSON.parse(readFileSync(join(root, 'colours.json'), 'utf8')) as Record<string, { skin?: string; mask?: string }>;
@@ -135,23 +155,35 @@ export async function deriveFinishes(root: string): Promise<{ files: number; byt
   }
 
   const heads: Record<string, unknown> = {};
-  const colours: Record<string, { skin: string; mask?: string }> = {};
+  const colours: Record<string, { skin: string; mask?: string; L: number }> = {};
   for (const h of [...manifest.heads].sort((a, b) => a.portrait.localeCompare(b.portrait))) {
     const key = h.portrait.replace(/^.*\//, '').replace(/\.webp$/, '');
     // The cutout at its own resolution: sample the colours here, then scale and trim it with its chin and crown.
     const { data, info } = await sharp(join(root, h.file)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const full: Pixels = { data, w: info.width, h: info.height };
     const box = alphaBox(full)!;
-    const [cx0, cx1] = [box.x + box.w * 0.3, box.x + box.w * 0.7];
     const span = h.chin[1] - h.crown[1];
-    const band = medianColour(full, cx0, h.crown[1] + span * 0.55, cx1, h.crown[1] + span * 0.75);
-    // A masked man's face band is his mask; his skin is what shows of his neck, below the chin.
-    const neck = medianColour(full, box.x + box.w * 0.35, h.chin[1] + span * 0.04, box.x + box.w * 0.65, h.chin[1] + span * 0.14);
+    const band = pixelsIn(full, box.x + box.w * 0.3, h.crown[1] + span * 0.55, box.x + box.w * 0.7, h.crown[1] + span * 0.75);
     const isMasked = masked.has(key);
-    const sampled = { skin: (isMasked ? neck ?? band : band), ...(isMasked ? { mask: band } : {}) };
-    if (!sampled.skin || (isMasked && !sampled.mask)) throw new Error(`no colour sampled for head ${key}`);
-    const set = { ...sampled, ...overrides[key] } as { skin: string; mask?: string };
-    colours[key] = set;
+    const lows = (px: number[][]) => px.filter((c) => chroma(c) <= CHROMA_LIMIT).map(luma);
+    let L: number;
+    let mask: string | undefined;
+    if (isMasked) {
+      // Skin: the halftone showing in the lower half of the cutout (mouth, chin, jaw, neck). Mask: the saturated pixels of the mask band, crown to chin
+      // (10-90 %), middle 60 % of the width: the 55-75 % face band is mostly eye holes and mouth.
+      const lower = lows(pixelsIn(full, box.x, box.y + box.h / 2, box.x + box.w, box.y + box.h));
+      L = lower.length >= MIN_PIXELS ? median(lower) : 125;
+      const mband = pixelsIn(full, box.x + box.w * 0.2, h.crown[1] + span * 0.1, box.x + box.w * 0.8, h.crown[1] + span * 0.9);
+      const sat = mband.filter((c) => chroma(c) > CHROMA_LIMIT);
+      mask = sat.length >= MIN_PIXELS ? hex([0, 1, 2].map((k) => median(sat.map((c) => c[k]!)))) : hex(Array<number>(3).fill(round(median(mband.map(luma)))));
+    } else {
+      const l = lows(band);
+      if (!l.length) throw new Error(`no halftone pixels in the face band of head ${key}`);
+      L = median(l);
+    }
+    const sampled = { skin: skinRamp(L), ...(mask ? { mask } : {}), L: round(L) };
+    const set = { skin: sampled.skin, ...(sampled.mask ? { mask: sampled.mask } : {}), ...overrides[key] } as { skin: string; mask?: string };
+    colours[key] = { ...set, L: sampled.L };
     const w = Math.max(1, round(full.w * FINISH_SCALE)), hh = Math.max(1, round(full.h * FINISH_SCALE));
     const small = await sharp(data, { raw: { width: full.w, height: full.h, channels: 4 } }).resize(w, hh, { fit: 'fill' }).raw().toBuffer();
     const sp: Pixels = { data: small, w, h: hh };
@@ -169,6 +201,6 @@ export async function deriveFinishes(root: string): Promise<{ files: number; byt
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = join(dirname(fileURLToPath(import.meta.url)), 'finishes');
   const r = await deriveFinishes(root);
-  for (const [k, c] of Object.entries(r.heads)) console.log(`${k.padEnd(24)} skin ${c.skin}${c.mask ? ` mask ${c.mask}` : ''}`);
+  for (const [k, c] of Object.entries(r.heads)) console.log(`${k.padEnd(24)} L ${String(c.L).padStart(3)} skin ${c.skin}${c.mask ? ` mask ${c.mask}` : ''}`);
   console.log(`derived ${r.files} files, ${r.bytes} bytes (${(r.bytes / 1048576).toFixed(2)} MiB) into ${join(root, 'derived')}`);
 }
