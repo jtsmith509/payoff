@@ -12698,7 +12698,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const shortOf = async (page) => {
       await page.raw.click('#tile-date');
       await page.raw.waitForSelector('dialog.panel[open] #headliner', { timeout: 10000 }).catch(() => {});
-      const r = await page.evaluate(() => [...document.querySelectorAll('dialog.panel[open] [id^="cand-"]')].map((li) => ({ id: li.id, text: li.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) })));
+      // Each row's pair, its tag badges, its text without the badges (Hard's figures check) and every aria-label in it.
+      const r = await page.evaluate(() => [...document.querySelectorAll('dialog.panel[open] [id^="cand-"]')].map((li) => ({ id: li.id, text: li.textContent.replace(/\s+/g, ' ').trim().slice(0, 120),
+        tags: [...li.querySelectorAll('.fp-tags .badge')].map((x) => x.textContent.trim()),
+        body: [...li.childNodes].filter((x) => !x.classList?.contains('fp-tags')).map((x) => x.textContent).join(' ').replace(/\s+/g, ' ').trim(),
+        labels: [...li.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')) })));
       await page.raw.click('#panel-close');
       const sv = await saved(page), running = (id) => sv.world.relationships.some((x) => x.program && id === `cand-${x.a}-${x.b}` || x.program && id === `cand-${x.b}-${x.a}`);
       return { list: r, running: r.filter((x) => running(x.id)).length, week: sv.world.week, feuds: sv.world.relationships.filter((x) => x.program).map((x) => `${x.a}-${x.b}:${x.program.weeks}`).sort().join() };
@@ -12799,13 +12803,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !!hd.c?.text && hd.c.words.length > 0 && hd.c.words.every((w) => !/\d/.test(w)) && hd.c.text === hd.c.feuds;
     const COUNT = ['No', 'One', 'Two', 'Three'];
     // The count is its page's (B3): the running feuds on the shortlist the tile opens. Normal and Hard reach the same
-    // game state; the shortlist itself is the level's (on Hard the office ranks by today's heat and has no best shot),
-    // so each level's count is checked against its own panel.
+    // game state and the shortlist is the same on every level (D216): the same pairs, in the same order, with the same
+    // tags, and the tile's line equal on both. Hard still shows no figure: no star figure or heat decimal in a row or
+    // its aria-labels, and the tags carry none beyond the goal mark ("Best shot at 3.25★" names the Classic's own bar).
     const carries = (x) => (x?.t?.date?.line ?? '') === `No headliner yet. ${COUNT[x.t.short?.running] ?? x.t.short?.running} feud${x.t.short?.running === 1 ? '' : 's'} could carry it.`;
-    const same = !!n?.t?.short && !!hd?.t?.short && n.t.short.week === hd.t.short.week && n.t.short.feuds === hd.t.short.feuds && carries(n) && carries(hd);
+    const rowsOf = (x) => JSON.stringify((x?.t?.short?.list ?? []).map((r) => [r.id, r.tags]));
+    const equal = !!n?.t?.short?.list?.length && rowsOf(n) === rowsOf(hd) && n.t.date?.line === hd.t.date?.line && n.t.date.weeks === hd.t.date.weeks;
+    const noFigure = (hd?.t?.short?.list ?? []).length > 0 && hd.t.short.list.every((r) => !/\d+\.\d|[\d.]\s*★|about/.test(r.body) && r.labels.every((l) => !/\d\.\d/.test(l)) && r.tags.every((t) => /^(Best shot at [\d.]+★|Hottest going in|Biggest draw|Already hot|Needs less runway|Keeps your other feuds intact)$/.test(t)));
+    const same = !!n?.t?.short && !!hd?.t?.short && n.t.short.week === hd.t.short.week && n.t.short.feuds === hd.t.short.feuds && carries(n) && carries(hd) && equal && noFigure;
     const ok3 = !!dp?.date && dp.week === 50 && dp.wcListed && dp.others > 0 && dp.date.line === `No headliner yet. ${COUNT[dp.others]} feud${dp.others === 1 ? '' : 's'} could carry it.`;
     check(ok1 && ok2 && ok3 && same && errs.length === 0,
-      `tiles match their pages: Normal ${ok1}, Hard ${ok2}, the booker's drops left out ${ok3}, one game state and each level's count its own shortlist's ${same} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
+      `tiles match their pages: Normal ${ok1}, Hard ${ok2}, the booker's drops left out ${ok3}, one game state, the same shortlist and tile count on Normal and Hard, and no figure on Hard ${same} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
   }
   // 198. Through the night and home (hub T7, spec §5): an ordinary week run from Home opens its results in the frame, the
   // tabs hidden and the week button reading On to Week N ▶; the results' own Books and Inbox links still open their

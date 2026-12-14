@@ -6937,14 +6937,14 @@ function toClassic(pv: BookerView, a: string, b: string, now: number, end: numbe
 /**
  * Two or three pairings that could headline the Classic (D133 L1): only those that can be blown off there without
  * going stale: a running feud booked every week from now, or a new pairing started in its window. Picked for different reasons, kept apart: the best shot at the 4★ goal
- * (the booker's forecast for a Classic main event, with the heat it goes in with; not on Hard), the hottest going in (a
+ * (the booker's forecast for a Classic main event, with the heat it goes in with), the hottest going in (a
  * running feud: the crowd's investment), and the biggest draw (its appeal as the Classic's main event, §5.2). A new pairing counts only for wrestlers not already in a feud that could headline.
  */
 function headlinerCandidates(): Headliner[] {
   const g = game!, pv = plannerView();
   const now = g.world.week + 1, end = classicWeek();
   if (!pv || now > end) return [];
-  const key = `${g.world.identity.seed}|${g.world.week}|${step?.kind === 'decision' ? step.decision.key : step?.kind}|${level()}|${JSON.stringify(g.answers.owner ?? null)}`;
+  const key = `${g.world.identity.seed}|${g.world.week}|${step?.kind === 'decision' ? step.decision.key : step?.kind}|${JSON.stringify(g.answers.owner ?? null)}`;
   if (headlinerMemo?.key === key && headlinerMemo.view === pv) return headlinerMemo.list;
   const mainLabel = positionLabel(5, 6), mainHype = defaultAllocation(Array.from({ length: 6 }, (_, k) => positionLabel(k, 6)), C)[5]!.hype;
   const desk = deskRoster();
@@ -6956,10 +6956,9 @@ function headlinerCandidates(): Headliner[] {
     const tc = toClassic(pv, pair.a, pair.b, now, end);
     if (!tc) continue;
     const { start, at } = tc;
-    // Stars and draw both read the heat the pair goes in to the Classic with, as the heat label does (Codex R8). On Hard
-    // the office has only today's heat to go on.
-    const heat = blind() ? pair.estHeat : at.heatIn;
-    const view = withHeat(running ? pv : startedView(pv, pair.a, pair.b, start), pair.a, pair.b, heat);
+    // Stars and draw both read the heat the pair goes in to the Classic with, as the heat label does (Codex R8), on every
+    // level: difficulty only changes what is shown, never which pairings are shortlisted (D216).
+    const view = withHeat(running ? pv : startedView(pv, pair.a, pair.b, start), pair.a, pair.b, at.heatIn);
     const f0 = forecastBout({ view }, 'tentpole', [pair.a, pair.b], 0, 6, 20);
     const stars = f0 ? forecastBout({ view }, 'tentpole', [pair.a, pair.b], 0, 6, f0.recommended)?.stars.mid ?? null : null;
     const draw = boutDrawEstimate(view, [pair.a, pair.b], mainLabel, fHype(mainHype, 6, pair.storyAngle === true), C);
@@ -6977,25 +6976,24 @@ function headlinerCandidates(): Headliner[] {
     if (had) had.tags.push(tag); else picked.push({ ...x, tags: [tag] });
   };
   const byStars = pool.filter((x) => x.stars !== null).sort((x, y) => y.stars! - x.stars!);
-  if (!blind()) add(byStars[0], `Best shot at ${classicMark()}★`);
-  // The hottest is a running feud: the crowd's investment, not a projection for a pairing that hasn't started. On Hard
-  // the office ranks by what it can see now, the heat letter.
-  add(blind() ? [...pool].filter((x) => x.running).sort((x, y) => (y.heatNow ?? 0) - (x.heatNow ?? 0))[0] : [...pool].filter((x) => x.running).sort((x, y) => y.heatIn - x.heatIn)[0], blind() ? 'Hottest now' : 'Hottest going in');
+  add(byStars[0], `Best shot at ${classicMark()}★`);
+  // The hottest is a running feud: the crowd's investment, not a projection for a pairing that hasn't started.
+  add([...pool].filter((x) => x.running).sort((x, y) => y.heatIn - x.heatIn)[0], 'Hottest going in');
   add([...pool].sort((x, y) => y.draw - x.draw)[0], 'Biggest draw');
   // A place left over (one pairing took two badges) goes to a credible pairing with a reason the others don't have
   // (D182): a running feud the crowd already cares about, one that needs fewer weeks before the Classic than any picked,
-  // or a new pairing that breaks none of your feuds. Credible: not stale, and on Normal within 0.75★ of the best shot.
+  // or a new pairing that breaks none of your feuds. Credible: not stale, and within 0.75★ of the best shot.
   const same = (x: Headliner, y: Headliner) => x.a === y.a && x.b === y.b;
-  const credible = (x: Headliner) => !x.stale && (blind() || x.stars === null || (byStars[0]?.stars ?? 0) - x.stars <= 0.75);
+  const credible = (x: Headliner) => !x.stale && (x.stars === null || (byStars[0]?.stars ?? 0) - x.stars <= 0.75);
   const free = () => pool.filter((x) => credible(x) && !picked.some((y) => same(x, y)));
   const runway = (x: Headliner) => end - x.start;
   const spare: Array<[string, () => Headliner | undefined]> = [
-    ['Already hot', () => free().filter((x) => x.running).sort((x, y) => (blind() ? (y.heatNow ?? 0) - (x.heatNow ?? 0) : y.heatIn - x.heatIn))[0]],
+    ['Already hot', () => free().filter((x) => x.running).sort((x, y) => y.heatIn - x.heatIn)[0]],
     ['Needs less runway', () => free().filter((x) => runway(x) < Math.min(...picked.map(runway))).sort((x, y) => runway(x) - runway(y) || (y.stars ?? 0) - (x.stars ?? 0))[0]],
-    ['Keeps your other feuds intact', () => free().filter((x) => !x.running && !x.breaks?.length).sort((x, y) => (blind() ? y.draw - x.draw : (y.stars ?? 0) - (x.stars ?? 0)))[0]],
+    ['Keeps your other feuds intact', () => free().filter((x) => !x.running && !x.breaks?.length).sort((x, y) => (y.stars ?? 0) - (x.stars ?? 0))[0]],
   ];
   for (const [tag, find] of spare) { if (picked.length >= 3) break; const x = find(); if (x) picked.push({ ...x, tags: [tag] }); }
-  for (const x of blind() ? [...pool].sort((x, y) => y.draw - x.draw) : byStars) { if (picked.length >= 3) break; if (!picked.some((y) => same(x, y))) picked.push({ ...x, tags: [] }); }
+  for (const x of byStars) { if (picked.length >= 3) break; if (!picked.some((y) => same(x, y))) picked.push({ ...x, tags: [] }); }
   headlinerMemo = { key, view: pv, list: picked.slice(0, 3) };
   return headlinerMemo.list;
 }
@@ -7160,7 +7158,7 @@ let titleCandMemo: { key: string; view: BookerView; list: TitleCandidate[] } | n
 function titleCandidates(holder: string | null): TitleCandidate[] {
   const g = game!, pv = plannerView(), t = titleOf(g.world);
   if (!pv || !t) return [];
-  const key = `${g.world.identity.seed}|${g.world.week}|${step?.kind === 'decision' ? step.decision.key : step?.kind}|${level()}|${holder}|${JSON.stringify(g.answers.owner ?? null)}`;
+  const key = `${g.world.identity.seed}|${g.world.week}|${step?.kind === 'decision' ? step.decision.key : step?.kind}|${holder}|${JSON.stringify(g.answers.owner ?? null)}`;
   if (titleCandMemo?.key === key && titleCandMemo.view === pv) return titleCandMemo.list;
   const mainLabel = positionLabel(5, 6), mainHype = defaultAllocation(Array.from({ length: 6 }, (_, k) => positionLabel(k, 6)), C)[5]!.hype;
   const desk = deskRoster();
@@ -7186,11 +7184,11 @@ function titleCandidates(holder: string | null): TitleCandidate[] {
     add(pool.find((x) => (x.a === veteran && x.b === prospect) || (x.a === prospect && x.b === veteran)), 'The veteran and the prospect');
   }
   const byStars = pool.filter((x) => x.stars !== null).sort((x, y) => y.stars! - x.stars! || y.draw - x.draw);
-  if (!blind()) add(byStars[0], 'Best match on paper');
+  add(byStars[0], 'Best match on paper');
   add(pool.filter((x) => x.running).sort((x, y) => y.heat - x.heat)[0], 'Hottest rivalry');
   add([...pool].sort((x, y) => y.draw - x.draw)[0], 'Biggest draw');
   const most = beltRun() ? 4 : 3;
-  for (const x of blind() ? [...pool].sort((x, y) => y.draw - x.draw) : byStars) { if (picked.length >= most) break; if (!picked.some((y) => y.a === x.a && y.b === x.b)) picked.push({ ...x, tags: [] }); }
+  for (const x of byStars) { if (picked.length >= most) break; if (!picked.some((y) => y.a === x.a && y.b === x.b)) picked.push({ ...x, tags: [] }); }
   titleCandMemo = { key, view: pv, list: picked.slice(0, most) };
   return titleCandMemo.list;
 }
@@ -8263,7 +8261,7 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
   } else if (g.step === 'finish' && at === 'cards' && !builds.loop && !builds.big) {
     // The card is set (the 0.64.0 playtest: the step still asked for Booker finishes card): what's left is the run.
     title = 'Step 3 of 4 · Run the week';
-    text = 'The card is set: your main event and the booker\'s undercard. Run the week from the bar below.';
+    text = 'The card is set: your main event and the booker\'s undercard. Press Run the week.';
   } else if (g.step === 'finish' && at === 'cards') {
     title = 'Step 3 of 4 · Let the booker do the rest';
     text = 'That\'s your main event. Press Booker finishes card in the bar below, and he fills the card around it; then run the week.';
