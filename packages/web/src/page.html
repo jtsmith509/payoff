@@ -1142,8 +1142,19 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .venue { display: inline-block; line-height: 0; vertical-align: middle; margin-right: 8px; }
 .with-venue { white-space: nowrap; }
 .title-screen { position: relative; overflow: hidden; }
-.title-art-wrap { order: 9; display: block; width: min(100%, 620px); line-height: 0; pointer-events: none; opacity: .75; margin-top: 4px; }
+.title-art-wrap { display: block; width: 100%; line-height: 0; pointer-events: none; opacity: 1; margin: 0; }
 .title-art-wrap svg { width: 100%; height: auto; }
+/* The title's banner (D217): the painting whole, the cover on its plain right 42% above 640px; on a phone the ring, the cover under it. */
+.title-hero { display: grid; justify-items: center; gap: 12px; width: min(100%, 1100px); container-type: inline-size; }
+.title-hero.painted .title-art-wrap svg { display: block; aspect-ratio: 400 / 180; height: auto; border-radius: 4px; }
+@media (min-width: 641px) {
+  .title-hero.painted > * { grid-area: 1 / 1; }
+  .title-hero.painted .title-art-wrap svg { aspect-ratio: 680 / 180; }
+  .title-hero.painted .cover { justify-self: end; align-self: center; width: 42%; border: 0; padding: 0 8px; gap: 1cqw; }
+  .title-hero.painted .title-word { font-size: 13cqw; color: #e4e6eb; }
+  .title-hero.painted .tagline { font-size: max(11px, 1.6cqw); color: #c2c6cf; margin: 0; }
+  .title-hero.painted .kicker { font-size: max(9px, 1.15cqw); letter-spacing: .25em; color: #dc9273; white-space: nowrap; }
+}
 .clip-photo-wrap { display: block; line-height: 0; margin: 6px 0; max-width: 260px; border: 1px solid var(--line-2); }
 .clip-photo-wrap svg { display: block; width: 100%; height: auto; }
 .sold { white-space: nowrap; margin-left: 6px; }
@@ -1434,7 +1445,7 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 button.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--accent-ink); }
 
 /* ---- the title: a fight program's cover ---- */
-.title-screen { min-height: min(calc(100svh - 32px), 780px); display: grid; align-content: center; justify-items: center; text-align: center; gap: 14px; padding: 24px 0; }
+.title-screen { min-height: min(calc(100svh - 32px), 780px); display: grid; align-content: start; justify-items: center; text-align: center; gap: 12px; padding: 12px 0 24px; }
 .cover { display: grid; justify-items: center; gap: 12px; padding: 22px 8px 26px; border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); width: min(100%, 40rem); }
 .kicker { margin: 0; font-size: 11.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--accent-text); font-weight: 700; }
 .title-word { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(92px, 27vw, 200px); line-height: .8; letter-spacing: -.01em; margin: 0; }
@@ -2118,6 +2129,18 @@ button:disabled .kbd-hint { opacity: .5; }
 .ring-moment .ring-pic { display: block; line-height: 0; }
 .ring-moment .ring-pic.pv-anim { cursor: pointer; }
 .ring-moment .ring-shot { display: block; width: 100%; height: auto; aspect-ratio: 80 / 48; image-rendering: pixelated; border-radius: 4px; }
+/* The painted finish (I323) in the same 5:3 box, dark while its files load. Three canvases painted once each: the moment,
+   the moment with the front rows up (faded in at --hit), and the result (cut to at --cut, the pixel shot's length). With
+   no reveal to play, or Motion off, only the result shows. */
+.ring-moment .finish-frame { position: relative; display: block; width: 100%; aspect-ratio: 5 / 3; border-radius: 4px; overflow: hidden; background: #0b0f18; }
+.ring-moment .finish-paint { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.ring-moment .finish-frame.fp-drawn .fp-result { opacity: 1; }
+:root[data-motion="on"] .finish-frame.pv-anim .fp-moment { opacity: 1; animation: fp-off .01s steps(1, end) calc(var(--rs0, 0s) + var(--cut)) forwards; }
+:root[data-motion="on"] .finish-frame.pv-anim .fp-react { animation: fp-rise .2s ease-out calc(var(--rs0, 0s) + var(--hit)) both, fp-off .01s steps(1, end) calc(var(--rs0, 0s) + var(--cut)) forwards; }
+:root[data-motion="on"] .finish-frame.pv-anim .fp-result { opacity: 0; animation: fp-on .01s steps(1, end) calc(var(--rs0, 0s) + var(--cut)) forwards; }
+@keyframes fp-rise { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fp-off { from, to { opacity: 0; } }
+@keyframes fp-on { from, to { opacity: 1; } }
 .ring-moment .rm-copy { display: grid; gap: 4px; align-content: center; justify-items: start; }
 .ring-moment .label, .ring-moment .note { color: #a3b2c4; }
 .ring-moment b { font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: .02em; text-transform: uppercase; color: #fff; }

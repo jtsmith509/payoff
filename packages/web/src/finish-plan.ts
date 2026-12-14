@@ -1,0 +1,133 @@
+/**
+ * The painted finish's plan (pure): from a ring moment's two wrestlers and the shipped index, the files to load and the
+ * draw steps for the moment painting and the result painting, or the reason to fall back to the pixel shot. The steps
+ * follow the art's composite method: base, react, then each figure whole in `order` (the referee as ink only; a
+ * wrestler as ink, skin, trunks, head, over, over-skin, over-trunks), ropes, and the cage last.
+ */
+import type { House, MomentKind, RingMoment } from './moment';
+
+export interface Rect { x: number; y: number; w: number; h: number }
+/** `at`: top-left on the 720 x 432 canvas. */
+export interface Layer { file: string; src: Rect; at: [number, number] }
+export type Build = 'light' | 'heavy' | 'giant' | 'lean' | 'strong';
+export interface FigureBuild {
+  ink: Layer; skin?: Layer; trunks?: Layer; over?: Layer; overSkin?: Layer; overTrunks?: Layer;
+  tone?: 'a' | 'b';
+  head: { chin: [number, number]; crown: [number, number]; rotate: number; shade: number; light: 'left' | 'right' };
+}
+export interface Painting {
+  id: string; hit: number; order: ('a' | 'b' | 'ref')[]; base: Layer; thin?: Layer; react: Layer; ropes: Layer; cage?: Layer;
+  ref: Layer; figures: { a: Partial<Record<Build, FigureBuild>>; b: Partial<Record<Build, FigureBuild>> };
+}
+export interface Head { file: string; src: Rect; chin: [number, number]; crown: [number, number]; skin: string; mask?: string }
+export interface FinishIndex { version: 1; size: [720, 432]; paintings: Record<string, Painting | { same: string; hit: number }>; heads: Record<string, Head> }
+
+export interface Fighter { id: string; build: Build; head: string /* portrait stem */; trunks: string /* hex */ }
+export interface FinishInput { kind: MomentKind; a: Fighter; b: Fighter; house: House; cage: boolean }
+export type DrawStep =
+  | { op: 'layer'; layer: Layer; fadeAt?: number }
+  | { op: 'tint'; layer: Layer; colour: string }
+  | { op: 'head'; head: Head; place: FigureBuild['head'] };
+export interface PaintingPlan { id: string; steps: DrawStep[] }
+/** What a painting shows, as a string: the reveal key with the two plans' draw steps (fighters, heads, trunks, house, cage), so two bouts that share a reveal key but not a picture never share a cache entry. */
+export const drawnKey = (key: string, plans: readonly PaintingPlan[]): string => `${key}|${JSON.stringify(plans.map((p) => [p.id, p.steps]))}`;
+export type FinishPlan = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan } | { ok: false; reason: string };
+
+const WOMEN: readonly Build[] = ['lean', 'strong'];
+const isWomen = (b: Build) => WOMEN.includes(b);
+
+type Resolved = { painting: Painting; hit: number };
+const resolve = (index: FinishIndex, id: string): Resolved | null => {
+  const p = index.paintings[id];
+  if (!p) return null;
+  if ('same' in p) {
+    const s = index.paintings[p.same];
+    return s && !('same' in s) ? { painting: s, hit: p.hit } : null;
+  }
+  return { painting: p, hit: p.hit };
+};
+
+interface Dressed { fighter: Fighter; head: Head; trunks: string }
+
+function paint(r: Resolved, input: FinishInput, who: { a: Dressed; b: Dressed }, fade: boolean): PaintingPlan | string {
+  const { painting: p } = r;
+  const steps: DrawStep[] = [];
+  let base = p.base;
+  if (input.house === 'light') {
+    if (!p.thin) return 'no thin house';
+    base = p.thin;
+  }
+  if (input.cage && !p.cage) return 'no cage';
+  steps.push({ op: 'layer', layer: base });
+  steps.push(fade ? { op: 'layer', layer: p.react, fadeAt: r.hit } : { op: 'layer', layer: p.react });
+  for (const s of p.order) {
+    if (s === 'ref') { steps.push({ op: 'layer', layer: p.ref }); continue; }
+    const d = who[s];
+    const f = p.figures[s][d.fighter.build];
+    if (!f) return `no ${s} ${d.fighter.build} in ${p.id}`;
+    const tone = who[f.tone ?? s];
+    steps.push({ op: 'layer', layer: f.ink });
+    if (f.skin) { steps.push({ op: 'layer', layer: f.skin }); steps.push({ op: 'tint', layer: f.skin, colour: d.head.skin }); }
+    if (f.trunks) { steps.push({ op: 'layer', layer: f.trunks }); steps.push({ op: 'tint', layer: f.trunks, colour: d.trunks }); }
+    steps.push({ op: 'head', head: d.head, place: f.head });
+    if (f.over) steps.push({ op: 'layer', layer: f.over });
+    if (f.overSkin) { steps.push({ op: 'layer', layer: f.overSkin }); steps.push({ op: 'tint', layer: f.overSkin, colour: tone.head.skin }); }
+    if (f.overTrunks) { steps.push({ op: 'layer', layer: f.overTrunks }); steps.push({ op: 'tint', layer: f.overTrunks, colour: tone.trunks }); }
+  }
+  steps.push({ op: 'layer', layer: p.ropes });
+  if (input.cage && p.cage) steps.push({ op: 'layer', layer: p.cage });
+  return { id: p.id, steps };
+}
+
+const filesOf = (steps: DrawStep[], into: Set<string>) => {
+  for (const s of steps) into.add(s.op === 'head' ? s.head.file : s.layer.file);
+};
+
+export function planFinish(input: FinishInput, index: FinishIndex): FinishPlan {
+  const dress = (f: Fighter): Dressed | string => {
+    const head = index.heads[f.head];
+    return head ? { fighter: f, head, trunks: head.mask ?? f.trunks } : `no head for ${f.head}`;
+  };
+  const a = dress(input.a);
+  if (typeof a === 'string') return { ok: false, reason: a };
+  const b = dress(input.b);
+  if (typeof b === 'string') return { ok: false, reason: b };
+  if (isWomen(input.a.build) !== isWomen(input.b.build)) return { ok: false, reason: 'mixed divisions' };
+  const who = { a, b };
+  const plans: PaintingPlan[] = [];
+  for (const n of [1, 2]) {
+    const id = `${input.kind}-${n}`;
+    const r = resolve(index, id);
+    if (!r) return { ok: false, reason: `no painting ${id}` };
+    const plan = paint(r, input, who, n === 1);
+    if (typeof plan === 'string') return { ok: false, reason: plan };
+    plans.push(plan);
+  }
+  const files = new Set<string>();
+  for (const p of plans) filesOf(p.steps, files);
+  return { ok: true, files: [...files], moment: plans[0]!, result: plans[1]! };
+}
+
+/** The two fighters of a moment: winner as `a` (called off: the billed first), or null when either has a drawn face. */
+export function fightersOf(m: RingMoment, look: (id: string) => { build: Build; head: string | null; trunks: string }): { a: Fighter; b: Fighter } | null {
+  const [ia, ib] = m.winner !== null && m.loser !== null ? [m.winner, m.loser] : [m.ids[0], m.ids[1]];
+  const one = (id: string): Fighter | null => {
+    const l = look(id);
+    return l.head === null ? null : { id, build: l.build, head: l.head, trunks: l.trunks };
+  };
+  const a = one(ia);
+  const b = one(ib);
+  return a && b ? { a, b } : null;
+}
+
+/** The index the build embedded as `#finish-data`; null when absent or unreadable. */
+export function readFinishIndex(doc: { getElementById(id: string): { textContent: string | null } | null } | null): FinishIndex | null {
+  try {
+    const text = doc?.getElementById('finish-data')?.textContent;
+    if (!text) return null;
+    const d = JSON.parse(text) as Partial<FinishIndex> | null;
+    return d && d.version === 1 && d.paintings && d.heads ? (d as FinishIndex) : null;
+  } catch {
+    return null;
+  }
+}
