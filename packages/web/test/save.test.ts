@@ -213,6 +213,15 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
   it('0.64.0\'s saves still load under 0.65.0 (D211)', () => {
     expect(COMPATIBLE_ENGINES).toContain('0.64.0');
   });
+  it('the promo ends (D218) are read as version 1 only, with or without the harness\'s sizes', () => {
+    expect(rulesProblem({ ...world, promos: { version: 1 }, promoEnds: { version: 1 } })).toBeNull();
+    expect(rulesProblem({ ...world, promos: { version: 1 }, promoEnds: { version: 1, opener: 1.05, closer: 0.03 } })).toBeNull();
+    expect(rulesProblem({ ...world, promos: { version: 1 }, promoEnds: { version: 2 } })).toMatch(/booking rules/);
+    expect(rulesProblem({ ...world, promos: { version: 1 }, promoEnds: true })).toMatch(/booking rules/);
+  });
+  it('0.65.0\'s saves still load under 0.66.0 (D218)', () => {
+    expect(COMPATIBLE_ENGINES).toContain('0.65.0');
+  });
   it('Saturday\'s own price (D199) needs the admission rules and a price on the steps', () => {
     const w = world as unknown as { promotion: object };
     expect(rulesProblem({ ...world, admission: { version: 1 }, promotion: { ...w.promotion, saturdayPrice: 250 } })).toBeNull();

@@ -14,13 +14,13 @@ describe('the harnesses\' promo switch', () => {
     expect(pageRules()).toMatchObject({ halls: true, admission: true, finishes: true, feuds: true, promos: true });
     expect(pageRules().moves).toBeUndefined();
     expect(pageWorld()).toEqual({ halls: true, admission: true, finishes: true, feuds: true, promos: true });
-    expect(rulesProfile()).toBe('moves off, halls on, admission on, finishes on, feuds on, promos on (the page\'s New Game)');
+    expect(rulesProfile()).toBe('moves off, halls on, admission on, finishes on, feuds on, promos on, promo ends off (0.65.0\'s New Game)');
   });
   it('and without them, off', () => {
     setHarnessPromos(false);
     expect(pageRules().promos).toBeUndefined();
     expect(pageWorld()).toEqual({ halls: true, admission: true, finishes: true, feuds: true });
-    expect(rulesProfile()).toBe('moves off, halls on, admission on, finishes on, feuds on, promos off (0.64.0\'s New Game)');
+    expect(rulesProfile()).toBe('moves off, halls on, admission on, finishes on, feuds on, promos off, promo ends off (0.64.0\'s New Game)');
   });
   it('reaches the Three Saturdays start, which lists its rules by hand, and the bids start', () => {
     const C = loadPinnedConstants();
