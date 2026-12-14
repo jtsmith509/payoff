@@ -82,8 +82,10 @@
         1152
       ],
       "base": "belt-1.webp",
+      "thin": "belt-1-thin.webp",
       "react": "belt-1-react.webp",
       "ropes": "belt-1-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.3,
       "order": [
         "b",
@@ -316,8 +318,10 @@
         1152
       ],
       "base": "belt-2.webp",
+      "thin": "belt-2-thin.webp",
       "react": "belt-2-react.webp",
       "ropes": "belt-2-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.3,
       "order": [
         "b",
@@ -550,8 +554,10 @@
         1152
       ],
       "base": "tap-1.webp",
+      "thin": "tap-1-thin.webp",
       "react": "tap-1-react.webp",
       "ropes": "tap-1-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.55,
       "order": [
         "ref",
@@ -788,8 +794,10 @@
         1152
       ],
       "base": "tap-2.webp",
+      "thin": "tap-2-thin.webp",
       "react": "tap-2-react.webp",
       "ropes": "tap-2-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.55,
       "order": [
         "a",
@@ -1018,8 +1026,10 @@
         1152
       ],
       "base": "knee-1.webp",
+      "thin": "knee-1-thin.webp",
       "react": "knee-1-react.webp",
       "ropes": "knee-1-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.45,
       "order": [
         "ref",
@@ -1248,8 +1258,10 @@
         1152
       ],
       "base": "knee-2.webp",
+      "thin": "knee-2-thin.webp",
       "react": "knee-2-react.webp",
       "ropes": "knee-2-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.45,
       "order": [
         "b",
@@ -1478,8 +1490,10 @@
         1152
       ],
       "base": "slam-1.webp",
+      "thin": "slam-1-thin.webp",
       "react": "slam-1-react.webp",
       "ropes": "slam-1-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.35,
       "order": [
         "ref",
@@ -1717,8 +1731,10 @@
         1152
       ],
       "base": "stoppage-1.webp",
+      "thin": "stoppage-1-thin.webp",
       "react": "stoppage-1-react.webp",
       "ropes": "stoppage-1-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.55,
       "order": [
         "a",
@@ -1955,8 +1971,10 @@
         1152
       ],
       "base": "stoppage-2.webp",
+      "thin": "stoppage-2-thin.webp",
       "react": "stoppage-2-react.webp",
       "ropes": "stoppage-2-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.55,
       "order": [
         "b",
@@ -2185,8 +2203,10 @@
         1152
       ],
       "base": "decisive-1.webp",
+      "thin": "decisive-1-thin.webp",
       "react": "decisive-1-react.webp",
       "ropes": "decisive-1-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.35,
       "order": [
         "ref",
@@ -2420,8 +2440,10 @@
         1152
       ],
       "base": "called_off-1.webp",
+      "thin": "called_off-1-thin.webp",
       "react": "called_off-1-react.webp",
       "ropes": "called_off-1-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.35,
       "order": [
         "b",
@@ -2639,8 +2661,10 @@
         1152
       ],
       "base": "called_off-2.webp",
+      "thin": "called_off-2-thin.webp",
       "react": "called_off-2-react.webp",
       "ropes": "called_off-2-ropes.webp",
+      "cage": "cage.webp",
       "hit": 0.35,
       "order": [
         "b",
