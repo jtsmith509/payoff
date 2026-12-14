@@ -49,7 +49,7 @@ export const NAMED_PORTRAITS: ReadonlyArray<{ seed: number; id: string; legal: s
   ['C0026', 'Cliff Calder', 'cliff-calder'], ['C0032', 'Cliff Calder', 'cliff-calder'], ['C0033', 'Vern Graves', 'vern-graves'],
   ['C0037', 'Frank Kruger', 'professor-kruger'],
 ].map(([id, legal, key]) => ({ seed: 2, id: id!, legal: legal!, key: key! }));
-const MASKED_NAMED = new Set(['phantom-terror', 'midnight-condor']);
+export const MASKED_NAMED = new Set(['phantom-terror', 'midnight-condor']);
 /** A woman's billed weight under this reads lean, at or over it strong: the women's mean in the body model, fixed. */
 export const WOMEN_LEAN_BELOW_LB = 140;
 
