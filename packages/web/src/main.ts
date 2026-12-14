@@ -62,7 +62,7 @@ import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, c
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
-import { keptFalls, lineWords } from './finish-words';
+import { keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
@@ -2565,7 +2565,8 @@ function commitWeek(result: TickResult): void {
   resultsOpen = false;
   const ran = game.reports.at(-1)!;
   if (game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
-    dialogFor = { kind: 'show', week: ran.week, back: 'results-bill' };
+    // The 0.66.0 playtest (proposal A): closing lands on the results' heading, so the finish picture below it is in view, not centred on the link under it. The player's own open (openShow) still returns to its link.
+    dialogFor = { kind: 'show', week: ran.week, back: 'results-title' };
     showSheet = 'poster';
     showFileFirst = true;
   } else if (game.resultsDue !== undefined) focusAfter = 'results-title';
@@ -2696,7 +2697,9 @@ function render(): void {
       const named = file && !back && file.at !== undefined ? document.querySelectorAll<HTMLElement>(`button.name[data-wrestler="${file.id}"]`)[file.at] ?? null : null;
       const to = back ? document.getElementById(back) ?? document.getElementById('trend-occupancy') : named;
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
-      if (to) setTimeout(() => { to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }); }, 0);
+      // The results' heading is not the top of the results: the night scene and the finish picture sit above it. So that target
+      // scrolls to the top of the page (below nothing but the sticky header), the finish in view, and takes focus unscrolled (proposal A).
+      if (to) setTimeout(() => { if (to.id === 'results-title') window.scrollTo({ top: 0 }); else to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }); }, 0);
     } },
       file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
         h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 13), 'Close')) :
@@ -5474,35 +5477,34 @@ function ringScene(r: WeekReport): HTMLElement | null {
   const houseWords = m.house === 'sellout' ? `a full house${settled ? ' on its feet' : ''} behind the ropes` : m.house === 'strong' ? 'a good house behind the ropes' : 'rows of empty seats behind the ropes';
   const crowdWords = m.reaction === 'mixed' ? ', the crowd split between cheers and fists' : m.reaction === 'burst' ? ', the crowd in short, uneven bursts' : '';
   const b = m.bout, min = `${b.minutes} min.`;
-  let label: string, head: string, line: string, said: string;
+  let label: string, head: string, line: string, act: string, end: string, tie = ', then ';
   if (m.kind === 'belt') {
-    const who = nameOf(m.winner!), him = pro(m.winner!), loser = m.loser ? nameOf(m.loser) : null;
+    const who = nameOf(m.winner!), loser = m.loser ? nameOf(m.loser) : null;
     label = m.title!.from ? 'The title changes hands' : 'A first champion';
     head = `${who}, ${m.title!.name}`;
     line = `${m.title!.from ? `Beat ${loser ?? nameOf(m.title!.from)} for it` : `Won the vacant title${loser ? ` against ${loser}` : ''}`}, ${b.finish === 'dirty' ? 'with a dirty finish' : 'clean'}, ${min}`;
-    said = `${who} holds the ${m.title!.name} over ${him.his} head while the referee raises ${him.his} hand`;
+    act = `${who} holds the ${m.title!.name} overhead`; end = "the referee raises the winner's hand"; tie = ' while ';
   } else {
     const big = m.night;
     label = big.kind === 'tentpole' ? `${Cap(classicShort())}'s main event` : `${big.day === 'Sat' ? 'Saturday' : big.day}'s main event`;
     // the billed names, in the order of the IDs the bout was wrestled under (a substitute's own)
     const na = b.a, nb = b.b;
     const w = m.winner ? (m.winner === m.ids[0] ? na : nb) : null, l = m.winner ? (m.winner === m.ids[0] ? nb : na) : null;
-    const wp = m.winner ? pro(m.winner) : null, lp = m.loser ? pro(m.loser) : null;
-    // No move named, in any run (D203: saved runs under the move rules too): the finish says how he won.
+    // No move named, in any run (D203: saved runs under the move rules too): the finish says how the winner won.
     const plain = `${b.finish === 'dirty' ? 'With a dirty finish' : 'Clean'}, ${min}`;
     head = w ? `${w} beat ${l}` : `${na} and ${nb}`;
     switch (m.kind) {
-      case 'knee': line = plain; said = `${w} drops a knee onto ${l}, then the referee raises ${wp!.his} hand`; break;
-      case 'slam': line = plain; said = `${w} slams ${l} and presses ${lp!.him} to the mat, then the referee raises ${w}'s hand`; break;
-      case 'tap': line = `${l} gave up, ${min}`; said = `${w} holds ${l} on the mat until ${lp!.he} slaps the mat, then the referee raises ${w}'s hand`; break;
-      case 'stoppage': line = `The referee stopped it, ${min}`; said = `${w} holds ${l} on the mat; the referee lifts ${l}'s arm, it drops, and he waves it off, then raises ${w}'s hand`; break;
-      case 'decisive': line = plain; said = `${l} down on the mat; the referee signals for the bell and raises ${w}'s hand`; break;
+      case 'knee': line = plain; act = `${w} drops a knee onto ${l}`; end = "the referee raises the winner's hand"; break;
+      case 'slam': line = plain; act = `${w} slams ${l} and presses ${l} to the mat`; end = "the referee raises the winner's hand"; break;
+      case 'tap': line = `${l} gave up, ${min}`; act = `${w} holds ${l} on the mat until ${l} slaps the mat`; end = "the referee raises the winner's hand"; break;
+      case 'stoppage': line = `The referee stopped it, ${min}`; act = `${w} holds ${l} on the mat; the referee lifts ${l}'s arm and it drops`; end = RESULT_POSE['stoppage-2']!; break;
+      case 'decisive': line = plain; act = `${l} down on the mat; the referee signals for the bell`; end = "the referee raises the winner's hand"; tie = ' and '; break;
       default:
         line = b.broken ? `The finish broke down${b.winner ? `; ${b.winner} got the decision` : ''}, ${min}`
           : b.finish === 'dq' ? `${b.winner ? `${b.winner} won by disqualification` : 'A disqualification'}, ${min}`
           : `${Cap(FINISH_WORDS[b.finish] ?? b.finish.replace(/_/g, ' '))}, ${min}`;
-        said = b.finish === 'draw' && !b.broken ? `the bell rings at the time limit with ${na} and ${nb} still on their feet; no one's hand is raised`
-          : `the referee steps between ${na} and ${nb} and waves it off; no one's hand is raised`;
+        act = b.finish === 'draw' && !b.broken ? `the bell rings at the time limit with ${na} and ${nb} still on their feet` : `the referee steps between ${na} and ${nb}`;
+        end = b.finish === 'draw' && !b.broken ? "no one's hand is raised" : "the referee waves it off; no one's hand is raised"; tie = '; ';
     }
   }
   // A stipulation or a draw says what happened (D207): the fall score, the time limit, the cage.
@@ -5510,6 +5512,13 @@ function ringScene(r: WeekReport): HTMLElement | null {
   if (wd) line = `${Cap(wd.long)}${b.finish === 'draw' ? '.' : `, ${min}`}`;
   const look = (id: string) => lookOf(id, portraitOpts(id));
   const [wid, lid] = m.winner ? [m.winner, m.loser] : [m.ids[0], m.ids[1]];
+  // The painted finish (I323) where its two wrestlers are painted and its files load; otherwise the pixel shot.
+  const plan = finishPlanOf(m), base = finishBase(location);
+  // The referee's last pose is the painted result frame's (the 0.66.0 playtest (proposal A)), not the kind of finish's: the
+  // action before it is the moment, the ending is what the picture on the page shows. The pixel shot keeps the kind's own.
+  const pose = plan.ok ? resultPose(plan.result.id) : null;
+  if (pose) end = pose;
+  const said = `${act}${tie}${end}`;
   const alt = `In the ring: ${said}; ${houseWords}${crowdWords}.`;
   const svg = ringShotSvg({ key: m.key, kind: m.kind, winner: look(wid), ...(lid ? { loser: look(lid) } : {}), house: m.house, fill: m.fill, reaction: m.reaction, label: alt });
   const key = ringRevealKey(m), anim = firstReveal(key), shown = Date.now();
@@ -5526,8 +5535,6 @@ function ringScene(r: WeekReport): HTMLElement | null {
       h('b', { id: 'rm-head' }, head),
       h('span', { id: 'rm-line' }, line),
       m.kind === 'belt' && m.reaction === 'mixed' ? h('span', { class: 'note' }, 'A dirty finish: the house split between cheers and fists.') : null));
-  // The painted finish (I323) where its two wrestlers are painted and its files load; otherwise the pixel shot.
-  const plan = finishPlanOf(m), base = finishBase(location);
   // What is drawn, not the reveal key alone: another game, a replay or a re-run week can share the key and not the picture.
   const dkey = plan.ok ? drawnKey(key, [plan.moment, plan.result]) : key;
   const failed = plan.ok && anyFailed(plan.files, base);

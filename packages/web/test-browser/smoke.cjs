@@ -7194,7 +7194,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const classic = !!(await page.$('#file-dialog'));
     await ctx.close();
     check(!acrossBig && auto.open && /Saturday night/.test(auto.title) && auto.tally && auto.behind && auto.box === false && /On to the results/.test(auto.onward)
-      && during === before && after > before && closed.results && closed.focus === 'results-bill'
+      && during === before && after > before && closed.results && closed.focus === 'results-title'
       && !byHand.onward && byHand.box === false && stored === 'off' && !classic && errors.length === 0,
       `the Show File opens after a big show you run, over the results, and closes onto them; Play ahead and the Don't open box skip it (${JSON.stringify({ acrossBig, auto, before, during, after, closed, byHand, stored, classic, errors })})`);
   }
@@ -9379,7 +9379,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await rm.ctx.close();
       const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
       check(behind.there && !behind.anim && shot.kind === 'belt' && /^\d+:Sat:/.test(shot.key) && shot.anim && shot.poses === 3 && shot.continueOn && !waiting
-        && /holds the Heavyweight Championship over (his|her) head while the referee raises (his|her) hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^Won the vacant title against .+, clean, \d+ min\.$/.test(shot.line)
+        && /holds the Heavyweight Championship overhead while the referee raises the winner's hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^Won the vacant title against .+, clean, \d+ min\.$/.test(shot.line)
         && only(frames.start.poses, 0) && frames.start.arms === 0 && frames.start.glint === 0 && only(frames.raise.poses, 1) && frames.raise.arms > 0 && frames.raise.glint === 0 && only(frames.aloft.poses, 2) && frames.aloft.glint === 1 && only(frames.held.poses, 2) && frames.held.glint === 0 && frames.held.arms === 1
         && settled.anim === 0 && only(settled.poses, 2) && again.anim === 0 && again.final === 1 && rec.some((k) => k.startsWith(`ring:${shot.key}:`))
         && still.motion === 'off' && still.running === 0 && only(still.poses, 2) && errors.length === 0 && rm.errors.length === 0,
@@ -12188,7 +12188,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const firstPixel = (slowArt ?? []).find(([, a]) => a === 'pixel')?.[0] ?? Infinity;
     const noSwap = (seq, to) => { const k = seq.findIndex(([, a]) => a === to); return k >= 0 && seq.slice(0, k).every(([, a]) => a === 'waiting') && seq.slice(k).every(([, a]) => a === to); };
     const ok = painted?.art === 'painted' && painted.canvases.join(',') === 'fp-moment,fp-react,fp-result' && painted.visible && painted.paint === true && !painted.svg && painted.anim
-      && /holds the Heavyweight Championship over (his|her) head while the referee raises (his|her) hand/.test(painted.label)
+      && /holds the Heavyweight Championship overhead while the referee raises the winner's hand/.test(painted.label)
       && frames.start?.moment === 1 && frames.start.react === 0 && frames.start.result === 0 && frames.risen?.moment === 1 && frames.risen.react === 1 && frames.risen.result === 0
       && frames.held?.moment === 0 && frames.held.react === 0 && frames.held.result === 1 && frames.start.cut > frames.start.hit
       && expected !== null && painted.fighters === expected && fighters.errors.length === 0 && fighters.notes.length === 0
@@ -14263,6 +14263,53 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok4 = !!k?.land && k.land.inside && k.land.link === false;
     check(ok1 && ok2 && ok3 && ok4 && errs.length === 0,
       `notices belong to their career and the small screens tell the truth: no old green line on a New Game ${ok1}, Lay it out with a pair chosen ${ok2}, the Circuit card on paper with a readable tagline ${ok3}, no calendar link on the Circuit page and the next show's date lands on the Feuds heading ${ok4} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+  }
+  // 224. The big night shows the finish first (the 0.66.0 playtest (proposal A)): at 1280x720, closing the automatic Show File
+  // with On to the results lands on the results' heading at the top, the finish picture below it still in view (the page
+  // scrolled above the picture, not past it), focus on #results-title; the finish is described as the frame on the page
+  // shows the referee, with no his or her; a File the player reopens from #results-bill returns focus to that link.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const runIt = async () => {
+      for (let k = 0; k < 14; k++) {
+        if (await page.$('#run-week')) { await page.click('#run-week'); break; }
+        if (await page.$('#renewal-accept')) await page.click('#renewal-accept');
+        else if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+        else if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
+        else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+        else if (await page.$('#run-booker, #approve-run, #call-lock, #back-to-call')) await runCards(page);
+        await page.waitForSelector('#run-week, #broadcast-air, #accept-rest, #run-booker, #approve-run, #confirm-owner, #renewal-accept', { timeout: 120000 });
+      }
+    };
+    await playAheadTo(page, 'Week 47 ', '#recap');
+    await toWeek(page);
+    await runIt();
+    await page.waitForSelector('#sf-continue', { timeout: 120000 });
+    await page.click('#sf-continue');
+    await page.waitForSelector('#file-dialog', { state: 'detached' });
+    await page.waitForSelector('#ring-moment', { timeout: 20000 });
+    await page.waitForTimeout(600);
+    const top = await page.evaluate(() => {
+      const fig = document.querySelector('#ring-moment'), pic = fig?.querySelector('.ring-pic');
+      const label = (pic?.getAttribute('aria-label') ?? pic?.querySelector('svg')?.getAttribute('aria-label') ?? pic?.querySelector('svg title')?.textContent ?? '');
+      const tt = document.querySelector('#results-title'); return { titleTop: tt ? tt.getBoundingClientRect().top + window.scrollY : null, headerH: document.querySelector('.masthead, header.topbar')?.getBoundingClientRect().height ?? 0, scrollY: window.scrollY, picTop: pic ? pic.getBoundingClientRect().top + window.scrollY : null, picVisible: pic ? pic.getBoundingClientRect().top < window.innerHeight : false,
+        focus: document.activeElement?.id ?? '', art: fig?.dataset.art ?? '', kind: fig?.dataset.kind ?? '', label };
+    });
+    await page.click('#results-bill');
+    await page.waitForSelector('#sf-auto');
+    await page.click('#dialog-close');
+    await page.waitForFunction(() => !document.querySelector('dialog#file-dialog[open]'));
+    await page.waitForTimeout(300);
+    const back = await page.evaluate(() => document.activeElement?.id ?? '');
+    await ctx.close();
+    const ref = top.kind === 'called_off' ? /waves it off; no one's hand is raised/ : /the referee (waves it off and )?raises the winner's hand/;
+    check(top.picTop !== null && top.scrollY < top.picTop && top.picVisible && top.focus === 'results-title' && ref.test(top.label) && !/\b(his|her)\b/i.test(top.label)
+      && back === 'results-bill' && errors.length === 0,
+      `after a big show the results open at the top with the finish in view and described as painted; a File reopened from its link returns to it (${JSON.stringify({ top, back, errors })})`);
   }
   await browser.close();
   server.close();

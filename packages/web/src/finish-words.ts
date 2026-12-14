@@ -70,3 +70,19 @@ export function lineWords(m: Pick<MatchLine, 'a' | 'b' | 'winner' | 'finish' | '
     ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}), ...(m.firstFall ? { firstFall: m.firstFall } : {}),
   }, (x) => x);
 }
+
+/**
+ * What the referee does in each painted result frame, by the painting's id (finish-plan's `plan.result.id`, which names the
+ * painting actually drawn: `slam` and `decisive` draw `knee-2`). The 0.66.0 playtest (proposal A): the picture's description
+ * follows the frame on the page, not the kind of finish, so a finish whose result is painted as another's says what is seen.
+ * The poses are the art brief's table (docs/art/FINISH-BRIEF.md), the result column.
+ */
+export const RESULT_POSE: Readonly<Record<string, string>> = {
+  'belt-2': "the referee raises the winner's hand",
+  'knee-2': "the referee raises the winner's hand",
+  'tap-2': "the referee raises the winner's hand",
+  'stoppage-2': "the referee waves it off and raises the winner's hand",
+  'called_off-2': "the referee waves it off; no one's hand is raised",
+};
+/** The referee's pose in the painted result frame, or null when the frame is not one the art brief lists. */
+export const resultPose = (paintingId: string): string | null => RESULT_POSE[paintingId] ?? null;
