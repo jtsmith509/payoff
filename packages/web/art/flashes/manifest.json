@@ -994,6 +994,65 @@
           687
         ]
       }
+    },
+    {
+      "id": "bell",
+      "kind": "insert",
+      "size": [
+        1920,
+        1152
+      ],
+      "base": "bell.webp",
+      "burst": "bell-burst.webp",
+      "hit": 0.13,
+      "sound": "bell-open",
+      "parts": {}
+    },
+    {
+      "id": "mat",
+      "kind": "insert",
+      "size": [
+        1920,
+        1152
+      ],
+      "base": "mat.webp",
+      "burst": "mat-burst.webp",
+      "hit": 0.21,
+      "sound": "bump",
+      "parts": {
+        "b": {
+          "ink": "mat-m.webp",
+          "skin": "mat-m-skin.webp",
+          "trunks": "mat-m-trunks.webp",
+          "w": {
+            "ink": "mat-w.webp",
+            "skin": "mat-w-skin.webp",
+            "trunks": "mat-w-trunks.webp"
+          }
+        }
+      }
+    },
+    {
+      "id": "count",
+      "kind": "insert",
+      "size": [
+        1920,
+        1152
+      ],
+      "base": "count.webp",
+      "burst": "count-burst.webp",
+      "hit": 0.19,
+      "sound": "count",
+      "parts": {
+        "a": {
+          "ink": "count-a.webp",
+          "skin": "count-a-skin.webp"
+        },
+        "b": {
+          "ink": "count-b.webp",
+          "skin": "count-b-skin.webp"
+        }
+      }
     }
   ]
 }
