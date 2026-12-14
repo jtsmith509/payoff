@@ -178,9 +178,31 @@ women.
    - Their manifest entries and `sheets/style-frames.jpg`.
 
    The owner reviews them at 200 px and 480 px. Nothing else is painted until they are approved.
+
+   **Approved (2026-12-14):** all of batch 1 as delivered (9550013): `strike` in every build for both figures, the
+   `chop` insert (men's and women's) and `crowd` with its `-thin`. One change: the women's chop is too dark. At 200 px the
+   hand is lost against the suit (`w-strong-u30-01`'s tone over a brown suit). Repaint `chop-b-w`, `chop-b-w-skin` and
+   `chop-b-w-trunks` so the hand and the burst read clearly against the suit, with more light on the suit and a
+   brighter edge where the palm lands, and re-render its row of the sheet. Deliver it in the batch 2 commit.
 2. **The rest of the men's wide beats,** all builds: `lockup`, `hold`, `nearfall`, `comeback`, `cheat`. Contact sheet
    `sheets/men.jpg`, each frame in three pairings that put every build in both roles: Radford over Slade, Slade over
    Easton (`heavy`), Easton over Radford.
+
+   **Approved (2026-12-14):** the five men's wide beats as delivered (d2fb024): `lockup`, `hold`, `nearfall`, `comeback`
+   and `cheat`, every build in both roles, with their manifest entries and `sheets/men.jpg`.
+
+   **Not approved: the women's chop repaint** (`chop-b-w`, `chop-b-w-skin`, `chop-b-w-trunks` in d2fb024). The hand now
+   reads, but part of the suit is painted a fixed cream in the ink layer, and `chop-b-w-trunks` covers only the upper
+   suit. The game tints the trunks layer by multiplying it with the wrestler's colour, so under the hand her suit is
+   cream whatever her colour is and reads as two-toned. Repaint it again:
+   - The whole suit is in `chop-b-w-trunks`, in light greys, so it takes her colour everywhere. No suit colour in the
+     ink layer.
+   - The hand stands out through the ink, not the suit: a light rim around the palm and fingers, and a brighter burst
+     behind the hand where it lands.
+   - Re-render its row of `sheets/style-frames.jpg` four times, once in each of the game's suit colours `#6b4c35`
+     (brown, the case that failed), `#1d1d24`, `#8a1f22` and `#1f3a6b`, with `w-strong-u30-01`'s skin.
+
+   Deliver it in the batch 3 commit.
 3. **The rest of the inserts:** `bell`, `mat` (and `mat-w`), `count`.
 4. **The women's wide beats,** `lean` and `strong` for both figures, the men's approved compositions repainted for
    women's builds and ring wear. Contact sheet `sheets/women.jpg`, `w-strong-u30-01` over `w-lean-u30-01` and the

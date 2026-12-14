@@ -25,7 +25,7 @@ const purity = {
 };
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', 'out/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', 'out/**', 'design/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

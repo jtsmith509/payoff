@@ -51,6 +51,7 @@ export * from './ai/backstage';
 export * from './sim/refusal';
 export * from './sim/title';
 export * from './sim/stipulation';
+export * from './sim/transfer';
 export * from './sim/attraction';
 export * from './sim/tv';
 export * from './sim/bids';

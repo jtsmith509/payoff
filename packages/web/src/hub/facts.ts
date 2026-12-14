@@ -1,0 +1,102 @@
+/** Plain types the game hub's frame reads. No logic: main.ts gathers these, the view models in this folder decide from them. */
+
+export type View = 'home' | 'card' | 'roster' | 'feuds' | 'circuit' | 'books' | 'inbox' | 'office';
+/** What a panel hosts: the current step's desk, the call, the Office as answered, or a standalone section. */
+export type PanelKey = 'step' | 'call' | 'office' | 'headliner' | 'plans' | 'goals';
+export type StepKind = 'renewal' | 'recovery' | 'owner' | 'cards' | 'broadcast' | 'refusal' | 'run';
+/** Why the Office is owed (officeOwed's inputs, opening.ts), or 'changing' after Change and before Confirm. */
+export type OfficeReason = 'opening' | 'budget' | 'tv' | 'commission' | 'visitor' | 'bids' | 'held' | 'changing';
+
+export interface WeekFacts {
+  step: StepKind;
+  office: OfficeReason | null;          // non-null only when the Office is owed now
+  who: string | null;                   // the renewal's or refusal's wrestler, by name
+  /** The main event at the cards step and after it; 'mine' = the player's own card (a draft or answer that differs from the proposal, or bouts of their own) without a call. */
+  call: 'open' | 'building' | 'called' | 'mine' | 'booker';
+  broadcastLater: boolean;              // a broadcast pick follows this week (at the cards and refusal steps, and before them)
+  results: boolean; review: boolean; finished: boolean;
+  /** What the results page continues to (continueLabel's branches); name = the next week, short ("Week 12"), or the year. */
+  resultsNext: { kind: 'week' | 'review' | 'verdict' | 'ended' | 'back'; name: string } | null;
+  planAsk: boolean;                     // a plan stop is waiting for an answer (#plan-ask)
+  cardsBlocked: { reason: string; focus: string } | null; // the card rules refuse the card: #card-status's text, the blocking row's id
+  fault: { key: string; message: string } | null; // the engine refused an answer (or the week hit a fault): the desk's plain words, no ids
+  officeNext: OfficeReason | null;      // at renewal/recovery: the Office will be owed next (any reason but 'held')
+  underpaid: ReadonlyArray<{ id: string; name: string }>;
+  pricesDiffer: boolean;                // the office's suggested price differs from last week's
+  headliner: boolean;                   // week 40+ and no headliner plan yet
+  planWarnings: number;                 // plans with a warning or a fix
+  officeAnswered: boolean;
+  bookerName: string;
+}
+
+export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' | 'refusal' | 'underpaid' | 'prices' | 'headliner' | 'plans' | 'fault';
+/** One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab). */
+export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View }
+
+export interface NextAction {
+  label: string;
+  /** The second line: what pressing does, or where it stops. */
+  sub: string | null;
+  id: 'week-answer' | 'week-call' | 'week-card' | 'approve-run' | 'run-week' | 'results-continue' | 'review-continue';
+  act: 'panel' | 'card' | 'approve' | 'run' | 'continue' | 'review';
+  panel?: PanelKey;
+  /** The element the Card tab focuses (Fix the card). */
+  focus?: string;
+}
+
+/** What the top bar and tabs read. Cash is in cents; Prestige is null with no promotion (a fold). The Inbox has no count. */
+export interface FrameFacts {
+  view: View;
+  cash: number;
+  prestige: number | null;
+  countdown: { id: string; label: string; weeks: number } | null;
+  owed: number;
+  results: boolean;
+  review: boolean;
+}
+
+/** A feud's heat as every surface shows it (`heatShown`): the figure, or on Hard the grade; its arrow; the bar's width. */
+export interface HeatShown { text: string; arrow: '▲' | '▼' | ''; pct: number }
+/** One side of the face-off: the wrestler, by name, with his side and ring style as the Roster words them. */
+export interface Fighter { id: string; name: string; side: string; style: string }
+/**
+ * The week's main night: a big Saturday or the Classic (its label, date, town and seats), or the loop (its first and
+ * last nights' days and its towns).
+ */
+export type NightFacts =
+  | { kind: 'big' | 'tentpole'; label: string; date: string; town: string; seats: number | null }
+  | { kind: 'loop'; days: string; towns: number };
+
+/** What the home screen reads. A missing part (no feud running, no reports yet) is null and its tile is left out. */
+export interface HubFacts {
+  step: StepKind;
+  call: WeekFacts['call'];
+  /** The call has picks of the player's own on it (a winner or a finish): the card is in progress, as a build is. */
+  started: boolean;
+  /** The title of the first owed call, for the big panel's "First: …" line. */
+  owedTitle: string | null;
+  night: NightFacts | null;
+  /** The main event's pair, from the cards step on. */
+  pair: readonly [Fighter, Fighter] | null;
+  /** The chips under the face-off: the pair's feud heat, the ticket price, the card's crowd at the player's level. */
+  heat: HeatShown | null;
+  price: string | null;
+  crowd: string | null;
+  /** The locked call, from its record (`callRecordOf`): the finish in the Courier's words ("by pinfall", "to a draw"). */
+  called: { a: string; b: string; winner: string | null; finish: string } | null;
+  bookerName: string;
+  /** The open call's main event ends a feud on the booker's plan (spec §2): the big panel says so, as the call does. */
+  plannedEnd: { booker: string } | null;
+  /** A scenario run's goal line; it takes the big-date tile. */
+  goal: { line: string } | null;
+  /** Star Power as the Roster shows it (rounded). */
+  star: { id: string; name: string; power: number } | null;
+  feud: { aId: string; bId: string; aName: string; bName: string; heat: HeatShown } | null;
+  /** The gate lately, in cents, as the Office's status line has it, and recent weeks' gates for the columns. */
+  gate: { lately: number; weeks: readonly number[] } | null;
+  /** The Classic (with its headliner and the feuds that could carry it) or the next big show, and the weeks to it. */
+  /** The big date: the Classic, or the next big show (`where` its night and town, as the top bar's next show says it). */
+  date: { label: string; weeks: number; classic: boolean; headliner: boolean; carry: number; where: string | null } | null;
+  /** Last week's paper, when there is one. */
+  courier: boolean;
+}

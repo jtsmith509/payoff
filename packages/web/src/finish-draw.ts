@@ -12,8 +12,10 @@ const STOCK: [number, number, number] = [0xf3, 0xeb, 0xdd];
 type RGB = [number, number, number];
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const mix = (a: RGB, b: RGB, f: number): RGB => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+/** `#rrggbb` or `#rgb` (each digit doubled) as channels; anything else reads as black. */
 const hex = (c: string): RGB => {
-  const n = parseInt(c.replace('#', '').slice(0, 6), 16);
+  const d = c.replace('#', '');
+  const n = parseInt(d.length === 3 ? d.replace(/./g, '$&$&') : d.slice(0, 6), 16) || 0;
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 

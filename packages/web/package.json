@@ -13,7 +13,8 @@
   "dependencies": {
     "@payoff/constants": "workspace:*",
     "@payoff/engine": "workspace:*",
-    "@payoff/media": "workspace:*"
+    "@payoff/media": "workspace:*",
+    "preact": "11.2.0"
   },
   "devDependencies": {
     "@fontsource/big-shoulders-display": "5.3.0",
