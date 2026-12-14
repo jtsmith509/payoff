@@ -45,7 +45,7 @@ import { slipStory } from './belt';
 import { moveName } from './moves';
 import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from './plan-draft';
 import { REVEALS_KEPT, revealMemory } from './reveal';
-import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
+import { answerFor, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
@@ -8064,7 +8064,7 @@ function satGoals(): HTMLElement {
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
   const progress: Record<'money' | 'star' | 'town', string | null> = {
     money: m.dates ? `${signed(m.net - m.without)} after ${m.dates} date${m.dates === 1 ? '' : 's'}` : null,
-    star: best ? `${nameOf(best.id)}: ${satGain(best.id) >= 0 ? '+' : '−'}${Math.abs(satGain(best.id))} so far` : null,
+    star: best ? `${nameOf(best.id)}: ${gainWords(satGain(best.id))} so far` : null,
     town: there || final?.townIndex === x.townIndex ? [there ? 'a date there' : null, final?.townIndex === x.townIndex ? `${saturdayWords(x.endWeek)} there` : null].filter(Boolean).join(', ') : null };
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals', id: 'sat-goals' },
@@ -8208,7 +8208,7 @@ function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: st
     // plan's way there, not the ending (the 0.58.0 review): his refusal closes the clean loss, and the ending still
     // judges the prospect's gain and the Saturday after's house, so both are said either way.
     const gain = fig.prospectGain, needs = fig.prospect
-      ? `${pro} at Star Power +${fig.bars.starGain} on the takeover${gain !== null ? ` (${gain >= 0 ? '+' : '−'}${Math.abs(gain)} so far)` : ''}, and ${saturdayWords(fig.endWeek)}'s show headlined by him before ${fig.bars.starHouse.toLocaleString('en-US')} or more` : '';
+      ? `${pro} at Star Power +${fig.bars.starGain} on the takeover${gain !== null ? ` (${gainWords(gain)} so far)` : ''}, and ${saturdayWords(fig.endWeek)}'s show headlined by him before ${fig.bars.starHouse.toLocaleString('en-US')} or more` : '';
     if (cp.state === 'ahead') return { text: `${pro}'s first match with him rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}: his manager will put him over at the last date.${needs ? ` The ending still needs ${needs}.` : ''}`, fix: null };
     if (cp.state === 'lost') {
       const a = fig.visitor.attraction, met = (a.met ?? []).some((x) => x.id === fig.prospect);
@@ -13472,7 +13472,7 @@ function satEnd(): HTMLElement[] {
       h('p', { class: 'event-title', id: 'end-event' }, `${x.title} · ${nameOf(sc.visitor)} · ${g.world.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the summer'}.`) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'His dates, after his cut'), h('b', { class: `num ${met('money') ? 'good' : 'bad'}` }, `${over >= 0 ? '+' : '−'}${dollars(Math.abs(over))}`), h('span', { class: 'note num' }, `over full houses without him; ${dollars(x.money)} wanted`)),
+        h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'His dates, after his cut, before production and travel'), h('b', { class: `num ${met('money') ? 'good' : 'bad'}` }, `${over >= 0 ? '+' : '−'}${dollars(Math.abs(over))}`), h('span', { class: 'note num' }, `over full houses without him; ${dollars(x.money)} wanted`)),
         h('div', { id: 'end-final' }, h('span', { class: 'label' }, 'The Saturday after'), final ? [h('b', { class: 'num' }, final.attendance.toLocaleString('en-US')), h('span', { class: 'note num' }, `in ${final.town}, ${dollars(final.gate)}`)] : h('span', { class: 'note' }, 'not run')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
       final ? ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'end-courier' }, h('b', {}, `${paperName(g.world.towns[0]?.name ?? 'Harbor City')}: `), x) : null))(visitorCourier(x.endWeek, final.town, final.attendance)) : null,

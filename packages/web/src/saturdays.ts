@@ -85,9 +85,13 @@ export function visitorEventLine(p: { wrestlerId?: string; towns?: readonly Sat[
   return out.join(' ');
 }
 
-/** His date, as the week's results tell it: the house, the gate, his cut and what the office kept. */
+/** His date, as the week's results tell it: the house, the gate, his cut and what the office kept before production and
+ * travel (the measure of the money ending; the night's own result takes them too, so the line says where it stops). */
 export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }): string =>
-  `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; his cut ${dollars(d.fee)}, and the office netted ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} on the night.`;
+  `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; his cut ${dollars(d.fee)}, and the office kept ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} before production and travel.`;
+
+/** A Star Power gain as the page says it: whole points, signed ("+4", "−16"); a gain that rounds to nothing is "+0". */
+export const gainWords = (gain: number): string => { const g = Math.round(gain); return `${g < 0 ? '−' : '+'}${Math.abs(g)}`; };
 
 /** One line of the accountant's settlement: money in is positive, money out negative. */
 export interface SettlementRow { readonly key: string; readonly label: string; readonly cents: number }
@@ -109,7 +113,7 @@ export function settlementRows(show: { gate: number; concessions: number; payoff
     { key: 'share', label: over > 0 ? `${who}'s share: ${Math.round(deal.share * 100)}% of ${dollars(over)} over ${dollars(deal.over)}` : `${who}'s share: the gate didn't pass ${dollars(deal.over)}`, cents: share ? -share : 0 },
   ];
   if (lossFee > 0) rows.push({ key: 'loss', label: 'His manager\'s fee for the finish', cents: -lossFee });
-  rows.push({ key: 'net', label: 'The office kept', cents: rows.reduce((s, r) => s + r.cents, 0) });
+  rows.push({ key: 'net', label: 'The office kept, before production and travel', cents: rows.reduce((s, r) => s + r.cents, 0) });
   return rows;
 }
 

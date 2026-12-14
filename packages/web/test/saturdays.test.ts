@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { THREE_SATURDAYS, type Attraction } from '@payoff/engine';
 import { SATURDAYS } from '../src/scenarios';
-import { answerFor, counterOpen, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
+import { answerFor, counterOpen, gainWords, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
 
 const C = loadPinnedConstants();
 const { world, scenario } = SATURDAYS.start(2, C, undefined, { economy: { version: 1 } });
@@ -55,13 +55,20 @@ describe('Three Saturdays at the Office', () => {
       .toBe('Week 27\'s Saturday moved to Millbrook. The office took Vane\'s counteroffer: $250 a date, plus 30% of each gate over $7,000.');
     expect(visitorEventLine({ wrestlerId: v, local: 'p', agreed: true, fee: 50_000 }, name, () => '')).toBe('Vane\'s manager agreed to put Pat over, for $500.');
     expect(visitorDateLine('Vane', { townName: 'Harbor City', attendance: 4000, gate: 1_400_000, fee: 205_000, net: -10_000 }))
-      .toBe('Vane in Harbor City: 4,000 paid $14,000; his cut $2,050, and the office netted −$100 on the night.');
+      .toBe('Vane in Harbor City: 4,000 paid $14,000; his cut $2,050, and the office kept −$100 before production and travel.');
+  });
+  it('says a Star Power gain in whole points, signed (the 0.66.0 playtest: −16.471518930457194 so far)', () => {
+    expect(gainWords(-16.471518930457194)).toBe('−16');
+    expect(gainWords(3.5)).toBe('+4');
+    expect(gainWords(-0.2)).toBe('+0');
   });
   it('settles his date as the accountant does: in, out, and what the office kept', () => {
     const d = THREE_SATURDAYS.deal;
     const show = { gate: 1_400_000, concessions: 80_000, payoffPool: 420_000, rent: 60_000 };
     const rows = settlementRows(show, d, 0, 'Vane');
     expect(rows.map((r) => r.key)).toEqual(['gate', 'concessions', 'payoff', 'rent', 'guarantee', 'share', 'net']);
+    // The night's own result takes production and travel too; the settlement says it stops short of them (the 0.66.0 playtest).
+    expect(rows.at(-1)!.label).toBe('The office kept, before production and travel');
     expect(rows.find((r) => r.key === 'share')).toEqual({ key: 'share', label: 'Vane\'s share: 15% of $7,000 over $7,000', cents: -105_000 });
     expect(rows.at(-1)!.cents).toBe(1_400_000 + 80_000 - 420_000 - 60_000 - feeFor(d, 1_400_000));
     const thin = settlementRows({ ...show, gate: 500_000 }, d, 50_000, 'Vane');
