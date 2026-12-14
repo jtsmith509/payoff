@@ -20,9 +20,12 @@ shows it.
   stay exactly as fast as today.
 - **It plays on its own** (2026-12-14, "Plays on its own"): after Run, the show starts straight away. "Show results now"
   is always in reach, and a tap moves to the next bout. With Motion off the show is skipped.
-- **Show first, then the Show File** (2026-12-14, "Show first, then Show File"): Run starts the show at once. When it
-  ends or is skipped, the Show File (I225) opens as it does today on a big night, then the results. The results' reveals
-  wait for both, as they wait for the Show File today.
+- **Show first, then the results; the Show File is the keepsake** (amended 2026-12-14 by the 0.66.0 playtest review,
+  proposal C, approved by the owner; it replaces "Show first, then Show File"): Run starts the show at once. When it
+  ends or is skipped, the results are in view from the top, with the painted finish's still and the verdict, and focus on
+  their heading. The Show File no longer opens by itself after a show; it is one click away on the results (its existing
+  link). Both playtesters lost the finish behind the File. With Motion off there is no show, and the Show File opens
+  after Run as today; closing it lands at the top of the results (proposal A).
 - **Sound on, with a toggle** (2026-12-14, "On, with a toggle"): the recorded B set (`packages/web/art/sounds/b/`)
   plays with the show from the first big night. A Sound on/off setting sits beside Motion in the footer and on the
   show itself, and is remembered in this browser (as Motion is, not in a save).
