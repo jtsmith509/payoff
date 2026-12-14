@@ -5299,6 +5299,7 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
   - Weekly pay in year two is $8,366 and $8,442 ($8,691 and $8,591).
   - Year one's median closing cash is $140,087 and $155,544 ($141,412 and $155,572), and Prestige against Balanced is 100.7% and 99.1% (102.2% and 99.1%).
   - At the end of the second year, median closing cash is $203,259 and $218,631 ($214,758 and $209,532), and Prestige 1,241 and 1,273 (1,259 and 1,291).
+  - The owner accepted the year-two cash change as it stands (2026-12-14): stock about $11,500 lower, the sandbox about $9,100 higher. No retune.
   - Featured bouts changed: 19 and 15 (16 and 6), every one explained.
   - The other arms are unchanged.
 - *Scenarios and calibration:* the scenario harness goals are measured under Harbor's Feud-first and Mixed (`HARBOR_STYLE`), where `credibleNewcomer` chooses no one, so no measured goal moves, and none was rerun or retuned. A player who picks Develop prospects in the Vacant Belt, Three Saturdays or the sandbox gets the new rule on a new game, and those bars were never measured under Develop. A test plays The Road to December with and without the flag, event for event the same. The calibration world has no style rules: its rerun (seeds 1–100) measures as before, and the report and interaction map are stamped 0.67.0.
