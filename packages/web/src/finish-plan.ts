@@ -34,7 +34,7 @@ export const drawnKey = (key: string, plans: readonly PaintingPlan[]): string =>
 export type FinishPlan = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan } | { ok: false; reason: string };
 
 const WOMEN: readonly Build[] = ['lean', 'strong'];
-const isWomen = (b: Build) => WOMEN.includes(b);
+export const isWomen = (b: Build) => WOMEN.includes(b);
 
 type Resolved = { painting: Painting; hit: number };
 const resolve = (index: FinishIndex, id: string): Resolved | null => {
