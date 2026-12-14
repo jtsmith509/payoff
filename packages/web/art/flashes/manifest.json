@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "heads": "../finishes/heads/",
+  "flashes": [
+    {
+      "id": "strike",
+      "kind": "wide",
+      "size": [
+        1920,
+        1152
+      ],
+      "base": "strike.webp",
+      "thin": "strike-thin.webp",
+      "react": "strike-react.webp",
+      "burst": "strike-burst.webp",
+      "ropes": "strike-ropes.webp",
+      "hit": 0.25,
+      "sound": "chop",
+      "order": [
+        "ref",
+        "b",
+        "a"
+      ],
+      "figures": {
+        "a": {
+          "builds": {
+            "light": {
+              "ink": "strike-a-light.webp",
+              "skin": "strike-a-light-skin.webp",
+              "trunks": "strike-a-light-trunks.webp",
+              "head": {
+                "chin": [
+                  641,
+                  410
+                ],
+                "crown": [
+                  683,
+                  143
+                ],
+                "rotate": 9,
+                "shade": 0.29,
+                "light": "left"
+              }
+            },
+            "heavy": {
+              "ink": "strike-a-heavy.webp",
+              "skin": "strike-a-heavy-skin.webp",
+              "trunks": "strike-a-heavy-trunks.webp",
+              "head": {
+                "chin": [
+                  629,
+                  375
+                ],
+                "crown": [
+                  678,
+                  99
+                ],
+                "rotate": 10,
+                "shade": 0.29,
+                "light": "left"
+              }
+            },
+            "giant": {
+              "ink": "strike-a-giant.webp",
+              "skin": "strike-a-giant-skin.webp",
+              "trunks": "strike-a-giant-trunks.webp",
+              "head": {
+                "chin": [
+                  620,
+                  335
+                ],
+                "crown": [
+                  676,
+                  46
+                ],
+                "rotate": 11,
+                "shade": 0.29,
+                "light": "left"
+              }
+            }
+          }
+        },
+        "b": {
+          "builds": {
+            "light": {
+              "ink": "strike-b-light.webp",
+              "skin": "strike-b-light-skin.webp",
+              "trunks": "strike-b-light-trunks.webp",
+              "over": "strike-b-light-over.webp",
+              "overSkin": "strike-b-light-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  1524,
+                  421
+                ],
+                "crown": [
+                  1626,
+                  212
+                ],
+                "rotate": 26,
+                "shade": 0.47,
+                "light": "left"
+              }
+            },
+            "heavy": {
+              "ink": "strike-b-heavy.webp",
+              "skin": "strike-b-heavy-skin.webp",
+              "trunks": "strike-b-heavy-trunks.webp",
+              "over": "strike-b-heavy-over.webp",
+              "overSkin": "strike-b-heavy-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  1534,
+                  399
+                ],
+                "crown": [
+                  1642,
+                  178
+                ],
+                "rotate": 26,
+                "shade": 0.47,
+                "light": "left"
+              }
+            },
+            "giant": {
+              "ink": "strike-b-giant.webp",
+              "skin": "strike-b-giant-skin.webp",
+              "trunks": "strike-b-giant-trunks.webp",
+              "over": "strike-b-giant-over.webp",
+              "overSkin": "strike-b-giant-over-skin.webp",
+              "tone": "b",
+              "head": {
+                "chin": [
+                  1603,
+                  390
+                ],
+                "crown": [
+                  1721,
+                  147
+                ],
+                "rotate": 26,
+                "shade": 0.47,
+                "light": "left"
+              }
+            }
+          }
+        },
+        "ref": {
+          "ink": "strike-ref.webp"
+        }
+      },
+      "contacts": {
+        "forearm": [
+          1112,
+          564
+        ]
+      }
+    },
+    {
+      "id": "chop",
+      "kind": "insert",
+      "size": [
+        1920,
+        1152
+      ],
+      "base": "chop.webp",
+      "burst": "chop-burst.webp",
+      "hit": 0.2,
+      "sound": "chop",
+      "parts": {
+        "a": {
+          "ink": "chop-a.webp",
+          "skin": "chop-a-skin.webp"
+        },
+        "b": {
+          "ink": "chop-b.webp",
+          "skin": "chop-b-skin.webp",
+          "trunks": "chop-b-trunks.webp",
+          "w": {
+            "ink": "chop-b-w.webp",
+            "skin": "chop-b-w-skin.webp",
+            "trunks": "chop-b-w-trunks.webp"
+          }
+        }
+      }
+    },
+    {
+      "id": "crowd",
+      "kind": "insert",
+      "size": [
+        1920,
+        1152
+      ],
+      "base": "crowd.webp",
+      "thin": "crowd-thin.webp",
+      "hit": 0.18,
+      "sound": "pop",
+      "parts": {}
+    }
+  ]
+}
