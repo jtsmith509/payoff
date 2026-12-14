@@ -27,9 +27,9 @@ import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
-import { fightersOf, planFinish, readFinishIndex, type FinishIndex, type FinishInput, type PaintingPlan } from './finish-plan';
+import { drawnKey, fightersOf, planFinish, readFinishIndex, type FinishIndex, type FinishInput, type PaintingPlan } from './finish-plan';
 import { drawPainting } from './finish-draw';
-import { anyFailed, finishBase, loadedImages, loadImages, prefetch, WAIT_MS } from './finish-load';
+import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
 import { readSceneData, type SceneEntry } from './scenes';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
@@ -2503,6 +2503,8 @@ function render(): void {
   applyMotion();
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
+  // A screen without the ring shot ends the results visit: the next one tries the painted finish afresh (a pixel fallback, a failed file).
+  if (!app.querySelector('#ring-moment')) { finishPixel.clear(); finishNoted.clear(); retryFailed(); }
   watchBar();
   if (feedback) {
     const dlg = feedbackDialog();
@@ -4665,16 +4667,18 @@ function ringScene(r: WeekReport): HTMLElement | null {
       m.kind === 'belt' && m.reaction === 'mixed' ? h('span', { class: 'note' }, 'A dirty finish: the house split between cheers and fists.') : null));
   // The painted finish (I323) where its two wrestlers are painted and its files load; otherwise the pixel shot.
   const plan = finishPlanOf(m), base = finishBase(location);
+  // What is drawn, not the reveal key alone: another game, a replay or a re-run week can share the key and not the picture.
+  const dkey = plan.ok ? drawnKey(key, [plan.moment, plan.result]) : key;
   const failed = plan.ok && anyFailed(plan.files, base);
-  if (!plan.ok || failed || finishPixel.has(key)) {
-    if (!plan.ok) finishNote(key, plan.reason);
-    else if (failed) { finishPixel.add(key); finishNote(key, 'a finish file failed to load'); }
+  if (!plan.ok || failed || finishPixel.has(dkey)) {
+    if (!plan.ok) finishNote(dkey, plan.reason);
+    else if (failed) { finishPixel.add(dkey); finishNote(dkey, 'a finish file failed to load'); }
     fig.dataset.art = 'pixel';
     fig.prepend(pixel(false));
     return fig;
   }
   fig.dataset.fighters = plan.fighters.join(' ');
-  fig.prepend(finishFrame(fig, m, key, plan, base, anim, alt, shown, pixel));
+  fig.prepend(finishFrame(fig, m, dkey, plan, base, anim, alt, shown, pixel));
   return fig;
 }
 /** The painted finishes' index, shipped in the page (`#finish-data`), read once. */
@@ -4701,9 +4705,9 @@ if (/[?&]sheet\b/.test(location.search)) {
     },
   };
 }
-/** Ring shots that fell back to pixels this visit (a file failed, or came past the wait), by reveal key: pixel until a reload. */
+/** Ring shots that fell back to pixels this results visit (a file failed, or came past the wait), by what is drawn: pixel until the results are left; the next visit tries the art again. */
 const finishPixel = new Set<string>();
-/** One console note a shot a visit for why it plays in pixels (I323): for us, never shown to the player. */
+/** One console note a shot a visit (by what is drawn) for why it plays in pixels (I323): for us, never shown to the player. */
 const finishNoted = new Set<string>();
 const finishNote = (key: string, reason: string) => { if (!finishNoted.has(key)) { finishNoted.add(key); console.info(`finish: ${reason}`); } };
 /** The last shot's canvases, kept across the page's redraws so each is painted once a visit (drawPainting recolours per call). */

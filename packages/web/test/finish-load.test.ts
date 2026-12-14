@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { finishBase, loadImages, loadedImages, prefetch, WAIT_MS } from '../src/finish-load';
+import { anyFailed, finishBase, loadImages, loadedImages, prefetch, retryFailed, WAIT_MS } from '../src/finish-load';
 
 /**
  * A stand-in for the browser's Image: it loads (or errors, for a name with "missing" in it) a tick after `src` is set,
@@ -86,5 +86,16 @@ describe('finish-load', () => {
     expect(loadedImages(['now.aaaaaaaa.webp'], 'finishes/')?.get('now.aaaaaaaa.webp')).toBeInstanceOf(FakeImage);
     await expect(loadImages(['missing.bbbbbbbb.webp'], 'finishes/')).rejects.toThrow();
     expect(loadedImages(['now.aaaaaaaa.webp', 'missing.bbbbbbbb.webp'], 'finishes/')).toBeNull();
+  });
+
+  it('retryFailed (a new results visit): a failed file is asked for again, a loaded one is kept', async () => {
+    await loadImages(['keep.cccccccc.webp'], 'finishes/');
+    await expect(loadImages(['missing.dddddddd.webp'], 'finishes/')).rejects.toThrow();
+    expect(anyFailed(['missing.dddddddd.webp'], 'finishes/')).toBe(true);
+    retryFailed();
+    expect(anyFailed(['missing.dddddddd.webp'], 'finishes/')).toBe(false);
+    await expect(loadImages(['keep.cccccccc.webp', 'missing.dddddddd.webp'], 'finishes/')).rejects.toThrow();
+    expect(FakeImage.made.filter((s) => s.includes('missing.dddddddd'))).toHaveLength(2);
+    expect(FakeImage.made.filter((s) => s.includes('keep.cccccccc'))).toHaveLength(1);
   });
 });

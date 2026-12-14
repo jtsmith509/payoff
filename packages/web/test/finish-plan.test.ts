@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fightersOf, planFinish, readFinishIndex, type Build, type DrawStep, type Fighter, type FigureBuild, type FinishIndex, type Layer, type Painting } from '../src/finish-plan';
+import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build, type DrawStep, type Fighter, type FigureBuild, type FinishIndex, type Layer, type Painting } from '../src/finish-plan';
 import type { RingMoment } from '../src/moment';
 
 const L = (file: string, n = 0): Layer => ({ file, src: { x: n, y: 0, w: 10, h: 10 }, at: [n, n] });
@@ -184,5 +184,18 @@ describe('against the real index', () => {
     expect(p.files.length).toBeGreaterThan(0);
     for (const f of p.files) expect(existsSync(join(derived, f)), f).toBe(true);
     expect(p.files).toContain(real.heads['abe-slade']!.file);
+  });
+});
+
+describe('drawnKey', () => {
+  it('names what is drawn: the same reveal key with another opponent, house or cage is another picture', () => {
+    const key = (o: Partial<Parameters<typeof planFinish>[0]> = {}, k = 'ring:1:2:m:a:clean') => { const p = ok(planFinish(input(o), index)); return drawnKey(k, [p.moment, p.result]); };
+    const base = key();
+    expect(key()).toBe(base);
+    expect(key({ b: { ...fb, id: 'c', head: 'abe' } })).not.toBe(base);
+    expect(key({ b: { ...fb, trunks: '#333333' } })).not.toBe(base);
+    expect(key({ house: 'light' })).not.toBe(base);
+    expect(key({ cage: true })).not.toBe(base);
+    expect(key({}, 'ring:1:2:m:b:clean')).not.toBe(base);
   });
 });

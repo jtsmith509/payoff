@@ -3,7 +3,7 @@
  * The painted finish's files, loaded beside the page (the painted-finishes plan, Task 5). Each file loads once per visit
  * through an <img>: a real host answers a missing hashed file with the HTML page and a 200 (the Worker's single-page
  * fallback), which an <img> can't decode, so it errors and counts as missing. A file that failed stays failed until
- * the page is reloaded.
+ * the results are next opened (`retryFailed`, a new visit) or the page is reloaded.
  */
 
 /** How long a picture in view waits for its art before it plays the pixel shot. */
@@ -59,4 +59,9 @@ export function anyFailed(files: readonly string[], base: string): boolean {
 /** Start loading files ahead of need, into the same memo; nothing to wait for and nothing thrown. */
 export function prefetch(files: readonly string[], base: string): void {
   for (const f of files) one(base + f).catch(() => {});
+}
+
+/** A new results visit: files that failed are asked for again by whoever wants them next. Loaded and pending ones stay. */
+export function retryFailed(): void {
+  for (const [url, img] of settled) if (img === null) { settled.delete(url); loads.delete(url); }
 }

@@ -11662,7 +11662,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     };
     // A painting whose pixels can't be read: getImageData throws (on either kind of canvas) while window.__failPaint is set.
     const failPaint = (on) => `(() => { for (const C of [globalThis.CanvasRenderingContext2D, globalThis.OffscreenCanvasRenderingContext2D]) { if (!C) continue; const g = C.prototype.getImageData; C.prototype.getImageData = function (...a) { if (window.__failPaint) throw new DOMException('test: pixels unreadable', 'SecurityError'); return g.apply(this, a); }; } window.__failPaint = ${on}; })()`;
-    let painted, frames, fighters, expected, reload, blocked, slow, slowArt, reduced, left, back, backArt, heldArt, held, broke, brokeNow;
+    let painted, frames, fighters, expected, reload, blocked, slow, slowArt, reduced, left, back, backArt, heldArt, held, broke, brokeNow, retry, again, swapped;
     try {
       hook(undefined);
       const { ctx, page, errors } = await fresh(browser);
@@ -11756,6 +11756,55 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       heldArt = await watchArt(sf.page, 5500);
       held = { ...(await state(sf.page)), behind, errors: [...sf.errors, ...sw.errors], notes: sw.notes };
       await sf.ctx.close();
+      // The art missing on a first visit (the pixel shot in view), back by the next: leave the results and open them
+      // again, and the painted finish shows (the pixel fallback and the failed files last one visit, not the page).
+      hook('block');
+      const rt = await fresh(browser);
+      const rtw = watch(rt.page);
+      await toRing(rt.page);
+      await until(rt.page, '#ring-moment[data-art="pixel"]', 8000);
+      retry = { ...(await state(rt.page)), notes: rtw.notes.length };
+      hook(undefined);
+      await rt.page.click('#results-continue');
+      await rt.page.waitForSelector('#last-week-line', { timeout: 60000 });
+      await rt.page.click('#see-results');
+      await rt.page.waitForSelector('#ring-moment', { timeout: 60000 });
+      await until(rt.page, '#ring-moment[data-art="painted"]', 8000);
+      again = { ...(await state(rt.page)), errors: [...rt.errors, ...rtw.errors] };
+      // The same reveal key over another opponent, in the same tab (a replay, another save): the painting is drawn afresh
+      // for the new pair, not the last bout's canvases kept under the new caption.
+      await rt.page.evaluate(() => { const c = document.querySelector('#ring-moment canvas.fp-result'); window.__old = c; window.__oldUrl = c.toDataURL(); });
+      const sv2 = await saved(rt.page);
+      const night = sv2.reports.at(-1).nights.find((n) => n.kind !== 'loop');
+      const bout = night.matches.find((m) => m.ids?.includes(sv2.world.promotion?.title?.holder ?? null));
+      const was = bout.ids.join(' ');
+      const others = Object.keys(sv2.world.characters).filter((id) => !bout.ids.includes(id));
+      swapped = { tried: 0, was };
+      for (const cand of others.slice(0, 40)) {
+        // Out to the menu and back in, the page kept (no reload): the saved game's bout now has another loser.
+        if (await rt.page.$('#results-continue')) { await rt.page.click('#results-continue'); await rt.page.waitForSelector('#last-week-line', { timeout: 60000 }); }
+        await rt.page.click('#to-menu');
+        await rt.page.waitForSelector('#continue', { timeout: 30000 });
+        const sv3 = await saved(rt.page);
+        const mm = sv3.reports.at(-1).nights.flatMap((n) => n.matches).find((m) => m.id === bout.id);
+        mm.ids = mm.ids[0] === bout.winner ? [bout.winner, cand] : [cand, bout.winner];
+        mm.loser = cand;
+        sv3.revealed = [];
+        await rt.page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), sv3);
+        await rt.page.click('#continue');
+        await rt.page.waitForSelector('#see-results, #ring-moment', { timeout: 60000 });
+        if (!(await rt.page.$('#ring-moment'))) await rt.page.click('#see-results');
+        await rt.page.waitForSelector('#ring-moment', { timeout: 60000 });
+        swapped.tried++;
+        await until(rt.page, '#ring-moment[data-art="painted"], #ring-moment[data-art="pixel"]', 8000);
+        const now = await state(rt.page);
+        if (now?.art === 'painted' && now.fighters.endsWith(cand)) {
+          await rt.page.waitForTimeout(500);
+          swapped = { ...swapped, cand, fighters: now.fighters, fresh: await rt.page.evaluate(() => { const c = document.querySelector('#ring-moment canvas.fp-result'); return { newCanvas: c !== window.__old, newPixels: c.toDataURL() !== window.__oldUrl, label: document.querySelector('#ring-moment .finish-frame')?.getAttribute('aria-label') ?? '' }; }), errors: rt.errors };
+          break;
+        }
+      }
+      await rt.ctx.close();
     } finally {
       hook(undefined);
     }
@@ -11774,8 +11823,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && noSwap(heldArt, 'painted') && held.errors.length === 0 && held.notes.length === 0
       && broke?.art === 'pixel' && broke.svg && broke.canvases.length === 0 && broke.errors.length === 0 && broke.notes.length === 1
       && brokeNow?.art === 'pixel' && brokeNow.svg && brokeNow.canvases.length === 0 && brokeNow.errors.length === 0 && brokeNow.notes.length === 1
+      && retry?.art === 'pixel' && retry.svg && retry.notes === 1 && again?.art === 'painted' && again.paint === true && !again.svg && again.errors.length === 0
+      && swapped?.fresh?.newCanvas === true && swapped.fresh.newPixels === true && swapped.errors.length === 0
       && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0;
-    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning, the wait not run behind the Show File, the pixel shot when the painting can't be drawn (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow }).slice(-2500)})`);
+    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning, the wait not run behind the Show File, the pixel shot when the painting can't be drawn (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped }).slice(-3500)})`);
   }
   await browser.close();
   server.close();

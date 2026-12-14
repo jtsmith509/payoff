@@ -29,6 +29,8 @@ export type DrawStep =
   | { op: 'tint'; layer: Layer; colour: string }
   | { op: 'head'; head: Head; place: FigureBuild['head'] };
 export interface PaintingPlan { id: string; steps: DrawStep[] }
+/** What a painting shows, as a string: the reveal key with the two plans' draw steps (fighters, heads, trunks, house, cage), so two bouts that share a reveal key but not a picture never share a cache entry. */
+export const drawnKey = (key: string, plans: readonly PaintingPlan[]): string => `${key}|${JSON.stringify(plans.map((p) => [p.id, p.steps]))}`;
 export type FinishPlan = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan } | { ok: false; reason: string };
 
 const WOMEN: readonly Build[] = ['lean', 'strong'];
