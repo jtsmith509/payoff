@@ -181,10 +181,12 @@ const beltRun = (): boolean => game?.scenario.id === VACANT_BELT.id;
 const beltNext = (week: number): { label: string; week: number } => (week <= VACANT_BELT.aprilWeek ? { label: 'To April\'s Saturday', week: VACANT_BELT.aprilWeek } : { label: 'To May\'s Saturday', week: VACANT_BELT.endWeek });
 /** Three Saturdays (D192): a national star's three dates and the Saturday after he leaves. */
 const satRun = (): boolean => game?.scenario.id === THREE_SATURDAYS.id;
+/** The visiting star's pronouns (backlog 34): set by the division, never by a name. */
+const satPro = (): Pronouns => pro(game?.scenario.visitor ?? '');
 /** Three Saturdays' next date: his first, second and last, then the Saturday after he leaves. */
 const satNext = (week: number): { label: string; week: number } => {
-  const [a, b, c] = THREE_SATURDAYS.dates as [number, number, number];
-  return week <= a ? { label: 'To his first Saturday', week: a } : week <= b ? { label: 'To his second Saturday', week: b } : week <= c ? { label: 'To his last Saturday', week: c } : { label: 'To the Saturday after', week: THREE_SATURDAYS.endWeek };
+  const [a, b, c] = THREE_SATURDAYS.dates as [number, number, number], his = satPro().his;
+  return week <= a ? { label: `To ${his} first Saturday`, week: a } : week <= b ? { label: `To ${his} second Saturday`, week: b } : week <= c ? { label: `To ${his} last Saturday`, week: c } : { label: 'To the Saturday after', week: THREE_SATURDAYS.endWeek };
 };
 /** Three Saturdays' visiting star (D192): his id and record while he's on the roster with his terms. */
 /** The top of Three Saturdays' price menu: the harness's highest cash-in price (I270). */
@@ -2157,7 +2159,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       break;
     }
     if (rows.length && tvMarketRun() && game.world.tv && ((t, wk) => (wk === t.from && onAir(t, wk)) || t.reviews.at(-1)?.week === wk - 1)(game.world.tv, game.world.week + 1)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: ${game.world.week + 1 === game.world.tv.from ? `${game.world.tv.station.name} carries its first broadcast this week.` : `${game.world.tv.station.name}'s letter is in the Inbox.`}`; break; }
-    if (rows.length && satRun() && ((wk) => THREE_SATURDAYS.dates.includes(wk) || wk === THREE_SATURDAYS.endWeek)(game.world.week + 1)) { const wk = game.world.week + 1; stop = `Stopped at ${weekLabel(wk)}: ${wk === THREE_SATURDAYS.endWeek ? 'the Saturday after he leaves decides the run.' : `${nameOf(game.scenario.visitor)} works Saturday${wk === THREE_SATURDAYS.dates.at(-1) ? ', his last date' : ''}.`}`; break; }
+    if (rows.length && satRun() && ((wk) => THREE_SATURDAYS.dates.includes(wk) || wk === THREE_SATURDAYS.endWeek)(game.world.week + 1)) { const wk = game.world.week + 1; stop = `Stopped at ${weekLabel(wk)}: ${wk === THREE_SATURDAYS.endWeek ? `the Saturday after ${satPro().he} leaves decides the run.` : `${nameOf(game.scenario.visitor)} works Saturday${wk === THREE_SATURDAYS.dates.at(-1) ? `, ${satPro().his} last date` : ''}.`}`; break; }
     if (rows.length && bidsRun() && ((b, wk) => !!b && ((!b.chosen && wk >= b.letters && wk <= b.deadline) || b.market?.week === wk || (!!b.chosen && b.chosen.offer !== 'local' && wk === b.chosen.week + 1)))(game.world.bids, game.world.week + 1)) {
       const wk = game.world.week + 1, b = game.world.bids!;
       stop = `Stopped at ${weekLabel(wk)}: ${b.market?.week === wk ? `the Saturday in ${game.world.market?.name ?? 'the new market'}.` : b.chosen ? `${offerName(b.chosen.offer)}'s first broadcast.` : wk === b.deadline ? 'the networks want an answer this week.' : 'the networks\' letters are on the desk.'}`;
@@ -6932,7 +6934,7 @@ function attractionLine(card: Card, week: number): string {
     const a = attractionOf(on)!;
     const lift = blind() ? `${pro(on).He}'s on the poster, so the house should come up where there's room.` : `${pro(on).He}'s on the poster: about +${attractionPct(a)}% on the house where there's room.`;
     // A visiting star with terms (D192): paid from the Saturday's gate, and he doesn't lose without his manager's word.
-    if (a.deal) return `In person: ${nameOf(on)}, ${a.hook}. ${lift} ${Cap(pro(on).his)} cut: ${termsText(a.deal)}. ${lossAgreedFor(a, week) || managerReply()?.agreed ? `${Cap(pro(on).his)} manager agreed to a loss tonight.` : `${pro(on).He} wins, or it ends in a disqualification or a draw: a loss needs ${pro(on).his} manager's word.`} ${pro(on).He} doesn't work for the belt.${satRun() && satMen().champion ? ` ${nameOf(satMen().champion!)}: “He can have the Saturdays. He doesn't get near the belt.”` : ''} This is one of ${pro(on).his} dates (${attractionDates(a, week)}).`;
+    if (a.deal) return `In person: ${nameOf(on)}, ${a.hook}. ${lift} ${Cap(pro(on).his)} cut: ${termsText(a.deal)}. ${lossAgreedFor(a, week) || managerReply()?.agreed ? `${Cap(pro(on).his)} manager agreed to a loss tonight.` : `${pro(on).He} wins, or it ends in a disqualification or a draw: a loss needs ${pro(on).his} manager's word.`} ${pro(on).He} doesn't work for the belt.${satRun() && satMen().champion ? ` ${nameOf(satMen().champion!)}: “${pro(on).He} can have the Saturdays. ${pro(on).He} doesn't get near the belt.”` : ''} This is one of ${pro(on).his} dates (${attractionDates(a, week)}).`;
     // A date the booker would have saved for a big show (the 0.64.0 playtest): said, so spending it is a choice.
     const left = attractionDatesLeft(a, week);
     const saved = !calendarWeek(week).isBigShowWeek && left !== null && left < a.to - week + 1 && !neededDate(on, a, week);
@@ -6950,10 +6952,10 @@ function attractionLine(card: Card, week: number): string {
  */
 function unavailableWhy(id: string, available: ReadonlySet<string>): string | null {
   const w = game!.world, x = w.wrestlers[id];
-  if (!x || !(w.promotion?.roster ?? []).includes(id)) return x?.status === 'retired' ? 'has retired' : x?.status === 'released' ? 'was released' : x?.attraction ? 'has finished his tour of the territory' : 'has left the promotion';
+  if (!x || !(w.promotion?.roster ?? []).includes(id)) return x?.status === 'retired' ? 'has retired' : x?.status === 'released' ? 'was released' : x?.attraction ? `has finished ${pro(id).his} tour of the territory` : 'has left the promotion';
   const week = w.week + 1, ov = lastOwnerView && lastOwnerView.calendar.week === week ? lastOwnerView : null;
   // A Special Attraction outside his window, or with his dates spent (D164 step 5).
-  if (x.attraction && !attractionOpen(x.attraction, week)) return week < x.attraction.from ? `is a special attraction, in the territory from week ${x.attraction.from}` : 'has worked all his dates';
+  if (x.attraction && !attractionOpen(x.attraction, week)) return week < x.attraction.from ? `is a special attraction, in the territory from week ${x.attraction.from}` : `has worked all ${pro(id).his} dates`;
   if (ov && !ov.roster.some((r) => r.id === id)) return 'is leaving the promotion this week';
   if (game!.answers.owner?.release === id) return 'is being released this week';
   if (x.status === 'suspended' || ov?.roster.find((r) => r.id === id)?.status === 'suspended') return 'is suspended';
@@ -7344,13 +7346,13 @@ function visitorPanel(): HTMLElement | null {
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n)}`;
   return h('section', { class: 'panel headliner', id: 'visitor-panel' },
     h('h3', {}, `${nameOf(id)} in person`),
-    h('p', { class: 'note' }, `${Cap(a.hook)}. Star Power ${spOf(id)}. ${worked.size >= x.dates.length ? 'His dates are done.' : `He works ${sats.filter((s) => !worked.has(s.week)).map((s) => `${saturdayWords(s.week)} in ${townAt(s.townIndex)}`).join(', ')}.`}`),
+    h('p', { class: 'note' }, `${Cap(a.hook)}. Star Power ${spOf(id)}. ${worked.size >= x.dates.length ? `${pro(id).His} dates are done.` : `${pro(id).He} works ${sats.filter((s) => !worked.has(s.week)).map((s) => `${saturdayWords(s.week)} in ${townAt(s.townIndex)}`).join(', ')}.`}`),
     faced.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-faced', id: 'visitor-faced' },
-      h('tr', {}, h('th', {}, 'Faced him'), h('th', {}, 'First match'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Stars'), h('th', { class: 'r' }, 'Star Power since the takeover')),
+      h('tr', {}, h('th', {}, `Faced ${pro(id).him}`), h('th', {}, 'First match'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Stars'), h('th', { class: 'r' }, 'Star Power since the takeover')),
       faced.map((m) => h('tr', {}, h('th', { scope: 'row' }, who(m.id)), h('td', {}, `week ${wkNo(m.week)}`), h('td', { class: 'r num' }, m.house.toLocaleString('en-US')), h('td', { class: 'r num' }, starsText(m.stars)),
         h('td', { class: `r num ${satGain(m.id) >= x.starGain ? 'good' : ''}` }, `${spOf(m.id)} (${signed(satGain(m.id))})`)))))
-      : h('p', { class: 'note' }, `Nobody has faced him yet. Whoever does, then headlines week ${wkNo(x.endWeek)}'s Saturday ${x.starGain} Star Power better than at the takeover, is the local star the run is looking for.`),
-    a.manager && faced.length ? h('p', { class: 'note' }, managerTerms(a.manager)) : null);
+      : h('p', { class: 'note' }, `Nobody has faced ${pro(id).him} yet. Whoever does, then headlines week ${wkNo(x.endWeek)}'s Saturday ${x.starGain} Star Power better than at the takeover, is the local star the run is looking for.`),
+    a.manager && faced.length ? h('p', { class: 'note' }, managerTerms(a.manager, pro(id))) : null);
 }
 function headlinerPanel(): HTMLElement | null {
   if (champRun() || beltRun()) return championPanel();
@@ -7982,7 +7984,7 @@ function satMoney(): { dates: number; net: number; without: number } {
 function satEndingList() {
   const g = game!, x = barsOf(THREE_SATURDAYS, g.world), second = townAtIndex(g.world, x.townIndex);
   return satEndings({ money: x.money, hall: g.world.towns[0]!.name, without3: (g.scenario.without ?? 0) * 3, endDate: saturdayWords(x.endWeek),
-    starGain: x.starGain, starHouse: x.starHouse, town: second?.name ?? 'The second town', townHouse: x.townHouse });
+    starGain: x.starGain, starHouse: x.starHouse, town: second?.name ?? 'The second town', townHouse: x.townHouse }, satPro());
 }
 /** Focus his counter in his block at the Office, as the priority line's link does. */
 function toVisitorTerms(): void {
@@ -8003,18 +8005,18 @@ function satIntro(): HTMLElement {
   const [d1, d2, d3] = x.dates as [number, number, number];
   const sa = satAdvice(), chosen = satChosen();
   const hedgeTown = sa?.adv.recommended === 'star' && (chosen === null || chosen === 'star') && sa.adv.plans.star.ask?.towns?.length ? satPlanName('town') : null;
-  const booker = satBookerLine({ easy: level() === 'easy', prospect: prospect ? nameOf(prospect) : null, hedgeTown });
+  const vp = satPro(), booker = satBookerLine({ easy: level() === 'easy', prospect: prospect ? nameOf(prospect) : null, hedgeTown, p: vp });
   return h('div', { id: 'intro-sat' },
     h('p', { class: 'telegram', id: 'intro-telegram' }, `${nameOf(sc.visitor).toUpperCase()} AVAILABLE THREE SATURDAYS STOP GUARANTEE PLUS SHARE OF GATE STOP SEND DATES AND PROPOSED OPPONENTS`),
     h('p', {}, `A national name, Star Power ${visitor ? spOf(visitor) : '?'}: more than anyone you have.`),
     h('dl', { class: 'intro-facts', id: 'intro-facts' },
-      h('dt', {}, 'His dates'), h('dd', {}, `Sat. ${saturdayWords(d1)} · ${saturdayWords(d2)} · ${saturdayWords(d3)}`),
-      h('dt', {}, 'After he leaves'), h('dd', {}, `Sat. ${saturdayWords(x.endWeek)}`),
-      a?.deal ? [h('dt', {}, 'His terms'), h('dd', { id: 'intro-terms' }, `${termsText(a.deal)}. His manager's counter is open until Sat. ${saturdayWords(d1)}.`)] : null),
+      h('dt', {}, `${vp.His} dates`), h('dd', {}, `Sat. ${saturdayWords(d1)} · ${saturdayWords(d2)} · ${saturdayWords(d3)}`),
+      h('dt', {}, `After ${vp.he} leaves`), h('dd', {}, `Sat. ${saturdayWords(x.endWeek)}`),
+      a?.deal ? [h('dt', {}, `${vp.His} terms`), h('dd', { id: 'intro-terms' }, `${termsText(a.deal)}. ${vp.His} manager's counter is open until Sat. ${saturdayWords(d1)}.`)] : null),
     h('p', { class: 'intro-endings-head' }, h('b', {}, 'Any one of these wins')),
     h('ul', { class: 'plain', id: 'intro-endings' }, satEndingList().map((e) => h('li', {}, h('b', {}, `${e.title}: `), e.text))),
     booker ? h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, `“${booker}”`), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)) : null,
-    h('button', { class: 'secondary', id: 'intro-see-terms', onclick: toVisitorTerms }, 'See his terms'));
+    h('button', { class: 'secondary', id: 'intro-see-terms', onclick: toVisitorTerms }, `See ${vp.his} terms`));
 }
 /** Three Saturdays' goals (D192), each with where it stands. */
 function satGoals(): HTMLElement {
@@ -8044,7 +8046,7 @@ function satSlipNow(): { id: string; date: number; action: string; when: string 
   const sv = satVisitor();
   if (!satRun() || !officeStep() || !sv) return null;
   const g = game!, now = g.world.week + 1, dates = barsOf(THREE_SATURDAYS, g.world).dates;
-  const slip = satSlip({ now, dates: [dates[0]!, dates[1]!, dates[2]!], counterOpen: counterOpen(sv.a), townsMovable: movableSaturdays(g.world.saturdays, now).length > 0, lossOpen: lossOpen(sv.a, now), words: saturdayWords });
+  const slip = satSlip({ now, dates: [dates[0]!, dates[1]!, dates[2]!], counterOpen: counterOpen(sv.a), townsMovable: movableSaturdays(g.world.saturdays, now).length > 0, lossOpen: lossOpen(sv.a, now), words: saturdayWords, p: pro(sv.id) });
   // The date the issue is about: his first before it, this Saturday on his dates.
   return slip ? { id: sv.id, date: now < dates[0]! ? dates[0]! : now, ...slip } : null;
 }
@@ -8063,11 +8065,11 @@ function satSlipBox(): HTMLElement | null {
 }
 function satPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, x = barsOf(THREE_SATURDAYS, g.world), out: Priority[] = [];
-  const sv = satVisitor();
+  const sv = satVisitor(), vp = satPro();
   const toOffice = (label: string) => ({ id: 'priority-go', label, to: () => { const el = document.getElementById('visitor'); el?.scrollIntoView({ block: 'start' }); (el?.querySelector('input, select') as HTMLElement | null)?.focus({ preventScroll: true }); } });
-  if (sv && counterOpen(sv.a) && now < x.dates[0]!) out.push({ tier: 2, kind: 'visitor', icon: 'ticket', text: `${nameOf(sv.id)}'s first date is week ${wkNo(x.dates[0]!)}. His manager's counteroffer and the towns of his dates are set at the Office.`, short: `${nameOf(sv.id)} · ${saturdayWords(x.dates[0]!)}`, go: toOffice('See his terms') });
-  if (sv && x.dates.includes(now)) out.push({ tier: 1, kind: 'visitor', icon: 'ticket', text: `${nameOf(sv.id)} works Saturday's show${lossOpen(sv.a, now) ? ': his last date, and the one week his manager will hear about a loss' : ''}. Charge for him, and put someone of yours across from him.`, short: `${nameOf(sv.id)} · this Saturday`, go: toOffice('See his dates') });
-  if (now === x.endWeek) out.push({ tier: 1, kind: 'visitor-after', icon: 'ticket', text: `The Saturday after he leaves decides the run: who headlines it, where, and the price.` });
+  if (sv && counterOpen(sv.a) && now < x.dates[0]!) out.push({ tier: 2, kind: 'visitor', icon: 'ticket', text: `${nameOf(sv.id)}'s first date is week ${wkNo(x.dates[0]!)}. ${vp.His} manager's counteroffer and the towns of ${vp.his} dates are set at the Office.`, short: `${nameOf(sv.id)} · ${saturdayWords(x.dates[0]!)}`, go: toOffice(`See ${vp.his} terms`) });
+  if (sv && x.dates.includes(now)) out.push({ tier: 1, kind: 'visitor', icon: 'ticket', text: `${nameOf(sv.id)} works Saturday's show${lossOpen(sv.a, now) ? `: ${vp.his} last date, and the one week ${vp.his} manager will hear about a loss` : ''}. Charge for ${vp.him}, and put someone of yours across from ${vp.him}.`, short: `${nameOf(sv.id)} · this Saturday`, go: toOffice(`See ${vp.his} dates`) });
+  if (now === x.endWeek) out.push({ tier: 1, kind: 'visitor-after', icon: 'ticket', text: `The Saturday after ${vp.he} leaves decides the run: who headlines it, where, and the price.` });
   // Easy (D202): the plan followed, its checkpoint, and its fix or switch when it slips.
   const f = satFollowed();
   if (f && now <= x.endWeek) {
@@ -8144,26 +8146,26 @@ function satFollowed(): { a: { fig: SaturdaysFigures; adv: SaturdaysAdvice }; p:
 }
 /** Why the Office recommends its plan, in its own words. */
 function satWhyText(adv: SaturdaysAdvice, fig: SaturdaysFigures): string {
-  const w = adv.why, v = nameOf(fig.visitor.id), pro = fig.prospect ? nameOf(fig.prospect) : 'your prospect', m = fig.manager;
+  const w = adv.why, v = nameOf(fig.visitor.id), pn = fig.prospect ? nameOf(fig.prospect) : 'your prospect', vp = pro(fig.visitor.id), m = fig.manager;
   const bar = `${starsText(m.stars)} before ${m.house.toLocaleString('en-US')}`;
   if (w.kind === 'provisional') {
     if (!fig.prospect) return `There's no prospect of yours to make a star of, so the Office plays ${v}'s dates for the money.`;
-    const lead = `${v}'s manager puts a local over at his last date if their first match rated ${bar}.`;
-    if (w.clears === null) return `${lead} ${pro} meets him on his first date, which decides it; ${bookerName()} can forecast their match from his first week.`;
-    return w.clears ? `${lead} ${Cap(bookerName())} forecasts ${pro}'s first match with him at ${starsText(w.stars ?? 0)}.`
-      : `${lead} ${Cap(bookerName())} forecasts ${pro}'s first match with him at ${starsText(w.stars ?? 0)}, but his forecast for a first meeting is often under the night: the first date decides.`;
+    const lead = `${v}'s manager puts a local over at ${vp.his} last date if their first match rated ${bar}.`;
+    if (w.clears === null) return `${lead} ${pn} meets ${vp.him} on ${vp.his} first date, which decides it; ${bookerName()} can forecast their match from ${vp.his} first week.`;
+    return w.clears ? `${lead} ${Cap(bookerName())} forecasts ${pn}'s first match with ${vp.him} at ${starsText(w.stars ?? 0)}.`
+      : `${lead} ${Cap(bookerName())} forecasts ${pn}'s first match with ${vp.him} at ${starsText(w.stars ?? 0)}, but his forecast for a first meeting is often under the night: the first date decides.`;
   }
-  if (w.kind === 'switch' && w.reason === 'closed') return `${v}'s manager won't put ${pro} over, his dates are behind the money's pace, and none of them can reach ${satPlanName('town')} now. The money is the one ending still open, so the Office plays the rest for it.`;
+  if (w.kind === 'switch' && w.reason === 'closed') return `${v}'s manager won't put ${pn} over, ${vp.his} dates are behind the money's pace, and none of them can reach ${satPlanName('town')} now. The money is the one ending still open, so the Office plays the rest for it.`;
   if (w.kind === 'switch') return w.reason === 'manager'
-    ? `${v}'s manager won't put ${pro} over. His dates are on the money's pace, so the Office plays the rest for the money.`
-    : `${v}'s manager won't put ${pro} over, and his dates are behind the money's pace. ${satPlanName('town')} can still be made: ${fig.dates.some((wk) => fig.saturdays.find((x) => x.week === wk)?.townIndex === fig.townIndex) ? 'one of his dates is there already, and the Saturday after goes there too' : 'his last date and the Saturday after there'}.`;
+    ? `${v}'s manager won't put ${pn} over. ${vp.His} dates are on the money's pace, so the Office plays the rest for the money.`
+    : `${v}'s manager won't put ${pn} over, and ${vp.his} dates are behind the money's pace. ${satPlanName('town')} can still be made: ${fig.dates.some((wk) => fig.saturdays.find((x) => x.week === wk)?.townIndex === fig.townIndex) ? `one of ${vp.his} dates is there already, and the Saturday after goes there too` : `${vp.his} last date and the Saturday after there`}.`;
   if (w.kind === 'kept') return `You chose ${satPlanName(w.plan)}, and it can still make its ending.`;
   if (w.kind === 'lost') return `${satPlanName(w.plan)} can't make its ending now, and no other plan can. The Office plays the rest for the money.`;
   return `You haven't chosen a plan. ${satPlanName(w.plan)} can still make its ending: choose it at the Office to follow it.`;
 }
 /** A plan's checkpoint as the Office states it, and its fix when it's behind. */
 function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: string; fix: string | null } | null {
-  const cp = p.checkpoint, pro = fig.prospect ? nameOf(fig.prospect) : 'Your prospect', m = fig.manager, mb = satPlanName('town');
+  const cp = p.checkpoint, pn = fig.prospect ? nameOf(fig.prospect) : 'Your prospect', vp = pro(fig.visitor.id), pp = pro(fig.prospect ?? ''), m = fig.manager, mb = satPlanName('town');
   if (!cp) return null;
   if (cp.metric === 'manager') {
     const bar = `${starsText(m.stars)} before ${m.house.toLocaleString('en-US')}`;
@@ -8171,24 +8173,24 @@ function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: st
     // plan's way there, not the ending (the 0.58.0 review): his refusal closes the clean loss, and the ending still
     // judges the prospect's gain and the Saturday after's house, so both are said either way.
     const gain = fig.prospectGain, needs = fig.prospect
-      ? `${pro} at Star Power +${fig.bars.starGain} on the takeover${gain !== null ? ` (${gain >= 0 ? '+' : '−'}${Math.abs(gain)} so far)` : ''}, and ${saturdayWords(fig.endWeek)}'s show headlined by him before ${fig.bars.starHouse.toLocaleString('en-US')} or more` : '';
-    if (cp.state === 'ahead') return { text: `${pro}'s first match with him rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}: his manager will put him over at the last date.${needs ? ` The ending still needs ${needs}.` : ''}`, fix: null };
+      ? `${pn} at Star Power +${fig.bars.starGain} on the takeover${gain !== null ? ` (${gain >= 0 ? '+' : '−'}${Math.abs(gain)} so far)` : ''}, and ${saturdayWords(fig.endWeek)}'s show headlined by ${pp.him} before ${fig.bars.starHouse.toLocaleString('en-US')} or more` : '';
+    if (cp.state === 'ahead') return { text: `${pn}'s first match with ${vp.him} rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}: ${vp.his} manager will put ${pp.him} over at the last date.${needs ? ` The ending still needs ${needs}.` : ''}`, fix: null };
     if (cp.state === 'lost') {
       const a = fig.visitor.attraction, met = (a.met ?? []).some((x) => x.id === fig.prospect);
-      const refused = a.lossAsked ? `His manager refused the loss` : !met ? `${pro} never faced him, so his manager won't put him over` : `${pro}'s first match with him rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}, under the manager's ${bar}, so he won't put him over`;
-      return { text: `${refused}: the clean win over him is off.${needs ? ` The ending itself still judges ${needs}.` : ''}`, fix: null };
+      const refused = a.lossAsked ? `${vp.His} manager refused the loss` : !met ? `${pn} never faced ${vp.him}, so ${vp.his} manager won't put ${pp.him} over` : `${pn}'s first match with ${vp.him} rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}, under the manager's ${bar}, so he won't put ${pp.him} over`;
+      return { text: `${refused}: the clean win over ${vp.him} is off.${needs ? ` The ending itself still judges ${needs}.` : ''}`, fix: null };
     }
     return {
-      text: cp.now === null ? `The manager wants their first match at ${bar}. ${Cap(bookerName())} forecasts it from his first week.` : `${Cap(bookerName())} forecasts their first match at ${starsText(cp.now)}; the manager wants ${bar}.`,
-      fix: cp.state === 'behind' ? `Book ${pro} against him on top as the plan does, at the office's price, so the house is full.` : null,
+      text: cp.now === null ? `The manager wants their first match at ${bar}. ${Cap(bookerName())} forecasts it from ${vp.his} first week.` : `${Cap(bookerName())} forecasts their first match at ${starsText(cp.now)}; the manager wants ${bar}.`,
+      fix: cp.state === 'behind' ? `Book ${pn} against ${vp.him} on top as the plan does, at the office's price, so the house is full.` : null,
     };
   }
   if (cp.metric === 'pace') return {
-    text: cp.now === null ? `Three full houses without him net ${dollars(fig.line * fig.dates.length)}; his dates need ${dollars(fig.bars.money)} over that.` : `His dates are on pace for ${dollars(cp.now)}; the ending needs ${dollars(cp.target)}.`,
-    fix: cp.state === 'behind' ? `Charge ${price(350)} on his dates.` : null,
+    text: cp.now === null ? `Three full houses without ${vp.him} net ${dollars(fig.line * fig.dates.length)}; ${vp.his} dates need ${dollars(fig.bars.money)} over that.` : `${vp.His} dates are on pace for ${dollars(cp.now)}; the ending needs ${dollars(cp.target)}.`,
+    fix: cp.state === 'behind' ? `Charge ${price(350)} on ${vp.his} dates.` : null,
   };
   return {
-    text: cp.state === 'on' ? `One of his dates is in ${mb}.` : cp.state === 'lost' ? `None of his dates can move to ${mb} now.` : `None of his dates is in ${mb} yet; a later one can still move.`,
+    text: cp.state === 'on' ? `One of ${vp.his} dates is in ${mb}.` : cp.state === 'lost' ? `None of ${vp.his} dates can move to ${mb} now.` : `None of ${vp.his} dates is in ${mb} yet; a later one can still move.`,
     fix: cp.state === 'behind' ? `Move it at this Office: the plan's word does.` : null,
   };
 }
@@ -8247,7 +8249,7 @@ function satPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: bo
         p.open ? null : [' ', h('span', { class: 'note' }, '(out of reach now)')],
         h('ul', { class: 'plain' },
           sat ? h('li', {}, h('span', { class: 'label' }, 'Saturday\'s price '), p.price === null ? 'the office\'s' : price(p.price)) : null,
-          h('li', {}, h('span', { class: 'label' }, 'His manager '), word ?? 'nothing this week'),
+          h('li', {}, h('span', { class: 'label' }, `${satPro().His} manager `), word ?? 'nothing this week'),
           sat ? h('li', {}, h('span', { class: 'label' }, 'Main event '), satBoutText(p.bout)) : null,
           ck ? h('li', { id: `sat-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
         p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: 'secondary', id: `sat-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => setPlan(id, satPlanMoves(p, o), o, set) }, 'Set this week as this plan does')) : null);
@@ -9126,8 +9128,8 @@ function managerReply(): { local: string; agreed: boolean; text: string } | null
   const r = answerFor(x.a, local, game!.world.week + 1);
   if (!r) return null;
   return r.agreed
-    ? { local, agreed: true, text: `${nameOf(x.id)}'s manager agreed: ${nameOf(local)} can beat him on Saturday, for ${dollars(r.fee)} on top of his terms. Book it in the main event.` }
-    : { local, agreed: false, text: `${nameOf(x.id)}'s manager said no. ${refusalWords(r.reason, x.a, local, nameOf)} He has to win, or it ends in a disqualification or a draw.` };
+    ? { local, agreed: true, text: `${nameOf(x.id)}'s manager agreed: ${nameOf(local)} can beat ${pro(x.id).him} on Saturday, for ${dollars(r.fee)} on top of ${pro(x.id).his} terms. Book it in the main event.` }
+    : { local, agreed: false, text: `${nameOf(x.id)}'s manager said no. ${refusalWords(r.reason, x.a, local, nameOf)} ${pro(x.id).He} has to win, or it ends in a disqualification or a draw.` };
 }
 /**
  * Three Saturdays at the Office (D192): his terms and his manager's counter (before his first date), the town each
@@ -9136,7 +9138,7 @@ function managerReply(): { local: string; agreed: boolean; text: string } | null
 function visitorSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void): HTMLElement | null {
   const x = satVisitor();
   if (!x) return null;
-  const { id, a } = x, g = game!, now = g.world.week + 1, d = o.visitor ?? {};
+  const { id, a } = x, g = game!, now = g.world.week + 1, d = o.visitor ?? {}, vp = pro(id);
   const put = (patch: Partial<VisitorDraft>) => set({ visitor: { ...d, ...patch } });
   // His fee at the price Saturday is actually charged (the effective Saturday price, not the road's).
   const hall = g.world.towns[0]!, satPrice = satDraftPrice(), fullGate = hall.capacity * satPrice;
@@ -9146,23 +9148,23 @@ function visitorSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerende
   const pick = (local: string | null, label: string) => h('label', { class: 'check-row', for: `visitor-loss-${local ?? 'none'}` },
     h('input', { type: 'radio', name: 'visitor-loss', id: `visitor-loss-${local ?? 'none'}`, checked: (d.loss ?? null) === local, onchange: () => put(local ? { loss: local } : { loss: undefined }) }), h('span', {}, label));
   return h('div', { class: 'form-sub', id: 'visitor' }, h('h3', {}, `${nameOf(id)} in person`),
-    h('p', { class: 'note', id: 'visitor-terms' }, `${a.countered ? 'His manager\'s counter, taken' : 'His terms'}: ${termsText(a.deal!)}, paid from each Saturday he works. ${left} date${left === 1 ? '' : 's'} left. A full ${hall.name} house at ${price(satPrice)} pays him ${dollars(feeFor(a.deal!, fullGate))}.`),
+    h('p', { class: 'note', id: 'visitor-terms' }, `${a.countered ? `${vp.His} manager's counter, taken` : `${vp.His} terms`}: ${termsText(a.deal!)}, paid from each Saturday ${vp.he} works. ${left} date${left === 1 ? '' : 's'} left. A full ${hall.name} house at ${price(satPrice)} pays ${vp.him} ${dollars(feeFor(a.deal!, fullGate))}.`),
     counterOpen(a) ? h('label', { class: 'check-row', for: 'visitor-counter' },
       h('input', { type: 'checkbox', id: 'visitor-counter', checked: !!d.counter, onchange: (e: Event) => put({ counter: (e.target as HTMLInputElement).checked || undefined }) }),
-      h('span', {}, `Take the counter: ${termsText(a.counter!)} (a full house pays him ${dollars(feeFor(a.counter!, fullGate))}) · open until Sat. ${saturdayWords(first)}`)) : null,
+      h('span', {}, `Take the counter: ${termsText(a.counter!)} (a full house pays ${vp.him} ${dollars(feeFor(a.counter!, fullGate))}) · open until Sat. ${saturdayWords(first)}`)) : null,
     sats.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-dates', id: 'visitor-dates' },
       h('tr', {}, h('th', {}, 'Saturday'), h('th', {}, ''), h('th', {}, 'Town ', h('details', { class: 'note', id: 'visitor-towns-help' }, h('summary', { 'aria-label': 'About the towns' }, '?'),
-        h('p', {}, `A Saturday away from ${hall.name} plays that town's hall; his date there leaves the town talking for weeks after.`)))),
+        h('p', {}, `A Saturday away from ${hall.name} plays that town's hall; ${vp.his} date there leaves the town talking for weeks after.`)))),
       sats.map((s) => h('tr', { 'data-week': s.week },
         h('th', { scope: 'row' }, `${nightLabel(s.week, 'Sat')} · week ${wkNo(s.week)}`),
-        h('td', { class: 'note' }, THREE_SATURDAYS.dates.includes(s.week) ? 'his date' : 'after he leaves'),
+        h('td', { class: 'note' }, THREE_SATURDAYS.dates.includes(s.week) ? `${vp.his} date` : `after ${vp.he} leaves`),
         h('td', {}, h('select', { id: `visitor-town-${s.week}`, 'aria-label': `Town for week ${wkNo(s.week)}'s Saturday`, onchange: (e: Event) => put({ towns: { ...d.towns, [s.week]: Number((e.target as HTMLSelectElement).value) } }) },
           g.world.towns.map((t, i) => h('option', { value: i, selected: i === (d.towns?.[s.week] ?? s.townIndex) }, `${t.name} · holds ${t.capacity.toLocaleString('en-US')}`)))))))) : null,
-    lossOpen(a, now) ? h('fieldset', { class: 'stack', id: 'visitor-loss' }, h('legend', { class: 'label' }, 'His last date'),
-      h('p', { class: 'note', id: 'visitor-manager' }, managerTerms(a.manager!)),
-      faced.length ? [pick(null, 'Don\'t ask: he wins, or it ends in a disqualification or a draw'),
-        ...faced.map((m) => pick(m.id, `Ask him to put ${nameOf(m.id)} over: their first match drew ${m.house.toLocaleString('en-US')} and rated ${starsText(m.stars)}`))]
-        : h('p', { class: 'note' }, 'Nobody on the roster has faced him yet, so there\'s no one to ask for.'),
+    lossOpen(a, now) ? h('fieldset', { class: 'stack', id: 'visitor-loss' }, h('legend', { class: 'label' }, `${vp.His} last date`),
+      h('p', { class: 'note', id: 'visitor-manager' }, managerTerms(a.manager!, vp)),
+      faced.length ? [pick(null, `Don't ask: ${vp.he} wins, or it ends in a disqualification or a draw`),
+        ...faced.map((m) => pick(m.id, `Ask ${vp.him} to put ${nameOf(m.id)} over: their first match drew ${m.house.toLocaleString('en-US')} and rated ${starsText(m.stars)}`))]
+        : h('p', { class: 'note' }, `Nobody on the roster has faced ${vp.him} yet, so there's no one to ask for.`),
       h('p', { class: 'help' }, 'You can ask once. His answer comes before the cards.')) : null,
     satPlans(o, set));
 }
@@ -12038,15 +12040,15 @@ function visitorWeek(week: number): { id: string; a: Attraction; k: number; afte
 function visitorCourier(week: number, town: string, attendance: number): string | null {
   const v = visitorWeek(week);
   if (!v) return null;
-  if (v.k >= 0) return courierVisitorLine(nameOf(v.id), v.k, v.a.dates ?? (v.a.worked ?? []).length, town, attendance);
+  if (v.k >= 0) return courierVisitorLine(nameOf(v.id), v.k, v.a.dates ?? (v.a.worked ?? []).length, town, attendance, pro(v.id));
   const ds = visitorDates(game!.world, v.id);
-  return ds.length ? courierAfterLine(nameOf(v.id), town, attendance, Math.round(ds.reduce((s, d) => s + d.attendance, 0) / ds.length)) : null;
+  return ds.length ? courierAfterLine(nameOf(v.id), town, attendance, Math.round(ds.reduce((s, d) => s + d.attendance, 0) / ds.length), pro(v.id)) : null;
 }
 /** The accountant's settlement of his date (D192 paper): what came in, what went out, and what the office kept. */
 function settlementSlip(week: number): HTMLElement | null {
   const v = visitorWeek(week);
   if (!v || v.k < 0 || !v.show) return null;
-  const rows = settlementRows(v.show, v.a.deal!, v.a.lossAgreed?.week === week ? v.a.lossAgreed.fee : 0, nameOf(v.id));
+  const rows = settlementRows(v.show, v.a.deal!, v.a.lossAgreed?.week === week ? v.a.lossAgreed.fee : 0, nameOf(v.id), pro(v.id));
   const money = (c: number) => `${c < 0 ? '−' : ''}${dollars(Math.abs(c))}`;
   return h('section', { class: 'sf-tally sf-settle', id: 'sf-settlement', 'aria-labelledby': 'sf-settle-title' },
     h('h3', { id: 'sf-settle-title' }, ic('books', 14), 'The accountant\'s settlement'),
@@ -13406,10 +13408,10 @@ function satEnd(): HTMLElement[] {
   const last = g.reports.at(-1);
   const final = last?.week === x.endWeek ? last.nights.find((n) => n.kind !== 'loop' && n.capacity > 0) : undefined;
   const dates = sc.visitor ? visitorDates(g.world, sc.visitor) : [];
-  const m = satMoney(), over = m.net - m.without;
+  const m = satMoney(), over = m.net - m.without, vp = satPro();
   const met = (id: string) => v.goals.find((y) => y.id === id)?.met ?? false;
   const left = [met('money') ? 'money' : null, met('star') ? 'a local star' : null, met('town') ? `a ${townAtIndex(g.world, x.townIndex)?.name ?? 'second'} crowd` : null].filter((y): y is string => !!y);
-  const heading = folded ? 'The promotion went out of business' : v.won ? `He left ${listNames(left)} behind` : 'He came, drew and went';
+  const heading = folded ? 'The promotion went out of business' : v.won ? `${vp.He} left ${listNames(left)} behind` : `${vp.He} came, drew and went`;
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - sc.startCash;
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
@@ -13420,16 +13422,16 @@ function satEnd(): HTMLElement[] {
       h('p', { class: 'event-title', id: 'end-event' }, `${x.title} · ${nameOf(sc.visitor)} · ${g.world.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the summer'}.`) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'His dates, after his cut'), h('b', { class: `num ${met('money') ? 'good' : 'bad'}` }, `${over >= 0 ? '+' : '−'}${dollars(Math.abs(over))}`), h('span', { class: 'note num' }, `over full houses without him; ${dollars(x.money)} wanted`)),
+        h('div', { id: 'end-money' }, h('span', { class: 'label' }, `${vp.His} dates, after ${vp.his} cut`), h('b', { class: `num ${met('money') ? 'good' : 'bad'}` }, `${over >= 0 ? '+' : '−'}${dollars(Math.abs(over))}`), h('span', { class: 'note num' }, `over full houses without ${vp.him}; ${dollars(x.money)} wanted`)),
         h('div', { id: 'end-final' }, h('span', { class: 'label' }, 'The Saturday after'), final ? [h('b', { class: 'num' }, final.attendance.toLocaleString('en-US')), h('span', { class: 'note num' }, `in ${final.town}, ${dollars(final.gate)}`)] : h('span', { class: 'note' }, 'not run')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
       final ? ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'end-courier' }, h('b', {}, `${paperName(g.world.towns[0]?.name ?? 'Harbor City')}: `), x) : null))(visitorCourier(x.endWeek, final.town, final.attendance)) : null,
-      dates.length ? h('h3', { id: 'end-dates-title' }, 'The accountant\'s settlement of his dates') : null,
+      dates.length ? h('h3', { id: 'end-dates-title' }, `The accountant's settlement of ${vp.his} dates`) : null,
       dates.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-books', id: 'end-dates', 'aria-labelledby': 'end-dates-title' },
-        h('tr', {}, h('th', {}, 'His date'), h('th', {}, 'Town'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'His cut'), h('th', { class: 'r' }, 'Office net')),
+        h('tr', {}, h('th', {}, `${vp.His} date`), h('th', {}, 'Town'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, `${vp.His} cut`), h('th', { class: 'r' }, 'Office net')),
         dates.map((d) => h('tr', {}, h('th', { scope: 'row' }, `${nightLabel(d.week, 'Sat')} · week ${wkNo(d.week)}`), h('td', {}, townIn(g.world, d.townId)), h('td', { class: 'r num' }, d.attendance.toLocaleString('en-US')),
           h('td', { class: 'r num' }, dollars(d.gate)), h('td', { class: 'r num' }, dollars(d.fee)), h('td', { class: `r num ${d.net >= 0 ? '' : 'bad'}` }, `${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))}`))),
-        ((t) => h('tr', { class: 'total', id: 'end-dates-total' }, h('th', { scope: 'row' }, 'His run'), h('td', {}, ''), h('td', { class: 'r num' }, t.attendance.toLocaleString('en-US')), h('td', { class: 'r num' }, dollars(t.gate)), h('td', { class: 'r num' }, dollars(t.fee)),
+        ((t) => h('tr', { class: 'total', id: 'end-dates-total' }, h('th', { scope: 'row' }, `${vp.His} run`), h('td', {}, ''), h('td', { class: 'r num' }, t.attendance.toLocaleString('en-US')), h('td', { class: 'r num' }, dollars(t.gate)), h('td', { class: 'r num' }, dollars(t.fee)),
           h('td', { class: `r num ${t.net >= 0 ? '' : 'bad'}` }, `${t.net < 0 ? '−' : ''}${dollars(Math.abs(t.net))}`)))(dates.reduce((a, d) => ({ attendance: a.attendance + d.attendance, gate: a.gate + d.gate, fee: a.fee + d.fee, net: a.net + d.net }), { attendance: 0, gate: 0, fee: 0, net: 0 })))) : null,
       h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}` }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, `${y.label}: ${folded ? 'never reached' : y.detail}`)))),
       unsavedPanel(),

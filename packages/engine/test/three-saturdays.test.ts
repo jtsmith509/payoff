@@ -62,6 +62,12 @@ describe('Three Saturdays (D192)', () => {
     const faced = (r.world.wrestlers[v]!.attraction!.met ?? []).map((m) => r.world.wrestlers[m.id]!.ringName ?? r.world.wrestlers[m.id]!.name);
     if (star.met) expect(faced.some((n) => star.detail.startsWith(`${n}:`))).toBe(true);
     expect(verdict.goals.find((g) => g.id === 'town')!.met).toBe(false);
+    // The endings' words follow the visitor's division (backlog 34), never a hard-coded pronoun.
+    expect(money.label).toMatch(/^His dates net .+ after his cut than 3 full houses without him$/);
+    const hers = { ...r.world, characters: { ...r.world.characters, [v]: { ...r.world.characters[v]!, division: 'women' as const } } };
+    const her = judgeThreeSaturdays(scenario, hers, r.last).goals;
+    expect(her.find((g) => g.id === 'money')!.label).toMatch(/^Her dates net .+ after her cut than 3 full houses without her$/);
+    expect(her.find((g) => g.id === 'star')!.label).toMatch(/^A local who faced her headlines /);
   });
   it('a date and the final Saturday moved to Millbrook are judged for the town ending', () => {
     const r = playOut(world, scenario.endWeek, asking({ 23: { id: v, towns: [{ week: 27, townIndex: 1 }, { week: 28, townIndex: 1 }] } }));
