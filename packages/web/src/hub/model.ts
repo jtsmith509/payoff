@@ -126,10 +126,11 @@ function dateLine(d: NonNullable<HubFacts['date']>): string | null {
 
 /**
  * The calls Home lists (the home layout, 2026-12-15): the main event's own row is left out, since the big panel beside
- * the calls is that call; when nothing else is left, the empty line says "else".
+ * the calls is that call; when nothing else is left, the empty line says "else". On a phone the panel has no Call the
+ * finish (`panelCalls: false`), so the row stays: phones keep their layout.
  */
-export function homeCalls(calls: readonly Call[]): { shown: Call[]; empty: string | null } {
-  const shown = calls.filter((c) => c.kind !== 'call');
+export function homeCalls(calls: readonly Call[], { panelCalls = true }: { panelCalls?: boolean } = {}): { shown: Call[]; empty: string | null } {
+  const shown = panelCalls ? calls.filter((c) => c.kind !== 'call') : [...calls];
   if (shown.length) return { shown, empty: null };
   return { shown, empty: calls.length ? 'Nothing else needs you this week.' : 'Nothing needs you this week. The office has it in hand.' };
 }

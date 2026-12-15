@@ -50,7 +50,10 @@ drops its own Open; the calls list's row and the top bar's button both open it.
 **The big date tile:** on desktop it drops the next big show's night and town (the top bar shows them). On a phone,
 where the top bar doesn't show the next show, the line stays.
 
-**Between 761 and 1000 px and on phones:** unchanged.
+**Between 761 and 1000 px and on phones:** the layout is unchanged (no side column). *Ruled in the build:* the main
+event in one place, the Other ways fold and the date tile without the night and town apply from 761 px up, wherever the
+panel carries Call the finish and the top bar shows the next show; on a phone the main event keeps its row in the
+calls, since the phone's panel has no Call the finish.
 
 ## Non-goals
 

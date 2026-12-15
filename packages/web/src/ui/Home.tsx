@@ -53,9 +53,9 @@ export interface CallListProps {
   promotion: string;
 }
 
-/** This week's calls (spec §2), less the main event's own row (the big panel is that call: `homeCalls`). */
-function CallBox({ calls, face, onCall }: Omit<CallListProps, 'promotion'>) {
-  const { shown, empty } = homeCalls(calls);
+/** This week's calls (spec §2), less the main event's own row where the big panel carries Call the finish (`homeCalls`). */
+function CallBox({ calls, face, onCall, phone }: Omit<CallListProps, 'promotion'> & { phone: boolean }) {
+  const { shown, empty } = homeCalls(calls, { panelCalls: !phone });
   return (
     <div class="calls-box">
       <h3 class="calls-head" id="calls-title">This week's calls</h3>
@@ -251,7 +251,7 @@ export function Home({ home, calls, face, onCall, promotion, phone }: CallListPr
         <BigPanel model={home.big} nodes={n} phone={phone} canChange={home.canChange} onBig={home.onBig} />
         {/* The side column (the home layout): the calls, then the tiles beneath them, beside the night. */}
         <div class="home-side">
-          <div class="home-calls"><CallBox calls={calls} face={face} onCall={onCall} /></div>
+          <div class="home-calls"><CallBox calls={calls} face={face} onCall={onCall} phone={phone} /></div>
           <div class="home-tiles"><Tiles tiles={home.tiles} nodes={n} onTile={home.onTile} /></div>
         </div>
       </div>

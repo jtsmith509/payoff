@@ -7524,7 +7524,8 @@ let delegateFor = '';
 function delegateMenu(stepKey: string): HTMLElement {
   if (stepKey !== delegateFor) { delegateOpen = false; delegateFor = stepKey; }
   return h('details', { class: 'delegate-menu', id: 'delegate-menu', open: delegateOpen, ontoggle: (e: Event) => { delegateOpen = (e.target as HTMLDetailsElement).open; } },
-    h('summary', { class: 'dm-summary' }, 'Delegate…'),
+    // An id, so a render that lands just after Escape gives the summary its focus back (renderScreen keeps focus by id).
+    h('summary', { class: 'dm-summary', id: 'delegate-summary' }, 'Delegate…'),
     h('div', { class: 'dm-panel' }, delegationBox()));
 }
 
@@ -14317,12 +14318,14 @@ try {
     const m = e.key === 'Escape' && !dialogFor ? document.getElementById('delegate-menu') as HTMLDetailsElement | null : null;
     if (!m?.open) return;
     e.preventDefault();
+    // The remembered state closes now, not on the toggle event: a render in between would open it again.
+    delegateOpen = false;
     m.open = false;
     m.querySelector('summary')?.focus();
   });
   document.addEventListener('click', (e) => {
     const m = document.getElementById('delegate-menu') as HTMLDetailsElement | null;
-    if (m?.open && e.target instanceof Node && e.target.isConnected && !m.contains(e.target)) m.open = false;
+    if (m?.open && e.target instanceof Node && e.target.isConnected && !m.contains(e.target)) { delegateOpen = false; m.open = false; }
   });
 } catch { /* no document */ }
 

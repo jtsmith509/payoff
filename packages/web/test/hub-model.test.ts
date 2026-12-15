@@ -225,4 +225,8 @@ describe('homeCalls', () => {
   it('keeps the order of the rest', () => {
     expect(homeCalls([office, underpaid]).shown).toEqual([office, underpaid]);
   });
+  it('on a phone, where the big panel has no Call the finish, the main event keeps its row', () => {
+    expect(homeCalls([call, office], { panelCalls: false })).toEqual({ shown: [call, office], empty: null });
+    expect(homeCalls([], { panelCalls: false }).empty).toBe('Nothing needs you this week. The office has it in hand.');
+  });
 });
