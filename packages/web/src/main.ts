@@ -9129,7 +9129,7 @@ function managerReply(): { local: string; agreed: boolean; text: string } | null
   if (!r) return null;
   return r.agreed
     ? { local, agreed: true, text: `${nameOf(x.id)}'s manager agreed: ${nameOf(local)} can beat ${pro(x.id).him} on Saturday, for ${dollars(r.fee)} on top of ${pro(x.id).his} terms. Book it in the main event.` }
-    : { local, agreed: false, text: `${nameOf(x.id)}'s manager said no. ${refusalWords(r.reason, x.a, local, nameOf)} ${pro(x.id).He} has to win, or it ends in a disqualification or a draw.` };
+    : { local, agreed: false, text: `${nameOf(x.id)}'s manager said no. ${refusalWords(r.reason, x.a, local, x.id, nameOf)} ${pro(x.id).He} has to win, or it ends in a disqualification or a draw.` };
 }
 /**
  * Three Saturdays at the Office (D192): his terms and his manager's counter (before his first date), the town each

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { THREE_SATURDAYS, pronouns, type Attraction } from '@payoff/engine';
 import { SATURDAYS } from '../src/scenarios';
-import { answerFor, counterOpen, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
+import { answerFor, counterOpen, managerTerms, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
 
 const C = loadPinnedConstants();
 /** The visitor's words in the men's division, and in the women's (backlog 34). */
@@ -48,7 +48,10 @@ describe('Three Saturdays at the Office', () => {
     expect(answerFor(met(m.house, m.stars), 'p', 27)).toEqual({ agreed: true, fee: m.fee });
     const poor = answerFor(met(m.house - 1, m.stars), 'p', 27)!;
     expect(poor).toEqual({ agreed: false, reason: 'drew_poorly' });
-    expect(refusalWords('drew_poorly', met(m.house - 1, m.stars), 'p', () => 'Pat')).toBe(`Pat's first match with his man drew ${(m.house - 1).toLocaleString('en-US')}; he wanted ${m.house.toLocaleString('en-US')}.`);
+    const name = (id: string) => (id === 'p' ? 'Pat' : 'Jo Vane');
+    expect(refusalWords('drew_poorly', met(m.house - 1, m.stars), 'p', 'v', name)).toBe(`Pat's first match with Jo Vane drew ${(m.house - 1).toLocaleString('en-US')}; the manager wanted ${m.house.toLocaleString('en-US')}.`);
+    expect(managerTerms(m, SHE)).toBe(`He puts a local over once, on the last date, for $${m.fee / 100} on top of the terms: someone whose first match with her drew ${m.house.toLocaleString('en-US')} and rated ${m.stars}★ or better.`);
+    expect(refusalWords('never_met', met(m.house, m.stars), 'p', 'v', name)).toBe('Pat never faced Jo Vane.');
     expect(answerFor(met(m.house, m.stars), 'q', 27)).toEqual({ agreed: false, reason: 'never_met' });
   });
   it('tells the results what was done and what his date took', () => {
@@ -83,16 +86,16 @@ describe('Three Saturdays at the Office', () => {
 describe('the text pilot: the opening and the slip', () => {
   it('writes the three endings once, for the opening and for Goals', () => {
     const facts = { money: 450000, hall: 'Harbor City', without3: 994300, endDate: 'July 12', starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 };
-    expect(satEndings(facts, SHE).map((e) => e.text)).toEqual(['$4,500 over three full Harbor City houses without her ($9,943)', 'a man who faced her headlines July 12, Star Power +10, before 3,000', 'one of her dates there, then July 12 there, 2,350 or more']);
+    expect(satEndings(facts, SHE).map((e) => e.text)).toEqual(['$4,500 over three full Harbor City houses without her ($9,943)', 'a local who faced her headlines July 12, Star Power +10, before 3,000', 'one of her dates there, then July 12 there, 2,350 or more']);
     expect(satEndings(facts, HE)).toEqual([
       { id: 'money', title: 'The money', text: '$4,500 over three full Harbor City houses without him ($9,943)' },
-      { id: 'star', title: 'A local star', text: 'a man who faced him headlines July 12, Star Power +10, before 3,000' },
+      { id: 'star', title: 'A local star', text: 'a local who faced him headlines July 12, Star Power +10, before 3,000' },
       { id: 'town', title: 'Millbrook', text: 'one of his dates there, then July 12 there, 2,350 or more' },
     ]);
   });
   it('gives the booker the hedge only on Easy while the star plan is shown, and judgment otherwise', () => {
     expect(satBookerLine({ easy: true, prospect: 'Johnny Landry', hedgeTown: 'Millbrook', p: HE })).toBe("Put Johnny Landry across from him, and send his second date to Millbrook: if his manager won't put Johnny Landry over, we can still make a Saturday there.");
-    const judgment = 'Put Johnny Landry across from him. Whoever stands with him on the poster comes out a bigger man.';
+    const judgment = 'Put Johnny Landry across from him. Whoever stands with him on the poster comes out a bigger name.';
     expect(satBookerLine({ easy: false, prospect: 'Johnny Landry', hedgeTown: 'Millbrook', p: HE })).toBe(judgment);
     expect(satBookerLine({ easy: true, prospect: 'Johnny Landry', hedgeTown: null, p: HE })).toBe(judgment);
     expect(satBookerLine({ easy: true, prospect: 'Johnny Landry', hedgeTown: 'Millbrook', p: SHE })).toBe("Put Johnny Landry across from her, and send her second date to Millbrook: if her manager won't put Johnny Landry over, we can still make a Saturday there.");

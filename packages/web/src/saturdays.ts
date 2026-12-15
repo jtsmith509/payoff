@@ -53,7 +53,7 @@ export const feeFor = (d: AttractionDeal, gate: number): number => attractionFee
 
 /** What his manager reads, in his words: the bars a local's first match with his man has to have cleared. */
 export const managerTerms = (m: NonNullable<Attraction['manager']>, p: Pronouns): string =>
-  `He puts a local over once, on the last date, for ${dollars(m.fee)} on top of the terms: a man whose first match with ${p.him} drew ${n(m.house)} and rated ${m.stars}★ or better.`;
+  `He puts a local over once, on the last date, for ${dollars(m.fee)} on top of the terms: someone whose first match with ${p.him} drew ${n(m.house)} and rated ${m.stars}★ or better.`;
 
 /** The manager's answer, worked out from the record he reads (the same rule the engine applies). */
 export function answerFor(a: Attraction, local: string, now: number): ManagerAnswer | null {
@@ -63,15 +63,15 @@ export function answerFor(a: Attraction, local: string, now: number): ManagerAns
 }
 
 /** Why the manager said no, in a sentence. */
-export function refusalWords(r: Exclude<ManagerAnswer, { agreed: true }>['reason'], a: Attraction, local: string, name: (id: string) => string): string {
+export function refusalWords(r: Exclude<ManagerAnswer, { agreed: true }>['reason'], a: Attraction, local: string, visitor: string, name: (id: string) => string): string {
   const first = (a.met ?? []).find((m) => m.id === local);
   const m = a.manager!;
   switch (r) {
     case 'asked_before': return 'He was asked once already, and that was his answer.';
     case 'not_last_date': return 'He only talks about it on the last date.';
-    case 'never_met': return `${name(local)} never faced his man.`;
-    case 'drew_poorly': return `${name(local)}'s first match with his man drew ${n(first?.house ?? 0)}; he wanted ${n(m.house)}.`;
-    case 'poor_match': return `${name(local)}'s first match with his man rated ${starsText(first?.stars ?? 0)}; he wanted ${starsText(m.stars)}.`;
+    case 'never_met': return `${name(local)} never faced ${name(visitor)}.`;
+    case 'drew_poorly': return `${name(local)}'s first match with ${name(visitor)} drew ${n(first?.house ?? 0)}; the manager wanted ${n(m.house)}.`;
+    case 'poor_match': return `${name(local)}'s first match with ${name(visitor)} rated ${starsText(first?.stars ?? 0)}; the manager wanted ${starsText(m.stars)}.`;
   }
 }
 
@@ -127,7 +127,7 @@ export interface SatEndingFacts { money: number; hall: string; without3: number;
 /** The three endings, written once for the opening and for Goals (TEXT-PLAN §1): title, then the condition. */
 export const satEndings = (f: SatEndingFacts, p: Pronouns): Array<{ id: 'money' | 'star' | 'town'; title: string; text: string }> => [
   { id: 'money', title: 'The money', text: `${dollars(f.money)} over three full ${f.hall} houses without ${p.him} (${dollars(f.without3)})` },
-  { id: 'star', title: 'A local star', text: `a man who faced ${p.him} headlines ${f.endDate}, Star Power +${f.starGain}, before ${n(f.starHouse)}` },
+  { id: 'star', title: 'A local star', text: `a local who faced ${p.him} headlines ${f.endDate}, Star Power +${f.starGain}, before ${n(f.starHouse)}` },
   { id: 'town', title: f.town, text: `one of ${p.his} dates there, then ${f.endDate} there, ${n(f.townHouse)} or more` },
 ];
 
@@ -139,7 +139,7 @@ export function satBookerLine(o: { easy: boolean; prospect: string | null; hedge
   const { p } = o;
   if (!o.prospect) return null;
   if (o.easy && o.hedgeTown) return `Put ${o.prospect} across from ${p.him}, and send ${p.his} second date to ${o.hedgeTown}: if ${p.his} manager won't put ${o.prospect} over, we can still make a Saturday there.`;
-  return `Put ${o.prospect} across from ${p.him}. Whoever stands with ${p.him} on the poster comes out a bigger man.`;
+  return `Put ${o.prospect} across from ${p.him}. Whoever stands with ${p.him} on the poster comes out a bigger name.`;
 }
 
 /** The Office's booking slip (TEXT-PLAN §2): the live issue's action and its deadline, or none after his last date. */
