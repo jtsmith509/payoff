@@ -1,6 +1,6 @@
 # Audit pass 2: the Inbox, the closed Office, empty Feuds, and unavailable actions
 
-Approved by the owner on 2026-12-15 (pending). BACKLOG 94, pass 2: "Incomplete states: Inbox, the closed Office, empty
+Approved by the owner on 2026-12-15 ("Approve the design"). BACKLOG 94, pass 2: "Incomplete states: Inbox, the closed Office, empty
 Feuds, actions that aren't available". Page only: no engine, rule or save-format change.
 
 ## Intent
