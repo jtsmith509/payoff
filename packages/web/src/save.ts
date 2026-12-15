@@ -22,6 +22,7 @@ import { packReports, payrollOk, tvOk, unpackReports, validFacts, validReviews, 
 import type { Drafted } from './scenarios';
 import type { CallRecord } from './call-lead';
 import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './records';
+import { fitHeldPromos } from './held-cards';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
 export interface Draft { key: string; week: number; value: unknown }
@@ -330,6 +331,9 @@ export function rulesProblem(world: unknown): string | null {
 }
 
 /** The save, if it is whole and from this build; otherwise the reason it can't be used. */
+/** An unsaved edit of the Cards, its promos fitted like the answers' (I340); any other edit as it is. */
+const fitHeldDraft = (d: Draft): Draft => (d.key === 'cards' && isObj(d.value) && isObj((d.value as { loop?: unknown }).loop) ? { ...d, value: fitHeldPromos({ cards: d.value as unknown as NonNullable<WeekAnswers['cards']> }).cards } : d);
+
 export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
   try {
     if (!isObj(raw)) throw new Error('it is not a saved game');
@@ -362,9 +366,10 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
     const dropped: Dropped = { answers: !answersFit && hadAnswers, draft: isObj(draft) && !draftFits, keptAnswers: answersFit && hadAnswers, ...(built.damaged ? { build: true } : {}), ...(edit ? { edit: true } : {}) };
     return {
       v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState,
-      answers: answersFit ? raw.answers as WeekAnswers : {}, answersWeek: thisWeek,
+      // A save stuck on the held-Cards promos (the 0.66.0 iPad playtest, I340) loads with each promo beside its speaker's bout.
+      answers: answersFit ? fitHeldPromos(raw.answers as WeekAnswers) : {}, answersWeek: thisWeek,
       reports: withTv((reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), w as unknown as World), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
-      draft: draftFits ? draft as unknown as Draft : null,
+      draft: draftFits ? fitHeldDraft(draft as unknown as Draft) : null,
       ...(built.build ? { build: built.build } : {}),
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),
       ...(validLog(raw.log) ? { log: raw.log as WeekLog[] } : {}),

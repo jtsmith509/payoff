@@ -3,7 +3,8 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
-import { handoffAlert, plainRejection } from './rejection';
+import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
+import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
@@ -1670,6 +1671,8 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     let answers: WeekAnswers = {};
     if (!game.verdict && raw.answersWeek === thisWeek && raw.answers && typeof raw.answers === 'object') {
       answers = structuredClone(raw.answers) as WeekAnswers;
+      // A save stuck on the held-Cards promos (the 0.66.0 iPad playtest) comes back with its bouts, each promo beside its speaker's.
+      answers = fitHeldPromos(answers);
       // Which decisions the week reaches with these answers (Codex R14): an answer to a refusal or a broken finish that
       // never comes up is stale, and one made after an answer that's turned away depends on it, so neither is kept.
       const reached = new Set<string>();
@@ -8880,7 +8883,10 @@ function deskTitle(s: StepResult): string {
 /** What a refused answer asks of the owner, as the desk's Change button words it (the week button's line, NAMING.md). */
 const changeWords = (key: string): string => `Change ${key === 'owner' ? 'your office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'your answer to the refusal' : key.startsWith('renewal') ? 'your offer' : key === 'broadcast' ? 'the broadcast' : 'your answer to the broken finish'}`;
 function invalidPanel(key: string, message: string): HTMLElement {
-  return h('div', { class: 'stack' }, h('p', { class: 'error' }, plainRejection(message)),
+  // A refused card names its promos, bouts and wrestlers (the 0.66.0 iPad playtest showed "C5-L-S1 after C5-L-4").
+  const cards = key === 'cards' ? game?.answers.cards : undefined;
+  const why = cards ? cardFaultWords(message, [cards.loop, ...(cards.big ? [cards.big] : [])], (id) => nameOf(id)) : plainRejection(message);
+  return h('div', { class: 'stack' }, h('p', { class: 'error' }, why),
     h('button', { id: 'change-decision', onclick: () => changeAnswer(key) }, changeWords(key)));
 }
 
@@ -9038,12 +9044,12 @@ function restoreHeldCards(d: CardsDecision): string {
   // A call being made (BACKLOG 78) isn't a build: the player's edits to the other card are merged as before (the final review).
   if (held.draft && (!held.loop || held.loop.call) && (!held.big || held.big.call)) {
     // An edited card: his changed bouts stay, the ones he left as the booker had them are the booker's new ones.
+    // The promos come with the bouts, kept legal on them (the 0.66.0 iPad playtest): see held-cards.ts.
     const merge = (mine: Card | undefined, was: Card | undefined, now: Card | undefined): Card | null => {
       if (!mine || !now) return now ?? null;
-      if (!was || mine.matches.length !== now.matches.length || was.matches.length !== now.matches.length) return null;
-      const matches = mine.matches.map((m, i) => (bookingSig(m) === bookingSig(was.matches[i]!) ? (again++, now.matches[i]!) : (kept++, m)));
-      const ids = matches.flatMap((m) => [...m.wrestlers]);
-      return new Set(ids).size === ids.length && works(ids) ? { ...now, matches } : null;
+      const r = mergeHeld(mine, was, now, bookingSig, works);
+      if (r) { kept += r.kept; again += r.again; }
+      return r?.card ?? null;
     };
     const loop = merge(held.draft.loop, held.proposal.loop, d.proposal.loop), big = merge(held.draft.big, held.proposal.big, d.proposal.big);
     if (loop && (big || !d.proposal.big)) setDraft(d.key, { ...d.proposal, loop, ...(big ? { big } : {}) }, false);
