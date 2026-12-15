@@ -13957,6 +13957,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#story-menu-summary');
     await page.click('#setup-title');
     const clicked = await open0();
+    // Every press of New Game opens on the sandbox again, whatever was chosen before (D225).
+    await page.click('#scenario-tv-bids');
+    await page.click('#back-to-title');
+    await page.click('#new-game');
+    const again = { title: await page.textContent('#scenario-title'), summary: (await page.textContent('#story-menu-summary')).trim(), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
     await page.click('#scenario-sandbox-year');
     const fits = [];
     for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
@@ -13977,8 +13982,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(first.title === 'A year from scratch' && first.start === 'Go to the draft' && first.summary === 'Storylines' && first.hidden && !first.open && first.checked === 'scenario-sandbox-year'
       && listed.open && listed.rows === 7 && listed.visible && listed.firstRow === 'A year from scratch' && ids.length === 7 && ids[0] === 'scenario-sandbox-year'
       && sat === 'Three Saturdays' && !chose.open && chose.title === 'Three Saturdays' && chose.focus === 'scenario-title' && chose.summary === 'Storyline: Three Saturdays'
-      && stays && !esc.open && esc.focus === 'story-menu-summary' && !clicked && fits.length === 0 && phone.length === 0 && phoneOpen.sw <= phoneOpen.iw + 1 && errors.length === 0,
-      `New Game opens on the sandbox with the storylines behind one menu, and fits one screen at 1280×800 and 1440×900 (${JSON.stringify({ first, listed, ids, chose, stays, esc, clicked, fits, phone, phoneOpen, errors })})`);
+      && again.title === 'A year from scratch' && again.summary === 'Storylines' && again.checked === 'scenario-sandbox-year' && stays && !esc.open && esc.focus === 'story-menu-summary' && !clicked && fits.length === 0 && phone.length === 0 && phoneOpen.sw <= phoneOpen.iw + 1 && errors.length === 0,
+      `New Game opens on the sandbox with the storylines behind one menu, and fits one screen at 1280×800 and 1440×900 (${JSON.stringify({ first, listed, ids, chose, again, stays, esc, clicked, fits, phone, phoneOpen, errors })})`);
   }
   await browser.close();
   server.close();
