@@ -484,19 +484,24 @@ async function newRun(page, territory) {
   if (territory !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(territory)); }
   await page.click('#start-scenario');
 }
-/** A reload opens the title screen; Continue opens the saved game's card (D222), and its Resume resumes the game. */
+/** A reload opens the title screen; Continue resumes the game at once (BACKLOG 94), or opens its card for a save to rebuild. */
 async function continueRun(page) {
-  await page.waitForSelector('#continue', { timeout: 30000 });
-  await page.click('#continue');
-  await page.click('#resume');
+  // Read through page.raw: the shim's own wait would take Stan's call while it looked for the card.
+  await page.raw.waitForSelector('#continue', { timeout: 30000 });
+  await page.raw.click('#continue');
+  if (await page.raw.waitForSelector('#continue-menu[open]', { timeout: 500 }).catch(() => null)) await page.raw.click('#resume');
 }
-/** The saved game's details, as the line under Continue read before D222: Continue's card opened, read and closed. */
+/** The saved game's details, read from its poster on Load Game (BACKLOG 94), joined as the line under Continue read before D222. */
 async function continueDetail(page) {
-  await page.click('#continue');
-  await page.waitForSelector('#continue-menu[open]');
-  const detail = await page.$$eval('#continue-menu-detail > p', (ps) => ps.map((x) => x.textContent.trim()).join(' · '));
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#continue-menu', { state: 'detached' });
+  await page.click('#load-game');
+  await page.waitForSelector('#save-poster');
+  const detail = await page.$eval('#save-poster', (el) => {
+    const t = (q) => el.querySelector(q)?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+    const facts = {}; el.querySelectorAll('.sp-facts dt').forEach((dt) => { facts[dt.textContent.trim()] = dt.nextElementSibling?.textContent.trim() ?? ''; });
+    return [t('.sp-promo'), t('.sp-scenario'), facts.Difficulty, t('.sp-week'), facts['Where you left it'], facts.Territory ? `Territory ${facts.Territory}` : null].filter(Boolean).join(' · ');
+  });
+  await page.click('#load-back');
+  await page.waitForSelector('#continue');
   return detail;
 }
 /** Settings is a screen of its own (BACKLOG 94 pass 1): open it from the title on the tab asked (settingsBack returns). */
@@ -1225,8 +1230,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await page.waitForSelector('#new-game');
     const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await continueDetail(page), newGame: await page.getAttribute('#new-game', 'class') };
-    await page.click('#continue');
-    await page.click('#resume');
+    await continueRun(page);
     // Continue lands on Home (hub T6): the call waits behind its card's Open, a build behind the big panel's Continue.
     await page.raw.waitForSelector('#call-open-call, #home-continue', { timeout: 60000 });
     await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#call-open-call');
@@ -2806,7 +2810,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const name = await page.evaluate(() => window.__saved);
     await page.waitForTimeout(100);
     const done = await page.$eval('#export-current', (b) => ({ text: b.textContent, disabled: b.disabled }));
-    check(/Preparing/.test(busy) && /Preparing/.test(still.text) && still.disabled && done.text === 'Export to a file' && !done.disabled && /^[a-z0-9-]+\.json$/.test(name) && !linkDownload && errors.length === 0,
+    check(/Preparing/.test(busy) && /Preparing/.test(still.text) && still.disabled && done.text === 'Export to a file…' && !done.disabled && /^[a-z0-9-]+\.json$/.test(name) && !linkDownload && errors.length === 0,
       `Export waits for a slow file-save service and saves through it, with a safe file name, busy through a render (${name} ${JSON.stringify({ busy, still, done })})`);
     await ctx.close();
   }
@@ -3314,8 +3318,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const newer = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
     const detail = await continueDetail(titleTab);
-    await titleTab.click('#continue');
-    await titleTab.click('#resume');
+    await continueRun(titleTab);
     // The resumed week opens on its Office or on the call of its main event (BACKLOG 78).
     await titleTab.waitForSelector('#confirm-owner, #call', { timeout: 60000 });
     const after = await titleTab.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
@@ -4521,9 +4524,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await page.waitForSelector('#continue', { timeout: 30000 });
     const label = await page.textContent('#continue'), detail = await continueDetail(page);
-    await page.click('#continue');
-    const resumeLabel = await page.textContent('#resume');
-    await page.click('#resume');
+    const resumeLabel = label;
+    await continueRun(page);
     await page.waitForSelector('#results-screen', { timeout: 60000 });
     // The hint names the thin town's house (the text pilot): "Try this week: Lone Pine: 1 of 600, …".
     const takeaway = /Try this week: [^:·]+?:? [\d,]+ of [\d,]+/.test(await page.textContent('#lead-take').catch(() => ''));
@@ -7352,8 +7354,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#test-leave');
     await page.waitForSelector('#new-game');
     const back = await page.evaluate(() => ({ resume: document.querySelector('#playtest-open-c6-w14')?.textContent ?? '', cont: !!document.querySelector('#continue') }));
-    await page.click('#continue');
-    await page.click('#resume');
+    await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const ownWeek = await page.$eval('#mast-week', (e) => e.textContent);
     await page.click('#to-menu');
@@ -12338,8 +12339,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         mm.loser = cand;
         sv3.revealed = [];
         await rt.page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), sv3);
-        await rt.page.click('#continue');
-        await rt.page.click('#resume');
+        await continueRun(rt.page);
         await rt.page.waitForSelector('#see-results, #ring-moment', { timeout: 60000 });
         if (!(await rt.page.$('#ring-moment'))) await rt.page.click('#see-results');
         await rt.page.waitForSelector('#ring-moment', { timeout: 60000 });
@@ -13717,7 +13717,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await R.click('#panel-close').catch(() => {});
       await page.waitForTimeout(200);
     };
-    const toggle = async () => { await page.reload(); await titleInfo(page); await page.click('#motion-toggle'); await page.waitForTimeout(100); await settingsBack(page); await page.click('#continue'); await page.click('#resume'); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
+    const toggle = async () => { await page.reload(); await titleInfo(page); await page.click('#motion-toggle'); await page.waitForTimeout(100); await settingsBack(page); await continueRun(page); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
     await slide('on');
     await toggle();
     await slide('off');
@@ -13972,9 +13972,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(okNormal && okHard, `the promo ends: the editor's opener and closer lines on Normal (numbers, on a phone) and Hard (words); the results name the lift; the next week's town says its crowd came in (${JSON.stringify({ normal, hard })})`);
   }
   // 210. The title on one screen (D222): with a game to continue, at 1280×800 and 1440×900 the title has no vertical
-  // scroll, the menu sits in the painting's cover column, nothing is printed under a button and nothing but the beta's
-  // panels follows the painting. Continue opens the card naming your game (focus on Resume; labelled and described;
-  // Escape back to Continue); Settings opens its own screen (focus on the Options tab; Motion toggles in place; About,
+  // scroll, the menu sits in the painting's cover column, nothing but the game's name is printed under the menu and nothing
+  // but the beta's panels follows the painting. For a save to rebuild (BACKLOG 94), Continue opens the card naming your
+  // game (focus on Resume; labelled and described; Escape back to Continue); Settings opens its own screen (focus on the Options tab; Motion toggles in place; About,
   // Credits and Feedback hold the fine print; Back returns to the link); Other saves goes to Load Game. On a
   // 390×844 phone the buttons sit under the painting, the card fits, and nothing scrolls sideways; Resume enters the
   // game, and the title it leaves to has no dialog open.
@@ -13992,7 +13992,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         hero: r(hero), art: r(document.querySelector('.title-art-wrap svg')), cont: r(document.getElementById('continue')), info: r(document.getElementById('title-info')),
         load: r(document.getElementById('load-game')), ng: r(document.getElementById('new-game')),
         after: kids.slice(kids.indexOf(hero) + 1).filter((e) => !e.matches('.title-beta')).map((e) => e.outerHTML.slice(0, 80)),
-        notes: [...document.querySelectorAll('.title-screen .menu .note, #continue-detail, .title-screen footer, .title-foot')].filter((e) => !e.closest('dialog')).length,
+        notes: [...document.querySelectorAll('.title-screen .menu .note, #continue-detail, .title-screen footer, .title-foot')].filter((e) => !e.closest('dialog') && e.id !== 'continue-what').length,
       };
     });
     const inside = (a, b) => !!a && !!b && a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1;
@@ -14004,7 +14004,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       if (m.sh > m.ih || m.sw > m.iw || !inside(m.cont, m.hero) || !inside(m.info, m.hero) || !inside(m.load, m.hero) || !inside(m.ng, m.hero) || m.cont.l < m.hero.l + 0.58 * (m.hero.r - m.hero.l) - 1 || m.after.length || m.notes)
         bad.push({ where: `${width}×${height}`, m });
     }
-    // The card: your game, Resume first.
+    // The card (BACKLOG 94: only for a save to rebuild on this version): your game, Resume first.
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#continue');
     await page.click('#continue');
     await page.waitForSelector('#continue-menu[open]');
     const card = await page.evaluate(() => {
@@ -14015,7 +14018,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.keyboard.press('Escape');
     await page.waitForSelector('#continue-menu', { state: 'detached' });
     const cardBack = await page.evaluate(() => document.activeElement?.id);
-    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Harbor City Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December · Normal/.test(card.desc)
+    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Harbor City Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December, on Normal/.test(card.desc)
       || card.resume.trim() !== 'Resume' || !card.other || cardBack !== 'continue') bad.push({ card, cardBack });
     // Settings (BACKLOG 94): its own screen; the fine print sits under About, Credits and Feedback; Motion toggles in place.
     await titleInfo(page);
@@ -14809,6 +14812,96 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const back = { focus: await page.evaluate(() => document.activeElement?.id), settings: !!(await page.$('#settings')), dialog: !!(await page.$('#title-info-dialog')) };
     check(phone.sw <= phone.cw && back.focus === 'title-info' && !back.settings && !back.dialog && errors.length === 0, `Back returns to the title's Settings link; no sideways scroll at 390 px (${JSON.stringify({ phone, back })})`);
     await ctx.close();
+  }
+  // 249. Continue resumes at once (BACKLOG 94 pass 1): the title names the game under the menu ("Harbor City Wrestling —
+  // Week N, 1952"), one click on Continue reaches Home with no card ever opened, and only a save that must be rebuilt on
+  // this version opens the card, with its rebuild note. The menu and the line under it carry no dotted strings.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.reload();
+    await page.waitForSelector('#continue');
+    const what = ((await page.$eval('#continue-what', (e) => e.textContent).catch(() => '')) ?? '').trim();
+    const dots = await page.evaluate(() => [...document.querySelectorAll('.title-screen .menu, #continue-what')].map((e) => e.textContent).filter((t) => t.includes(' · ')));
+    const popup = await page.getAttribute('#continue', 'aria-haspopup');
+    await page.evaluate(() => { window.__cardSeen = false; new MutationObserver(() => { if (document.getElementById('continue-menu')) window.__cardSeen = true; }).observe(document.body, { childList: true, subtree: true }); });
+    await page.click('#continue');
+    const home = !!(await page.raw.waitForSelector('#home', { timeout: 60000 }).catch(() => null));
+    const cardSeen = await page.evaluate(() => window.__cardSeen);
+    // A save made on an older version: Continue opens its card, which says it's rebuilt.
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#continue');
+    await page.click('#continue');
+    const card = !!(await page.waitForSelector('#continue-menu[open]', { timeout: 3000 }).catch(() => null));
+    const rebuild = card && await page.isVisible('#continue-rebuild');
+    const cardDots = card ? await page.$eval('#continue-menu-detail', (e) => [...e.querySelectorAll('p')].map((p) => p.textContent).filter((t) => t.includes(' · '))) : ['no card'];
+    await ctx.close();
+    check(/^Harbor City Wrestling — Week \d+, 1952$/.test(what) && dots.length === 0 && popup === null && home && !cardSeen && card && rebuild && cardDots.length === 0 && errors.length === 0,
+      `Continue resumes at once with the game named under the menu, and only a save to rebuild opens its card (${JSON.stringify({ what, dots, popup, home, cardSeen, card, rebuild, cardDots, errors })})`);
+  }
+  // 250. Save As as a save screen (BACKLOG 94 pass 1): a small poster of the game, New save, and this career's saves to save
+  // over (newest first; another game's saves never listed), asking first; Replace keeps the slot's name, and a browser
+  // too full to take it leaves the slot as it was. Export is a quiet link, and the ratings note shows once it's pressed.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const slots = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-slot')).map((k) => { const v = localStorage.getItem(k); return { key: k, meta: JSON.parse(v.slice(0, v.indexOf('\n'))), value: v }; }));
+    const open = async () => { await page.click('#save-as'); await page.waitForSelector('#save-name'); };
+    await open();
+    const first = { poster: (await page.textContent('#save-poster-mini').catch(() => '')) ?? '', career: !!(await page.$('#career-saves')), contents: !!(await page.$('#save-contents')), exportLink: /link/.test((await page.getAttribute('#export-current', 'class')) ?? '') };
+    for (const name of ['One', 'Two']) {
+      if (!(await page.$('#save-name'))) await open();
+      await page.fill('#save-name', name);
+      await page.click('#save-confirm');
+      await page.waitForTimeout(30);
+    }
+    // Another game's save, injected: never listed here.
+    await page.evaluate(() => {
+      const k = Object.keys(localStorage).find((x) => x.startsWith('payoff-save-slot')); const v = localStorage.getItem(k), nl = v.indexOf('\n');
+      const data = JSON.parse(v.slice(nl + 1)); data.run.id = 'another-game';
+      localStorage.setItem('payoff-save-slot-zz-other', `${JSON.stringify({ id: 'slot-zz-other', kind: 'slot', name: 'Elsewhere', savedAt: Date.now() + 5 })}\n${JSON.stringify(data)}`);
+    });
+    await open();
+    const listed = await page.$$eval('#career-saves button[id^="save-pick-"]', (bs) => bs.map((b) => b.textContent.replace(/\s+/g, ' ').trim()));
+    const one = (await slots()).find((x) => x.meta.name === 'One');
+    // Save over: asked first; Keep it changes nothing.
+    await page.click(`#save-pick-${one.meta.id}`);
+    await page.click('#save-over');
+    const ask = { text: (await page.textContent('#career-saves')).replace(/\s+/g, ' '), focus: await page.evaluate(() => document.activeElement?.id) };
+    await page.click('#save-over-cancel');
+    const kept = (await slots()).length;
+    await page.waitForTimeout(20);
+    await page.click(`#save-pick-${one.meta.id}`);
+    await page.click('#save-over');
+    await page.click('#save-over-confirm');
+    const notice = await page.textContent('#app');
+    const after = await slots();
+    const oneAfter = after.find((x) => x.meta.id === one.meta.id);
+    // A browser too full to take it: the slot stays byte for byte, and the no-room notice shows.
+    await page.evaluate(() => { const orig = Storage.prototype.setItem; window.__origSet = orig; Storage.prototype.setItem = function (k, v) { if (k.startsWith('payoff-save-')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
+    const before = (await slots()).find((x) => x.meta.id === one.meta.id).value;
+    await open();
+    await page.click(`#save-pick-${one.meta.id}`);
+    await page.click('#save-over');
+    await page.click('#save-over-confirm');
+    const full = { same: (await slots()).find((x) => x.meta.id === one.meta.id).value === before, noRoom: /no room left/.test(await page.textContent('#app')) };
+    await page.evaluate(() => { Storage.prototype.setItem = window.__origSet; });
+    // Export: the ratings note shows once it's pressed; a phone has no sideways scroll.
+    await open();
+    await page.click('#export-current');
+    const contents = await page.isVisible('#save-contents');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    const sideways = await page.evaluate(() => document.scrollingElement.scrollWidth > window.innerWidth || [...document.querySelectorAll('#file-dialog *')].some((e) => e.getBoundingClientRect().right > window.innerWidth + 1));
+    await ctx.close();
+    check(/Harbor City Wrestling/.test(first.poster) && !first.career && !first.contents && first.exportLink
+      && listed.length === 2 && /^Two/.test(listed[0]) && /^One/.test(listed[1]) && /Replace “One” with this week\?/.test(ask.text) && kept === 3
+      && after.length === 3 && oneAfter.meta.name === 'One' && oneAfter.meta.savedAt > one.meta.savedAt && /Saved over “One”/.test(notice)
+      && full.same && full.noRoom && contents && !sideways && errors.length === 0,
+      `Save As: a small poster, this career's saves newest first (not another game's), save over asks first and keeps the name, a full browser leaves the slot as it was, and Export shows the ratings note when pressed (${JSON.stringify({ first, listed, ask, kept, n: after.length, name: oneAfter?.meta.name, grew: oneAfter && oneAfter.meta.savedAt > one.meta.savedAt, full, contents, sideways, errors }).slice(0, 1600)})`);
   }
   // 226. New Game opens on the sandbox (D225, kept by BACKLOG 94 pass 1): A year from scratch is chosen, its Start reading
   // "Go to the draft"; every press of New Game opens on it again; the booking style follows the scenario; and on a phone
