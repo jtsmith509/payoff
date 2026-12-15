@@ -145,6 +145,13 @@ Overwriting goes through the same `writeSlot` path, so held backups and the room
 - **"Booker assistance" from the audit means the existing "What you feature" and "How you build the roster" choices,** shown in Career setup. No new option is added.
 - **Save over is limited to this career's saves.** Overwriting another game's save from inside a game would be surprising.
 - **The rebuild case keeps the card.** It's the one resume that changes something before you see it.
+- **Arrow keys in the catalog select, as native radios do.** The right column follows each arrow press, and focus stays on the chosen radio across the re-render.
+- **The Continue line uses the full promotion name** from `infoParts()`: "Harbor City Wrestling — Week 40, 1952". The short name would mean parsing the whole save on every title render.
+- **A one-click resume that fails behaves as Resume does today.** `continueAuto()` sets `rejectedSave`, and the title shows the "couldn't be loaded" panel. "Read the final paper" resumes at once too.
+- **Save As hides "This career's saves" when the running game has no run id.** `gameKey` is null for it, so there's nothing to match.
+- **Save over writes the same `saveText(game)` as New save.** The slot keeps its name unless the Name box differs from its prefilled default.
+- **Settings opens on Options every visit.** The chosen tab survives re-renders, such as flipping a switch, until you leave. The title link keeps the id `#title-info`, so focus-return, feedback and Reports keep working.
+- **The demo and tester gating mirror today's.** The demo shows the same catalog New Game shows it now. Tester-only items (the tester line, Reports and testers, Give feedback) appear only for signed-in testers.
 
 ## Left to the builder
 
