@@ -91,6 +91,7 @@ import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, pre
 import { ROAD, SANDBOX, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
+import { campaignLength } from './front';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
@@ -3427,41 +3428,32 @@ function chooseScenario(x: ScenarioDef): void {
   setup.scenarioId = x.id;
   if (!x.style) setup.style = x.defaultStyle ?? { featureStyle: 'balanced', rosterStyle: 'mixed' };
 }
+/** The sandbox's line in the catalog: the full game, not a storyline. */
+const SANDBOX_PITCH = 'The full game: draft a roster, year after year';
 /**
- * The storylines behind one menu in New Game's head row (D225): A year from scratch is the default and the first row, the
- * six storylines follow. The radios keep their ids inside the menu. Only a click, Space or Enter on a row chooses it (the
- * arrows just move between rows); choosing closes the menu and moves focus to the scene's title. The menu is drawn closed
- * every time and closes when focus or a click leaves it.
+ * New Game's catalog (BACKLOG 94 pass 1): every campaign as a numbered row, A year from scratch first and the storylines
+ * under one "· Beta" label, each with its length. The rows are plain radios, so the arrows choose as radios do. The chosen
+ * campaign's detail sits right after its row: beside the list from 900px up, under its row on a phone (as Load Game's poster).
  */
-function storyMenu(sc: ScenarioDef): HTMLElement {
-  const choose = (x: ScenarioDef) => { chooseScenario(x); focusAfter = 'scenario-title'; render(); };
-  const radios = (): HTMLInputElement[] => [...document.querySelectorAll<HTMLInputElement>('#story-menu input[name="scenario"]')];
-  const row = (x: ScenarioDef, pitch: string) => h('label', { class: `scenario-item${x.id === setup.scenarioId ? ' selected' : ''}`, for: `scenario-${x.id}` },
-    h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId,
-      onkeydown: (e: KeyboardEvent) => {
-        const all = radios(), at = all.findIndex((r) => r.id === `scenario-${x.id}`);
-        const to = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null;
-        if (to !== null) { e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, to))]?.focus(); }
-        else if (e.key === 'Enter') { e.preventDefault(); choose(x); }
-      },
-      // A click or Space on the row already chosen fires no change: it just closes the menu.
-      onclick: () => { if (x.id === setup.scenarioId) choose(x); },
-      onchange: () => choose(x) }),
+function campaignCatalog(sc: ScenarioDef, detail: HTMLElement): HTMLElement {
+  const row = (x: ScenarioDef, n: number) => h('label', { class: `campaign${x.id === sc.id ? ' selected' : ''}`, for: `scenario-${x.id}` },
+    h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === sc.id,
+      onchange: () => { chooseScenario(x); focusAfter = `scenario-${x.id}`; render(); } }),
+    h('span', { class: 'cg-num', 'aria-hidden': 'true' }, String(n).padStart(2, '0')),
     h('span', { class: 't' }, x.title),
-    h('span', { class: 'pitch' }, pitch),
-    h('span', { class: 'note' }, `${x.era} · ${x.badge}`));
-  const menu = h('details', { class: 'story-menu', id: 'story-menu',
-    // Focus moving on to something outside closes it, so it never sits on a control the panel covers.
-    onfocusout: (e: FocusEvent) => { const to = e.relatedTarget; if (to instanceof Node && !menu.contains(to)) (menu as HTMLDetailsElement).open = false; } },
-    h('summary', { id: 'story-menu-summary' }, sc.id === SANDBOX.id ? 'Storylines' : `Storyline: ${sc.title}`, h('span', { class: 'sm-caret', 'aria-hidden': 'true' }, ' ▾')),
-    h('fieldset', { class: 'sm-panel' }, h('legend', { class: 'sr-only' }, 'Storylines'),
-      h('div', { class: 'scenario-list' },
-        row(SANDBOX, 'The full game: draft a roster, year after year'),
-        h('p', { class: 'label sm-sub' }, 'Or start from a storyline'),
-        SCENARIOS.filter((x) => x.id !== SANDBOX.id).map((x) => row(x, x.pitch)))));
-  return menu;
+    h('span', { class: 'cg-len' }, campaignLength(x.firstWeek, x.lastWeek)),
+    h('span', { class: 'pitch' }, x.id === SANDBOX.id ? SANDBOX_PITCH : x.pitch));
+  const order = [SANDBOX, ...SCENARIOS.filter((x) => x.id !== SANDBOX.id)];
+  const items: HTMLElement[] = [];
+  order.forEach((x, i) => {
+    if (i === 1) items.push(h('p', { class: 'label cg-sub' }, 'Or start from a storyline · Beta'));
+    items.push(row(x, i + 1));
+    if (x.id === sc.id) items.push(detail);
+  });
+  return h('fieldset', { class: 'campaigns', id: 'campaigns' }, h('legend', { class: 'sr-only' }, 'Choose a campaign'),
+    h('div', { class: 'cg-list', style: `--rows: ${order.length + 1}` }, items));
 }
-/** New Game (D120, D121, D225): the scenarios behind one menu, then one pane with the chosen scenario's detail and its setup. */
+/** New Game (D120, D154, BACKLOG 94 pass 1): the campaign catalog on the left, the chosen one with its setup and Start on the right. */
 function setupScreen(): HTMLElement[] {
   const custom = setup.seedText.trim() !== '';
   const last = lastTerritory();
@@ -3482,51 +3474,53 @@ function setupScreen(): HTMLElement[] {
     setup.seedText = setup.rolled = String(n); setupError = ''; focusAfter = 'random-territory'; render();
   };
   const keepOpen = (k: string) => (e: Event) => { if ((e.target as HTMLDetailsElement).open) setup.open.add(k); else setup.open.delete(k); };
-  return [h('section', { class: 'setup', 'aria-labelledby': 'setup-title' },
-    h('div', { class: 'setup-head' },
-      h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game'),
-      storyMenu(sc),
-      h('button', { class: 'link quiet', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back')),
-      h('div', { class: `detail feature ${sc.drafts ? 'ft-hall' : 'ft-arena'}`, 'aria-labelledby': 'scenario-title' },
-        // One scene with the title over its open sky (D154): the arena on the Classic's night, or an empty hall.
-        h('div', { class: 'feature-stage' },
-          // The bulbs come up and a short snowfall settles, the first time each scene is drawn this session (D154).
-          raw(scenarioScene(sc), `feature-art${firstReveal(`newgame:${sc.id}`) ? ' pv-anim' : ''}`),
-          h('div', { class: 'feature-copy' },
-            h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · ${sc.era}`),
-            h('h3', { class: 'event-title', id: 'scenario-title', tabindex: -1 }, sc.title),
-            h('p', { class: 'challenge' }, sc.challenge))),
-        h('div', { class: 'feature-body' },
-          h('p', { class: 'lead' }, sc.description),
-          h('p', { class: 'note span' }, Cap(sc.span)),
-          h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
-        // The setup beside Start (D154, D189): the level in one row (its meaning for screen readers only), the territory, and Customize.
-        h('div', { class: 'setup-strip' },
-          h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
-            h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
-              h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
-              h('span', {}, x.title.split(' · ')[0]!)))),
-            DIFFICULTIES.map((x) => h('span', { class: 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title}. ${x.description}`))),
-          // The territory (D189): the challenge's, or one picked at random, said when it isn't the challenge's.
+  const detail = h('div', { class: `detail feature ${sc.drafts ? 'ft-hall' : 'ft-arena'}`, id: 'campaign-detail', 'aria-labelledby': 'scenario-title' },
+    // One scene with the title over its open sky (D154): the arena on the Classic's night, or an empty hall.
+    h('div', { class: 'feature-stage' },
+      // The bulbs come up and a short snowfall settles, the first time each scene is drawn this session (D154).
+      raw(scenarioScene(sc), `feature-art${firstReveal(`newgame:${sc.id}`) ? ' pv-anim' : ''}`),
+      h('div', { class: 'feature-copy' },
+        h('p', { class: 'label', id: 'scenario-badge' }, sc.era),
+        h('h3', { class: 'event-title', id: 'scenario-title', tabindex: -1 }, sc.title),
+        h('p', { class: 'challenge' }, sc.challenge))),
+    h('div', { class: 'feature-body' },
+      h('p', { class: 'lead' }, sc.description),
+      h('p', { class: 'note span' }, Cap(sc.span)),
+      h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
+    h('div', { class: 'ng-setup' },
+      // Career setup, always in view: the level (its meaning for screen readers only), the philosophy, the guide.
+      h('section', { class: 'career-setup stack', 'aria-labelledby': 'career-setup-title' },
+        h('h4', { class: 'label', id: 'career-setup-title' }, 'Career setup'),
+        h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
+          h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
+            h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
+            h('span', {}, x.title.split(' · ')[0]!)))),
+          DIFFICULTIES.map((x) => h('span', { class: 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title}. ${x.description}`))),
+        STYLE_ON ? styleSetting(sc) : null,
+        h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
+          h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time')))),
+      // The territory, behind Advanced (D189): opened by itself when the number is wrong.
+      h('details', { class: 'advanced', id: 'advanced', open: setupError !== '' || setup.open.has('advanced'), ontoggle: keepOpen('advanced') },
+        h('summary', {}, 'Advanced'),
+        h('div', { class: 'stack advanced-body' },
           h('div', { class: 'territory' },
             h('button', { class: 'link', id: 'random-territory', 'aria-describedby': 'territory-choice', onclick: roll }, ic('shuffle', 13), 'Random territory'),
             h('p', { id: 'territory-choice', class: 'note', 'aria-live': 'polite', hidden: !custom }, territoryLine())),
-          // Everything but the level, behind one disclosure (D189): the philosophy, the guide, a territory by number.
-          h('details', { class: 'customize', id: 'customize', open: setupError !== '' || setup.open.has('customize'), ontoggle: keepOpen('customize') },
-            h('summary', {}, 'Customize'),
-            h('div', { class: 'stack customize-body' },
-              STYLE_ON ? styleSetting(sc) : null,
-              h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
-                h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time'))),
-              h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Territory number'),
-                h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
-                h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
-                h('p', { class: 'note', id: 'seed-help' }, `The same number always sets up the same territory, so a run can be reproduced. Leave it empty for territory ${CHALLENGE_TERRITORY}.`),
-                custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
-                  custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
-                  last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null))),
-          h('div', { class: 'setup-actions' },
-            h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, sc.startLabel, ic('forward'))))))];
+          h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Territory number'),
+            h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
+            h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
+            h('p', { class: 'note', id: 'seed-help' }, `The same number always sets up the same territory, so a run can be reproduced. Leave it empty for territory ${CHALLENGE_TERRITORY}.`),
+            custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
+              custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
+              last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null)))),
+    // One primary, kept in reach: held at the foot of the window on a desktop, in the bottom bar on a phone.
+    h('div', { class: 'setup-actions' },
+      h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, sc.startLabel, ic('forward'))));
+  return [h('section', { class: 'setup newgame', 'aria-labelledby': 'setup-title' },
+    h('div', { class: 'setup-head' },
+      h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game'),
+      h('button', { class: 'link quiet', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back')),
+    campaignCatalog(sc, detail))];
 }
 
 /**
@@ -14225,30 +14219,17 @@ try {
 } catch { /* no document */ }
 
 /**
- * Delegate… and New Game's Storylines are overlays: Escape closes either and returns focus to its summary. A click outside
- * closes Delegate… as it lands; Storylines closes on the press itself (before any redraw the click causes), and when the
- * click lands on something that can't take focus, focus goes back to its summary.
+ * Delegate… is an overlay: Escape closes it and returns focus to its summary; a click outside closes it as it lands.
  */
 try {
-  const openMenu = (): HTMLDetailsElement | null => { for (const id of ['delegate-menu', 'story-menu']) { const m = document.getElementById(id) as HTMLDetailsElement | null; if (m?.open) return m; } return null; };
-  let storyShut = false;
   document.addEventListener('keydown', (e) => {
-    const m = e.key === 'Escape' && !dialogFor ? openMenu() : null;
-    if (!m) return;
+    const m = e.key === 'Escape' && !dialogFor ? document.getElementById('delegate-menu') as HTMLDetailsElement | null : null;
+    if (!m?.open) return;
     e.preventDefault();
     m.open = false;
     m.querySelector('summary')?.focus();
   });
-  document.addEventListener('pointerdown', (e) => {
-    const m = document.getElementById('story-menu') as HTMLDetailsElement | null;
-    storyShut = !!m?.open && e.target instanceof Node && !m.contains(e.target);
-    if (storyShut) m!.open = false;
-  }, true);
   document.addEventListener('click', (e) => {
-    if (storyShut) {
-      storyShut = false;
-      if (e.target instanceof Element && !e.target.closest('button, a, input, select, textarea, summary, label, [tabindex]')) document.getElementById('story-menu-summary')?.focus();
-    }
     const m = document.getElementById('delegate-menu') as HTMLDetailsElement | null;
     if (m?.open && e.target instanceof Node && e.target.isConnected && !m.contains(e.target)) m.open = false;
   });
