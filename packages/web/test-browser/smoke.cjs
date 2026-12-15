@@ -14736,6 +14736,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(cat.radios === 7 && /^a year from scratch$/i.test(cat.first) && cat.nums === '01 02 03 04 05 06 07' && cat.sub === 1 && /Or start from a storyline · Beta/.test(cat.subText) && !cat.beta
       && /^\d+ weeks$/.test(cat.road) && cat.sandbox === 'Year after year' && !cat.menu && cat.advancedOpen === false && cat.kicker === 'The 1950s' && cat.cols && errors.length === 0,
       `New Game lists seven numbered campaigns beside the chosen one, the storylines under one label (${JSON.stringify(cat)})`);
+    // Start, the one primary, is in the window on a laptop without scrolling (the final review: a detail that clipped
+    // with overflow: hidden held the sticky bar inside itself, below the fold).
+    const reach = [];
+    for (const vp of [{ width: 1366, height: 768 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(vp);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      reach.push(await page.$eval('#start-scenario', (b) => { const r = b.getBoundingClientRect(); return { h: window.innerHeight, top: Math.round(r.top), bottom: Math.round(r.bottom) }; }));
+    }
+    check(reach.every((r) => r.top >= 0 && r.bottom <= r.h), `Start is in the window at 1366×768 and 1280×800 without scrolling (${JSON.stringify(reach)})`);
+    await page.setViewportSize({ width: 1280, height: 860 });
     // The arrows choose, as radios do: down from the sandbox is Road to December, chosen and focused.
     await page.focus('#scenario-sandbox-year');
     await page.keyboard.press('ArrowDown');
@@ -14891,6 +14901,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.evaluate(() => { Storage.prototype.setItem = window.__origSet; });
     // Export: the ratings note shows once it's pressed; a phone has no sideways scroll.
     await open();
+    // The status line is a live region before anything is said in it: it must be in the accessibility tree, not display: none.
+    const liveFirst = await page.$eval('#export-status', (p) => getComputedStyle(p).display !== 'none' && p.getAttribute('role') === 'status');
+    check(liveFirst, 'Save As: the export status is a live region in the accessibility tree before Export is pressed');
     await page.click('#export-current');
     const contents = await page.isVisible('#save-contents');
     await page.setViewportSize({ width: 390, height: 844 });
