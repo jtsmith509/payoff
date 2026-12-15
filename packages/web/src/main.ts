@@ -2671,7 +2671,7 @@ function autosaveProblem(): string | null {
 function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
 function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); }
 /** New Game opens on A year from scratch each time (D225): a storyline chosen earlier, or the demo's Road, doesn't carry over. */
-function goSetup(): void { setup.scenarioId = SANDBOX.id; screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
+function goSetup(): void { chooseScenario(SANDBOX); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
 /**
  * The title (D120, D217, D222): the painting with the cover on its plain right side, and the menu under PAYOFF in that
@@ -3229,27 +3229,44 @@ function styleSetting(sc: ScenarioDef): HTMLElement {
     choice('feature-style', 'What you feature', FEATURE_ORDER, FEATURE_WORDS, setup.style.featureStyle, (v) => { setup.style = { ...setup.style, featureStyle: v }; }),
     choice('roster-style', 'How you build the roster', ROSTER_ORDER, ROSTER_WORDS, setup.style.rosterStyle, (v) => { setup.style = { ...setup.style, rosterStyle: v }; }));
 }
+/** Choose a scenario on New Game: its own booking style when it has a default, else the plain one (D158, D225). */
+function chooseScenario(x: ScenarioDef): void {
+  setup.scenarioId = x.id;
+  if (!x.style) setup.style = x.defaultStyle ?? { featureStyle: 'balanced', rosterStyle: 'mixed' };
+}
 /**
  * The storylines behind one menu in New Game's head row (D225): A year from scratch is the default and the first row, the
- * six storylines follow. The radios keep their ids inside the menu; choosing a row closes it and moves focus to the
- * scene's title. Whether it is open survives a redraw, like the other disclosures here (setup.open).
+ * six storylines follow. The radios keep their ids inside the menu. Only a click, Space or Enter on a row chooses it (the
+ * arrows just move between rows); choosing closes the menu and moves focus to the scene's title. The menu is drawn closed
+ * every time and closes when focus or a click leaves it.
  */
-function storyMenu(sc: ScenarioDef, keepOpen: (k: string) => (e: Event) => void): HTMLElement {
+function storyMenu(sc: ScenarioDef): HTMLElement {
+  const choose = (x: ScenarioDef) => { chooseScenario(x); focusAfter = 'scenario-title'; render(); };
+  const radios = (): HTMLInputElement[] => [...document.querySelectorAll<HTMLInputElement>('#story-menu input[name="scenario"]')];
   const row = (x: ScenarioDef, pitch: string) => h('label', { class: `scenario-item${x.id === setup.scenarioId ? ' selected' : ''}`, for: `scenario-${x.id}` },
     h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId,
-      // A click on the row already chosen fires no change: it just closes the menu.
-      onclick: () => { if (x.id === setup.scenarioId) { setup.open.delete('stories'); focusAfter = 'scenario-title'; render(); } },
-      onchange: () => { setup.scenarioId = x.id; if (!x.style) setup.style = x.defaultStyle ?? { featureStyle: 'balanced', rosterStyle: 'mixed' }; setup.open.delete('stories'); focusAfter = 'scenario-title'; render(); } }),
+      onkeydown: (e: KeyboardEvent) => {
+        const all = radios(), at = all.findIndex((r) => r.id === `scenario-${x.id}`);
+        const to = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null;
+        if (to !== null) { e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, to))]?.focus(); }
+        else if (e.key === 'Enter') { e.preventDefault(); choose(x); }
+      },
+      // A click or Space on the row already chosen fires no change: it just closes the menu.
+      onclick: () => { if (x.id === setup.scenarioId) choose(x); },
+      onchange: () => choose(x) }),
     h('span', { class: 't' }, x.title),
     h('span', { class: 'pitch' }, pitch),
     h('span', { class: 'note' }, `${x.era} · ${x.badge}`));
-  return h('details', { class: 'story-menu', id: 'story-menu', open: setup.open.has('stories'), ontoggle: keepOpen('stories') },
-    h('summary', { id: 'story-menu-summary' }, sc.id === SANDBOX.id ? 'Storylines' : `Storyline: ${sc.title}`),
-    h('fieldset', { class: 'sm-panel' }, h('legend', { class: 'sr-only' }, 'Scenario'),
+  const menu = h('details', { class: 'story-menu', id: 'story-menu',
+    // Focus moving on to something outside closes it, so it never sits on a control the panel covers.
+    onfocusout: (e: FocusEvent) => { const to = e.relatedTarget; if (to instanceof Node && !menu.contains(to)) (menu as HTMLDetailsElement).open = false; } },
+    h('summary', { id: 'story-menu-summary' }, sc.id === SANDBOX.id ? 'Storylines' : `Storyline: ${sc.title}`, h('span', { class: 'sm-caret', 'aria-hidden': 'true' }, ' ▾')),
+    h('fieldset', { class: 'sm-panel' }, h('legend', { class: 'sr-only' }, 'Storylines'),
       h('div', { class: 'scenario-list' },
         row(SANDBOX, 'The full game: draft a roster, year after year'),
         h('p', { class: 'label sm-sub' }, 'Or start from a storyline'),
         SCENARIOS.filter((x) => x.id !== SANDBOX.id).map((x) => row(x, x.pitch)))));
+  return menu;
 }
 /** New Game (D120, D121, D225): the scenarios behind one menu, then one pane with the chosen scenario's detail and its setup. */
 function setupScreen(): HTMLElement[] {
@@ -3275,9 +3292,8 @@ function setupScreen(): HTMLElement[] {
   return [h('section', { class: 'setup', 'aria-labelledby': 'setup-title' },
     h('div', { class: 'setup-head' },
       h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game'),
-      storyMenu(sc, keepOpen),
+      storyMenu(sc),
       h('button', { class: 'link quiet', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back')),
-    h('div', { class: 'setup-grid' },
       h('div', { class: `detail feature ${sc.drafts ? 'ft-hall' : 'ft-arena'}`, 'aria-labelledby': 'scenario-title' },
         // One scene with the title over its open sky (D154): the arena on the Classic's night, or an empty hall.
         h('div', { class: 'feature-stage' },
@@ -3317,7 +3333,7 @@ function setupScreen(): HTMLElement[] {
                   custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
                   last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null))),
           h('div', { class: 'setup-actions' },
-            h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, sc.startLabel, ic('forward')))))))];
+            h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, sc.startLabel, ic('forward'))))))];
 }
 
 /**
@@ -13583,9 +13599,14 @@ try {
   });
 } catch { /* no document */ }
 
-/** Delegate… is an overlay: Escape or a click outside it closes it, Escape returning focus to its summary. */
+/**
+ * Delegate… and New Game's Storylines are overlays: Escape closes either and returns focus to its summary. A click outside
+ * closes Delegate… as it lands; Storylines closes on the press itself (before any redraw the click causes), and when the
+ * click lands on something that can't take focus, focus goes back to its summary.
+ */
 try {
   const openMenu = (): HTMLDetailsElement | null => { for (const id of ['delegate-menu', 'story-menu']) { const m = document.getElementById(id) as HTMLDetailsElement | null; if (m?.open) return m; } return null; };
+  let storyShut = false;
   document.addEventListener('keydown', (e) => {
     const m = e.key === 'Escape' && !dialogFor ? openMenu() : null;
     if (!m) return;
@@ -13593,9 +13614,18 @@ try {
     m.open = false;
     m.querySelector('summary')?.focus();
   });
+  document.addEventListener('pointerdown', (e) => {
+    const m = document.getElementById('story-menu') as HTMLDetailsElement | null;
+    storyShut = !!m?.open && e.target instanceof Node && !m.contains(e.target);
+    if (storyShut) m!.open = false;
+  }, true);
   document.addEventListener('click', (e) => {
-    const m = openMenu();
-    if (m && e.target instanceof Node && e.target.isConnected && !m.contains(e.target)) m.open = false;
+    if (storyShut) {
+      storyShut = false;
+      if (e.target instanceof Element && !e.target.closest('button, a, input, select, textarea, summary, label, [tabindex]')) document.getElementById('story-menu-summary')?.focus();
+    }
+    const m = document.getElementById('delegate-menu') as HTMLDetailsElement | null;
+    if (m?.open && e.target instanceof Node && e.target.isConnected && !m.contains(e.target)) m.open = false;
   });
 } catch { /* no document */ }
 

@@ -173,7 +173,7 @@ function shimResults(page) {
   const IN_MORE = /^#(approve-cards|reset-cards)$/;
   // The frame's menu (☰) and, on a phone, More (hub T4): what a closed sheet holds is there, unseen until it opens.
   const IN_SHEET = /^#(save-as|feedback-open|to-menu|mast-level|mast-style|next-show|next-bill|tab-circuit|tab-books|tab-inbox|tab-office)$/;
-  const IN_STORY = /^#scenario-[\w-]+$/;
+  const IN_STORY = /^#scenario-(?!title$|badge$)[\w-]+$/;
   const openMenu = async (sel) => {
     // New Game's scenarios sit behind its Storylines menu (D225): a check choosing one opens the menu first, as a player would.
     if (typeof sel === 'string' && IN_STORY.test(sel) && (await $('#story-menu:not([open])'))) await click('#story-menu-summary');
@@ -1130,11 +1130,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(!fresh0.cont && /primary/.test(fresh0.primary) && /Every feud\. Every card\. Every crowd\./.test(fresh0.text) && !/1950/.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
       `${scheme}: a fresh launch shows PAYOFF, the line, and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
     await page.click('#new-game');
-    const setup = { focus: await page.evaluate(() => document.activeElement?.id), checked: (await page.click('#scenario-road-to-december'), await page.isChecked('#scenario-road-to-december')), territory: await page.textContent('#territory-choice'),
+    const setup = { focus: await page.evaluate(() => document.activeElement?.id), opens: (await page.isChecked('#scenario-sandbox-year')) && (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim() === 'Storylines', checked: (await page.click('#scenario-road-to-december'), await page.isChecked('#scenario-road-to-december') && (await page.textContent('#scenario-title')) === 'Road to December'), territory: await page.textContent('#territory-choice'),
       badge: await page.textContent('#scenario-badge'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
     await page.click('.victory summary');
     const victory = await page.$$eval('.victory li', (els) => els.length);
-    check(setup.focus === 'setup-title' && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
+    check(setup.focus === 'setup-title' && setup.opens && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
       `${scheme}: New Game focuses its heading, opens on A year from scratch and offers Road to December (Beta scenario) from the Storylines menu with territory 2 and Normal of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
     await page.click('#customize summary');
     await page.fill('#seed', '9');
@@ -13938,7 +13938,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('#new-game');
     const open0 = () => page.$eval('#story-menu', (d) => d.open);
-    const first = { title: await page.textContent('#scenario-title'), start: (await page.textContent('#start-scenario')).trim(), summary: (await page.textContent('#story-menu-summary')).trim(),
+    const first = { title: await page.textContent('#scenario-title'), start: (await page.textContent('#start-scenario')).trim(), summary: (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim(),
       hidden: !(await page.isVisible('#scenario-three-saturdays')), open: await open0(), rows: await page.$$eval('.scenario-item', (r) => r.length), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
     await page.click('#story-menu-summary');
     const listed = { open: await open0(), rows: await page.$$eval('#story-menu .scenario-item', (r) => r.filter((e) => e.getBoundingClientRect().height > 0).length), visible: await page.isVisible('#scenario-three-saturdays'),
@@ -13946,22 +13946,68 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ids = await page.$$eval('input[name="scenario"]', (r) => r.map((i) => i.id));
     const sat = await page.$eval('label[for="scenario-three-saturdays"] .t', (e) => e.textContent);
     await page.click('#scenario-three-saturdays');
-    const chose = { open: await open0(), title: await page.textContent('#scenario-title'), focus: await page.evaluate(() => document.activeElement?.id), summary: (await page.textContent('#story-menu-summary')).trim() };
-    // The menu's openness survives a redraw (Customize toggled while it is open), as the other disclosures do.
+    const chose = { open: await open0(), title: await page.textContent('#scenario-title'), focus: await page.evaluate(() => document.activeElement?.id), summary: (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim() };
+    // Real input only from here (D225). The keyboard browses without choosing: Enter on the summary opens, Tab reaches the
+    // checked row, the arrows move between rows (nothing chosen, menu open), Enter or Space on a row chooses it and closes.
+    const focusId = () => page.evaluate(() => document.activeElement?.id);
+    const titleOf = (id) => page.$eval(`label[for="${id}"] .t`, (e) => e.textContent);
+    await page.click('#scenario-sandbox-year');
+    await page.evaluate(() => document.getElementById('story-menu-summary').focus());
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    const kb0 = { open: await open0(), focus: await focusId() };
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    const kb1 = { open: await open0(), focus: await focusId(), title: await page.textContent('#scenario-title'), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
+    await page.keyboard.press('Enter');
+    const kbEnter = { open: await open0(), focus: await focusId(), title: await page.textContent('#scenario-title'), want: await titleOf('scenario-first-champion') };
+    await page.keyboard.press('Shift+Tab');
+    await page.evaluate(() => document.getElementById('story-menu-summary').focus());
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
+    const kbSpace = { open: await open0(), focus: await focusId(), title: await page.textContent('#scenario-title'), want: await titleOf('scenario-road-to-december') };
+    // Tab out of an open menu closes it, so focus never sits on a control the panel covers.
+    await page.evaluate(() => document.getElementById('story-menu-summary').focus());
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const tabOut = { open: await open0(), focus: await focusId() };
+    // A click on a control that redraws the page closes the menu and it stays shut: Random territory, Hard.
     await page.click('#story-menu-summary');
-    await page.waitForTimeout(150);
-    await page.evaluate(() => document.getElementById('difficulty-hard').dispatchEvent(new window.Event('change', { bubbles: true })));
-    const stays = (await open0()) && (await page.$eval('#difficulty-hard', (i) => i.checked));
+    await page.click('#random-territory');
+    const rand = await open0();
+    await page.click('#story-menu-summary');
+    await page.click('#difficulty-hard');
+    const hard = await open0();
+    // Leaving New Game with it open: it doesn't come back open.
+    await page.click('#story-menu-summary');
+    await page.click('#back-to-title');
+    await page.click('#new-game');
+    const left = await open0();
+    // A click on empty page closes it and focus goes back to the summary; Escape does the same.
+    await page.click('#story-menu-summary');
+    await page.mouse.click(5, 5);
+    const clicked = { open: await open0(), focus: await focusId() };
+    await page.click('#story-menu-summary');
     await page.keyboard.press('Escape');
-    const esc = { open: await open0(), focus: await page.evaluate(() => document.activeElement?.id) };
-    await page.click('#story-menu-summary');
-    await page.click('#setup-title');
-    const clicked = await open0();
+    const esc = { open: await open0(), focus: await focusId() };
     // Every press of New Game opens on the sandbox again, whatever was chosen before (D225).
     await page.click('#scenario-tv-bids');
     await page.click('#back-to-title');
     await page.click('#new-game');
-    const again = { title: await page.textContent('#scenario-title'), summary: (await page.textContent('#story-menu-summary')).trim(), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
+    const again = { title: await page.textContent('#scenario-title'), summary: (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim(), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
+    // The booking style follows the scenario: a storyline's own default shows when it is chosen, and the next New Game has
+    // the sandbox's again.
+    const styleOf = async () => { await page.click('#customize summary'); const v = await page.$eval('#feature-style input:checked', (i) => i.value); await page.click('#customize summary'); return v; };
+    const style = { sandbox: await styleOf() };
+    await page.click('#scenario-vacant-belt');
+    style.storyline = await styleOf();
+    await page.click('#back-to-title');
+    await page.click('#new-game');
+    style.again = await styleOf();
+    style.ok = style.sandbox === 'balanced' && style.storyline === 'feud' && style.again === 'balanced';
     await page.click('#scenario-sandbox-year');
     const fits = [];
     for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
@@ -13982,8 +14028,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(first.title === 'A year from scratch' && first.start === 'Go to the draft' && first.summary === 'Storylines' && first.hidden && !first.open && first.checked === 'scenario-sandbox-year'
       && listed.open && listed.rows === 7 && listed.visible && listed.firstRow === 'A year from scratch' && ids.length === 7 && ids[0] === 'scenario-sandbox-year'
       && sat === 'Three Saturdays' && !chose.open && chose.title === 'Three Saturdays' && chose.focus === 'scenario-title' && chose.summary === 'Storyline: Three Saturdays'
-      && again.title === 'A year from scratch' && again.summary === 'Storylines' && again.checked === 'scenario-sandbox-year' && stays && !esc.open && esc.focus === 'story-menu-summary' && !clicked && fits.length === 0 && phone.length === 0 && phoneOpen.sw <= phoneOpen.iw + 1 && errors.length === 0,
-      `New Game opens on the sandbox with the storylines behind one menu, and fits one screen at 1280×800 and 1440×900 (${JSON.stringify({ first, listed, ids, chose, again, stays, esc, clicked, fits, phone, phoneOpen, errors })})`);
+      && again.title === 'A year from scratch' && again.summary === 'Storylines' && again.checked === 'scenario-sandbox-year'
+      && kb0.open && kb0.focus === 'scenario-sandbox-year' && kb1.open && kb1.focus === 'scenario-first-champion' && kb1.title === 'A year from scratch' && kb1.checked === 'scenario-sandbox-year'
+      && !kbEnter.open && kbEnter.focus === 'scenario-title' && kbEnter.title === kbEnter.want && !kbSpace.open && kbSpace.focus === 'scenario-title' && kbSpace.title === kbSpace.want
+      && !tabOut.open && tabOut.focus === 'back-to-title' && !rand && !hard && !left && !clicked.open && clicked.focus === 'story-menu-summary' && !esc.open && esc.focus === 'story-menu-summary' && style.ok && fits.length === 0 && phone.length === 0 && phoneOpen.sw <= phoneOpen.iw + 1 && errors.length === 0,
+      `New Game opens on the sandbox with the storylines behind one menu, and fits one screen at 1280×800 and 1440×900 (${JSON.stringify({ first, listed, ids, chose, again, kb0, kb1, kbEnter, kbSpace, tabOut, rand, hard, left, clicked, esc, style, fits, phone, phoneOpen, errors })})`);
   }
   await browser.close();
   server.close();
