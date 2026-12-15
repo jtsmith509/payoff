@@ -273,8 +273,8 @@ export function styleNote(view: BookerView, decision: StyleDecision): string | n
     const [a, b] = roster.find((p) => nc && p.includes(nc.id)) ?? roster[0]!;
     const [young, other] = nc && b === nc.id ? [b, a] : [a, b];
     const vet = byId.get(other) && experienceBand(byId.get(other)!.careerMatches) === 'veteran';
-    return vet ? `${name(young)} gets his regular spot, with ${name(other)} across the ring: a veteran to bring him along.`
-      : `${name(young)} gets his regular spot on the undercard, against ${name(other)}.`;
+    return vet ? `${name(young)} gets a regular spot, with ${name(other)} across the ring: a veteran to bring the newcomer along.`
+      : `${name(young)} gets a regular spot on the undercard, against ${name(other)}.`;
   }
   if (roster.length && view.rosterStyle === 'veteran') {
     const [a, b] = roster[0]!;

@@ -429,7 +429,7 @@ Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV 
 
 ## 52. After the 0.38.0 review (raised 2026-12-05, I245)
 
-**Status:** raised — the review's suggestions, each needing its own decision; status of each not checked · I245
+**Status:** open — checked 2026-12-15: the Vacant Belt's price lesson is built (the price ladder beside the choice: "$1.75 needs a sellout · $2.00 needs 3,500 paid"); the others are not, and `credibleNewcomer` still picks before checking for a free opponent · I245
 
 The review's findings are fixed in I245. These are its suggestions that change how styled runs play, or that are new features, so each needs its own decision:
 
@@ -602,7 +602,7 @@ The park commits: c8fe381 (design), b158b29 (plan), b006c77 (engine 0.60.0: the 
 
 ## 69. After the 0.57.0 review (raised 2026-12-07, I297)
 
-**Status:** raised — the review's follow-ups; status not checked against the later reviews (I299) · I297
+**Status:** open — checked 2026-12-15: the money plan's Classic figure and the last-call advice are not built; of the browser cases, check 128 moves a Three Saturdays date by hand through the Office, and the rest were not found · I297
 
 - **The money plan's projection:** the money plan's checkpoint projects the deal's money and the guaranteed weeks; say on the page what the Classic must gross on top, and whether the new market's Saturday helps or risks it.
 - **Booking the new market below target at the last call:** the row says how short the house falls; whether the Office should advise booking it anyway (a smaller second ending, the money it brings) is a design question for the user.
@@ -624,7 +624,7 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 
 ## 72. Easy's Three Saturdays advice without the move rules (raised 2026-12-10)
 
-**Status:** raised — the benchmark's bar 1 missed when the moves were parked · I302, `docs/SATURDAYS-REPORT.md`
+**Status:** built on the `easy-advice` branch, not merged (D219: the bar lowered; engine 0.66.0 there). It is about 100 commits behind main and changes the engine, so it needs main merged in and a harness rerun before it ships · I302, `docs/SATURDAYS-REPORT.md`
 
 Without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
 
@@ -1101,3 +1101,7 @@ The Channel 6 offer in a year from scratch reads like modern generated text on a
 Found by browser check 129 during the UI polish pass (I311): on territory 2, in the local-star approach, the first of the visitor's dates (the prospect against him) came out about 1.4★, under the 1.6★ his manager asks before he'll put a local over. It was first read as the booker's falls call being too long for the prospect, and the designer decided (2026-12-12) that the booker should weigh stamina and the manager's star ask and book straight when falls would fall short.
 
 The reproduction showed otherwise. The booker's call on that date is two out of three falls at 20 minutes, and worked as falls it rates about 2.0★ (a straight match at his 9 or 10 minutes about 1.95★). What sank the date was the page: it marked the booker's call on the Stipulation and Time steps from the bare pairing, so after the owner chose the finish it still showed falls and 20 minutes as his call. But the booker makes no finishes call over the owner's finish (D207), so the bout locked as a straight 20 minutes, which the pair can't carry (1.43★). Now each step's call is asked with the owner's choices before it: once the finish is chosen, the booker's stipulation is none and his length the straight one, and a falls call is forecast as the paced match it would be. The stamina and star-ask weighing wasn't needed. Check 129 keeps the booker's call on each date and meets the ask.
+
+## 92. A taller title painting for tall screens (raised 2026-12-15, D226)
+
+The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to edge on its own dark, with the top and bottom faded. A 4:3 or 16:10 version, with more rafters above and more seats below, would fill an iPad without the dark bands. The layout's rule stays the same: the painting fills the width and the menu sits on its plain right side. Only the art changes. This waits on the owner's art.

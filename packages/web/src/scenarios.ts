@@ -198,7 +198,7 @@ export const VACANT: ScenarioDef = {
   id: VACANT_BELT.id, title: VACANT_BELT.title, badge: 'Beta scenario', era: 'The 1950s', span: 'April and May, year one',
   description: 'Take over a territory in April whose champion just jumped to another office, leaving the belt vacant. The office has been cutting the Saturday price to fill the hall. You have a veteran who does business and a prospect worth building: crown one of them, or someone else, by May\'s Saturday, and make the crowd pay to see him.',
   pitch: 'Crown a new champion and stop the Saturday slide.',
-  challenge: 'Crown a champion. Stop the slide. Make him a star.',
+  challenge: 'Crown a champion. Stop the slide. Make the champion a star.',
   startLabel: `Start ${VACANT_BELT.title}`,
   victory: [
     `Crown a new champion by May's Saturday (week ${VACANT_BELT.endWeek}). A title is won only on a clean or a dirty finish: a DQ, a draw or a no contest leaves it vacant.`,
@@ -223,15 +223,15 @@ export const VACANT: ScenarioDef = {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const SATURDAYS: ScenarioDef = {
   id: THREE_SATURDAYS.id, title: THREE_SATURDAYS.title, badge: 'Beta scenario', era: 'The 1950s', span: 'June and July, year one',
-  description: `Take over Harbor City in June. A nationally known wrestler's tour has a gap, and his manager offers three Saturdays in a row: ${money(THREE_SATURDAYS.deal.guarantee)} a date plus ${pct(THREE_SATURDAYS.deal.share)} of the gate over ${money(THREE_SATURDAYS.deal.over)}. He fills a hall on his name alone. Decide what the territory should have when he leaves: more money, a local star, or a second Saturday town. One Saturday after his last date settles it.`,
-  pitch: 'A national star for three Saturdays. What does he leave behind?',
+  description: `Take over Harbor City in June. A nationally known wrestler's tour has a gap, and the star's manager offers three Saturdays in a row: ${money(THREE_SATURDAYS.deal.guarantee)} a date plus ${pct(THREE_SATURDAYS.deal.share)} of the gate over ${money(THREE_SATURDAYS.deal.over)}. The name alone fills a hall. Decide what the territory should have when the tour moves on: more money, a local star, or a second Saturday town. One Saturday after his last date settles it.`,
+  pitch: 'A national star for three Saturdays. What stays behind?',
   challenge: 'Cash in, build a local, or open a town.',
   startLabel: `Start ${THREE_SATURDAYS.title}`,
   victory: [
-    `Any one of three, judged on the Saturday after he leaves (week ${THREE_SATURDAYS.endWeek}):`,
-    `Money: his dates net ${money(barsOf(THREE_SATURDAYS, NEW_GAME).money)} more after his cut than ${THREE_SATURDAYS.dates.length} full Harbor City houses at the old price.`,
-    `A local star: a local who faced him on one of his dates headlines that Saturday, ${THREE_SATURDAYS.starGain} Star Power up on the takeover, before ${THREE_SATURDAYS.starHouse.toLocaleString('en-US')} or more.`,
-    `A town: one of his dates was in Millbrook, and that Saturday runs there before ${barsOf(THREE_SATURDAYS, NEW_GAME).townHouse.toLocaleString('en-US')} or more.`,
+    `Any one of three, judged on the Saturday after the tour (week ${THREE_SATURDAYS.endWeek}):`,
+    `Money: the star's dates net ${money(barsOf(THREE_SATURDAYS, NEW_GAME).money)} more after the star's cut than ${THREE_SATURDAYS.dates.length} full Harbor City houses at the old price.`,
+    `A local star: a local who faced the star on one of the tour dates headlines that Saturday, ${THREE_SATURDAYS.starGain} Star Power up on the takeover, before ${THREE_SATURDAYS.starHouse.toLocaleString('en-US')} or more.`,
+    `A town: one of the tour dates was in Millbrook, and that Saturday runs there before ${barsOf(THREE_SATURDAYS, NEW_GAME).townHouse.toLocaleString('en-US')} or more.`,
   ],
   goals: 'verdict',
   firstWeek: THREE_SATURDAYS.startWeek,

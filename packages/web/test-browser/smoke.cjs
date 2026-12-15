@@ -8464,7 +8464,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // The booking slip (TEXT-PLAN §2): the live issue's action and deadline, one click to his terms.
     await page.click('#sat-slip-go');
     const slipFocus = await page.evaluate(() => document.activeElement?.id ?? '');
-    const termsPrice = /A full Harbor City house at (\$\d\.\d\d) pays him \$[\d,]+\./.exec(start.visitor)?.[1];
+    const termsPrice = /A full Harbor City house at (\$\d\.\d\d) pays the star \$[\d,]+\./.exec(start.visitor)?.[1];
     await page.selectOption('#visitor-town-27', '1');
     await page.selectOption('#visitor-town-28', '1');
     await page.check('#visitor-counter');
@@ -8476,10 +8476,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toWeek(page);
     await page.waitForSelector('#visitor-panel');
     const panel = await page.textContent('#visitor-panel');
-    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. His manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
-      && /^The money: \$[\d,]+ over three full Harbor City houses without him \(\$[\d,]+\)$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
-      && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from him\. Whoever stands/.test(start.booker) && seeTerms === 'visitor-counter'
-      && start.goals.length === 3 && /To his first Saturday/.test(start.mast) && start.counter && start.dates === 4
+    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. The manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
+      && /^The money: \$[\d,]+ over three full Harbor City houses without the star \(\$[\d,]+\)$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
+      && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from the star\. Whoever shares/.test(start.booker) && seeTerms === 'visitor-counter'
+      && start.goals.length === 3 && /To the first date/.test(start.mast) && start.counter && start.dates === 4
       && /· Sat\. June 21/.test(start.slip) && start.slipGo === 'Review terms' && start.slipNote === 'Counter closes Sat. June 21' && start.prioKind !== 'visitor' && slipFocus === 'visitor-counter'
       && !!termsPrice && start.eff.includes(termsPrice) && /first date is week 25/.test(cardsPrio)
       && /week 27's Saturday in Millbrook/i.test(commit) && /take .+'s counteroffer/.test(commit) && /week 28's Saturday in Millbrook/.test(fold) && /July 5 in Millbrook/.test(panel) && errors.length === 0,
@@ -8528,12 +8528,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       dates: document.querySelectorAll('#end-dates tr').length, total: !!document.querySelector('#end-dates-total'), courier: document.querySelector('#end-courier')?.textContent ?? '',
       money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
     check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l) && /He doesn't work for the belt\./.test(l) && /“He can have the Saturdays\. He doesn't get near the belt\.”/.test(l) === champ) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3 && !seen.twice
-      && seen.slips[24]?.[0] === 'Review his dates' && seen.slips[24]?.[1] === 'Towns set by Sat. June 21' && seen.slips[27]?.[1] === 'His manager hears a loss ask this week'
-      && /He puts a local over once, on the last date/.test(seen.loss) && /^visitor-loss-/.test(seen.lossFocus) && /manager (agreed|said no)/.test(seen.reply)
-      && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday while he was here\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
+      && seen.slips[24]?.[0] === 'Review the dates' && seen.slips[24]?.[1] === 'Towns set by Sat. June 21' && seen.slips[27]?.[1] === 'The manager hears a loss ask this week'
+      && /The manager has the star put a local over once, on the last date/.test(seen.loss) && /^visitor-loss-/.test(seen.lossFocus) && /manager (agreed|said no)/.test(seen.reply)
+      && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday during the tour\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
       `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ champ, seen, end })})`);
     const pp = seen.paper ?? {};
-    check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of his three Saturdays here\./.test(pp.courier)
+    check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of three Saturdays here\./.test(pp.courier)
       && pp.guests === 1 && /a guest card for /.test(pp.lede),
       `his first date's Show File has the accountant's settlement, the Courier's line and his guest card (${JSON.stringify(pp)})`);
     await ctx.close();
@@ -8545,7 +8545,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await easy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const easyBooker = (await easy.page.textContent('#intro-booker').catch(() => '')) ?? '';
     await easy.ctx.close();
-    check(/send his second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
+    check(/send the second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
   }
   // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` won each approach before the
   // finishes rules, each is played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
@@ -9685,14 +9685,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
     const s = await saved(page);
     const sats = (s.world.saturdays ?? []).map((x) => [x.week, x.townIndex]);
-    const ok = /The Office recommends: A local star/.test(seen.recommended[0]?.[1] ?? '') && seen.recommended.some(([w, t]) => w === 26 && /The Office recommends: Millbrook/.test(t) && /won't put/.test(t) && /one of his dates is there already/.test(t))
+    const ok = /The Office recommends: A local star/.test(seen.recommended[0]?.[1] ?? '') && seen.recommended.some(([w, t]) => w === 26 && /The Office recommends: Millbrook/.test(t) && /won't put/.test(t) && /one of the dates is there already/.test(t))
       && seen.answered.some(([w, id]) => w <= 25 && id === 'sat-plan-star-use') && seen.answered.some(([w, id]) => w === 26 && id === 'sat-plan-town-use')
       && seen.booked.some(([w, t]) => w === 25 && /wins dirty/.test(t)) && sats.some(([w, t]) => w === 26 && t === 1) && sats.some(([w, t]) => w === 28 && t === 1)
       && s.satAdvice?.plan === 'town' && seen.priority.length > 0
       && seen.lines.length > 0 && seen.lines.every(([, t]) => !/\.\.|\. \./.test(t) && (/^(This week · |Coming up · |Heads up · )?(Money|A local star|Millbrook)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /won't put|can't make its ending/.test(t))
-        && !/forecasts|on pace for|rated .* before|wants .* before|of his dates is in|None of his dates|The ending still needs/.test(t))
+        && !/forecasts|on pace for|rated .* before|wants .* before|of (his|the) dates is in|None of (his|the) dates|The ending still needs/.test(t))
       && end.won && end.met.some((m) => /A Millbrook Saturday of its own/.test(m)) && errors.length === 0;
-    check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with his second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
+    check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with the second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
     await ctx.close();
   }
 
@@ -14611,6 +14611,50 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await t.ctx.close();
   }
 
+  // 227. The title as an arena (D226, I339; the owner on an iPad, 2026-12-15): where the menu sits on the painting
+  // (880px and wider), the screen around the title is the painting's own dark, the painting runs from edge to edge with
+  // its top and bottom fading into that dark, and the menu sits above it and answers a click; nothing scrolls, in either
+  // theme. Narrower, and on every other screen, the page is paper as before.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.waitForSelector('.title-hero.painted svg.painted');
+    const NAVY = 'rgb(20, 35, 55)';
+    const look = () => page.evaluate(() => {
+      const b = (e) => e.getBoundingClientRect();
+      const art = document.querySelector('.title-art-wrap svg'), ng = document.getElementById('new-game');
+      const c = b(ng), hit = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2);
+      const mask = getComputedStyle(art).maskImage || getComputedStyle(art).webkitMaskImage || '';
+      return { bg: getComputedStyle(document.body).backgroundColor, iw: window.innerWidth, ih: window.innerHeight,
+        sw: document.scrollingElement.scrollWidth, sh: document.scrollingElement.scrollHeight,
+        art: { l: b(art).left, r: b(art).right }, mask, hit: !!hit && ng.contains(hit) };
+    });
+    const bad = [];
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [width, height] of [[1180, 820], [1366, 1024], [1440, 900], [880, 700]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const m = await look();
+        if (m.bg !== NAVY || m.art.l > 0.5 || m.art.r < m.iw - 0.5 || !/gradient/.test(m.mask) || !m.hit || m.sw > m.iw || m.sh > m.ih)
+          bad.push({ where: `${scheme} ${width}×${height}`, m });
+      }
+      for (const [width, height] of [[879, 700], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const m = await look();
+        if (m.bg === NAVY || m.sw > m.iw) bad.push({ where: `${scheme} ${width}×${height} (paper)`, m });
+      }
+    }
+    // Off the title, the page is paper again.
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.click('#new-game');
+    await page.waitForSelector('#start-scenario');
+    const setupBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    if (setupBg === NAVY) bad.push({ setupBg });
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0,
+      `the title as an arena: the painting edge to edge on its own dark from 880px, the menu on top, no scroll; paper narrower and off the title (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

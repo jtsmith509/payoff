@@ -1483,6 +1483,21 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .title-rare > * { width: min(100%, 26rem); }
 .title-beta { width: min(100%, 19rem); display: grid; gap: 10px; }
 @container (min-width: 880px) { .title-hero.painted ~ .title-rare > * { justify-self: end; width: 42%; padding: 0 8px; } }
+/* The title as an arena (D226; the owner on an iPad): where the menu sits on the painting, the screen around the title is
+   the painting's own dark (its plain right side, #142337), the painting runs edge to edge, and its top and bottom fade
+   into that dark, so a tall screen reads as the arena, not as paper around a strip. The menu is lifted above the faded
+   painting (a mask makes the painting its own layer), and the rare notes and the beta's panels sit on cards. */
+@media (min-width: 880px) {
+  body:has(.title-hero.painted) { background: #142337; }
+  .wrap:has(.title-hero.painted) { max-width: none; padding: 0; }
+  .title-screen:has(.title-hero.painted) { min-height: 100svh; box-sizing: border-box; padding: 16px 0; }
+  .title-hero.painted { width: 100%; }
+  .title-hero.painted .title-art-wrap svg { border-radius: 0;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); }
+  .title-hero.painted .cover-col { position: relative; z-index: 1; }
+  .title-hero.painted ~ .title-rare > *, .title-hero.painted ~ .title-beta { position: relative; background: var(--surface); color: var(--ink); border-radius: 6px; padding: 10px 14px; box-sizing: border-box; }
+}
 /* The title's card and Settings & info (D222): the page's dialog, narrower. */
 .file-dialog.title-dialog { width: min(400px, calc(100vw - 32px)); gap: 14px; }
 .title-dialog p { margin: 0; }
