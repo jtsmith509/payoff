@@ -14916,6 +14916,56 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && full.same && full.noRoom && contents && !sideways && errors.length === 0,
       `Save As: a small poster, this career's saves newest first (not another game's), save over asks first and keeps the name, a full browser leaves the slot as it was, and Export shows the ratings note when pressed (${JSON.stringify({ first, listed, ask, kept, n: after.length, name: oneAfter?.meta.name, grew: oneAfter && oneAfter.meta.savedAt > one.meta.savedAt, full, contents, sideways, errors }).slice(0, 1600)})`);
   }
+  // 251. The home screen on a laptop (the home layout, 2026-12-15; the owner: "This seems like an inefficient layout"): on
+  // week 1 of a year from scratch at 1440×900 and 1280×800, the calls and the tiles stand in one column beside the night,
+  // and every call and tile is on the first screen; the takeover is one strip with the booker's note behind a toggle; the
+  // big panel is the main event's call, so the calls leave its row out (and say "Nothing else" when it was the only one);
+  // the big panel keeps Call the finish and Book every bout, with the pairing and Delegate… under Other ways; the big
+  // date's night and town (the top bar's) aren't repeated, but are on a phone, whose top bar doesn't show them.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.click('#confirm-owner');
+    await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+    await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 10000 }).catch(() => {});
+    const look = () => page.evaluate(() => {
+      window.scrollTo(0, 0);
+      const r = (s) => document.querySelector(s)?.getBoundingClientRect() ?? null;
+      const vis = (s) => !!document.querySelector(s)?.checkVisibility();
+      const big = r('.big-panel'), side = r('.home-side'), H = innerHeight;
+      return {
+        beside: !!big && !!side && side.left >= big.right - 1 && Math.abs(side.top - big.top) <= 2,
+        intro: Math.round(r('#intro')?.height ?? -1), noteShut: !vis('#intro-booker'), exp: document.querySelector('#intro-note')?.getAttribute('aria-expanded') ?? null,
+        below: [...document.querySelectorAll('#home .call-card, #home .tile')].filter((e) => e.getBoundingClientRect().bottom > H).map((e) => e.dataset.kind ?? e.dataset.tile),
+        tiles: document.querySelectorAll('#home .tile').length, cards: document.querySelectorAll('#home .call-card').length,
+        callRow: !!document.querySelector('#home .call-card[data-kind="call"]'), empty: document.querySelector('#calls-empty')?.textContent ?? null,
+        acts: { call: vis('#home-call'), all: vis('#call-book-all-home'), pair: !!document.querySelector('#home-other #call-change-home'), del: !!document.querySelector('#home-other #delegate-menu') },
+        whereShown: vis('#tile-date .tile-where'), whereThere: !!document.querySelector('#tile-date .tile-where'),
+        wide: document.documentElement.scrollWidth <= innerWidth,
+      };
+    });
+    const at1440 = await look();
+    await page.raw.click('#intro-note');
+    await page.waitForTimeout(100);
+    const opened = await page.evaluate(() => ({ shown: !!document.querySelector('#intro-booker')?.checkVisibility(), exp: document.querySelector('#intro-note')?.getAttribute('aria-expanded') }));
+    await page.raw.click('#intro-note');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(150);
+    const at1280 = await look();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    const phoneWhere = await page.evaluate(() => !!document.querySelector('#tile-date .tile-where')?.checkVisibility());
+    await ctx.close();
+    const good = (m) => m.beside && m.intro > 0 && m.intro <= 110 && m.noteShut && m.exp === 'false' && m.below.length === 0 && m.tiles >= 2 && !m.callRow
+      && (m.cards > 0 || m.empty === 'Nothing else needs you this week.') && m.acts.call && m.acts.all && m.acts.pair && m.acts.del && m.whereThere && !m.whereShown && m.wide;
+    check(good(at1440) && good(at1280) && opened.shown && opened.exp === 'true' && phoneWhere && errors.length === 0,
+      `the home screen on a laptop: calls and tiles beside the night, all on the first screen; the takeover one strip; the main event's call only on the big panel (${JSON.stringify({ at1440, opened, at1280, phoneWhere, errors })})`);
+  }
   // 226. New Game opens on the sandbox (D225, kept by BACKLOG 94 pass 1): A year from scratch is chosen, its Start reading
   // "Go to the draft"; every press of New Game opens on it again; the booking style follows the scenario; and on a phone
   // no campaign scrolls sideways.

@@ -1390,6 +1390,8 @@ const classicShort = () => { const n = profile().tentpoleName, home = homeTown()
 const homeTown = () => game?.world.towns.find((t) => t.id === profile().homeTownId)?.name ?? 'the home town';
 const Cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 let introDismissed = false;
+/** The year from scratch's takeover strip: whether the booker's note under it is open (the home layout). */
+let introNoteOpen = false;
 const bookerName = () => game!.world.characters[game!.world.promotion?.staff.booker.id ?? '']?.name ?? 'your booker';
 
 // ---- art (D124) -----------------------------------------------------------------
@@ -1960,6 +1962,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       save();
       // The takeover introduction is the first thing seen, not scrolled past (Codex D133).
       introDismissed = false;
+      introNoteOpen = false;
       focusDesk = false;
       focusAfter = 'intro';
     } catch (e) {
@@ -6155,13 +6158,17 @@ function introPanel(): HTMLElement {
   const p = profile(), w = game!.world;
   if (scorecard()) {
     const roster = w.promotion?.roster.length ?? 0, first = (() => { for (let wk = w.week + 1; wk <= horizon(); wk++) if (calendarWeek(wk).isBigShowWeek) return wk; return 0; })();
-    return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
-      h('div', { class: 'row section-head', style: 'justify-content: space-between' },
-        h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, p.shortName),
-          h('div', {}, h('h3', {}, `You've opened ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, 'January, year one: a territory from scratch.'))),
+    // One strip (the home layout, 2026-12-15): the crest, the headline and the opening line, the booker's note behind a
+    // toggle, and Dismiss, so the night and the calls are on the first screen.
+    const first_ = bookerName().split(' ')[0];
+    return h('section', { class: 'panel intro intro-strip', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
+      h('div', { class: 'intro-row' },
+        h('span', { class: 'crest' }, p.shortName),
+        h('div', { class: 'intro-text' }, h('h3', {}, `You've opened ${w.promotion?.name ?? 'the promotion'}`),
+          h('p', { class: 'note', id: 'intro-opening' }, `${game!.drafted?.mine ? 'You' : Cap(bookerName())} drafted ${roster} wrestlers.${first ? ` Your first big show is ${dayName(saturdayOf(first))}, ${dateFull(saturdayOf(first)).replace(/, \d{4}$/, '')}, in ${w.towns[0]?.name ?? 'the home town'}.` : ''}`)),
+        h('button', { class: 'ghost', id: 'intro-note', 'aria-expanded': String(introNoteOpen), 'aria-controls': 'intro-booker', onclick: () => { introNoteOpen = !introNoteOpen; render(); } }, `${first_}'s note`),
         h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
-      h('p', { id: 'intro-opening' }, `${game!.drafted?.mine ? 'You' : Cap(bookerName())} drafted ${roster} wrestlers.${first ? ` Your first big show is ${dayName(saturdayOf(first))}, ${dateFull(saturdayOf(first)).replace(/, \d{4}$/, '')}, in ${w.towns[0]?.name ?? 'the home town'}.` : ''}`),
-      h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, '“I\'ve set an opening ticket price and put together a card. We\'ll see what each town draws this week.”'), h('p', { class: 'note' }, `${bookerName()}, your booker`)));
+      h('blockquote', { class: 'advice', id: 'intro-booker', hidden: !introNoteOpen }, bookerFace(), h('p', {}, '“I\'ve set an opening ticket price and put together a card. We\'ll see what each town draws this week.”'), h('p', { class: 'note' }, `${bookerName()}, your booker`)));
   }
   return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' },

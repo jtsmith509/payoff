@@ -201,6 +201,13 @@ ul.plain.underpaid { list-style: none; padding-left: 0; gap: 6px; }
 .intro { padding: 14px 16px; border: 1px solid var(--line); border-left: 4px solid var(--brand-b); border-radius: 6px; background: var(--surface); }
 .intro h3 { margin: 0; }
 .intro p { margin: 8px 0 0; max-width: 72ch; }
+/* The year from scratch's takeover as one strip (the home layout): crest, headline and opening line, the note's toggle, Dismiss. */
+.intro-strip { padding: 10px 14px; }
+.intro-strip .intro-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.intro-strip .intro-text { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.intro-strip .intro-text p { margin: 0; }
+.intro-strip blockquote { margin: 10px 0 0; }
+.intro-strip blockquote[hidden] { display: none; }
 .intro-style { margin: 8px 0 0; max-width: 72ch; }
 .intro-style > summary { cursor: pointer; }
 .intro-style > p { margin-top: 4px; }

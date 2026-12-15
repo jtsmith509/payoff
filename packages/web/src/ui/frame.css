@@ -163,7 +163,16 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); 
 .home-strips > div { display: contents; }
 .home-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .home-grid > .big-panel { grid-column: 1 / 4; }
-.home-grid > .home-calls { grid-column: 4 / 6; margin: 0; }
+/* The side column (the home layout, 2026-12-15): this week's calls, then the tiles two across beneath them (the
+   Courier across both), beside the night, so all three are on the first screen. A tile is there only with something
+   to show. At 1000 px and narrower the column dissolves (display: contents) and the grid places each piece as before. */
+.home-side { grid-column: 4 / 6; display: grid; gap: 16px; min-width: 0; }
+.home-side > .home-calls { margin: 0; }
+.home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.home-tiles > .tile { min-height: 0; }
+.home-tiles > .tile-courier { grid-column: 1 / -1; }
+/* The next big show's night and town: the top bar shows them on a wide screen; a phone's top bar doesn't. */
+@media (min-width: 761px) { .tile-where { display: none; } }
 /* The night: the arena painting behind, darkened at the top for the night line; the busts framed like poster stills. */
 .big-panel { position: relative; display: flex; flex-direction: column; min-height: 400px; color: var(--p-ink);
   background: var(--p-band) var(--big-art, none) center 40% / cover no-repeat; border: 3px solid var(--p-ink); box-shadow: 5px 5px 0 var(--p-ink); }
@@ -222,16 +231,17 @@ button.tile:hover { background: var(--p-paper); }
 .tile-courier-body .fp-photo figcaption { display: none; }
 .tile-courier .last-week-line { margin: 0; padding: 0; border: 0; background: none; }
 .tile-courier #lw-headline { font-family: 'Old Standard TT', Georgia, serif; font-size: 19px; }
+@media (max-width: 1000px) { .home-side, .home-tiles { display: contents; } .home-tiles > .tile { min-height: 190px; } }
 @media (max-width: 1000px) and (min-width: 761px) {
   .home-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .home-grid > .big-panel, .home-grid > .home-calls { grid-column: 1 / -1; }
-  .home-grid > .tile { grid-column: span 2; }
-  .home-grid > .tile:nth-last-child(-n+2) { grid-column: span 3; }
+  .home-grid > .big-panel, .home-side > .home-calls { grid-column: 1 / -1; }
+  .home-tiles > .tile { grid-column: span 2; }
+  .home-tiles > .tile:nth-last-child(-n+2) { grid-column: span 3; }
 }
 /* A phone (B5): the big panel, the calls, then the tiles two across with the Courier full width. */
 @media (max-width: 760px) {
   .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .home-grid > .big-panel, .home-grid > .home-calls, .home-grid > .tile-courier { grid-column: 1 / -1; }
+  .home-grid > .big-panel, .home-side > .home-calls, .home-tiles > .tile-courier { grid-column: 1 / -1; }
   /* Spec Goals: at 360 × 800 the night line, the face-off and the first call's title clear the week button. The
      caption overlaps the foot of its portrait, as on the approved phone mock, and the chips run on one line. */
   .big-panel { min-height: 0; }
@@ -251,7 +261,7 @@ button.tile:hover { background: var(--p-paper); }
   .home-calls { margin-bottom: 12px; }
   .calls-box { gap: 8px; padding: 8px 12px 12px; }
   .calls-head { font-size: 18px; }
-  .tile { min-height: 170px; padding: 12px; }
+  .tile, .home-tiles > .tile { min-height: 170px; padding: 12px; }
   .tile-figure { font-size: 30px; }
 }
 

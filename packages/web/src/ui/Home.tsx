@@ -6,6 +6,7 @@
  */
 import { iconSvg } from '../art';
 import type { Call, CallKind } from '../hub/facts';
+import { homeCalls } from '../hub/model';
 import type { BigState, HubModel, Tile } from '../hub/model';
 import { Legacy } from './legacy';
 
@@ -52,16 +53,17 @@ export interface CallListProps {
   promotion: string;
 }
 
-/** This week's calls (spec §2); "Nothing needs you" when the list is empty. */
+/** This week's calls (spec §2), less the main event's own row (the big panel is that call: `homeCalls`). */
 function CallBox({ calls, face, onCall }: Omit<CallListProps, 'promotion'>) {
+  const { shown, empty } = homeCalls(calls);
   return (
     <div class="calls-box">
       <h3 class="calls-head" id="calls-title">This week's calls</h3>
-      {calls.length ? (
+      {shown.length ? (
         <ul class="call-list" aria-labelledby="calls-title">
-          {calls.map((c) => <CallCard key={c.key} call={c} face={face(c)} onCall={onCall} />)}
+          {shown.map((c) => <CallCard key={c.key} call={c} face={face(c)} onCall={onCall} />)}
         </ul>
-      ) : <p class="note calls-empty" id="calls-empty">Nothing needs you this week. The office has it in hand.</p>}
+      ) : <p class="note calls-empty" id="calls-empty">{empty}</p>}
     </div>
   );
 }
@@ -105,24 +107,31 @@ function Act({ id, act, onBig, children, link }: { id: string; act: BigAct; onBi
   return <button type="button" class={link ? 'link' : 'big-act'} id={id} onClick={() => onBig(act)}>{children}</button>;
 }
 
-/** The ways into the card besides the call (spec §2): on a phone folded into one Other ways disclosure (B5). */
+/**
+ * The ways into the card besides the call (spec §2). On a phone all three fold into one Other ways disclosure (B5); on
+ * a wider screen Book every bout myself stays beside Call the finish and the other two fold (the home layout).
+ */
 function OtherWays({ phone, nodes, onBig }: { phone: boolean; nodes: HomeNodes; onBig: (a: BigAct) => void }) {
-  const ways = [
-    <Act key="all" id="call-book-all-home" act="book-all" onBig={onBig}>Book every bout myself</Act>,
+  const all = <Act key="all" id="call-book-all-home" act="book-all" onBig={onBig}>Book every bout myself</Act>;
+  const rest = [
     <Act key="pair" id="call-change-home" act="pairing" onBig={onBig} link>Different pairing or format</Act>,
     nodes.delegate ? <span key="dm" class="big-delegate"><Legacy nodes={[nodes.delegate]} /></span> : null,
   ];
-  return phone ? (
-    <details class="home-other" id="home-other">
-      <summary>Other ways</summary>
-      <div class="home-other-body">{ways}</div>
-    </details>
-  ) : <>{ways}</>;
+  return (
+    <>
+      {phone ? null : all}
+      <details class="home-other" id="home-other">
+        <summary>Other ways</summary>
+        <div class="home-other-body">{phone ? [all, ...rest] : rest}</div>
+      </details>
+    </>
+  );
 }
 
 function BigActions({ state, phone, nodes, canChange, onBig }: { state: BigState; phone: boolean; nodes: HomeNodes; canChange: boolean; onBig: (a: BigAct) => void }) {
   switch (state) {
-    case 'office-first': return <Act id="home-first" act="first" onBig={onBig}>Open</Act>;
+    // The owed call's own row and the week button both open it (the home layout): the panel only says it comes first.
+    case 'office-first': return null;
     case 'call': return <>{phone ? null : <Act id="home-call" act="call" onBig={onBig}>Call the finish</Act>}<OtherWays phone={phone} nodes={nodes} onBig={onBig} /></>;
     case 'building': return <><Act id="home-continue" act="continue" onBig={onBig}>Continue</Act>{nodes.delegate ? <span class="big-delegate"><Legacy nodes={[nodes.delegate]} /></span> : null}</>;
     case 'locked': case 'mine': return canChange ? <Act id="home-change-card" act="change-card" onBig={onBig}>Change the card</Act> : null;
@@ -201,7 +210,7 @@ function TileBody({ t, nodes }: { t: Tile; nodes: HomeNodes }) {
       <span class="tile-head">The big date</span>
       <b class="tile-name">{t.label}</b>
       <span class="tile-weeks"><span class="tile-figure">{t.weeks}</span> <small>{t.weeks === 1 ? 'week' : 'weeks'} to go</small></span>
-      {t.line ? <span class="tile-line">{t.line}</span> : null}
+      {t.line ? <span class={`tile-line${t.where ? ' tile-where' : ''}`}>{t.line}</span> : null}
     </>;
     case 'goal': return <>
       <span class="tile-head">The goal</span>
@@ -240,8 +249,11 @@ export function Home({ home, calls, face, onCall, promotion, phone }: CallListPr
       {n.turn || n.strips.length ? <div class="home-strips"><Legacy nodes={[...(n.turn ? [n.turn] : []), ...n.strips]} /></div> : null}
       <div class="home-grid">
         <BigPanel model={home.big} nodes={n} phone={phone} canChange={home.canChange} onBig={home.onBig} />
-        <div class="home-calls"><CallBox calls={calls} face={face} onCall={onCall} /></div>
-        <Tiles tiles={home.tiles} nodes={n} onTile={home.onTile} />
+        {/* The side column (the home layout): the calls, then the tiles beneath them, beside the night. */}
+        <div class="home-side">
+          <div class="home-calls"><CallBox calls={calls} face={face} onCall={onCall} /></div>
+          <div class="home-tiles"><Tiles tiles={home.tiles} nodes={n} onTile={home.onTile} /></div>
+        </div>
       </div>
     </section>
   );
