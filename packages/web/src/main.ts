@@ -744,9 +744,13 @@ let resultsOpen = false;
  * What the last click committed (D146), said once on the screen it leads to: the bar's first line, so the player can
  * tell what just happened before deciding the next thing. Not saved.
  */
+/** Exports waiting on the viewer's file-save service, by button id: a render while one waits keeps it busy (check 40). */
+const exporting = new Set<string>();
 type BarWhere = 'owner' | 'cards' | 'results' | 'run';
-let committed: { text: string; where: BarWhere; fresh: boolean } | null = null;
-function commitNote(text: string, where: BarWhere): void { committed = { text, where, fresh: true }; }
+let committed: { text: string; where: BarWhere; fresh: boolean; week: number } | null = null;
+function commitNote(text: string, where: BarWhere): void { committed = { text, where, fresh: true, week: game?.world.week ?? -1 }; }
+/** The note, if it belongs to the week on screen: a week played since (Play ahead, the 0.67.0 review) leaves it behind. */
+const committedNow = () => (committed && committed.week === (game?.world.week ?? -1) ? committed : null);
 /** Details boxes the player has opened (D183: mechanics on demand), kept open across renders. Not saved. */
 const openDetails = new Set<string>();
 /** A closed-by-default box of the numbers behind a line, named by its summary; it stays as the player left it. */
@@ -762,7 +766,7 @@ let deskBar: BarSpec | null = null;
 let justLocked: { which: 'loop' | 'big'; k: number } | null = null;
 /** The page's action row (D146): what was just committed and what comes next on the left, the actions on the right. */
 function actionBar(spec: BarSpec, id = 'action-bar'): HTMLElement {
-  const c = committed && committed.where === spec.where ? committed : null;
+  const n = committedNow(), c = n?.where === spec.where ? n : null;
   const note = c ? h('p', { class: `ab-commit${c.fresh ? ' fresh-commit' : ''}`, id: 'ab-commit' }, ic('check', 14), h('span', {}, c.text)) : null;
   if (c?.fresh) announce(c.text);
   if (c) c.fresh = false;
@@ -2628,7 +2632,12 @@ function refreshFrame(): void {
   mountApp(app, { inGame: true, content: frameContent, ...frameProps() });
 }
 
+/** Draw the screen, then mark any export still waiting on the file-save service (`runExport`) on its rebuilt button. */
 function render(): void {
+  renderScreen();
+  for (const id of exporting) { const b = document.getElementById(id) as HTMLButtonElement | null; if (b) { b.disabled = true; b.textContent = 'Preparing…'; } }
+}
+function renderScreen(): void {
   const app = document.getElementById('app')!;
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
   const newDecision = focusDesk;
@@ -3065,10 +3074,15 @@ function loadScreen(): HTMLElement[] {
  * happened: nothing on success, "cancelled", or why it couldn't be offered.
  */
 function runExport(btn: HTMLButtonElement | null, data: string, filename: string, say: (m: string) => void): void {
-  const label = btn?.textContent ?? '';
-  if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
+  const label = btn?.textContent ?? '', id = btn?.id || null;
+  if (id) exporting.add(id);
+  // The pressed button, and the one by its id if a render (the press's own save, say) has already built another.
+  for (const b of new Set([btn, id ? (document.getElementById(id) as HTMLButtonElement | null) : null])) if (b) { b.disabled = true; b.textContent = 'Preparing…'; }
   void exportSave(data, filename).then((r) => {
-    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = label; }
+    if (id) exporting.delete(id);
+    // The button the press was on, or the one a render built in its place since (the dialogs are rebuilt on every render).
+    const now = id ? (document.getElementById(id) as HTMLButtonElement | null) : btn;
+    if (now && now.isConnected) { now.disabled = false; now.textContent = label; }
     if (!r.ok) say(r.message);
   });
 }
@@ -3555,7 +3569,7 @@ function resultsDueNow(): boolean {
  * closed by the answer returns. The Ready desk's own bar says it at the run.
  */
 function homeCommit(): HTMLElement | null {
-  const c = committed;
+  const c = committedNow();
   if (!c || (c.where === 'run' && step?.kind === 'done')) return null;
   if (c.fresh) announce(c.text);
   c.fresh = false;
@@ -6040,7 +6054,8 @@ function goalLine(): string | null {
   // reach, while the local star needed one more headline): the advice's pick while it's open, else the first open one.
   const sa = satAdvice(), plans = sa?.adv.plans;
   const live = plans ? (plans[sa!.adv.recommended].open ? sa!.adv.recommended : SATURDAYS_PLANS.find((p) => plans[p].open)) : undefined;
-  const el = (live ? panel.querySelector(`#sat-goal-${live} > span`) : null) ?? panel.querySelector('.goal span');
+  // A goal met is behind the player (the 0.67.0 review: the call still said "Crown the first champion" after the crowning).
+  const el = (live ? panel.querySelector(`#sat-goal-${live} > span`) : null) ?? panel.querySelector('.goal:not(.done) span') ?? panel.querySelector('.goal span');
   return el?.textContent ?? null;
 }
 function goalsPanel(): HTMLElement {
@@ -6057,11 +6072,16 @@ function goalsPanel(): HTMLElement {
   if (beltRun()) return beltGoals();
   if (satRun()) return satGoals();
   if (bidsRun()) return bidsGoals();
-  if (champRun()) return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
+  if (champRun()) {
+    // Once crowned, the first goal is met and says who; the defense names the champion it's for.
+    const t = titleOf(game!.world), first = t?.lineage[0], holder = t?.holder ?? null;
+    return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals', id: 'champion-goals' },
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Crown the first champion (week ${wkNo(FIRST_CHAMPION.crownWeek)}'s show, once the belt is announced)`)),
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Week ${wkNo(FIRST_CHAMPION.defenseWeek)}: a title match rated ${barsOf(FIRST_CHAMPION, game!.world).defenseStars}★ or better (official)`)),
+      first ? h('div', { class: 'goal done' }, h('i', {}, '✓'), h('span', {}, `The first champion: ${nameOf(first.holder)}, crowned week ${wkNo(first.won)}`))
+        : h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Crown the first champion (week ${wkNo(FIRST_CHAMPION.crownWeek)}'s show, once the belt is announced)`)),
+      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Week ${wkNo(FIRST_CHAMPION.defenseWeek)}: a title match rated ${barsOf(FIRST_CHAMPION, game!.world).defenseStars}★ or better (official)${holder ? `, ${nameOf(holder)} defending` : ''}`)),
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `End with more than ${dollars(game!.scenario.startCash)}`))));
+  }
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals' },
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `A blowoff of a feud at ${classicShort()} rated ${barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars}★ or better (the official rating, not the critic's)`)),
@@ -8422,7 +8442,7 @@ function beltGoals(): HTMLElement {
   const g = game!, w = g.world, t = titleOf(w), holder = t?.holder ?? null;
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals', id: 'belt-goals' },
-      h('div', { class: 'goal' }, h('i', {}, holder ? '✓' : '·'), h('span', {}, holder ? `A new champion: ${nameOf(holder)}` : `Crown a new champion (April's or May's Saturday, in the main event)`)),
+      h('div', { class: holder ? 'goal done' : 'goal' }, h('i', {}, holder ? '✓' : '·'), h('span', {}, holder ? `A new champion: ${nameOf(holder)}` : `Crown a new champion (April's or May's Saturday, in the main event)`)),
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Week ${wkNo(VACANT_BELT.endWeek)}: May's Saturday grosses ${dollars(VACANT_BELT.houseGate)} or more`)),
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `A champion with Star Power ${VACANT_BELT.starPower} or more${holder ? ` (${nameOf(holder)}: ${spOf(holder)} now)` : ''}`))));
 }
@@ -11457,6 +11477,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-end', checked: cur.blowoffBy === 'owner' && cur.blowoff === true, onchange: () => { const x = live(), drawn = x.finish === 'draw'; set({ ...(drawn ? pickFinish(x, 'clean') : x), blowoff: true, blowoffBy: 'owner' }, true, drawn ? 'A blowoff needs a winner: the draw is now a clean finish.' : undefined); } }), ' End it tonight',
               adv && adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null,
               h('span', { class: 'note call-cost', id: 'feud-cost-end' }, feudCost()?.end ?? ''))))(callAdvice()) : null,
+          // December's goal is judged on a blowoff at the Classic: a pair who can't have one is said so here (the 0.67.0
+          // review: the headliner plan's pair, with no feud, was booked on the night and the goal was out of reach unseen).
+          base.kind === 'tentpole' && game!.scenario.id === ROAD_TO_DECEMBER.id && !program?.canBlowoff
+            ? h('p', { class: 'msg warn', id: 'no-blowoff' }, `${program
+              ? `${name(cur.wrestlers[0])} and ${name(cur.wrestlers[1])}'s feud is ${program.weeks} week${program.weeks === 1 ? '' : 's'} old, ${C.BLOWOFF_MIN_WEEKS - program.weeks} short of a blowoff`
+              : `${name(cur.wrestlers[0])} and ${name(cur.wrestlers[1])} aren't in a feud`}, so this match can't be one, and ${classicShort()}'s goal is a blowoff rated ${barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars}★ or better.`)
+            : null,
           h('div', { class: 'forecast', id: 'bout-forecast', 'aria-live': 'polite' }, forecastNodes())) : null,
         b.problems.length ? h('div', { class: 'msg bad', id: 'build-problems', tabindex: -1, role: 'alert' }, b.problems.map((p) => h('p', {}, p)),
           b.fixes.length ? h('div', { class: 'row', style: 'margin-top: 6px' }, b.fixes.map((f, k) => h('button', { id: `fix-${k}`, onclick: () => doFix(f) },
