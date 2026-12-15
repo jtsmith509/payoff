@@ -5,7 +5,7 @@ import type { OfficeReason, WeekFacts } from '../src/hub/facts';
 const base: WeekFacts = {
   step: 'cards', office: null, who: null, call: 'open', broadcastLater: false,
   results: false, review: false, finished: false, resultsNext: null, planAsk: false, cardsBlocked: null, fault: null, officeNext: null,
-  underpaid: [], pricesDiffer: false, headliner: false, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
+  underpaid: [], pricesDiffer: false, pricesKept: false, headliner: false, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
   renewalKey: null, refusalKey: null,
 };
 const f = (o: Partial<WeekFacts>): WeekFacts => ({ ...base, ...o });
@@ -184,6 +184,10 @@ describe('callsFor', () => {
     ]);
     const one = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a')] }));
     expect(one.find((x) => x.kind === 'underpaid')).toMatchObject({ letter: 'underpaid:a' });
+  });
+  it('a kept price drops the Ticket prices call (final review: Home kept it after Keep)', () => {
+    expect(callsFor(f({ step: 'run', call: 'called', pricesDiffer: true, pricesKept: true })).some((x) => x.kind === 'prices')).toBe(false);
+    expect(callsFor(f({ step: 'run', call: 'called', pricesDiffer: true, pricesKept: false })).some((x) => x.kind === 'prices')).toBe(true);
   });
   it('recovery, office and broadcast calls have no letter', () => {
     const c = [

@@ -2066,7 +2066,8 @@ function afterChange(): void {
     view = 'inbox';
     inboxOpen = deskLettersNow().find((l) => l.waiting && l.owed)?.key ?? was;
     focusDesk = false;
-    focusAfter = null;
+    // Focus stays on the paper (final review): the letter now open, as opening a letter focuses it.
+    focusAfter = `inbox-${domId(inboxOpen)}`;
   }
   if (landing) { const to = landing; landing = null; landOn(to); }
 }
@@ -3838,6 +3839,7 @@ function weekFacts(): WeekFacts {
     officeNext: ahead && ahead !== 'held' ? ahead : null,
     underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
+    pricesKept: !!pricesAnswer()?.kept,
     headliner: !champRun() && !beltRun() && !tvRun() && !satRun() && wk <= classicWeek() && decemberOpen() && !headlinerPlan(),
     planWarnings: new Set(planClashes().map((c) => c.plan.id)).size,
     officeAnswered: !!g.answers.owner,
@@ -4030,7 +4032,7 @@ function landOn(to: 'desk' | 'office'): void {
   if (to === 'office' && s?.kind === 'decision' && s.decision.kind === 'owner') { view = 'office'; return; }
   if (!s || s.kind === 'done') return;
   const lk = letterStepKey();
-  if (lk) { view = 'inbox'; inboxOpen = lk; return; }
+  if (lk) { view = 'inbox'; inboxOpen = lk; focusDesk = false; focusAfter = `inbox-${domId(lk)}`; return; }
   const c = firstOwed();
   panel = 'step'; panelOpener = c ? callOpenId(c) : 'home-title'; panelSerial++; panelWeek = game?.world.week ?? -1;
   panelCall = c ? { key: c.key, stamp: c.stamp, title: c.title } : null;
@@ -4073,7 +4075,7 @@ function officeOffStep(where: 'panel' | 'tab'): HTMLElement {
   return h('section', { class: 'stack off-step', id: `office-answered${sfx}`, 'aria-label': 'The office as answered' },
     h('article', { class: 'paper paper-memo office-report', id: `office-report${sfx}` },
       h('header', { class: 'office-report-head' },
-        h('h3', {}, `Weekly Office Report · week of ${dateLong(nightDate(game!.world.week, 'Mon'))}`),
+        h('h3', {}, `Weekly Office Report · week of ${dateLong(nightDate(game!.world.week + 1, 'Mon'))}`),
         h('span', { class: 'reply-stamp' }, 'Approved')),
       h('table', { class: 'office-report-rows' }, rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', {}, r.text))))),
     h('div', { class: 'row end' }, h('button', { class: 'link', id: `office-reopen${sfx}`, onclick: reopenOffice }, 'Reopen the office')));
@@ -5323,6 +5325,16 @@ const toOffice = () => { view = 'office'; focusAfter = 'confirm-owner'; render()
 
 /** Book this feud (D209): on a cards step, the pair goes on this week's card; off one, the reason. */
 const bookFeudWhy = (): string | null => (officeOrCards() === 'cards' ? null : 'Opens once the cards are open');
+/**
+ * Book this feud's place on a feud on hold (final review): one of them can't work this week, so there is nothing to book.
+ * Why, in a word (suspended, else out this week), with the status line's full sentence as its title.
+ */
+function feudActCell(x: { kind: string; a: string; b: string; r?: { status: string; statusText: string } }): HTMLElement {
+  if (x.r?.status !== 'hold') return bookFeudButton(x.a, x.b);
+  const d = deskRoster(), out = [x.a, x.b].find((id) => d && !d.available.has(id));
+  const word = out && d?.entries.find((e) => e.id === out)?.status === 'suspended' ? 'Suspended' : 'Out this week';
+  return h('span', { class: 'note status-word', id: `feud-hold-${x.a}-${x.b}`, title: x.r.statusText }, word);
+}
 function bookFeudButton(a: string, b: string): HTMLElement {
   const why = bookFeudWhy(), id = `feud-book-${a}-${b}`;
   const btn = h('button', { class: 'chip', id, disabled: why !== null, ...(why ? { 'aria-describedby': `why-${id}` } : { title: `Book ${nameOf(a)} vs ${nameOf(b)} on this week's card` }), onclick: () => bookFeudNow(a, b) }, 'Book this feud');
@@ -5585,10 +5597,9 @@ function feudsBoard(): HTMLElement {
   const heatCol: SimCol<BoardRow> = { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) };
   const builtCol: SimCol<BoardRow> = { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) };
   // Nothing in it (audit pass 2): one sentence and the action, no search, chips, count or table; only ended feuds, the
-  // sentence and the table on its Ended filter.
+  // sentence and the ended rows shown as they are, with the saved filter left alone, so a feud started next is listed.
   const running = board.filter((x) => x.kind !== 'ended').length;
   const state = feudsEmpty({ running, ended: board.length - running, candidates: running ? 1 : startPairs()?.length ?? 0 });
-  if (state === 'ended-only') { const st = listStateOf('feuds-board', 'heat', -1); if (!st.on.includes('ended')) st.on = ['ended']; }
   const help = helpCard('feuds-help', 'How feuds work', feudsHelp({ minWeeks: C.BLOWOFF_MIN_WEEKS, staleWeeks: C.MAX_RUN }).filter((x) => feudRulesOn() || x.title !== 'How a feud starts and ends'));
   return h('div', { class: 'stack' },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('div', { class: 'row', style: 'gap: 8px' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'), help),
@@ -5605,7 +5616,7 @@ function feudsBoard(): HTMLElement {
       ...(noClassic() ? [] : [{ key: 'december', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
       { key: 'last', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : ((sl) => (sl ? h('span', {}, sl) : h('span', { class: 'note' }, 'not booked')))(slotsThisWeek().get(x.key)?.join(', ') ?? null)) },
-      { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : bookFeudButton(x.a, x.b)) },
+      { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : feudActCell(x)) },
     ], {
       sort: 'heat', caption: 'Feuds', empty: 'No feuds match.',
       search: (x) => `${nameOf(x.a)} ${nameOf(x.b)}`,
@@ -5624,9 +5635,9 @@ function feudsBoard(): HTMLElement {
           { key: 'slot', label: '', text: slotText(x) },
         ],
         // A storyline that can't start keeps its one-click end of the other feud, in the row's ⋯ menu (the table has it in Status).
-        actions: (x) => ({ row: x.kind === 'ended' ? [] : [bookFeudButton(x.a, x.b)], menu: x.kind === 'pending' ? [...(blockNote(x.a, x.b, 'row', `feuds-board-row-${x.a}-${x.b}`)?.querySelectorAll('button') ?? [])] : [] }),
+        actions: (x) => ({ row: x.kind === 'ended' ? [] : [feudActCell(x)], menu: x.kind === 'pending' ? [...(blockNote(x.a, x.b, 'row', `feuds-board-row-${x.a}-${x.b}`)?.querySelectorAll('button') ?? [])] : [] }),
       },
-      ...(feudRulesOn() ? { only: { key: 'ended', test: (x: BoardRow) => x.kind === 'ended' } } : {}),
+      ...(feudRulesOn() && state !== 'ended-only' ? { only: { key: 'ended', test: (x: BoardRow) => x.kind === 'ended' } } : {}),
       filters: [
         { key: 'now', label: 'Eligible for a payoff', group: 'status', test: (x) => run(x)?.status === 'now' },
         { key: 'december', label: `Eligible ${byEnd()}`, group: 'status', test: (x) => run(x)?.status === 'december' || run(x)?.status === 'now' },
@@ -7148,7 +7159,7 @@ function inboxFile(): HTMLElement {
   const row = (m: InboxEntry) => h('li', {},
     h('button', { class: `mail-row${m.letter?.waiting ? ' waiting' : ''}`, id: `inbox-row-${domId(m.key)}`, 'aria-controls': `inbox-${domId(m.key)}`, 'aria-current': String(m === open), onclick: () => pick(m.key), onkeydown: (e: KeyboardEvent) => step(e, m.key) },
       h('span', { class: 'd' }, rowDate(m.paper.date)),
-      m.letter?.waiting ? h('span', { class: `k due${m.letter.owed ? ' owed' : ''}` }, m.letter.owed ? 'Answer owed' : 'When you\'re ready') : m.letter?.stamp ? h('span', { class: 'k stamped' }, m.letter.stamp) : h('span', { class: 'k' }),
+      m.letter?.waiting ? h('span', { class: `k due${m.letter.owed ? ' owed' : ''}` }, m.letter.owed ? 'Answer owed' : 'When you\'re ready') : m.letter?.stamp ? h('span', { class: 'k stamped' }, m.letter.stamp) : h('span', { class: 'k' }, PAPER_KIND_LABEL[m.paper.kind]),
       h('span', { class: 's' }, m.paper.subject), h('span', { class: 'f' }, m.paper.from)));
   const group = (id: string, title: string, xs: InboxEntry[]) => xs.length ? h('section', { class: 'mail-group', id, 'aria-labelledby': `${id}-title` },
     h('h3', { class: 'label', id: `${id}-title` }, title), h('ul', { class: 'mail-rows' }, xs.map(row))) : null;

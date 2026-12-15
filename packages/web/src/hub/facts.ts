@@ -25,6 +25,7 @@ export interface WeekFacts {
   /** Who is short on pay (`sore`: past the grace weeks, Loyalty slipping), the champion marked. */
   underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
+  pricesKept: boolean;                  // the promoter answered the price letter with Keep: no call for it (final review)
   headliner: boolean;                   // week 40+ and no headliner plan yet
   planWarnings: number;                 // plans with a warning or a fix
   officeAnswered: boolean;

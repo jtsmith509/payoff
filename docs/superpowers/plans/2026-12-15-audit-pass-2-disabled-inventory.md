@@ -56,6 +56,7 @@ All paths are relative to `packages/web/`. All `main.ts` line numbers are as of 
 | 44 | src/main.ts:12994 (live update 12971) | `renewal-counter` / "Offer $X a week and N points" | Renewal step | The counter-offer is invalid: not above zero, not whole dollars, above the ask, or equal to the ask | Beside it: `#counter-problem` in `#counter-line`, just above the button | U: change the offer fields | already shown → `counter-guarantee` / `counter-points` |
 | 45 | src/main.ts:13432 | `decide-recovery` / "Decide: …" | Recovery step (broken finish) | `checkRecoveryPlan` fails: fire and suspend together, a suspension out of range, an illegal story angle, verify combined | Beside it: an error paragraph just above the button | U: change the answer | already shown → `rec-fire` / `rec-suspend` |
 | 46 | src/ui/Home.tsx:32 | `call-card` `<li aria-disabled>` (no Open button), e.g. "Call the main event", the office call, "The broadcast pick" | Home: This week's calls | The call's stamp is `waiting`: an earlier step this week comes first (Office, deals, broken finish, refusal, card) | Beside it: the call's line ("After the office" / "After the deals" / "After the broken finish" / "After the card") and a "Waiting" stamp; no link | U: answer the earlier call this week | "After the office" (already shown) → that call's Open (`call-open-office`, `call-open-renewal`, …) |
+| 47 | src/main.ts (`feudActCell`) | `feud-book-<a>-<b>` / "Book this feud" on a feud on hold | Feuds: board rows | One of the pair can't work this week (suspended, or out) | the button was drawn, greyed for the cards step or live (final review) | N: nothing to book this week | No button: the cell says "Suspended" or "Out this week", the status line's sentence as its title |
 
 ## Not counted (they read `disabled` and never set it)
 - src/main.ts:2720, 2729, 3883, 4121: focus helpers (`button:not([disabled])`).
@@ -64,9 +65,9 @@ All paths are relative to `packages/web/`. All `main.ts` line numbers are as of 
 - src/ui/Frame.tsx:142 (and the comments at Frame.tsx:22 and hub/next.ts:19): the week button is forced *enabled* on every render. When the card is blocked, it reads "Fix the card" and goes there.
 - src/page.html: CSS only (`:disabled` styles).
 
-## Counts (46 rows)
+## Counts (47 rows)
 - U: 25 rows (#5, 6, 7, 12, 14, 16, 17, 18, 20, 21, 23, 28, 30, 34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46). #37 is part U and part N; it is counted as U.
-- N: 16 rows (#1, 2, 9, 10, 11, 13, 15, 19, 22, 25, 26, 29, 31, 32, 33, 41). Six of them are steppers or order moves at a bound: #1, 2, 25, 26, 31, 32.
+- N: 17 rows (#1, 2, 9, 10, 11, 13, 15, 19, 22, 25, 26, 29, 31, 32, 33, 41, 47; #47 added by the final review). Six of them are steppers or order moves at a bound: #1, 2, 25, 26, 31, 32.
 - B: 3 rows (#3, 4, 8).
 - dead: 2 rows (#24, 27): the code can disable them, but no live path does.
 

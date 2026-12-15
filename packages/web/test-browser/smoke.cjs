@@ -746,6 +746,8 @@ async function plainBouts(page) {
 }
 const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))).reverse().map((id) => id.replace(/^loop-/, '').replace(/-minutes$/, ''));
 
+/** The focused element's paper (its article's id), else its own id or tag. */
+const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest('article.paper')?.id ?? a?.id ?? a?.tagName ?? null; };
 (async () => {
   const server = await serve();
   const browser = await chromium.launch();
@@ -6168,7 +6170,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(at.id.startsWith('feud-toggle-') && at.id.includes(id) && at.open === 'true' && fold && !(await page.$('#file-dialog[open]')), `View feud opens his feud's row in the Feuds table (${JSON.stringify({ ...at, fold })})`);
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    // D227: on a phone the open feud's plan is a sheet; close it before going on.
+    // D227: on a phone the open feud's plan is a sheet; close it before going on (it opens on the render after the resize).
+    await page.waitForTimeout(400);
     if (await page.$('#feud-sheet[open]')) { await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('#feud-sheet[open]')); }
     await page.click('#tab-roster');
     await page.fill('#roster-board-search', '');
@@ -8246,6 +8249,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await page.evaluate(() => document.scrollingElement.scrollWidth <= 390);
     await page.setViewportSize({ width: 1100, height: 900 });
+    // Crossing the phone width re-renders the page; Escape pressed before that settles lands on the page, not the menu.
+    await page.waitForTimeout(400);
     await page.keyboard.press('Escape');
     const escClosed = !(await page.$('#delegate-menu[open]')) && (await page.evaluate(() => document.activeElement?.classList.contains('dm-summary')));
     await page.click('#complete-delegate');
@@ -15719,6 +15724,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
     await page.raw.click('[data-week-button]');
     await page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
+    await page.waitForTimeout(200);
+    const landFocus = await page.evaluate(FOCUS_PAPER);
     const at = await page.evaluate(() => {
       const memo = document.querySelector('#inbox-waiting .mail-row');
       const art = memo ? document.getElementById(memo.getAttribute('aria-controls')) : null;
@@ -15727,6 +15734,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     });
     await page.raw.click('#renewal-accept');
     await page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
+    await page.waitForTimeout(200);
+    const acceptFocus = await page.evaluate(FOCUS_PAPER);
     await page.reload();
     await continueRun(page);
     await page.raw.waitForSelector('[data-week-button]', { timeout: 120000 });
@@ -15744,14 +15753,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await runCards(r.page);
     await r.page.waitForSelector('#refusal-pay', { timeout: 60000 });
     const refusal = await r.page.evaluate(() => ({ slip: !!document.querySelector('#reply-refusal #refusal-pay'), panel: !!document.querySelector('dialog.panel[open] #refusal-pay'), inbox: !!document.querySelector('#view-inbox'),
-      paper: document.querySelector('#reply-refusal')?.closest('article.paper')?.classList.contains('paper-slip') ?? false }));
+      paper: document.querySelector('#reply-refusal')?.closest('article.paper')?.classList.contains('paper-slip') ?? false,
+      // the reply is the desk's typed slip, not the phone message's capitals (final review)
+      caps: ((st) => `${st?.textTransform}/${st?.letterSpacing}`)(document.querySelector('#reply-refusal') ? getComputedStyle(document.querySelector('#reply-refusal')) : null) }));
     await r.page.raw.click('#refusal-pay');
     await r.page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
+    await r.page.waitForTimeout(200);
+    const payFocus = await r.page.evaluate(FOCUS_PAPER);
     const paid = await r.page.evaluate(() => [...document.querySelectorAll('#inbox-earlier .mail-row')].map((x) => x.textContent).find((t) => /PAID/.test(t)) ?? '');
     await r.ctx.close();
+    // Focus stays on the paper: landing on the letter, and after answering on its slip (final review).
+    const onPaper = (x) => /^inbox-/.test(x ?? '') && !/^inbox-(waiting|earlier|rows|desk|pile|masthead|file-)/.test(x ?? '');
     check(/contract is up/.test(at.first) && /Answer owed/.test(at.owed) && at.open && at.accept && !at.panel && /RENEWED/.test(after) && refusal.slip && !refusal.panel && refusal.inbox && refusal.paper && /Won't do the job/.test(paid)
+      && onPaper(landFocus) && onPaper(acceptFocus) && onPaper(payFocus) && refusal.caps === 'none/normal'
       && errors.length === 0 && r.errors.length === 0,
-      `replies on the letters: the renewal answered on the booker's memo and stamped RENEWED after a reload; the refusal on its slip, not a panel (${JSON.stringify({ at, after, refusal, paid, errors, rErrors: r.errors })})`);
+      `replies on the letters: the renewal answered on the booker's memo and stamped RENEWED after a reload; the refusal on its slip, not a panel; focus on the paper (${JSON.stringify({ at, after, refusal, paid, landFocus, acceptFocus, payFocus, errors, rErrors: r.errors })})`);
   }
   // 254. The closed Office reopens with the change (audit pass 2): with the Office answered, an underpaid letter's Raise
   // reopens it with the raise drafted and the week waiting for Confirm; with Stan's call locked first, the call is still
@@ -15941,6 +15957,90 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && lock.disabled && lock.text && lock.seen && lock.described && lock.link && /^step-/.test(lock.focus ?? '')
       && bad.length === 0 && errors.length === 0,
       `every greyed control says why beside it and links to what unlocks it (${JSON.stringify({ home, feud, lock, bad, errors })})`);
+  }
+  // 258. The final review's fixes (audit pass 2): (a) with only ended feuds, starting one lists it (the Ended view was
+  // saved as the filter and hid it); (b) the Weekly Office Report is dated the week the Inbox's masthead is, and every
+  // mail row says what kind of paper it is; (c) a feud on hold (one of them suspended) offers no Book this feud, and
+  // says why in its place.
+  {
+    const a = await fresh(browser);
+    await newRun(a.page);
+    await a.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const ended = await a.page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const fs = s.world.relationships.filter((r) => r.program);
+      for (const r of fs) r.program = null;
+      fs[0].feudEnd = { week: s.world.week, reason: 'blowoff' };
+      s.scripts = [];
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return `${fs[0].a}-${fs[0].b}`;
+    });
+    await a.page.reload();
+    await continueRun(a.page);
+    await a.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await a.page.$('#intro-close')) await a.page.$eval('#intro-close', (x) => x.click());
+    await a.page.click('#tab-feuds');
+    await a.page.raw.waitForSelector('#feuds-board-title', { timeout: 10000 });
+    const before = await a.page.evaluate(() => ({ line: document.querySelector('#feuds-empty')?.textContent ?? '', rows: [...document.querySelectorAll('[id^="feud-row-"]')].map((r) => r.id) }));
+    await a.page.click('#feud-start');
+    const pick = await a.page.$$eval('#feud-start-table button[id^="feud-start-pick-"]', (xs, e) => xs.map((x) => x.id).find((id) => id !== `feud-start-pick-${e}`), ended);
+    const pair = pick.replace('feud-start-pick-', '');
+    await a.page.click('#' + pick);
+    await a.page.click('#feud-start-go');
+    await a.page.waitForTimeout(400);
+    if (!(await a.page.raw.$('#feuds-board-title'))) await a.page.click('#tab-feuds');
+    await a.page.waitForTimeout(200);
+    const listed = await a.page.evaluate((p) => { const r = document.getElementById(`feud-row-${p}`); return !!r && r.getBoundingClientRect().height > 0 && !/Ended/.test(r.textContent ?? ''); }, pair);
+    await a.ctx.close();
+    // (b) the Road to December's second week, confirmed: the week's report and the Inbox's masthead; the mail rows' kinds
+    const b = await fresh(browser);
+    await newRun(b.page);
+    await b.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await b.page.click('#delegate-run');
+    await b.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await b.page.$('#intro-close')) await b.page.click('#intro-close');
+    await b.page.click('#confirm-owner');
+    await b.page.waitForSelector('#call, #card-tab-loop, #book-main, #approve-run', { timeout: 60000 });
+    if (await b.page.raw.$('dialog.panel[open]')) await b.page.raw.click('#panel-close');
+    await b.page.raw.click('#tab-office');
+    await b.page.raw.waitForSelector('#office-report', { timeout: 10000 });
+    const md = (t) => ((m) => (m ? `${m[1].slice(0, 3)} ${m[2]}` : ''))(t.match(/([A-Z][a-z]+)\.? (\d{1,2})\b/));
+    const report = md(await b.page.$eval('#office-report h3', (x) => x.textContent));
+    await b.page.raw.click('#tab-inbox');
+    await b.page.raw.waitForSelector('#inbox-masthead', { timeout: 10000 });
+    const mast = md(await b.page.$eval('#inbox-masthead .im-date', (x) => x.textContent));
+    await b.page.raw.waitForSelector('.mail-row', { timeout: 10000 }).catch(() => {});
+    const kinds = await b.page.$$eval('.mail-row .k', (ks) => ks.map((k) => k.textContent.trim()));
+    await b.ctx.close();
+    // (c) a feud on hold: one of the pair suspended
+    const c = await fresh(browser);
+    await newRun(c.page);
+    await c.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const held = await c.page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const r = s.world.relationships.find((x) => x.program && s.world.wrestlers[x.a]?.status === 'active' && s.world.wrestlers[x.b]?.status === 'active');
+      s.world.wrestlers[r.a].status = 'suspended';
+      s.world.wrestlers[r.a].suspendedWeeksLeft = 2;
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return `${r.a}-${r.b}`;
+    });
+    await c.page.reload();
+    await continueRun(c.page);
+    await c.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await c.page.$('#intro-close')) await c.page.$eval('#intro-close', (x) => x.click());
+    await c.page.click('#tab-feuds');
+    await c.page.raw.waitForSelector('#feuds-board-title', { timeout: 10000 });
+    const hold = await c.page.evaluate((p) => {
+      const r = document.getElementById(`feud-row-${p}`);
+      return { row: !!r, chip: r?.querySelector('.fresh')?.textContent?.trim() ?? '', book: !!document.getElementById(`feud-book-${p}`), act: r?.querySelector('td:last-child')?.textContent?.trim() ?? '' };
+    }, held);
+    await c.ctx.close();
+    check(/No feuds running/.test(before.line) && before.rows.includes(`feud-row-${ended}`) && listed
+      && !!report && report === mast
+      && kinds.length > 0 && kinds.every((k) => k !== '') && kinds.some((k) => /^(Letter|Memo|Phone message|Telegram|Clipping)$/.test(k))
+      && hold.row && /hold/i.test(hold.chip) && !hold.book && /suspended/i.test(hold.act)
+      && a.errors.length === 0 && b.errors.length === 0 && c.errors.length === 0,
+      `the final review's fixes: a feud started from only ended ones is listed; the report's date is the masthead's; every mail row has its kind; an on-hold feud says why instead of Book this feud (${JSON.stringify({ ended, before, pair, listed, report, mast, kinds, held, hold, errors: [a.errors, b.errors, c.errors] })})`);
   }
   await browser.close();
   server.close();

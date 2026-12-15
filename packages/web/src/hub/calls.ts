@@ -89,7 +89,7 @@ export function callsFor(f: WeekFacts): Call[] {
     const line = parts.join(', ');
     optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title: `${cap(countWord(rest.length))} wrestlers want more money`, line: cap(line), panel: 'office', letter: grp.key });
   }
-  if (f.pricesDiffer) {
+  if (f.pricesDiffer && !f.pricesKept) {
     optional.push({ key: 'prices', kind: 'prices', stamp: 'optional', title: 'Ticket prices', line: `${f.bookerName} suggests a different price`, panel: 'office', letter: 'prices' });
   }
   if (f.headliner) {
