@@ -15,8 +15,8 @@ const ICON: Record<CallKind, string> = {
   underpaid: 'cash', prices: 'ticket', headliner: 'trophy', plans: 'flag', fault: 'alert',
 };
 
-/** The Open button's id: `call-open-<kind>`, and the underpaid one person each (`call-open-underpaid-<id>`). */
-export const callOpenId = (c: Call): string => (c.kind === 'underpaid' ? `call-open-underpaid-${c.key.slice('underpaid:'.length)}` : `call-open-${c.kind}`);
+/** The Open button's id: `call-open-<kind>`, and one underpaid wrestler's own call `call-open-underpaid-<id>` (the group's is `call-open-underpaid`). */
+export const callOpenId = (c: Call): string => (c.key.startsWith('underpaid:') ? `call-open-underpaid-${c.key.slice('underpaid:'.length)}` : `call-open-${c.kind}`);
 
 /** The stamp's words: the main event's own call is the player's ("Your call"), not an answer owed (A4). */
 function stampOf(c: Call): { text: string; icon: string | null } {

@@ -116,7 +116,10 @@ export function boutIdeas(view: BookerView, a: string, b: string, ctx: BoutConte
   const byId = new Map(view.roster.map((r) => [r.id, r] as const));
   const x = byId.get(a), y = byId.get(b);
   const prospect = (r: BookerRosterEntry | undefined) => (r ? r.est.persona + r.est.storytelling : 0);
-  const [best, other] = prospect(x) >= prospect(y) ? [a, b] : [b, a];
+  // A visiting star on terms is nobody's prospect (the 0.66.0 playtest): the star leaves when the dates are done, so the
+  // win that builds goes to the local wrestler (the manager's terms can still take it back, below).
+  const visiting = (r: BookerRosterEntry | undefined) => !!r?.attraction?.terms;
+  const [best, other] = visiting(x) !== visiting(y) ? (visiting(x) ? [b, a] : [a, b]) : prospect(x) >= prospect(y) ? [a, b] : [b, a];
   const gap = Math.abs(prospect(x) - prospect(y));
   const pair = view.pairs.get(pairKey(a, b));
   const since = pair?.program?.startWeek ?? -Infinity;

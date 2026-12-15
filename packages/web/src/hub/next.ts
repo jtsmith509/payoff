@@ -26,7 +26,9 @@ export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | n
 
   if (f.fault) return { label: 'Answer: That won\'t work', sub: f.fault.message, id: 'week-answer', act: 'panel', panel: 'step' };
 
-  const owed = calls.filter((c) => c.stamp === 'owed' && c.kind !== 'call');
+  // A plan stop's owed row (the 0.66.0 playtest (proposal A)) is worded by the planAsk branch below, as the button always
+  // said it. Stopgap: proposal B's plan check replaces this.
+  const owed = calls.filter((c) => c.stamp === 'owed' && c.kind !== 'call' && c.kind !== 'plans');
   const [first] = owed;
   if (first) {
     return owed.length === 1

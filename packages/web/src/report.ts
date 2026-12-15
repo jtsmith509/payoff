@@ -2,7 +2,7 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { JUDGED_EPISODES, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -342,7 +342,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   // Three Saturdays (D192): the owner's word on the visiting star, then his date this week.
   const visitor = [
     ...r.events.filter((e) => e.type === 'visitor').map((e) => visitorEventLine(e.payload as Parameters<typeof visitorEventLine>[0], (id) => nameIn(after, id), (i) => after.towns[i]?.name ?? `town ${i + 1}`)),
-    ...Object.keys(after.wrestlers).filter((id) => after.wrestlers[id]!.attraction?.deal).flatMap((id) => visitorDates(after, id).filter((d) => d.week === after.week).map((d) => visitorDateLine(nameIn(after, id), { ...d, townName: townIn(after, d.townId) }))),
+    ...Object.keys(after.wrestlers).filter((id) => after.wrestlers[id]!.attraction?.deal).flatMap((id) => visitorDates(after, id).filter((d) => d.week === after.week).map((d) => visitorDateLine(nameIn(after, id), { ...d, townName: townIn(after, d.townId) }, pronounsOf(after.characters[id]).his))),
   ].filter(Boolean);
   // The Television Bids (D197): the counter, the answers and the new market's Saturday, in the order they happened.
   const offerOf = (id: string) => after.bids?.offers.find((o) => o.id === id);
