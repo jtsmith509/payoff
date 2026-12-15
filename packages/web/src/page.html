@@ -1573,7 +1573,45 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
   .title-hero.painted .cover-col { position: relative; z-index: 1; }
   .title-hero.painted ~ .title-rare > *, .title-hero.painted ~ .title-beta { position: relative; background: var(--surface); color: var(--ink); border-radius: 6px; padding: 10px 14px; box-sizing: border-box; }
 }
-/* The title's card and Settings & info (D222): the page's dialog, narrower. */
+/* Settings (BACKLOG 94 pass 1): the system's own screen in the title's navy, tabs down the side (a row on a phone),
+   Sound and Motion as switches. The same navy in either theme. */
+body:has(.settings) { background: #142337; }
+.settings { --ink: #f3ead8; --ink-2: #e6dcc6; --muted: #aab6c8; --line: rgba(243, 234, 216, .16); --line-2: rgba(243, 234, 216, .32); --surface: #1b2d45; --sunken: #20354f; --accent-text: #f0b9a3; --focus: #f0b9a3;
+  color: var(--ink); max-width: 880px; margin: 0 auto; padding-top: 18px; display: grid; gap: 18px; }
+.settings-head { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
+.settings-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; line-height: 1; }
+.settings-head h2 { font-size: 18px; color: var(--ink-2); font-weight: 600; margin: 0; }
+.settings-head .quiet { margin-left: auto; color: var(--muted); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; font-size: 13.5px; }
+.settings-head .quiet:hover { color: var(--ink); }
+.settings-body { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; align-items: start; }
+.settings-tabs { display: grid; gap: 2px; }
+.settings-tabs [role="tab"] { background: none; border: 0; border-radius: 0; text-align: left; padding: 10px 14px; font-family: var(--display); font-weight: 750; font-size: 17px; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); box-shadow: inset 3px 0 0 transparent; }
+.settings-tabs [role="tab"]:hover { color: var(--ink); background: var(--sunken); }
+.settings-tabs [role="tab"][aria-selected="true"] { color: var(--ink); background: var(--surface); box-shadow: inset 3px 0 0 var(--p-red); }
+.settings-tabs [role="tab"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.settings-pane { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px 22px 22px; min-width: 0; }
+.settings-pane p { margin: 0; }
+.settings-pane .title-foot, .settings-pane #credits { display: grid; gap: 10px; font-size: 14px; color: var(--ink-2); }
+.set-head { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; color: var(--muted); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.set-text { display: grid; gap: 2px; min-width: 0; }
+.set-name { font-weight: 650; font-size: 16px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; flex: none; background: none; border: 0; padding: 4px; color: var(--ink); font-weight: 600; }
+.switch-track { position: relative; width: 44px; height: 24px; border-radius: 12px; background: rgba(243, 234, 216, .22); transition: background .15s; }
+.switch-knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #f3ead8; transition: transform .15s; }
+.switch.on .switch-track { background: var(--p-red); }
+.switch.on .switch-knob { transform: translateX(20px); }
+.switch-word { min-width: 2em; text-align: left; }
+.switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+:root[data-motion="off"] .switch-track, :root[data-motion="off"] .switch-knob { transition: none; }
+@media (max-width: 640px) {
+  .settings-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .settings-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line-2); }
+  .settings-tabs [role="tab"] { text-align: center; padding: 10px 4px; font-size: 15px; box-shadow: inset 0 -3px 0 transparent; }
+  .settings-tabs [role="tab"][aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--p-red); }
+  .settings-pane { padding: 14px 16px 18px; }
+}
+/* The title's Continue card (D222): the page's dialog, narrower. */
 .file-dialog.title-dialog { width: min(400px, calc(100vw - 32px)); gap: 14px; }
 .title-dialog p { margin: 0; }
 .cm-detail { display: grid; gap: 3px; color: var(--ink-2); }

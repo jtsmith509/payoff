@@ -337,7 +337,7 @@ async function toShowRun(browser, { motionOff = false, ordinary = false, viewpor
   const x = await fresh(browser, undefined, { show: true });
   const { page } = x;
   if (viewport) await page.setViewportSize(viewport);
-  if (motionOff) { await titleInfo(page); await page.click('#motion-toggle'); await page.keyboard.press('Escape'); await page.waitForSelector('#title-info-dialog[open]', { state: 'detached' }).catch(() => {}); }
+  if (motionOff) { await titleInfo(page); await page.click('#motion-toggle'); await settingsBack(page); }
   await page.click('#new-game');
   await page.click('#scenario-sandbox-year');
   await page.click('#start-scenario');
@@ -499,11 +499,14 @@ async function continueDetail(page) {
   await page.waitForSelector('#continue-menu', { state: 'detached' });
   return detail;
 }
-/** The title's fine print is in Settings & info (D222): open the panel (Escape closes it). */
-async function titleInfo(page) {
-  if (await page.$('#title-info-dialog[open]')) return;
-  await page.click('#title-info');
-  await page.waitForSelector('#title-info-dialog[open]');
+/** Settings is a screen of its own (BACKLOG 94 pass 1): open it from the title on the tab asked (settingsBack returns). */
+async function titleInfo(page, tab = 'options') {
+  if (!(await page.$('#settings'))) { await page.click('#title-info'); await page.waitForSelector('#settings'); }
+  if ((await page.getAttribute(`#tab-${tab}`, 'aria-selected')) !== 'true') await page.click(`#tab-${tab}`);
+}
+async function settingsBack(page) {
+  await page.click('#settings-back');
+  await page.waitForSelector('#title-info');
 }
 /** A week that opens on the call (BACKLOG 78) folds the Office to one line: its Change reopens the Office. */
 async function openOffice(page) {
@@ -3521,12 +3524,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.startsWith(PAGE.replace(/\/payoff\.html$/, '')) || u.startsWith('data:')) return r.continue(); outside.push(u); return r.abort(); });
     const resp = await page.reload();
     const csp = resp.headers()['content-security-policy'] ?? '';
-    await titleInfo(page);
+    await titleInfo(page, 'about');
     const fonts = await page.evaluate(async () => { await document.fonts.ready; return { display: document.fonts.check('800 40px "Big Shoulders Display"'), body: document.fonts.check('400 16px "Public Sans"'), loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')) }; });
-    const foot = await page.textContent('#title-foot');
+    let foot = await page.textContent('#title-foot');
+    await titleInfo(page, 'credits');
+    foot += await page.textContent('#credits');
+    await titleInfo(page, 'feedback');
     const mail = await page.$eval('#feedback-title', (a) => a.getAttribute('href'));
     const licences = await page.$eval('#font-licences', (e) => e.textContent).catch(() => '');
-    await page.keyboard.press('Escape');
+    await settingsBack(page);
     check(/default-src 'none'/.test(csp) && /font-src data:/.test(csp) && resp.headers()['x-robots-tag'] === 'noindex, nofollow', `the site is served with its content policy and no indexing (${csp.slice(0, 60)}…)`);
     check(outside.length === 0 && fonts.display && fonts.body && fonts.loaded.includes('Big Shoulders Display') && fonts.loaded.includes('Public Sans')
       && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20feedback$/.test(mail) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 10 && errors.length === 0,
@@ -6548,18 +6554,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const same = (await page.$eval('#ap-a svg', picture)) === first;
     await page.goto(PAGE);
     await titleInfo(page);
-    const on = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle') };
+    const on = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.getAttribute('#motion-toggle', 'aria-checked') };
     await page.click('#motion-toggle');
     await page.reload();
     await titleInfo(page);
-    const off = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle'), pressed: await page.getAttribute('#motion-toggle', 'aria-pressed') };
+    const off = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.getAttribute('#motion-toggle', 'aria-checked'), pressed: await page.getAttribute('#motion-toggle', 'aria-checked') };
     await page.goto(`${PAGE}?arena`);
     await page.waitForSelector('#arena-preview');
     const stillAnim = await page.$eval('#ap-c .ai-g3', (e) => window.getComputedStyle(e).animationName);
     await ctx.close();
     const [light, , sold] = houses;
     check(houses.length === 3 && light.far < sold.far && light.ringside > light.far && !light.sro && sold.far === 1 && sold.side === 1 && sold.ringside === 1 && sold.sro && houses.every((x) => !/\d/.test(x.text) && Number.isInteger(x.scale))
-      && skipped === 0 && same && on.motion === 'on' && on.text === 'Motion: on' && off.motion === 'off' && off.text === 'Motion: off' && off.pressed === 'false' && stillAnim === 'none' && errors.length === 0,
+      && skipped === 0 && same && on.motion === 'on' && on.text === 'true' && off.motion === 'off' && off.text === 'false' && off.pressed === 'false' && stillAnim === 'none' && errors.length === 0,
       `the arena's house: three houses in one shot with no numbers, the back rows empty when light and a standing row when sold out, the same each time; Escape skips; Motion off holds every scene still through a reload (${JSON.stringify({ houses: houses.map((x) => ({ ...x, text: undefined })), skipped, same, on, off, stillAnim })})`);
   }
   // 97. The week turn (D167 slice 2): Continue opens the Office with the road to the week's first stop (the day, the hall,
@@ -7329,9 +7335,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.waitForSelector('#new-game');
     const ownBefore = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
-    await titleInfo(page);
+    await titleInfo(page, 'about');
     const stamp = await page.$eval('#build-stamp', (e) => e.textContent);
-    await page.keyboard.press('Escape');
+    await settingsBack(page);
     await page.click('#playtests summary');
     await page.click('#playtest-open-c6-w14');
     await page.waitForSelector('#test-banner', { timeout: 120000 });
@@ -7409,10 +7415,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 0, assignments: [{ id: 'c6-w14', position: 'c6-w14', cohorts: ['*'], open: true }], replies: [], progress: [] }, requests: [], failNext: false };
     const { ctx, page, errors } = await fresh(browser);
-    await titleInfo(page);
+    await titleInfo(page, 'feedback');
     await page.waitForSelector('button#feedback-title');
-    const title = await page.evaluate(() => ({ privacy: document.querySelector('#privacy-note')?.textContent ?? '', mailto: !!document.querySelector('a#feedback-title') }));
-    await page.keyboard.press('Escape');
+    const mailto = !!(await page.$('a#feedback-title'));
+    await titleInfo(page, 'about');
+    const title = { privacy: await page.textContent('#privacy-note'), mailto };
+    await settingsBack(page);
     await page.evaluate(() => { document.querySelector('#playtests').open = true; });
     await page.click('#playtest-open-c6-w14');
     await page.waitForSelector('#test-banner', { timeout: 120000 });
@@ -7471,15 +7479,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const replies = [{ id: 4, created: Date.UTC(2026, 11, 3), assignment: 'c6-w26', week: 26, text: 'I thought I needed 20.50 tonight.', reply: 'It needed 16.87: the average of six.', replied: Date.UTC(2026, 11, 4), reply_seen: null }];
     betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 1, assignments, replies, progress: [{ assignment: 'c6-w26', started: 1, finished: 2 }] }, requests: [], failNext: false };
     const { ctx, page, errors } = await fresh(browser);
-    await titleInfo(page);
+    await titleInfo(page, 'about');
     await page.waitForSelector('#tester-line');
+    const line = await page.textContent('#tester-line'), ownerLink = !!(await page.$('#owner-open'));
+    await settingsBack(page);
     const home = await page.evaluate(() => ({
-      line: document.querySelector('#tester-line')?.textContent ?? '', open: (document.querySelector('#playtests'))?.open ?? false,
+      open: (document.querySelector('#playtests'))?.open ?? false,
       summary: document.querySelector('#playtests summary')?.textContent ?? '', items: [...document.querySelectorAll('#playtests li')].map((li) => li.id),
       done: document.querySelector('#playtest-state-c6-w26')?.textContent ?? '', fresh: document.querySelector('#playtest-state-road-easy-1')?.textContent ?? null,
-      replies: document.querySelector('#replies-title')?.textContent ?? '', reply: document.querySelector('#reply-4')?.textContent ?? '', owner: !!document.querySelector('#owner-open'),
+      replies: document.querySelector('#replies-title')?.textContent ?? '', reply: document.querySelector('#reply-4')?.textContent ?? '',
     }));
-    await page.keyboard.press('Escape');
+    Object.assign(home, { line, owner: ownerLink });
     await page.click('#replies-seen');
     const read = await page.evaluate(() => ({ title: document.querySelector('#replies-title')?.textContent ?? '', button: !!document.querySelector('#replies-seen'), focus: document.activeElement?.id ?? '' }));
     const seenPosted = betaApi.requests.some((r) => r.path === '/api/seen' && r.method === 'POST');
@@ -7501,9 +7511,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       saves: { 2: JSON.stringify({ v: 2, note: 'a saved game' }) },
     };
     const o = await fresh(browser);
-    await titleInfo(o.page);
-    await o.page.waitForSelector('#owner-open');
+    await o.page.waitForSelector('#playtests');
     const ownerMenu = await o.page.evaluate(() => ({ shut: document.querySelector('#playtest-for-shut')?.textContent ?? '', all: document.querySelector('#playtest-for-c6-w26')?.textContent ?? '' }));
+    await titleInfo(o.page, 'about');
+    await o.page.waitForSelector('#owner-open');
     await o.page.click('#owner-open');
     await o.page.waitForSelector('#report-2');
     const list = await o.page.evaluate(() => ({
@@ -7524,7 +7535,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await o.page.waitForFunction(() => /Saved ana@example\.com: cohort B/.test(document.querySelector('#owner-notice')?.textContent ?? ''));
     const posts = betaApi.requests.filter((r) => r.method === 'POST').map((r) => [r.path, r.body]);
     await o.page.click('#owner-back');
-    await o.page.waitForSelector('#new-game');
+    await o.page.waitForSelector('#settings');
     const backFocus = await o.page.evaluate(() => document.activeElement?.id ?? '');
     check(/^Signed in as Ana · cohort A$/.test(home.line) && home.open && home.summary === 'Playtest assignments' && home.items.join() === 'playtest-c6-w26,playtest-road-easy-1' && /Answered/.test(home.done) && home.fresh === null
       && /1 new/.test(home.replies) && /New/.test(home.reply) && /16\.87/.test(home.reply) && /I thought I needed/.test(home.reply) && !home.owner
@@ -7536,7 +7547,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /not read yet: Good call/.test(replied.text) && /Reply sent/.test(replied.notice)
       && file !== null && JSON.parse(file).note === 'a saved game'
       && JSON.stringify(posts) === JSON.stringify([['/api/admin/reply', { id: 2, reply: 'Good call: it settled the feud.' }], ['/api/admin/tester', { id: 'ana-sub', cohort: 'B', name: 'Ana' }]])
-      && backFocus === 'title-info' && errors.length === 0 && o.errors.length === 0,
+      && backFocus === 'owner-open' && errors.length === 0 && o.errors.length === 0,
       `Beta home and owner page: assignments by state, replies read, a fresh campaign, reports with context, a reply, the attached game, a cohort (${JSON.stringify({ home, read, seenPosted, camp, started, ownerMenu, list, filtered, replied, file, posts, backFocus, errors, oerrors: o.errors })})`);
     betaApi = null;
     await o.ctx.close();
@@ -7552,13 +7563,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     page.on('request', (q) => { if (/^https?:\/\/[^/]+\/api(\/|$)/.test(q.url())) api.push(q.url()); });
     await page.reload();
     await page.waitForSelector('#play-demo');
-    await titleInfo(page);
     const title = await page.evaluate(() => ({
       kicker: document.querySelector('.kicker')?.textContent ?? '', primary: document.querySelector('#play-demo')?.classList.contains('primary') ?? false,
       detail: document.querySelector('#play-demo')?.title ?? '', newPrimary: document.querySelector('#new-game')?.classList.contains('primary') ?? null,
-      playtests: !!document.querySelector('#playtests'), mail: document.querySelector('a#feedback-title')?.getAttribute('href') ?? '', privacy: document.querySelector('#privacy-note')?.textContent ?? '',
+      playtests: !!document.querySelector('#playtests'),
     }));
-    await page.keyboard.press('Escape');
+    await titleInfo(page, 'feedback');
+    title.mail = (await page.getAttribute('a#feedback-title', 'href')) ?? '';
+    await titleInfo(page, 'about');
+    title.privacy = await page.textContent('#privacy-note');
+    await settingsBack(page);
     await page.click('#play-demo');
     await page.waitForSelector('#to-menu', { timeout: 60000 });
     const run = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december') ?? 'null'); return { week: document.querySelector('#mast-week')?.textContent ?? '', difficulty: g?.difficulty ?? null, scenario: g?.scenario?.id ?? null, seed: g?.world?.identity?.seed ?? null }; });
@@ -13703,7 +13717,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await R.click('#panel-close').catch(() => {});
       await page.waitForTimeout(200);
     };
-    const toggle = async () => { await page.reload(); await titleInfo(page); await page.click('#motion-toggle'); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.click('#continue'); await page.click('#resume'); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
+    const toggle = async () => { await page.reload(); await titleInfo(page); await page.click('#motion-toggle'); await page.waitForTimeout(100); await settingsBack(page); await page.click('#continue'); await page.click('#resume'); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
     await slide('on');
     await toggle();
     await slide('off');
@@ -13960,8 +13974,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 210. The title on one screen (D222): with a game to continue, at 1280×800 and 1440×900 the title has no vertical
   // scroll, the menu sits in the painting's cover column, nothing is printed under a button and nothing but the beta's
   // panels follows the painting. Continue opens the card naming your game (focus on Resume; labelled and described;
-  // Escape back to Continue); Settings & info opens the panel with Motion, feedback, the build, privacy and Credits in
-  // that order (focus on Motion, which toggles in place; Escape back to the link); Other saves goes to Load Game. On a
+  // Escape back to Continue); Settings opens its own screen (focus on the Options tab; Motion toggles in place; About,
+  // Credits and Feedback hold the fine print; Back returns to the link); Other saves goes to Load Game. On a
   // 390×844 phone the buttons sit under the painting, the card fits, and nothing scrolls sideways; Resume enters the
   // game, and the title it leaves to has no dialog open.
   {
@@ -14003,24 +14017,22 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const cardBack = await page.evaluate(() => document.activeElement?.id);
     if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Harbor City Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December · Normal/.test(card.desc)
       || card.resume.trim() !== 'Resume' || !card.other || cardBack !== 'continue') bad.push({ card, cardBack });
-    // The panel: the fine print, in order of use; Motion toggles without closing it.
-    await page.click('#title-info');
-    await page.waitForSelector('#title-info-dialog[open]');
-    const ids = ['motion-toggle', 'feedback-note', 'build-stamp', 'privacy-note', 'credits'];
-    const panel = await page.evaluate((ids) => {
-      const d = document.getElementById('title-info-dialog'), els = ids.map((id) => document.getElementById(id));
-      return { focus: document.activeElement?.id, foot: !!d.querySelector('#title-foot'), inside: els.map((e) => !!e && d.contains(e)), ordered: els.every((e, k) => k === 0 || (els[k - 1] && e && (els[k - 1].compareDocumentPosition(e) & 4 /* follows */))),
-        text: d.textContent, label: document.getElementById(d.getAttribute('aria-labelledby') ?? '')?.textContent ?? '' };
-    }, ids);
-    const motionWas = await page.textContent('#motion-toggle');
+    // Settings (BACKLOG 94): its own screen; the fine print sits under About, Credits and Feedback; Motion toggles in place.
+    await titleInfo(page);
+    const panel = await page.evaluate(() => ({ focus: document.activeElement?.id, label: document.getElementById('settings-title')?.textContent ?? '', motion: !!document.querySelector('#settings-options #motion-toggle') }));
+    const motionWas = await page.getAttribute('#motion-toggle', 'aria-checked');
     await page.click('#motion-toggle');
-    const toggled = await page.evaluate(() => ({ open: !!document.querySelector('#title-info-dialog[open]'), focus: document.activeElement?.id, text: document.getElementById('motion-toggle')?.textContent ?? '' }));
+    const toggled = { open: !!(await page.$('#settings')), focus: await page.evaluate(() => document.activeElement?.id), text: await page.getAttribute('#motion-toggle', 'aria-checked') };
     await page.click('#motion-toggle');
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('#title-info-dialog', { state: 'detached' });
+    const panes = {};
+    for (const [tab, ids] of [['about', ['title-foot', 'build-stamp', 'privacy-note']], ['credits', ['credits']], ['feedback', ['feedback-note']]]) {
+      await titleInfo(page, tab);
+      panes[tab] = await page.evaluate((ids) => ({ inside: ids.map((id) => !!document.querySelector(`.settings-pane #${id}`)), text: document.querySelector('.settings-pane')?.textContent ?? '' }), ids);
+    }
+    await settingsBack(page);
     const panelBack = await page.evaluate(() => document.activeElement?.id);
-    if (panel.focus !== 'motion-toggle' || !panel.foot || !panel.inside.every(Boolean) || !panel.ordered || !/© 2026/.test(panel.text) || !/Settings & info/.test(panel.label)
-      || !toggled.open || toggled.focus !== 'motion-toggle' || toggled.text === motionWas || panelBack !== 'title-info') bad.push({ panel: { ...panel, text: panel.text.slice(0, 200) }, toggled, panelBack });
+    if (panel.focus !== 'tab-options' || !panel.motion || panel.label.trim() !== 'Settings' || !Object.values(panes).every((p) => p.inside.every(Boolean)) || !/© 2026/.test(panes.about.text)
+      || !toggled.open || toggled.focus !== 'motion-toggle' || toggled.text === motionWas || panelBack !== 'title-info') bad.push({ panel, toggled, panes: JSON.stringify(panes).slice(0, 300), panelBack });
     // Other saves: Load Game.
     await page.click('#continue');
     await page.click('#other-saves');
@@ -14046,11 +14058,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (left) bad.push({ left });
     await ctx.close();
     check(bad.length === 0 && errors.length === 0,
-      `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings & info (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
+      `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
   }
   // 230. The match show opens after a big Saturday's Run (the match-show plan, Task 7): the bout line, a painted frame,
   // then Show results now closes it onto the results from the top, and the results' arena reveal plays only after that. Sound is
-  // toggled mid-show: the button's aria-pressed changes at once, and the title's Settings & info agrees after.
+  // toggled mid-show: the button's aria-pressed changes at once, and the title's Settings agrees after.
   {
     const { ctx, page, errors } = await toShowRun(browser);
     await showUp(page);
@@ -14073,11 +14085,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await titleInfo(page);
     await page.waitForSelector('#sound-toggle');
-    const foot = await page.evaluate(() => ({ pressed: document.querySelector('#sound-toggle').getAttribute('aria-pressed'), label: document.querySelector('#sound-toggle').textContent }));
+    const foot = await page.evaluate(() => ({ pressed: document.querySelector('#sound-toggle').getAttribute('aria-checked'), label: document.querySelector('#sound-toggle').textContent }));
     await ctx.close();
     check(open.modal && total >= 2 && /^Bout 1 of \d+/.test(open.live) && first.length > 0 && painted === true && open.sound === 'true' && behind.scene && behind.anim === 0
       && muted.pressed === 'false' && muted.stored === 'off' && /off/.test(muted.label)
-      && topOk(top) && !file.show && file.results && after.results && after.anim > 0 && foot.pressed === 'false' && foot.label === 'Sound: off' && errors.length === 0,
+      && topOk(top) && !file.show && file.results && after.results && after.anim > 0 && foot.pressed === 'false' && /Off$/.test(foot.label.trim()) && errors.length === 0,
       `a big Saturday's Run opens the match show on its first bout with a painted frame; Show results now lands on the results from the top (no Show File opens, its link is there), whose arena reveal plays once the show is gone; Sound toggled mid-show agrees in the footer (${JSON.stringify({ open, first, painted, behind, muted, top, file, after, foot, errors })})`);
   }
   // 231. Next bout and Escape, on a 360 × 800 phone (Task 7): the Next bout button moves from bout to bout; the dialog
@@ -14758,6 +14770,44 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       }
     }
     check(phone.every((p) => p.sw <= p.cw && p.next && p.below) && errors.length === 0, `on a phone the chosen campaign opens under its row, nothing scrolls sideways (${JSON.stringify(phone)})`);
+    await ctx.close();
+  }
+  // 248. Settings as an options screen (BACKLOG 94 pass 1): the title's Settings opens a screen of four tabs on Options,
+  // where Sound and Motion are switches; a switch keeps its tab and focus and is kept in this browser; the arrows and End
+  // move between tabs; Back returns to the title's Settings link; no dialog is left; and a phone has no sideways scroll.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.click('#title-info');
+    await page.waitForSelector('#settings');
+    const open0 = await page.evaluate(() => ({ tabs: document.querySelectorAll('#settings [role="tab"]').length, options: document.getElementById('tab-options')?.getAttribute('aria-selected'),
+      focus: document.activeElement?.id, sound: document.getElementById('sound-toggle')?.getAttribute('role'), motion: document.getElementById('motion-toggle')?.getAttribute('role'),
+      link: document.getElementById('title-info')?.textContent ?? null, dialog: !!document.getElementById('title-info-dialog') }));
+    const was = await page.getAttribute('#motion-toggle', 'aria-checked');
+    await page.click('#motion-toggle');
+    const flipped = { checked: await page.getAttribute('#motion-toggle', 'aria-checked'), focus: await page.evaluate(() => document.activeElement?.id), options: await page.getAttribute('#tab-options', 'aria-selected') };
+    check(open0.tabs === 4 && open0.options === 'true' && open0.focus === 'tab-options' && open0.sound === 'switch' && open0.motion === 'switch' && !open0.dialog
+      && flipped.checked !== was && flipped.focus === 'motion-toggle' && flipped.options === 'true' && errors.length === 0,
+      `Settings opens on Options with Sound and Motion as switches; a switch keeps its tab and focus (${JSON.stringify({ open0, was, flipped })})`);
+    await page.reload();
+    await page.waitForSelector('#title-info');
+    const linkText = (await page.textContent('#title-info')).trim();
+    await page.click('#title-info');
+    await page.waitForSelector('#settings');
+    const kept = await page.getAttribute('#motion-toggle', 'aria-checked');
+    await page.focus('#tab-options');
+    await page.keyboard.press('ArrowRight');
+    const about = { selected: await page.getAttribute('#tab-about', 'aria-selected'), focus: await page.evaluate(() => document.activeElement?.id), build: await page.isVisible('#build-stamp') };
+    await page.keyboard.press('End');
+    const end = { selected: await page.getAttribute('#tab-feedback', 'aria-selected'), focus: await page.evaluate(() => document.activeElement?.id), note: await page.isVisible('#feedback-note') };
+    check(linkText === 'Settings' && kept === flipped.checked && about.selected === 'true' && about.focus === 'tab-about' && about.build && end.selected === 'true' && end.focus === 'tab-feedback' && end.note && errors.length === 0,
+      `Motion is kept after a reload; ArrowRight and End move between the tabs (${JSON.stringify({ linkText, kept, about, end })})`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    await page.click('#settings-back');
+    await page.waitForSelector('#title-info');
+    const back = { focus: await page.evaluate(() => document.activeElement?.id), settings: !!(await page.$('#settings')), dialog: !!(await page.$('#title-info-dialog')) };
+    check(phone.sw <= phone.cw && back.focus === 'title-info' && !back.settings && !back.dialog && errors.length === 0, `Back returns to the title's Settings link; no sideways scroll at 390 px (${JSON.stringify({ phone, back })})`);
     await ctx.close();
   }
   // 226. New Game opens on the sandbox (D225, kept by BACKLOG 94 pass 1): A year from scratch is chosen, its Start reading

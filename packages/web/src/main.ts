@@ -91,7 +91,7 @@ import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, pre
 import { ROAD, SANDBOX, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
-import { campaignLength } from './front';
+import { campaignLength, tabStep } from './front';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
@@ -269,7 +269,7 @@ let setupError = '';
 /** Asking before a new run replaces a game in progress. */
 let confirmReplace = false;
 /** The title's open dialog (D222): Continue's card for your game, or Settings & info. */
-let titleMenu: 'continue' | 'info' | null = null;
+let titleMenu: 'continue' | null = null;
 /** An element to focus after the next render (navigation between screens). */
 let focusAfter: string | null = null;
 /** Set when a matchup is picked: the render that follows scrolls the whole bout into view where it fits (the desk review). */
@@ -280,7 +280,7 @@ let boutIntoView = false;
 
 let game: Save | null = null;
 let step: StepResult | null = null;
-let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' | 'owner' = 'title';
+let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' | 'owner' | 'settings' = 'title';
 /** The week the autosave was last written at: a new week backs the old autosave up first (D132 K1). */
 let savedWeek: number | null = null;
 /** A message on the Load Game screen (an import, a rebuild that failed). */
@@ -2661,7 +2661,7 @@ function renderScreen(): void {
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   // A panel whose call is gone closes before anything is drawn (hub T5, A3).
   if (panel && game && (screen === 'play' || screen === 'end')) settlePanel();
-  const content = screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen();
+  const content = screen === 'title' ? titleScreen() : screen === 'settings' ? settingsScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen();
   // In a game, the frame goes around the page (hub T4): built after it, from the state the page has just settled.
   frameContent = game && (screen === 'play' || screen === 'end') ? content : null;
   // The panel's nodes are built after the page's, from the same state; refreshFrame reuses them.
@@ -2695,7 +2695,7 @@ function renderScreen(): void {
       app.append(dlg);
       dlg.showModal();
       const at = [focusAfter, focusedId].find((id) => id && dlg.querySelector(`#${CSS.escape(id)}`));
-      const to = at ?? (titleMenu === 'continue' ? 'resume' : 'motion-toggle');
+      const to = at ?? 'resume';
       focusAfter = null;
       document.getElementById(to)?.focus();
       return;
@@ -2801,6 +2801,10 @@ function autosaveProblem(): string | null {
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
 function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+/** Settings (BACKLOG 94 pass 1): its own screen, opening on Options each visit, focus on that tab. */
+type SettingsTab = 'options' | 'about' | 'credits' | 'feedback';
+let settingsTab: SettingsTab = 'options';
+function goSettings(): void { titleMenu = null; settingsTab = 'options'; screen = 'settings'; focusAfter = 'tab-options'; render(); window.scrollTo({ top: 0 }); }
 function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; loadPick = null; loadDeleting = null; focusAfter = 'load-title'; render(); }
 /** New Game opens on A year from scratch each time (D225): a storyline chosen earlier, or the demo's Road, doesn't carry over. */
 function goSetup(): void { chooseScenario(SANDBOX); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
@@ -2851,21 +2855,64 @@ function titleScreen(): HTMLElement[] {
           // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
           h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: goLoad }, 'Load Game')),
           h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || draft ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
-          h('div', { class: 'menu-item title-more' }, h('button', { class: 'link', id: 'title-info', 'aria-haspopup': 'dialog', onclick: () => { titleMenu = 'info'; render(); } }, 'Settings & info'))))),
+          h('div', { class: 'menu-item title-more' }, h('button', { class: 'link', id: 'title-info', onclick: goSettings }, 'Settings'))))),
     rare.length ? h('div', { class: 'title-rare' }, rare) : null,
     // Beta testers' playtests and replies stay below the title.
     beta.length ? h('div', { class: 'title-beta' }, beta) : null)];
 }
+const SETTINGS_TABS: readonly (readonly [SettingsTab, string])[] = [['options', 'Options'], ['about', 'About'], ['credits', 'Credits'], ['feedback', 'Feedback']];
+/**
+ * Settings (BACKLOG 94 pass 1), in the title's navy: tabs down the side (a row across the top on a phone) as a real tablist,
+ * the arrows, Home and End moving between them. Options holds Sound and Motion as switches, kept in this browser; About
+ * the build, privacy, copyright and the tester's line (I146's fine print, `#title-foot`); Credits; and Feedback.
+ */
+function settingsScreen(): HTMLElement[] {
+  const pick = (k: SettingsTab) => { settingsTab = k; focusAfter = `tab-${k}`; render(); };
+  const onKey = (e: KeyboardEvent) => {
+    const to = tabStep(e.key, SETTINGS_TABS.findIndex(([k]) => k === settingsTab), SETTINGS_TABS.length);
+    if (to === null) return;
+    e.preventDefault();
+    pick(SETTINGS_TABS[to]![0]);
+  };
+  const sw = (id: string, name: string, on: boolean, note: string, flip: () => void) => h('div', { class: 'set-row' },
+    h('div', { class: 'set-text' }, h('span', { class: 'set-name', id: `${id}-name` }, name), h('span', { class: 'note', id: `${id}-note` }, note)),
+    h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': `${id}-note`, onclick: () => { flip(); focusAfter = id; render(); } },
+      h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
+  const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
+    sw('sound-toggle', 'Sound', soundOn(), 'The bell, the crowd and the cues in the match show.', () => setSound(!soundOn())),
+    sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
+    h('p', { class: 'note' }, 'Kept in this browser.')]
+    : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
+      h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
+      h('p', { id: 'privacy-note' }, betaMe
+        ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
+        : 'Payoff collects nothing: your games are saved only in this browser.'),
+      h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
+      betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
+        betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: openOwner }, 'Reports and testers')] : null) : null)]
+    : settingsTab === 'credits' ? [h('div', { id: 'credits' },
+      h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1.'),
+      h('p', {}, 'Every name, promotion and event in the game is invented.'))]
+    : [h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')])];
+  return [h('section', { class: 'settings', id: 'settings', 'aria-labelledby': 'settings-title' },
+    h('div', { class: 'settings-head' },
+      h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'settings-title', tabindex: -1 }, 'Settings'),
+      h('button', { class: 'link quiet', id: 'settings-back', onclick: () => goTitle('title-info') }, ic('back'), 'Back')),
+    h('div', { class: 'settings-body' },
+      h('div', { class: 'settings-tabs', role: 'tablist', 'aria-label': 'Settings' }, SETTINGS_TABS.map(([k, label]) =>
+        h('button', { role: 'tab', id: `tab-${k}`, 'aria-selected': String(k === settingsTab), 'aria-controls': `settings-${k}`, tabindex: k === settingsTab ? 0 : -1, onclick: () => pick(k), onkeydown: onKey }, label))),
+      h('div', { class: 'settings-pane', role: 'tabpanel', id: `settings-${settingsTab}`, 'aria-labelledby': `tab-${settingsTab}` }, pane)))];
+}
+
 /**
  * The title's dialogs (D222), like the page's others: Escape or Close shuts them, and focus goes back to what opened
  * them. Continue's card names your game, read from the autosave as it is now, with Resume (which reads it again when
- * pressed) and Other saves; Settings & info holds the Motion setting, feedback, and the build, privacy, copyright and
- * credits that were the title's fine print (`#title-foot`, I146).
+ * pressed) and Other saves. Settings is a screen of its own (BACKLOG 94 pass 1).
  */
-function titleMenuDialog(which: 'continue' | 'info'): HTMLDialogElement | null {
-  const shut = () => { focusAfter = which === 'continue' ? 'continue' : 'title-info'; titleMenu = null; render(); };
+function titleMenuDialog(which: 'continue'): HTMLDialogElement | null {
+  const shut = () => { focusAfter = 'continue'; titleMenu = null; render(); };
   const head = (id: string, text: string) => h('div', { class: 'row', style: 'justify-content: space-between' }, h('h2', { class: 'label', id }, text),
-    h('button', { class: 'ghost', id: `${which === 'continue' ? 'continue-menu' : 'title-info'}-close`, onclick: shut }, 'Close'));
+    h('button', { class: 'ghost', id: 'continue-menu-close', onclick: shut }, 'Close'));
   if (which === 'continue') {
     const saved = rejectedSave === null ? resumableSave() : null;
     if (!saved) return null;
@@ -2881,27 +2928,7 @@ function titleMenuDialog(which: 'continue' | 'info'): HTMLDialogElement | null {
         h('button', { class: 'link', id: 'other-saves', onclick: goLoad }, 'Other saves'),
         h('button', { class: 'primary', id: 'resume', onclick: () => { titleMenu = null; continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Resume'))) as HTMLDialogElement;
   }
-  return h('dialog', { class: 'file-dialog title-dialog', id: 'title-info-dialog', 'aria-labelledby': 'title-info-title', oncancel: (e: Event) => { e.preventDefault(); shut(); } },
-    head('title-info-title', 'Settings & info'),
-    // In order of use (D222): the setting, feedback, then the fine print. Ownership, privacy and the typefaces' licence (I146).
-    h('div', { class: 'title-foot', id: 'title-foot' },
-      h('p', {}, h('button', { class: 'link', id: 'motion-toggle', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); focusAfter = 'motion-toggle'; render(); } },
-        `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
-      // The match show's sound (the match-show plan, Task 6), beside Motion: kept in this browser, as Motion is.
-      h('p', {}, h('button', { class: 'link', id: 'sound-toggle', 'aria-pressed': String(soundOn()), onclick: () => { setSound(!soundOn()); focusAfter = 'sound-toggle'; render(); } },
-        `Sound: ${soundOn() ? 'on' : 'off'}`)),
-      // Feedback and Reports open their own form or page: the panel closes first, one dialog at a time.
-      h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => { titleMenu = null; openFeedback('title-info'); } }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')]),
-      betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
-        betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: () => { titleMenu = null; openOwner(); } }, 'Reports and testers')] : null) : null,
-      h('div', { class: 'foot-fine' },
-        h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
-        h('p', { id: 'privacy-note' }, betaMe
-          ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
-          : 'Payoff collects nothing: your games are saved only in this browser.'),
-        h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
-        h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
-          h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))) as HTMLDialogElement;
+  return null;
 }
 /** Continue: the autosave as it is now, read when the button is pressed, never as the title found it (Codex R8). */
 function continueAuto(): void {
@@ -4554,7 +4581,7 @@ function ownerScreen(): HTMLElement[] {
   return [h('section', { class: 'panel desk owner-page', 'aria-labelledby': 'owner-title' },
     h('div', { class: 'row', style: 'justify-content: space-between; align-items: baseline' },
       h('h2', { id: 'owner-title', tabindex: -1 }, 'Reports and testers'),
-      h('button', { class: 'ghost', id: 'owner-back', onclick: () => { admin = null; screen = 'title'; focusAfter = 'title-info'; render(); } }, 'Back to the title')),
+      h('button', { class: 'ghost', id: 'owner-back', onclick: () => { admin = null; screen = 'settings'; settingsTab = 'about'; focusAfter = 'owner-open'; render(); } }, 'Back to Settings')),
     h('p', { class: 'msg', role: 'status', id: 'owner-notice' }, a.notice),
     a.status === 'loading' ? h('p', { class: 'note', id: 'owner-loading' }, 'Loading reports…')
     : a.status === 'failed' ? h('p', { class: 'error', role: 'alert', id: 'owner-error' }, 'The beta\'s service didn\'t answer. Reload to try again.')
