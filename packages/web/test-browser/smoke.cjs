@@ -9685,14 +9685,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
     const s = await saved(page);
     const sats = (s.world.saturdays ?? []).map((x) => [x.week, x.townIndex]);
-    const ok = /The Office recommends: A local star/.test(seen.recommended[0]?.[1] ?? '') && seen.recommended.some(([w, t]) => w === 26 && /The Office recommends: Millbrook/.test(t) && /won't put/.test(t) && /one of his dates is there already/.test(t))
+    const ok = /The Office recommends: A local star/.test(seen.recommended[0]?.[1] ?? '') && seen.recommended.some(([w, t]) => w === 26 && /The Office recommends: Millbrook/.test(t) && /won't put/.test(t) && /one of the dates is there already/.test(t))
       && seen.answered.some(([w, id]) => w <= 25 && id === 'sat-plan-star-use') && seen.answered.some(([w, id]) => w === 26 && id === 'sat-plan-town-use')
       && seen.booked.some(([w, t]) => w === 25 && /wins dirty/.test(t)) && sats.some(([w, t]) => w === 26 && t === 1) && sats.some(([w, t]) => w === 28 && t === 1)
       && s.satAdvice?.plan === 'town' && seen.priority.length > 0
       && seen.lines.length > 0 && seen.lines.every(([, t]) => !/\.\.|\. \./.test(t) && (/^(This week · |Coming up · |Heads up · )?(Money|A local star|Millbrook)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /won't put|can't make its ending/.test(t))
-        && !/forecasts|on pace for|rated .* before|wants .* before|of his dates is in|None of his dates|The ending still needs/.test(t))
+        && !/forecasts|on pace for|rated .* before|wants .* before|of (his|the) dates is in|None of (his|the) dates|The ending still needs/.test(t))
       && end.won && end.met.some((m) => /A Millbrook Saturday of its own/.test(m)) && errors.length === 0;
-    check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with his second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
+    check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with the second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
     await ctx.close();
   }
 
