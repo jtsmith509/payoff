@@ -101,6 +101,7 @@ import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Ho
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
 import { callsFor } from './hub/calls';
 import { nextAction } from './hub/next';
+import { PHONE_QUERY, phoneLine, sortChoices, viewOf, type BoardView, type PhoneItem } from './phone-rows';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
 
 const C = loadPinnedConstants();
@@ -2653,6 +2654,13 @@ function render(): void {
   mountApp(app, frameContent ? { inGame: true, content: frameContent, ...frameProps() } : { inGame: false, content });
   // A screen without the ring shot ends the results visit: the next one tries the painted finish afresh (a pixel fallback, a failed file).
   if (!app.querySelector('#ring-moment')) { finishPixel.clear(); finishNoted.clear(); retryFailed(); }
+  // A feud's plan on a phone (D227): its sheet opens over the board; focus stays inside it.
+  const sheet = document.getElementById('feud-sheet') as HTMLDialogElement | null;
+  if (sheet && !sheet.open) {
+    sheet.showModal();
+    // A dialog asked from inside the sheet (Pin a plan, a bout's record) opens over it below and takes the focus itself.
+    if (!focusAfter || !sheet.querySelector(`#${CSS.escape(focusAfter)}`)) focusAfter = dialogFor ? null : 'feud-sheet-title';
+  }
   if (feedback) {
     const dlg = feedbackDialog();
     app.append(dlg);
@@ -5297,6 +5305,25 @@ function pendingFold(p: PendingFeud): HTMLElement {
  * The Feuds tab (D125 E3, D209): the All feuds table, with Start a feud above it, an Ended filter, a pinned Book this feud
  * on every row, and a row's fold with its storyline, ending and Drop.
  */
+/**
+ * A feud's plan as a sheet (D227): on a phone, the board's fold opens as a full-width modal over the board, the feud's
+ * names, premise and origin at its head. Closing it (Close or Escape) closes the feud and puts focus back on its name;
+ * a redraw that removes it closes nothing.
+ */
+function feudSheet(x: BoardRow, fold: HTMLElement, origin: string | null): HTMLElement {
+  const premise = x.kind === 'run' ? x.r.premise : null;
+  const dlg = h('dialog', { class: 'feud-sheet', id: 'feud-sheet', 'aria-labelledby': 'feud-sheet-title', onclose: () => {
+    if (!dlg.isConnected) return;
+    feudOpen = null; feudTake = null; focusAfter = `feud-toggle-${x.a}-${x.b}`; render();
+  } },
+    h('div', { class: 'fs-head' },
+      h('div', { class: 'row', style: 'justify-content: space-between; flex-wrap: nowrap' },
+        h('h2', { id: 'feud-sheet-title', tabindex: -1 }, `${nameOf(x.a)} vs ${nameOf(x.b)}`),
+        h('button', { class: 'ghost', id: 'feud-sheet-close', onclick: () => (dlg as HTMLDialogElement).close() }, 'Close')),
+      premise || origin ? h('p', { class: 'note' }, origin ? h('span', { class: 'badge' }, origin) : null, origin && premise ? ' ' : null, premise) : null),
+    h('div', { class: 'fs-body' }, fold));
+  return dlg;
+}
 function feudsBoard(): HTMLElement {
   const { rows } = feudRows();
   const g = game!, now = g.world.week + 1, tags = feudTags(rows);
@@ -5318,13 +5345,29 @@ function feudsBoard(): HTMLElement {
     return w === null ? null : h('span', { class: 'bad off-script', id: `feud-off-${x.a}-${x.b}` }, `⚑ Week ${wkNo(w)} off script`);
   };
   const toggle = (x: BoardRow) => { feudOpen = feudOpen === x.key ? null : x.key; if (feudOpen === null) feudTake = null; focusAfter = `feud-toggle-${x.a}-${x.b}`; render(); };
+  const feudName = (x: BoardRow) => (x.kind === 'ended' ? h('span', {}, who(x.a), h('span', { class: 'note' }, ' vs '), who(x.b))
+    : h('button', { class: 'link feud-toggle', id: `feud-toggle-${x.a}-${x.b}`, 'aria-expanded': String(feudOpen === x.key), 'aria-controls': `feud-fold-${x.a}-${x.b}`, onclick: () => toggle(x) }, `${nameOf(x.a)} vs ${nameOf(x.b)}`));
+  const labelBadge = (l: string) => h('span', { class: `badge ${l === 'Eligible for a payoff' ? 'ok tag-ends' : l === 'Hottest feud' ? 'tag-hot' : 'tag-paper'}` }, l);
+  const labelsFor = (x: BoardRow) => (x.kind === 'run' && x.r.status !== 'hold' ? labelsOf(x.key, tags) : []);
+  const fold = (x: BoardRow) => (x.kind === 'ended' || feudOpen !== x.key ? null : x.kind === 'pending' ? pendingFold(x.p) : feudFold(x.r, tags));
+  // On a phone (D227) an open feud's plan is a sheet over the board, in Rows and in Compare, never a fold in the table.
+  const phone = phoneNow();
+  const sheetRow = phone ? board.find((x) => x.kind !== 'ended' && x.key === feudOpen) ?? null : null;
+  const slotText = (x: BoardRow) => (x.kind === 'ended' ? '' : slotsThisWeek().get(x.key)?.join(', ') ?? 'not booked');
   const feudCell = (x: BoardRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(x.a, x.b, 24),
     h('span', { class: 'cell-stack' },
-      x.kind === 'ended' ? h('span', {}, who(x.a), h('span', { class: 'note' }, ' vs '), who(x.b))
-        : h('button', { class: 'link feud-toggle', id: `feud-toggle-${x.a}-${x.b}`, 'aria-expanded': String(feudOpen === x.key), 'aria-controls': `feud-fold-${x.a}-${x.b}`, onclick: () => toggle(x) }, `${nameOf(x.a)} vs ${nameOf(x.b)}`),
+      feudName(x),
       x.kind === 'run' && x.r.premise ? h('span', { class: 'note feud-premise', title: 'The premise this feud is sold on' }, x.r.premise) : null,
       ((o, ls) => (o || ls.length ? h('span', { class: 'row feud-labels', style: 'gap: 4px' }, o ? h('span', { class: 'badge' }, o) : null,
-        ls.map((l) => h('span', { class: `badge ${l === 'Eligible for a payoff' ? 'ok tag-ends' : l === 'Hottest feud' ? 'tag-hot' : 'tag-paper'}` }, l))) : null))(origin(x), x.kind === 'run' && x.r.status !== 'hold' ? labelsOf(x.key, tags) : [])));
+        ls.map(labelBadge)) : null))(origin(x), labelsFor(x))));
+  const statusCol = (x: BoardRow): HTMLElement => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
+          : x.kind === 'pending' ? ((later, blk) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${blk && !later ? 'stale' : 'fresh-ok'}` }, later ? `Starts week ${wkNo(x.p.script!.start)}` : blk ? 'Can\'t start yet' : 'Starts this week'), blk, offFlag(x)))(!!x.p.script && x.p.script.start > now, blockNote(x.a, x.b, 'row'))
+          : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
+          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r.status)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r.status)[0]),
+            x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
+            offFlag(x)));
+  const heatCol: SimCol<BoardRow> = { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) };
+  const builtCol: SimCol<BoardRow> = { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) };
   return h('div', { class: 'stack' },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'),
       feudStart ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
@@ -5332,15 +5375,10 @@ function feudsBoard(): HTMLElement {
     feudAskPanel(),
     simTable<BoardRow>('feuds-board', board, [
       { key: 'feud', label: 'Feud', sort: (x, y) => rank(y) - rank(x) || (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: feudCell },
-      { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) },
-      { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) },
+      heatCol,
+      builtCol,
       { key: 'status', label: 'Status', sort: (x, y) => rank(y) - rank(x) || (run(x) && run(y) ? ['hold', 'late', 'december', 'now'].indexOf(run(x)!.status) - ['hold', 'late', 'december', 'now'].indexOf(run(y)!.status) || (run(y)!.timing.next ?? 999) - (run(x)!.timing.next ?? 999) : 0),
-        cell: (x) => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
-          : x.kind === 'pending' ? ((later, blk) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${blk && !later ? 'stale' : 'fresh-ok'}` }, later ? `Starts week ${wkNo(x.p.script!.start)}` : blk ? 'Can\'t start yet' : 'Starts this week'), blk, offFlag(x)))(!!x.p.script && x.p.script.start > now, blockNote(x.a, x.b, 'row'))
-          : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
-          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r.status)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r.status)[0]),
-            x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
-            offFlag(x))) },
+        cell: statusCol },
       ...(noClassic() ? [] : [{ key: 'december', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
       { key: 'last', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : ((sl) => (sl ? h('span', {}, sl) : h('span', { class: 'note' }, 'not booked')))(slotsThisWeek().get(x.key)?.join(', ') ?? null)) },
@@ -5349,7 +5387,22 @@ function feudsBoard(): HTMLElement {
       sort: 'heat', caption: 'Feuds', empty: 'No feuds match.',
       search: (x) => `${nameOf(x.a)} ${nameOf(x.b)}`,
       rowId: (x) => `feud-row-${x.a}-${x.b}`,
-      fold: (x) => (x.kind === 'ended' || feudOpen !== x.key ? null : x.kind === 'pending' ? pendingFold(x.p) : feudFold(x.r, tags)),
+      fold: (x) => (phone ? null : fold(x)),
+      // On a phone (D227): the two faces, the name (it opens the sheet) and at most the first label on line 1, Book this
+      // feud beside them; line 2 heat, weeks built, status and where it's booked, as the table's cells say them.
+      phone: {
+        key: (x) => `${x.a}-${x.b}`, name: (x) => `${nameOf(x.a)} vs ${nameOf(x.b)}`, skip: ['feud'],
+        title: (x) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(x.a, x.b, 28),
+          h('span', { class: 'cell-stack' }, feudName(x), ((l) => (l ? h('span', { class: 'row feud-labels' }, labelBadge(l)) : null))(labelsFor(x)[0]))),
+        items: (x) => [
+          { key: 'heat', label: 'Heat', text: x.kind === 'run' ? cellText(heatCol.cell(x)) : '' },
+          { key: 'weeks', label: 'built', text: x.kind === 'run' ? cellText(builtCol.cell(x)) : '' },
+          { key: 'status', label: '', text: ((el) => (el.querySelectorAll('button').forEach((b) => b.remove()), cellText(el)))(statusCol(x)) },
+          { key: 'slot', label: '', text: slotText(x) },
+        ],
+        // A storyline that can't start keeps its one-click end of the other feud, in the row's ⋯ menu (the table has it in Status).
+        actions: (x) => ({ row: x.kind === 'ended' ? [] : [bookFeudButton(x.a, x.b)], menu: x.kind === 'pending' ? [...(blockNote(x.a, x.b, 'row', `feuds-board-row-${x.a}-${x.b}`)?.querySelectorAll('button') ?? [])] : [] }),
+      },
       ...(feudRulesOn() ? { only: { key: 'ended', test: (x: BoardRow) => x.kind === 'ended' } } : {}),
       filters: [
         { key: 'now', label: 'Eligible for a payoff', group: 'status', test: (x) => run(x)?.status === 'now' },
@@ -5359,6 +5412,7 @@ function feudsBoard(): HTMLElement {
         ...(feudRulesOn() ? [{ key: 'ended', label: 'Ended', group: 'status', test: (x: BoardRow) => x.kind === 'ended' }] : []),
       ],
     }),
+    sheetRow ? feudSheet(sheetRow, fold(sheetRow)!, origin(sheetRow)) : null,
     h('p', { class: 'note' }, `Heat is the booker's estimate; its change is since last week's cards. A feud is eligible for a payoff after ${C.BLOWOFF_MIN_WEEKS} completed weeks; its next payoff date is the next big show it can end at, booked every week. It goes stale past ${C.MAX_RUN} weeks.${feudRulesOn() ? ' A feud is declared (by you or the booker) or grows from their matches; it ends at its payoff, when it\'s dropped, or when it goes unbooked too long.' : ''}`));
 }
 
@@ -6167,27 +6221,75 @@ function deskRoster(): { entries: OwnerRosterEntry[]; available: Set<string> } |
 }
 
 /** A column of a sim table (D125 E4): its header, how to sort by it, and its cell. */
-interface SimCol<T> { key: string; label: Child; /** The column's name, for a header that's an icon on a phone (D159). */ name?: string; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child }
+interface SimCol<T> { key: string; label: Child; /** The column's name, for a header that's an icon on a phone (D159). */ name?: string; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child; /** The cell's words on a phone row (D227), where its text alone would run together. */ phoneText?: (r: T) => string }
 /** A filter chip; chips in one group widen each other (Face or Heel), groups narrow (and on the card). */
 interface SimFilter<T> { key: string; label: string; group?: string; test: (r: T) => boolean }
 /** Each list's sort, direction, filters and search, remembered for the session and, where the browser allows, across visits. */
-const listState = new Map<string, { sort: string; dir: 1 | -1; on: string[]; q: string }>();
+/** On a phone (D227) a board also keeps its view, Rows or Compare (kept across visits), and how many rows Show more has
+ * opened (this session only, so a turn of the phone that redraws the page keeps them). */
+type ListState = { sort: string; dir: 1 | -1; on: string[]; q: string; view?: BoardView; shown?: number };
+const listState = new Map<string, ListState>();
 function listStateOf(id: string, sort: string, dir: 1 | -1, on: readonly string[] = []) {
   if (!listState.has(id)) {
-    let kept: { sort: string; dir: 1 | -1; on: string[]; q: string } | null = null;
+    let kept: ListState | null = null;
     try { kept = JSON.parse(localStorage.getItem(`payoff-list-${id}`) ?? 'null'); } catch { /* not kept */ }
-    listState.set(id, kept && typeof kept.sort === 'string' && (kept.dir === 1 || kept.dir === -1) && Array.isArray(kept.on) ? { ...kept, q: '' } : { sort, dir, on: [...on], q: '' });
+    listState.set(id, kept && typeof kept.sort === 'string' && (kept.dir === 1 || kept.dir === -1) && Array.isArray(kept.on) ? { sort: kept.sort, dir: kept.dir, on: kept.on, q: '', view: viewOf(kept) } : { sort, dir, on: [...on], q: '' });
   }
   return listState.get(id)!;
 }
-function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '' })); } catch { /* not kept */ } }
+function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '', shown: undefined })); } catch { /* not kept */ } }
+/** A phone's width (D227): the boards draw two-line rows there. */
+function phoneNow(): boolean { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } }
+// Turning a phone (or narrowing a window) past the line redraws the open game, so a board swaps rows for its table.
+try { matchMedia(PHONE_QUERY).addEventListener('change', () => { if (game) render(); }); } catch { /* no media queries */ }
+/** The text a cell shows, for a phone row's line 2. */
+function cellText(c: Child): string {
+  if (c === null || c === undefined || c === false) return '';
+  if (Array.isArray(c)) return c.map(cellText).join('');
+  // A stacked cell's lines keep a space between them ("heel" over "turned, 77% there").
+  // A stacked cell's lines keep a space between them ("heel" over "turned, 77% there"); a Feuds cell's stacked facts a
+  // separator ("Ended" over "Week 12 · dropped").
+  const text = (n: Node): string => (n.nodeType === Node.TEXT_NODE ? n.textContent ?? '' : [...n.childNodes].map(text).filter((t) => t.trim() !== '').join(n instanceof Element && n.classList.contains('cell-stack') ? ' · ' : n instanceof Element && n.classList.contains('stack') ? ' ' : ''));
+  return (c instanceof Node ? text(c) : String(c)).replace(/\s+/g, ' ').trim();
+}
+/** Close every open ⋯ menu but `keep` (D227); `focusBtn` puts focus back on the closed menu's ⋯. */
+function closeRowMenus(keep: Element | null = null, focusBtn = false): void {
+  for (const m of document.querySelectorAll<HTMLElement>('.row-menu:not([hidden])')) {
+    if (m === keep) continue;
+    m.hidden = true;
+    const b = document.querySelector<HTMLElement>(`[aria-controls="${m.id}"]`);
+    b?.setAttribute('aria-expanded', 'false');
+    if (focusBtn) b?.focus();
+  }
+}
+// A tap outside an open ⋯ menu and its button closes it; focus goes back to the ⋯ only when the tap landed on nothing
+// that takes focus itself (a tap on the search box keeps the search box).
+document.addEventListener('click', (e) => {
+  const t = e.target as Element | null;
+  const open = document.querySelector<HTMLElement>('.row-menu:not([hidden])');
+  if (!open || open.contains(t) || document.querySelector(`[aria-controls="${open.id}"]`)?.contains(t)) return;
+  const idle = !document.activeElement || document.activeElement === document.body;
+  closeRowMenus(null, idle);
+});
+/**
+ * A board's phone rows (D227): line 1 its own name cell and the row's actions, line 2 the figures as words. No new
+ * information: every item is a cell's own text. `skip` names the columns line 1 already shows.
+ */
+interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[] }
 /**
  * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
  * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
  */
-function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean } }): HTMLElement {
+function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T> }): HTMLElement {
   const st = listStateOf(id, opts.sort, opts.dir ?? -1, opts.defaultOn);
-  let limit = opts.page ?? Infinity;
+  const limit = () => st.shown ?? opts.page ?? Infinity;
+  const phone = opts.phone && phoneNow() ? opts.phone : null;
+  const choices = phone ? sortChoices(cols) : [];
+  const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => { st.sort = (e.target as HTMLSelectElement).value; st.dir = -1; keepListState(id); draw(); } }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
+  const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { st.dir = st.dir === 1 ? -1 : 1; keepListState(id); draw(); } }) : null;
+  const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
+  const viewBtn = (v: BoardView, label: string) => h('button', { class: 'chip', id: `${id}-view-${v}`, onclick: () => { st.view = v; keepListState(id); draw(); } }, label);
+  const views = phone ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
   const body = h('div', { id: `${id}-body` });
   const count = h('span', { class: 'note num', id: `${id}-count`, 'aria-live': 'polite', tabindex: -1 });
   const more = h('div', { class: 'sim-more' });
@@ -6197,12 +6299,47 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
     for (const f of on) groups.set(f.group ?? f.key, [...(groups.get(f.group ?? f.key) ?? []), f]);
     const q = st.q.trim().toLowerCase();
     const col = cols.find((c) => c.key === st.sort && c.sort) ?? cols.find((c) => c.sort);
+    const rowsView = phone !== null && viewOf(st) === 'rows';
+    if (phone) {
+      views.forEach((b) => b.setAttribute('aria-pressed', String(b.id.endsWith(`-${viewOf(st)}`))));
+      sortBox!.hidden = !rowsView;
+      if (col) sortSel!.value = col.key;
+      sortDir!.textContent = st.dir === 1 ? '↑' : '↓';
+    }
     const shown = rows.filter((r) => (!opts.only || !opts.only.test(r) || st.on.includes(opts.only.key)) && [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
     if (col?.sort) shown.sort((x, y) => st.dir * col.sort!(x, y));
-    count.textContent = shown.length > limit ? `${limit} of ${shown.length} shown · ${rows.length} in all` : `${shown.length} of ${rows.length}`;
+    count.textContent = shown.length > limit() ? `${limit()} of ${shown.length} shown · ${rows.length} in all` : `${shown.length} of ${rows.length}`;
     const total = shown.length;
-    shown.splice(limit);
-    more.replaceChildren(total > shown.length ? h('button', { class: 'ghost', id: `${id}-more`, onclick: () => { limit += opts.page ?? total; draw(); document.getElementById(`${id}-more`)?.focus(); } }, `Show ${Math.min(opts.page ?? total, total - shown.length)} more`) : '');
+    shown.splice(limit());
+    more.replaceChildren(total > shown.length ? h('button', { class: 'ghost', id: `${id}-more`, onclick: () => { st.shown = limit() + (opts.page ?? total); draw(); document.getElementById(`${id}-more`)?.focus(); } }, `Show ${Math.min(opts.page ?? total, total - shown.length)} more`) : '');
+    if (rowsView && phone && shown.length) {
+      const sortName = col ? sortChoices([col])[0]?.name ?? col.key : '';
+      body.replaceChildren(h('ul', { class: 'phone-rows', 'aria-label': opts.caption }, shown.map((r) => {
+        const acts = phone.actions(r, st.on);
+        const bits = phoneLine(phone.items(r, st.on), col ? { key: col.key, label: sortName, text: col.phoneText?.(r) ?? cellText(col.cell(r)) } : null, phone.skip);
+        const menu = acts.menu.filter((x) => x !== null && x !== undefined && x !== false);
+        const menuId = `${id}-menu-${phone.key(r)}`, label = `Actions for ${phone.name(r)}`;
+        let list: HTMLElement | null = null, btn: HTMLElement | null = null;
+        if (menu.length) {
+          list = h('div', { class: 'row-menu', id: `${menuId}-list`, role: 'group', 'aria-label': label, hidden: true }, menu);
+          // Before the chosen button's own handler redraws: focus lands back on this row's ⋯.
+          list.addEventListener('click', () => { focusAfter = menuId; }, true);
+          btn = h('button', { class: 'ghost row-menu-btn', id: menuId, 'aria-label': label, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': `${menuId}-list`, onclick: () => {
+            const opening = list!.hidden;
+            closeRowMenus();
+            list!.hidden = !opening;
+            btn!.setAttribute('aria-expanded', String(opening));
+          } }, '⋯');
+        }
+        return h('li', { class: 'phone-row', id: `${id}-row-${phone.key(r)}`, tabindex: -1, 'aria-label': phone.name(r),
+          onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && list && !list.hidden) { e.preventDefault(); e.stopPropagation(); closeRowMenus(null, true); } } },
+          h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
+          list,
+          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, b.text)])) : null,
+          opts.fold?.(r) ?? null);
+      })));
+      return;
+    }
     body.replaceChildren(shown.length ? h('div', { class: 'scroll' }, h('table', { class: 'sim-table' },
       h('caption', { class: 'visually-hidden' }, opts.caption),
       h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.cls ?? '', scope: 'col', 'aria-sort': c.sort && c.key === col?.key ? (st.dir === 1 ? 'ascending' : 'descending') : undefined, title: c.title },
@@ -6219,7 +6356,7 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
         (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(st.on.includes(f.key)));
         keepListState(id); draw();
       } }, f.label)),
-      count),
+      count, sortBox, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null),
     body, more);
 }
 
@@ -6501,7 +6638,7 @@ function talentScreen(): HTMLElement {
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, statusWord(x.r.id, x.r.status)) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
-      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r, d && o ? { week: d.view.calendar.week, o } : null) }] : []),
+      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r, d && o ? { week: d.view.calendar.week, o } : null), phoneText: (x: RosterRow) => dealText(x.r) }] : []),
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
         if (x.pay === null) return '—';
         // Last week's figure opens his check and pay envelope (D179 slice 1).
@@ -6521,6 +6658,28 @@ function talentScreen(): HTMLElement {
         ...(rows?.some((x) => x.r.deal) ? [{ key: 'short', label: 'Underpaid', test: (x: RosterRow) => !!x.r.deal && shortOf(x.r.deal) !== 'no' }] : []),
         ...divFilters<RosterRow>(),
       ],
+      // On a phone (D227): the name and ⋯ on line 1; line 2 the side, grades, Star Power and the marks in words, or, with
+      // Underpaid on, the deal first and Raise on the row. Every figure is the table's own text.
+      phone: {
+        key: (x) => x.r.id, name: (x) => x.name, skip: ['name'],
+        title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), mark('booked')) : wrestlerCell(x.r, x.name)),
+        items: (x, on) => {
+          const grades = gradeCols<RosterRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
+          const sp = { key: 'star', label: 'SP', text: String(Math.round(x.r.starPower)) };
+          if (on.includes('short') && x.r.deal) return [{ key: 'deal', label: '', text: dealText(x.r, true) }, sp];
+          const short = !!x.r.deal && shortOf(x.r.deal) !== 'no';
+          return [{ key: 'side', label: '', text: cellText(sideCell(x.r, o)) }, ...grades, sp,
+            { key: 'feud', label: '', text: x.feud ? 'in a feud' : '' }, { key: 'slot', label: '', text: x.slot ? 'on the card' : '' },
+            { key: 'out', label: '', text: x.out ? statusWord(x.r.id, x.r.status) : '' }, { key: 'short', label: '', text: short ? 'underpaid' : '' }];
+        },
+        actions: (x, on) => {
+          if (!d) return { row: [], menu: [] };
+          const week = d.view.calendar.week, away = x.r.status === 'away';
+          const raise = away ? null : raiseButton(x.r, week, o!);
+          const turn = away ? null : turnButton(x.r, week, o!), release = x.r.status === 'active' ? action('release', x.r.id) : null;
+          return on.includes('short') ? { row: [raise], menu: [turn, release] } : { row: [], menu: [turn, raise, release] };
+        },
+      },
     });
   } else if (talentTab === 'free') {
     type FreeRow = { r: OwnerRosterEntry; name: string };
@@ -6535,7 +6694,18 @@ function talentScreen(): HTMLElement {
       ...(free.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
       ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
-    ], { sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
+    ], { sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
+      // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
+      phone: {
+        key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name), skip: ['name'],
+        items: (x) => [
+          { key: 'side', label: '', text: x.r.alignment ?? '' },
+          ...gradeCols<FreeRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) })),
+          ...(x.r.ask ? [{ key: 'ask', label: 'asks', text: `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` }] : []),
+          ...(al ? [{ key: 'charge', label: 'charge', text: dollars(al.charges[x.r.id] ?? 0) }] : []),
+        ],
+        actions: (x) => ({ row: d ? [action('hire', x.r.id)] : [], menu: [] }),
+      } });
     // What's left while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
     // Said once above the table as a figure; how it works is in the help card (D208).
     const said = al ? h('p', { class: 'ledger-line', id: 'allowance-left' }, allowanceLine(al.left, allowanceUntil!)) : room ? h('p', { class: 'ledger-line', id: 'room-to-hire' }, roomLine(room)) : null;
@@ -12525,6 +12695,13 @@ function worthText(dl: DealView, id: string): string {
 }
 /** Whether he's materially short, and whether it has started to tell on him (past the grace period). */
 const shortOf = (dl: DealView): 'no' | 'short' | 'sore' => (dl.weeksShort > PAYROLL[1].UNDERPAY_GRACE ? 'sore' : dl.weeksShort > 0 ? 'short' : 'no');
+/** The deal cell's words on one line (D227): guarantee and points, the week it ends, and with `mark` its Underpaid mark. */
+function dealText(r: OwnerRosterEntry, mark = false): string {
+  const dl = r.deal;
+  if (!dl) return '—';
+  const sh = shortOf(dl);
+  return `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts · to week ${wkNo(dl.endsWeek)}${mark && sh !== 'no' ? ` · ${sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'}` : ''}`;
+}
 /** The Roster's deal cell (D157): guarantee and points, the week it ends, and a mark when he's short. */
 function dealCell(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } | null = null): HTMLElement | string {
   const dl = r.deal;

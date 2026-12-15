@@ -1,0 +1,41 @@
+/**
+ * The boards as rows on a phone (BACKLOG 78, management at 360 px): the pure rules behind `simTable`'s phone mode.
+ * A row's second line is the board's figures as short "label value" items; the figure the list is sorted by is bold,
+ * and appended when the line doesn't carry it. Every value is the table's own text: these rules only arrange it.
+ */
+
+/** The width the page treats as a phone (the Inbox's media query). */
+export const PHONE_QUERY = '(max-width: 760px)';
+
+/** One figure on a row's second line: the column it stands for (or a mark's key), its label ('' for a mark) and its text. */
+export interface PhoneItem { key: string; label: string; text: string }
+/** One piece of the second line, already worded. */
+export interface PhoneBit { text: string; bold: boolean }
+
+/** "Ring B"; a mark ("in a feud") alone. */
+export function itemText(i: PhoneItem): string {
+  return i.label ? `${i.label} ${i.text}`.trim() : i.text;
+}
+
+/**
+ * The second line: each item as a bit, the sorted one bold; a sorted figure the line doesn't carry is appended, bold.
+ * Nothing is bolded or appended for no sort, or for a sort on a line-1 column (`skip`). Empty items are dropped.
+ */
+export function phoneLine(items: readonly PhoneItem[], sorted: PhoneItem | null, skip: readonly string[]): PhoneBit[] {
+  const key = sorted && !skip.includes(sorted.key) ? sorted.key : null;
+  const kept = items.filter((i) => i.text !== '');
+  const out = kept.map((i) => ({ text: itemText(i), bold: key !== null && i.key === key }));
+  if (key !== null && sorted!.text !== '' && !kept.some((i) => i.key === key)) out.push({ text: itemText(sorted!), bold: true });
+  return out;
+}
+
+/** The Sort control's choices: the sortable columns in table order, named by `name`, else a string label, else the key. */
+export function sortChoices(cols: ReadonlyArray<{ key: string; name?: string; label: unknown; sort?: unknown }>): Array<{ key: string; name: string }> {
+  return cols.filter((c) => c.sort).map((c) => ({ key: c.key, name: c.name ?? (typeof c.label === 'string' && c.label ? c.label : c.key) }));
+}
+
+/** A board on a phone: its rows, or the full table (Compare). */
+export type BoardView = 'rows' | 'compare';
+export function viewOf(st: { view?: unknown }): BoardView {
+  return st.view === 'compare' ? 'compare' : 'rows';
+}

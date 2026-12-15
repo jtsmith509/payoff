@@ -5679,6 +5679,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page2.setViewportSize({ width: 390, height: 844 });
     await page2.click('#tab-roster');
     await page2.click('#talent-tab-roster');
+    await page2.click('#roster-board-view-compare'); // D227: the table's marks are in Compare on a phone
     const marks = await page2.$$('#view-roster details.short-mark');
     let opened = null;
     if (marks.length) {
@@ -6114,6 +6115,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(at.id.startsWith('feud-toggle-') && at.id.includes(id) && at.open === 'true' && fold && !(await page.$('#file-dialog[open]')), `View feud opens his feud's row in the Feuds table (${JSON.stringify({ ...at, fold })})`);
     }
     await page.setViewportSize({ width: 390, height: 844 });
+    // D227: on a phone the open feud's plan is a sheet; close it before going on.
+    if (await page.$('#feud-sheet[open]')) { await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('#feud-sheet[open]')); }
     await page.click('#tab-roster');
     await page.fill('#roster-board-search', '');
     await page.click(`#roster-board button.name[data-wrestler="${id}"]`);
@@ -14169,6 +14172,269 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await ctx.close();
       check(gone && took <= 1500 + 800 && topOk(top) && errors.length === 0, `with the flash files missing the show ends within FIRST_WAIT_MS + 800 ms (the page's own 300 ms settle included) and the results follow from the top (${JSON.stringify({ took, gone, top, errors })})`);
     } finally { globalThis.__flashBlock = undefined; }
+  }
+  // 237. Free agents at 360 px (Management at 360, D227): two-line rows, no table, nothing wider than the phone; the
+  // controls at least 44 px tall; line 2 the grades; Sign works on the row; Sort bolds the sorted figure (appended when
+  // line 2 lacks it); Compare shows today's table, survives a reload, and Rows comes back; turning the phone to 900 px
+  // keeps the search and its count; and at 1100 px nothing changes: no toggle, no Sort, the table.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    const toFree = async () => { await page.click('#tab-roster'); await page.click('#talent-tab-free'); await page.raw.waitForSelector('#free-agents', { timeout: 10000 }); };
+    await toFree();
+    const look = () => page.evaluate(() => {
+      const fa = document.getElementById('free-agents');
+      const lis = [...fa.querySelectorAll('.phone-rows > li')];
+      const hgt = (id) => { const e = document.getElementById(id); return e ? Math.round(e.getBoundingClientRect().height) : 0; };
+      const first = lis[0], sign = first?.querySelector('[id^="sign-"]');
+      return { rows: lis.length, labelled: lis.every((l) => !!l.getAttribute('aria-label')), table: !!fa.querySelector('table'), doc: document.documentElement.scrollWidth, fa: fa.scrollWidth,
+        tall: [hgt('free-agents-sort'), hgt('free-agents-sort-dir'), hgt('free-agents-view-rows'), hgt('free-agents-view-compare'), sign ? Math.round(sign.getBoundingClientRect().height) : 0],
+        line: first?.querySelector('.pr-line')?.textContent ?? '', sign: sign?.id ?? null, count: document.getElementById('free-agents-count')?.textContent ?? '' };
+    });
+    const a = await look();
+    const ok1 = a.rows > 0 && a.labelled && !a.table && a.doc <= 360 && a.fa <= 360 && a.tall.every((x) => x >= 44);
+    const ok2 = /Ring \S+ · Talk \S+ · Look \S+/.test(a.line);
+    if (a.sign) await page.click(`#${a.sign}`);
+    const pressed = a.sign ? await page.getAttribute(`#${a.sign}`, 'aria-pressed') : null;
+    const bolds = () => page.$$eval('#free-agents .phone-rows > li', (ls) => ls.map((l) => [...l.querySelectorAll('.pr-line b')].map((b) => b.textContent)));
+    await page.selectOption('#free-agents-sort', 'talk');
+    const talk = await bolds();
+    await page.selectOption('#free-agents-sort', 'age');
+    const age = await page.$$eval('#free-agents .phone-rows > li .pr-line', (ls) => ls.map((l) => { const b = l.querySelectorAll('b'); const last = l.lastElementChild; return b.length === 1 && last === b[0] ? b[0].textContent : null; }));
+    await page.click('#free-agents-view-compare');
+    const cmp = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), rows: !!document.querySelector('#free-agents .phone-rows'), sort: document.querySelector('#free-agents th:has(#free-agents-sort-age)')?.getAttribute('aria-sort') ?? null, sel: !!document.getElementById('free-agents-sort')?.offsetParent }));
+    await page.reload();
+    await continueRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    await toFree();
+    const kept = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), pressed: document.getElementById('free-agents-view-compare')?.getAttribute('aria-pressed') }));
+    await page.click('#free-agents-view-rows');
+    const back = await page.evaluate(() => !!document.querySelector('#free-agents .phone-rows') && !document.querySelector('#free-agents table'));
+    // Rotation: a search, then the phone turned to 900 px and back.
+    const name0 = await page.$eval('#free-agents .phone-rows > li', (l) => l.getAttribute('aria-label'));
+    await page.fill('#free-agents-search', name0.slice(0, 3));
+    const c360 = await page.textContent('#free-agents-count');
+    await page.setViewportSize({ width: 900, height: 780 });
+    await page.waitForTimeout(300);
+    const wide = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), q: document.getElementById('free-agents-search')?.value, count: document.getElementById('free-agents-count')?.textContent }));
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.waitForTimeout(300);
+    const narrow = await page.evaluate(() => ({ rows: !!document.querySelector('#free-agents .phone-rows'), count: document.getElementById('free-agents-count')?.textContent }));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(300);
+    const desk = await page.evaluate(() => ({ toggle: !!document.getElementById('free-agents-view-rows'), sort: !!document.getElementById('free-agents-sort'), table: !!document.querySelector('#free-agents table') }));
+    await ctx.close();
+    const ok3 = pressed === 'true';
+    const ok4 = talk.length > 0 && talk.every((bs) => bs.length === 1 && /^Talk /.test(bs[0]));
+    const ok5 = age.length > 0 && age.every((x) => x !== null && /^Age \d+$/.test(x));
+    const ok6 = cmp.table && !cmp.rows && cmp.sort !== null && !cmp.sel && kept.table && kept.pressed === 'true' && back;
+    const ok7 = wide.table && wide.q === name0.slice(0, 3) && wide.count === c360 && narrow.rows && narrow.count === c360;
+    const ok8 = !desk.toggle && !desk.sort && desk.table;
+    check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && errors.length === 0, `Free agents at 360 px: rows, Sign, Sort, Compare, rotation, and the desktop unchanged (${JSON.stringify({ a, pressed, talk: talk.slice(0, 2), age: age.slice(0, 2), cmp, kept, back, c360, wide, narrow, desk, errors })})`);
+  }
+  // 238. The Roster at 360 px (Management at 360, D227): no sideways scroll; line 2 the side, grades and Star Power; ⋯
+  // (44 px) holds the row's Turn and Release, closes on Escape with focus back on it, and after a Turn the row reads
+  // "face → heel this week" with focus on its ⋯; one menu open at a time; with Underpaid on the deal leads line 2 and
+  // Raise sits on the row; off the Office step no ⋯; and on Hard line 2's Ring, Talk and SP are the table's own text.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const who = (await page.$$eval('#underpaid-list [id^="raise-office-"]', (bs) => bs.map((b) => b.id.replace(/^raise-office-/, ''))))[0];
+    const toRoster = async () => { await page.click('#tab-roster'); await page.click('#talent-tab-roster'); await page.raw.waitForSelector('#roster-board', { timeout: 10000 }); };
+    await toRoster();
+    const a = await page.evaluate(() => {
+      const rb = document.getElementById('roster-board');
+      const lines = [...rb.querySelectorAll('.phone-rows > li .pr-line')].map((l) => l.textContent);
+      const btns = [...rb.querySelectorAll('[id^="roster-board-menu-"]:not([id$="-list"])')].map((b) => b.id.replace(/^roster-board-menu-/, ''));
+      return { doc: document.documentElement.scrollWidth, rb: rb.scrollWidth, lines: lines.slice(0, 3), linesOk: lines.length > 0 && lines.every((l) => /^(face|heel)/.test(l) && /Ring /.test(l) && /Talk /.test(l) && /Look /.test(l) && /SP /.test(l)), menus: btns };
+    });
+    const first = a.menus.find((x) => x !== who) ?? a.menus[0], second = a.menus.find((x) => x !== first);
+    const m1 = `#roster-board-menu-${first}`;
+    const tall = await page.$eval(m1, (b) => Math.round(b.getBoundingClientRect().height));
+    await page.click(m1);
+    const opened = { exp: await page.getAttribute(m1, 'aria-expanded'), turn: await page.isVisible(`#turn-${first}`), rel: await page.isVisible(`#release-${first}`) };
+    await page.keyboard.press('Escape');
+    const esc = { turn: await page.isVisible(`#turn-${first}`), exp: await page.getAttribute(m1, 'aria-expanded'), focus: await page.evaluate(() => document.activeElement?.id) };
+    await page.click(m1);
+    await page.click(`#turn-${first}`);
+    const turned = { line: await page.textContent(`#roster-board-row-${first} .pr-line`), menu: await page.isVisible(`#turn-${first}`), focus: await page.evaluate(() => document.activeElement?.id) };
+    await page.click(m1);
+    if (second) await page.click(`#roster-board-menu-${second}`);
+    const open = await page.$$eval('.row-menu:not([hidden])', (ms) => ms.map((m) => m.id));
+    if (second) await page.click(`#roster-board-menu-${second}`);
+    // Underpaid on: the deal leads, Raise on the row.
+    let under = null;
+    if (who) {
+      await page.click('#roster-board-chip-short');
+      const line = await page.textContent(`#roster-board-row-${who} .pr-line`);
+      const onRow = await page.$$eval(`#roster-board-row-${who} .pr-acts #raise-${who}`, (b) => b.length);
+      await page.click(`#raise-${who}`);
+      under = { line, onRow, pressed: await page.getAttribute(`#raise-${who}`, 'aria-pressed'), sw: await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('roster-board').scrollWidth]) };
+      await page.click('#roster-board-chip-short');
+    }
+    // Off the Office step: no ⋯.
+    await toWeek(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    await toRoster();
+    const offStep = await page.$$eval('[id^="roster-board-menu-"]', (b) => b.length);
+    await ctx.close();
+    // Hard: line 2's Ring, Talk and SP are the Compare cells' own text.
+    const x = await fresh(browser);
+    await x.page.setViewportSize({ width: 360, height: 780 });
+    await x.page.click('#new-game');
+    await x.page.click('#scenario-road-to-december');
+    await x.page.click('label[for="difficulty-hard"]');
+    await x.page.click('#start-scenario');
+    await x.page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    await x.page.click('#tab-roster'); await x.page.click('#talent-tab-roster');
+    await x.page.raw.waitForSelector('#roster-board .phone-rows', { timeout: 10000 });
+    const bits = await x.page.$eval('#roster-board .phone-rows > li .pr-line', (l) => Object.fromEntries([...l.querySelectorAll('.pr-bit')].map((b) => b.textContent).map((t) => [t.split(' ')[0], t.slice(t.indexOf(' ') + 1)])));
+    await x.page.click('#roster-board-view-compare');
+    const cells = await x.page.evaluate(() => {
+      const heads = [...document.querySelectorAll('#roster-board thead th')];
+      const at = (k) => heads.findIndex((th) => th.querySelector(`#roster-board-sort-${k}`));
+      const tds = [...document.querySelector('#roster-board tbody tr').children];
+      return { Ring: tds[at('ring')]?.textContent.trim(), Talk: tds[at('talk')]?.textContent.trim(), SP: tds[at('star')]?.textContent.trim() };
+    });
+    const hardErrors = x.errors;
+    await x.ctx.close();
+    const ok = a.doc <= 360 && a.rb <= 360 && a.linesOk && tall >= 44 && opened.exp === 'true' && opened.turn && opened.rel && !esc.turn && esc.exp === 'false' && esc.focus === `roster-board-menu-${first}`
+      && /^(face → heel|heel → face) this week/.test(turned.line) && !turned.menu && turned.focus === `roster-board-menu-${first}`
+      && (!second || (open.length === 1 && open[0] === `roster-board-menu-${second}-list`))
+      && !!under && /^\$/.test(under.line) && /pts · to week/.test(under.line) && /Underpaid/.test(under.line) && under.onRow === 1 && under.pressed === 'true' && under.sw[0] <= 360 && under.sw[1] <= 360
+      && offStep === 0 && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.SP === cells.SP;
+    check(ok && errors.length === 0 && hardErrors.length === 0, `the Roster at 360 px: ⋯ holds the table's buttons, Underpaid puts Raise on the row (${JSON.stringify({ a, first, second, tall, opened, esc, turned, open, under, offStep, bits, cells, errors, hardErrors })})`);
+  }
+  // 239. Feuds at 360 px (Management at 360, D227): no sideways scroll; line 2 heat, weeks built, status and where it's
+  // booked, line 1 at most one badge; Book this feud books it as on a desktop; the name opens the plan as a full-width
+  // sheet with focus inside, which stays open through Take it over; Escape closes it with focus back on the name; in
+  // Compare the name opens the sheet too, never a fold row; and at 1100 px the name opens today's fold row, no sheet.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.waitForSelector('#approve-cards');
+    await page.click('#tab-feuds');
+    await page.raw.waitForSelector('#feuds-board', { timeout: 10000 });
+    const a0 = await page.evaluate(() => {
+      const fb = document.getElementById('feuds-board');
+      const li = fb.querySelector('.phone-rows > li');
+      const book = fb.querySelector('.phone-rows [id^="feud-book-"]:not([disabled])');
+      return { doc: document.documentElement.scrollWidth, fb: fb.scrollWidth, line: li?.querySelector('.pr-line')?.textContent ?? '', badges: Math.max(0, ...[...fb.querySelectorAll('.phone-rows > li .pr-head')].map((h) => h.querySelectorAll('.badge').length)), book: book?.id ?? null, table: !!fb.querySelector('table') };
+    });
+    const [fa, fbb] = (a0.book ?? 'feud-book-x-y').replace('feud-book-', '').split('-');
+    const tog = `#feud-toggle-${fa}-${fbb}`;
+    await page.click(`#feud-book-${fa}-${fbb}`);
+    if (await page.$('#feud-ask')) {
+      const r = await page.$$eval('#feud-ask-list button[id^="feud-replace-"]', (bs) => bs.map((x) => x.id));
+      await page.click('#' + r.at(-1));
+      if (await page.$('#feud-replace-confirm')) await page.click('#feud-replace-confirm');
+    }
+    const booked = !!(await page.waitForSelector('#bout-title', { timeout: 20000 }).catch(() => null));
+    await page.click('#tab-feuds');
+    await page.raw.waitForSelector(tog, { timeout: 10000 });
+    const slotLine = await page.$eval(`#feuds-board-row-${fa}-${fbb} .pr-line`, (l) => l.textContent);
+    await page.click(tog);
+    const sheet = await page.evaluate(([x, y]) => { const d = document.getElementById('feud-sheet'); return { open: !!d?.open, w: d ? Math.round(d.getBoundingClientRect().width) : 0, fold: !!d?.querySelector(`#feud-fold-${x}-${y}`), focusIn: !!d?.contains(document.activeElement), title: document.getElementById('feud-sheet-title')?.textContent ?? '' }; }, [fa, fbb]);
+    let took = null;
+    if (await page.$(`#feud-sheet #feud-take-${fa}-${fbb}`)) {
+      await page.click(`#feud-take-${fa}-${fbb}`);
+      took = await page.evaluate(([x, y]) => { const d = document.getElementById('feud-sheet'); return { open: !!d?.open, same: !!d?.querySelector(`#feud-fold-${x}-${y}`), go: !!d?.querySelector(`#feud-take-go-${x}-${y}`), focusIn: !!d?.contains(document.activeElement) }; }, [fa, fbb]);
+      await page.click(`#feud-take-cancel-${fa}-${fbb}`);
+    }
+    // Pin a plan from the sheet opens the plan over it, focus inside; Escape returns to the sheet (I344 review).
+    let pin = null;
+    if (await page.$(`#feud-sheet #pin-${fa}-${fbb}`)) {
+      await page.click(`#pin-${fa}-${fbb}`);
+      await page.waitForTimeout(200);
+      pin = await page.evaluate(() => { const f = document.getElementById('file-dialog'); return { open: !!f?.open, plans: /Your plans/.test(f?.textContent ?? ''), sheet: !!document.getElementById('feud-sheet')?.open, focusIn: !!f?.contains(document.activeElement) }; });
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      pin.after = await page.evaluate(() => ({ file: !!document.getElementById('file-dialog')?.open, sheet: !!document.getElementById('feud-sheet')?.open }));
+    }
+    // Drop, then its Undo: the sheet stays open on the same feud.
+    let drop = null;
+    if (await page.$(`#feud-sheet #feud-drop-${fa}-${fbb}`)) {
+      await page.click(`#feud-drop-${fa}-${fbb}`);
+      const sheetOf = (sel) => page.evaluate(([x]) => { const d = document.getElementById('feud-sheet'); return { open: !!d?.open, has: !!d?.querySelector(x), focusIn: !!d?.contains(document.activeElement) }; }, [sel]);
+      const d1 = await sheetOf(`#feud-undrop-${fa}-${fbb}`);
+      if (d1.has) await page.click(`#feud-undrop-${fa}-${fbb}`);
+      drop = { d1, d2: await sheetOf(`#feud-drop-${fa}-${fbb}`) };
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    const closed = await page.evaluate(() => ({ sheet: !!document.getElementById('feud-sheet'), focus: document.activeElement?.id ?? '' }));
+    await page.click('#feuds-board-view-compare');
+    await page.click(tog);
+    const cmp = await page.evaluate(() => ({ sheet: !!document.getElementById('feud-sheet')?.open, foldRow: !!document.querySelector('#feuds-board tr.fold-row') }));
+    await page.keyboard.press('Escape');
+    await page.click('#feuds-board-view-rows');
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(300);
+    await page.click(tog);
+    const desk = await page.evaluate(() => ({ sheet: !!document.getElementById('feud-sheet'), foldRow: !!document.querySelector('#feuds-board tr.fold-row') }));
+    await ctx.close();
+    const ok = a0.doc <= 360 && a0.fb <= 360 && !a0.table && /^Heat \S+/.test(a0.line) && /built /.test(a0.line) && /booked|not booked|Loop|Sat/.test(a0.line) && a0.badges <= 1 && !!a0.book
+      && booked && /Loop|Sat/.test(slotLine) && sheet.open && sheet.w >= 340 && sheet.fold && sheet.focusIn && (took === null || (took.open && took.same && took.go && took.focusIn))
+      && took !== null && pin?.open && pin.plans && pin.sheet && pin.focusIn && !pin.after.file && pin.after.sheet
+      && drop?.d1.open && drop.d1.has && drop.d2.open && drop.d2.has
+      && !closed.sheet && closed.focus === `feud-toggle-${fa}-${fbb}` && cmp.sheet && !cmp.foldRow && !desk.sheet && desk.foldRow;
+    check(ok && errors.length === 0, `Feuds at 360 px: rows, Book, and the plan as a sheet (${JSON.stringify({ a0, booked, slotLine, sheet, took, pin, drop, closed, cmp, desk, errors })})`);
+  }
+  // 240. A storyline that can't start, at 360 px (I344 review): its row wraps with no sideways scroll, line 2 says why
+  // in words with no button in it, and the one-click end of the other feud is in the row's ⋯ menu, as in the table.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const laid = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const roster = s.world.promotion.roster.filter((x) => s.world.wrestlers[x]?.status === 'active');
+      const feudOf = (x) => s.world.relationships.find((r) => r.program && (r.a === x || r.b === x));
+      const a = roster.find((x) => feudOf(x)), r = feudOf(a), other = r.a === a ? r.b : r.a;
+      const b = roster.find((y) => y !== a && y !== other && !feudOf(y)) ?? roster.find((y) => y !== a && y !== other);
+      const start = s.world.week + 1, end = start + 6, id = `${a}-${b}-${end}`, beats = {};
+      for (let wk = start; wk <= end; wk++) beats[wk] = wk === end ? { winner: b, finish: 'clean' } : { winner: a, finish: 'dirty' };
+      s.scripts = [{ id, who: [a, b], start, end, beats }];
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return { a, b };
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#tab-feuds');
+    const rowSel = `#feuds-board-row-${laid.a}-${laid.b}`;
+    await page.raw.waitForSelector(rowSel, { timeout: 10000 });
+    const row = await page.evaluate((sel) => {
+      const li = document.querySelector(sel), fb = document.getElementById('feuds-board');
+      return { doc: document.documentElement.scrollWidth, fb: fb.scrollWidth, li: Math.round(li.getBoundingClientRect().right), line: li.querySelector('.pr-line')?.textContent ?? '', lineButtons: li.querySelectorAll('.pr-line button').length, menu: li.querySelector('.row-menu-btn')?.id ?? null };
+    }, rowSel);
+    let menu = null;
+    if (row.menu) {
+      await page.click('#' + row.menu);
+      menu = { clear: await page.isVisible(`#feud-clear-row-${laid.a}-${laid.b}`) };
+      if (menu.clear) {
+        await page.click(`#feud-clear-row-${laid.a}-${laid.b}`);
+        await page.waitForTimeout(200);
+        menu.after = await page.evaluate((sel) => document.querySelector(sel)?.querySelector('.pr-line')?.textContent ?? '', rowSel);
+      }
+    }
+    await ctx.close();
+    check(row.doc <= 360 && row.fb <= 360 && row.li <= 360 && /Can.t start yet/.test(row.line) && row.lineButtons === 0 && !/End /.test(row.line)
+      && menu?.clear && !/Can.t start yet/.test(menu.after) && errors.length === 0,
+      `a storyline that can't start fits 360 px, says why on line 2, and its End button is in the row's ⋯ menu (${JSON.stringify({ laid, row, menu, errors })})`);
   }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
