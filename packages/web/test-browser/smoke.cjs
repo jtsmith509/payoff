@@ -14535,6 +14535,54 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && parts.every((x) => /^(the December budget|the week's other (costs|money)|television, rights less production)$/.test(x.label));
     check(ok && errors.length === 0, `the week's money is one line at the head of the results and it adds up: nights = the nights' nets, week = the head's net (${JSON.stringify({ got, nightsSum, errors })})`);
   }
+  // 229. A panel holds the page still (the owner in Safari, 2026-12-15): with a panel open, the wheel over its header
+  // or over the dimmed page leaves the page behind where it was (before, it scrolled the page, and Safari's scroll then
+  // stayed on the page), the wheel over its text scrolls the text, and Page Down from its title (where it opens) scrolls
+  // the text too, and Home brings it back; closed, the page scrolls again from where it was. A Talent File holds it the same.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1100, height: 640 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.waitForSelector('dialog.panel[open] #confirm-owner');
+    await page.waitForFunction(() => !document.querySelector('dialog.panel[open]')?.getAnimations().some((a) => a.playState === 'running'), null, { timeout: 2000 }).catch(() => {});
+    const read = () => page.evaluate(() => { const b = document.querySelector('dialog.panel[open] .panel-body');
+      return { y: window.scrollY, top: b ? Math.round(b.scrollTop) : null, room: b ? b.scrollHeight - b.clientHeight : null, page: document.documentElement.scrollHeight - window.innerHeight }; });
+    const wheel = async (x, y) => { await page.mouse.move(x, y); await page.mouse.wheel(0, 300); await page.waitForTimeout(350); return read(); };
+    const at = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), h = r('dialog.panel[open] .panel-head'), b = r('dialog.panel[open] .panel-body');
+      return { head: [h.left + 40, h.top + h.height / 2], body: [b.left + b.width / 2, b.top + b.height / 2], back: [Math.max(10, h.left / 2), 320] }; });
+    const start = await read();
+    const head = await wheel(...at.head), back = await wheel(...at.back), body = await wheel(...at.body);
+    await page.evaluate(() => { document.querySelector('dialog.panel[open] .panel-body').scrollTop = 0; document.getElementById('panel-title').focus(); });
+    await page.keyboard.press('PageDown'); await page.waitForTimeout(350);
+    const key = { ...(await read()), focus: await page.evaluate(() => document.activeElement?.id ?? null) };
+    await page.keyboard.press('Home'); await page.waitForTimeout(350);
+    const home = await read();
+    await page.click('#panel-close');
+    await page.waitForSelector('dialog.panel[open]', { state: 'detached' }).catch(() => {});
+    await page.mouse.move(550, 320); await page.mouse.wheel(0, 200); await page.waitForTimeout(350);
+    const shut = await read();
+    // A Talent File, opened from a wrestler's name on the page, holds the page the same.
+    let file = null;
+    await page.click('#tab-roster');
+    const name = await page.waitForSelector('button.name[data-wrestler]:visible', { timeout: 10000 }).catch(() => null);
+    if (name) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await name.click();
+      await page.waitForSelector('#file-dialog[open]');
+      const y0 = await page.evaluate(() => window.scrollY);
+      await page.mouse.move(20, 320); await page.mouse.wheel(0, 300); await page.waitForTimeout(350);
+      file = { y0, y1: await page.evaluate(() => window.scrollY), page: await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight) };
+      await page.keyboard.press('Escape');
+    }
+    const ok = start.page > 100 && start.room > 100 && head.y === start.y && back.y === start.y && body.y === start.y && body.top > 0
+      && key.top > 0 && key.y === start.y && key.focus === 'panel-title' && home.top === 0 && shut.y > start.y && !!file && file.y1 === file.y0;
+    check(ok && errors.length === 0,
+      `a panel holds the page still: the wheel over its header or the dimmed page leaves the page where it was, over its text scrolls the text, Page Down and Home from its title scroll the text; closed, the page scrolls; a Talent File holds it too (${JSON.stringify({ start, head, back, body, key, home, shut, file })}; ${errors.join('; ')})`);
+    await ctx.close();
+  }
+
   // 228. The held Cards keep their promos legal (the 0.66.0 iPad playtest, I340): with Stan's call locked, the loop card
   // changed by hand (its main event's wrestlers swapped with the opener's) and then the Office changed, the owner's bouts
   // come back with Stan's new promos, each beside a bout its speaker works, so the week runs; before, Stan's closing promo

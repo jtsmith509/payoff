@@ -48,11 +48,26 @@ export function Panel({ kind, title, nodes, onClose }: PanelProps) {
       e.stopPropagation();
     };
     for (const t of POINTER) d.addEventListener(t, guard, { capture: true, passive: false });
+    // The panel opens with its title focused, above its scrolling body: the scrolling keys from there (or from the dialog
+    // itself) scroll the body, as they would a page (I343). From anything inside the body they scroll it natively.
+    const keys = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null, body = d.querySelector<HTMLElement>('.panel-body');
+      if (!body || e.altKey || e.ctrlKey || e.metaKey || (t !== d && t?.id !== 'panel-title')) return;
+      const page = Math.max(40, body.clientHeight * 0.9);
+      const by: Record<string, number> = { PageDown: page, PageUp: -page, ArrowDown: 40, ArrowUp: -40, ' ': e.shiftKey ? -page : page };
+      if (e.key === 'Home') body.scrollTop = 0;
+      else if (e.key === 'End') body.scrollTop = body.scrollHeight;
+      else if (e.key in by) body.scrollBy({ top: by[e.key] });
+      else return;
+      e.preventDefault();
+    };
+    d.addEventListener('keydown', keys);
     const cancel = (e: Event) => { e.preventDefault(); close.current(); };
     d.addEventListener('cancel', cancel);
     return () => {
       for (const t of POINTER) d.removeEventListener(t, guard, { capture: true });
       d.removeEventListener('cancel', cancel);
+      d.removeEventListener('keydown', keys);
       if (d.open) d.close();
     };
   }, []);

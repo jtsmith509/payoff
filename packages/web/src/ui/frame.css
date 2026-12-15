@@ -266,6 +266,10 @@ dialog.panel[data-kind="call"] { width: min(480px, calc(100vw - 48px)); }
 dialog.panel[open] { display: flex; }
 dialog.panel:not([open]) { display: none; }
 dialog.panel::backdrop { background: rgba(5, 8, 15, .5); }
+/* While a panel, a file or any other modal dialog is open, the page behind holds still (the owner in Safari, I343): the wheel
+   over a panel's header or the dimmed page scrolled the page, and Safari's scroll gesture then stayed with the page. No
+   scrollbar gutter is kept: it narrows the viewport that a phone's bottom sheet spans. */
+:root:has(dialog:modal) { overflow: hidden; }
 .panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--p-band); color: var(--p-on-band); border-bottom: 4px solid var(--p-gold); }
 .panel-head h2 { margin: 0; min-width: 0; font-family: var(--display); font-weight: 800; font-size: 22px; line-height: 1.1; letter-spacing: .05em; text-transform: uppercase; color: var(--p-on-band); }
 .panel-head h2:focus-visible { outline: 2px solid #f2c46b; outline-offset: 4px; }
