@@ -145,6 +145,25 @@ describe('the last date: the prospect\'s gain (BACKLOG 72, I330)', () => {
     expect(a.why).toEqual({ kind: 'kept', plan: 'star' });
   });
 
+  it('with no plan chosen, the star plan\'s default switches the same way (the branch review)', () => {
+    const a = saturdaysAdvice(last(SATURDAYS_ADVICE.lastGain - 4));
+    expect(a.recommended).toBe('town');
+    expect(a.why).toMatchObject({ kind: 'switch', to: 'town', reason: 'gain' });
+  });
+
+  it('never fires for an owner who chose money or Millbrook (the branch review)', () => {
+    for (const plan of ['money', 'town'] as const) {
+      const a = saturdaysAdvice(last(-30), plan);
+      expect(a.why).not.toMatchObject({ reason: 'gain' });
+    }
+    expect(saturdaysAdvice(last(-30), 'town').why).toEqual({ kind: 'kept', plan: 'town' });
+  });
+
+  it('keeps the star plan when the prospect\'s gain isn\'t known (the branch review)', () => {
+    const f = { ...last(-30), prospectGain: null } as SaturdaysFigures;
+    expect(saturdaysAdvice(f, 'star').why).toEqual({ kind: 'kept', plan: 'star' });
+  });
+
   it('only at his last date: after his first date the manager\'s answer decides, as before', () => {
     const f = figures(26, { datesNet: [500_000], saturdays: hedged, prospectGain: -30 }, met(1.8));
     expect(saturdaysAdvice(f, 'star').why).toEqual({ kind: 'kept', plan: 'star' });
