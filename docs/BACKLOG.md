@@ -1133,7 +1133,7 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 
 ## 94. "This still feels like a website": the screen audit of 0.67.0 (raised 2026-12-15)
 
-**Status:** recorded; pass 1 begins with Load Game, which the owner approved to build ("Yes, build it", with a mockup). From the owner's audit of every screen outside the match show. The guiding question for every screen: *what would the promoter actually be looking at or doing in this moment?*
+**Status:** pass 1 under way: Load Game shipped (D229, I349); next Continue, Save As, Settings and New Game. The owner approved Load Game with a mockup ("Yes, build it"). From the owner's audit of every screen outside the match show. The guiding question for every screen: *what would the promoter actually be looking at or doing in this moment?*
 
 **The screens, by priority:**
 - **Critical:** Load Game, Inbox, the Office when closed, Talent, Championship creation.

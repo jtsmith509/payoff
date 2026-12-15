@@ -472,6 +472,13 @@ async function playAheadTo(page, label = '', until = '#year-review') {
 }
 /** The Cards' bar keeps Review changes and Restore the booker's card under More… (D191): open it first. */
 async function more(page) { if (await page.$('#cards-more:not([open])')) await page.click('#cards-more > summary'); }
+/** Load Game (D229): a save's own buttons show once it is picked. Picks the first row whose label, week and step match
+ * `re` and returns its slot id (`load-<id>`, `export-<id>`), or null. */
+async function pickSave(page, re) {
+  const id = await page.$$eval('#slot-list .save-row', (rows, src) => rows.filter((r) => new RegExp(src).test(r.querySelector('.save-pick')?.textContent ?? '')).map((r) => r.id.replace(/^slot-/, ''))[0] ?? null, re.source);
+  if (id) await page.click(`#pick-${id}`);
+  return id;
+}
 /** The start flow (D120): New Game, then Start scenario; territory 2 by default, or a number under Customize. */
 async function newRun(page, territory) {
   await page.click('#new-game');
@@ -2379,18 +2386,20 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.click('#load-game');
     await page.waitForSelector('#slot-list');
-    const rows = await page.$$eval('#slot-list .slot-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
-    const named = rows.find((t) => /My Hard run/.test(t)) ?? '';
-    const backup = rows.some((t) => /^Backup/.test(t.trim()));
+    const rows = await page.$$eval('#slot-list .save-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+    const backup = rows.some((t) => /^(Kept b|B)ackup/.test(t.trim()));
+    // the named save, picked: its poster carries the promotion, scenario, difficulty and week
+    const namedId = await pickSave(page, /My Hard run/);
+    const named = (await page.textContent(`#slot-${namedId}`)).replace(/\s+/g, ' ');
     // export and import back
-    const exportId = await page.$eval('#slot-list .slot-row:has(b) button[id^="export-"]', (b) => b.id);
+    const exportId = `export-${namedId}`;
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
     const file = await dl.path();
     await page.setInputFiles('#import-file', file);
     await page.waitForSelector('#load-notice');
     const imported = await page.textContent('#load-notice');
-    const count2 = (await page.$$('#slot-list .slot-row')).length;
-    check(/Saved as “My Hard run”/.test(notice) && /Harbor City Wrestling · Road to December · Hard · Week 41/.test(named) && backup && /Imported/.test(imported) && count2 === rows.length + 1 && errors.length === 0,
+    const count2 = (await page.$$('#slot-list .save-row')).length;
+    check(/Saved as “My Hard run”/.test(notice) && /Week 41, 1952/.test(named) && /Harbor City Wrestling/.test(named) && /Road to December/.test(named) && /Difficulty\s*Hard/.test(named) && backup && /Imported/.test(imported) && count2 === rows.length + 1 && errors.length === 0,
       `Save As keeps a named slot listed with promotion, scenario, difficulty and week; a backup is kept; export and import round-trip (${named.slice(0, 90)})`);
     // an older version's save, with its decisions: rebuilt by replaying them
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
@@ -2891,9 +2900,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const asked = Number(await page.textContent('#mast-week')) === 40;
     await page.click('#to-menu');
     await page.click('#load-game');
-    const slot = await page.$eval('#slot-list .slot-row:has(b) button[id^="load-slot-"]', (b) => b.id).catch(() => null)
-      ?? await page.$$eval('#slot-list .slot-row', (rows) => rows.filter((r) => /Before the plan/.test(r.textContent)).map((r) => r.querySelector('button[id^="load-"]')?.id)[0]);
-    await page.click('#' + slot);
+    const slot = await pickSave(page, /Before the plan/);
+    await page.click(`#load-${slot}`);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const carried = !!(await page.$('#plan-ask'));
     check(asked && !carried && errors.length === 0, 'a plan pinned after Approve and review is checked by Run the week; loading another save drops the pending question');
@@ -2937,8 +2945,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.evaluate(() => { const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('payoff-save-')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
     await page.click('#to-menu');
     await page.click('#load-game');
-    const slot = await page.$$eval('#slot-list .slot-row', (rows) => rows.filter((r) => /Week 40/.test(r.querySelector('b')?.textContent ?? '')).map((r) => r.querySelector('button[id^="load-"]')?.id)[0]);
-    await page.click('#' + slot);
+    const slot = await pickSave(page, /Week 40/);
+    await page.click(`#load-${slot}`);
     await page.waitForSelector('#load-notice');
     const notice = await page.textContent('#load-notice');
     const week = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
@@ -3218,15 +3226,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const backAtCards = !!(await page.$('#week-choice, #loop-card'));
     await page.click('#to-menu');
     await page.click('#load-game');
-    const rows = await page.$$eval('#slot-list .slot-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
-    const exportId = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Before Saturday/.test(e.querySelector('b')?.textContent ?? '')).map((e) => e.querySelector('button[id^="export-"]').id)[0]);
+    const rows = await page.$$eval('#slot-list .save-pick', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+    const exportId = `export-${await pickSave(page, /Before Saturday/)}`;
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
     const file = await dl.path();
     await page.setInputFiles('#import-file', file);
     await page.waitForSelector('#load-notice');
     const notice = await page.textContent('#load-notice');
-    check(change && backAtCards && rows.some((t) => /Before Saturday.+Week 40, 1952 · At the Office/.test(t)) && rows.some((t) => /autosave.+Week 40, 1952 · (Office done|Cards approved|Changing the booker's cards|Booking the loop · \d+ bouts? locked)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
-      `Change the cards sits beside Run anyway; saves show their stage; a save's name comes back with its import (${notice.trim()} | ${rows.find((t) => /autosave/.test(t)) ?? ''})`);
+    check(change && backAtCards && rows.some((t) => /Before Saturday.+Week 40, 1952\s*At the Office/.test(t)) && rows.some((t) => /Autosave.+Week 40, 1952\s*(Office done|Cards approved|Changing the booker's cards|Booking the loop · \d+ bouts? locked)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
+      `Change the cards sits beside Run anyway; saves show their stage; a save's name comes back with its import (${notice.trim()} | ${rows.find((t) => /Autosave/.test(t)) ?? ''})`);
     await ctx.close();
   }
   // 43. D125's leftovers (I144): the crowd a loop card should draw, against the booker's, live as it's edited (a length
@@ -3755,14 +3763,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.click('#load-game');
     await page.waitForSelector('#slot-list');
-    const pendingRow = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Year one done/.test(e.querySelector('b')?.textContent ?? '')).map((e) => e.textContent.replace(/\s+/g, ' '))[0] ?? '');
-    const exportId = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Year one done/.test(e.querySelector('b')?.textContent ?? '')).map((e) => e.querySelector('button[id^="export-"]').id)[0]);
+    const yearOne = await pickSave(page, /Year one done/);
+    const pendingRow = (await page.textContent(`#slot-${yearOne}`)).replace(/\s+/g, ' ');
+    const exportId = `export-${yearOne}`;
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
     const fileName = dl.suggestedFilename();
     await page.setInputFiles('#import-file', await dl.path());
     await page.waitForSelector('#load-notice');
     const imported = await page.textContent('#load-notice');
-    const loadId = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Imported|Year one done/.test(e.textContent)).map((e) => e.querySelector('button[id^="load-"]')?.id).filter(Boolean).at(-1));
+    const importedId = await page.$$eval('#slot-list .save-row', (els) => els.filter((e) => /Imported|Year one done/.test(e.querySelector('.save-pick')?.textContent ?? '')).map((e) => e.id.replace(/^slot-/, '')).at(-1));
+    await page.click(`#pick-${importedId}`);
+    const loadId = `load-${importedId}`;
     // the import kept the year's weeks packed, as the slot it came from (Codex R9)
     const packedSlots = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-') && (localStorage.getItem(k).match(/"packed":1/g) ?? []).length === 44).length);
     await page.click('#' + loadId);
@@ -3780,7 +3791,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const y2 = await page.textContent('.tb-when');
     const s2 = await saved(page);
-    check(reviewHome && /Imported/.test(imported) && /Normal · Week 52, 1952 · 1952 review pending/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
+    check(reviewHome && /Imported/.test(imported) && /Week 52, 1952\s*1952 review pending/.test(pendingRow) && /Difficulty\s*Normal/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
       && s2.reports.filter((r) => r.packed === 1).length === 44 && errors.length === 0,
       `the review survives a reload, Save As, export and import; On to the new year from the Feuds leads Home to year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed; away ${JSON.stringify(awayWb)}, home ${reviewHome})`);
     // the save list names the year; a rebuild by replay crosses the year's end and keeps the review read
@@ -3794,7 +3805,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const r2 = await saved(page);
-    check(/A year from scratch · Normal · Week 1, 1953/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
+    check(/Week 1, 1953/.test(autoRow) && /A year from scratch/.test(autoRow) && /Difficulty\s*Normal/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
       `the save list names the year, and a rebuild by replay crosses the year's end with its review read (${autoRow.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
     // year 2 closes against year 1, and Continue opens week 105
     await playAheadTo(page);
@@ -14634,6 +14645,65 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }
     check(!!pick && /· yours/.test(panel) && /Yours now: the office won't drop it before the .+\./.test(panel) && mine && errors.length === 0,
       `a running office feud made the headliner is yours: the panel says so, and it runs past the office's ten weeks (${JSON.stringify({ pick, panel: panel.slice(0, 260), run })})`);
+    await ctx.close();
+  }
+  // 246. Load Game as a two-column screen (D229, BACKLOG 94 pass 1): saves grouped by game (the current game, its
+  // earlier saves, then each other game), the selected one set out as a poster with one Resume or Load; a save's Delete
+  // asks first; the browser note stays on screen and the backups are explained behind a fold. At 390 px the poster
+  // opens in place under its row.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#save-as');
+    await page.fill('#save-name', 'Before the first week');
+    await page.click('#save-confirm');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    // A save of another game: the same save under another run record (its `run`).
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      s.run = { ...s.run, id: 'run-another-game' };
+      localStorage.setItem('payoff-save-slot-other', JSON.stringify({ id: 'slot-other', kind: 'slot', name: 'Another career', savedAt: Date.now() - 86400000 }) + '\n' + JSON.stringify(s));
+    });
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const groups = await page.$$eval('#slot-list .load-group', (els) => els.map((e) => e.textContent.trim()));
+    const named = await page.$$eval('#slot-list .save-row', (els) => els.filter((e) => /Before the first week/.test(e.querySelector('b')?.textContent ?? '')).map((e) => e.id.replace(/^slot-/, ''))[0]);
+    const first = {
+      poster: await page.$eval('#slot-auto #save-poster', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => ''),
+      resume: (await page.textContent('#load-auto').catch(() => '')).trim(),
+      crest: await page.$eval('#save-poster .crest', (e) => e.textContent).catch(() => ''),
+      current: await page.getAttribute('#pick-auto', 'aria-current'),
+      local: await page.textContent('#load-local').catch(() => ''),
+      helpClosed: await page.$eval('#backup-help', (e) => !e.open).catch(() => false),
+      warning: await page.$eval('#save-poster #save-contents', (e) => e.textContent).catch(() => ''),
+      cols: await page.evaluate(() => { const p = document.querySelector('#save-poster').getBoundingClientRect(); const r = document.querySelector('#pick-auto').getBoundingClientRect(); return p.left >= r.right; }),
+    };
+    check(groups[0] === 'Current game' && groups[1] === 'Earlier saves of this game' && groups.includes('Other games') && groups.some((t) => /Road to December/.test(t) && t !== groups[1]) && !!named
+      && /Week \d+, 1952/.test(first.poster) && /Road to December/.test(first.poster) && /^Resume Week \d+$/.test(first.resume) && first.crest.length > 0 && first.current === 'true'
+      && /Saves are stored in this browser/.test(first.local) && first.helpClosed && /true ratings/.test(first.warning) && first.cols && errors.length === 0,
+      `Load Game groups saves by game and sets the current one out as a poster beside the list (${groups.join(' / ')}; ${first.resume}; ${first.poster.slice(0, 120)})`);
+    // Picking another save moves the poster to it; its Delete asks before deleting.
+    await page.click(`#pick-${named}`);
+    const picked = { poster: !!(await page.$(`#slot-${named} #save-poster`)), load: (await page.textContent(`#load-${named}`).catch(() => '')).trim(), focus: await page.evaluate(() => document.activeElement?.id) };
+    await page.click(`#delete-${named}`);
+    const asked = { confirm: !!(await page.$(`#delete-confirm-${named}`)), still: !!(await page.$(`#slot-${named}`)) };
+    await page.click(`#delete-cancel-${named}`);
+    const kept = !!(await page.$(`#slot-${named}`));
+    await page.click(`#delete-${named}`);
+    await page.click(`#delete-confirm-${named}`);
+    const gone = !(await page.$(`#slot-${named}`));
+    const after = { current: await page.getAttribute('#pick-auto', 'aria-current'), focus: await page.evaluate(() => document.activeElement?.id) };
+    check(picked.poster && /^Load Week \d+$/.test(picked.load) && picked.focus === `pick-${named}` && asked.confirm && asked.still && kept && gone && after.current === 'true' && after.focus === 'load-title' && errors.length === 0,
+      `picking a save sets it out; Delete asks first, Keep it keeps it, and Delete removes it (${JSON.stringify({ picked, asked, kept, gone, after })})`);
+    // On a phone the poster opens in place, under its row, and nothing scrolls sideways.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await page.evaluate(() => { const p = document.querySelector('#save-poster').getBoundingClientRect(); const r = document.querySelector('#pick-auto').getBoundingClientRect(); const next = document.querySelector('#slot-list .save-row:not(#slot-auto) [id^="pick-"]')?.getBoundingClientRect(); return { below: p.top >= r.bottom - 1, beforeNext: !next || p.bottom <= next.top + 1, width: document.documentElement.scrollWidth }; });
+    check(phone.below && phone.beforeNext && phone.width <= 390 && errors.length === 0, `at 390 px the poster opens under its row (${JSON.stringify(phone)})`);
     await ctx.close();
   }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from

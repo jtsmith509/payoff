@@ -410,7 +410,53 @@ details.more-details > p { margin: 2px 0; }
 .check-row { display: flex; gap: 8px; align-items: baseline; }
 .glossary { padding: 6px 8px; background: var(--accent-soft); border-radius: 4px; }
 /* ---- saves (D132 K1) ---- */
-.load-screen { max-width: 760px; margin: 24px auto; padding-bottom: 16px; }
+.load-screen { max-width: 1080px; margin: 24px auto; padding-bottom: 16px; }
+/* Load Game (D229): saves grouped by game on the left, the picked one set out as a poster beside them; on a phone it opens under its row. */
+.load-head { justify-content: space-between; align-items: center; }
+.save-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.save-list > li { min-width: 0; }
+.load-group h3 { margin: 14px 0 4px; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: 13px; color: var(--muted); }
+.load-group:first-child h3 { margin-top: 0; }
+.load-group-top h3 { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line-2); color: var(--ink); font-size: 14px; }
+.load-group.load-sub h3 { margin-top: 8px; font-family: var(--body); font-weight: 650; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+.save-pick { display: grid; gap: 1px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 9px 10px 9px 13px; font-weight: 400; color: var(--ink); box-shadow: inset 3px 0 0 transparent; }
+.save-pick:hover { background: var(--sunken); }
+.save-row.picked .save-pick { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.save-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.save-top b { min-width: 0; overflow-wrap: anywhere; }
+.save-played { flex: none; font-size: 12px; color: var(--muted); }
+.save-week { font-size: 13.5px; }
+.save-step { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.save-row:not(.ok):not(.rebuild) .save-step { color: var(--warn); }
+.save-poster { display: grid; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; background: var(--surface); box-shadow: var(--p-shadow); margin: 8px 0 14px; min-width: 0; }
+.sp-art { display: flex; align-items: flex-end; gap: 12px; min-height: 150px; padding: 14px 18px; background: #1b1d24 center 40% / cover no-repeat; position: relative; color: #f3efe6; }
+.sp-art::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,12,18,.15), rgba(10,12,18,.8)); }
+.sp-art > * { position: relative; }
+.sp-art .crest { align-self: flex-end; margin-bottom: 2px; }
+.sp-promo { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 20px; line-height: 1.1; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.sp-body { display: grid; gap: 10px; padding: 14px 18px 16px; min-width: 0; }
+.sp-body > p { margin: 0; }
+.sp-week { font-family: var(--display); font-weight: 800; font-size: 30px; line-height: 1; }
+.sp-scenario { color: var(--muted); font-weight: 600; }
+.sp-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 13.5px; }
+.sp-facts dt { color: var(--muted); } .sp-facts dd { margin: 0; overflow-wrap: anywhere; }
+.sp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.sp-actions button.primary { font-size: 16px; padding: 10px 20px; display: inline-flex; align-items: center; gap: 8px; }
+.sp-file { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
+.sp-confirm { border: 1px solid var(--bad); background: var(--bad-bg); border-radius: 4px; padding: 10px 12px; display: grid; gap: 8px; }
+.sp-confirm p { margin: 0; font-weight: 600; }
+.sp-confirm .row { gap: 10px; flex-wrap: wrap; }
+.load-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.load-local { max-width: 460px; display: grid; gap: 4px; }
+.load-local p { margin: 0; }
+#backup-help summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+@media (min-width: 900px) {
+  .save-list { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); grid-template-rows: repeat(var(--rows), min-content) 1fr; column-gap: 24px; }
+  .save-list > li { display: contents; }
+  .load-group h3, .save-pick { grid-column: 1; }
+  .save-poster { grid-column: 2; grid-row: 1 / -1; align-self: start; margin: 0; position: sticky; top: 12px; }
+  .sp-art { min-height: 200px; }
+}
 /* The beta (D176): the owner's page, the tester's replies, the feedback form. */
 .owner-page { max-width: 980px; margin: 24px auto; padding-bottom: 16px; }
 .owner-page #owner-notice:empty { display: none; }
@@ -421,15 +467,9 @@ details.more-details > p { margin: 2px 0; }
 .replies { max-width: 460px; margin-inline: auto; }
 .replies .reply-text { border-left: 3px solid var(--line-2); padding-left: 10px; text-align: left; }
 .feedback textarea { width: 100%; }
-.slot-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .slot-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
-.slot-row.damaged { opacity: .75; }
-.slot-actions { gap: 10px; align-items: center; }
 .button-like { display: inline-block; cursor: pointer; border: 1px solid var(--line-2); border-radius: 4px; padding: 6px 12px; font-weight: 600; font-size: 13.5px; background: var(--surface); }
 .button-like:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* Long save names wrap instead of widening the page (Codex, I141). */
-.slot-row .slot-text { min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
-.slot-actions { flex-wrap: wrap; }
 .mast-actions { gap: 14px; align-items: center; }
 .save-as input[type="text"] { width: 100%; }
 /* ---- the look (D131 J5): the Classic's poster, a Saturday's type bill, fewer boxes, a clear primary ---- */
