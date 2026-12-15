@@ -8,7 +8,7 @@ export const OPEN_MS = 1000;
 export const INSERT_MS = 1200;
 export const WIDE_MS = 1600;
 export const HELD_MS = 1800;
-export const RESULT_MS = 1500;
+export const RESULT_MS = 2500; // a result line, read on a phone beside the picture (playtest 0.67.0: 1.5 s was too short); a five-bout card stays under 55 s
 export const GAP_MS = 300;
 /** The push-in and shake on a frame's hit. */
 export const HIT_MS = 120;

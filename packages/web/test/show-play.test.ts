@@ -205,6 +205,35 @@ describe('playShow', () => {
     expect(ends).toEqual([{ skipped: false, finishShown: false }]);
   });
 
+  it('next mid-bout puts up the bout\'s closing frame before its result, not the frame it was on (playtest 0.67.0)', async () => {
+    const { doc, root } = setup();
+    const frame = vi.fn((b: number, f: number) => okPlan(`f${b}-${f}`, true));
+    const { o } = opts({ frame });
+    const p = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS);
+    frame.mockClear();
+    p.next();
+    expect(frame).toHaveBeenLastCalledWith(0, 1);
+    expect(id(doc, 'ms-result').text).toBe('Result 0');
+  });
+
+  it('next mid-bout on a bout with a finish puts up the finish\'s result picture and counts it shown', async () => {
+    const { doc, root } = setup();
+    const finish = vi.fn((_c: unknown, _w: string) => true);
+    const { o, ends } = opts({ plan: { bouts: [bout(0, 2, { finish: true })] }, finish });
+    const p = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS);
+    p.next();
+    expect(finish.mock.calls.map((c) => c[1])).toEqual(['result']);
+    expect(id(doc, 'ms-result').text).toBe('Result 0');
+    await vi.advanceTimersByTimeAsync(RESULT_MS + 10);
+    expect(ends).toEqual([{ skipped: false, finishShown: true }]);
+  });
+
+  it('a result line stays up two and a half seconds, long enough to read on a phone', () => {
+    expect(RESULT_MS).toBeGreaterThanOrEqual(2500);
+  });
+
   it('a finish that draws sets finishShown at the natural end, with its landing sounds', async () => {
     const { root } = setup();
     const finish = vi.fn((_c: unknown, _w: string) => true);

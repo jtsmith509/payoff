@@ -168,6 +168,21 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     }
   };
 
+  /**
+   * Next bout mid-bout ends it on its closing picture, quietly: the finish's result when it has one that draws, else its
+   * last frame that draws, so the result line never sits under a picture from the middle of the bout (playtest 0.67.0).
+   */
+  const closing = (bout: number): void => {
+    if (!ctx) return;
+    const bt = o.plan.bouts[bout]!;
+    if (bt.finish && o.finish && tryFinish(o.finish, ctx, 'result')) { finishShown = true; return; }
+    for (let f = bt.frames.length - 1; f >= 0; f--) {
+      const d = drawable(bout, f);
+      if (!d) continue;
+      try { paper(); drawPainting(ctx, d.fp.plan, d.images, { react: 1 }); return; } catch { /* try the frame before */ }
+    }
+  };
+
   const advance = (): void => {
     if (ended) return;
     const cur = beats[pos];
@@ -180,6 +195,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (target < 0) return;
     clearTimers();
     canvas.removeAttribute('data-hit');
+    if (cur.kind === 'bout' || cur.kind === 'frame' || cur.kind === 'finish') closing(cur.bout);
     run(target);
   };
 
