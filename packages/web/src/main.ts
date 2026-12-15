@@ -22,7 +22,7 @@ import {
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
 import { seasonHead } from './season-head';
-import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
+import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
@@ -64,6 +64,7 @@ import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, fallSc
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
+import { officeReportRows } from './office-report';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
@@ -75,7 +76,7 @@ import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, 
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
-import { talentHelp, type HelpSection } from './help-copy';
+import { feudsHelp, talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
@@ -97,11 +98,12 @@ import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, sceneOf, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
-import { callsFor } from './hub/calls';
+import { callsFor, underpaidGroups } from './hub/calls';
+import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
 import { PHONE_QUERY, phoneLine, sortChoices, viewOf, type BoardView, type PhoneItem } from './phone-rows';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
@@ -2057,6 +2059,16 @@ function afterChange(): void {
   // An answer closes its panel and returns Home (hub T5, spec §3); a Change door shows the step it took back.
   view = 'home';
   dropPanel();
+  // An answer given on a letter's slip keeps the Inbox open (audit pass 2): on the next owed letter, else the stamped one.
+  if (answeredOn) {
+    const was = answeredOn;
+    answeredOn = null;
+    view = 'inbox';
+    inboxOpen = deskLettersNow().find((l) => l.waiting && l.owed)?.key ?? was;
+    focusDesk = false;
+    // Focus stays on the paper (final review): the letter now open, as opening a letter focuses it.
+    focusAfter = `inbox-${domId(inboxOpen)}`;
+  }
   if (landing) { const to = landing; landing = null; landOn(to); }
 }
 
@@ -3475,7 +3487,7 @@ function draftScreen(): HTMLElement[] {
     h('div', { class: 'row draft-foot' },
       h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = 'start-scenario'; render(); } }, ic('back', 14), 'Back'),
-      h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
+      h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-status draft-problem' : undefined,
         onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */
@@ -3810,6 +3822,8 @@ function weekFacts(): WeekFacts {
     step: at,
     office: d?.kind === 'owner' ? officeReason(d.view.calendar) ?? 'held' : null,
     who: d?.kind === 'renewal' || d?.kind === 'refusal' ? nameOf(d.situation.wrestlerId) : null,
+    renewalKey: d?.kind === 'renewal' ? d.key : null,
+    refusalKey: d?.kind === 'refusal' ? d.key : null,
     call: rules ? (rules.calling() ? 'open' : rules.building().length ? 'building' : called) : before ? 'open' : called,
     // A broadcast pick follows the cards and any refusal (the engine's order), until it is answered.
     broadcastLater: (before || at === 'cards' || at === 'refusal') && !g.answers.broadcast && onAir(w.tv, wk),
@@ -3825,6 +3839,7 @@ function weekFacts(): WeekFacts {
     officeNext: ahead && ahead !== 'held' ? ahead : null,
     underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
+    pricesKept: !!pricesAnswer()?.kept,
     headliner: !champRun() && !beltRun() && !tvRun() && !satRun() && wk <= classicWeek() && decemberOpen() && !headlinerPlan(),
     planWarnings: new Set(planClashes().map((c) => c.plan.id)).size,
     officeAnswered: !!g.answers.owner,
@@ -3908,6 +3923,9 @@ function dropPanel(): void { panel = null; panelOpener = null; panelCall = null;
  */
 function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus = 'panel-title'): void {
   if (k === 'step' && atCardsStep()) { toCard(); return; }
+  // A renewal or a refusal is answered on its letter (audit pass 2), not in a panel.
+  const lk = k === 'step' ? letterStepKey() : null;
+  if (lk) { openLetter(lk); return; }
   if (k === 'step' && step?.kind === 'done') { dropPanel(); view = 'home'; dialogFor = null; focusDesk = true; render(); return; }
   panel = k; panelOpener = opener; panelSerial++; panelWeek = game?.world.week ?? -1;
   panelCall = call ? { key: call.key, stamp: call.stamp, title: call.title } : null;
@@ -4013,6 +4031,8 @@ function landOn(to: 'desk' | 'office'): void {
   if (atCardsStep()) { view = 'card'; return; }
   if (to === 'office' && s?.kind === 'decision' && s.decision.kind === 'owner') { view = 'office'; return; }
   if (!s || s.kind === 'done') return;
+  const lk = letterStepKey();
+  if (lk) { view = 'inbox'; inboxOpen = lk; focusDesk = false; focusAfter = `inbox-${domId(lk)}`; return; }
   const c = firstOwed();
   panel = 'step'; panelOpener = c ? callOpenId(c) : 'home-title'; panelSerial++; panelWeek = game?.world.week ?? -1;
   panelCall = c ? { key: c.key, stamp: c.stamp, title: c.title } : null;
@@ -4027,6 +4047,7 @@ function reopenOffice(): void {
 /** A call card's Open (spec §2): its panel, or the Card tab for the card in progress. */
 function openCallCard(c: Call): void {
   if (c.tab === 'card') { toCard(); return; }
+  if (c.letter) { openLetter(c.letter); return; }
   // The underpaid and the prices are the Office's: its desk while the Office is the step, else the Office as answered.
   const k: PanelKey = c.panel === 'office' && step?.kind === 'decision' && step.decision.kind === 'owner' ? 'step' : c.panel;
   if (k === 'call' && view === 'card' && atCardsStep()) { toCard(); return; }
@@ -4034,18 +4055,30 @@ function openCallCard(c: Call): void {
   openPanel(k, callOpenId(c), c, k === 'call' ? 'call-title' : 'panel-title');
 }
 /**
- * The Office as answered (spec §3's off-step views), in a panel or on the Office tab: read-only, its receipt row and a
- * Change that reopens it; before the Office's step, what comes first, with that call's button.
+ * The Office as answered (spec §3's off-step views), in a panel or on the Office tab: the Weekly Office Report (audit
+ * pass 2), stamped APPROVED, one row per decision taken, and a quiet Reopen the office; before the Office's step, what
+ * comes first, with that call's button.
  */
 function officeOffStep(where: 'panel' | 'tab'): HTMLElement {
   const at = stepKindOf(step);
   const before = at === 'renewal' || at === 'recovery';
-  if (before || !game?.answers.owner) return stepElsewhere('office', where === 'tab' ? 'office' : 'office-panel');
-  const row = receipt().find((x) => x.key === 'owner');
-  return h('section', { class: 'stack off-step', id: `office-answered${where === 'tab' ? '' : '-panel'}`, 'aria-label': 'The office as answered' },
-    row ? receiptRows([row], `office-receipt${where === 'tab' ? '' : '-panel'}`) : null,
-    h('p', { class: 'note', id: `office-change-line${where === 'tab' ? '-tab' : '-panel'}` }, 'Changing the office reopens it; the week waits until you confirm.'),
-    h('div', { class: 'row' }, h('button', { id: where === 'tab' ? 'office-change-tab' : 'office-change-panel', 'aria-describedby': `office-change-line${where === 'tab' ? '-tab' : '-panel'}`, onclick: reopenOffice }, ic('edit', 14), 'Change the office')));
+  const o = game?.answers.owner;
+  if (before || !o) return stepElsewhere('office', where === 'tab' ? 'office' : 'office-panel');
+  const sfx = where === 'tab' ? '' : '-panel', b = o.eventBudget;
+  const tv = o.television === 'accept' ? 'Took the station\'s offer' : o.television === 'decline' ? 'Turned down the station\'s offer' : o.television === 'off' ? 'Off the air after this week' : undefined;
+  const rows = officeReportRows({
+    tickets: admissionOf(o, 'receipt').replace(/^tickets /, ''), signed: o.hire ? nameOf(o.hire) : undefined, released: o.release ? nameOf(o.release) : undefined,
+    turned: (o.turns ?? []).map((t) => nameOf(t)), raises: (o.raises ?? []).map((r) => nameOf(r)),
+    december: b ? `${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : undefined,
+    announced: o.commission ? `the ${o.commission.name}` : undefined, television: tv,
+  });
+  return h('section', { class: 'stack off-step', id: `office-answered${sfx}`, 'aria-label': 'The office as answered' },
+    h('article', { class: 'paper paper-memo office-report', id: `office-report${sfx}` },
+      h('header', { class: 'office-report-head' },
+        h('h3', {}, `Weekly Office Report · week of ${dateLong(nightDate(game!.world.week + 1, 'Mon'))}`),
+        h('span', { class: 'reply-stamp' }, 'Approved')),
+      h('table', { class: 'office-report-rows' }, rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', {}, r.text))))),
+    h('div', { class: 'row end' }, h('button', { class: 'link', id: `office-reopen${sfx}`, onclick: reopenOffice }, 'Reopen the office')));
 }
 /** The cards as approved (the Card tab past the cards step): their receipt row and a Change that reopens them. */
 function cardsOffStep(): HTMLElement {
@@ -4110,6 +4143,7 @@ function runNext(a: NextAction): void {
   if (a.act === 'continue') { continueFromResults(); return; }
   if (a.act === 'review') { continueReview(); return; }
   if (a.act === 'card') { if (a.focus) toBlockingRow(a.focus); else toCard(); return; }
+  if (a.act === 'letter' && a.letter) { openLetter(a.letter); return; }
   const calls = callsFor(weekFacts());
   if (a.panel === 'plans') { openPanel('plans', a.id, null, planAsk ? 'plan-ask' : 'panel-title'); return; }
   if (a.panel === 'call') {
@@ -4416,7 +4450,7 @@ function feedbackDialog(): HTMLElement {
     f.question ? h('p', { class: 'test-question', id: 'feedback-question' }, f.question) : null,
     f.status === 'sent' ? h('p', { class: 'msg ok', role: 'status', id: 'feedback-sent' }, 'Sent. Thank you: when the developer answers, the reply shows on the title screen.') : [
       h('label', { for: 'feedback-text', class: 'label' }, f.question ? 'What would you do, and why?' : 'What happened, or what did you think?'),
-      h('textarea', { id: 'feedback-text', rows: 6, maxlength: 4000, oninput: (e: Event) => { f.text = (e.target as HTMLTextAreaElement).value; const b = document.getElementById('feedback-send') as HTMLButtonElement | null; if (b) b.disabled = !f.text.trim(); } }, f.text),
+      h('textarea', { id: 'feedback-text', rows: 6, maxlength: 4000, oninput: (e: Event) => { f.text = (e.target as HTMLTextAreaElement).value; const b = document.getElementById('feedback-send') as HTMLButtonElement | null; if (b) { b.disabled = !f.text.trim(); const w = document.getElementById('why-feedback-send'); if (w) w.hidden = !b.disabled; } } }, f.text),
       game && online ? h('label', { class: 'row', style: 'gap: 6px; align-items: center' },
         h('input', { type: 'checkbox', id: 'feedback-attach', ...(f.attach ? { checked: true } : {}), onchange: (e: Event) => { f.attach = (e.target as HTMLInputElement).checked; } }),
         'Attach a copy of this game, so the developer can open it where you are') : null,
@@ -4427,7 +4461,8 @@ function feedbackDialog(): HTMLElement {
     h('div', { class: 'row', style: 'justify-content: flex-end' },
       h('button', { class: 'ghost', id: 'feedback-cancel', onclick: closeFeedback }, f.status === 'sent' ? 'Close' : 'Cancel'),
       f.status === 'sent' ? null : online
-        ? h('button', { class: 'primary', id: 'feedback-send', ...(!f.text.trim() || f.status === 'sending' ? { disabled: true } : {}), onclick: () => { void sendFeedback(); } }, f.status === 'sending' ? 'Sending…' : 'Send')
+        ? [((w) => { w.hidden = !!f.text.trim() || f.status === 'sending'; return w; })(whyNote('feedback-send', 'Write something to send', 'feedback-text')),
+          h('button', { class: 'primary', id: 'feedback-send', 'aria-describedby': 'why-feedback-send', ...(!f.text.trim() || f.status === 'sending' ? { disabled: true } : {}), onclick: () => { void sendFeedback(); } }, f.status === 'sending' ? 'Sending…' : 'Send')]
         : h('a', { class: 'button primary', id: 'feedback-send', href: '#', onclick: (e: Event) => { (e.currentTarget as HTMLAnchorElement).href = feedbackMailto(); } }, 'Write the email')));
 }
 
@@ -5247,8 +5282,10 @@ function routeButtons(a: string, b: string, cur: FeudRoute | null, end: number |
 /** The ending shows (D209): the big shows the feud can end at if it's booked every week, the booker's marked. */
 function endSelect(id: string, a: string, b: string, cur: number | null, pick: (wk: number) => void): HTMLElement {
   const pv = plannerView(), ends = endOptions(a, b), bk = pv ? fbBookerEnd(fbPlanShows(pv, a, b)) : null;
+  // No show left to end it at (audit pass 2): the field says so in a word, no greyed select.
+  if (!ends.length) return h('div', { class: 'field' }, h('span', { class: 'label' }, 'Ending'), h('span', { class: 'note status-word', id: `${id}-none` }, 'No big show left'));
   return h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ending'),
-    h('select', { id, disabled: !ends.length, onchange: (e: Event) => pick(Number((e.target as HTMLSelectElement).value)) },
+    h('select', { id, onchange: (e: Event) => pick(Number((e.target as HTMLSelectElement).value)) },
       ends.map((wk) => h('option', { value: wk, selected: wk === cur }, `${Cap(showWords(wk))} (${dateShort(nightDate(wk, 'Sat'))})${wk === bk ? ' · booker\'s pick' : ''}`))));
 }
 /** Where a feud's choices are made: a storyline, an ending and, under the premise rules, the premise; then the action. */
@@ -5267,16 +5304,41 @@ function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => vo
         reads.map((x) => h('option', { value: x.kind, selected: chosen === x.kind }, `${PREMISE_TITLE[x.kind]} · ${FIT_WORD[x.fit].toLowerCase()}`)),
         h('option', { value: 'none' }, 'No premise'))) : null,
     h('div', { class: 'row' },
-      h('button', { class: 'primary', id: act.id, disabled: why !== null || f.end === null, onclick: act.go }, act.label),
+      why !== null || f.end === null ? null : h('button', { class: 'primary', id: act.id, onclick: act.go }, act.label),
       h('button', { class: 'ghost', id: act.cancelId, onclick: act.cancel }, 'Cancel')),
     why ? h('p', { class: 'note' }, why) : null);
 }
 
+/**
+ * A greyed control's reason (audit pass 2): `span.why#why-<forId>` beside it, the control pointing at it with
+ * aria-describedby. With `to`, the words are a link to what unlocks it: an element's id (focused, its step opened, on
+ * the next render) or an action of its own.
+ */
+function whyNote(forId: string, text: string, to?: string | (() => void)): HTMLElement {
+  return h('span', { class: 'why', id: `why-${forId}` },
+    to ? h('button', { type: 'button', class: 'link', onclick: typeof to === 'string' ? () => { focusAfter = to; render(); } : to }, text) : text);
+}
+/** A greyed control and its reason side by side. */
+const whyPair = (ctl: HTMLElement, why: HTMLElement) => h('span', { class: 'why-pair' }, ctl, why);
+/** The Office again (a reason's link while it's open): its tab, Confirm focused. */
+const toOffice = () => { view = 'office'; focusAfter = 'confirm-owner'; render(); };
+
 /** Book this feud (D209): on a cards step, the pair goes on this week's card; off one, the reason. */
-const bookFeudWhy = (): string | null => (officeOrCards() === 'cards' ? null : 'Book it when this week\'s cards are open');
+const bookFeudWhy = (): string | null => (officeOrCards() === 'cards' ? null : 'Opens once the cards are open');
+/**
+ * Book this feud's place on a feud on hold (final review): one of them can't work this week, so there is nothing to book.
+ * Why, in a word (suspended, else out this week), with the status line's full sentence as its title.
+ */
+function feudActCell(x: { kind: string; a: string; b: string; r?: { status: string; statusText: string } }): HTMLElement {
+  if (x.r?.status !== 'hold') return bookFeudButton(x.a, x.b);
+  const d = deskRoster(), out = [x.a, x.b].find((id) => d && !d.available.has(id));
+  const word = out && d?.entries.find((e) => e.id === out)?.status === 'suspended' ? 'Suspended' : 'Out this week';
+  return h('span', { class: 'note status-word', id: `feud-hold-${x.a}-${x.b}`, title: x.r.statusText }, word);
+}
 function bookFeudButton(a: string, b: string): HTMLElement {
-  const why = bookFeudWhy();
-  return h('button', { class: 'chip', id: `feud-book-${a}-${b}`, disabled: why !== null, title: why ?? `Book ${nameOf(a)} vs ${nameOf(b)} on this week's card`, onclick: () => bookFeudNow(a, b) }, 'Book this feud');
+  const why = bookFeudWhy(), id = `feud-book-${a}-${b}`;
+  const btn = h('button', { class: 'chip', id, disabled: why !== null, ...(why ? { 'aria-describedby': `why-${id}` } : { title: `Book ${nameOf(a)} vs ${nameOf(b)} on this week's card` }), onclick: () => bookFeudNow(a, b) }, 'Book this feud');
+  return why ? whyPair(btn, whyNote(id, why, officeOrCards() === 'owner' ? toOffice : undefined)) : btn;
 }
 /** A full card's question (D209): which of this week's bouts the feud replaces; a locked one is asked about again. */
 let feudAsk: { a: string; b: string; which: 'loop' | 'big'; beat: ScriptBeat | null; blowoff: boolean; base: Array<BoutPlan | null>; fromCard: boolean; bouts: Array<{ at: number; wrestlers: readonly [string, string] | undefined; locked: boolean }>; confirm?: number; conflict?: boolean } | null = null;
@@ -5328,7 +5390,7 @@ function feudShareRow(a: string | undefined, b: string | undefined, rowOf: Reado
     a && b ? h('span', { class: 'row share-pair', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(a, b, 22), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`)) : h('span', { class: 'note share-pair' }, 'Not set yet'),
     r ? heatBar(r) : h('span', { class: 'note' }, '—'),
     r ? builtBar(r.weeks) : h('span', { class: 'note' }, '—'),
-    r ? h('span', { class: `fresh ${STATUS_CHIP(r.status)[1]}`, title: r.statusText }, STATUS_CHIP(r.status)[0]) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
+    r ? h('span', { class: `fresh ${STATUS_CHIP(r)[1]}`, title: r.statusText }, STATUS_CHIP(r)[0]) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
     act ?? null);
 }
 /** The full card's question (D209), above the table: this week's bouts in the shared row, each with Replace. */
@@ -5410,15 +5472,27 @@ function pendingFeuds(): PendingFeud[] {
 }
 
 /** Start a feud (D209): pairs that aren't feuding, in the table's format, and the storyline, ending and premise for one. */
-function feudStartPanel(): HTMLElement {
+/** The pairs that could start a feud this week (Start a feud's list), or null before the booker has a read on the roster. */
+function startPairs(): ReturnType<typeof startCandidates> | null {
   const g = game!, now = g.world.week + 1, pv = plannerView(), desk = deskRoster();
-  const st = feudStart!;
-  const close = h('button', { class: 'ghost', id: 'feud-start-close', onclick: () => { feudStart = null; focusAfter = 'feud-start'; render(); } }, 'Close');
-  if (!pv) return h('div', { class: 'feud-start', id: 'feud-start-panel' }, h('p', { class: 'note' }, 'The booker has no read on the roster yet.'), close);
+  if (!pv) return null;
   const ids = desk ? desk.entries.map((x) => x.id) : pv.roster.map((x) => x.id);
   const busy = new Set(pendingFeuds().flatMap((p) => [p.a, p.b]));
   const roster = ids.map((id) => ({ id, division: divOfId(id), available: !busy.has(id) && (desk ? desk.available.has(id) : true) }));
-  const pairs = startCandidates({ roster, rels: g.world.relationships, week: now, legal: canMeet });
+  return startCandidates({ roster, rels: g.world.relationships, week: now, legal: canMeet });
+}
+/** Start a feud with nobody free (audit pass 2): the one sentence the chooser and the empty board both say. */
+const NONE_FREE = 'Everyone available is already in a rivalry.';
+function feudStartPanel(): HTMLElement {
+  const pv = plannerView();
+  const st = feudStart!;
+  const close = h('button', { class: 'ghost', id: 'feud-start-close', onclick: () => { feudStart = null; focusAfter = 'feud-start'; render(); } }, 'Close');
+  const pairs = startPairs();
+  if (!pv || !pairs) return h('div', { class: 'feud-start', id: 'feud-start-panel' }, h('p', { class: 'note' }, 'The booker has no read on the roster yet.'), close);
+  // A pair laid out from the shortlist keeps its form though nobody else is free (check 77).
+  if (!pairs.length && !st.form) return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
+    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
+    h('p', { id: 'feud-start-none' }, NONE_FREE), shortlistBack ? shortlistBackLink() : null);
   interface StartRow { a: string; b: string; cooling?: true; p: FbPair; heat: number | null; fit: ReturnType<typeof pairFit> }
   const rows: StartRow[] = pairs.map((x) => { const p = fbPair(pv, x.a, x.b); return { ...x, p, heat: pv.pairs.get(pairKeyOf(x.a, x.b))?.estHeat ?? null, fit: pairFit(pv, [x.a, x.b]) }; });
   const f = st.form;
@@ -5517,17 +5591,23 @@ function feudsBoard(): HTMLElement {
   const statusCol = (x: BoardRow): HTMLElement => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
           : x.kind === 'pending' ? ((later, blk) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${blk && !later ? 'stale' : 'fresh-ok'}` }, later ? `Starts week ${wkNo(x.p.script!.start)}` : blk ? 'Can\'t start yet' : 'Starts this week'), blk, offFlag(x)))(!!x.p.script && x.p.script.start > now, blockNote(x.a, x.b, 'row'))
           : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
-          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r.status)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r.status)[0]),
+          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r)[0]),
             x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
             offFlag(x)));
   const heatCol: SimCol<BoardRow> = { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) };
   const builtCol: SimCol<BoardRow> = { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) };
+  // Nothing in it (audit pass 2): one sentence and the action, no search, chips, count or table; only ended feuds, the
+  // sentence and the ended rows shown as they are, with the saved filter left alone, so a feud started next is listed.
+  const running = board.filter((x) => x.kind !== 'ended').length;
+  const state = feudsEmpty({ running, ended: board.length - running, candidates: running ? 1 : startPairs()?.length ?? 0 });
+  const help = helpCard('feuds-help', 'How feuds work', feudsHelp({ minWeeks: C.BLOWOFF_MIN_WEEKS, staleWeeks: C.MAX_RUN }).filter((x) => feudRulesOn() || x.title !== 'How a feud starts and ends'));
   return h('div', { class: 'stack' },
-    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'),
-      feudStart ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
+    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('div', { class: 'row', style: 'gap: 8px' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'), help),
+      feudStart || state === 'none-blocked' ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
+    state === 'table' ? null : h('p', { class: 'feuds-empty', id: 'feuds-empty' }, state === 'none-blocked' ? NONE_FREE : 'No feuds running.'),
     feudStart ? feudStartPanel() : null,
     feudAskPanel(),
-    simTable<BoardRow>('feuds-board', board, [
+    state === 'none-start' || state === 'none-blocked' ? null : simTable<BoardRow>('feuds-board', board, [
       { key: 'feud', label: 'Feud', sort: (x, y) => rank(y) - rank(x) || (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: feudCell },
       heatCol,
       builtCol,
@@ -5536,7 +5616,7 @@ function feudsBoard(): HTMLElement {
       ...(noClassic() ? [] : [{ key: 'december', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
       { key: 'last', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : ((sl) => (sl ? h('span', {}, sl) : h('span', { class: 'note' }, 'not booked')))(slotsThisWeek().get(x.key)?.join(', ') ?? null)) },
-      { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : bookFeudButton(x.a, x.b)) },
+      { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : feudActCell(x)) },
     ], {
       sort: 'heat', caption: 'Feuds', empty: 'No feuds match.',
       search: (x) => `${nameOf(x.a)} ${nameOf(x.b)}`,
@@ -5555,9 +5635,9 @@ function feudsBoard(): HTMLElement {
           { key: 'slot', label: '', text: slotText(x) },
         ],
         // A storyline that can't start keeps its one-click end of the other feud, in the row's ⋯ menu (the table has it in Status).
-        actions: (x) => ({ row: x.kind === 'ended' ? [] : [bookFeudButton(x.a, x.b)], menu: x.kind === 'pending' ? [...(blockNote(x.a, x.b, 'row', `feuds-board-row-${x.a}-${x.b}`)?.querySelectorAll('button') ?? [])] : [] }),
+        actions: (x) => ({ row: x.kind === 'ended' ? [] : [feudActCell(x)], menu: x.kind === 'pending' ? [...(blockNote(x.a, x.b, 'row', `feuds-board-row-${x.a}-${x.b}`)?.querySelectorAll('button') ?? [])] : [] }),
       },
-      ...(feudRulesOn() ? { only: { key: 'ended', test: (x: BoardRow) => x.kind === 'ended' } } : {}),
+      ...(feudRulesOn() && state !== 'ended-only' ? { only: { key: 'ended', test: (x: BoardRow) => x.kind === 'ended' } } : {}),
       filters: [
         { key: 'now', label: 'Eligible for a payoff', group: 'status', test: (x) => run(x)?.status === 'now' },
         { key: 'december', label: `Eligible ${byEnd()}`, group: 'status', test: (x) => run(x)?.status === 'december' || run(x)?.status === 'now' },
@@ -5566,8 +5646,7 @@ function feudsBoard(): HTMLElement {
         ...(feudRulesOn() ? [{ key: 'ended', label: 'Ended', group: 'status', test: (x: BoardRow) => x.kind === 'ended' }] : []),
       ],
     }),
-    sheetRow ? feudSheet(sheetRow, fold(sheetRow)!, origin(sheetRow)) : null,
-    h('p', { class: 'note' }, `Heat is the booker's estimate; its change is since last week's cards. A feud is eligible for a payoff after ${C.BLOWOFF_MIN_WEEKS} completed weeks; its next payoff date is the next big show it can end at, booked every week. It goes stale past ${C.MAX_RUN} weeks.${feudRulesOn() ? ' A feud is declared (by you or the booker) or grows from their matches; it ends at its payoff, when it\'s dropped, or when it goes unbooked too long.' : ''}`));
+    sheetRow ? feudSheet(sheetRow, fold(sheetRow)!, origin(sheetRow)) : null);
 }
 
 const VIEW_TITLE: Record<Exclude<View, 'home'>, string> = { card: 'Card', roster: 'Roster', feuds: 'Feuds', circuit: 'Circuit', books: 'Books', inbox: 'Inbox', office: 'Office' };
@@ -6595,7 +6674,7 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     const statusText = away.length
       ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'})`
       : timing.eligible ? `Eligible for a payoff · ${built}${date}`
-      : timing.december ? `Eligible ${byEnd()} · needs ${need} more week${need === 1 ? '' : 's'}${date}`
+      : timing.december ? `${STATUS_CHIP({ status, timing })[0]} · needs ${need} more week${need === 1 ? '' : 's'}${date}`
       : `Not eligible ${byEnd()} · needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then`;
     let last: FeudRow['last'] = null;
     const na = nameOf(r.a), nb = nameOf(r.b);
@@ -6611,7 +6690,8 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
   rows.sort((x, y) => (y.heat ?? 0) - (x.heat ?? 0) || y.weeks - x.weeks);
   return { rows, heatWeek: bv ? calendarWeek(bv.week).weekOfYear : null, ended: game!.reports.at(-1)?.feudsEnded ?? [] };
 }
-const STATUS_CHIP = (st: FeudRow['status']): [string, string] => ({ now: ['Eligible for a payoff', 'ready'], december: [`Eligible ${byEnd()}`, 'fresh-ok'], late: [`Not eligible ${byEnd()}`, 'stale'], hold: ['On hold', 'peaking'] } as Record<FeudRow['status'], [string, string]>)[st];
+/** A feud's status chip (audit pass 2): one eligible before the last show names its first payoff date. */
+const STATUS_CHIP = (r: Pick<FeudRow, 'status' | 'timing'>): [string, string] => statusWords(r.status, r.timing.next, feudEndWeek(), (wk) => dateShort(nightDate(wk, 'Sat')), byEnd());
 /** December's second fact (D181), apart from eligibility: fresh or stale at the Classic, for a feud eligible by then. */
 const decemberWords = (r: FeudRow) => (!r.timing.december ? null : r.timing.staleDecember ? [`Stale ${byEnd()}`, 'stale'] as const : [`Fresh ${atEnd()}`, 'ready'] as const);
 /** A heat bar: estimated heat 1–3 across the bar, with last week's change. */
@@ -6779,9 +6859,12 @@ function talentScreen(): HTMLElement {
   const action = (kind: 'hire' | 'release', id: string) => {
     const on = o?.[kind] === id, turning = kind === 'release' && o?.turns?.includes(id) === true;
     // Off when the charge is over what's left: the allowance line above the table says it once, beside the Charge column (D208).
-    if (kind === 'hire' && !on && cantAfford(id)) return h('button', { class: 'chip', id: `sign-${id}`, disabled: true, 'aria-describedby': 'allowance-left', title: `${dollars(al!.charges[id] ?? 0)} is more than the ${dollars(al!.left)} left` }, 'Sign');
-    return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), disabled: turning && !on, title: turning ? `${pro(id).He}'s being turned this week: take the turn back to release ${pro(id).him} instead.` : undefined, onclick: () => talentPick(kind, on ? null : id) },
+    // Nothing this season gives the allowance back (audit pass 2): the charge says so in a word, no greyed Sign.
+    if (kind === 'hire' && !on && cantAfford(id)) return h('span', { class: 'note status-word', id: `sign-over-${id}`, 'aria-describedby': 'allowance-left' }, 'Over the allowance');
+    const bid = `${kind === 'hire' ? 'sign' : 'release'}-${id}`, held = turning && !on;
+    const btn = h('button', { class: on ? 'chip on' : 'chip', id: bid, 'aria-pressed': String(on), disabled: held, ...(held ? { 'aria-describedby': `why-${bid}` } : {}), onclick: () => talentPick(kind, on ? null : id) },
       on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
+    return held ? whyPair(btn, whyNote(bid, 'Being turned this week', `turn-${id}`)) : btn;
   };
   // Ring style (D164 step 4): how each works, from the profile catalog; the size only for a giant.
   const styleCol = <T extends { r: OwnerRosterEntry }>(): SimCol<T> => ({ key: 'style', label: 'Style', title: 'Ring style: how the wrestler works, not how well', sort: (x: T, y: T) => (styleShort(x.r.id) < styleShort(y.r.id) ? -1 : styleShort(x.r.id) > styleShort(y.r.id) ? 1 : 0), cell: (x: T) => h('span', { class: 'style-cell' }, styleShort(x.r.id)) });
@@ -6904,9 +6987,12 @@ function turnButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLEleme
   const ok = canTurn(r.turnedWeek, week, C), releasing = o.release === r.id;
   const x = pro(r.id);
   const away = r.status !== 'active' ? ` ${x.He}'s ${r.status} this week: the turn and its ${C.TURN_RAMP_WEEKS} weeks of coming round start now, while ${x.he}'s out.` : '';
-  return h('button', { class: on ? 'chip on' : 'chip', id: `turn-${r.id}`, 'aria-pressed': String(on), disabled: (!ok || releasing) && !on,
-    title: releasing ? `${x.He}'s being released this week: take the release back to turn ${x.him} instead.` : ok ? `Push ${x.him} as a ${otherSide(r.alignment)} from this week.${away}` : `Turned in week ${wkNo(r.turnedWeek!)}; ${x.he} can turn again in ${((x, now) => (x.year > now.year ? `week ${x.weekOfYear} of next year` : `week ${x.weekOfYear}`))(calendarWeek(r.turnedWeek! + C.TURN_COOLDOWN_WEEKS), calendarWeek(week))}`,
+  // Cooling down from a recent turn, nothing this week changes it (audit pass 2): when it can turn again, in words.
+  if (!ok && !on) return h('span', { class: 'note status-word', id: `turn-later-${r.id}` }, `Turns again ${((x, now) => (x.year > now.year ? `week ${x.weekOfYear} of next year` : `week ${x.weekOfYear}`))(calendarWeek(r.turnedWeek! + C.TURN_COOLDOWN_WEEKS), calendarWeek(week))}`);
+  const held = releasing && !on, id = `turn-${r.id}`;
+  const btn = h('button', { class: on ? 'chip on' : 'chip', id, 'aria-pressed': String(on), disabled: held, ...(held ? { 'aria-describedby': `why-${id}` } : { title: `Push ${x.him} as a ${otherSide(r.alignment)} from this week.${away}` }),
     onclick: () => talentTurn(r.id) }, on ? 'Turning ✓' : `Turn ${otherSide(r.alignment)}`);
+  return held ? whyPair(btn, whyNote(id, 'Being released this week', `release-${r.id}`)) : btn;
 }
 
 /**
@@ -6925,15 +7011,18 @@ function raiseButton(r: OwnerRosterEntry, week: number, o: OwnerDraft, where: 'r
   const x = pro(r.id), dl = r.deal!, releasing = o.release === r.id;
   const to = level() === 'easy' ? `about ${dollars(dl.worth)} a week` : level() === 'standard' ? worthText(dl, r.id).replace(/^worth /, '') : `${x.his} ask`;
   const terms = ` at ${to}, up from ${dollars(dl.guarantee)}`;
-  const title = releasing ? `${x.He}'s being released this week: take the release back to raise ${x.him} instead.` : `Re-sign ${x.him} this week for a year${terms}. It settles what ${x.he}'s owed.`;
-  const id = where === 'row' ? `raise-${r.id}` : `raise-${where}-${r.id}`;
+  const held = releasing && !on, id = where === 'row' ? `raise-${r.id}` : `raise-${where}-${r.id}`;
+  const says = held ? { 'aria-describedby': `why-${id}` } : { title: `Re-sign ${x.him} this week for a year${terms}. It settles what ${x.he}'s owed.` };
+  // Held while the release is drafted (audit pass 2): the reason beside it, linked to the release where it sits on the same page.
+  const why = held ? whyNote(id, 'Being released this week', where === 'office' ? undefined : `release-${r.id}`) : null;
   if (where === 'fold') {
     return h('span', { class: 'row raise-fold', style: 'gap: 8px' },
-      h('button', { class: on ? 'primary on' : 'primary', id, 'aria-pressed': String(on), disabled: releasing && !on, title, onclick: () => { if (!on) talentRaise(r.id); } }, on ? 'Raising ✓' : `Raise to ${to}`),
-      on ? h('button', { class: 'link', id: `raise-undo-${r.id}`, onclick: () => talentRaise(r.id) }, 'Undo') : null);
+      h('button', { class: on ? 'primary on' : 'primary', id, 'aria-pressed': String(on), disabled: held, ...says, onclick: () => { if (!on) talentRaise(r.id); } }, on ? 'Raising ✓' : `Raise to ${to}`),
+      why, on ? h('button', { class: 'link', id: `raise-undo-${r.id}`, onclick: () => talentRaise(r.id) }, 'Undo') : null);
   }
-  return h('button', { class: on ? 'chip on' : 'chip', id, 'aria-pressed': String(on), disabled: releasing && !on, title,
+  const btn = h('button', { class: on ? 'chip on' : 'chip', id, 'aria-pressed': String(on), disabled: held, ...says,
     onclick: () => talentRaise(r.id) }, on ? 'Raising ✓' : 'Raise');
+  return why ? whyPair(btn, why) : btn;
 }
 
 /** A clipping's photo of its subjects, for a sports-page item (D124). */
@@ -7024,9 +7113,10 @@ function mailOf(r: WeekReport): WeekReport['items'] {
   return extra.length ? [...r.items, ...extra] : r.items;
 }
 /**
- * The Inbox as a pile (Parking lot 73): one row per piece of mail, newest first, and the one picked lying open on the
- * desk beside it (above it on a phone). The rows are buttons in tab order; the arrow keys move between them. Picking one
- * opens its paper without drawing the page again.
+ * The Inbox as a desk (Parking lot 73; audit pass 2): the masthead, then the letters that need an answer, then everything
+ * else newest first, and the one picked lying open beside the list (above it on a phone). A question someone put to the
+ * promoter (a renewal, a refusal, the underpaid, Stan's price) is a letter made here from the owed call, with the reply on
+ * a slip under it, stamped once it's answered. The rows are buttons in tab order; the arrow keys move between them.
  */
 function inboxFile(): HTMLElement {
   const g = game!;
@@ -7034,40 +7124,66 @@ function inboxFile(): HTMLElement {
   const seenIds = new Set<string>();
   const entries = [...bidsMail().map((it) => ({ it, week: g.world.week })), ...g.reports.slice(-3).reverse().flatMap((r) => mailOf(r).map((it) => ({ it, week: r.week })))]
     .filter(({ it }) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
-  if (!entries.length) return h('p', { class: 'note' }, g.reports.length ? 'Nothing new in the last three weeks. Papers, memos and calls arrive here as the weeks run.' : 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
-  const mail = newestFirst(entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week) })));
-  const open = mail.find((m) => m.key === inboxOpen) ?? mail[0]!;
-  // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to his file (D181).
-  const dealOf = (it: MailItem) => ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1));
+  const mail: InboxEntry[] = newestFirst(entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week) })));
+  const letters = deskLettersNow();
+  const { waiting, earlier } = inboxGroups(mail, letters);
+  const asEntry = (x: InboxEntry | DeskLetter): InboxEntry => ('kind' in x && 'waiting' in x ? { key: x.key, paper: x.paper, letter: x } : x as InboxEntry);
+  const top: InboxEntry[] = waiting.map(asEntry), rest: InboxEntry[] = earlier.map(asEntry), all = [...top, ...rest];
+  const mast = inboxMasthead();
+  if (!all.length) {
+    const sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
+    return h('div', { class: 'stack inbox-desk' }, mast,
+      h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))));
+  }
+  const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? all[0]!;
+  inboxOpen = open.key;
+  // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to that file (D181).
+  const dealOf = (it: MailItem | undefined) => (it ? ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1)) : null);
   const pick = (key: string) => {
     inboxOpen = key;
-    for (const m of mail) {
+    for (const m of all) {
       const on = m.key === key;
-      document.getElementById(`inbox-row-${m.key}`)?.setAttribute('aria-current', String(on));
-      const a = document.getElementById(`inbox-${m.key}`);
+      document.getElementById(`inbox-row-${domId(m.key)}`)?.setAttribute('aria-current', String(on));
+      const a = document.getElementById(`inbox-${domId(m.key)}`);
       if (a) a.hidden = !on;
     }
     if (window.matchMedia('(max-width: 760px)').matches) document.getElementById('inbox-desk')?.scrollIntoView({ block: 'start' });
   };
   const step = (e: KeyboardEvent, key: string) => {
-    const k = mail.findIndex((m) => m.key === key);
-    const to = e.key === 'ArrowDown' ? k + 1 : e.key === 'ArrowUp' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? mail.length - 1 : -1;
-    if (to < 0 || to >= mail.length || to === k) return;
+    const k = all.findIndex((m) => m.key === key);
+    const to = e.key === 'ArrowDown' ? k + 1 : e.key === 'ArrowUp' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1;
+    if (to < 0 || to >= all.length || to === k) return;
     e.preventDefault();
-    document.getElementById(`inbox-row-${mail[to]!.key}`)?.focus();
+    document.getElementById(`inbox-row-${domId(all[to]!.key)}`)?.focus();
   };
-  return h('div', { class: 'pile', id: 'inbox-pile' },
-    h('ul', { class: 'mail-rows', id: 'inbox-rows', 'aria-label': 'Your mail, newest first' }, mail.map((m) => h('li', {},
-      h('button', { class: 'mail-row', id: `inbox-row-${m.key}`, 'aria-controls': `inbox-${m.key}`, 'aria-current': String(m === open), onclick: () => pick(m.key), onkeydown: (e: KeyboardEvent) => step(e, m.key) },
-        h('span', { class: 'd' }, rowDate(m.paper.date)), h('span', { class: 'k' }, PAPER_KIND_LABEL[m.paper.kind]), h('span', { class: 's' }, m.paper.subject), h('span', { class: 'f' }, m.paper.from))))),
-    h('div', { class: 'mail-desk', id: 'inbox-desk' }, mail.map((m, k) => {
-      const el = paperEl(m.paper, { id: `inbox-${m.key}`, channel: m.it.channel, photo: clipPhoto(m.it),
-        extra: ((id) => (id ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`)) : null))(dealOf(m.it)) });
-      el.hidden = m !== open;
-      return el;
-    })));
+  const row = (m: InboxEntry) => h('li', {},
+    h('button', { class: `mail-row${m.letter?.waiting ? ' waiting' : ''}`, id: `inbox-row-${domId(m.key)}`, 'aria-controls': `inbox-${domId(m.key)}`, 'aria-current': String(m === open), onclick: () => pick(m.key), onkeydown: (e: KeyboardEvent) => step(e, m.key) },
+      h('span', { class: 'd' }, rowDate(m.paper.date)),
+      m.letter?.waiting ? h('span', { class: `k due${m.letter.owed ? ' owed' : ''}` }, m.letter.owed ? 'Answer owed' : 'When you\'re ready') : m.letter?.stamp ? h('span', { class: 'k stamped' }, m.letter.stamp) : h('span', { class: 'k' }, PAPER_KIND_LABEL[m.paper.kind]),
+      h('span', { class: 's' }, m.paper.subject), h('span', { class: 'f' }, m.paper.from)));
+  const group = (id: string, title: string, xs: InboxEntry[]) => xs.length ? h('section', { class: 'mail-group', id, 'aria-labelledby': `${id}-title` },
+    h('h3', { class: 'label', id: `${id}-title` }, title), h('ul', { class: 'mail-rows' }, xs.map(row))) : null;
+  return h('div', { class: 'stack inbox-desk' }, mast,
+    h('div', { class: 'pile', id: 'inbox-pile' },
+      h('div', { class: 'mail-list', id: 'inbox-rows' }, group('inbox-waiting', 'Needs your answer', top), group('inbox-earlier', top.length ? 'Earlier' : 'Your mail', rest)),
+      h('div', { class: 'mail-desk', id: 'inbox-desk' }, all.map((m, k) => {
+        const link = ((id) => (id ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`)) : null))(dealOf(m.it));
+        const el = paperEl(m.paper, { id: `inbox-${domId(m.key)}`, ...(m.it?.channel ? { channel: m.it.channel } : {}), ...(m.it ? { photo: clipPhoto(m.it) } : {}), extra: m.letter ? replySlip(m.letter) : link });
+        el.hidden = m !== open;
+        return el;
+      }))));
 }
-/** Open the Inbox with one item lying open (D119 item 11); an item no longer in it leaves the newest open. */
+/** A desk key as a DOM id's tail: a decision's key holds colons and slashes. */
+const domId = (key: string): string => key.replace(/[^\w-]/g, '_');
+/** One row on the desk: a piece of mail, or one of the week's letters. */
+interface InboxEntry { key: string; paper: Paper; it?: MailItem; letter?: DeskLetter }
+/** The Inbox's masthead: the promotion, the promoter's office, the week's Monday. */
+function inboxMasthead(): HTMLElement {
+  const g = game!, wk = g.world.week + 1;
+  return h('header', { class: 'inbox-mast', id: 'inbox-masthead' },
+    h('span', { class: 'im-name' }, g.world.promotion?.name ?? 'The promotion'), h('span', { class: 'im-office' }, 'Office of the Promoter'), h('span', { class: 'im-date num' }, dateFull(nightDate(wk, 'Mon'))));
+}
+/** Open the Inbox with one item lying open (D119 item 11); an item no longer in it leaves the first waiting letter open. */
 function showInboxItem(itemId: string): void {
   inboxOpen = itemId;
   keepInboxOpen = true;
@@ -7076,6 +7192,102 @@ function showInboxItem(itemId: string): void {
   if (!el) return;
   el.scrollIntoView({ block: 'start' });
   el.focus({ preventScroll: true });
+}
+/** A question put to the promoter, opened where it's answered: its letter in the Inbox (audit pass 2). */
+function openLetter(key: string): void { showInboxItem(key); }
+/** The step's own letter, when the step is a question someone put to the promoter (a renewal, a refusal). */
+const letterStepKey = (): string | null => (step?.kind === 'decision' && (step.decision.kind === 'renewal' || step.decision.kind === 'refusal') ? step.decision.key : null);
+/** The letter just answered on its slip: the Inbox stays open on it, or on the next owed letter (afterChange). */
+let answeredOn: string | null = null;
+/** Answer on a letter's slip: the Inbox stays open, the letter stamped. */
+function answerOnLetter(key: string, update: (a: WeekAnswers) => WeekAnswers): void {
+  answeredOn = key;
+  answer(update);
+}
+/** Stan's ticket-price memo answered: kept as he set it, or sent back to last week's price (with the two prices). */
+interface PricesAnswer { run: string; week: number; kept?: boolean; changed?: { was: number; now: number } }
+const PRICES_KEY = 'payoff-prices-kept';
+const runOf = () => (game ? `${game.scenario.id}|${game.scenario.seed}` : '');
+function pricesAnswer(): PricesAnswer | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PRICES_KEY) ?? 'null') as PricesAnswer | null;
+    return v && v.run === runOf() && v.week === (game?.world.week ?? -1) + 1 ? v : null;
+  } catch { return null; }
+}
+function setPricesAnswer(v: Omit<PricesAnswer, 'run' | 'week'>): void {
+  try { localStorage.setItem(PRICES_KEY, JSON.stringify({ run: runOf(), week: (game?.world.week ?? -1) + 1, ...v })); } catch { /* the stamp is a convenience */ }
+}
+/** This week's letters (audit pass 2), made from the owed calls and the answers already given. Nothing is saved. */
+function deskLettersNow(): DeskLetter[] {
+  const g = game;
+  if (!g || !step || screen !== 'play') return [];
+  const wk = g.world.week + 1, d = step.kind === 'decision' ? step.decision : null, a = g.answers;
+  const renewals: DeskInput['renewals'][number][] = Object.entries(a.renewals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.slice('renewal:'.length).split('/')[0] ?? ''), answer, pending: false }));
+  if (d?.kind === 'renewal' && !renewals.some((r) => r.key === d.key)) renewals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
+  const refusals: DeskInput['refusals'][number][] = Object.entries(a.refusals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.split(':')[2] ?? ''), answer, pending: false }));
+  if (d?.kind === 'refusal' && !refusals.some((r) => r.key === d.key)) refusals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
+  const wf = weekFacts(), od = officeStep();
+  const raises = od ? weekOfficeDraft(od).raises ?? [] : a.owner?.raises ?? [];
+  const roster = lastOwnerView?.roster ?? [];
+  const underpaid = underpaidGroups(wf.underpaid).map((grp) => ({ key: grp.key, names: grp.people.map((p) => {
+    const r = roster.find((x) => x.id === p.id);
+    return { id: p.id, name: p.name, raisable: !!r && (canRaise(r, wk) || raises.includes(p.id)), raised: raises.includes(p.id) };
+  }) }));
+  const pa = pricesAnswer(), promo = g.world.promotion;
+  const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
+    : pa?.changed ? { key: 'prices' as const, was: price(pa.changed.was), now: price(pa.changed.now), kept: false, changed: true } : null;
+  const monday = nightDate(wk, 'Mon');
+  return deskLetters({ date: dateFull(monday), stampDate: dateShort(monday), booker: bookerName(), promoter: 'The Boss', office: promo?.name ?? '',
+    renewals, refusals, underpaid, prices }, dollars);
+}
+/** A letter's reply slip (audit pass 2): the answer's own controls while it's open, its stamp once it's answered. */
+function replySlip(l: DeskLetter): HTMLElement {
+  const stamp = l.stamp ? h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${l.stamp}` }, l.stamp) : null;
+  const d = step?.kind === 'decision' ? step.decision : null;
+  const body = l.kind === 'renewal' && d?.kind === 'renewal' && d.key === l.key && !l.stamp ? renewalSlip(d)
+    : l.kind === 'refusal' && d?.kind === 'refusal' && d.key === l.key && !l.stamp ? refusalSlip(d)
+    : l.kind === 'underpaid' ? underpaidSlip(l)
+    : l.kind === 'prices' && !l.stamp ? pricesSlip()
+    : null;
+  // The week's own step answered on its letter keeps the week's Delegate… beside the reply (the desk isn't drawn for it),
+  // so handing the week to the office and playing ahead stay a tap away.
+  const menu = d && (l.kind === 'renewal' || l.kind === 'refusal') && d.kind === l.kind && d.key === l.key && !l.stamp ? h('div', { class: 'row end reply-delegate' }, delegateMenu(`${game!.world.week}:${d.key}`)) : null;
+  return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp, body, menu);
+}
+/** The underpaid letter's slip: each name with the Office's Raise, which reopens the Office when it's closed. */
+function underpaidSlip(l: DeskLetter): HTMLElement | null {
+  const g = game!, wk = g.world.week + 1, roster = lastOwnerView?.roster ?? [];
+  const od = officeStep(), o = od ? weekOfficeDraft(od) : null;
+  const before = stepBefore('owner');
+  const people = (l.key === 'underpaid' ? underpaidGroups(weekFacts().underpaid).find((x) => x.key === 'underpaid')?.people ?? [] : [{ id: l.key.slice('underpaid:'.length) }])
+    .map((p) => roster.find((r) => r.id === p.id)).filter((r): r is OwnerRosterEntry => !!r && !!r.deal);
+  if (!people.length) return null;
+  return h('ul', { class: 'plain underpaid', id: l.waiting ? `underpaid-list${l.key === 'underpaid' ? '' : `-${domId(l.key)}`}` : undefined }, people.map((r) => {
+    const dl = r.deal!, sore = shortOf(dl) === 'sore', raised = (o ? o.raises : g.answers.owner?.raises)?.includes(r.id) === true;
+    const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, wk) || raised, active: true, leaving: false, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS });
+    const act = fix !== 'raise' ? (fix ? h('span', { class: 'note' }, fixLine(fix, pro(r.id), wkNo(dl.endsWeek))) : null)
+      : o ? raiseButton(r, wk, o, 'office')
+      : before ? h('span', { class: 'note' }, 'At the Office, after this week\'s first answers')
+      : raised ? h('span', { class: 'note' }, 'Raised at the Office')
+      // The Office settled itself or was answered: the Raise reopens it with the raise drafted, and the week waits for Confirm.
+      : h('button', { class: 'chip', id: `raise-office-${r.id}`, 'aria-pressed': 'false', title: 'Reopens the office with this raise drafted; the week waits until you confirm.', onclick: () => { reopenOffice(); talentRaise(r.id); } }, 'Raise');
+    return h('li', { class: 'row', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 24), h('b', {}, nameOf(r.id)),
+      h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`), act);
+  }));
+}
+/** Stan's price memo's slip: keep his price, or go back to last week's, which reopens the Office with it drafted. */
+function pricesSlip(): HTMLElement | null {
+  const g = game!, o = g.answers.owner, promo = g.world.promotion;
+  if (!o || !promo) return null;
+  const was = promo.ticketPrice, now = o.ticketPrice;
+  return h('div', { class: 'row', style: 'gap: 8px' },
+    h('button', { class: 'primary', id: 'prices-keep', onclick: () => { setPricesAnswer({ kept: true }); render(); } }, `Keep ${price(now)}`),
+    h('button', { id: 'prices-back', onclick: () => {
+      setPricesAnswer({ changed: { was, now } });
+      reopenOffice();
+      const od = officeStep();
+      if (od) setDraft(od.key, { ...weekOfficeDraft(od), price: was });
+    } }, `Go back to ${price(was)}`));
 }
 
 
@@ -9117,7 +9329,7 @@ function planDialog(who: string[]): HTMLElement {
     options.length ? h('select', { id: 'plan-until', onchange: (e: Event) => { f.until = Number((e.target as HTMLSelectElement).value); } }, options.map((wk) => h('option', { value: wk, selected: wk === f.until }, `${showName(wk)} (week ${wkNo(wk)})`)))
       : h('p', { class: 'note', id: 'plan-none' }, f.kind === 'end' ? `This feud can't be blown off at a big show before the end: it needs ${C.BLOWOFF_MIN_WEEKS} completed weeks.` : 'No big shows are left.'),
     h('p', { class: 'note' }, 'Your plans show at the Office and the Cards. When a card would break one, you\'re told why with a one-click fix, and asked before it runs or is handed off.'),
-    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'plan-pin', disabled: !options.length, onclick: pin }, ic('flag', 14), 'Pin this plan')),
+    options.length ? h('div', { class: 'row' }, h('button', { class: 'primary', id: 'plan-pin', onclick: pin }, ic('flag', 14), 'Pin this plan')) : null,
     mine.length ? h('div', { class: 'stack', style: 'gap: 4px' }, h('span', { class: 'label' }, 'Pinned'),
       h('ul', { class: 'plain' }, mine.map((p) => h('li', {}, planText(p, ctx, showName), ' ', h('button', { class: 'link', id: `unpin-${p.id}`, onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== p.id); dropScriptOf(p.id); afterScriptChange(); } }, 'Unpin'))))) : null);
 }
@@ -9296,7 +9508,8 @@ function delegationBox(): HTMLElement {
     h('span', { class: 'label' }, 'Hand the rest of this week to your office'),
     edit
       ? h('div', { class: 'row' },
-        h('button', { id: 'keep-delegate', disabled: !edit.valid, onclick: () => delegate(edit.apply, false) }, 'Keep my edits and delegate the rest'),
+        h('button', { id: 'keep-delegate', disabled: !edit.valid, ...(edit.valid ? {} : { 'aria-describedby': 'why-keep-delegate' }), onclick: () => delegate(edit.apply, false) }, 'Keep my edits and delegate the rest'),
+        edit.valid ? null : whyNote('keep-delegate', 'Fix the change first'),
         h('button', { class: 'ghost', id: 'accept-rest', onclick: () => delegate(officeCards, false) }, 'Use the office\'s proposals'))
       : h('div', { class: 'row' },
         h('button', { id: 'delegate-run', onclick: () => delegate((a) => a, true) }, 'Delegate and run this week'),
@@ -9374,7 +9587,8 @@ function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { fin
           h('button', { class: 'ghost', id: 'play-office', onclick: build.discard(() => go((a) => a)()) }, 'Discard my build and play ahead'))
         : edit
         ? h('div', { class: 'row' },
-          h('button', { id: 'play-keep', disabled: !edit.valid, onclick: go(edit.apply) }, 'Keep my edits and play ahead'),
+          h('button', { id: 'play-keep', disabled: !edit.valid, ...(edit.valid ? {} : { 'aria-describedby': 'why-play-keep' }), onclick: go(edit.apply) }, 'Keep my edits and play ahead'),
+          edit.valid ? null : whyNote('play-keep', 'Fix the change first'),
           h('button', { class: 'ghost', id: 'play-office', onclick: go(officeCards) }, 'Use the office\'s proposals and play ahead'))
         : h('button', { id: 'play-go', onclick: go((a) => a) }, 'Play ahead')));
 }
@@ -9658,9 +9872,9 @@ function decisionPanel(d: Decision): Child {
   switch (d.kind) {
     case 'owner': return ownerPanel(d);
     case 'cards': return cardsPanel(d);
-    case 'refusal': return refusalPanel(d);
     case 'recovery': return recoveryPanel(d);
-    case 'renewal': return renewalPanel(d);
+    // Answered on their letters (audit pass 2); a desk drawn for one points there.
+    case 'refusal': case 'renewal': return h('p', { class: 'note' }, 'This is answered on its letter in the Inbox. ', h('button', { class: 'link', id: 'open-letter', onclick: () => openLetter(d.key) }, 'Open the letter'));
     case 'broadcast': return broadcastPanel(d);
   }
 }
@@ -9766,8 +9980,10 @@ function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: 
     h('p', { class: 'note' }, p.commission
       ? `The territory has never had a champion. The office proposes announcing the belt at this Saturday's show, with its first champion crowned at the next one.`
       : `The territory has never had a champion. The office proposes announcing one at the April Saturday (week ${wkNo(FIRST_CHAMPION.announceWeek)}); you can announce it sooner.`),
-    h('label', { class: 'check-row', for: 'commission-on' }, h('input', { type: 'checkbox', id: 'commission-on', checked: !!o.commission, disabled: !dates.length, onchange: (e: Event) => set({ commission: (e.target as HTMLInputElement).checked ? pick : null }) }),
-      h('span', {}, 'Announce the belt this week')),
+    // No big show left to crown at (audit pass 2): said in a word, no greyed checkbox.
+    !dates.length && !o.commission ? h('p', { class: 'note status-word', id: 'commission-none' }, 'No big show left to crown a champion at.')
+      : h('label', { class: 'check-row', for: 'commission-on' }, h('input', { type: 'checkbox', id: 'commission-on', checked: !!o.commission, onchange: (e: Event) => set({ commission: (e.target as HTMLInputElement).checked ? pick : null }) }),
+        h('span', {}, 'Announce the belt this week')),
     o.commission ? [
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'commission-name' }, 'Its name'),
         h('select', { id: 'commission-name', onchange: (e: Event) => set({ commission: { ...o.commission!, name: (e.target as HTMLSelectElement).value } }) }, beltNames().map((x) => h('option', { value: x, selected: x === o.commission!.name }, x))),
@@ -9968,9 +10184,11 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     visitorWords(visitorAsk(o.visitor)),
     bidsWords(bidsAsk(o.bids)),
   ].filter(Boolean).join(' · ');
+  // Why Review cards is held, beside it, with a link to the field that frees it (audit pass 2).
+  const goTo = (to: string, then?: string) => () => { const el = document.getElementById(to); el?.scrollIntoView({ block: 'center' }); (document.getElementById(then ?? to) as HTMLElement | null)?.focus({ preventScroll: true }); };
   const commitLine = () => h('p', { class: 'ab-next', id: 'owner-commit-line' }, over()
-    ? h('span', { class: 'error' }, `The budget is more than the ${dollars(v.cash)} you have.`)
-    : unanswered() ? `Answer ${game!.world.tv!.station.name}'s offer first.`
+    ? [h('span', { class: 'error' }, `The budget is more than the ${dollars(v.cash)} you have.`), ' ', h('button', { type: 'button', class: 'link', id: 'owner-commit-fix', onclick: goTo('prod') }, 'Lower it')]
+    : unanswered() ? [`Answer ${game!.world.tv!.station.name}'s offer first.`, ' ', h('button', { type: 'button', class: 'link', id: 'owner-commit-fix', onclick: goTo('tv-offer', 'tv-accept') }, 'Answer it')]
     : changeText() || null);
   const lastGate = v.history.slice(-4);
   const gate4 = lastGate.reduce((a, wk) => a + wk.shows.reduce((x, s) => x + s.gate, 0), 0) / Math.max(1, lastGate.length);
@@ -9979,7 +10197,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // Review cards commits nothing (D180): the Office stays open to change until the week runs.
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
-      h('button', { class: 'secondary', id: 'confirm-owner', 'data-main': 'true', disabled: over() || unanswered(), onclick: () => { guideTo('price', 'details'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
+      h('button', { class: 'secondary', id: 'confirm-owner', 'data-main': 'true', 'aria-describedby': 'owner-commit-line', disabled: over() || unanswered(), onclick: () => { guideTo('price', 'details'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },
@@ -10045,7 +10263,6 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         o.hire ? `Signing ${nameOf(o.hire)}${o.hire === p.hire ? ' (the office\'s pick)' : ''}` : null,
         o.release ? `Releasing ${nameOf(o.release)}${o.release === p.release ? ' (the office\'s pick)' : ''}` : null,
         ...(o.turns ?? []).map((id) => `Turning ${nameOf(id)}`)].filter((x): x is string => !!x)),
-      underpaidList(v.roster, v.calendar.week, o),
       champRun() && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       tvOfficeSection(o, set),
       visitorSection(o, set),
@@ -10307,8 +10524,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const card = cardOf(which), workers = new Set(card.matches.flatMap((m) => m.wrestlers));
     const others = new Set(draftsOf(which).filter((x) => x.id !== p.id).flatMap((x) => (x.wrestlerId ? [x.wrestlerId] : [])));
     const call = promoCall(p);
-    const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true) =>
-      h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick, title: detail ? `${label}: ${detail}` : undefined },
+    const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void) =>
+      h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), onclick: pick, title: detail ? `${label}: ${detail}` : undefined },
         h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null),
         h('span', { class: 'note so-detail' }, detail ?? ''));
     const step = (n: number, title: string, open: boolean, waiting: string, body: Array<HTMLElement | null>) =>
@@ -10510,16 +10727,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
    */
   // The week opens on the call (BACKLOG 78): running his card untouched is the delegate menu's, and Run the week, once
   // the main event is called or the cards changed, is the frame's week button (hub T4).
-  const weekBarRule = (_same: boolean, _bigNight: boolean): { book: string; runBooker: string | null } => ({ book: 'secondary', runBooker: null });
-  const runBookerButton = (bigNight: boolean, cls: string) => h('button', { class: cls, id: 'run-booker', disabled: approvalBlocked(), onclick: approve(true) }, ic('play', 15), bigNight ? 'Run the booker\'s cards' : 'Run the booker\'s card');
-  const syncWeekBar = (same: boolean) => {
-    const bigNight = !!latest().big, rule = weekBarRule(same, bigNight);
+  const weekBarRule = (): { book: string } => ({ book: 'secondary' });
+  const syncWeekBar = () => {
     const bm = document.getElementById('book-main');
-    if (bm && !bm.dataset.row) bm.className = rule.book;
-    const rb = document.getElementById('run-booker');
-    if (rule.runBooker === null) rb?.remove();
-    else if (rb) rb.className = rule.runBooker;
-    else bm?.after(runBookerButton(bigNight, rule.runBooker));
+    if (bm && !bm.dataset.row) bm.className = weekBarRule().book;
   };
   const refreshTime = (which: 'loop' | 'big') => {
     const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`);
@@ -10530,15 +10741,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     if (tab) { tab.textContent = `${t.used}/${t.limit}`; tab.className = `num${t.over ? ' bad' : ''}`; void cd; }
     // Review changes follows the draft too (Codex, I141); the week button is redrawn in place, so it reads Fix the card
     // with the reason as soon as a length breaks the card (hub T4a), and the field keeps its focus.
-    const ac = document.getElementById('approve-cards') as HTMLButtonElement | null;
-    if (ac) ac.disabled = approvalBlocked();
+    document.getElementById('approve-wrap')?.replaceWith(approveButton(building().length > 0));
     refreshFrame();
     const same = !badMinutes.size && JSON.stringify(latest()) === JSON.stringify(d.proposal) && !builds.promos;
     // The booker's own run gives way once the cards differ, leaving one primary (D146).
-    if (!document.querySelector('.builder') && !builds.loop && !builds.big) syncWeekBar(same);
+    if (!document.querySelector('.builder') && !builds.loop && !builds.big) syncWeekBar();
     // The bar's reset follows the draft too.
     const rc = document.getElementById('reset-cards') as HTMLButtonElement | null;
-    if (rc) rc.disabled = same;
+    if (rc) rc.hidden = same;
     const wc = document.getElementById('week-choice'), fresh = weekChoice();
     if (wc && fresh) wc.replaceWith(fresh); else wc?.remove();
     document.getElementById('card-status')?.replaceWith(cardStatus());
@@ -10701,20 +10911,23 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
               h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => editFinish(x, (e.target as HTMLSelectElement).value as FinishType)) },
                 // Under the finishes rules (D207) a time-limit draw too, never on a blowoff; a stipulation keeps its finishes.
                 (game!.world.finishes && !m.blowoff ? ['clean', 'dirty', 'dq', 'draw'] as const : ['clean', 'dirty', 'dq'] as const)
-                  .map((f) => h('option', { value: f, selected: m.finish === f, disabled: !!m.stip && !STIPULATION_RULES[m.stip].finishes.includes(f) }, f === 'draw' ? 'time-limit draw' : FINISH_WORDS[f])))),
+                  .map((f) => ((off) => h('option', { value: f, selected: m.finish === f, disabled: off }, `${f === 'draw' ? 'time-limit draw' : FINISH_WORDS[f]}${off ? ` (not in a ${STIPULATION_RULES[m.stip!].name.toLowerCase()})` : ''}`))(!!m.stip && !STIPULATION_RULES[m.stip].finishes.includes(f))))),
             h('div', { class: 'c-min' }, h('label', { class: 'cell-label', for: id('minutes') }, 'Minutes'),
               h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: minutesFloor(m), max: 60, step: 1, inputmode: 'numeric',
                 value: badMinutes.get(id('minutes')) ?? m.minutes, 'aria-invalid': String(badMinutes.has(id('minutes'))), 'aria-describedby': id('minutes-error'), oninput: onMinutes(which, m.id, id('minutes')) }),
               h('span', { class: 'unit', 'aria-hidden': 'true' }, 'min')),
             big ? h('div', { class: 'c-blow' },
               h('label', { title: canBlow ? 'End this feud tonight' : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
-                h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, disabled: !canBlow && m.blowoff !== true, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
-                h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Blowoff')),
+                // No feud ready to end tonight (audit pass 2): the note beside says where it stands, no greyed box.
+                !canBlow && m.blowoff !== true ? null : h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
+                !canBlow && m.blowoff !== true ? null : h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Blowoff')),
               canBlow ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Eligible') : h('span', { class: 'note' }, prog ? `${prog.weeks} of ${C.BLOWOFF_MIN_WEEKS} wk` : 'No feud'),
-              belt ? h('label', { title: canBeTitleBout(belt, card.kind, m) ? (belt.holder === null ? 'Put the vacant championship on the line: a clean or dirty win takes it' : 'Put the championship on the line: it changes hands only on a clean or dirty win')
-                : belt.eligible && !m.wrestlers.every((x) => belt.eligible!.includes(x)) ? `Only eligible wrestlers compete for the ${belt.name}` : 'The champion isn\'t in this bout' },
-                h('input', { type: 'checkbox', id: id('title'), 'aria-label': `${label}: title match`, disabled: !canBeTitleBout(belt, card.kind, m) && !carriesTitle(m, belt), checked: carriesTitle(m, belt), onchange: (e: Event) => edit(which, (list) => setTitleBout(list, m.id, (e.target as HTMLInputElement).checked, belt)) }),
-                h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Title')) : null) : null,
+              // A title bout it can't be (audit pass 2): the reason beside the box, linked to the swap that makes it one.
+              belt ? ((off, noChamp) => [h('label', off ? {} : { title: belt.holder === null ? 'Put the vacant championship on the line: a clean or dirty win takes it' : 'Put the championship on the line: it changes hands only on a clean or dirty win' },
+                h('input', { type: 'checkbox', id: id('title'), 'aria-label': `${label}: title match`, disabled: off, ...(off ? { 'aria-describedby': `why-${id('title')}` } : {}), checked: carriesTitle(m, belt), onchange: (e: Event) => edit(which, (list) => setTitleBout(list, m.id, (e.target as HTMLInputElement).checked, belt)) }),
+                h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Title')),
+                off ? whyNote(id('title'), noChamp ? 'Champion isn\'t in this bout' : `Only eligible wrestlers compete for the ${belt.name}`, noChamp ? () => { openBout = id(''); focusAfter = id('swap0'); render(); } : undefined) : null])(
+                !canBeTitleBout(belt, card.kind, m) && !carriesTitle(m, belt), !(belt.eligible && !m.wrestlers.every((x) => belt.eligible!.includes(x)))) : null) : null,
             h('div', { class: 'c-edit' }, h('button', { class: 'ghost more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), 'aria-label': `${label}: ${open ? 'close' : 'swap or move'}`, onclick: () => { openBout = open ? null : id(''); render(); } }, ic(open ? 'back' : 'edit', 13), open ? 'Close' : 'Change')),
             h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, minutesWords(m)),
             h('div', { class: 'warns', id: id('warn'), 'aria-live': 'polite' }, warnNodes(warns.get(i))),
@@ -10861,13 +11074,23 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
      * The link to what Lock is waiting on, from the same reason Lock gives (Codex R8): a bad or too-long length goes
      * straight to the length field. Null when the steps themselves show it (no pairing yet).
      */
-    const nextLink = (w: string | null): HTMLElement[] | null => {
+    const nextTo = (w: string | null): string | null => {
       if (!w || !live().wrestlers) return null;
       const to = /^Choose the winner/.test(w) ? 'step-winner' : /^Choose the finish/.test(w) ? 'step-finish' : /^Choose whether the feud/.test(w) ? 'feud-call'
         : /^(Choose the length|Book it in whole minutes|That puts)/.test(w) || / needs \d+ minutes\.$/.test(w) ? 'length' : null;
-      if (!to) return null;
-      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = to === 'length' ? (document.getElementById('bout-minutes') ? 'bout-minutes' : 'step-minutes') : to; render(); } }, `Next: ${w.replace(/\.$/, '')}`)];
+      return to === 'length' ? (document.getElementById('bout-minutes') ? 'bout-minutes' : 'step-minutes') : to;
     };
+    const nextLink = (w: string | null): HTMLElement[] | null => {
+      const to = nextTo(w);
+      if (!w || !to) return null;
+      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = nextTo(w) ?? to; render(); } }, `Next: ${w.replace(/\.$/, '')}`)];
+    };
+    // A reason the link carries in its own words is read once (sr beside it); one with no link is shown (audit pass 2).
+    const whyClass = (w: string | null) => `${w ? 'note' : 'note good'}${w && nextTo(w) && /^(Choose the (winner|finish|length))/.test(w) ? ' sr' : ''}`;
+    /** Lock & next's twin by the booker's ideas, and its reason beside it (audit pass 2). */
+    const ideasLock = (w: string | null) => [
+      h('button', { class: 'primary', id: 'ideas-lock', disabled: w !== null, ...(w ? { 'aria-describedby': 'why-ideas-lock' } : {}), onclick: lock, title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` }, ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next'),
+      w ? whyNote('ideas-lock', w.replace(/\.$/, ''), nextTo(w) ?? undefined) : null];
     const over = otherMin + minNow() > hardRoom;
     /** Typing a length updates the time and the lock button in place, so the field keeps what's typed. */
     const refreshBout = () => {
@@ -10875,10 +11098,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       if (t) { t.textContent = timeLine(); t.className = `runtime num${t.closest('.tray-line') ? ' sr' : ''} ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
       const ts = document.getElementById(`${which}-time-short`);
       if (ts) { ts.textContent = `${otherMin + minNow()}/${room} min`; ts.className = `runtime-short ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
-      if (y) { y.textContent = ` · ${w ?? readyLine()}`; y.className = `${w ? 'note' : 'note good'}${w && /^(Choose the (winner|finish|length)|Pick a matchup)/.test(w) ? ' sr' : ''}`; }
+      if (y) { y.textContent = ` · ${w ?? readyLine()}`; y.className = whyClass(w); }
       if (btn) btn.disabled = w !== null;
-      const il = document.getElementById('ideas-lock') as HTMLButtonElement | null;
-      if (il) il.disabled = w !== null;
+      document.getElementById('ideas-lock-wrap')?.replaceChildren(...ideasLock(w).filter((x): x is HTMLElement => x !== null));
       document.getElementById('goto-next-wrap')?.replaceChildren(...(nextLink(w) ?? []));
       document.getElementById('bout-forecast')?.replaceChildren(...forecastNodes().filter((x): x is HTMLElement => x !== null));
       refreshDelegation();
@@ -11082,10 +11304,18 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         paidOff: s.blowoff === true && !!prem && premisePaidOff(prem.premise, { winner, finish, blowoff: true }),
       }, C);
       const easy = level() === 'easy';
+      // A closed option keeps its reason in its own words, and points at them (audit pass 2).
       const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true, body?: HTMLElement) =>
-        h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick, title: detail ? `${label}: ${detail}` : undefined },
+        h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick, ...(enabled ? { title: detail ? `${label}: ${detail}` : undefined } : { 'aria-describedby': `${id}-why` }) },
           h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, markText) : null),
-          body ?? h('span', { class: 'note so-detail' }, detail ?? ''));
+          body ?? h('span', { class: 'note so-detail', ...(enabled ? {} : { id: `${id}-why` }) }, detail ?? ''));
+      /** What opens a closed stipulation or finish (audit pass 2): the words and the step they link to. */
+      const unlock = (off: string, of: 'stip' | 'finish'): [string, string] | null =>
+        /blowoff only/.test(off) ? ['End the feud tonight to open the blowoff stipulations', 'feud-call']
+          : /needs \d+ minutes/.test(off) ? ['A longer bout opens the longer stipulations', 'step-minutes']
+          : of === 'stip' && /a blowoff needs a winner/.test(off) ? ['A winner opens loser leaves town', 'step-finish']
+          : of === 'finish' && /a blowoff needs a winner/.test(off) ? ['Keep the feud going to allow a draw', 'feud-call']
+          : /disqualification|leaves town needs a winner/.test(off) ? ['Change the stipulation to open the others', 'step-stip'] : null;
       const step = (n: number, id: string, title: string, open: boolean, waiting: string, body: Array<HTMLElement | null>, why: string | null) =>
         h('fieldset', { class: `bout-step${open ? '' : ' waiting'}`, id }, h('legend', {}, h('span', { class: 'step-n' }, String(n)), title),
           open ? h('div', { class: 'step-options', style: `--cols: ${body.filter(Boolean).length}` }, body) : h('p', { class: 'note' }, waiting),
@@ -11145,7 +11375,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         const label = f === 'draw' ? 'Time-limit draw' : FINISH_WORDS[f]!;
         // A row of the comparison table (the desk review): the finish, then one cell per column; each cell keeps its
         // label for a screen reader, and the table's head shows it once.
-        return h('button', { class: `step-opt ft-row${s.finish === f ? ' on' : ''}`, id: `finish-${f}`, 'aria-pressed': String(s.finish === f), disabled: !enabled, title: `${label}: ${off ?? detail}`,
+        return h('button', { class: `step-opt ft-row${s.finish === f ? ' on' : ''}`, id: `finish-${f}`, 'aria-pressed': String(s.finish === f), disabled: !enabled, ...(enabled ? { title: `${label}: ${detail}` } : { 'aria-describedby': `finish-${f}-why` }),
           onclick: () => {
             const next = pickFinish(live(), f);
             focusAfter = f === 'draw' ? `minutes-${next.minutes}` : Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${ask(askFor('minutes', next))?.minutes ?? rec0}`;
@@ -11153,7 +11383,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           } },
           h('span', { class: 'so-top ft-name' }, h('b', {}, label), falls ? h('span', { class: 'note ft-falls num' }, ` ${FALL_WORDS[falls]}`) : null,
             markFinish === f ? h('span', { class: 'badge booker-call' }, markText) : null, premMark(s.plannedWinner, f === 'draw' ? undefined : f),
-            off ? h('span', { class: 'note ft-off' }, off) : null),
+            off ? h('span', { class: 'note ft-off', id: `finish-${f}-why` }, off) : null),
           rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `),
             k === 'Star Power' ? h('span', { class: 'sp-bar', 'aria-hidden': 'true', 'data-w': spW[fi]!.toFixed(3), style: `--w: ${spW[fi]!.toFixed(3)}` }) : null,
             k === 'Star Power'
@@ -11213,13 +11443,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         const costs = [r.injury > 1 ? 'more injuries' : null, k === 'llt' ? 'the loser leaves for 12 weeks' : r.reset > 1 ? 'spends more of the feud' : null, r.minMinutes > 1 ? `${r.minMinutes} min or more` : null, fresh(k) < 1 && !(k === 'falls' && base.kind === 'loop') ? 'ran recently' : null].filter(Boolean).join(', ');
         return [pays, costs].filter(Boolean).join('; ');
       };
-      const stipOpts = sopts.map(({ kind: k, enabled, why: off }) =>
+      // A stipulation the loop card never takes isn't offered there (audit pass 2).
+      const stipOpts = sopts.filter((o) => !(base.kind === 'loop' && o.kind !== null && o.kind !== 'falls')).map(({ kind: k, enabled, why: off }) =>
         opt(`stip-${k ?? 'none'}`, (s.stip ?? null) === k && s.stip !== undefined, (stipCall?.stip ?? null) === k, stipName(k), off ?? stipDetail(k),
           () => { const r = pickStip(live(), k); focusAfter = `stip-${k ?? 'none'}`; set(r.slot, true, r.note); }, enabled));
       const note = pickNote && pickNote.which === which && pickNote.slot === b.active ? pickNote.text : null;
       const stipStep = sopts.length ? h('details', { class: 'bout-step stip-step', id: 'step-stip', open: s.stip !== undefined || !!note },
         h('summary', {}, h('span', { class: 'step-n' }, '2'), 'Stipulation ', h('span', { class: 'note' }, s.stip !== undefined ? `· ${stipName(s.stip)}` : `· the booker's call: ${stipName(stipCall?.stip)}`)),
-        h('div', { class: 'step-options', style: `--cols: ${stipOpts.length}` }, stipOpts)) : null;
+        h('div', { class: 'step-options', style: `--cols: ${stipOpts.length}` }, stipOpts),
+        ((u) => (u ? whyNote('step-stip', u[0], u[1]) : null))(sopts.map((o) => (o.enabled || !o.why || (base.kind === 'loop' && o.kind !== 'falls') ? null : unlock(o.why, 'stip'))).find(Boolean) ?? null)) : null;
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
         prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, `Sold as ${PREMISE_TITLE[prem.premise.kind]}. `), premLine!.replace(/^Sold as [^:]+: /, '').replace(/^./, (c) => c.toUpperCase())) : null,
@@ -11230,7 +11462,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, stipStep && !b.call ? '3' : '2'), 'Finish'),
           // The guide's finish lesson sits beside the comparison it's about (D180).
           guideStep() === 'details' && game?.guide ? h('p', { class: 'coach-note', id: 'guide-finish' }, h('b', {}, 'Finish: '), 'a dirty finish or a DQ protects the loser. Keep the booker\'s time, then press Lock in the bar below.') : null,
-          finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
+          finishTable, ((u) => (u ? whyNote('step-finish', u[0], u[1]) : null))(fopts.map((o) => (o.enabled || !o.why ? null : unlock(o.why, 'finish'))).find(Boolean) ?? null),
+          blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
           ((f) => (f ? h('p', { class: 'note', id: 'fit-finish' }, `${fitWords(f, name)}, whichever finish you choose, if they both work it together.`) : null))(pairFit(d.view, pair))),
         ((fs) => {
           // The minutes plot above the buttons (spec §5): Easy the narrowed band and its centre, Normal the range, Hard none.
@@ -11269,7 +11502,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       return h('div', { class: 'booker-ideas', id: 'booker-ideas' },
         // A second Lock & next beside the ideas (D228), so a player who takes one doesn't scroll to the bar: the bar's rules and press.
         h('div', { class: 'ideas-head' }, h('p', { class: 'label' }, 'The booker\'s ideas'),
-          h('button', { class: 'primary', id: 'ideas-lock', disabled: why !== null, onclick: lock, title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` }, ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next')),
+          h('span', { class: 'why-pair', id: 'ideas-lock-wrap' }, ideasLock(why))),
         h('div', { class: 'idea-options' }, ideas.map((x, k) => {
           const other = ideas[k === 0 ? 1 : 0];
           const minutes = ideaMinutes(x.minutes, squeeze);
@@ -11415,7 +11648,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const apart = notOpponent(id, other);
       return h('option', { value: id, selected: chosenAt(k) === id, disabled: at !== undefined || id === other || apart !== null }, at !== undefined ? `${name(id)} (in the ${slotTitle(at, size).toLowerCase()})` : apart ? `${name(id)} (${apart})` : name(id));
     };
-    const pickSelect = (k: 0 | 1) => h('select', { id: `bout-${k ? 'b' : 'a'}`, 'aria-label': k ? 'Opponent' : 'Wrestler', onchange: (e: Event) => {
+    // A wrestler already on the card is greyed in the pickers with the slot named; the line under them links each slot
+    // to its Change (audit pass 2: a native option can't hold the link itself).
+    const bookedSlots = [...new Set(reservedBy.values())].sort((p, q) => p - q);
+    const bookedLine = () => (bookedSlots.length ? h('p', { class: 'note why', id: 'bout-booked' }, 'Already on this card: ',
+      bookedSlots.flatMap((k, j) => [j ? ', ' : null, h('button', { type: 'button', class: 'link', id: `bout-booked-${k}`, onclick: () => (document.getElementById(`slot-${k}-edit`) ?? document.getElementById(`slot-${k}`))?.focus() }, `the ${slotTitle(k, size).toLowerCase()}`)])) : null);
+    const pickSelect = (k: 0 | 1) => h('select', { id: `bout-${k ? 'b' : 'a'}`, 'aria-label': k ? 'Opponent' : 'Wrestler', ...(bookedSlots.length ? { 'aria-describedby': 'bout-booked' } : {}), onchange: (e: Event) => {
       const v = (e.target as HTMLSelectElement).value;
       const first = k ? chosenAt(0) : v, second = k ? v : chosenAt(1);
       if (first && second) pickPair(first, second); else set(first || second ? { one: (first || second)! } : null);
@@ -11492,10 +11730,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         focusAfter = `${which}-card-title`; render();
       };
       builderBar = {
-        status: h('p', { class: 'tray-line' }, h('span', { id: 'call-status', class: why ? 'note' : 'note good' }, why ?? 'Ready to lock.')),
+        status: h('p', { class: 'tray-line' }, h('span', { id: 'call-status', class: why ? 'note' : 'note good' }, why ?? 'Ready to lock.',
+          ((to) => (to ? [' ', h('button', { type: 'button', class: 'link', id: 'call-goto', onclick: () => { focusAfter = to; render(); } }, 'Go to it')] : null))(nextTo(why)))),
         actions: [
           h('button', { id: 'call-book-all', onclick: () => startBuild(which) }, ic('edit', 14), 'Book every bout myself'),
-          h('button', { class: 'primary', id: 'call-lock', disabled: why !== null, onclick: callLock }, ic('lock', 14), callButton(!!latest().big, size - 1)),
+          h('button', { class: 'primary', id: 'call-lock', disabled: why !== null, 'aria-describedby': 'call-status', onclick: callLock }, ic('lock', 14), callButton(!!latest().big, size - 1)),
         ],
       };
       return h('section', { class: 'stack call', id: 'call', 'aria-labelledby': 'call-title' },
@@ -11525,14 +11764,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('span', { class: `runtime-short ${over ? 'error' : 'note'}`, id: `${which}-time-short`, 'aria-hidden': 'true' }, `${otherMin + minNow()}/${room} min`),
         h('span', { id: `${which}-time`, class: `runtime sr ${over ? 'error' : 'note'}`, 'aria-live': 'polite' }, timeLine()),
         // What's missing is shown by the controls themselves; a reason they don't show (time, the feud call) stays visible.
-        h('span', { id: 'lock-why', class: `${why ? 'note' : 'note good'}${why && /^(Choose the (winner|finish|length)|Pick a matchup)/.test(why) ? ' sr' : ''}` }, ` · ${choosing ? `Book the ${slotTitle(b.active, size).toLowerCase()}, or let ${bookerName()} finish the card` : why ?? readyLine()}`),
-        // While Lock is blocked, a link straight to what's missing (D133 L2), in the bar's line so it adds no row.
-        choosing ? null : h('span', { id: 'goto-next-wrap' }, nextLink(why))),
+        // Lock's reason and, while it's blocked, a link straight to what's missing (D133 L2; audit pass 2), one span Lock points at.
+        h('span', { id: 'why-lock-bout', class: 'why' },
+          h('span', { id: 'lock-why', class: choosing ? 'note' : whyClass(why) }, ` · ${choosing ? `Book the ${slotTitle(b.active, size).toLowerCase()}, or let ${bookerName()} finish the card` : why ?? readyLine()}`),
+          choosing ? null : h('span', { id: 'goto-next-wrap' }, nextLink(why)))),
       actions: [
         h('button', { class: 'ghost', id: 'suggest-bout', title: cur.wrestlers ? 'The booker fills in what you haven\'t chosen' : cur.one ? 'The booker finds an opponent' : 'The booker picks a pairing and its details', onclick: () => { const sg = suggestBout(assist, b.slots, b.active, C); if (sg) { b.listOpen = false; b.choose = false; focusAfter = nextDecision(sg) ?? 'bout-details'; set(sg, false); b.suggested = [...(b.suggested ?? []), b.active]; save(); render(); } } }, ic('wand', 14), 'Suggest this bout'),
         h('span', { class: 'ab-note', id: 'handoff-line' }, handoffLine()),
         h('button', { class: choosing ? 'primary' : '', id: 'complete-card', onclick: complete, 'aria-describedby': 'handoff-line' }, ic('list', 14), 'Booker finishes card'),
-        h('button', { class: 'primary', id: 'lock-bout', hidden: choosing, disabled: choosing || why !== null, onclick: lock, 'aria-keyshortcuts': 'Control+Enter Meta+Enter', title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` },
+        h('button', { class: 'primary', id: 'lock-bout', hidden: choosing, disabled: choosing || why !== null, 'aria-describedby': 'why-lock-bout', onclick: lock, 'aria-keyshortcuts': 'Control+Enter Meta+Enter', title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` },
           ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next', h('kbd', { class: 'kbd-hint', 'aria-hidden': 'true' }, LOCK_KEY)),
       ],
     };
@@ -11569,7 +11809,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('div', { class: 'stack', style: 'gap: 2px' },
           h('label', { class: 'note' }, 'Bouts on this card ', h('select', { id: 'bout-count', ...(blocked.length ? { 'aria-describedby': 'bout-count-why' } : {}), onchange: (e: Event) => resize(Number((e.target as HTMLSelectElement).value)) },
             sizes.map((n) => h('option', { value: n, selected: n === size, disabled: blocked.includes(n) }, n)))),
-          blocked.length ? h('p', { class: 'note', id: 'bout-count-why' }, `${blocked.join(', ')} bout${blocked.length === 1 ? '' : 's'} would drop or move the ${[...new Set(blocked.flatMap(movedBy))].join(', ')}: clear or change ${[...new Set(blocked.flatMap(movedBy))].length === 1 ? 'it' : 'them'} first.`) : null),
+          blocked.length ? h('p', { class: 'note', id: 'bout-count-why' }, `${blocked.join(', ')} bout${blocked.length === 1 ? '' : 's'} would drop or move the ${[...new Set(blocked.flatMap(movedBy))].join(', ')}: clear or change ${[...new Set(blocked.flatMap(movedBy))].length === 1 ? 'it' : 'them'} first. `,
+            ((k) => (k >= 0 ? h('button', { type: 'button', class: 'link', id: 'bout-count-fix', onclick: () => document.getElementById(`slot-${k}-${b.slots[k]?.locked ? 'edit' : 'clear'}`)?.focus() }, 'Go to it') : null))(b.slots.findIndex((x, k) => !!x && !!(x.wrestlers || x.one) && blocked.some((n) => k >= n || slotTitle(k, n) !== slotTitle(k, size))))) : null),
         confirmDiscard === which
           ? h('span', { class: 'row discard-confirm', id: 'discard-confirm', role: 'group', 'aria-label': 'Discard this build?' },
             h('span', { class: 'note' }, `Discard ${((n) => (n ? `${n} locked bout${n === 1 ? '' : 's'} and ` : ''))(b.slots.filter((x) => x?.locked).length)}your build for the booker's card?`),
@@ -11595,6 +11836,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           : b.pick === 'feuds'
           ? matchupsTable()
           : h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1)),
+            bookedLine(),
             mixedGame() && (chosenAt(0) ?? chosenAt(1)) ? h('p', { class: 'note', id: 'bout-division' }, `Bouts stay within a division: ${name((chosenAt(0) ?? chosenAt(1))!)} can face only the ${DIVISION_WORDS[divOfId((chosenAt(0) ?? chosenAt(1))!)]}.`) : null),
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
           // The bout's one header (the desk review): who's wrestling, and the feud between them on one line.
@@ -11778,7 +12020,16 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   const anyBuild = building().length > 0;
   /** The call is on screen (BACKLOG 78): it stands alone, without the builder's notes around it. */
   const callShown = !!builds[active]?.call, callOpen = calling();
-  const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', disabled: unchanged, onclick: () => { game!.draft = null; delete game!.called; delete builds.promos; openPromo = null; badMinutes.clear(); cardsNotice = ''; openCall(d); commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, `Restore ${bookerName()}'s card${latest().big ? 's' : ''}`);
+  // Nothing to restore while the cards are his (audit pass 2): not drawn greyed, hidden until they differ.
+  const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', hidden: unchanged, onclick: () => { game!.draft = null; delete game!.called; delete builds.promos; openPromo = null; badMinutes.clear(); cardsNotice = ''; openCall(d); commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, `Restore ${bookerName()}'s card${latest().big ? 's' : ''}`);
+  /** Review changes, and while it's held, why, beside it in the menu with a link to what frees it (audit pass 2). */
+  const approveButton = (inBuild: boolean): HTMLElement => {
+    const p = inBuild ? null : rules.problem(), off = inBuild || approvalBlocked();
+    const fix = inBuild ? () => { const w = building()[0]; if (w) { cardTab = w; render(); } } : p ? () => goTo(p.focus) : undefined;
+    return h('span', { class: 'why-pair', id: 'approve-wrap' },
+      h('button', { id: 'approve-cards', disabled: off, ...(off ? { 'aria-describedby': 'why-approve-cards' } : {}), onclick: approve(false) }, 'Review changes'),
+      off ? whyNote('approve-cards', inBuild ? 'Finish building the card first' : p?.reason ?? 'Fix the card first', fix) : null);
+  };
   /** The bar's secondary actions in one menu (D191): review the changes, or put his cards back. */
   const moreMenu = (review: HTMLElement) => h('details', { class: 'bar-more', id: 'cards-more' }, h('summary', {}, 'More…'), h('div', { class: 'bm-panel' }, review, resetCards()));
   if (builderBar) {
@@ -11791,19 +12042,18 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       h('button', { class: 'primary', id: 'back-to-call', onclick: () => { cardTab = callOpen; focusAfter = 'call-title'; render(); } }, 'Back to the call')] };
   } else if (anyBuild) {
     deskBar = { where: 'cards', status: h('p', { class: 'ab-next', id: 'card-status' }, `Finish building the ${building().map((x) => cardName(x).toLowerCase()).join(' and ')} card, or let the booker complete it, to approve.`), actions: [
-      moreMenu(h('button', { id: 'approve-cards', disabled: true, onclick: approve(false) }, 'Review changes'))] };
+      moreMenu(approveButton(true))] };
   } else {
     // The week's choices (D131 J1, D146): run the cards, or book the main event; on a big night booking it is the primary.
     const big = latest().big, bigNight = !!big;
     const focusCard: 'loop' | 'big' = bigNight ? 'big' : 'loop';
     const bookLabel = bigNight ? (big!.kind === 'tentpole' ? `Book ${classicShort().replace(/^the /, 'the ')}'s main event` : 'Book Saturday\'s main event') : 'Book a different main event';
-    const rule = weekBarRule(unchanged, bigNight);
+    const rule = weekBarRule();
     deskBar = { where: 'cards', status: [cardStatus(), cardsNotice ? h('p', { class: 'ab-next', id: 'cards-notice' }, cardsNotice) : null], actions: [
-      moreMenu(h('button', { id: 'approve-cards', disabled: approvalBlocked(), onclick: approve(false) }, 'Review changes')),
+      moreMenu(approveButton(false)),
       // Booking the main event is the week's other choice, so it is in the bar every week (D208, after D191 put a loop
       // week's on its row, where it read as a footnote).
-      h('button', { class: rule.book, id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel),
-      rule.runBooker !== null ? runBookerButton(bigNight, rule.runBooker) : null] };
+      h('button', { class: rule.book, id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel)] };
   }
   if (mode === 'call') {
     return h('div', { class: 'stack' },
@@ -12907,19 +13157,6 @@ function dealCell(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } |
     game && contractDue(dl.endsWeek, game.world.week + 1, r.status) ? mark('contract', { week: wkNo(dl.endsWeek) }) : null, short);
 }
 
-/** The Office's Underpaid list (2026-12-11): each active wrestler paid under his worth, with the same Raise as his mark. */
-function underpaidList(roster: readonly OwnerRosterEntry[], week: number, o: OwnerDraft): HTMLElement | null {
-  const short = roster.filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no');
-  if (!short.length) return null;
-  return h('div', { class: 'form-sub', id: 'underpaid-list' }, h('h3', {}, 'Underpaid'),
-    h('ul', { class: 'plain underpaid' }, short.map((r) => {
-      const dl = r.deal!, sore = shortOf(dl) === 'sore';
-      const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, week) || o.raises?.includes(r.id) === true, active: true, leaving: false, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week, clearWeeks: RAISE_CLEAR_WEEKS });
-      return h('li', { class: 'row', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 24), h('b', {}, nameOf(r.id)),
-        h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`),
-        fix === 'raise' ? raiseButton(r, week, o, 'office') : fix ? h('span', { class: 'note' }, fixLine(fix, pro(r.id), wkNo(dl.endsWeek))) : null);
-    })));
-}
 /** The Underpaid mark's fix (2026-12-11): a Raise at the Office, else when and where it can be settled. */
 function underpayFixEl(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } | null): HTMLElement | null {
   const dl = r.deal!, x = pro(r.id), week = office?.week ?? (game?.world.week ?? 0) + 1;
@@ -12933,7 +13170,7 @@ function underpayFixEl(r: OwnerRosterEntry, office: { week: number; o: OwnerDraf
  * and what happens if he isn't renewed. The terms show on every level; the read on a counter follows the level: Easy an
  * estimate, Normal a range, Hard the booker's word.
  */
-function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
+function renewalSlip(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
   const s = d.situation, id = s.wrestlerId, x = pro(id), t = PAYROLL[1];
   const p0 = d.proposal;
   type Counter = { guarantee: number; points: number };
@@ -12954,7 +13191,9 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
     return { offer, problem, read };
   };
   const now = assess(draft);
-  const lineOf = (a: ReturnType<typeof assess>) => a.problem ? h('p', { class: 'error', id: 'counter-problem' }, `${Cap(a.problem)}.`) : h('p', { class: 'note', id: 'counter-read' }, a.read);
+  // A held offer says why beside it, with a link back to the figures (audit pass 2).
+  const lineOf = (a: ReturnType<typeof assess>) => a.problem ? h('p', { class: 'error', id: 'counter-problem' }, `${Cap(a.problem)}. `,
+    h('button', { type: 'button', class: 'link', id: 'counter-fix', onclick: () => (document.getElementById('counter-guarantee') as HTMLElement | null)?.focus() }, 'Change the offer')) : h('p', { class: 'note', id: 'counter-read' }, a.read);
   const offerLabel = (a: ReturnType<typeof assess>) => `Offer ${dollars(a.offer.guarantee)} a week and ${pointsText(a.offer.points)} points`;
   const title = game!.world.promotion?.title?.name ?? 'championship';
   const gone = `${x.He} works this week as advertised, on ${x.his} old deal, and leaves at the end of it.${s.holdsTitle ? ` The ${title} is vacated when ${x.he} goes.` : ''}`;
@@ -12971,10 +13210,10 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
     if (btn) { btn.textContent = offerLabel(a); btn.disabled = a.problem !== null; }
   };
   const sendCounter = () => { const a = assess(current()); if (!a.problem) choose({ kind: 'counter', guarantee: a.offer.guarantee as never, points: a.offer.points })(); };
-  const choose = (r: RenewalAnswer) => () => answer((a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
+  const choose = (r: RenewalAnswer) => () => answerOnLetter(d.key, (a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
+  // The letter says whose deal it is (audit pass 2): the slip has the terms, the advice and the reply.
   return h('div', { class: 'stack', id: 'renewal' },
-    h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(id, 48), who(id))),
-    h('div', { class: 'screen-head' }, h('p', { class: 'lead' }, `${nameOf(id)}'s deal ends this week. ${x.He} seems ${MOOD_WORDS[s.mood]}.`), helpCard('renewal-help', 'How renewals work', renewalHelp({ term: t.TERM }))),
+    h('div', { class: 'screen-head' }, h('p', { class: 'note' }, `${x.He} seems ${MOOD_WORDS[s.mood]}.`), helpCard('renewal-help', 'How renewals work', renewalHelp({ term: t.TERM }))),
     h('table', { class: 'deal-terms', id: 'deal-terms' },
       h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, 'A week'), h('th', { class: 'r' }, 'Points')),
       h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
@@ -12991,7 +13230,7 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
         h('label', { for: 'counter-guarantee' }, 'A week $', h('input', { type: 'number', id: 'counter-guarantee', min: 1, step: 1, max: s.ask.guarantee / 100, value: String(draft.guarantee), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ guarantee: Number((e.target as HTMLInputElement).value) }) })),
         h('label', { for: 'counter-points' }, 'Points ', h('input', { type: 'number', id: 'counter-points', min: 0.01, step: 0.01, max: offerablePoints(s.ask.points), value: String(draft.points), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ points: Number((e.target as HTMLInputElement).value) }) }))),
       h('div', { id: 'counter-line', 'aria-live': 'polite' }, lineOf(now)),
-      h('button', { class: 'primary', id: 'renewal-counter', disabled: now.problem !== null, onclick: sendCounter }, offerLabel(now))),
+      h('button', { class: 'primary', id: 'renewal-counter', disabled: now.problem !== null, 'aria-describedby': 'counter-line', onclick: sendCounter }, offerLabel(now))),
     h('details', { class: 'files' }, h('summary', {}, `Your file on ${x.him}`), fileOn(d.view, id)));
 }
 
@@ -13350,7 +13589,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       mineNow ? h('button', { class: 'ghost', id: 'broadcast-reset', onclick: () => setDraft(d.key, d.proposal) }, 'Back to the booker\'s pick') : null));
 }
 
-function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
+function refusalSlip(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   const s = d.situation;
   const advice = bookerRefusalAdvice(s, C, divOfId(s.wrestlerId)); // reads the public band (s.reliability), not the number
   const card = s.cardKind === 'loop' ? game!.answers.cards?.loop : game!.answers.cards?.big;
@@ -13374,12 +13613,12 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
     ['threaten', `Lean on ${x.him}`, `Whether ${x.he} folds depends on your standing in the dressing room and ${x.his} pride.`],
     ['call_bluff', `Call ${x.his} bluff`, `Keep the finish. ${x.He} may double-cross you in the ring.`],
   ];
-  return h('div', { class: 'stack' },
-    h('div', {}, h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(s.wrestlerId, 48), who(s.wrestlerId)), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(s.opponentId), face(s.opponentId, 48))), h('p', { class: 'note', id: 'refusal-where' }, where)),
-    h('p', { class: 'lead' }, `${nameOf(s.wrestlerId)} won't do it${blowoff ? ', in a feud\'s blowoff' : ''}.`),
+  // The slip from the switchboard says who called (audit pass 2): the reply says where, and what each answer does.
+  return h('div', { class: 'stack', id: 'refusal' },
+    h('p', { class: 'note', id: 'refusal-where' }, where, blowoff ? ' · a feud\'s blowoff' : ''),
     affected,
     h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
-    h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
+    h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answerOnLetter(d.key, (a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
       h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, consequence)))),
     h('details', { class: 'files' }, h('summary', {}, 'Your files on both wrestlers'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)));
 }
@@ -13428,8 +13667,8 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
         h('label', {}, h('input', { type: 'checkbox', id: 'rec-right', checked: plan.makeItRight, onchange: (e: Event) => set({ makeItRight: (e.target as HTMLInputElement).checked }) }), ' Make it right with the town (refunds and a free show)'),
         legal.fire ? h('label', {}, h('input', { type: 'checkbox', id: 'rec-fire', checked: plan.fire, onchange: (e: Event) => set({ fire: (e.target as HTMLInputElement).checked }) }), ` Fire ${names}`) : null,
         inc.offenders.length > 1 && (legal.suspendWeeks || legal.fire) ? h('p', { class: 'note' }, 'A suspension or a firing falls on everyone who broke the finish.') : null),
-    problem ? h('p', { class: 'error' }, problem) : null,
-    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'decide-recovery', disabled: problem !== null, onclick: () => answer((a) => ({ ...a, recoveries: { ...a.recoveries, [d.key]: sent } })) }, `Decide: ${describe(sent)}`)));
+    problem ? h('p', { class: 'error', id: 'recovery-problem' }, problem) : null,
+    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'decide-recovery', disabled: problem !== null, ...(problem ? { 'aria-describedby': 'recovery-problem' } : {}), onclick: () => answer((a) => ({ ...a, recoveries: { ...a.recoveries, [d.key]: sent } })) }, `Decide: ${describe(sent)}`)));
 }
 
 // ---- reports ----------------------------------------------------------------------------

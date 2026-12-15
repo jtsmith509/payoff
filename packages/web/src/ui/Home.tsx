@@ -25,15 +25,27 @@ function stampOf(c: Call): { text: string; icon: string | null } {
   return c.stamp === 'waiting' ? { text: 'Waiting', icon: 'clock' } : { text: 'Optional', icon: null };
 }
 
+/** A waiting call's line names the call it waits on; the line is a link to that call's Open (audit pass 2). */
+const BLOCKER: Record<string, string> = {
+  'After the office': 'call-open-office', 'After the deals': 'call-open-renewal', 'After the broken finish': 'call-open-recovery',
+  'After the refusal': 'call-open-refusal', 'After the card': 'call-open-call',
+};
+function toBlocker(line: string): void {
+  const el = (document.getElementById(BLOCKER[line] ?? '') ?? document.querySelector('[data-week-button]')) as HTMLElement | null;
+  el?.focus();
+}
+
 function CallCard({ call, face, onCall }: { call: Call; face: Node | null; onCall: (c: Call) => void }) {
   const stamp = stampOf(call), waiting = call.stamp === 'waiting';
   const tid = `call-title-${callOpenId(call).slice('call-open-'.length)}`;
   return (
-    <li class={`call-card stamp-${call.stamp}`} data-kind={call.kind} data-key={call.key} aria-disabled={waiting ? 'true' : undefined}>
+    <li class={`call-card stamp-${call.stamp}`} data-kind={call.kind} data-key={call.key} data-waiting={waiting ? 'true' : undefined}>
       <span class="call-pic" aria-hidden="true">{face ? <Legacy nodes={[face]} /> : <span class="icw" dangerouslySetInnerHTML={{ __html: iconSvg(ICON[call.kind], 22) }} />}</span>
       <span class="call-text">
         <b class="call-name" id={tid}>{call.title}</b>
-        <span class="call-line">{call.line}</span>
+        {waiting
+          ? <span class="call-line why" id={`why-call-${tid.slice('call-title-'.length)}`}><button type="button" class="link" onClick={() => toBlocker(call.line)}>{call.line}</button></span>
+          : <span class="call-line">{call.line}</span>}
       </span>
       <span class={`call-stamp stamp-${call.stamp}${call.kind === 'call' ? ' stamp-yours' : ''}`}>
         {stamp.icon ? <span class="icw" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconSvg(stamp.icon, 13) }} /> : null}

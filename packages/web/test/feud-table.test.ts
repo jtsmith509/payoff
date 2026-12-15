@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Relationship, WeekCards } from '@payoff/engine';
-import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, validFeudDesk } from '../src/feud-table';
+import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, validFeudDesk } from '../src/feud-table';
 import type { FeudScript } from '../src/plans';
 
 const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship => ({
@@ -195,5 +195,23 @@ describe('blockedWords', () => {
   });
   it('both of them in the way', () => {
     expect(blockedWords([{ who: 'c', a: 'c', b: 't' }, { who: 'r', a: 'r', b: 'x' }], nm)).toEqual({ why: 'Condor is still feuding with Tully, and Radford with Kane', act: 'End both feuds' });
+  });
+});
+
+describe('the Feuds screen when it has little to show (audit pass 2)', () => {
+  it('nothing running: Start a feud, or the reason nobody can, or the ended ones', () => {
+    expect(feudsEmpty({ running: 0, ended: 0, candidates: 3 })).toBe('none-start');
+    expect(feudsEmpty({ running: 0, ended: 0, candidates: 0 })).toBe('none-blocked');
+    expect(feudsEmpty({ running: 0, ended: 2, candidates: 3 })).toBe('ended-only');
+    expect(feudsEmpty({ running: 1, ended: 0, candidates: 0 })).toBe('table');
+  });
+  it('a feud eligible before the Classic names its date; at the Classic, or with no date, it says by December', () => {
+    const d = (wk: number) => (wk === 8 ? 'Feb. 23' : `wk ${wk}`);
+    expect(statusWords('december', 8, 48, d, 'by December')).toEqual(['Eligible Feb. 23', 'fresh-ok']);
+    expect(statusWords('december', 48, 48, d, 'by December')).toEqual(['Eligible by December', 'fresh-ok']);
+    expect(statusWords('december', null, 48, d, 'by December')).toEqual(['Eligible by December', 'fresh-ok']);
+    expect(statusWords('now', 8, 48, d, 'by December')).toEqual(['Eligible for a payoff', 'ready']);
+    expect(statusWords('late', 8, 48, d, 'by December')).toEqual(['Not eligible by December', 'stale']);
+    expect(statusWords('hold', 8, 48, d, 'by December')).toEqual(['On hold', 'peaking']);
   });
 });

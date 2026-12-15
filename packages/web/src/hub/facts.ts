@@ -25,23 +25,32 @@ export interface WeekFacts {
   /** Who is short on pay (`sore`: past the grace weeks, Loyalty slipping), the champion marked. */
   underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
+  pricesKept: boolean;                  // the promoter answered the price letter with Keep: no call for it (final review)
   headliner: boolean;                   // week 40+ and no headliner plan yet
   planWarnings: number;                 // plans with a warning or a fix
   officeAnswered: boolean;
   bookerName: string;
+  /** The renewal's and the refusal's decision keys while those steps are the step: their Inbox letters' keys. */
+  renewalKey: string | null;
+  refusalKey: string | null;
 }
 
 export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' | 'refusal' | 'underpaid' | 'prices' | 'headliner' | 'plans' | 'fault';
-/** One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab). */
-export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View }
+/**
+ * One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab);
+ * `letter` opens that Inbox letter (audit pass 2: a question someone put to the promoter is answered on its letter).
+ */
+export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View; letter?: string }
 
 export interface NextAction {
   label: string;
   /** The second line: what pressing does, or where it stops. */
   sub: string | null;
   id: 'week-answer' | 'week-call' | 'week-card' | 'approve-run' | 'run-week' | 'results-continue' | 'review-continue';
-  act: 'panel' | 'card' | 'approve' | 'run' | 'continue' | 'review';
+  act: 'panel' | 'card' | 'approve' | 'run' | 'continue' | 'review' | 'letter';
   panel?: PanelKey;
+  /** The Inbox letter it opens (act 'letter'). */
+  letter?: string;
   /** The element the Card tab focuses (Fix the card). */
   focus?: string;
 }

@@ -3,7 +3,7 @@
  * screen shows facts and the card says how they work. Pure, so each section's wording is pinned.
  */
 import { describe, expect, it } from 'vitest';
-import { talentHelp } from '../src/help-copy';
+import { feudsHelp, talentHelp } from '../src/help-copy';
 import { ALLOWANCE_RULE } from '../src/allowance-copy';
 
 const turn = { start: 0.5, ramp: 4, cooldown: 8 };
@@ -29,5 +29,16 @@ describe('the Talent help card', () => {
     const s = talentHelp({ allowanceUntil: null, room: false, turn });
     expect(s[1]!.text).toBe('Ring work, talk and look are your office\'s estimates, not the truth. Face and Heel are the booker\'s read of each side; the side a wrestler works now is in bold. A ? is a grade nobody has read yet.');
     expect(s[3]!.text).toBe('A wrestler\'s reputation for doing business as booked: Reliable, Mixed or Trouble.');
+  });
+});
+
+describe('the Feuds help card (audit pass 2)', () => {
+  it('says when a feud is eligible and when it goes stale, without a wrestler\'s pronoun', () => {
+    const s = feudsHelp({ minWeeks: 3, staleWeeks: 10 });
+    const text = s.map((x) => `${x.title} ${x.text}`).join(' ');
+    expect(text).toMatch(/after 3 completed weeks/);
+    expect(text).toMatch(/stale past 10 weeks/);
+    expect(text).toMatch(/Heat is the booker's estimate/);
+    expect(text).not.toMatch(/\b(his|her|him|He|She)\b/);
   });
 });

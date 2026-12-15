@@ -167,3 +167,23 @@ export function blockedWords(blockers: readonly FeudBlocker[], nameOf: (id: stri
   const why = `${nameOf(x.who)} is still feuding with ${nameOf(x.b)}${y ? `, and ${nameOf(y.who)} with ${nameOf(y.b)}` : ''}`;
   return { why, act: y ? 'End both feuds' : `End ${nameOf(x.a)} vs ${nameOf(x.b)}` };
 }
+
+/** What the Feuds screen shows (audit pass 2): the table, or with nothing running, a start, the reason there's none, or the ended feuds. */
+export type FeudsEmpty = 'table' | 'none-start' | 'none-blocked' | 'ended-only';
+export function feudsEmpty(x: { running: number; ended: number; candidates: number }): FeudsEmpty {
+  if (x.running > 0) return 'table';
+  if (x.ended > 0) return 'ended-only';
+  return x.candidates > 0 ? 'none-start' : 'none-blocked';
+}
+/**
+ * A feud's status chip (audit pass 2): a feud eligible before the year's last big show names the date it's eligible
+ * (`date(next)`); one eligible only at the end, or with no date, says `byEnd`. The other statuses keep their words.
+ */
+export function statusWords(status: 'now' | 'december' | 'late' | 'hold', next: number | null, end: number, date: (wk: number) => string, byEnd: string): [string, string] {
+  switch (status) {
+    case 'now': return ['Eligible for a payoff', 'ready'];
+    case 'december': return [next !== null && next < end ? `Eligible ${date(next)}` : `Eligible ${byEnd}`, 'fresh-ok'];
+    case 'late': return [`Not eligible ${byEnd}`, 'stale'];
+    case 'hold': return ['On hold', 'peaking'];
+  }
+}
