@@ -1,0 +1,105 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { planFlash } from '../src/flash-plan';
+import type { FlashIndex } from '../src/flash-index';
+import type { DrawStep, Fighter, FinishIndex, Layer } from '../src/finish-plan';
+
+const art = join(__dirname, '../art');
+const flashes = JSON.parse(readFileSync(join(art, 'flashes/derived/index.json'), 'utf8')) as FlashIndex;
+const heads = (JSON.parse(readFileSync(join(art, 'finishes/derived/index.json'), 'utf8')) as FinishIndex).heads;
+const stems = Object.keys(heads);
+const man = (id: string, build: Fighter['build'], n: number): Fighter => ({ id, build, head: stems[n]!, trunks: '#336699' });
+const m1 = man('m1', 'light', 0), m2 = man('m2', 'heavy', 1);
+const w1 = man('w1', 'lean', 2), w2 = man('w2', 'strong', 3);
+const cage: Layer = { file: 'cage.webp', src: { x: 0, y: 0, w: 720, h: 432 }, at: [0, 0] };
+const o = { thin: false, cage: null as Layer | null };
+const ok = (r: ReturnType<typeof planFlash>) => { if (!r.ok) throw new Error(r.reason); return r; };
+const file = (s: DrawStep) => (s.op === 'head' ? s.head.file : s.layer.file);
+const heads2 = (s: DrawStep[]) => s.filter((x) => x.op === 'head');
+
+describe('planFlash', () => {
+  it('lays a wide frame as base, react, figures in order, ropes, with heads for both', () => {
+    const f = flashes.frames.strike;
+    const r = ok(planFlash(f, m1, m2, heads, o));
+    const s = r.plan.steps;
+    expect(r.plan.id).toBe('strike');
+    expect(s[0]).toEqual({ op: 'layer', layer: f.base });
+    expect(s[1]).toEqual({ op: 'layer', layer: f.react });
+    expect(s[2]).toEqual({ op: 'layer', layer: f.ref });
+    expect(s[3]).toEqual({ op: 'layer', layer: f.figures!.b.heavy!.ink });
+    const ia = s.findIndex((x) => x.op === 'layer' && x.layer === f.figures!.a.light!.ink);
+    expect(ia).toBeGreaterThan(3);
+    expect(s[s.length - 1]).toEqual({ op: 'layer', layer: f.ropes });
+    expect(heads2(s).map((x) => x.op === 'head' && x.head)).toEqual([heads[m2.head], heads[m1.head]]);
+    const skin = s.find((x) => x.op === 'tint');
+    expect(skin).toMatchObject({ colour: heads[m2.head]!.skin });
+  });
+
+  it('uses the thin base for a thin house', () => {
+    const f = flashes.frames.strike;
+    expect(ok(planFlash(f, m1, m2, heads, { ...o, thin: true })).plan.steps[0]).toEqual({ op: 'layer', layer: f.thin });
+  });
+
+  it('uses the women figure layers for two women', () => {
+    const f = flashes.frames.strike;
+    const s = ok(planFlash(f, w1, w2, heads, o)).plan.steps;
+    expect(s.some((x) => x.op === 'layer' && x.layer === f.figures!.a.lean!.ink)).toBe(true);
+    expect(s.some((x) => x.op === 'layer' && x.layer === f.figures!.b.strong!.ink)).toBe(true);
+  });
+
+  it('uses the -w insert layers for women and the plain ones for men', () => {
+    const w = ok(planFlash(flashes.frames.chop, w1, w2, heads, o)).plan.steps.map(file);
+    expect(w.some((x) => x.startsWith('chop-b-w'))).toBe(true);
+    const m = ok(planFlash(flashes.frames.chop, m1, m2, heads, o)).plan.steps.map(file);
+    expect(m.some((x) => x.startsWith('chop-b-w'))).toBe(false);
+    expect(m.some((x) => x.startsWith('chop-b'))).toBe(true);
+  });
+
+  it('draws the b part before the a part in an insert, so the striker is on top', () => {
+    for (const id of ['chop', 'count'] as const) {
+      const s = ok(planFlash(flashes.frames[id], m1, m2, heads, o)).plan.steps.map(file);
+      const first = (pre: string) => s.findIndex((x) => x.startsWith(pre));
+      expect(first(`${id}-b`)).toBeGreaterThan(-1);
+      expect(first(`${id}-b`)).toBeLessThan(first(`${id}-a`));
+    }
+  });
+
+  it('tints an insert part with skin and trunks, and a bell has no tint', () => {
+    const s = ok(planFlash(flashes.frames.chop, m1, m2, heads, o)).plan.steps;
+    expect(s.filter((x) => x.op === 'tint').length).toBeGreaterThanOrEqual(3);
+    expect(s.some((x) => x.op === 'head')).toBe(false);
+    expect(ok(planFlash(flashes.frames.bell, m1, m2, heads, o)).plan.steps.some((x) => x.op === 'tint')).toBe(false);
+  });
+
+  it('tints trunks with the head mask when it has one', () => {
+    const masked = { ...heads, [m2.head]: { ...heads[m2.head]!, mask: '#abcdef' } };
+    const s = ok(planFlash(flashes.frames.chop, m1, m2, masked, o)).plan.steps;
+    expect(s.some((x) => x.op === 'tint' && x.colour === '#abcdef')).toBe(true);
+  });
+
+  it('fails naming a missing head, and for mixed divisions', () => {
+    const r = planFlash(flashes.frames.strike, m1, { ...m2, head: 'nobody' }, heads, o);
+    expect(r).toEqual({ ok: false, reason: expect.stringContaining('nobody') });
+    expect(planFlash(flashes.frames.strike, m1, w1, heads, o)).toEqual({ ok: false, reason: 'mixed divisions' });
+  });
+
+  it('puts the cage last on a wide frame and never on an insert', () => {
+    const w = ok(planFlash(flashes.frames.strike, m1, m2, heads, { ...o, cage })).plan.steps;
+    expect(w[w.length - 1]).toEqual({ op: 'layer', layer: cage });
+    const i = ok(planFlash(flashes.frames.chop, m1, m2, heads, { ...o, cage })).plan.steps;
+    expect(i.some((x) => x.op === 'layer' && x.layer === cage)).toBe(false);
+  });
+
+  it('returns the burst apart, lists each file once, and keeps heads out of files', () => {
+    const f = flashes.frames.strike;
+    const r = ok(planFlash(f, m1, m2, heads, o));
+    expect(r.burst).toEqual(f.burst);
+    expect(r.plan.steps.some((x) => x.op === 'layer' && x.layer === f.burst)).toBe(false);
+    expect(new Set(r.files).size).toBe(r.files.length);
+    expect(r.files).toContain(f.burst!.file);
+    expect(r.heads.sort()).toEqual([heads[m1.head]!.file, heads[m2.head]!.file].sort());
+    for (const h of r.heads) expect(r.files).not.toContain(h);
+    expect(ok(planFlash(flashes.frames.crowd, m1, m2, heads, o)).burst).toBeNull();
+  });
+});

@@ -297,3 +297,27 @@ describe('a wrestler who can\'t work (Codex R10)', () => {
     expect(withScriptConflicts([{ plan: p, text: 'plan' }], [{ plan: p, text: 'script' }]).map((x) => x.text)).toEqual(['script']);
   });
 });
+
+// The 0.66.0 playtest (proposal A): "Headliner chosen" stood over a plan whose wrestler had left; a week out hurt is
+// still the headliner, so only a departure says so.
+describe('headlinerOut', () => {
+  it('a departure, done or under way, names the wrestler; a week out names no one', async () => {
+    const { headlinerOut } = await import('../src/plans');
+    const name = (id: string) => id.toUpperCase();
+    const why = (m: Record<string, string>) => (id: string) => m[id] ?? null;
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'has left the promotion' }))).toBe('B has left');
+    expect(headlinerOut(['b', 'h'], name, why({ h: 'has retired' }))).toBe('H has left');
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'was released' }))).toBe('B has left');
+    // A touring attraction gone home has left; one who has only worked all the dates is still in the territory (final review).
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'has finished his tour of the territory' }))).toBe('B has left');
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'has finished their tour of the territory' }))).toBe('B has left');
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'has worked all her dates' }))).toBeNull();
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'is leaving the promotion this week' }))).toBe('B is leaving');
+    expect(headlinerOut(['b', 'h'], name, why({ h: 'is being released this week' }))).toBe('H is leaving');
+    expect(headlinerOut(['b', 'h'], name, why({ b: 'has left the promotion', h: 'has retired' }))).toBe('B and H can no longer be booked');
+    for (const r of ['isn\'t fit to work this week', 'is suspended', 'is out of town, back week 46', 'is a special attraction, in the territory from week 44']) {
+      expect(headlinerOut(['b', 'h'], name, why({ b: r }))).toBeNull();
+    }
+    expect(headlinerOut(['b', 'h'], name, why({}))).toBeNull();
+  });
+});

@@ -1,0 +1,134 @@
+/// <reference lib="dom" />
+/**
+ * The painted finish's compositor: draws a `PaintingPlan` onto a 720 x 432 canvas. The pure parts (head placement,
+ * the grey-layer multiply tint, the per-pixel head recolour and its shading) need no DOM; only `drawPainting` touches
+ * a canvas.
+ */
+import type { DrawStep, Head, Layer, PaintingPlan } from './finish-plan';
+
+const INK: [number, number, number] = [0x14, 0x23, 0x38];
+const STOCK: [number, number, number] = [0xf3, 0xeb, 0xdd];
+
+type RGB = [number, number, number];
+const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const mix = (a: RGB, b: RGB, f: number): RGB => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+/** `#rrggbb` or `#rgb` (each digit doubled) as channels; anything else reads as black. */
+const hex = (c: string): RGB => {
+  const d = c.replace('#', '');
+  const n = parseInt(d.length === 3 ? d.replace(/./g, '$&$&') : d.slice(0, 6), 16) || 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+/** Scale, rotation (radians) and offset taking cutout pixels to canvas pixels: chin to chin, crown toward crown, plus `rotate` degrees about the chin. */
+export function headTransform(
+  cut: { chin: [number, number]; crown: [number, number] },
+  place: { chin: [number, number]; crown: [number, number]; rotate: number },
+): { scale: number; angle: number; tx: number; ty: number } {
+  const cv = [cut.crown[0] - cut.chin[0], cut.crown[1] - cut.chin[1]] as const;
+  const pv = [place.crown[0] - place.chin[0], place.crown[1] - place.chin[1]] as const;
+  const scale = Math.hypot(pv[0], pv[1]) / Math.hypot(cv[0], cv[1]);
+  const angle = Math.atan2(pv[1], pv[0]) - Math.atan2(cv[1], cv[0]) + (place.rotate * Math.PI) / 180;
+  const c = Math.cos(angle) * scale;
+  const s = Math.sin(angle) * scale;
+  return { scale, angle, tx: place.chin[0] - (c * cut.chin[0] - s * cut.chin[1]), ty: place.chin[1] - (s * cut.chin[0] + c * cut.chin[1]) };
+}
+
+/** Multiply each channel by the colour / 255 (white becomes the colour); RGBA in and out, alpha kept. */
+export function tintPixels(grey: Uint8ClampedArray, colour: string): Uint8ClampedArray {
+  const [r, g, b] = hex(colour);
+  const out = new Uint8ClampedArray(grey.length);
+  for (let i = 0; i < grey.length; i += 4) {
+    out[i] = Math.round(((grey[i] ?? 0) * r) / 255);
+    out[i + 1] = Math.round(((grey[i + 1] ?? 0) * g) / 255);
+    out[i + 2] = Math.round(((grey[i + 2] ?? 0) * b) / 255);
+    out[i + 3] = grey[i + 3] ?? 0;
+  }
+  return out;
+}
+
+/** How far toward the ink a head pixel at cutout column `u` (of width `w`) is shaded: 0.24·shade at the lit edge, `shade` at the far edge. */
+export function shadeAmount(u: number, w: number, shade: number, light: 'left' | 'right'): number {
+  const x = light === 'right' ? w - u : u;
+  const z = sat((x / w - 0.12) / 0.86);
+  return shade * (0.24 + 0.76 * z * z * (3 - 2 * z));
+}
+
+/** The head recolour for one pixel: the source's luminance ramped ink, skin, stock; a saturated pixel keeps its colour; then shaded. */
+export function headPixel(rgb: [number, number, number], u: number, w: number, skin: string, shade: number, light: 'left' | 'right'): [number, number, number] {
+  const [r, g, b] = rgb;
+  const t = sat((0.24 * r + 0.66 * g + 0.1 * b - 29) / 200);
+  const sk = hex(skin);
+  const face = t < 0.7 ? mix(INK, sk, Math.pow(t / 0.7, 1.13)) : mix(sk, STOCK, (t - 0.7) / 0.3);
+  const q: RGB = Math.max(r, g, b) - Math.min(r, g, b) > 45 ? [r, g, b] : face;
+  const out = mix(q, INK, 0.65 * shadeAmount(u, w, shade, light));
+  return [Math.round(out[0]), Math.round(out[1]), Math.round(out[2])];
+}
+
+type Surface = { canvas: CanvasImageSource; ctx: CanvasRenderingContext2D };
+const surface = (w: number, h: number): Surface => {
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const canvas = new OffscreenCanvas(w, h);
+    return { canvas, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D };
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  return { canvas, ctx: canvas.getContext('2d') as CanvasRenderingContext2D };
+};
+
+/** The layer's source rect drawn onto a canvas of its own, its pixels rewritten by `fn`. */
+const redrawn = (img: CanvasImageSource, rect: Layer['src'], fn: (px: Uint8ClampedArray) => Uint8ClampedArray): CanvasImageSource => {
+  const s = surface(rect.w, rect.h);
+  s.ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+  const data = s.ctx.getImageData(0, 0, rect.w, rect.h);
+  data.data.set(fn(data.data));
+  s.ctx.putImageData(data, 0, 0);
+  return s.canvas;
+};
+
+const sameLayer = (a: Layer, b: Layer) => a.file === b.file && a.at[0] === b.at[0] && a.at[1] === b.at[1] && a.src.x === b.src.x && a.src.y === b.src.y;
+
+const drawHead = (ctx: CanvasRenderingContext2D, img: CanvasImageSource, head: Head, place: Extract<DrawStep, { op: 'head' }>['place']) => {
+  const { w, h } = head.src;
+  const canvas = redrawn(img, head.src, px => {
+    const out = new Uint8ClampedArray(px.length);
+    for (let i = 0; i < px.length; i += 4) {
+      const u = (i / 4) % w;
+      const [r, g, b] = headPixel([px[i] ?? 0, px[i + 1] ?? 0, px[i + 2] ?? 0], u, w, head.skin, place.shade, place.light);
+      out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = px[i + 3] ?? 0;
+    }
+    return out;
+  });
+  const t = headTransform(head, place);
+  const c = Math.cos(t.angle) * t.scale;
+  const s = Math.sin(t.angle) * t.scale;
+  ctx.save();
+  ctx.transform(c, s, -s, c, t.tx, t.ty);
+  ctx.drawImage(canvas, 0, 0, w, h);
+  ctx.restore();
+};
+
+/** Draw the plan's steps in order. `t.react` (0 to 1) is the alpha of a react layer that carries `fadeAt`. */
+export function drawPainting(ctx: CanvasRenderingContext2D, plan: PaintingPlan, images: ReadonlyMap<string, CanvasImageSource>, t: { react: number }): void {
+  const place = (img: CanvasImageSource, l: Layer) => ctx.drawImage(img, l.src.x, l.src.y, l.src.w, l.src.h, l.at[0], l.at[1], l.src.w, l.src.h);
+  plan.steps.forEach((step, i) => {
+    if (step.op === 'head') {
+      const img = images.get(step.head.file);
+      if (img) drawHead(ctx, img, step.head, step.place);
+      return;
+    }
+    const img = images.get(step.layer.file);
+    if (!img) return;
+    if (step.op === 'tint') {
+      place(redrawn(img, step.layer.src, px => tintPixels(px, step.colour)), { ...step.layer, src: { ...step.layer.src, x: 0, y: 0 } });
+      return;
+    }
+    const next = plan.steps[i + 1];
+    if (next && next.op === 'tint' && sameLayer(next.layer, step.layer)) return; // the tinted copy replaces the grey one
+    if (step.fadeAt === undefined) { place(img, step.layer); return; }
+    const was = ctx.globalAlpha;
+    ctx.globalAlpha = t.react;
+    place(img, step.layer);
+    ctx.globalAlpha = was;
+  });
+}

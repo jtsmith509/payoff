@@ -49,7 +49,7 @@ export const NAMED_PORTRAITS: ReadonlyArray<{ seed: number; id: string; legal: s
   ['C0026', 'Cliff Calder', 'cliff-calder'], ['C0032', 'Cliff Calder', 'cliff-calder'], ['C0033', 'Vern Graves', 'vern-graves'],
   ['C0037', 'Frank Kruger', 'professor-kruger'],
 ].map(([id, legal, key]) => ({ seed: 2, id: id!, legal: legal!, key: key! }));
-const MASKED_NAMED = new Set(['phantom-terror', 'midnight-condor']);
+export const MASKED_NAMED = new Set(['phantom-terror', 'midnight-condor']);
 /** A woman's billed weight under this reads lean, at or over it strong: the women's mean in the body model, fixed. */
 export const WOMEN_LEAN_BELOW_LB = 140;
 
@@ -64,12 +64,18 @@ interface Traits { division: 'men' | 'women'; masked: boolean; build: PoolEntry[
 /** Age in whole years at the later of the world's first week and his 22nd birthday: fixed for the game. */
 const anchoredAge = (ch: Character) => Math.floor((Math.max(0, ch.birthWeek + 22 * 52) - ch.birthWeek) / 52);
 
+/** A wrestler's build, from his division and billed weight: the pool portrait's, and the painted finish's figure. */
+export function buildOf(seed: number, ch: Character): PoolEntry['build'] {
+  const lb = billedWeight(seed, ch, false);
+  if (ch.division === 'women') return lb < WOMEN_LEAN_BELOW_LB ? 'lean' : 'strong';
+  const size = sizeLabel(lb);
+  return size === 'Giant' ? 'giant' : size === 'Heavyweight' ? 'heavy' : 'light';
+}
+
 function traitsOf(seed: number, p: Person): Traits {
   const division = p.ch.division === 'women' ? 'women' : 'men';
   const masked = isMaskedRingName(p.w?.ringName ?? p.ch.name);
-  const lb = billedWeight(seed, p.ch, false);
-  const size = sizeLabel(lb);
-  const build = division === 'women' ? (lb < WOMEN_LEAN_BELOW_LB ? 'lean' : 'strong') : size === 'Giant' ? 'giant' : size === 'Heavyweight' ? 'heavy' : 'light';
+  const build = buildOf(seed, p.ch);
   const years = anchoredAge(p.ch);
   const age = years < 30 ? 'u30' : division === 'women' || years < 37 ? '30s' : '37p';
   const parts = portraitParts(p.ch.id);

@@ -1,3 +1,4 @@
+import { promoLifts } from '../rel/promos';
 import { estimateIndex, estimateKey, estimateValue, type EstimateBook } from '../core/belief';
 import type { FinishRules, World } from '../model/world';
 import { calendarOf } from '../sim/calendar';
@@ -121,6 +122,8 @@ export interface BookerView {
   readonly feuds?: true;
   /** The promo rules (D211): his promos name their focus, tone and place, and he may book a self push. */
   readonly promos?: true;
+  /** The promo ends (D218), with the promo rules: the two lifts, so he opens the show when it pays. */
+  readonly promoEnds?: { readonly opener: number; readonly closer: number };
   /**
    * Under the feud rules: everyone in a running feud, including one whose partner is out this week (injured, away), whose
    * pair isn't in `pairs`. He starts nothing with any of them.
@@ -271,7 +274,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
   const onRoster = new Set(p.roster);
   const feuding = world.feuds ? [...new Set(world.relationships.filter((r) => r.program && onRoster.has(r.a) && onRoster.has(r.b)).flatMap((r) => [r.a, r.b]))].sort() : [];
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
 }
 
 /** The finishes rules' part of the booker's view (D207): empty without them. */

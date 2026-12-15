@@ -2,7 +2,7 @@
  * Three Saturdays at the Office (D192): the owner's word on the visiting star, from the page's draft to the engine's
  * ask, and the lines that say his terms and his manager's answer. Pure, so it can be tested on its own.
  */
-import { attractionDatesLeft, attractionFee, calendarWeek, managerAnswer, type Attraction, type AttractionDeal, type ManagerAnswer, type VisitorAsk } from '@payoff/engine';
+import { attractionDatesLeft, attractionFee, calendarWeek, lossAgreedFor, managerAnswer, managerProblems, type Attraction, type AttractionDeal, type ManagerAnswer, type VisitorAsk } from '@payoff/engine';
 
 /** The Office's draft of the owner's word: a town per Saturday moved (week → town index), the counter, a loss asked. */
 export interface VisitorDraft { towns?: Record<string, number>; counter?: boolean; loss?: string }
@@ -53,7 +53,7 @@ export const feeFor = (d: AttractionDeal, gate: number): number => attractionFee
 
 /** What his manager reads, in his words: the bars a local's first match with his man has to have cleared. */
 export const managerTerms = (m: NonNullable<Attraction['manager']>): string =>
-  `He puts a local over once, on the last date, for ${dollars(m.fee)} on top of the terms: a man whose first match with him drew ${n(m.house)} and rated ${m.stars}★ or better.`;
+  `The manager has the star put a local over once, on the last date, for ${dollars(m.fee)} on top of the terms: a local whose first match with the star drew ${n(m.house)} and rated ${m.stars}★ or better.`;
 
 /** The manager's answer, worked out from the record he reads (the same rule the engine applies). */
 export function answerFor(a: Attraction, local: string, now: number): ManagerAnswer | null {
@@ -62,16 +62,33 @@ export function answerFor(a: Attraction, local: string, now: number): ManagerAns
   return managerAnswer({ datesLeft: attractionDatesLeft(a, now) ?? Infinity, askedBefore: !!a.lossAsked, first }, a.manager);
 }
 
+/**
+ * What his manager won't allow on this week's cards, read before the week runs (D192): the engine's own rule, with a
+ * loss his manager agreed at this week's Office counted. The committed world gets that answer only when the week runs;
+ * the cards decision's view, the engine's after the Office's word, already says it (`lossAgreed`), so it is read there
+ * (check 129: an agreed loss was refused on the card and the week could not run).
+ */
+export function cardManagerProblems(cards: Parameters<typeof managerProblems>[0], attraction: (id: string) => Attraction | undefined,
+  view: { readonly roster: readonly { readonly id: string; readonly attraction?: { readonly lossAgreed?: true } | null }[] }, week: number, bigWeek: boolean,
+  name?: (id: string) => string): string[] {
+  const agreed = (id: string) => view.roster.some((r) => r.id === id && r.attraction?.lossAgreed === true);
+  const at = (id: string): Attraction | undefined => {
+    const a = attraction(id);
+    return a?.manager && !lossAgreedFor(a, week) && agreed(id) ? { ...a, lossAgreed: { week, fee: a.manager.fee } } : a;
+  };
+  return managerProblems(cards, at, week, bigWeek, name);
+}
+
 /** Why the manager said no, in a sentence. */
 export function refusalWords(r: Exclude<ManagerAnswer, { agreed: true }>['reason'], a: Attraction, local: string, name: (id: string) => string): string {
   const first = (a.met ?? []).find((m) => m.id === local);
   const m = a.manager!;
   switch (r) {
-    case 'asked_before': return 'He was asked once already, and that was his answer.';
-    case 'not_last_date': return 'He only talks about it on the last date.';
-    case 'never_met': return `${name(local)} never faced his man.`;
-    case 'drew_poorly': return `${name(local)}'s first match with his man drew ${n(first?.house ?? 0)}; he wanted ${n(m.house)}.`;
-    case 'poor_match': return `${name(local)}'s first match with his man rated ${starsText(first?.stars ?? 0)}; he wanted ${starsText(m.stars)}.`;
+    case 'asked_before': return 'The manager was asked once already, and that was the answer.';
+    case 'not_last_date': return 'The manager only talks about it on the last date.';
+    case 'never_met': return `${name(local)} never faced the star.`;
+    case 'drew_poorly': return `${name(local)}'s first match with the star drew ${n(first?.house ?? 0)}; the manager wanted ${n(m.house)}.`;
+    case 'poor_match': return `${name(local)}'s first match with the star rated ${starsText(first?.stars ?? 0)}; the manager wanted ${starsText(m.stars)}.`;
   }
 }
 
@@ -85,9 +102,13 @@ export function visitorEventLine(p: { wrestlerId?: string; towns?: readonly Sat[
   return out.join(' ');
 }
 
-/** His date, as the week's results tell it: the house, the gate, his cut and what the office kept. */
-export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }): string =>
-  `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; his cut ${dollars(d.fee)}, and the office netted ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} on the night.`;
+/** His date, as the week's results tell it: the house, the gate, his cut and what the office kept before production and
+ * travel (the measure of the money ending; the night's own result takes them too, so the line says where it stops). */
+export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }, his: string): string =>
+  `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; ${his} cut ${dollars(d.fee)}, and the office kept ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} before production and travel.`;
+
+/** A Star Power gain as the page says it: whole points, signed ("+4", "−16"); a gain that rounds to nothing is "+0". */
+export const gainWords = (gain: number): string => { const g = Math.round(gain); return `${g < 0 ? '−' : '+'}${Math.abs(g)}`; };
 
 /** One line of the accountant's settlement: money in is positive, money out negative. */
 export interface SettlementRow { readonly key: string; readonly label: string; readonly cents: number }
@@ -97,7 +118,7 @@ export interface SettlementRow { readonly key: string; readonly label: string; r
  * hall, his guarantee, his share over the line and any fee for the finish out; what the office kept. The same sum the
  * engine nets in `visitorDates`.
  */
-export function settlementRows(show: { gate: number; concessions: number; payoffPool: number; rent: number }, deal: AttractionDeal, lossFee: number, who: string): SettlementRow[] {
+export function settlementRows(show: { gate: number; concessions: number; payoffPool: number; rent: number }, deal: AttractionDeal, lossFee: number, who: string, his: string): SettlementRow[] {
   const share = feeFor(deal, show.gate) - deal.guarantee || 0;
   const over = Math.max(0, show.gate - deal.over);
   const rows: SettlementRow[] = [
@@ -108,8 +129,8 @@ export function settlementRows(show: { gate: number; concessions: number; payoff
     { key: 'guarantee', label: `${who}'s guarantee`, cents: -deal.guarantee },
     { key: 'share', label: over > 0 ? `${who}'s share: ${Math.round(deal.share * 100)}% of ${dollars(over)} over ${dollars(deal.over)}` : `${who}'s share: the gate didn't pass ${dollars(deal.over)}`, cents: share ? -share : 0 },
   ];
-  if (lossFee > 0) rows.push({ key: 'loss', label: 'His manager\'s fee for the finish', cents: -lossFee });
-  rows.push({ key: 'net', label: 'The office kept', cents: rows.reduce((s, r) => s + r.cents, 0) });
+  if (lossFee > 0) rows.push({ key: 'loss', label: `${his[0]!.toUpperCase()}${his.slice(1)} manager's fee for the finish`, cents: -lossFee });
+  rows.push({ key: 'net', label: 'The office kept, before production and travel', cents: rows.reduce((s, r) => s + r.cents, 0) });
   return rows;
 }
 
@@ -117,18 +138,18 @@ const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 /** The Courier on one of his dates: "Jack Vane drew 4,000 to Harbor City, the second of his three Saturdays here." */
 export const courierVisitorLine = (who: string, k: number, of: number, town: string, attendance: number): string =>
-  `${who} drew ${n(attendance)} to ${town}, the ${ORDINAL[k] ?? `${k + 1}th`} of his ${COUNT[of] ?? of} Saturdays here.`;
+  `${who} drew ${n(attendance)} to ${town}, the ${ORDINAL[k] ?? `${k + 1}th`} of ${COUNT[of] ?? of} Saturdays here.`;
 /** The Courier on the first Saturday after he left: the house without him, against his average. */
 export const courierAfterLine = (who: string, town: string, attendance: number, withHim: number): string =>
-  `The first house without ${who}: ${n(attendance)} in ${town}, against ${n(withHim)} a Saturday while he was here.`;
+  `The first house without ${who}: ${n(attendance)} in ${town}, against ${n(withHim)} a Saturday during the tour.`;
 
 /** The facts the three endings are written from (the text pilot): money in cents, the date as the calendar says it. */
 export interface SatEndingFacts { money: number; hall: string; without3: number; endDate: string; starGain: number; starHouse: number; town: string; townHouse: number }
 /** The three endings, written once for the opening and for Goals (TEXT-PLAN §1): title, then the condition. */
 export const satEndings = (f: SatEndingFacts): Array<{ id: 'money' | 'star' | 'town'; title: string; text: string }> => [
-  { id: 'money', title: 'The money', text: `${dollars(f.money)} over three full ${f.hall} houses without him (${dollars(f.without3)})` },
-  { id: 'star', title: 'A local star', text: `a man who faced him headlines ${f.endDate}, Star Power +${f.starGain}, before ${n(f.starHouse)}` },
-  { id: 'town', title: f.town, text: `one of his dates there, then ${f.endDate} there, ${n(f.townHouse)} or more` },
+  { id: 'money', title: 'The money', text: `${dollars(f.money)} over three full ${f.hall} houses without the star (${dollars(f.without3)})` },
+  { id: 'star', title: 'A local star', text: `a local who faced the star headlines ${f.endDate}, Star Power +${f.starGain}, before ${n(f.starHouse)}` },
+  { id: 'town', title: f.town, text: `one of the star's dates there, then ${f.endDate} there, ${n(f.townHouse)} or more` },
 ];
 
 /**
@@ -137,17 +158,17 @@ export const satEndings = (f: SatEndingFacts): Array<{ id: 'money' | 'star' | 't
  */
 export function satBookerLine(o: { easy: boolean; prospect: string | null; hedgeTown: string | null }): string | null {
   if (!o.prospect) return null;
-  if (o.easy && o.hedgeTown) return `Put ${o.prospect} across from him, and send his second date to ${o.hedgeTown}: if his manager won't put ${o.prospect} over, we can still make a Saturday there.`;
-  return `Put ${o.prospect} across from him. Whoever stands with him on the poster comes out a bigger man.`;
+  if (o.easy && o.hedgeTown) return `Put ${o.prospect} across from the star, and send the second date to ${o.hedgeTown}: if the manager won't put ${o.prospect} over, we can still make a Saturday there.`;
+  return `Put ${o.prospect} across from the star. Whoever shares that poster comes out bigger for it.`;
 }
 
 /** The Office's booking slip (TEXT-PLAN §2): the live issue's action and its deadline, or none after his last date. */
-export function satSlip(o: { now: number; dates: readonly [number, number, number]; counterOpen: boolean; townsMovable: boolean; lossOpen: boolean; words: (wk: number) => string }): { action: 'Review terms' | 'Review his dates'; when: string } | null {
+export function satSlip(o: { now: number; dates: readonly [number, number, number]; counterOpen: boolean; townsMovable: boolean; lossOpen: boolean; words: (wk: number) => string }): { action: 'Review terms' | 'Review the dates'; when: string } | null {
   const [first] = o.dates;
   if (o.now < first) {
     if (o.counterOpen) return { action: 'Review terms', when: `Counter closes Sat. ${o.words(first)}` };
-    return o.townsMovable ? { action: 'Review his dates', when: `Towns set by Sat. ${o.words(first)}` } : null;
+    return o.townsMovable ? { action: 'Review the dates', when: `Towns set by Sat. ${o.words(first)}` } : null;
   }
-  if (o.dates.includes(o.now)) return { action: 'Review his dates', when: o.lossOpen ? 'His manager hears a loss ask this week' : `He works Sat. ${o.words(o.now)}` };
+  if (o.dates.includes(o.now)) return { action: 'Review the dates', when: o.lossOpen ? 'The manager hears a loss ask this week' : `The star works Sat. ${o.words(o.now)}` };
   return null;
 }

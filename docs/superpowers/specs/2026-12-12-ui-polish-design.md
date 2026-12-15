@@ -150,8 +150,8 @@ down), selected/open, focus, and disabled.
 
 - Picking a winner, a length or a finish in the builder is a draft. The option shows
   `aria-pressed`, and nothing else changes.
-- Lock bout is the commit. The running-order row then reads `Locked · <winner>` with
-  the lock mark, and focus moves to the next bout (as in the mockup).
+- Lock bout is the commit. The running-order row then reads `Locked` with
+  the lock mark (who wins is on the line beneath and in its detail; amended by I322), and focus moves to the next bout (as in the mockup).
 - Run the week is the commit for the week. The pages already show its result.
 
 ### 2. Type
@@ -312,7 +312,7 @@ swing", "none: nobody wins") become a short bar for each finish.
 | Mark | Icon | Word or detail | Where it shows |
 |---|---|---|---|
 | Booked this week | ticket | "Booked" | Roster rows |
-| Locked | lock | "Locked · <winner>" | Running order |
+| Locked | lock | "Locked" (detail: who wins; I322) | Running order |
 | Winner | check | Beside the winner's name | Card review, results |
 | Contract attention | memo | The deadline, as "W45" | Roster, Office, the wrestler's file |
 | Same side | two alignment marks (new glyph) | "Two faces" / "Two heels" | Card review, on the bout |

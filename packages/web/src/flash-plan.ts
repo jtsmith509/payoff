@@ -1,0 +1,77 @@
+/**
+ * One flash frame for two fighters (the match-show plan, Task 3): the finishes' draw steps, drawn unchanged by
+ * `drawPainting`. A wide frame lays base (thin for a thin house), react, then each figure whole in `order` as the
+ * painted finish does, ropes, and the cage last; an insert lays base then each fighter's part (b first, so the striking a is on top), the women's version for
+ * women. `a` is the side on top at that beat. The burst comes back apart for the player to flash on the hit.
+ * Head files live in the finishes' folder (`heads`), every other file in the flashes' (`files`); the cage layer comes
+ * from the caller and its file is in neither list, the caller loads it.
+ */
+import type { FlashFrame } from './flash-index';
+import { isWomen, type DrawStep, type Fighter, type FinishIndex, type Head, type Layer, type PaintingPlan } from './finish-plan';
+
+export type FlashPlan =
+  | { ok: true; plan: PaintingPlan; burst: Layer | null; files: string[]; heads: string[]; /** The hit as a fraction of the frame's time. */ hit?: number }
+  | { ok: false; reason: string };
+
+interface Dressed { fighter: Fighter; head: Head; trunks: string }
+
+export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: FinishIndex['heads'], o: { thin: boolean; cage: Layer | null }): FlashPlan {
+  const dress = (f: Fighter): Dressed | string => {
+    const head = heads[f.head];
+    return head ? { fighter: f, head, trunks: head.mask ?? f.trunks } : `no head for ${f.head}`;
+  };
+  const da = dress(a);
+  if (typeof da === 'string') return { ok: false, reason: da };
+  const db = dress(b);
+  if (typeof db === 'string') return { ok: false, reason: db };
+  const women = isWomen(a.build);
+  if (women !== isWomen(b.build)) return { ok: false, reason: 'mixed divisions' };
+  const who = { a: da, b: db };
+
+  const steps: DrawStep[] = [];
+  const layer = (l: Layer) => steps.push({ op: 'layer', layer: l });
+  const tinted = (l: Layer | undefined, colour: string) => {
+    if (!l) return;
+    layer(l);
+    steps.push({ op: 'tint', layer: l, colour });
+  };
+  layer(o.thin && frame.thin ? frame.thin : frame.base);
+  if (frame.kind === 'wide') {
+    if (frame.react) layer(frame.react);
+    for (const s of frame.order ?? []) {
+      if (s === 'ref') { if (frame.ref) layer(frame.ref); continue; }
+      const d = who[s];
+      const f = frame.figures?.[s][d.fighter.build];
+      if (!f) return { ok: false, reason: `no ${s} ${d.fighter.build} in ${frame.id}` };
+      const tone = who[f.tone ?? s];
+      layer(f.ink);
+      tinted(f.skin, d.head.skin);
+      tinted(f.trunks, d.trunks);
+      steps.push({ op: 'head', head: d.head, place: f.head });
+      if (f.over) layer(f.over);
+      tinted(f.overSkin, tone.head.skin);
+      tinted(f.overTrunks, tone.trunks);
+    }
+    if (frame.ropes) layer(frame.ropes);
+    if (o.cage) layer(o.cage);
+  } else {
+    for (const s of ['b', 'a'] as const) {
+      const p = frame.parts?.[s];
+      const part = women ? (p?.w ?? p) : p;
+      if (!part) continue;
+      layer(part.ink);
+      tinted(part.skin, who[s].head.skin);
+      tinted(part.trunks, who[s].trunks);
+    }
+  }
+
+  const files = new Set<string>();
+  const headFiles = new Set<string>();
+  for (const s of steps) {
+    if (s.op === 'head') headFiles.add(s.head.file);
+    else files.add(s.layer.file);
+  }
+  if (frame.burst) files.add(frame.burst.file);
+  if (o.cage) files.delete(o.cage.file);
+  return { ok: true, plan: { id: frame.id, steps }, burst: frame.burst ?? null, files: [...files], heads: [...headFiles], hit: frame.hit };
+}

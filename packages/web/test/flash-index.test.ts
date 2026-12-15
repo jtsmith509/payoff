@@ -1,0 +1,61 @@
+/**
+ * The match show's flash copies (Task 1): the page's reader of the embedded index, the folder beside the page, and the
+ * committed derived index against the art's manifest (every frame, build and insert part present, every file there).
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { flashBase, flashFiles, readFlashIndex, type FlashFrame, type FlashId, type FlashIndex } from '../src/flash-index';
+
+const ART = join(__dirname, '../art/flashes');
+const DIR = join(ART, 'derived');
+const idx = JSON.parse(readFileSync(join(DIR, 'index.json'), 'utf8')) as FlashIndex;
+const manifest = JSON.parse(readFileSync(join(ART, 'manifest.json'), 'utf8')) as { flashes: { id: string; kind: string; sound: string }[] };
+const IDS: FlashId[] = ['lockup', 'strike', 'hold', 'nearfall', 'comeback', 'cheat', 'bell', 'chop', 'mat', 'count', 'crowd'];
+const BUILDS = ['light', 'heavy', 'giant', 'lean', 'strong'];
+const doc = (text: string | null) => ({ getElementById: (id: string) => (id === 'flash-data' && text !== null ? { textContent: text } : null) });
+
+describe('readFlashIndex', () => {
+  it('is null for a missing node and for bad JSON, and the index for good JSON', () => {
+    expect(readFlashIndex(null)).toBeNull();
+    expect(readFlashIndex(doc(null))).toBeNull();
+    expect(readFlashIndex(doc('{nope'))).toBeNull();
+    expect(readFlashIndex(doc('{"version":2,"frames":{}}'))).toBeNull();
+    expect(readFlashIndex(doc(JSON.stringify(idx)))).toEqual(idx);
+  });
+});
+
+describe('flashBase', () => {
+  it('serves from the site root on the game host and on pinned builds, beside the page elsewhere', () => {
+    expect(flashBase({ hostname: 'payoffwrestling.com' })).toBe('/flashes/');
+    expect(flashBase({ hostname: 'x.dev', pathname: '/b/abc/' })).toBe('/flashes/');
+    expect(flashBase({ hostname: 'claude.ai' })).toBe('flashes/');
+  });
+});
+
+describe('the committed derived index', () => {
+  const frames = IDS.map((id) => [id, idx.frames[id]] as const);
+
+  it('is 720 x 432 and holds all eleven frames, each with its manifest sound and kind', () => {
+    expect(idx.size).toEqual([720, 432]);
+    expect(Object.keys(idx.frames).sort()).toEqual([...IDS].sort());
+    for (const m of manifest.flashes) {
+      const f = idx.frames[m.id as FlashId];
+      expect(f.sound, m.id).toBe(m.sound);
+      expect(f.kind, m.id).toBe(m.kind);
+    }
+  });
+
+  it.each(frames)('%s names files that exist, and a wide frame has every build for both fighters', (_id, f: FlashFrame) => {
+    for (const file of flashFiles(f)) expect(existsSync(join(DIR, file)), file).toBe(true);
+    if (f.kind === 'wide') {
+      expect(f.figures && f.ref && f.order).toBeTruthy();
+      for (const side of ['a', 'b'] as const) expect(Object.keys(f.figures![side]).sort()).toEqual([...BUILDS].sort());
+    }
+  });
+
+  it('has the women\'s inserts for the chop and the mat', () => {
+    expect(idx.frames.chop.parts?.b?.w).toBeTruthy();
+    expect(idx.frames.mat.parts?.b?.w).toBeTruthy();
+  });
+});

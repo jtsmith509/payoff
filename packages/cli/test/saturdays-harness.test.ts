@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { THREE_SATURDAYS } from '@payoff/engine';
-import { renderSaturdaysReport, runSaturdays, saturdaysStart, type SaturdaysRun } from '../src/saturdays-harness';
+import { adviceSection, renderSaturdaysReport, runSaturdays, saturdaysStart, type SaturdaysRun } from '../src/saturdays-harness';
 
 const C = loadPinnedConstants();
 
@@ -42,5 +42,23 @@ describe('a prospect who leaves on the last date\'s week (seed 582)', () => {
     const start = saturdaysStart(582, C);
     const none = runSaturdays(582, C, 'none', 0, start, 0);
     for (const p of ['local-loss', 'advice-star'] as const) expect(() => runSaturdays(582, C, p, 0, start, none.net)).not.toThrow();
+  });
+});
+
+describe('the advice\'s pass bar 1 (D219): ties or beats every fixed policy', () => {
+  // Four seeds: `town2` wins two; the advice wins `won` of them.
+  const runs = (won: number): SaturdaysRun[] => [1, 2, 3, 4].flatMap((seed) => [
+    { seed, policy: 'town2', price: 0, won: seed <= 2, money: false, star: false, town: seed <= 2 },
+    { seed, policy: 'advice', price: 0, won: seed <= won, money: false, star: false, town: seed <= won },
+  ] as SaturdaysRun[]);
+  const bar1 = (won: number) => adviceSection(runs(won)).find((l) => l.startsWith('1. '));
+  it('is met when the advice ties the best fixed policy', () => {
+    expect(bar1(2)).toMatch(/: met \(ties or beats every fixed policy, D219\)/);
+  });
+  it('is met when it beats it, by less than the old five points too', () => {
+    expect(bar1(3)).toMatch(/: met/);
+  });
+  it('is missed when it trails', () => {
+    expect(bar1(1)).toMatch(/: missed \(ties or beats every fixed policy, D219\)/);
   });
 });

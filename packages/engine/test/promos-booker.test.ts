@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { constantsHash } from '@payoff/constants';
 import {
-  ENGINE_VERSION, PROMO_SHOWUP_SP, RULESET_VERSION, STANDARD_SCENARIO, BOOKER_SELF_PUSH_GAP,
+  ENGINE_VERSION, PROMO_BEFORE_LIFT, PROMO_CLOSER_LIFT, PROMO_OPENER_LIFT, PROMO_SHOWUP_SP, RULESET_VERSION, STANDARD_SCENARIO, BOOKER_SELF_PUSH_GAP,
   bookerPromoCall, calendarWeek, completeCard, generateWorld, greedyBooker, keptSegments, openStreams, pairKey, promoForecast, promoProblems,
-  syntheticBookerView,
-  type BookerView, type BoutPlan, type Card, type SegmentBooking, type WeekCards, type World,
+  openingWorth, promoPlan, promoSpot, syntheticBookerView,
+  type BookerView, type MatchBooking, type BoutPlan, type Card, type SegmentBooking, type WeekCards, type World,
 } from '../src/index';
 import { C } from './fixtures/territory';
 
@@ -162,5 +162,54 @@ describe('the assistant keeps a promo placed', () => {
     const segs: SegmentBooking[] = [{ id: 'X-S1', wrestlerId: 'W13', focus: 'self', tone: 'heat', at: { before: 'X-1' } }];
     const slots: BoutPlan[] = [{ wrestlers: ['W10', 'W11'] }, { wrestlers: ['W12', 'W13'] }];
     expect(keptSegments(segs, slots, 'X')).toEqual(segs);
+  });
+});
+
+describe('the booker at the ends of the card (D218)', () => {
+  const ends = { opener: PROMO_OPENER_LIFT, closer: PROMO_CLOSER_LIFT };
+  const v = (o: { ends?: typeof ends | null } = {}): BookerView => ({ ...viewOf({ promos: true }), ...(o.ends === null ? {} : { promoEnds: o.ends ?? ends }) });
+  /** A loop card with the W10–W11 feud in the slot `k` (0: the opener, 4: the main event), the speaker winning or losing. */
+  const card = (k: number, speakerWins: boolean): MatchBooking[] => {
+    const others = [['W12', 'W13'], ['W14', 'W15'], ['W16', 'W17'], ['W12', 'W14']] as const;
+    const out: MatchBooking[] = [];
+    let o = 0;
+    for (let j = 0; j < 5; j++) {
+      const ws = j === k ? (['W10', 'W11'] as const) : others[o++]!;
+      out.push({ id: `C2-L-${j + 1}`, wrestlers: [ws[0], ws[1]], plannedWinner: j === k ? (speakerWins ? 'W11' : 'W10') : ws[0], finish: 'clean', minutes: 10 });
+    }
+    return out;
+  };
+  const seg: SegmentBooking = { id: 'C2-L-S1', wrestlerId: 'W11', targetId: 'W10' };
+  const feudPromo = (vv: BookerView, ms: MatchBooking[]) => promoPlan(vv, ms, [seg], ['W10', 'W11'], C).find((s) => s.id === seg.id)!;
+
+  it('openingWorth: the opening spot reads as tonight\'s lift; after the bout only the loser\'s heat promo reads anything', () => {
+    const ms = card(0, true);
+    const won = openingWorth(v(), ms, { ...seg, tone: 'heat' }, C);
+    expect(won.opening).toBeCloseTo(PROMO_BEFORE_LIFT * PROMO_OPENER_LIFT - 1, 12);
+    expect(won.after).toBe(0);
+    const lost = openingWorth(v(), card(0, false), { ...seg, tone: 'heat' }, C);
+    expect(lost.after).toBeGreaterThan(0);
+    expect(openingWorth(v(), card(0, false), { ...seg, tone: 'over' }, C).after).toBe(0);
+  });
+
+  it('a feud in the opener opens the show when the spot reads worth more', () => {
+    const s = feudPromo(v(), card(0, true));
+    expect(s.at).toEqual({ before: 'C2-L-1' });
+    expect(promoSpot(s, card(0, true))).toBe('opens');
+  });
+
+  it('it stays after the bout when the after-bout place reads worth more', () => {
+    // A lift under nothing (the harness's sweep) makes the opening spot worth less than the loser's heat promo after it.
+    const s = feudPromo(v({ ends: { opener: 0.9, closer: PROMO_CLOSER_LIFT } }), card(0, false));
+    expect(s.at).toEqual({ after: 'C2-L-1' });
+  });
+
+  it('a feud in the main event closes the show; one in the middle keeps its place', () => {
+    expect(promoSpot(feudPromo(v(), card(4, true)), card(4, true))).toBe('closes');
+    expect(feudPromo(v(), card(2, true)).at).toEqual({ after: 'C2-L-3' });
+  });
+
+  it('without the ends, an opener feud\'s promo stays after its bout', () => {
+    expect(feudPromo(v({ ends: null }), card(0, true)).at).toEqual({ after: 'C2-L-1' });
   });
 });

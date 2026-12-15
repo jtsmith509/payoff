@@ -6,7 +6,7 @@
  *   pnpm --filter @payoff/web build      → packages/web/dist/payoff.html
  */
 import { build } from 'esbuild';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,8 @@ const out = await build({
   minify: true,
   write: false,
   legalComments: 'none',
+  jsx: 'automatic',
+  jsxImportSource: 'preact',
 });
 const js = out.outputFiles[0]!.text.replace(/<\/script/gi, '<\\/script');
 /**
@@ -58,16 +60,26 @@ const fontFaces = FONTS.flatMap(({ pkg, family, weights }) => {
 }).join('\n');
 const shell = readFileSync(join(here, 'src/page.html'), 'utf8');
 if (!shell.includes('/* FONTS */')) throw new Error('page.html has no /* FONTS */ marker');
+if (!shell.includes('/* UI */')) throw new Error('page.html has no /* UI */ marker');
+const uiCss = readFileSync(join(here, 'src/ui/frame.css'), 'utf8');
 // Each typeface's copyright notice and licence travel with it, as the OFL asks: inert text at the end of the page.
-const licences = FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`).join('\n\n----\n\n').replace(/<\//g, '<\\/');
+const licences = [
+  ...FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`),
+  // Preact (MIT) is bundled into the script: its licence travels with the page too.
+  `Preact\n\n${readFileSync(join(here, '../../third-party/preact/LICENSE'), 'utf8').trim()}`,
+].join('\n\n----\n\n').replace(/<\//g, '<\\/');
 // The painted scenes (BACKLOG 76): each base, variant and layer as a data URL, read once by the page (src/scenes.ts).
 // They go ahead of the script: the title screen draws them in the first render, while the page is still being read.
 const scenes = packScenes(join(here, 'art/scenes/derived'));
 if (scenes.length > SCENE_BUDGET) throw new Error(`packed scenes are ${scenes.length} bytes, over the 1.25 MiB budget (${SCENE_BUDGET})`);
-const page = shell.replace('/* FONTS */', () => fontFaces).replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes}</script>\n<script>${js}</script>`)
+const page = shell.replace('/* FONTS */', () => fontFaces).replace('/* UI */', () => uiCss).replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes}</script>\n<script>${js}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
   // The painted portraits (BACKLOG 76): each head and bust as a data URL, read once by the page (src/portraits.ts).
-  + `<script type="application/json" id="portrait-data">${packPortraits(join(here, 'art/portraits/derived'))}</script>\n`;
+  + `<script type="application/json" id="portrait-data">${packPortraits(join(here, 'art/portraits/derived'))}</script>\n`
+  // The painted finishes: only the small index goes inside the page; the hashed files ship beside it (finishes/).
+  + `<script type="application/json" id="finish-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/finishes/derived/index.json'), 'utf8')))}</script>\n`
+  // The match show's flashes: the same, an index inside the page and the hashed files beside it (flashes/).
+  + `<script type="application/json" id="flash-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8')))}</script>\n`;
 if (page.length > PAGE_BUDGET) throw new Error(`page is ${page.length} bytes, over the 6 MiB budget (${PAGE_BUDGET})`);
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist/payoff.html'), page);
@@ -127,10 +139,33 @@ for (const f of pinned) {
   copyFileSync(join(pinnedDir, f), join(dir, 'index.html'));
 }
 writeFileSync(join(siteDir, '_headers'), `/*
-  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self' blob:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
   X-Robots-Tag: noindex, nofollow
+
+/finishes/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/flashes/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/sounds/*
+  Cache-Control: public, max-age=31536000, immutable
 `);
+// The painted finish and flash files and the show's sounds, beside the page: dist/site/<name>/ (hosted) and dist/<name>/ (the published page's folder).
+function ship(name: string, srcDir: string, ext: string): { count: number; bytes: number } {
+  const files = readdirSync(srcDir).filter((f) => f.endsWith(ext));
+  for (const dir of [join(siteDir, name), join(here, 'dist', name)]) {
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    for (const f of files) copyFileSync(join(srcDir, f), join(dir, f));
+  }
+  return { count: files.length, bytes: files.reduce((n, f) => n + statSync(join(srcDir, f)).size, 0) };
+}
+for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3']] as const) {
+  const { count, bytes } = ship(name, join(here, dir), ext);
+  console.log(`${name}: ${count} files, ${(bytes / 1048576).toFixed(1)} MB`);
+}
 console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB), dist/payoff-preview.html and dist/site/${pinned.length ? ` with ${pinned.length} pinned build${pinned.length === 1 ? '' : 's'}` : ''}`);

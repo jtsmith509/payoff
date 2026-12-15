@@ -296,7 +296,9 @@ export function mapSvg(key: string, towns: readonly MapTown[]): string {
 export function titleArtSvg(): string {
   const sc = sceneOf('title');
   if (sc) {
-    return '<svg class="title-art painted" viewBox="60 200 680 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'
+    // The whole painting, its right 42% left quiet for the wordmark the title screen lays over it (SCENE-BRIEF; the
+    // owner, 2026-12-14: "Go with PAYOFF on the painting"). Sliced from the left, so a phone's narrower box keeps the ring.
+    return '<svg class="title-art painted" viewBox="60 200 680 180" preserveAspectRatio="xMinYMid slice" aria-hidden="true" focusable="false">'
       + `<image href="${sc.base}" x="60" y="200" width="680" height="180" preserveAspectRatio="none"/></svg>`;
   }
   const r = seeded('title');

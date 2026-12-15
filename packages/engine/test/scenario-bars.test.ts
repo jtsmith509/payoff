@@ -67,3 +67,32 @@ describe('a new game under the promo rules (D211)', () => {
     expect(barsOf(x, { ...was, promos: { version: 1 } })).toMatchObject({ a: 5, b: 3 });
   });
 });
+
+describe('a new game under the promo ends (D218)', () => {
+  it('every start takes the ends when asked, and none otherwise; the draft world too', async () => {
+    const { constantsHash } = await import('@payoff/constants');
+    const { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, startFirstChampion, startChannelSix, startVacantBelt, startThreeSaturdays, startTelevisionBids, createDraftWorld, generateDraftPool, officeDraft } = await import('../src');
+    const { C } = await import('./fixtures/territory');
+    const id = { seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) };
+    for (const start of [startRoadToDecember, startFirstChampion, startChannelSix, startVacantBelt, startThreeSaturdays, startTelevisionBids]) {
+      expect(start(id, C, { promos: true, promoEnds: true }).world.promoEnds, start.name).toEqual({ version: 1 });
+      expect(start(id, C, { promos: true }).world.promoEnds, start.name).toBeUndefined();
+    }
+    const pool = generateDraftPool(id, C);
+    expect(createDraftWorld(pool, officeDraft(pool, 'booker'), C, { promos: true, promoEnds: true }).promoEnds).toEqual({ version: 1 });
+    expect(createDraftWorld(pool, officeDraft(pool, 'booker'), C, { promos: true }).promoEnds).toBeUndefined();
+  });
+  it('barsOf lays withPromoEnds on only under the ends', () => {
+    const was = { ...NEW_GAME, finishes: { version: 1 }, feuds: { version: 1 }, promos: { version: 1 } } as const;
+    const x = { a: 1, b: 2, withPromos: { b: 3 }, withPromoEnds: { a: 5 } };
+    expect(barsOf(x, was)).toMatchObject({ a: 1, b: 3 });
+    expect(barsOf(x, { ...was, promoEnds: { version: 1 } })).toMatchObject({ a: 5, b: 3 });
+  });
+  it('moves the goal the storyline runs found had moved, and keeps the rest', () => {
+    const was = { ...NEW_GAME, finishes: { version: 1 }, feuds: { version: 1 }, promos: { version: 1 } } as const;
+    const now = { ...was, promoEnds: { version: 1 } } as const;
+    expect(barsOf(TV_BIDS, now).money).toBe(cents(2_650_000));
+    expect({ ...barsOf(TV_BIDS, now), money: 0 }).toEqual({ ...barsOf(TV_BIDS, was), money: 0 });
+    for (const x of [ROAD_TO_DECEMBER, FIRST_CHAMPION, CHANNEL_SIX, VACANT_BELT, THREE_SATURDAYS] as readonly { readonly id: string; readonly withPromoEnds?: object }[]) expect(barsOf(x, now), x.id).toEqual(barsOf(x, was));
+  });
+});

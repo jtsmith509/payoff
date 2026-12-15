@@ -247,7 +247,7 @@ describe('the roster philosophy (step 2)', () => {
     const dev = card('develop'), bout = on(dev)!;
     expect(bout).toBeDefined();
     expect(experienceBand(rost.find((r) => r.id === bout.wrestlers.find((w) => w !== nc.id))!.careerMatches)).toBe('veteran');
-    expect(dev.notes?.loop).toMatch(/gets his regular spot, with .+ across the ring: a veteran to bring him along\./);
+    expect(dev.notes?.loop).toMatch(/gets a regular spot, with .+ across the ring: a veteran to bring the newcomer along\./);
     expect(dev.loop.matches.length).toBe(card().loop.matches.length);
     // The booking assistant, filling a card slot by slot, keeps his spot too (after the feuds), and only under Develop.
     const fill = (rosterStyle?: 'develop') => {
@@ -299,8 +299,8 @@ describe('the roster philosophy (step 2)', () => {
   it('names the newcomer and his veteran, or the proven hands', () => {
     const none = { featured: [], extended: [], speakers: [] };
     const named = (v: BookerView) => ({ ...v, roster: roster.map((r, k) => ({ ...r, name: `N${k}` })) });
-    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[vet.id, best.id]] })).toBe('N2 gets his regular spot, with N0 across the ring: a veteran to bring him along.');
-    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[best.id, mid.id]] })).toBe('N2 gets his regular spot on the undercard, against N1.');
+    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[vet.id, best.id]] })).toBe('N2 gets a regular spot, with N0 across the ring: a veteran to bring the newcomer along.');
+    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[best.id, mid.id]] })).toBe('N2 gets a regular spot on the undercard, against N1.');
     expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), { ...none, roster: [[vet.id, mid.id]] })).toContain('Proven hands first: N0 and N1');
     expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), { ...none, featured: [[vet.id, mid.id]] })).toContain('Proven hands on top');
     expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), none)).toBeNull();

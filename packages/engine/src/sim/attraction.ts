@@ -206,18 +206,18 @@ export function applyVisitorAsk(ask: VisitorAsk, a: Attraction | undefined, satu
   let sats = saturdays;
   for (const t of ask.towns ?? []) {
     if (t.week <= week) throw new Error(`week ${t.week}'s date can't be moved in week ${week}`);
-    if (!sats.some((x) => x.week === t.week)) throw new Error(`week ${t.week} isn't one of his dates`);
+    if (!sats.some((x) => x.week === t.week)) throw new Error(`week ${t.week} isn't one of the star's dates`);
     if (!Number.isInteger(t.townIndex) || t.townIndex < 0 || t.townIndex >= towns) throw new Error(`there's no town ${t.townIndex}`);
     sats = sats.map((x) => (x.week === t.week ? Object.freeze({ week: x.week, townIndex: t.townIndex }) : x));
   }
   if (ask.counter) {
-    if (!a.counter || a.countered) throw new Error('his manager has no counteroffer open');
-    if ((a.worked ?? []).length) throw new Error('the counteroffer closed with his first date');
+    if (!a.counter || a.countered) throw new Error('the manager has no counteroffer open');
+    if ((a.worked ?? []).length) throw new Error('the counteroffer closed with the first date');
     out = { ...out, deal: a.counter, countered: true };
   }
   let answer: VisitorChange['answer'];
   if (ask.loss) {
-    if (!a.manager) throw new Error('his manager takes no requests');
+    if (!a.manager) throw new Error('the manager takes no requests');
     const first = (a.met ?? []).find((m) => m.id === ask.loss!.local) ?? null;
     const left = attractionDatesLeft(a, week);
     const r = managerAnswer({ datesLeft: left ?? Infinity, askedBefore: !!a.lossAsked, first }, a.manager);

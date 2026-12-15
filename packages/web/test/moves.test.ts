@@ -14,19 +14,21 @@ const C = loadPinnedConstants();
 
 describe('signature moves, parked (D203)', () => {
   it('a new game starts without the move rules', () => {
-    expect(NEW_GAME).toEqual({ halls: true, admission: true, finishes: true, feuds: true, promos: true });
+    expect(NEW_GAME).toEqual({ halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true });
     for (const def of SCENARIOS) {
       if (def === SANDBOX) continue;
       const { world } = def.start(4, C, undefined, { economy: { version: 1 }, ...NEW_GAME });
       expect(world.moves, def.id).toBeUndefined();
       expect(world.feuds, def.id).toEqual({ version: 1 });
       expect(world.promos, def.id).toEqual({ version: 1 });
+      expect(world.promoEnds, def.id).toEqual({ version: 1 });
       expect(world.halls, def.id).toBeDefined();
     }
     const { world } = SANDBOX.start(4, C, undefined, { economy: { version: 1 }, ...NEW_GAME });
     expect(world.moves).toBeUndefined();
     expect(world.feuds).toEqual({ version: 1 });
     expect(world.promos).toEqual({ version: 1 });
+    expect(world.promoEnds).toEqual({ version: 1 });
   });
   it('the file\'s line names his move', () => {
     const { world } = SCENARIOS[0]!.start(4, C, undefined, { economy: { version: 1 }, ...NEW_GAME });

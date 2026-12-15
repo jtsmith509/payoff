@@ -138,6 +138,8 @@ export interface MatchContext {
   readonly moves?: { readonly lift: number; readonly perf: Readonly<Record<string, number>> };
   /** A promo before this bout tonight (D211): the bout's heat multiplier × this. Absent: no promo sells it. */
   readonly heatLift?: number;
+  /** The promo ends (D218): a promo opened the show before this bout, the night's first: its rating × this. Absent: none. */
+  readonly openerLift?: number;
 }
 
 /** One backstage refusal check (spec §4.12): the booked loser of a significant match. */
@@ -167,6 +169,8 @@ export interface AttendanceContext {
   readonly extraShows: number;
   readonly frozen: FrozenWeek;
   readonly rng: RngSource;
+  /** The promo ends (D218): a closing promo's lift waiting in this town, spent tonight: demand × (1 + this). Absent: none. */
+  readonly crowdLift?: number;
 }
 
 /** An attendance model may report its working (logged on the show). */

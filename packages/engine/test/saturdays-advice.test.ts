@@ -121,6 +121,55 @@ describe('the checkpoint after his first date', () => {
   });
 });
 
+describe('the last date: the prospect\'s gain (BACKLOG 72, I330)', () => {
+  // His second date played in Millbrook (the star plan's hedge); this is his last date's week and the manager agrees.
+  const hedged = [25, 26, 27, END].map((w) => ({ week: w, townIndex: w === 26 ? MB : 0 }));
+  const last = (gain: number, over: Partial<SaturdaysFigures> = {}) => figures(27, { datesNet: [500_000, 500_000], saturdays: hedged, prospectGain: gain, ...over }, met(1.8));
+
+  it('sends the Saturday after to Millbrook when the prospect is too far under the takeover to reach the star ending', () => {
+    const a = saturdaysAdvice(last(SATURDAYS_ADVICE.lastGain - 4), 'star');
+    expect(a.plans.star.checkpoint).toMatchObject({ state: 'ahead' });
+    expect(a.recommended).toBe('town');
+    expect(a.why).toEqual({ kind: 'switch', from: 'star', to: 'town', reason: 'gain' });
+    expect(a.plans.town.ask).toEqual({ id: 'V', towns: [{ week: END, townIndex: MB }] });
+  });
+
+  it('keeps the star plan when the prospect is within reach, at the cutoff or over it', () => {
+    expect(saturdaysAdvice(last(SATURDAYS_ADVICE.lastGain), 'star').why).toEqual({ kind: 'kept', plan: 'star' });
+    expect(saturdaysAdvice(last(-10), 'star').why).toEqual({ kind: 'kept', plan: 'star' });
+  });
+
+  it('keeps the star plan when Millbrook can\'t be made: none of his dates was there', () => {
+    const a = saturdaysAdvice(last(-30, { saturdays: [25, 26, 27, END].map((w) => ({ week: w, townIndex: 0 })) }), 'star');
+    expect(a.plans.town.open).toBe(false);
+    expect(a.why).toEqual({ kind: 'kept', plan: 'star' });
+  });
+
+  it('with no plan chosen, the star plan\'s default switches the same way (the branch review)', () => {
+    const a = saturdaysAdvice(last(SATURDAYS_ADVICE.lastGain - 4));
+    expect(a.recommended).toBe('town');
+    expect(a.why).toMatchObject({ kind: 'switch', to: 'town', reason: 'gain' });
+  });
+
+  it('never fires for an owner who chose money or Millbrook (the branch review)', () => {
+    for (const plan of ['money', 'town'] as const) {
+      const a = saturdaysAdvice(last(-30), plan);
+      expect(a.why).not.toMatchObject({ reason: 'gain' });
+    }
+    expect(saturdaysAdvice(last(-30), 'town').why).toEqual({ kind: 'kept', plan: 'town' });
+  });
+
+  it('keeps the star plan when the prospect\'s gain isn\'t known (the branch review)', () => {
+    const f = { ...last(-30), prospectGain: null } as SaturdaysFigures;
+    expect(saturdaysAdvice(f, 'star').why).toEqual({ kind: 'kept', plan: 'star' });
+  });
+
+  it('only at his last date: after his first date the manager\'s answer decides, as before', () => {
+    const f = figures(26, { datesNet: [500_000], saturdays: hedged, prospectGain: -30 }, met(1.8));
+    expect(saturdaysAdvice(f, 'star').why).toEqual({ kind: 'kept', plan: 'star' });
+  });
+});
+
 describe('what each plan does in a week', () => {
   it('money: the cash-in price on his dates, the takeover\'s on the Saturday after, the booker\'s cards', () => {
     expect(saturdaysAdvice(figures(25)).plans.money).toMatchObject({ price: SATURDAYS_ADVICE.cashPrice, ask: null, bout: null });
