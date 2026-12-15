@@ -1300,6 +1300,11 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .sim-sort button.ghost { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 16px; }
 .view-toggle { gap: 4px; flex-wrap: nowrap; }
 .view-toggle .chip { min-height: 44px; padding: 0 14px; }
+.phone-row { position: relative; }
+.row-menu-btn.ghost { min-height: 44px; min-width: 44px; padding: 0 8px; font-size: 18px; line-height: 1; justify-content: center; }
+.row-menu { position: absolute; right: 2px; top: 52px; z-index: 6; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; min-width: 160px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+.row-menu[hidden] { display: none; }
+.row-menu button { min-height: 44px; }
 .chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); font-size: 12.5px; }
 .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 .sim-table th, .sim-table td { padding: 6px 8px; vertical-align: middle; }

@@ -6168,7 +6168,7 @@ function deskRoster(): { entries: OwnerRosterEntry[]; available: Set<string> } |
 }
 
 /** A column of a sim table (D125 E4): its header, how to sort by it, and its cell. */
-interface SimCol<T> { key: string; label: Child; /** The column's name, for a header that's an icon on a phone (D159). */ name?: string; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child }
+interface SimCol<T> { key: string; label: Child; /** The column's name, for a header that's an icon on a phone (D159). */ name?: string; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child; /** The cell's words on a phone row (D227), where its text alone would run together. */ phoneText?: (r: T) => string }
 /** A filter chip; chips in one group widen each other (Face or Heel), groups narrow (and on the card). */
 interface SimFilter<T> { key: string; label: string; group?: string; test: (r: T) => boolean }
 /** Each list's sort, direction, filters and search, remembered for the session and, where the browser allows, across visits. */
@@ -6193,8 +6193,29 @@ try { matchMedia(PHONE_QUERY).addEventListener('change', () => { if (game) rende
 function cellText(c: Child): string {
   if (c === null || c === undefined || c === false) return '';
   if (Array.isArray(c)) return c.map(cellText).join('');
-  return c instanceof Node ? (c.textContent ?? '').replace(/\s+/g, ' ').trim() : String(c);
+  // A stacked cell's lines keep a space between them ("heel" over "turned, 77% there").
+  const text = (n: Node): string => (n.nodeType === Node.TEXT_NODE ? n.textContent ?? '' : [...n.childNodes].map(text).join(n instanceof Element && n.classList.contains('stack') ? ' ' : ''));
+  return (c instanceof Node ? text(c) : String(c)).replace(/\s+/g, ' ').trim();
 }
+/** Close every open ⋯ menu but `keep` (D227); `focusBtn` puts focus back on the closed menu's ⋯. */
+function closeRowMenus(keep: Element | null = null, focusBtn = false): void {
+  for (const m of document.querySelectorAll<HTMLElement>('.row-menu:not([hidden])')) {
+    if (m === keep) continue;
+    m.hidden = true;
+    const b = document.querySelector<HTMLElement>(`[aria-controls="${m.id}"]`);
+    b?.setAttribute('aria-expanded', 'false');
+    if (focusBtn) b?.focus();
+  }
+}
+// A tap outside an open ⋯ menu and its button closes it; focus goes back to the ⋯ only when the tap landed on nothing
+// that takes focus itself (a tap on the search box keeps the search box).
+document.addEventListener('click', (e) => {
+  const t = e.target as Element | null;
+  const open = document.querySelector<HTMLElement>('.row-menu:not([hidden])');
+  if (!open || open.contains(t) || document.querySelector(`[aria-controls="${open.id}"]`)?.contains(t)) return;
+  const idle = !document.activeElement || document.activeElement === document.body;
+  closeRowMenus(null, idle);
+});
 /**
  * A board's phone rows (D227): line 1 its own name cell and the row's actions, line 2 the figures as words. No new
  * information: every item is a cell's own text. `skip` names the columns line 1 already shows.
@@ -6240,9 +6261,25 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
       const sortName = col ? sortChoices([col])[0]?.name ?? col.key : '';
       body.replaceChildren(h('ul', { class: 'phone-rows', 'aria-label': opts.caption }, shown.map((r) => {
         const acts = phone.actions(r, st.on);
-        const bits = phoneLine(phone.items(r, st.on), col ? { key: col.key, label: sortName, text: cellText(col.cell(r)) } : null, phone.skip);
-        return h('li', { class: 'phone-row', id: `${id}-row-${phone.key(r)}`, tabindex: -1, 'aria-label': phone.name(r) },
-          h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.length ? h('span', { class: 'pr-acts' }, acts.row) : null),
+        const bits = phoneLine(phone.items(r, st.on), col ? { key: col.key, label: sortName, text: col.phoneText?.(r) ?? cellText(col.cell(r)) } : null, phone.skip);
+        const menu = acts.menu.filter((x) => x !== null && x !== undefined && x !== false);
+        const menuId = `${id}-menu-${phone.key(r)}`, label = `Actions for ${phone.name(r)}`;
+        let list: HTMLElement | null = null, btn: HTMLElement | null = null;
+        if (menu.length) {
+          list = h('div', { class: 'row-menu', id: `${menuId}-list`, role: 'group', 'aria-label': label, hidden: true }, menu);
+          // Before the chosen button's own handler redraws: focus lands back on this row's ⋯.
+          list.addEventListener('click', () => { focusAfter = menuId; }, true);
+          btn = h('button', { class: 'ghost row-menu-btn', id: menuId, 'aria-label': label, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': `${menuId}-list`, onclick: () => {
+            const opening = list!.hidden;
+            closeRowMenus();
+            list!.hidden = !opening;
+            btn!.setAttribute('aria-expanded', String(opening));
+          } }, '⋯');
+        }
+        return h('li', { class: 'phone-row', id: `${id}-row-${phone.key(r)}`, tabindex: -1, 'aria-label': phone.name(r),
+          onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && list && !list.hidden) { e.preventDefault(); e.stopPropagation(); closeRowMenus(null, true); } } },
+          h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
+          list,
           bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: 'pr-bit' }, b.text)])) : null,
           opts.fold?.(r) ?? null);
       })));
@@ -6546,7 +6583,7 @@ function talentScreen(): HTMLElement {
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, statusWord(x.r.id, x.r.status)) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
-      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r, d && o ? { week: d.view.calendar.week, o } : null) }] : []),
+      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r, d && o ? { week: d.view.calendar.week, o } : null), phoneText: (x: RosterRow) => dealText(x.r) }] : []),
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
         if (x.pay === null) return '—';
         // Last week's figure opens his check and pay envelope (D179 slice 1).
@@ -6566,6 +6603,28 @@ function talentScreen(): HTMLElement {
         ...(rows?.some((x) => x.r.deal) ? [{ key: 'short', label: 'Underpaid', test: (x: RosterRow) => !!x.r.deal && shortOf(x.r.deal) !== 'no' }] : []),
         ...divFilters<RosterRow>(),
       ],
+      // On a phone (D227): the name and ⋯ on line 1; line 2 the side, grades, Star Power and the marks in words, or, with
+      // Underpaid on, the deal first and Raise on the row. Every figure is the table's own text.
+      phone: {
+        key: (x) => x.r.id, name: (x) => x.name, skip: ['name'],
+        title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), mark('booked')) : wrestlerCell(x.r, x.name)),
+        items: (x, on) => {
+          const grades = gradeCols<RosterRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
+          const sp = { key: 'star', label: 'SP', text: String(Math.round(x.r.starPower)) };
+          if (on.includes('short') && x.r.deal) return [{ key: 'deal', label: '', text: dealText(x.r, true) }, sp];
+          const short = !!x.r.deal && shortOf(x.r.deal) !== 'no';
+          return [{ key: 'side', label: '', text: cellText(sideCell(x.r, o)) }, ...grades, sp,
+            { key: 'feud', label: '', text: x.feud ? 'in a feud' : '' }, { key: 'slot', label: '', text: x.slot ? 'on the card' : '' },
+            { key: 'out', label: '', text: x.out ? statusWord(x.r.id, x.r.status) : '' }, { key: 'short', label: '', text: short ? 'underpaid' : '' }];
+        },
+        actions: (x, on) => {
+          if (!d) return { row: [], menu: [] };
+          const week = d.view.calendar.week, away = x.r.status === 'away';
+          const raise = away ? null : raiseButton(x.r, week, o!);
+          const turn = away ? null : turnButton(x.r, week, o!), release = x.r.status === 'active' ? action('release', x.r.id) : null;
+          return on.includes('short') ? { row: [raise], menu: [turn, release] } : { row: [], menu: [turn, raise, release] };
+        },
+      },
     });
   } else if (talentTab === 'free') {
     type FreeRow = { r: OwnerRosterEntry; name: string };
@@ -12581,6 +12640,13 @@ function worthText(dl: DealView, id: string): string {
 }
 /** Whether he's materially short, and whether it has started to tell on him (past the grace period). */
 const shortOf = (dl: DealView): 'no' | 'short' | 'sore' => (dl.weeksShort > PAYROLL[1].UNDERPAY_GRACE ? 'sore' : dl.weeksShort > 0 ? 'short' : 'no');
+/** The deal cell's words on one line (D227): guarantee and points, the week it ends, and with `mark` its Underpaid mark. */
+function dealText(r: OwnerRosterEntry, mark = false): string {
+  const dl = r.deal;
+  if (!dl) return '—';
+  const sh = shortOf(dl);
+  return `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts · to week ${wkNo(dl.endsWeek)}${mark && sh !== 'no' ? ` · ${sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'}` : ''}`;
+}
 /** The Roster's deal cell (D157): guarantee and points, the week it ends, and a mark when he's short. */
 function dealCell(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } | null = null): HTMLElement | string {
   const dl = r.deal;

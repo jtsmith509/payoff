@@ -14231,6 +14231,83 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok8 = !desk.toggle && !desk.sort && desk.table;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && errors.length === 0, `Free agents at 360 px: rows, Sign, Sort, Compare, rotation, and the desktop unchanged (${JSON.stringify({ a, pressed, talk: talk.slice(0, 2), age: age.slice(0, 2), cmp, kept, back, c360, wide, narrow, desk, errors })})`);
   }
+  // 238. The Roster at 360 px (Management at 360, D227): no sideways scroll; line 2 the side, grades and Star Power; ⋯
+  // (44 px) holds the row's Turn and Release, closes on Escape with focus back on it, and after a Turn the row reads
+  // "face → heel this week" with focus on its ⋯; one menu open at a time; with Underpaid on the deal leads line 2 and
+  // Raise sits on the row; off the Office step no ⋯; and on Hard line 2's Ring, Talk and SP are the table's own text.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const who = (await page.$$eval('#underpaid-list [id^="raise-office-"]', (bs) => bs.map((b) => b.id.replace(/^raise-office-/, ''))))[0];
+    const toRoster = async () => { await page.click('#tab-roster'); await page.click('#talent-tab-roster'); await page.raw.waitForSelector('#roster-board', { timeout: 10000 }); };
+    await toRoster();
+    const a = await page.evaluate(() => {
+      const rb = document.getElementById('roster-board');
+      const lines = [...rb.querySelectorAll('.phone-rows > li .pr-line')].map((l) => l.textContent);
+      const btns = [...rb.querySelectorAll('[id^="roster-board-menu-"]:not([id$="-list"])')].map((b) => b.id.replace(/^roster-board-menu-/, ''));
+      return { doc: document.documentElement.scrollWidth, rb: rb.scrollWidth, lines: lines.slice(0, 3), linesOk: lines.length > 0 && lines.every((l) => /^(face|heel)/.test(l) && /Ring /.test(l) && /Talk /.test(l) && /Look /.test(l) && /SP /.test(l)), menus: btns };
+    });
+    const first = a.menus.find((x) => x !== who) ?? a.menus[0], second = a.menus.find((x) => x !== first);
+    const m1 = `#roster-board-menu-${first}`;
+    const tall = await page.$eval(m1, (b) => Math.round(b.getBoundingClientRect().height));
+    await page.click(m1);
+    const opened = { exp: await page.getAttribute(m1, 'aria-expanded'), turn: await page.isVisible(`#turn-${first}`), rel: await page.isVisible(`#release-${first}`) };
+    await page.keyboard.press('Escape');
+    const esc = { turn: await page.isVisible(`#turn-${first}`), exp: await page.getAttribute(m1, 'aria-expanded'), focus: await page.evaluate(() => document.activeElement?.id) };
+    await page.click(m1);
+    await page.click(`#turn-${first}`);
+    const turned = { line: await page.textContent(`#roster-board-row-${first} .pr-line`), menu: await page.isVisible(`#turn-${first}`), focus: await page.evaluate(() => document.activeElement?.id) };
+    await page.click(m1);
+    if (second) await page.click(`#roster-board-menu-${second}`);
+    const open = await page.$$eval('.row-menu:not([hidden])', (ms) => ms.map((m) => m.id));
+    if (second) await page.click(`#roster-board-menu-${second}`);
+    // Underpaid on: the deal leads, Raise on the row.
+    let under = null;
+    if (who) {
+      await page.click('#roster-board-chip-short');
+      const line = await page.textContent(`#roster-board-row-${who} .pr-line`);
+      const onRow = await page.$$eval(`#roster-board-row-${who} .pr-acts #raise-${who}`, (b) => b.length);
+      await page.click(`#raise-${who}`);
+      under = { line, onRow, pressed: await page.getAttribute(`#raise-${who}`, 'aria-pressed') };
+      await page.click('#roster-board-chip-short');
+    }
+    // Off the Office step: no ⋯.
+    await toWeek(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    await toRoster();
+    const offStep = await page.$$eval('[id^="roster-board-menu-"]', (b) => b.length);
+    await ctx.close();
+    // Hard: line 2's Ring, Talk and SP are the Compare cells' own text.
+    const x = await fresh(browser);
+    await x.page.setViewportSize({ width: 360, height: 780 });
+    await x.page.click('#new-game');
+    await x.page.click('#scenario-road-to-december');
+    await x.page.click('label[for="difficulty-hard"]');
+    await x.page.click('#start-scenario');
+    await x.page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    await x.page.click('#tab-roster'); await x.page.click('#talent-tab-roster');
+    await x.page.raw.waitForSelector('#roster-board .phone-rows', { timeout: 10000 });
+    const bits = await x.page.$eval('#roster-board .phone-rows > li .pr-line', (l) => Object.fromEntries([...l.querySelectorAll('.pr-bit')].map((b) => b.textContent).map((t) => [t.split(' ')[0], t.slice(t.indexOf(' ') + 1)])));
+    await x.page.click('#roster-board-view-compare');
+    const cells = await x.page.evaluate(() => {
+      const heads = [...document.querySelectorAll('#roster-board thead th')];
+      const at = (k) => heads.findIndex((th) => th.querySelector(`#roster-board-sort-${k}`));
+      const tds = [...document.querySelector('#roster-board tbody tr').children];
+      return { Ring: tds[at('ring')]?.textContent.trim(), Talk: tds[at('talk')]?.textContent.trim(), SP: tds[at('star')]?.textContent.trim() };
+    });
+    const hardErrors = x.errors;
+    await x.ctx.close();
+    const ok = a.doc <= 360 && a.rb <= 360 && a.linesOk && tall >= 44 && opened.exp === 'true' && opened.turn && opened.rel && !esc.turn && esc.exp === 'false' && esc.focus === `roster-board-menu-${first}`
+      && /^(face → heel|heel → face) this week/.test(turned.line) && !turned.menu && turned.focus === `roster-board-menu-${first}`
+      && (!second || (open.length === 1 && open[0] === `roster-board-menu-${second}-list`))
+      && !!under && /^\$/.test(under.line) && /pts · to week/.test(under.line) && /Underpaid/.test(under.line) && under.onRow === 1 && under.pressed === 'true'
+      && offStep === 0 && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.SP === cells.SP;
+    check(ok && errors.length === 0 && hardErrors.length === 0, `the Roster at 360 px: ⋯ holds the table's buttons, Underpaid puts Raise on the row (${JSON.stringify({ a, first, second, tall, opened, esc, turned, open, under, offStep, bits, cells, errors, hardErrors })})`);
+  }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
   // closes on a choice (focus to the title, the summary naming the storyline) and on Escape (focus back to the summary);
