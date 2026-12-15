@@ -2246,7 +2246,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       break;
     }
     if (rows.length && tvMarketRun() && game.world.tv && ((t, wk) => (wk === t.from && onAir(t, wk)) || t.reviews.at(-1)?.week === wk - 1)(game.world.tv, game.world.week + 1)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: ${game.world.week + 1 === game.world.tv.from ? `${game.world.tv.station.name} carries its first broadcast this week.` : `${game.world.tv.station.name}'s letter is in the Inbox.`}`; break; }
-    if (rows.length && satRun() && ((wk) => THREE_SATURDAYS.dates.includes(wk) || wk === THREE_SATURDAYS.endWeek)(game.world.week + 1)) { const wk = game.world.week + 1; stop = `Stopped at ${weekLabel(wk)}: ${wk === THREE_SATURDAYS.endWeek ? 'the Saturday after the tour decides the run.' : `${nameOf(game.scenario.visitor)} works Saturday${wk === THREE_SATURDAYS.dates.at(-1) ? ', his last date' : ''}.`}`; break; }
+    if (rows.length && satRun() && ((wk) => THREE_SATURDAYS.dates.includes(wk) || wk === THREE_SATURDAYS.endWeek)(game.world.week + 1)) { const wk = game.world.week + 1; stop = `Stopped at ${weekLabel(wk)}: ${wk === THREE_SATURDAYS.endWeek ? 'the Saturday after the tour decides the run.' : `${nameOf(game.scenario.visitor)} works Saturday${wk === THREE_SATURDAYS.dates.at(-1) ? ', the last date' : ''}.`}`; break; }
     if (rows.length && bidsRun() && ((b, wk) => !!b && ((!b.chosen && wk >= b.letters && wk <= b.deadline) || b.market?.week === wk || (!!b.chosen && b.chosen.offer !== 'local' && wk === b.chosen.week + 1)))(game.world.bids, game.world.week + 1)) {
       const wk = game.world.week + 1, b = game.world.bids!;
       stop = `Stopped at ${weekLabel(wk)}: ${b.market?.week === wk ? `the Saturday in ${game.world.market?.name ?? 'the new market'}.` : b.chosen ? `${offerName(b.chosen.offer)}'s first broadcast.` : wk === b.deadline ? 'the networks want an answer this week.' : 'the networks\' letters are on the desk.'}`;
@@ -8136,8 +8136,8 @@ function satIntro(): HTMLElement {
     h('p', { class: 'telegram', id: 'intro-telegram' }, `${nameOf(sc.visitor).toUpperCase()} AVAILABLE THREE SATURDAYS STOP GUARANTEE PLUS SHARE OF GATE STOP SEND DATES AND PROPOSED OPPONENTS`),
     h('p', {}, `A national name, Star Power ${visitor ? spOf(visitor) : '?'}: more than anyone you have.`),
     h('dl', { class: 'intro-facts', id: 'intro-facts' },
-      h('dt', {}, 'His dates'), h('dd', {}, `Sat. ${saturdayWords(d1)} · ${saturdayWords(d2)} · ${saturdayWords(d3)}`),
-      h('dt', {}, 'After he leaves'), h('dd', {}, `Sat. ${saturdayWords(x.endWeek)}`),
+      h('dt', {}, 'The dates'), h('dd', {}, `Sat. ${saturdayWords(d1)} · ${saturdayWords(d2)} · ${saturdayWords(d3)}`),
+      h('dt', {}, 'After the tour'), h('dd', {}, `Sat. ${saturdayWords(x.endWeek)}`),
       a?.deal ? [h('dt', {}, 'The terms'), h('dd', { id: 'intro-terms' }, `${termsText(a.deal)}. The manager's counter is open until Sat. ${saturdayWords(d1)}.`)] : null),
     h('p', { class: 'intro-endings-head' }, h('b', {}, 'Any one of these wins')),
     h('ul', { class: 'plain', id: 'intro-endings' }, satEndingList().map((e) => h('li', {}, h('b', {}, `${e.title}: `), e.text))),
@@ -9279,7 +9279,7 @@ function visitorSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerende
     h('p', { class: 'note', id: 'visitor-terms' }, `${a.countered ? 'The manager\'s counter, taken' : 'The terms'}: ${termsText(a.deal!)}, paid from each Saturday on the tour. ${left} date${left === 1 ? '' : 's'} left. A full ${hall.name} house at ${price(satPrice)} pays the star ${dollars(feeFor(a.deal!, fullGate))}.`),
     counterOpen(a) ? h('label', { class: 'check-row', for: 'visitor-counter' },
       h('input', { type: 'checkbox', id: 'visitor-counter', checked: !!d.counter, onchange: (e: Event) => put({ counter: (e.target as HTMLInputElement).checked || undefined }) }),
-      h('span', {}, `Take the counter: ${termsText(a.counter!)} (a full house pays him ${dollars(feeFor(a.counter!, fullGate))}) · open until Sat. ${saturdayWords(first)}`)) : null,
+      h('span', {}, `Take the counter: ${termsText(a.counter!)} (a full house pays the star ${dollars(feeFor(a.counter!, fullGate))}) · open until Sat. ${saturdayWords(first)}`)) : null,
     sats.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-dates', id: 'visitor-dates' },
       h('tr', {}, h('th', {}, 'Saturday'), h('th', {}, ''), h('th', {}, 'Town ', h('details', { class: 'note', id: 'visitor-towns-help' }, h('summary', { 'aria-label': 'About the towns' }, '?'),
         h('p', {}, `A Saturday away from ${hall.name} plays that town's hall; his date there leaves the town talking for weeks after.`)))),

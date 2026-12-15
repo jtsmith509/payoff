@@ -8436,7 +8436,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // The booking slip (TEXT-PLAN §2): the live issue's action and deadline, one click to his terms.
     await page.click('#sat-slip-go');
     const slipFocus = await page.evaluate(() => document.activeElement?.id ?? '');
-    const termsPrice = /A full Harbor City house at (\$\d\.\d\d) pays him \$[\d,]+\./.exec(start.visitor)?.[1];
+    const termsPrice = /A full Harbor City house at (\$\d\.\d\d) pays the star \$[\d,]+\./.exec(start.visitor)?.[1];
     await page.selectOption('#visitor-town-27', '1');
     await page.selectOption('#visitor-town-28', '1');
     await page.check('#visitor-counter');
@@ -8517,7 +8517,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await easy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const easyBooker = (await easy.page.textContent('#intro-booker').catch(() => '')) ?? '';
     await easy.ctx.close();
-    check(/send his second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
+    check(/send the second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
   }
   // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` won each approach before the
   // finishes rules, each is played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
