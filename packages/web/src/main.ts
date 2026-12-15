@@ -10705,6 +10705,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       if (ts) { ts.textContent = `${otherMin + minNow()}/${room} min`; ts.className = `runtime-short ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
       if (y) { y.textContent = ` · ${w ?? readyLine()}`; y.className = `${w ? 'note' : 'note good'}${w && /^(Choose the (winner|finish|length)|Pick a matchup)/.test(w) ? ' sr' : ''}`; }
       if (btn) btn.disabled = w !== null;
+      const il = document.getElementById('ideas-lock') as HTMLButtonElement | null;
+      if (il) il.disabled = w !== null;
       document.getElementById('goto-next-wrap')?.replaceChildren(...(nextLink(w) ?? []));
       document.getElementById('bout-forecast')?.replaceChildren(...forecastNodes().filter((x): x is HTMLElement => x !== null));
       refreshDelegation();
@@ -11080,16 +11082,20 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       // His recommendation runs as long as the card has room for (his call); the other idea is shortened by as much.
       return { ideas, squeeze: Math.max(0, ideas[0].minutes - (call?.minutes ?? ideas[0].minutes)) };
     };
+    /** An idea's length on this card: cut by the squeeze, never under a bout's least or its stipulation's (2 out of 3 falls needs 20, D228). */
+    const ideaMinutes = (m: number, squeeze: number): number => Math.max(MATCH_MINUTES_MIN, live().stip ? STIPULATION_RULES[live().stip!].minMinutes : 0, m - squeeze);
     const ideasBlock = (): HTMLElement | null => {
       const s = live(), pair = s.wrestlers;
       if (!pair?.[0] || !pair[1]) return null;
       const { ideas, squeeze } = ideasOf(pair);
       const lvl = level() as IdeaLevel;
       return h('div', { class: 'booker-ideas', id: 'booker-ideas' },
-        h('p', { class: 'label' }, 'The booker\'s ideas'),
+        // A second Lock & next beside the ideas (D228), so a player who takes one doesn't scroll to the bar: the bar's rules and press.
+        h('div', { class: 'ideas-head' }, h('p', { class: 'label' }, 'The booker\'s ideas'),
+          h('button', { class: 'primary', id: 'ideas-lock', disabled: why !== null, onclick: lock, title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` }, ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next')),
         h('div', { class: 'idea-options' }, ideas.map((x, k) => {
           const other = ideas[k === 0 ? 1 : 0];
-          const minutes = Math.max(MATCH_MINUTES_MIN, x.minutes - squeeze);
+          const minutes = ideaMinutes(x.minutes, squeeze);
           const on = s.plannedWinner === x.winner && s.finish === x.finish && s.minutes === minutes;
           return h('button', { class: `step-opt idea${on ? ' on' : ''}`, id: `idea-${k}`, 'aria-pressed': String(on), onclick: () => { delete b.typed; focusAfter = `idea-${k}`; set({ ...live(), plannedWinner: x.winner, finish: x.finish, minutes, minutesBy: 'booker' }); } },
             h('span', { class: 'so-top' }, h('b', {}, pitchTitle(x, other, name)), k === 0 ? h('span', { class: 'badge booker-call' }, 'Booker\'s pick') : h('span', { class: 'note idea-alt' }, 'Alternative')),
@@ -11102,7 +11108,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const s = live(), pair = s.wrestlers;
       if (!pair?.[0] || !pair[1] || minutes === rec) return null;
       const { ideas, squeeze } = ideasOf(pair);
-      const k = ideas.findIndex((x) => Math.max(MATCH_MINUTES_MIN, x.minutes - squeeze) === minutes && x.winner === s.plannedWinner && x.finish === s.finish);
+      const k = ideas.findIndex((x) => ideaMinutes(x.minutes, squeeze) === minutes && x.winner === s.plannedWinner && x.finish === s.finish);
       if (k < 0) return null;
       const why = minutes > rec ? 'a big night gives its bouts more time' : squeeze > 0 ? 'cut to fit the time left on the card' : 'he plays this story shorter';
       return ` ${k === 0 ? 'His pick' : 'His alternative'} runs ${minutes}: ${why}.`;
