@@ -5679,6 +5679,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page2.setViewportSize({ width: 390, height: 844 });
     await page2.click('#tab-roster');
     await page2.click('#talent-tab-roster');
+    await page2.click('#roster-board-view-compare'); // D227: the table's marks are in Compare on a phone
     const marks = await page2.$$('#view-roster details.short-mark');
     let opened = null;
     if (marks.length) {
@@ -6114,6 +6115,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(at.id.startsWith('feud-toggle-') && at.id.includes(id) && at.open === 'true' && fold && !(await page.$('#file-dialog[open]')), `View feud opens his feud's row in the Feuds table (${JSON.stringify({ ...at, fold })})`);
     }
     await page.setViewportSize({ width: 390, height: 844 });
+    // D227: on a phone the open feud's plan is a sheet; close it before going on.
+    if (await page.$('#feud-sheet[open]')) { await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('#feud-sheet[open]')); }
     await page.click('#tab-roster');
     await page.fill('#roster-board-search', '');
     await page.click(`#roster-board button.name[data-wrestler="${id}"]`);
@@ -14271,7 +14274,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const line = await page.textContent(`#roster-board-row-${who} .pr-line`);
       const onRow = await page.$$eval(`#roster-board-row-${who} .pr-acts #raise-${who}`, (b) => b.length);
       await page.click(`#raise-${who}`);
-      under = { line, onRow, pressed: await page.getAttribute(`#raise-${who}`, 'aria-pressed') };
+      under = { line, onRow, pressed: await page.getAttribute(`#raise-${who}`, 'aria-pressed'), sw: await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('roster-board').scrollWidth]) };
       await page.click('#roster-board-chip-short');
     }
     // Off the Office step: no ⋯.
@@ -14304,7 +14307,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok = a.doc <= 360 && a.rb <= 360 && a.linesOk && tall >= 44 && opened.exp === 'true' && opened.turn && opened.rel && !esc.turn && esc.exp === 'false' && esc.focus === `roster-board-menu-${first}`
       && /^(face → heel|heel → face) this week/.test(turned.line) && !turned.menu && turned.focus === `roster-board-menu-${first}`
       && (!second || (open.length === 1 && open[0] === `roster-board-menu-${second}-list`))
-      && !!under && /^\$/.test(under.line) && /pts · to week/.test(under.line) && /Underpaid/.test(under.line) && under.onRow === 1 && under.pressed === 'true'
+      && !!under && /^\$/.test(under.line) && /pts · to week/.test(under.line) && /Underpaid/.test(under.line) && under.onRow === 1 && under.pressed === 'true' && under.sw[0] <= 360 && under.sw[1] <= 360
       && offStep === 0 && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.SP === cells.SP;
     check(ok && errors.length === 0 && hardErrors.length === 0, `the Roster at 360 px: ⋯ holds the table's buttons, Underpaid puts Raise on the row (${JSON.stringify({ a, first, second, tall, opened, esc, turned, open, under, offStep, bits, cells, errors, hardErrors })})`);
   }
@@ -14349,6 +14352,25 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       took = await page.evaluate(([x, y]) => { const d = document.getElementById('feud-sheet'); return { open: !!d?.open, same: !!d?.querySelector(`#feud-fold-${x}-${y}`), go: !!d?.querySelector(`#feud-take-go-${x}-${y}`), focusIn: !!d?.contains(document.activeElement) }; }, [fa, fbb]);
       await page.click(`#feud-take-cancel-${fa}-${fbb}`);
     }
+    // Pin a plan from the sheet opens the plan over it, focus inside; Escape returns to the sheet (I344 review).
+    let pin = null;
+    if (await page.$(`#feud-sheet #pin-${fa}-${fbb}`)) {
+      await page.click(`#pin-${fa}-${fbb}`);
+      await page.waitForTimeout(200);
+      pin = await page.evaluate(() => { const f = document.getElementById('file-dialog'); return { open: !!f?.open, plans: /Your plans/.test(f?.textContent ?? ''), sheet: !!document.getElementById('feud-sheet')?.open, focusIn: !!f?.contains(document.activeElement) }; });
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      pin.after = await page.evaluate(() => ({ file: !!document.getElementById('file-dialog')?.open, sheet: !!document.getElementById('feud-sheet')?.open }));
+    }
+    // Drop, then its Undo: the sheet stays open on the same feud.
+    let drop = null;
+    if (await page.$(`#feud-sheet #feud-drop-${fa}-${fbb}`)) {
+      await page.click(`#feud-drop-${fa}-${fbb}`);
+      const sheetOf = (sel) => page.evaluate(([x]) => { const d = document.getElementById('feud-sheet'); return { open: !!d?.open, has: !!d?.querySelector(x), focusIn: !!d?.contains(document.activeElement) }; }, [sel]);
+      const d1 = await sheetOf(`#feud-undrop-${fa}-${fbb}`);
+      if (d1.has) await page.click(`#feud-undrop-${fa}-${fbb}`);
+      drop = { d1, d2: await sheetOf(`#feud-drop-${fa}-${fbb}`) };
+    }
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     const closed = await page.evaluate(() => ({ sheet: !!document.getElementById('feud-sheet'), focus: document.activeElement?.id ?? '' }));
@@ -14364,8 +14386,55 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     const ok = a0.doc <= 360 && a0.fb <= 360 && !a0.table && /^Heat \S+/.test(a0.line) && /built /.test(a0.line) && /booked|not booked|Loop|Sat/.test(a0.line) && a0.badges <= 1 && !!a0.book
       && booked && /Loop|Sat/.test(slotLine) && sheet.open && sheet.w >= 340 && sheet.fold && sheet.focusIn && (took === null || (took.open && took.same && took.go && took.focusIn))
+      && took !== null && pin?.open && pin.plans && pin.sheet && pin.focusIn && !pin.after.file && pin.after.sheet
+      && drop?.d1.open && drop.d1.has && drop.d2.open && drop.d2.has
       && !closed.sheet && closed.focus === `feud-toggle-${fa}-${fbb}` && cmp.sheet && !cmp.foldRow && !desk.sheet && desk.foldRow;
-    check(ok && errors.length === 0, `Feuds at 360 px: rows, Book, and the plan as a sheet (${JSON.stringify({ a0, booked, slotLine, sheet, took, closed, cmp, desk, errors })})`);
+    check(ok && errors.length === 0, `Feuds at 360 px: rows, Book, and the plan as a sheet (${JSON.stringify({ a0, booked, slotLine, sheet, took, pin, drop, closed, cmp, desk, errors })})`);
+  }
+  // 240. A storyline that can't start, at 360 px (I344 review): its row wraps with no sideways scroll, line 2 says why
+  // in words with no button in it, and the one-click end of the other feud is in the row's ⋯ menu, as in the table.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const laid = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const roster = s.world.promotion.roster.filter((x) => s.world.wrestlers[x]?.status === 'active');
+      const feudOf = (x) => s.world.relationships.find((r) => r.program && (r.a === x || r.b === x));
+      const a = roster.find((x) => feudOf(x)), r = feudOf(a), other = r.a === a ? r.b : r.a;
+      const b = roster.find((y) => y !== a && y !== other && !feudOf(y)) ?? roster.find((y) => y !== a && y !== other);
+      const start = s.world.week + 1, end = start + 6, id = `${a}-${b}-${end}`, beats = {};
+      for (let wk = start; wk <= end; wk++) beats[wk] = wk === end ? { winner: b, finish: 'clean' } : { winner: a, finish: 'dirty' };
+      s.scripts = [{ id, who: [a, b], start, end, beats }];
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return { a, b };
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#tab-feuds');
+    const rowSel = `#feuds-board-row-${laid.a}-${laid.b}`;
+    await page.raw.waitForSelector(rowSel, { timeout: 10000 });
+    const row = await page.evaluate((sel) => {
+      const li = document.querySelector(sel), fb = document.getElementById('feuds-board');
+      return { doc: document.documentElement.scrollWidth, fb: fb.scrollWidth, li: Math.round(li.getBoundingClientRect().right), line: li.querySelector('.pr-line')?.textContent ?? '', lineButtons: li.querySelectorAll('.pr-line button').length, menu: li.querySelector('.row-menu-btn')?.id ?? null };
+    }, rowSel);
+    let menu = null;
+    if (row.menu) {
+      await page.click('#' + row.menu);
+      menu = { clear: await page.isVisible(`#feud-clear-row-${laid.a}-${laid.b}`) };
+      if (menu.clear) {
+        await page.click(`#feud-clear-row-${laid.a}-${laid.b}`);
+        await page.waitForTimeout(200);
+        menu.after = await page.evaluate((sel) => document.querySelector(sel)?.querySelector('.pr-line')?.textContent ?? '', rowSel);
+      }
+    }
+    await ctx.close();
+    check(row.doc <= 360 && row.fb <= 360 && row.li <= 360 && /Can.t start yet/.test(row.line) && row.lineButtons === 0 && !/End /.test(row.line)
+      && menu?.clear && !/Can.t start yet/.test(menu.after) && errors.length === 0,
+      `a storyline that can't start fits 360 px, says why on line 2, and its End button is in the row's ⋯ menu (${JSON.stringify({ laid, row, menu, errors })})`);
   }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,

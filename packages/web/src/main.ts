@@ -2658,7 +2658,8 @@ function render(): void {
   const sheet = document.getElementById('feud-sheet') as HTMLDialogElement | null;
   if (sheet && !sheet.open) {
     sheet.showModal();
-    if (!focusAfter || !sheet.querySelector(`#${CSS.escape(focusAfter)}`)) focusAfter = 'feud-sheet-title';
+    // A dialog asked from inside the sheet (Pin a plan, a bout's record) opens over it below and takes the focus itself.
+    if (!focusAfter || !sheet.querySelector(`#${CSS.escape(focusAfter)}`)) focusAfter = dialogFor ? null : 'feud-sheet-title';
   }
   if (feedback) {
     const dlg = feedbackDialog();
@@ -5396,10 +5397,11 @@ function feudsBoard(): HTMLElement {
         items: (x) => [
           { key: 'heat', label: 'Heat', text: x.kind === 'run' ? cellText(heatCol.cell(x)) : '' },
           { key: 'weeks', label: 'built', text: x.kind === 'run' ? cellText(builtCol.cell(x)) : '' },
-          { key: 'status', label: '', text: cellText(statusCol(x)) },
+          { key: 'status', label: '', text: ((el) => (el.querySelectorAll('button').forEach((b) => b.remove()), cellText(el)))(statusCol(x)) },
           { key: 'slot', label: '', text: slotText(x) },
         ],
-        actions: (x) => ({ row: x.kind === 'ended' ? [] : [bookFeudButton(x.a, x.b)], menu: [] }),
+        // A storyline that can't start keeps its one-click end of the other feud, in the row's ⋯ menu (the table has it in Status).
+        actions: (x) => ({ row: x.kind === 'ended' ? [] : [bookFeudButton(x.a, x.b)], menu: x.kind === 'pending' ? [...(blockNote(x.a, x.b, 'row', `feuds-board-row-${x.a}-${x.b}`)?.querySelectorAll('button') ?? [])] : [] }),
       },
       ...(feudRulesOn() ? { only: { key: 'ended', test: (x: BoardRow) => x.kind === 'ended' } } : {}),
       filters: [
@@ -6333,7 +6335,7 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
           onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && list && !list.hidden) { e.preventDefault(); e.stopPropagation(); closeRowMenus(null, true); } } },
           h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
           list,
-          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: 'pr-bit' }, b.text)])) : null,
+          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, b.text)])) : null,
           opts.fold?.(r) ?? null);
       })));
       return;
