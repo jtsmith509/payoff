@@ -30,7 +30,7 @@ export function callsFor(f: WeekFacts): Call[] {
     owed.push({ key: 'fault', kind: 'fault', stamp: 'owed', title: 'That won\'t work', line: f.fault.message, panel: 'step' });
   }
   if (f.step === 'renewal' && own) {
-    owed.push({ key: 'renewal', kind: 'renewal', stamp: 'owed', title: f.who ? `Renewal — ${f.who}` : 'Renewals', line: 'A contract is up', panel: 'step', ...(f.who ? { who: f.who } : {}) });
+    owed.push({ key: 'renewal', kind: 'renewal', stamp: 'owed', title: f.who ? `Renewal — ${f.who}` : 'Renewals', line: 'A contract is up', panel: 'step', ...(f.who ? { who: f.who } : {}), ...(f.renewalKey ? { letter: `renewal:${f.renewalKey}` } : {}) });
   }
   if (f.step === 'recovery' && own) {
     owed.push({ key: 'recovery', kind: 'recovery', stamp: 'owed', title: 'Recovery', line: 'A broken finish to settle', panel: 'step' });
@@ -58,13 +58,13 @@ export function callsFor(f: WeekFacts): Call[] {
     waiting.push({ key: 'broadcast', kind: 'broadcast', stamp: 'waiting', title: 'The broadcast pick', line: f.step === 'refusal' ? 'After the refusal' : 'After the card', panel: 'step' });
   }
   if (f.step === 'refusal' && own) {
-    owed.push({ key: 'refusal', kind: 'refusal', stamp: 'owed', title: f.who ? `Refusal — ${f.who}` : 'A refusal', line: 'A wrestler turned the booking down', panel: 'step', ...(f.who ? { who: f.who } : {}) });
+    owed.push({ key: 'refusal', kind: 'refusal', stamp: 'owed', title: f.who ? `Refusal — ${f.who}` : 'A refusal', line: 'A wrestler turned the booking down', panel: 'step', ...(f.who ? { who: f.who } : {}), ...(f.refusalKey ? { letter: `refusal:${f.refusalKey}` } : {}) });
   }
 
   // The underpaid (the 0.66.0 playtest: six identical calls by week 28): the champion's own call, then one wrestler's
   // own, or the rest as one call to the Office's list.
   const one = (p: WeekFacts['underpaid'][number], line: string): Call =>
-    ({ key: `underpaid:${p.id}`, kind: 'underpaid', stamp: 'optional', title: `Underpaid — ${p.name}`, line, panel: 'office', who: p.name });
+    ({ key: `underpaid:${p.id}`, kind: 'underpaid', stamp: 'optional', title: `Underpaid — ${p.name}`, line, panel: 'office', who: p.name, letter: `underpaid:${p.id}` });
   const champ = f.underpaid.filter((p) => p.champ), rest = f.underpaid.filter((p) => !p.champ);
   for (const p of champ) optional.push(one(p, p.sore ? 'The champion is sore about the pay' : 'The champion is short on pay'));
   if (rest.length === 1) optional.push(one(rest[0]!, rest[0]!.sore ? 'Sore about the pay' : 'Short on pay'));
@@ -72,10 +72,10 @@ export function callsFor(f: WeekFacts): Call[] {
     const sore = rest.filter((p) => p.sore).length, short = rest.length - sore;
     const parts = [sore ? `${countWord(sore)} ${sore === 1 ? 'is' : 'are'} sore about it` : '', short ? `${countWord(short)} ${short === 1 ? 'is' : 'are'} short on pay` : ''].filter(Boolean);
     const line = parts.join(', ');
-    optional.push({ key: 'underpaid', kind: 'underpaid', stamp: 'optional', title: `${cap(countWord(rest.length))} wrestlers want more money`, line: cap(line), panel: 'office' });
+    optional.push({ key: 'underpaid', kind: 'underpaid', stamp: 'optional', title: `${cap(countWord(rest.length))} wrestlers want more money`, line: cap(line), panel: 'office', letter: 'underpaid' });
   }
   if (f.pricesDiffer) {
-    optional.push({ key: 'prices', kind: 'prices', stamp: 'optional', title: 'Ticket prices', line: `${f.bookerName} suggests a different price`, panel: 'office' });
+    optional.push({ key: 'prices', kind: 'prices', stamp: 'optional', title: 'Ticket prices', line: `${f.bookerName} suggests a different price`, panel: 'office', letter: 'prices' });
   }
   if (f.headliner) {
     optional.push({ key: 'headliner', kind: 'headliner', stamp: 'optional', title: 'December headliner', line: 'No headliner plan yet', panel: 'headliner' });

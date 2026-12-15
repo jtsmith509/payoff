@@ -3810,6 +3810,8 @@ function weekFacts(): WeekFacts {
     step: at,
     office: d?.kind === 'owner' ? officeReason(d.view.calendar) ?? 'held' : null,
     who: d?.kind === 'renewal' || d?.kind === 'refusal' ? nameOf(d.situation.wrestlerId) : null,
+    renewalKey: d?.kind === 'renewal' ? renewalKey(d.situation) : null,
+    refusalKey: d?.kind === 'refusal' ? refusalKey(d.situation) : null,
     call: rules ? (rules.calling() ? 'open' : rules.building().length ? 'building' : called) : before ? 'open' : called,
     // A broadcast pick follows the cards and any refusal (the engine's order), until it is answered.
     broadcastLater: (before || at === 'cards' || at === 'refusal') && !g.answers.broadcast && onAir(w.tv, wk),

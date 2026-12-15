@@ -31,9 +31,11 @@ export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | n
   const owed = calls.filter((c) => c.stamp === 'owed' && c.kind !== 'call' && c.kind !== 'plans');
   const [first] = owed;
   if (first) {
+    // A question someone put to the promoter opens its letter in the Inbox (audit pass 2).
+    const go = first.letter ? { act: 'letter' as const, letter: first.letter } : { act: 'panel' as const, panel: first.panel };
     return owed.length === 1
-      ? { label: `Answer: ${first.title}`, sub: first.line, id: 'week-answer', act: 'panel', panel: first.panel }
-      : { label: `Answer ${owed.length} calls`, sub: `First: ${first.title}`, id: 'week-answer', act: 'panel', panel: first.panel };
+      ? { label: `Answer: ${first.title}`, sub: first.line, id: 'week-answer', ...go }
+      : { label: `Answer ${owed.length} calls`, sub: `First: ${first.title}`, id: 'week-answer', ...go };
   }
 
   if (f.planAsk && (f.step === 'run' || f.step === 'cards')) {

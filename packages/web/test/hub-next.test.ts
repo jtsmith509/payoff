@@ -7,6 +7,7 @@ const base: WeekFacts = {
   step: 'cards', office: null, who: null, call: 'open', broadcastLater: false,
   results: false, review: false, finished: false, resultsNext: null, planAsk: false, cardsBlocked: null, fault: null, officeNext: null,
   underpaid: [], pricesDiffer: false, headliner: false, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
+  renewalKey: null, refusalKey: null,
 };
 const next = (o: Partial<WeekFacts>) => { const f = { ...base, ...o }; return nextAction(f, callsFor(f)); };
 const owed = (key: string, title: string, panel: Call['panel'], line = ''): Call => ({ key, kind: 'office', stamp: 'owed', title, line, panel });
@@ -84,5 +85,16 @@ describe('nextAction', () => {
   });
   it('finished alone: null', () => {
     expect(next({ finished: true })).toBeNull();
+  });
+
+  it('an owed renewal opens its letter', () => {
+    expect(next({ step: 'renewal', who: 'Sid Tully', renewalKey: 'k1' })).toEqual({ label: 'Answer: Renewal — Sid Tully', sub: 'A contract is up', id: 'week-answer', act: 'letter', letter: 'renewal:k1' });
+  });
+  it('two owed calls, the first a renewal: opens the first letter', () => {
+    const calls: Call[] = [{ ...owed('renewal', 'Renewal — A', 'step'), kind: 'renewal', letter: 'renewal:k1' }, owed('b', 'B', 'office')];
+    expect(nextAction(base, calls)).toMatchObject({ label: 'Answer 2 calls', act: 'letter', letter: 'renewal:k1' });
+  });
+  it('a fault still opens the step panel', () => {
+    expect(next({ step: 'renewal', who: 'A', renewalKey: 'k1', fault: { key: 'x', message: 'No.' } })).toMatchObject({ act: 'panel', panel: 'step' });
   });
 });

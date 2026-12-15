@@ -6,6 +6,7 @@ const base: WeekFacts = {
   step: 'cards', office: null, who: null, call: 'open', broadcastLater: false,
   results: false, review: false, finished: false, resultsNext: null, planAsk: false, cardsBlocked: null, fault: null, officeNext: null,
   underpaid: [], pricesDiffer: false, headliner: false, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
+  renewalKey: null, refusalKey: null,
 };
 const f = (o: Partial<WeekFacts>): WeekFacts => ({ ...base, ...o });
 
@@ -166,5 +167,29 @@ describe('callsFor', () => {
 
   it('nothing at run with no optional: empty list', () => {
     expect(callsFor(f({ step: 'run', call: 'called' }))).toEqual([]);
+  });
+
+  it('a renewal step carries its letter', () => {
+    expect(callsFor(f({ step: 'renewal', who: 'Sid Tully', renewalKey: 'k1' }))[0]).toMatchObject({ kind: 'renewal', letter: 'renewal:k1' });
+  });
+  it('a refusal carries its letter', () => {
+    const c = callsFor(f({ step: 'refusal', who: 'Rocky Oakes', refusalKey: 'r1', call: 'called' }));
+    expect(c.find((x) => x.kind === 'refusal')).toMatchObject({ letter: 'refusal:r1' });
+  });
+  it('the underpaid and prices carry their letters', () => {
+    const p = (id: string, champ = false) => ({ id, name: id.toUpperCase(), sore: false, champ });
+    const c = callsFor(f({ step: 'run', call: 'called', pricesDiffer: true, underpaid: [p('a'), p('b'), p('g', true)] }));
+    expect(c.filter((x) => x.kind === 'underpaid' || x.kind === 'prices').map((x) => [x.key, x.letter])).toEqual([
+      ['underpaid:g', 'underpaid:g'], ['underpaid', 'underpaid'], ['prices', 'prices'],
+    ]);
+    const one = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a')] }));
+    expect(one.find((x) => x.kind === 'underpaid')).toMatchObject({ letter: 'underpaid:a' });
+  });
+  it('recovery, office and broadcast calls have no letter', () => {
+    const c = [
+      ...callsFor(f({ step: 'recovery' })), ...callsFor(f({ step: 'owner', office: 'budget' })), ...callsFor(f({ step: 'broadcast', call: 'called' })),
+    ].filter((x) => x.kind === 'recovery' || x.kind === 'office' || x.kind === 'broadcast');
+    expect(c.length).toBe(3);
+    for (const x of c) expect(x.letter).toBeUndefined();
   });
 });
