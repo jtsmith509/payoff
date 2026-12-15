@@ -91,6 +91,7 @@ import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, pre
 import { ROAD, SANDBOX, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
+import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
@@ -268,7 +269,7 @@ let setupError = '';
 /** Asking before a new run replaces a game in progress. */
 let confirmReplace = false;
 /** The title's open dialog (D222): Continue's card for your game, or Settings & info. */
-let titleMenu: 'continue' | 'info' | null = null;
+let titleMenu: 'continue' | null = null;
 /** An element to focus after the next render (navigation between screens). */
 let focusAfter: string | null = null;
 /** Set when a matchup is picked: the render that follows scrolls the whole bout into view where it fits (the desk review). */
@@ -279,7 +280,7 @@ let boutIntoView = false;
 
 let game: Save | null = null;
 let step: StepResult | null = null;
-let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' | 'owner' = 'title';
+let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' | 'owner' | 'settings' = 'title';
 /** The week the autosave was last written at: a new week backs the old autosave up first (D132 K1). */
 let savedWeek: number | null = null;
 /** A message on the Load Game screen (an import, a rebuild that failed). */
@@ -2660,7 +2661,7 @@ function renderScreen(): void {
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   // A panel whose call is gone closes before anything is drawn (hub T5, A3).
   if (panel && game && (screen === 'play' || screen === 'end')) settlePanel();
-  const content = screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen();
+  const content = screen === 'title' ? titleScreen() : screen === 'settings' ? settingsScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen();
   // In a game, the frame goes around the page (hub T4): built after it, from the state the page has just settled.
   frameContent = game && (screen === 'play' || screen === 'end') ? content : null;
   // The panel's nodes are built after the page's, from the same state; refreshFrame reuses them.
@@ -2694,7 +2695,7 @@ function renderScreen(): void {
       app.append(dlg);
       dlg.showModal();
       const at = [focusAfter, focusedId].find((id) => id && dlg.querySelector(`#${CSS.escape(id)}`));
-      const to = at ?? (titleMenu === 'continue' ? 'resume' : 'motion-toggle');
+      const to = at ?? 'resume';
       focusAfter = null;
       document.getElementById(to)?.focus();
       return;
@@ -2800,6 +2801,10 @@ function autosaveProblem(): string | null {
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
 function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+/** Settings (BACKLOG 94 pass 1): its own screen, opening on Options each visit, focus on that tab. */
+type SettingsTab = 'options' | 'about' | 'credits' | 'feedback';
+let settingsTab: SettingsTab = 'options';
+function goSettings(): void { titleMenu = null; settingsTab = 'options'; screen = 'settings'; focusAfter = 'tab-options'; render(); window.scrollTo({ top: 0 }); }
 function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; loadPick = null; loadDeleting = null; focusAfter = 'load-title'; render(); }
 /** New Game opens on A year from scratch each time (D225): a storyline chosen earlier, or the demo's Road, doesn't carry over. */
 function goSetup(): void { chooseScenario(SANDBOX); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
@@ -2843,28 +2848,74 @@ function titleScreen(): HTMLElement[] {
           SITE_MODE === 'demo' && !saved ? h('div', { class: 'menu-item lead' },
             h('button', { class: 'primary', id: 'play-demo', title: `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`, onclick: playDemo }, ic('play', 16), 'Play Demo')) : null,
           saved ? h('div', { class: 'menu-item lead' },
-            h('button', { class: 'primary', id: 'continue', 'aria-haspopup': 'dialog', onclick: () => { titleMenu = 'continue'; render(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue')) : null,
+            // Continue resumes at once (BACKLOG 94); only a save to rebuild on this version opens its card first.
+            h('button', { class: 'primary', id: 'continue', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue')) : null,
           // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
           draft ? h('div', { class: 'menu-item lead' },
             h('button', { class: saved ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draft.left >= 0 ? `${dollars(draft.left)} left` : `${dollars(-draft.left)} over`} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
           // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
           h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: goLoad }, 'Load Game')),
           h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || draft ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
-          h('div', { class: 'menu-item title-more' }, h('button', { class: 'link', id: 'title-info', 'aria-haspopup': 'dialog', onclick: () => { titleMenu = 'info'; render(); } }, 'Settings & info'))))),
+          h('div', { class: 'menu-item title-more' }, h('button', { class: 'link', id: 'title-info', onclick: goSettings }, 'Settings')),
+          // The game Continue resumes, named under the menu (BACKLOG 94).
+          saved ? h('p', { class: 'note continue-what', id: 'continue-what' }, continueLine(infoParts(saved.info).promotion, whenText(saved.info), !!saved.info.finished)) : null))),
     rare.length ? h('div', { class: 'title-rare' }, rare) : null,
     // Beta testers' playtests and replies stay below the title.
     beta.length ? h('div', { class: 'title-beta' }, beta) : null)];
 }
+const SETTINGS_TABS: readonly (readonly [SettingsTab, string])[] = [['options', 'Options'], ['about', 'About'], ['credits', 'Credits'], ['feedback', 'Feedback']];
+/**
+ * Settings (BACKLOG 94 pass 1), in the title's navy: tabs down the side (a row across the top on a phone) as a real tablist,
+ * the arrows, Home and End moving between them. Options holds Sound and Motion as switches, kept in this browser; About
+ * the build, privacy, copyright and the tester's line (I146's fine print, `#title-foot`); Credits; and Feedback.
+ */
+function settingsScreen(): HTMLElement[] {
+  const pick = (k: SettingsTab) => { settingsTab = k; focusAfter = `tab-${k}`; render(); };
+  const onKey = (e: KeyboardEvent) => {
+    const to = tabStep(e.key, SETTINGS_TABS.findIndex(([k]) => k === settingsTab), SETTINGS_TABS.length);
+    if (to === null) return;
+    e.preventDefault();
+    pick(SETTINGS_TABS[to]![0]);
+  };
+  const sw = (id: string, name: string, on: boolean, note: string, flip: () => void) => h('div', { class: 'set-row' },
+    h('div', { class: 'set-text' }, h('span', { class: 'set-name', id: `${id}-name` }, name), h('span', { class: 'note', id: `${id}-note` }, note)),
+    h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': `${id}-note`, onclick: () => { flip(); focusAfter = id; render(); } },
+      h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
+  const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
+    sw('sound-toggle', 'Sound', soundOn(), 'The bell, the crowd and the cues in the match show.', () => setSound(!soundOn())),
+    sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
+    h('p', { class: 'note' }, 'Kept in this browser.')]
+    : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
+      h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
+      h('p', { id: 'privacy-note' }, betaMe
+        ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
+        : 'Payoff collects nothing: your games are saved only in this browser.'),
+      h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
+      betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
+        betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: openOwner }, 'Reports and testers')] : null) : null)]
+    : settingsTab === 'credits' ? [h('div', { id: 'credits' },
+      h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1.'),
+      h('p', {}, 'Every name, promotion and event in the game is invented.'))]
+    : [h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')])];
+  return [h('section', { class: 'settings', id: 'settings', 'aria-labelledby': 'settings-title' },
+    h('div', { class: 'settings-head' },
+      h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'settings-title', tabindex: -1 }, 'Settings'),
+      h('button', { class: 'link quiet', id: 'settings-back', onclick: () => goTitle('title-info') }, ic('back'), 'Back')),
+    h('div', { class: 'settings-body' },
+      h('div', { class: 'settings-tabs', role: 'tablist', 'aria-label': 'Settings' }, SETTINGS_TABS.map(([k, label]) =>
+        h('button', { role: 'tab', id: `tab-${k}`, 'aria-selected': String(k === settingsTab), 'aria-controls': `settings-${k}`, tabindex: k === settingsTab ? 0 : -1, onclick: () => pick(k), onkeydown: onKey }, label))),
+      h('div', { class: 'settings-pane', role: 'tabpanel', id: `settings-${settingsTab}`, 'aria-labelledby': `tab-${settingsTab}` }, pane)))];
+}
+
 /**
  * The title's dialogs (D222), like the page's others: Escape or Close shuts them, and focus goes back to what opened
  * them. Continue's card names your game, read from the autosave as it is now, with Resume (which reads it again when
- * pressed) and Other saves; Settings & info holds the Motion setting, feedback, and the build, privacy, copyright and
- * credits that were the title's fine print (`#title-foot`, I146).
+ * pressed) and Other saves. Settings is a screen of its own (BACKLOG 94 pass 1).
  */
-function titleMenuDialog(which: 'continue' | 'info'): HTMLDialogElement | null {
-  const shut = () => { focusAfter = which === 'continue' ? 'continue' : 'title-info'; titleMenu = null; render(); };
+function titleMenuDialog(which: 'continue'): HTMLDialogElement | null {
+  const shut = () => { focusAfter = 'continue'; titleMenu = null; render(); };
   const head = (id: string, text: string) => h('div', { class: 'row', style: 'justify-content: space-between' }, h('h2', { class: 'label', id }, text),
-    h('button', { class: 'ghost', id: `${which === 'continue' ? 'continue-menu' : 'title-info'}-close`, onclick: shut }, 'Close'));
+    h('button', { class: 'ghost', id: 'continue-menu-close', onclick: shut }, 'Close'));
   if (which === 'continue') {
     const saved = rejectedSave === null ? resumableSave() : null;
     if (!saved) return null;
@@ -2872,35 +2923,14 @@ function titleMenuDialog(which: 'continue' | 'info'): HTMLDialogElement | null {
     return h('dialog', { class: 'file-dialog title-dialog', id: 'continue-menu', 'aria-labelledby': 'continue-menu-title', 'aria-describedby': 'continue-menu-detail', oncancel: (e: Event) => { e.preventDefault(); shut(); } },
       head('continue-menu-title', 'Your game'),
       h('div', { class: 'cm-detail', id: 'continue-menu-detail' },
-        h('p', { class: 'cm-promo' }, p.promotion),
-        h('p', {}, [p.scenario, p.difficulty].join(' · ')),
-        h('p', {}, [p.when, p.stage, p.territory].filter(Boolean).join(' · ')),
+        h('p', { class: 'cm-promo' }, continueLine(p.promotion, p.when, !!saved.info.finished)),
+        h('p', {}, `${p.scenario}, on ${p.difficulty}`),
         saved.info.status === 'rebuild' ? h('p', { class: 'note', id: 'continue-rebuild' }, 'Rebuilt on this version when you resume.') : null),
       h('div', { class: 'row cm-actions' },
         h('button', { class: 'link', id: 'other-saves', onclick: goLoad }, 'Other saves'),
         h('button', { class: 'primary', id: 'resume', onclick: () => { titleMenu = null; continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Resume'))) as HTMLDialogElement;
   }
-  return h('dialog', { class: 'file-dialog title-dialog', id: 'title-info-dialog', 'aria-labelledby': 'title-info-title', oncancel: (e: Event) => { e.preventDefault(); shut(); } },
-    head('title-info-title', 'Settings & info'),
-    // In order of use (D222): the setting, feedback, then the fine print. Ownership, privacy and the typefaces' licence (I146).
-    h('div', { class: 'title-foot', id: 'title-foot' },
-      h('p', {}, h('button', { class: 'link', id: 'motion-toggle', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); focusAfter = 'motion-toggle'; render(); } },
-        `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
-      // The match show's sound (the match-show plan, Task 6), beside Motion: kept in this browser, as Motion is.
-      h('p', {}, h('button', { class: 'link', id: 'sound-toggle', 'aria-pressed': String(soundOn()), onclick: () => { setSound(!soundOn()); focusAfter = 'sound-toggle'; render(); } },
-        `Sound: ${soundOn() ? 'on' : 'off'}`)),
-      // Feedback and Reports open their own form or page: the panel closes first, one dialog at a time.
-      h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => { titleMenu = null; openFeedback('title-info'); } }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')]),
-      betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
-        betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: () => { titleMenu = null; openOwner(); } }, 'Reports and testers')] : null) : null,
-      h('div', { class: 'foot-fine' },
-        h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
-        h('p', { id: 'privacy-note' }, betaMe
-          ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
-          : 'Payoff collects nothing: your games are saved only in this browser.'),
-        h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
-        h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
-          h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))) as HTMLDialogElement;
+  return null;
 }
 /** Continue: the autosave as it is now, read when the button is pressed, never as the title found it (Codex R8). */
 function continueAuto(): void {
@@ -3145,24 +3175,79 @@ function runExport(btn: HTMLButtonElement | null, data: string, filename: string
     if (!r.ok) say(r.message);
   });
 }
-/** Save As (D132 K1): keep the current game under a name, alongside the autosave. */
+/** Save As's own state (BACKLOG 94): the save picked to save over, whether Replace is being asked, the name typed, and Export pressed. */
+let savePick: string | null = null, saveOverAsk = false, saveTyped: string | null = null, saveExported = false;
+/** Open Save As, fresh: the game saved first, nothing picked, the name box on its default. */
+function openSaveAs(): void {
+  save();
+  savePick = null; saveOverAsk = false; saveTyped = null; saveExported = false;
+  dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render();
+}
+/**
+ * Save As (D132 K1), as a save screen (BACKLOG 94): a small poster of the game; New save; this career's saves (its run's
+ * own slots, newest first) to save over, asking first; and Export as a quiet link, its ratings note shown once pressed.
+ */
 function saveAsDialog(): HTMLElement {
-  const i = infoOf(JSON.parse(saveText(game!)));
-  const def = `${profile().shortName} · ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'} · ${whenText(i) ?? ''}`;
-  let name = def;
-  return h('div', { class: 'stack save-as' }, h('h2', { id: 'dialog-title' }, 'Save As'),
-    h('p', { class: 'note' }, infoLine(i)),
-    h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name'), h('input', { type: 'text', id: 'save-name', value: def, maxlength: 60, oninput: (e: Event) => { name = (e.target as HTMLInputElement).value; } })),
-    h('div', { class: 'row' },
-      h('button', { class: 'primary', id: 'save-confirm', onclick: () => {
+  const raw = saveText(game!), parsed = JSON.parse(raw) as unknown;
+  const i = infoOf(parsed), p = infoParts(i), prof = profile(), now = Date.now();
+  const def = `${prof.shortName} · ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'} · ${whenText(i) ?? ''}`;
+  const typed = () => saveTyped ?? def;
+  const noRoom = 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
+  const done = (notice: string) => { startNotice = notice; (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render(); };
+  // This career's saves: the named slots whose run is this game's. Backups and the autosave are never listed.
+  const metas = listSlots().filter((m) => m.kind === 'slot');
+  const byId = new Map(metas.map((m) => [m.id, m]));
+  const ids = careerSaves(metas.map((m) => { let g: string | null = null; try { g = gameKey(JSON.parse(readSlot(m.id) ?? 'null')); } catch { /* unreadable: not this game's */ } return { id: m.id, kind: m.kind, savedAt: m.savedAt, game: g }; }), gameKey(parsed));
+  const picked = savePick !== null && ids.includes(savePick) ? byId.get(savePick)! : null;
+  const keepIt = () => { saveOverAsk = false; dialogFocus = 'save-over'; render(); };
+  const replace = (id: string) => {
+    const meta = byId.get(id);
+    if (!meta) return;
+    save();
+    const nm = keptName(meta.name, typed(), def);
+    done(writeSlot({ id, kind: 'slot', name: nm, savedAt: Date.now() }, saveText(game!), heldBackups) ? `Saved over “${nm}”.` : noRoom);
+  };
+  return h('div', { class: 'stack save-as save-sheet' }, h('h2', { id: 'dialog-title' }, 'Save As'),
+    h('div', { class: 'save-poster-mini', id: 'save-poster-mini' },
+      h('span', { class: 'crest big', style: `--brand-a: ${prof.brand.primary}; --brand-b: ${prof.brand.secondary}` }, prof.shortName),
+      h('div', { class: 'spm-text' },
+        h('p', { class: 'spm-head' }, h('span', { class: 'spm-promo' }, p.promotion), h('span', { class: 'spm-week' }, whenText(i) ?? 'Week unknown')),
+        h('p', { class: 'spm-sub' }, h('span', {}, p.scenario), i.stage ? h('span', {}, i.stage) : null))),
+    h('section', { class: 'save-new', 'aria-labelledby': 'save-new-title' },
+      h('h3', { id: 'save-new-title' }, 'New save'),
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name'), h('input', { type: 'text', id: 'save-name', value: typed(), maxlength: 60, oninput: (e: Event) => { saveTyped = (e.target as HTMLInputElement).value; } })),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', id: 'save-confirm', onclick: () => {
+          save();
+          const nm = typed().trim() || def;
+          done(writeSlot({ id: newSlotId('slot'), kind: 'slot', name: nm, savedAt: Date.now() }, saveText(game!), heldBackups) ? `Saved as “${nm}”. Load it any time from Load Game on the title screen.` : noRoom);
+        } }, 'Save'))),
+    ids.length ? h('section', { class: 'career-saves', id: 'career-saves', 'aria-labelledby': 'career-saves-title' },
+      h('h3', { id: 'career-saves-title' }, 'This career\'s saves'),
+      h('ul', {}, ids.map((id) => {
+        const m = byId.get(id)!, on = picked?.id === id;
+        return h('li', { class: `save-row${on ? ' picked' : ''}` },
+          h('button', { class: 'save-pick', id: `save-pick-${id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { savePick = id; saveOverAsk = false; dialogFocus = `save-pick-${id}`; render(); } },
+            h('span', { class: 'sv-name' }, m.name), h('span', { class: 'sv-when' }, playedWhen(m.savedAt, now))));
+      })),
+      picked && !saveOverAsk ? h('div', { class: 'row' }, h('button', { id: 'save-over', onclick: () => { saveOverAsk = true; dialogFocus = 'save-over-cancel'; render(); } }, 'Save over it')) : null,
+      // Asked first; Escape here is Keep it, not a closed Save As.
+      picked && saveOverAsk ? h('div', { class: 'sp-confirm', role: 'alert', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); keepIt(); } } },
+        h('p', {}, `Replace “${picked.name}” with this week?`),
+        h('div', { class: 'row' },
+          h('button', { class: 'primary danger', id: 'save-over-confirm', onclick: () => replace(picked.id) }, 'Replace'),
+          h('button', { class: 'ghost', id: 'save-over-cancel', onclick: keepIt }, 'Keep it'))) : null) : null,
+    h('div', { class: 'save-foot' },
+      h('button', { class: 'link', id: 'export-current', onclick: (e: Event) => {
+        const btn = e.currentTarget as HTMLButtonElement, nm = typed().trim();
+        saveExported = true;
         save();
-        const ok = writeSlot({ id: newSlotId('slot'), kind: 'slot', name: name.trim() || def, savedAt: Date.now() }, saveText(game!), heldBackups);
-        startNotice = ok ? `Saved as “${name.trim() || def}”. Load it any time from Load Game on the title screen.` : 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
-        (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render();
-      } }, 'Save'),
-      h('button', { id: 'export-current', onclick: (e: Event) => { save(); runExport(e.currentTarget as HTMLButtonElement, withName(saveText(game!), name.trim() || def), safeFileName(`payoff-${name.trim() ? `${name.trim()}-` : ''}${profile().shortName}-${level()}-${whenFile(i)}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; }); } }, 'Export to a file')),
-    h('p', { class: 'note', id: 'export-status', role: 'status' }),
-    h('p', { class: 'note' }, 'The file is the whole game, including wrestlers\' true ratings your office can\'t see.'));
+        runExport(btn, withName(saveText(game!), nm || def), safeFileName(`payoff-${nm ? `${nm}-` : ''}${prof.shortName}-${level()}-${whenFile(i)}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; });
+        render();
+      } }, 'Export to a file…'),
+      h('p', { class: 'note', id: 'export-status', role: 'status' }),
+      // A save is the whole game, so it holds what the office can't see (I142): said once it's exported, as on Load Game.
+      saveExported ? h('p', { class: 'note', id: 'save-contents' }, 'The file holds the whole game, including wrestlers\' true ratings your office can\'t see.') : null));
 }
 
 /** The territory New Game will set up: the challenge, or the number under Advanced setup; null if that number isn't valid. */
@@ -3427,41 +3512,32 @@ function chooseScenario(x: ScenarioDef): void {
   setup.scenarioId = x.id;
   if (!x.style) setup.style = x.defaultStyle ?? { featureStyle: 'balanced', rosterStyle: 'mixed' };
 }
+/** The sandbox's line in the catalog: the full game, not a storyline. */
+const SANDBOX_PITCH = 'The full game: draft a roster, year after year';
 /**
- * The storylines behind one menu in New Game's head row (D225): A year from scratch is the default and the first row, the
- * six storylines follow. The radios keep their ids inside the menu. Only a click, Space or Enter on a row chooses it (the
- * arrows just move between rows); choosing closes the menu and moves focus to the scene's title. The menu is drawn closed
- * every time and closes when focus or a click leaves it.
+ * New Game's catalog (BACKLOG 94 pass 1): every campaign as a numbered row, A year from scratch first and the storylines
+ * under one "· Beta" label, each with its length. The rows are plain radios, so the arrows choose as radios do. The chosen
+ * campaign's detail sits right after its row: beside the list from 900px up, under its row on a phone (as Load Game's poster).
  */
-function storyMenu(sc: ScenarioDef): HTMLElement {
-  const choose = (x: ScenarioDef) => { chooseScenario(x); focusAfter = 'scenario-title'; render(); };
-  const radios = (): HTMLInputElement[] => [...document.querySelectorAll<HTMLInputElement>('#story-menu input[name="scenario"]')];
-  const row = (x: ScenarioDef, pitch: string) => h('label', { class: `scenario-item${x.id === setup.scenarioId ? ' selected' : ''}`, for: `scenario-${x.id}` },
-    h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId,
-      onkeydown: (e: KeyboardEvent) => {
-        const all = radios(), at = all.findIndex((r) => r.id === `scenario-${x.id}`);
-        const to = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null;
-        if (to !== null) { e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, to))]?.focus(); }
-        else if (e.key === 'Enter') { e.preventDefault(); choose(x); }
-      },
-      // A click or Space on the row already chosen fires no change: it just closes the menu.
-      onclick: () => { if (x.id === setup.scenarioId) choose(x); },
-      onchange: () => choose(x) }),
+function campaignCatalog(sc: ScenarioDef, detail: HTMLElement): HTMLElement {
+  const row = (x: ScenarioDef, n: number) => h('label', { class: `campaign${x.id === sc.id ? ' selected' : ''}`, for: `scenario-${x.id}` },
+    h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === sc.id,
+      onchange: () => { chooseScenario(x); focusAfter = `scenario-${x.id}`; render(); } }),
+    h('span', { class: 'cg-num', 'aria-hidden': 'true' }, String(n).padStart(2, '0')),
     h('span', { class: 't' }, x.title),
-    h('span', { class: 'pitch' }, pitch),
-    h('span', { class: 'note' }, `${x.era} · ${x.badge}`));
-  const menu = h('details', { class: 'story-menu', id: 'story-menu',
-    // Focus moving on to something outside closes it, so it never sits on a control the panel covers.
-    onfocusout: (e: FocusEvent) => { const to = e.relatedTarget; if (to instanceof Node && !menu.contains(to)) (menu as HTMLDetailsElement).open = false; } },
-    h('summary', { id: 'story-menu-summary' }, sc.id === SANDBOX.id ? 'Storylines' : `Storyline: ${sc.title}`, h('span', { class: 'sm-caret', 'aria-hidden': 'true' }, ' ▾')),
-    h('fieldset', { class: 'sm-panel' }, h('legend', { class: 'sr-only' }, 'Storylines'),
-      h('div', { class: 'scenario-list' },
-        row(SANDBOX, 'The full game: draft a roster, year after year'),
-        h('p', { class: 'label sm-sub' }, 'Or start from a storyline'),
-        SCENARIOS.filter((x) => x.id !== SANDBOX.id).map((x) => row(x, x.pitch)))));
-  return menu;
+    h('span', { class: 'cg-len' }, campaignLength(x.firstWeek, x.lastWeek)),
+    h('span', { class: 'pitch' }, x.id === SANDBOX.id ? SANDBOX_PITCH : x.pitch));
+  const order = [SANDBOX, ...SCENARIOS.filter((x) => x.id !== SANDBOX.id)];
+  const items: HTMLElement[] = [];
+  order.forEach((x, i) => {
+    if (i === 1) items.push(h('p', { class: 'label cg-sub' }, 'Or start from a storyline · Beta'));
+    items.push(row(x, i + 1));
+    if (x.id === sc.id) items.push(detail);
+  });
+  return h('fieldset', { class: 'campaigns', id: 'campaigns' }, h('legend', { class: 'sr-only' }, 'Choose a campaign'),
+    h('div', { class: 'cg-list', style: `--rows: ${order.length + 1}` }, items));
 }
-/** New Game (D120, D121, D225): the scenarios behind one menu, then one pane with the chosen scenario's detail and its setup. */
+/** New Game (D120, D154, BACKLOG 94 pass 1): the campaign catalog on the left, the chosen one with its setup and Start on the right. */
 function setupScreen(): HTMLElement[] {
   const custom = setup.seedText.trim() !== '';
   const last = lastTerritory();
@@ -3482,51 +3558,53 @@ function setupScreen(): HTMLElement[] {
     setup.seedText = setup.rolled = String(n); setupError = ''; focusAfter = 'random-territory'; render();
   };
   const keepOpen = (k: string) => (e: Event) => { if ((e.target as HTMLDetailsElement).open) setup.open.add(k); else setup.open.delete(k); };
-  return [h('section', { class: 'setup', 'aria-labelledby': 'setup-title' },
-    h('div', { class: 'setup-head' },
-      h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game'),
-      storyMenu(sc),
-      h('button', { class: 'link quiet', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back')),
-      h('div', { class: `detail feature ${sc.drafts ? 'ft-hall' : 'ft-arena'}`, 'aria-labelledby': 'scenario-title' },
-        // One scene with the title over its open sky (D154): the arena on the Classic's night, or an empty hall.
-        h('div', { class: 'feature-stage' },
-          // The bulbs come up and a short snowfall settles, the first time each scene is drawn this session (D154).
-          raw(scenarioScene(sc), `feature-art${firstReveal(`newgame:${sc.id}`) ? ' pv-anim' : ''}`),
-          h('div', { class: 'feature-copy' },
-            h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · ${sc.era}`),
-            h('h3', { class: 'event-title', id: 'scenario-title', tabindex: -1 }, sc.title),
-            h('p', { class: 'challenge' }, sc.challenge))),
-        h('div', { class: 'feature-body' },
-          h('p', { class: 'lead' }, sc.description),
-          h('p', { class: 'note span' }, Cap(sc.span)),
-          h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
-        // The setup beside Start (D154, D189): the level in one row (its meaning for screen readers only), the territory, and Customize.
-        h('div', { class: 'setup-strip' },
-          h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
-            h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
-              h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
-              h('span', {}, x.title.split(' · ')[0]!)))),
-            DIFFICULTIES.map((x) => h('span', { class: 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title}. ${x.description}`))),
-          // The territory (D189): the challenge's, or one picked at random, said when it isn't the challenge's.
+  const detail = h('div', { class: `detail feature ${sc.drafts ? 'ft-hall' : 'ft-arena'}`, id: 'campaign-detail', 'aria-labelledby': 'scenario-title' },
+    // One scene with the title over its open sky (D154): the arena on the Classic's night, or an empty hall.
+    h('div', { class: 'feature-stage' },
+      // The bulbs come up and a short snowfall settles, the first time each scene is drawn this session (D154).
+      raw(scenarioScene(sc), `feature-art${firstReveal(`newgame:${sc.id}`) ? ' pv-anim' : ''}`),
+      h('div', { class: 'feature-copy' },
+        h('p', { class: 'label', id: 'scenario-badge' }, sc.era),
+        h('h3', { class: 'event-title', id: 'scenario-title', tabindex: -1 }, sc.title),
+        h('p', { class: 'challenge' }, sc.challenge))),
+    h('div', { class: 'feature-body' },
+      h('p', { class: 'lead' }, sc.description),
+      h('p', { class: 'note span' }, Cap(sc.span)),
+      h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
+    h('div', { class: 'ng-setup' },
+      // Career setup, always in view: the level (its meaning for screen readers only), the philosophy, the guide.
+      h('section', { class: 'career-setup stack', 'aria-labelledby': 'career-setup-title' },
+        h('h4', { class: 'label', id: 'career-setup-title' }, 'Career setup'),
+        h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
+          h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
+            h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
+            h('span', {}, x.title.split(' · ')[0]!)))),
+          DIFFICULTIES.map((x) => h('span', { class: 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title}. ${x.description}`))),
+        STYLE_ON ? styleSetting(sc) : null,
+        h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
+          h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time')))),
+      // The territory, behind Advanced (D189): opened by itself when the number is wrong.
+      h('details', { class: 'advanced', id: 'advanced', open: setupError !== '' || setup.open.has('advanced'), ontoggle: keepOpen('advanced') },
+        h('summary', {}, 'Advanced'),
+        h('div', { class: 'stack advanced-body' },
           h('div', { class: 'territory' },
             h('button', { class: 'link', id: 'random-territory', 'aria-describedby': 'territory-choice', onclick: roll }, ic('shuffle', 13), 'Random territory'),
             h('p', { id: 'territory-choice', class: 'note', 'aria-live': 'polite', hidden: !custom }, territoryLine())),
-          // Everything but the level, behind one disclosure (D189): the philosophy, the guide, a territory by number.
-          h('details', { class: 'customize', id: 'customize', open: setupError !== '' || setup.open.has('customize'), ontoggle: keepOpen('customize') },
-            h('summary', {}, 'Customize'),
-            h('div', { class: 'stack customize-body' },
-              STYLE_ON ? styleSetting(sc) : null,
-              h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
-                h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time'))),
-              h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Territory number'),
-                h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
-                h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
-                h('p', { class: 'note', id: 'seed-help' }, `The same number always sets up the same territory, so a run can be reproduced. Leave it empty for territory ${CHALLENGE_TERRITORY}.`),
-                custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
-                  custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
-                  last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null))),
-          h('div', { class: 'setup-actions' },
-            h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, sc.startLabel, ic('forward'))))))];
+          h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Territory number'),
+            h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
+            h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
+            h('p', { class: 'note', id: 'seed-help' }, `The same number always sets up the same territory, so a run can be reproduced. Leave it empty for territory ${CHALLENGE_TERRITORY}.`),
+            custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
+              custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
+              last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null)))),
+    // One primary, kept in reach: held at the foot of the window on a desktop, in the bottom bar on a phone.
+    h('div', { class: 'setup-actions' },
+      h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, sc.startLabel, ic('forward'))));
+  return [h('section', { class: 'setup newgame', 'aria-labelledby': 'setup-title' },
+    h('div', { class: 'setup-head' },
+      h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game'),
+      h('button', { class: 'link quiet', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back')),
+    campaignCatalog(sc, detail))];
 }
 
 /**
@@ -3569,7 +3647,7 @@ function frameBrand(): FrameBrand {
     menu: [
       h('p', { class: 'menu-facts' }, h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`),
         runStyle() ? h('span', { class: 'note mast-style', id: 'mast-style', title: styleSentence(runStyle()!) }, styleLabel(runStyle()!)) : null),
-      h('button', { class: 'link', id: 'save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save as…'),
+      h('button', { class: 'link', id: 'save-as', onclick: openSaveAs }, 'Save as…'),
       h('button', { class: 'link', id: 'feedback-open', onclick: () => openFeedback(back()) }, 'Feedback'),
       h('button', { class: 'link to-menu', id: 'to-menu', title: storageWarning ? 'Your game isn\'t saved: you\'ll be asked first' : 'Your game is saved', onclick: () => leaveFinale(() => goTitle('continue')) }, ic('home'), 'Main menu')],
   };
@@ -4560,7 +4638,7 @@ function ownerScreen(): HTMLElement[] {
   return [h('section', { class: 'panel desk owner-page', 'aria-labelledby': 'owner-title' },
     h('div', { class: 'row', style: 'justify-content: space-between; align-items: baseline' },
       h('h2', { id: 'owner-title', tabindex: -1 }, 'Reports and testers'),
-      h('button', { class: 'ghost', id: 'owner-back', onclick: () => { admin = null; screen = 'title'; focusAfter = 'title-info'; render(); } }, 'Back to the title')),
+      h('button', { class: 'ghost', id: 'owner-back', onclick: () => { admin = null; screen = 'settings'; settingsTab = 'about'; focusAfter = 'owner-open'; render(); } }, 'Back to Settings')),
     h('p', { class: 'msg', role: 'status', id: 'owner-notice' }, a.notice),
     a.status === 'loading' ? h('p', { class: 'note', id: 'owner-loading' }, 'Loading reports…')
     : a.status === 'failed' ? h('p', { class: 'error', role: 'alert', id: 'owner-error' }, 'The beta\'s service didn\'t answer. Reload to try again.')
@@ -6256,7 +6334,7 @@ function reviewPanel(r: YearReview): HTMLElement {
     // The way on is the week button (hub T4), On to the new year.
     h('div', { class: 'row' },
       h('p', { class: 'note', id: 'review-next' }, `Next: ${yearName(calendarWeek(next).year)}.`),
-      h('button', { id: 'review-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this run')));
+      h('button', { id: 'review-save-as', onclick: openSaveAs }, 'Save or export this run')));
 }
 
 // ---- side files ---------------------------------------------------------------------
@@ -13959,7 +14037,7 @@ function endScreen(): HTMLElement[] {
     unsavedPanel(),
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-      h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
+      h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
       // The finished campaign stays as the autosave, listed in Load Game (Codex, I141).
       h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
     h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
@@ -14002,7 +14080,7 @@ function championEnd(): HTMLElement[] {
       unsavedPanel(),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
+        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
         h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
       h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
@@ -14049,7 +14127,7 @@ function beltEnd(): HTMLElement[] {
       unsavedPanel(),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
+        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
         h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
       h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
@@ -14093,7 +14171,7 @@ function satEnd(): HTMLElement[] {
       unsavedPanel(),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
+        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
         h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
       h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((y) => y.id === level())?.title ?? 'Normal'} difficulty.`),
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
@@ -14128,7 +14206,7 @@ function tvEnd(): HTMLElement[] {
       unsavedPanel(),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
+        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
         h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
       h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
@@ -14157,7 +14235,7 @@ function sandboxEnd(): HTMLElement[] {
       unsavedPanel(),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; const rules = rulesOf(g.world); game = null; begin(seed, rules); }) }, 'Draft this territory again'),
-        h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this run'),
+        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this run'),
         h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
         feedbackLink('feedback-end', `Payoff feedback: sandbox, territory ${seed}, folded`), '.')),
@@ -14225,30 +14303,17 @@ try {
 } catch { /* no document */ }
 
 /**
- * Delegate… and New Game's Storylines are overlays: Escape closes either and returns focus to its summary. A click outside
- * closes Delegate… as it lands; Storylines closes on the press itself (before any redraw the click causes), and when the
- * click lands on something that can't take focus, focus goes back to its summary.
+ * Delegate… is an overlay: Escape closes it and returns focus to its summary; a click outside closes it as it lands.
  */
 try {
-  const openMenu = (): HTMLDetailsElement | null => { for (const id of ['delegate-menu', 'story-menu']) { const m = document.getElementById(id) as HTMLDetailsElement | null; if (m?.open) return m; } return null; };
-  let storyShut = false;
   document.addEventListener('keydown', (e) => {
-    const m = e.key === 'Escape' && !dialogFor ? openMenu() : null;
-    if (!m) return;
+    const m = e.key === 'Escape' && !dialogFor ? document.getElementById('delegate-menu') as HTMLDetailsElement | null : null;
+    if (!m?.open) return;
     e.preventDefault();
     m.open = false;
     m.querySelector('summary')?.focus();
   });
-  document.addEventListener('pointerdown', (e) => {
-    const m = document.getElementById('story-menu') as HTMLDetailsElement | null;
-    storyShut = !!m?.open && e.target instanceof Node && !m.contains(e.target);
-    if (storyShut) m!.open = false;
-  }, true);
   document.addEventListener('click', (e) => {
-    if (storyShut) {
-      storyShut = false;
-      if (e.target instanceof Element && !e.target.closest('button, a, input, select, textarea, summary, label, [tabindex]')) document.getElementById('story-menu-summary')?.focus();
-    }
     const m = document.getElementById('delegate-menu') as HTMLDetailsElement | null;
     if (m?.open && e.target instanceof Node && e.target.isConnected && !m.contains(e.target)) m.open = false;
   });
@@ -14745,7 +14810,7 @@ function bidsEnd(): HTMLElement[] {
       unsavedPanel(),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
+        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
         h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
       h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((y) => y.id === level())?.title ?? 'Normal'} difficulty.`),
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',

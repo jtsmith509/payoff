@@ -183,10 +183,7 @@ function shimResults(page) {
   const IN_MORE = /^#(approve-cards|reset-cards)$/;
   // The frame's menu (☰) and, on a phone, More (hub T4): what a closed sheet holds is there, unseen until it opens.
   const IN_SHEET = /^#(save-as|feedback-open|to-menu|mast-level|mast-style|next-show|next-bill|tab-circuit|tab-books|tab-inbox|tab-office)$/;
-  const IN_STORY = /^#scenario-(?!title$|badge$)[\w-]+$/;
   const openMenu = async (sel) => {
-    // New Game's scenarios sit behind its Storylines menu (D225): a check choosing one opens the menu first, as a player would.
-    if (typeof sel === 'string' && IN_STORY.test(sel) && (await $('#story-menu:not([open])'))) await click('#story-menu-summary');
     // On a phone the big panel folds its other ways, Delegate… among them, into Other ways (hub T6, B5): opened first.
     if (typeof sel === 'string' && (await $('#home-other:not([open])')) && (await page.evaluate((s) => { try { return !!document.querySelector(s)?.closest('#home-other:not([open])'); } catch { return false; } }, sel))) await click('#home-other > summary');
     if (typeof sel === 'string' && IN_MENU.test(sel) && (await $('#delegate-menu:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#delegate-menu > summary');
@@ -253,7 +250,7 @@ function shimResults(page) {
     if (opts.state !== 'detached' && opts.state !== 'hidden') await pastFile(sel);
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await renewalsFirst(sel, opts);
-    if (typeof sel === 'string' && sel.split(',').some((x) => IN_MENU.test(x.trim()) || IN_MORE.test(x.trim()) || IN_SHEET.test(x.trim()) || IN_STORY.test(x.trim())) && !opts.state) opts = { ...opts, state: 'attached' };
+    if (typeof sel === 'string' && sel.split(',').some((x) => IN_MENU.test(x.trim()) || IN_MORE.test(x.trim()) || IN_SHEET.test(x.trim())) && !opts.state) opts = { ...opts, state: 'attached' };
     await wfs(`${sel}, #results-continue`, opts);
     if (await past(sel)) {
       await cont();
@@ -340,7 +337,7 @@ async function toShowRun(browser, { motionOff = false, ordinary = false, viewpor
   const x = await fresh(browser, undefined, { show: true });
   const { page } = x;
   if (viewport) await page.setViewportSize(viewport);
-  if (motionOff) { await titleInfo(page); await page.click('#motion-toggle'); await page.keyboard.press('Escape'); await page.waitForSelector('#title-info-dialog[open]', { state: 'detached' }).catch(() => {}); }
+  if (motionOff) { await titleInfo(page); await page.click('#motion-toggle'); await settingsBack(page); }
   await page.click('#new-game');
   await page.click('#scenario-sandbox-year');
   await page.click('#start-scenario');
@@ -484,29 +481,37 @@ async function newRun(page, territory) {
   await page.click('#new-game');
   // New Game opens on A year from scratch (D225): these checks play Road to December, so they choose it from the menu.
   await page.click('#scenario-road-to-december');
-  if (territory !== undefined) { await page.click('#customize summary'); await page.fill('#seed', String(territory)); }
+  if (territory !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(territory)); }
   await page.click('#start-scenario');
 }
-/** A reload opens the title screen; Continue opens the saved game's card (D222), and its Resume resumes the game. */
+/** A reload opens the title screen; Continue resumes the game at once (BACKLOG 94), or opens its card for a save to rebuild. */
 async function continueRun(page) {
-  await page.waitForSelector('#continue', { timeout: 30000 });
-  await page.click('#continue');
-  await page.click('#resume');
+  // Read through page.raw: the shim's own wait would take Stan's call while it looked for the card.
+  await page.raw.waitForSelector('#continue', { timeout: 30000 });
+  await page.raw.click('#continue');
+  if (await page.raw.waitForSelector('#continue-menu[open]', { timeout: 500 }).catch(() => null)) await page.raw.click('#resume');
 }
-/** The saved game's details, as the line under Continue read before D222: Continue's card opened, read and closed. */
+/** The saved game's details, read from its poster on Load Game (BACKLOG 94), joined as the line under Continue read before D222. */
 async function continueDetail(page) {
-  await page.click('#continue');
-  await page.waitForSelector('#continue-menu[open]');
-  const detail = await page.$$eval('#continue-menu-detail > p', (ps) => ps.map((x) => x.textContent.trim()).join(' · '));
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#continue-menu', { state: 'detached' });
+  await page.click('#load-game');
+  await page.waitForSelector('#save-poster');
+  const detail = await page.$eval('#save-poster', (el) => {
+    const t = (q) => el.querySelector(q)?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+    const facts = {}; el.querySelectorAll('.sp-facts dt').forEach((dt) => { facts[dt.textContent.trim()] = dt.nextElementSibling?.textContent.trim() ?? ''; });
+    return [t('.sp-promo'), t('.sp-scenario'), facts.Difficulty, t('.sp-week'), facts['Where you left it'], facts.Territory ? `Territory ${facts.Territory}` : null].filter(Boolean).join(' · ');
+  });
+  await page.click('#load-back');
+  await page.waitForSelector('#continue');
   return detail;
 }
-/** The title's fine print is in Settings & info (D222): open the panel (Escape closes it). */
-async function titleInfo(page) {
-  if (await page.$('#title-info-dialog[open]')) return;
-  await page.click('#title-info');
-  await page.waitForSelector('#title-info-dialog[open]');
+/** Settings is a screen of its own (BACKLOG 94 pass 1): open it from the title on the tab asked (settingsBack returns). */
+async function titleInfo(page, tab = 'options') {
+  if (!(await page.$('#settings'))) { await page.click('#title-info'); await page.waitForSelector('#settings'); }
+  if ((await page.getAttribute(`#tab-${tab}`, 'aria-selected')) !== 'true') await page.click(`#tab-${tab}`);
+}
+async function settingsBack(page) {
+  await page.click('#settings-back');
+  await page.waitForSelector('#title-info');
 }
 /** A week that opens on the call (BACKLOG 78) folds the Office to one line: its Change reopens the Office. */
 async function openOffice(page) {
@@ -1202,13 +1207,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(!fresh0.cont && /primary/.test(fresh0.primary) && /Every feud\. Every card\. Every crowd\./.test(fresh0.text) && !/1950/.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
       `${scheme}: a fresh launch shows PAYOFF, the line, and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
     await page.click('#new-game');
-    const setup = { focus: await page.evaluate(() => document.activeElement?.id), opens: (await page.isChecked('#scenario-sandbox-year')) && (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim() === 'Storylines', checked: (await page.click('#scenario-road-to-december'), await page.isChecked('#scenario-road-to-december') && (await page.textContent('#scenario-title')) === 'Road to December'), territory: await page.textContent('#territory-choice'),
-      badge: await page.textContent('#scenario-badge'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
+    const setup = { focus: await page.evaluate(() => document.activeElement?.id), opens: (await page.isChecked('#scenario-sandbox-year')) && (await page.$$('#campaigns label.campaign')).length === 7, checked: (await page.click('#scenario-road-to-december'), await page.isChecked('#scenario-road-to-december') && (await page.textContent('#scenario-title')) === 'Road to December'), territory: await page.textContent('#territory-choice'),
+      badge: await page.textContent('.cg-sub'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
     await page.click('.victory summary');
     const victory = await page.$$eval('.victory li', (els) => els.length);
-    check(setup.focus === 'setup-title' && setup.opens && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
-      `${scheme}: New Game focuses its heading, opens on A year from scratch and offers Road to December (Beta scenario) from the Storylines menu with territory 2 and Normal of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
-    await page.click('#customize summary');
+    check(setup.focus === 'setup-title' && setup.opens && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta/.test(setup.badge) && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
+      `${scheme}: New Game focuses its heading, opens on A year from scratch and offers Road to December among the storylines (Beta) with territory 2 and Normal of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
+    await page.click('#advanced summary');
     await page.fill('#seed', '9');
     await page.click('#back-to-title');
     const backFocus = await page.evaluate(() => document.activeElement?.id);
@@ -1225,8 +1230,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await page.waitForSelector('#new-game');
     const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await continueDetail(page), newGame: await page.getAttribute('#new-game', 'class') };
-    await page.click('#continue');
-    await page.click('#resume');
+    await continueRun(page);
     // Continue lands on Home (hub T6): the call waits behind its card's Open, a build behind the big panel's Continue.
     await page.raw.waitForSelector('#call-open-call, #home-continue', { timeout: 60000 });
     await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#call-open-call');
@@ -1237,7 +1241,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '5');
     await page.click('#start-scenario');
     const asked = await page.isVisible('#replace-dialog') && /Week 40, 1952 · (.+ · )?Territory 2/.test(await page.textContent("#replace-dialog")) && /kept as a backup/.test(await page.textContent('#replace-dialog'));
@@ -2602,7 +2606,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '3');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-replace');
@@ -2806,7 +2810,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const name = await page.evaluate(() => window.__saved);
     await page.waitForTimeout(100);
     const done = await page.$eval('#export-current', (b) => ({ text: b.textContent, disabled: b.disabled }));
-    check(/Preparing/.test(busy) && /Preparing/.test(still.text) && still.disabled && done.text === 'Export to a file' && !done.disabled && /^[a-z0-9-]+\.json$/.test(name) && !linkDownload && errors.length === 0,
+    check(/Preparing/.test(busy) && /Preparing/.test(still.text) && still.disabled && done.text === 'Export to a file…' && !done.disabled && /^[a-z0-9-]+\.json$/.test(name) && !linkDownload && errors.length === 0,
       `Export waits for a slow file-save service and saves through it, with a safe file name, busy through a render (${name} ${JSON.stringify({ busy, still, done })})`);
     await ctx.close();
   }
@@ -3314,8 +3318,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const newer = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
     const detail = await continueDetail(titleTab);
-    await titleTab.click('#continue');
-    await titleTab.click('#resume');
+    await continueRun(titleTab);
     // The resumed week opens on its Office or on the call of its main event (BACKLOG 78).
     await titleTab.waitForSelector('#confirm-owner, #call', { timeout: 60000 });
     const after = await titleTab.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
@@ -3524,12 +3527,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.startsWith(PAGE.replace(/\/payoff\.html$/, '')) || u.startsWith('data:')) return r.continue(); outside.push(u); return r.abort(); });
     const resp = await page.reload();
     const csp = resp.headers()['content-security-policy'] ?? '';
-    await titleInfo(page);
+    await titleInfo(page, 'about');
     const fonts = await page.evaluate(async () => { await document.fonts.ready; return { display: document.fonts.check('800 40px "Big Shoulders Display"'), body: document.fonts.check('400 16px "Public Sans"'), loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')) }; });
-    const foot = await page.textContent('#title-foot');
+    let foot = await page.textContent('#title-foot');
+    await titleInfo(page, 'credits');
+    foot += await page.textContent('#credits');
+    await titleInfo(page, 'feedback');
     const mail = await page.$eval('#feedback-title', (a) => a.getAttribute('href'));
     const licences = await page.$eval('#font-licences', (e) => e.textContent).catch(() => '');
-    await page.keyboard.press('Escape');
+    await settingsBack(page);
     check(/default-src 'none'/.test(csp) && /font-src data:/.test(csp) && resp.headers()['x-robots-tag'] === 'noindex, nofollow', `the site is served with its content policy and no indexing (${csp.slice(0, 60)}…)`);
     check(outside.length === 0 && fonts.display && fonts.body && fonts.loaded.includes('Big Shoulders Display') && fonts.loaded.includes('Public Sans')
       && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20feedback$/.test(mail) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 10 && errors.length === 0,
@@ -4518,9 +4524,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await page.waitForSelector('#continue', { timeout: 30000 });
     const label = await page.textContent('#continue'), detail = await continueDetail(page);
-    await page.click('#continue');
-    const resumeLabel = await page.textContent('#resume');
-    await page.click('#resume');
+    const resumeLabel = label;
+    await continueRun(page);
     await page.waitForSelector('#results-screen', { timeout: 60000 });
     // The hint names the thin town's house (the text pilot): "Try this week: Lone Pine: 1 of 600, …".
     const takeaway = /Try this week: [^:·]+?:? [\d,]+ of [\d,]+/.test(await page.textContent('#lead-take').catch(() => ''));
@@ -4661,7 +4666,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await page.click('#new-game');
     await page.click('#scenario-sandbox-year');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '1');
     await page.click('#start-scenario');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
@@ -4721,7 +4726,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await page.click('#new-game');
     await page.click('#scenario-sandbox-year');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '1');
     await page.click('#start-scenario');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
@@ -4768,7 +4773,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await page.click('#new-game');
     await page.click('#scenario-sandbox-year');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '1');
     await page.click('#start-scenario');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
@@ -5277,10 +5282,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const r = (e) => e.getBoundingClientRect();
       const art = document.querySelector('.detail .feature-art svg'), title = document.getElementById('scenario-title'), start = document.getElementById('start-scenario');
       const sr = r(start), hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
-      return { pictures: document.querySelectorAll('.setup svg[role="img"]').length, listArt: document.querySelectorAll('.scenario-list svg').length,
+      return { pictures: document.querySelectorAll('.setup svg[role="img"]').length, listArt: document.querySelectorAll('#campaigns label.campaign svg').length,
         title: title.textContent, challenge: document.querySelector('.feature-copy .challenge')?.textContent, start: start.textContent,
         overlap: r(title).top < r(art).bottom && r(title).bottom > r(art).top, startInView: sr.top >= 0 && sr.bottom <= window.innerHeight && !!hit && start.contains(hit),
-        pitches: [...document.querySelectorAll('.scenario-item .pitch')].map((e) => e.textContent), note: !!document.getElementById('difficulty-note'), level: document.querySelector('#difficulty input:checked')?.value,
+        pitches: [...document.querySelectorAll('.campaign .pitch')].map((e) => e.textContent), note: !!document.getElementById('difficulty-note'), level: document.querySelector('#difficulty input:checked')?.value,
         described: [...document.querySelectorAll('#difficulty input')].map((i) => document.getElementById(i.getAttribute('aria-describedby'))?.textContent ?? ''),
         segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, scale: r(art).width / art.viewBox.baseVal.width, artH: r(art).height,
         snow: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationName, snowRuns: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationIterationCount,
@@ -5299,7 +5304,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // On a phone: the territory field and its error stay clear of the bar.
     let field = { ok: true };
     if (tag === 'phone') {
-      await page.click('#customize summary');
+      await page.click('#advanced summary');
       await page.fill('#seed', '0');
       await page.click('#start-scenario');
       field = await page.evaluate(() => {
@@ -5316,7 +5321,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 3.25★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
       && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && !road.note && !sandbox.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.snow === 'none'
-      && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-title' && road.pitches.some((x) => /December closing in/.test(x))
+      && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-sandbox-year' && road.pitches.some((x) => /December closing in/.test(x))
       && field.ok && still === 'none' && errors.length === 0,
       `${tag}: New Game shows one scene per scenario, title over it in readable contrast, the challenge up front, Start in view and named for where it goes, levels in one row with no visible description (described for screen readers), motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
     await ctx.close();
@@ -5909,7 +5914,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-hard"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '24');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -6019,7 +6024,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-hard"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '24');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -6077,7 +6082,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.evaluate(() => { document.querySelector('#customize').open = true; });
+    await page.evaluate(() => { document.querySelector('#advanced').open = true; });
     await page.fill('#seed', '24');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-replace');
@@ -6551,18 +6556,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const same = (await page.$eval('#ap-a svg', picture)) === first;
     await page.goto(PAGE);
     await titleInfo(page);
-    const on = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle') };
+    const on = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.getAttribute('#motion-toggle', 'aria-checked') };
     await page.click('#motion-toggle');
     await page.reload();
     await titleInfo(page);
-    const off = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle'), pressed: await page.getAttribute('#motion-toggle', 'aria-pressed') };
+    const off = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.getAttribute('#motion-toggle', 'aria-checked'), pressed: await page.getAttribute('#motion-toggle', 'aria-checked') };
     await page.goto(`${PAGE}?arena`);
     await page.waitForSelector('#arena-preview');
     const stillAnim = await page.$eval('#ap-c .ai-g3', (e) => window.getComputedStyle(e).animationName);
     await ctx.close();
     const [light, , sold] = houses;
     check(houses.length === 3 && light.far < sold.far && light.ringside > light.far && !light.sro && sold.far === 1 && sold.side === 1 && sold.ringside === 1 && sold.sro && houses.every((x) => !/\d/.test(x.text) && Number.isInteger(x.scale))
-      && skipped === 0 && same && on.motion === 'on' && on.text === 'Motion: on' && off.motion === 'off' && off.text === 'Motion: off' && off.pressed === 'false' && stillAnim === 'none' && errors.length === 0,
+      && skipped === 0 && same && on.motion === 'on' && on.text === 'true' && off.motion === 'off' && off.text === 'false' && off.pressed === 'false' && stillAnim === 'none' && errors.length === 0,
       `the arena's house: three houses in one shot with no numbers, the back rows empty when light and a standing row when sold out, the same each time; Escape skips; Motion off holds every scene still through a reload (${JSON.stringify({ houses: houses.map((x) => ({ ...x, text: undefined })), skipped, same, on, off, stillAnim })})`);
   }
   // 97. The week turn (D167 slice 2): Continue opens the Office with the road to the week's first stop (the day, the hall,
@@ -7332,9 +7337,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.waitForSelector('#new-game');
     const ownBefore = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
-    await titleInfo(page);
+    await titleInfo(page, 'about');
     const stamp = await page.$eval('#build-stamp', (e) => e.textContent);
-    await page.keyboard.press('Escape');
+    await settingsBack(page);
     await page.click('#playtests summary');
     await page.click('#playtest-open-c6-w14');
     await page.waitForSelector('#test-banner', { timeout: 120000 });
@@ -7349,8 +7354,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#test-leave');
     await page.waitForSelector('#new-game');
     const back = await page.evaluate(() => ({ resume: document.querySelector('#playtest-open-c6-w14')?.textContent ?? '', cont: !!document.querySelector('#continue') }));
-    await page.click('#continue');
-    await page.click('#resume');
+    await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const ownWeek = await page.$eval('#mast-week', (e) => e.textContent);
     await page.click('#to-menu');
@@ -7412,10 +7416,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 0, assignments: [{ id: 'c6-w14', position: 'c6-w14', cohorts: ['*'], open: true }], replies: [], progress: [] }, requests: [], failNext: false };
     const { ctx, page, errors } = await fresh(browser);
-    await titleInfo(page);
+    await titleInfo(page, 'feedback');
     await page.waitForSelector('button#feedback-title');
-    const title = await page.evaluate(() => ({ privacy: document.querySelector('#privacy-note')?.textContent ?? '', mailto: !!document.querySelector('a#feedback-title') }));
-    await page.keyboard.press('Escape');
+    const mailto = !!(await page.$('a#feedback-title'));
+    await titleInfo(page, 'about');
+    const title = { privacy: await page.textContent('#privacy-note'), mailto };
+    await settingsBack(page);
     await page.evaluate(() => { document.querySelector('#playtests').open = true; });
     await page.click('#playtest-open-c6-w14');
     await page.waitForSelector('#test-banner', { timeout: 120000 });
@@ -7474,15 +7480,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const replies = [{ id: 4, created: Date.UTC(2026, 11, 3), assignment: 'c6-w26', week: 26, text: 'I thought I needed 20.50 tonight.', reply: 'It needed 16.87: the average of six.', replied: Date.UTC(2026, 11, 4), reply_seen: null }];
     betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 1, assignments, replies, progress: [{ assignment: 'c6-w26', started: 1, finished: 2 }] }, requests: [], failNext: false };
     const { ctx, page, errors } = await fresh(browser);
-    await titleInfo(page);
+    await titleInfo(page, 'about');
     await page.waitForSelector('#tester-line');
+    const line = await page.textContent('#tester-line'), ownerLink = !!(await page.$('#owner-open'));
+    await settingsBack(page);
     const home = await page.evaluate(() => ({
-      line: document.querySelector('#tester-line')?.textContent ?? '', open: (document.querySelector('#playtests'))?.open ?? false,
+      open: (document.querySelector('#playtests'))?.open ?? false,
       summary: document.querySelector('#playtests summary')?.textContent ?? '', items: [...document.querySelectorAll('#playtests li')].map((li) => li.id),
       done: document.querySelector('#playtest-state-c6-w26')?.textContent ?? '', fresh: document.querySelector('#playtest-state-road-easy-1')?.textContent ?? null,
-      replies: document.querySelector('#replies-title')?.textContent ?? '', reply: document.querySelector('#reply-4')?.textContent ?? '', owner: !!document.querySelector('#owner-open'),
+      replies: document.querySelector('#replies-title')?.textContent ?? '', reply: document.querySelector('#reply-4')?.textContent ?? '',
     }));
-    await page.keyboard.press('Escape');
+    Object.assign(home, { line, owner: ownerLink });
     await page.click('#replies-seen');
     const read = await page.evaluate(() => ({ title: document.querySelector('#replies-title')?.textContent ?? '', button: !!document.querySelector('#replies-seen'), focus: document.activeElement?.id ?? '' }));
     const seenPosted = betaApi.requests.some((r) => r.path === '/api/seen' && r.method === 'POST');
@@ -7504,9 +7512,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       saves: { 2: JSON.stringify({ v: 2, note: 'a saved game' }) },
     };
     const o = await fresh(browser);
-    await titleInfo(o.page);
-    await o.page.waitForSelector('#owner-open');
+    await o.page.waitForSelector('#playtests');
     const ownerMenu = await o.page.evaluate(() => ({ shut: document.querySelector('#playtest-for-shut')?.textContent ?? '', all: document.querySelector('#playtest-for-c6-w26')?.textContent ?? '' }));
+    await titleInfo(o.page, 'about');
+    await o.page.waitForSelector('#owner-open');
     await o.page.click('#owner-open');
     await o.page.waitForSelector('#report-2');
     const list = await o.page.evaluate(() => ({
@@ -7527,7 +7536,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await o.page.waitForFunction(() => /Saved ana@example\.com: cohort B/.test(document.querySelector('#owner-notice')?.textContent ?? ''));
     const posts = betaApi.requests.filter((r) => r.method === 'POST').map((r) => [r.path, r.body]);
     await o.page.click('#owner-back');
-    await o.page.waitForSelector('#new-game');
+    await o.page.waitForSelector('#settings');
     const backFocus = await o.page.evaluate(() => document.activeElement?.id ?? '');
     check(/^Signed in as Ana · cohort A$/.test(home.line) && home.open && home.summary === 'Playtest assignments' && home.items.join() === 'playtest-c6-w26,playtest-road-easy-1' && /Answered/.test(home.done) && home.fresh === null
       && /1 new/.test(home.replies) && /New/.test(home.reply) && /16\.87/.test(home.reply) && /I thought I needed/.test(home.reply) && !home.owner
@@ -7539,7 +7548,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /not read yet: Good call/.test(replied.text) && /Reply sent/.test(replied.notice)
       && file !== null && JSON.parse(file).note === 'a saved game'
       && JSON.stringify(posts) === JSON.stringify([['/api/admin/reply', { id: 2, reply: 'Good call: it settled the feud.' }], ['/api/admin/tester', { id: 'ana-sub', cohort: 'B', name: 'Ana' }]])
-      && backFocus === 'title-info' && errors.length === 0 && o.errors.length === 0,
+      && backFocus === 'owner-open' && errors.length === 0 && o.errors.length === 0,
       `Beta home and owner page: assignments by state, replies read, a fresh campaign, reports with context, a reply, the attached game, a cohort (${JSON.stringify({ home, read, seenPosted, camp, started, ownerMenu, list, filtered, replied, file, posts, backFocus, errors, oerrors: o.errors })})`);
     betaApi = null;
     await o.ctx.close();
@@ -7555,13 +7564,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     page.on('request', (q) => { if (/^https?:\/\/[^/]+\/api(\/|$)/.test(q.url())) api.push(q.url()); });
     await page.reload();
     await page.waitForSelector('#play-demo');
-    await titleInfo(page);
     const title = await page.evaluate(() => ({
       kicker: document.querySelector('.kicker')?.textContent ?? '', primary: document.querySelector('#play-demo')?.classList.contains('primary') ?? false,
       detail: document.querySelector('#play-demo')?.title ?? '', newPrimary: document.querySelector('#new-game')?.classList.contains('primary') ?? null,
-      playtests: !!document.querySelector('#playtests'), mail: document.querySelector('a#feedback-title')?.getAttribute('href') ?? '', privacy: document.querySelector('#privacy-note')?.textContent ?? '',
+      playtests: !!document.querySelector('#playtests'),
     }));
-    await page.keyboard.press('Escape');
+    await titleInfo(page, 'feedback');
+    title.mail = (await page.getAttribute('a#feedback-title', 'href')) ?? '';
+    await titleInfo(page, 'about');
+    title.privacy = await page.textContent('#privacy-note');
+    await settingsBack(page);
     await page.click('#play-demo');
     await page.waitForSelector('#to-menu', { timeout: 60000 });
     const run = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december') ?? 'null'); return { week: document.querySelector('#mast-week')?.textContent ?? '', difficulty: g?.difficulty ?? null, scenario: g?.scenario?.id ?? null, seed: g?.world?.identity?.seed ?? null }; });
@@ -7608,7 +7620,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const fixed = await page.textContent('#style-setting #style-fixed');
     await page.click('#scenario-sandbox-year');
     const choices = await page.evaluate(() => ({ feature: [...document.querySelectorAll('#feature-style input')].map((i) => i.value), roster: [...document.querySelectorAll('#roster-style input')].map((i) => i.value) }));
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.click('label[for="roster-style-develop"]');
     const develop = await page.textContent('#roster-style-what');
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -7665,7 +7677,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
-      await page.click('#customize summary');
+      await page.click('#advanced summary');
       await page.fill('#seed', '13');
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -7728,7 +7740,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await t.page.click('#new-game');
       await t.page.click('#scenario-sandbox-year');
       await t.page.click('label[for="difficulty-easy"]');
-      await t.page.click('#customize summary');
+      await t.page.click('#advanced summary');
       await t.page.click(`label[for="feature-style-${feature}"]`);
       await t.page.click(`label[for="roster-style-${roster}"]`);
       await t.page.fill('#seed', '4');
@@ -7943,7 +7955,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-sandbox-year');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '3');
     await page.click('#start-scenario');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
@@ -8385,8 +8397,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
 
-  // 124. New Game shows the level and Start (D189): the philosophy, the guide and a territory by number sit behind
-  // Customize; Random territory picks one, says which, and the run starts there.
+  // 124. New Game's Career setup is always in view (BACKLOG 94 pass 1): the level, the philosophy, the guide and Start;
+  // the territory sits behind Advanced. Random territory picks one, says which, and the run starts there.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -8394,22 +8406,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const shown = async () => page.evaluate(() => Object.fromEntries(['#difficulty', '#random-territory', '#start-scenario', '#feature-style', '#roster-style', '#guide-on', '#seed', '#territory-choice']
       .map((s) => { const e = document.querySelector(s); return [s, !!e && e.checkVisibility()]; })));
     const before = await shown();
-    const closed = await page.evaluate(() => document.querySelector('#customize')?.open === false && document.querySelector('#customize summary')?.textContent === 'Customize');
+    const closed = await page.evaluate(() => document.querySelector('#advanced')?.open === false && document.querySelector('#advanced summary')?.textContent === 'Advanced');
+    await page.click('#advanced summary');
+    const opened = await shown();
     await page.click('#random-territory');
-    const line = (await page.textContent('#territory-choice')).trim(), focus = await page.evaluate(() => document.activeElement?.id), after = await shown();
+    const line = (await page.textContent('#territory-choice')).trim(), focus = await page.evaluate(() => document.activeElement?.id), after = await shown(), seed = await page.inputValue('#seed');
     const n = Number((/^Territory (\d+) · picked at random$/.exec(line) ?? [])[1]);
-    await page.click('#customize summary');
-    const opened = await shown(), seed = await page.inputValue('#seed');
     await page.click('#start-scenario');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const started = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed);
     await ctx.close();
-    check(before['#difficulty'] && before['#random-territory'] && before['#start-scenario'] && !before['#feature-style'] && !before['#roster-style'] && !before['#guide-on'] && !before['#seed'] && !before['#territory-choice'] && closed
-      && n >= 1 && n <= 99999 && n !== 2 && focus === 'random-territory' && after['#territory-choice'] && !after['#seed']
-      && opened['#feature-style'] && opened['#roster-style'] && opened['#guide-on'] && opened['#seed'] && seed === String(n) && started === n && errors.length === 0,
-      `New Game shows the level, Random territory and Start; Customize holds the rest; a random territory is named and played (${JSON.stringify({ before, closed, line, focus, seed, started })})`);
+    check(before['#difficulty'] && !before['#random-territory'] && before['#start-scenario'] && before['#feature-style'] && before['#roster-style'] && before['#guide-on'] && !before['#seed'] && !before['#territory-choice'] && closed
+      && opened['#random-territory'] && opened['#seed'] && n >= 1 && n <= 99999 && n !== 2 && focus === 'random-territory' && after['#territory-choice'] && after['#seed'] && seed === String(n) && started === n && errors.length === 0,
+      `New Game shows the level, the philosophy, the guide and Start; Advanced holds the territory; a random territory is named and played (${JSON.stringify({ before, closed, line, focus, seed, started })})`);
   }
 
   // 125. The Cards as a running order (D191), at 1280×720: the circuit and the week's dates head it, one line holds the
@@ -8428,7 +8439,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#scenario-vacant-belt');
     // Easy, where the booker speaks for a town from the first week.
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '5');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -8474,7 +8485,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     await page.click('#scenario-sandbox-year');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '4');
     await page.click('#start-scenario');
     await page.waitForSelector('#draft-table', { timeout: 60000 });
@@ -8657,7 +8668,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-three-saturdays');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '2');
     await page.click('#start-scenario');
     const bookBig = async (winner, loser, finish, first = false) => {
@@ -8963,7 +8974,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
       await page.click('#scenario-tv-bids');
-      await page.click('#customize summary');
+      await page.click('#advanced summary');
       await page.fill('#seed', '21');
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9585,7 +9596,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#new-game');
       await page.click('#scenario-tv-bids');
       await page.click(`label[for="difficulty-${lvl}"]`);
-      await page.click('#customize summary');
+      await page.click('#advanced summary');
       await page.fill('#seed', '21');
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9598,7 +9609,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     await page.click('#scenario-tv-bids');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '21');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9732,7 +9743,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#new-game');
       await page.click('#scenario-three-saturdays');
       await page.click(`label[for="difficulty-${lvl}"]`);
-      await page.click('#customize summary');
+      await page.click('#advanced summary');
       await page.fill('#seed', '16');
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9745,7 +9756,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     await page.click('#scenario-three-saturdays');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '16');
     await page.click('#start-scenario');
     const seen = { recommended: [], answered: [], booked: [], priority: [], reply: '', lines: [] };
@@ -9806,7 +9817,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     await page.click('#scenario-tv-bids');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '21');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9881,7 +9892,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     await page.click('#scenario-three-saturdays');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '16');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9929,7 +9940,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     await page.click('#scenario-tv-bids');
     await page.click('label[for="difficulty-standard"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '21');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9959,7 +9970,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     await page.click('#scenario-three-saturdays');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '16');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -10015,7 +10026,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#new-game');
       await page.click('#scenario-sandbox-year');
       await page.click(`label[for="difficulty-${lvl}"]`);
-      await page.click('#customize summary');
+      await page.click('#advanced summary');
       await page.fill('#seed', '3');
       await page.click('#start-scenario');
       await page.waitForSelector('#draft-start', { timeout: 60000 });
@@ -10103,7 +10114,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await bids.page.click('#new-game');
     await bids.page.click('#scenario-tv-bids');
     await bids.page.click('label[for="difficulty-easy"]');
-    await bids.page.click('#customize summary');
+    await bids.page.click('#advanced summary');
     await bids.page.fill('#seed', '21');
     await bids.page.click('#start-scenario');
     await bids.page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -12328,8 +12339,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         mm.loser = cand;
         sv3.revealed = [];
         await rt.page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), sv3);
-        await rt.page.click('#continue');
-        await rt.page.click('#resume');
+        await continueRun(rt.page);
         await rt.page.waitForSelector('#see-results, #ring-moment', { timeout: 60000 });
         if (!(await rt.page.$('#ring-moment'))) await rt.page.click('#see-results');
         await rt.page.waitForSelector('#ring-moment', { timeout: 60000 });
@@ -13707,7 +13717,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await R.click('#panel-close').catch(() => {});
       await page.waitForTimeout(200);
     };
-    const toggle = async () => { await page.reload(); await titleInfo(page); await page.click('#motion-toggle'); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.click('#continue'); await page.click('#resume'); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
+    const toggle = async () => { await page.reload(); await titleInfo(page); await page.click('#motion-toggle'); await page.waitForTimeout(100); await settingsBack(page); await continueRun(page); await R.waitForSelector('#home', { timeout: 60000 }); await page.waitForTimeout(300); };
     await slide('on');
     await toggle();
     await slide('off');
@@ -13962,10 +13972,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(okNormal && okHard, `the promo ends: the editor's opener and closer lines on Normal (numbers, on a phone) and Hard (words); the results name the lift; the next week's town says its crowd came in (${JSON.stringify({ normal, hard })})`);
   }
   // 210. The title on one screen (D222): with a game to continue, at 1280×800 and 1440×900 the title has no vertical
-  // scroll, the menu sits in the painting's cover column, nothing is printed under a button and nothing but the beta's
-  // panels follows the painting. Continue opens the card naming your game (focus on Resume; labelled and described;
-  // Escape back to Continue); Settings & info opens the panel with Motion, feedback, the build, privacy and Credits in
-  // that order (focus on Motion, which toggles in place; Escape back to the link); Other saves goes to Load Game. On a
+  // scroll, the menu sits in the painting's cover column, nothing but the game's name is printed under the menu and nothing
+  // but the beta's panels follows the painting. For a save to rebuild (BACKLOG 94), Continue opens the card naming your
+  // game (focus on Resume; labelled and described; Escape back to Continue); Settings opens its own screen (focus on the Options tab; Motion toggles in place; About,
+  // Credits and Feedback hold the fine print; Back returns to the link); Other saves goes to Load Game. On a
   // 390×844 phone the buttons sit under the painting, the card fits, and nothing scrolls sideways; Resume enters the
   // game, and the title it leaves to has no dialog open.
   {
@@ -13982,7 +13992,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         hero: r(hero), art: r(document.querySelector('.title-art-wrap svg')), cont: r(document.getElementById('continue')), info: r(document.getElementById('title-info')),
         load: r(document.getElementById('load-game')), ng: r(document.getElementById('new-game')),
         after: kids.slice(kids.indexOf(hero) + 1).filter((e) => !e.matches('.title-beta')).map((e) => e.outerHTML.slice(0, 80)),
-        notes: [...document.querySelectorAll('.title-screen .menu .note, #continue-detail, .title-screen footer, .title-foot')].filter((e) => !e.closest('dialog')).length,
+        notes: [...document.querySelectorAll('.title-screen .menu .note, #continue-detail, .title-screen footer, .title-foot')].filter((e) => !e.closest('dialog') && e.id !== 'continue-what').length,
       };
     });
     const inside = (a, b) => !!a && !!b && a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1;
@@ -13994,7 +14004,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       if (m.sh > m.ih || m.sw > m.iw || !inside(m.cont, m.hero) || !inside(m.info, m.hero) || !inside(m.load, m.hero) || !inside(m.ng, m.hero) || m.cont.l < m.hero.l + 0.58 * (m.hero.r - m.hero.l) - 1 || m.after.length || m.notes)
         bad.push({ where: `${width}×${height}`, m });
     }
-    // The card: your game, Resume first.
+    // The card (BACKLOG 94: only for a save to rebuild on this version): your game, Resume first.
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#continue');
     await page.click('#continue');
     await page.waitForSelector('#continue-menu[open]');
     const card = await page.evaluate(() => {
@@ -14005,26 +14018,24 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.keyboard.press('Escape');
     await page.waitForSelector('#continue-menu', { state: 'detached' });
     const cardBack = await page.evaluate(() => document.activeElement?.id);
-    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Harbor City Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December · Normal/.test(card.desc)
+    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Harbor City Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December, on Normal/.test(card.desc)
       || card.resume.trim() !== 'Resume' || !card.other || cardBack !== 'continue') bad.push({ card, cardBack });
-    // The panel: the fine print, in order of use; Motion toggles without closing it.
-    await page.click('#title-info');
-    await page.waitForSelector('#title-info-dialog[open]');
-    const ids = ['motion-toggle', 'feedback-note', 'build-stamp', 'privacy-note', 'credits'];
-    const panel = await page.evaluate((ids) => {
-      const d = document.getElementById('title-info-dialog'), els = ids.map((id) => document.getElementById(id));
-      return { focus: document.activeElement?.id, foot: !!d.querySelector('#title-foot'), inside: els.map((e) => !!e && d.contains(e)), ordered: els.every((e, k) => k === 0 || (els[k - 1] && e && (els[k - 1].compareDocumentPosition(e) & 4 /* follows */))),
-        text: d.textContent, label: document.getElementById(d.getAttribute('aria-labelledby') ?? '')?.textContent ?? '' };
-    }, ids);
-    const motionWas = await page.textContent('#motion-toggle');
+    // Settings (BACKLOG 94): its own screen; the fine print sits under About, Credits and Feedback; Motion toggles in place.
+    await titleInfo(page);
+    const panel = await page.evaluate(() => ({ focus: document.activeElement?.id, label: document.getElementById('settings-title')?.textContent ?? '', motion: !!document.querySelector('#settings-options #motion-toggle') }));
+    const motionWas = await page.getAttribute('#motion-toggle', 'aria-checked');
     await page.click('#motion-toggle');
-    const toggled = await page.evaluate(() => ({ open: !!document.querySelector('#title-info-dialog[open]'), focus: document.activeElement?.id, text: document.getElementById('motion-toggle')?.textContent ?? '' }));
+    const toggled = { open: !!(await page.$('#settings')), focus: await page.evaluate(() => document.activeElement?.id), text: await page.getAttribute('#motion-toggle', 'aria-checked') };
     await page.click('#motion-toggle');
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('#title-info-dialog', { state: 'detached' });
+    const panes = {};
+    for (const [tab, ids] of [['about', ['title-foot', 'build-stamp', 'privacy-note']], ['credits', ['credits']], ['feedback', ['feedback-note']]]) {
+      await titleInfo(page, tab);
+      panes[tab] = await page.evaluate((ids) => ({ inside: ids.map((id) => !!document.querySelector(`.settings-pane #${id}`)), text: document.querySelector('.settings-pane')?.textContent ?? '' }), ids);
+    }
+    await settingsBack(page);
     const panelBack = await page.evaluate(() => document.activeElement?.id);
-    if (panel.focus !== 'motion-toggle' || !panel.foot || !panel.inside.every(Boolean) || !panel.ordered || !/© 2026/.test(panel.text) || !/Settings & info/.test(panel.label)
-      || !toggled.open || toggled.focus !== 'motion-toggle' || toggled.text === motionWas || panelBack !== 'title-info') bad.push({ panel: { ...panel, text: panel.text.slice(0, 200) }, toggled, panelBack });
+    if (panel.focus !== 'tab-options' || !panel.motion || panel.label.trim() !== 'Settings' || !Object.values(panes).every((p) => p.inside.every(Boolean)) || !/© 2026/.test(panes.about.text)
+      || !toggled.open || toggled.focus !== 'motion-toggle' || toggled.text === motionWas || panelBack !== 'title-info') bad.push({ panel, toggled, panes: JSON.stringify(panes).slice(0, 300), panelBack });
     // Other saves: Load Game.
     await page.click('#continue');
     await page.click('#other-saves');
@@ -14050,11 +14061,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (left) bad.push({ left });
     await ctx.close();
     check(bad.length === 0 && errors.length === 0,
-      `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings & info (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
+      `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
   }
   // 230. The match show opens after a big Saturday's Run (the match-show plan, Task 7): the bout line, a painted frame,
   // then Show results now closes it onto the results from the top, and the results' arena reveal plays only after that. Sound is
-  // toggled mid-show: the button's aria-pressed changes at once, and the title's Settings & info agrees after.
+  // toggled mid-show: the button's aria-pressed changes at once, and the title's Settings agrees after.
   {
     const { ctx, page, errors } = await toShowRun(browser);
     await showUp(page);
@@ -14077,11 +14088,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.reload();
     await titleInfo(page);
     await page.waitForSelector('#sound-toggle');
-    const foot = await page.evaluate(() => ({ pressed: document.querySelector('#sound-toggle').getAttribute('aria-pressed'), label: document.querySelector('#sound-toggle').textContent }));
+    const foot = await page.evaluate(() => ({ pressed: document.querySelector('#sound-toggle').getAttribute('aria-checked'), label: document.querySelector('#sound-toggle').textContent }));
     await ctx.close();
     check(open.modal && total >= 2 && /^Bout 1 of \d+/.test(open.live) && first.length > 0 && painted === true && open.sound === 'true' && behind.scene && behind.anim === 0
       && muted.pressed === 'false' && muted.stored === 'off' && /off/.test(muted.label)
-      && topOk(top) && !file.show && file.results && after.results && after.anim > 0 && foot.pressed === 'false' && foot.label === 'Sound: off' && errors.length === 0,
+      && topOk(top) && !file.show && file.results && after.results && after.anim > 0 && foot.pressed === 'false' && /Off$/.test(foot.label.trim()) && errors.length === 0,
       `a big Saturday's Run opens the match show on its first bout with a painted frame; Show results now lands on the results from the top (no Show File opens, its link is there), whose arena reveal plays once the show is gone; Sound toggled mid-show agrees in the footer (${JSON.stringify({ open, first, painted, behind, muted, top, file, after, foot, errors })})`);
   }
   // 231. Next bout and Escape, on a 360 × 800 phone (Task 7): the Next bout button moves from bout to bout; the dialog
@@ -14706,79 +14717,221 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(phone.below && phone.beforeNext && phone.width <= 390 && errors.length === 0, `at 390 px the poster opens under its row (${JSON.stringify(phone)})`);
     await ctx.close();
   }
-  // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
-  // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
-  // closes on a choice (focus to the title, the summary naming the storyline) and on Escape (focus back to the summary);
-  // at 1280×800 and 1440×900 the whole setup of the sandbox and of each storyline fits with no page scroll, Start in view;
-  // and a phone has no sideways overflow.
+  // 247. New Game as a campaign catalog (BACKLOG 94 pass 1): seven numbered rows, A year from scratch first, the storylines
+  // under one "Or start from a storyline · Beta" label, each with its length; the arrows choose a row as radios do;
+  // Advanced is closed until a bad territory number opens it; a game in progress still asks before it's replaced; and on
+  // a phone the chosen campaign opens under its row with nothing scrolling sideways.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.click('#new-game');
+    const cat = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#campaigns label.campaign')];
+      const len = (id) => document.querySelector(`label[for="scenario-${id}"] .cg-len`)?.textContent ?? '';
+      return { radios: document.querySelectorAll('#campaigns input[name="scenario"]').length, first: rows[0]?.querySelector('.t')?.textContent ?? '', nums: rows.map((r) => r.querySelector('.cg-num')?.textContent).join(' '),
+        sub: document.querySelectorAll('.cg-sub').length, subText: document.querySelector('.cg-sub')?.textContent ?? '', beta: rows.some((r) => /Beta scenario/.test(r.textContent)),
+        road: len('road-to-december'), sandbox: len('sandbox-year'), menu: !!document.getElementById('story-menu'), advancedOpen: document.getElementById('advanced')?.open ?? null,
+        kicker: document.getElementById('scenario-badge')?.textContent ?? '', cols: (() => { const d = document.getElementById('campaign-detail')?.getBoundingClientRect(); const r = rows[0]?.getBoundingClientRect(); return !!d && !!r && d.left >= r.right; })() };
+    });
+    check(cat.radios === 7 && /^a year from scratch$/i.test(cat.first) && cat.nums === '01 02 03 04 05 06 07' && cat.sub === 1 && /Or start from a storyline · Beta/.test(cat.subText) && !cat.beta
+      && /^\d+ weeks$/.test(cat.road) && cat.sandbox === 'Year after year' && !cat.menu && cat.advancedOpen === false && cat.kicker === 'The 1950s' && cat.cols && errors.length === 0,
+      `New Game lists seven numbered campaigns beside the chosen one, the storylines under one label (${JSON.stringify(cat)})`);
+    // Start, the one primary, is in the window on a laptop without scrolling (the final review: a detail that clipped
+    // with overflow: hidden held the sticky bar inside itself, below the fold).
+    const reach = [];
+    for (const vp of [{ width: 1366, height: 768 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(vp);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      reach.push(await page.$eval('#start-scenario', (b) => { const r = b.getBoundingClientRect(); return { h: window.innerHeight, top: Math.round(r.top), bottom: Math.round(r.bottom) }; }));
+    }
+    check(reach.every((r) => r.top >= 0 && r.bottom <= r.h), `Start is in the window at 1366×768 and 1280×800 without scrolling (${JSON.stringify(reach)})`);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    // The arrows choose, as radios do: down from the sandbox is Road to December, chosen and focused.
+    await page.focus('#scenario-sandbox-year');
+    await page.keyboard.press('ArrowDown');
+    const arrow = { checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id), focus: await page.evaluate(() => document.activeElement?.id), title: await page.textContent('#scenario-title') };
+    check(arrow.checked === 'scenario-road-to-december' && arrow.focus === 'scenario-road-to-december' && arrow.title === 'Road to December' && errors.length === 0, `ArrowDown chooses the next campaign (${JSON.stringify(arrow)})`);
+    // A bad territory number with Advanced closed: Start opens Advanced, says why, and puts focus on the number.
+    await page.click('#advanced summary');
+    await page.fill('#seed', '0');
+    await page.click('#advanced summary');
+    await page.click('#start-scenario');
+    const bad = { open: await page.$eval('#advanced', (d) => d.open), error: await page.isVisible('#seed-error'), focus: await page.evaluate(() => document.activeElement?.id) };
+    check(bad.open && bad.error && bad.focus === 'seed' && errors.length === 0, `a bad territory number opens Advanced and focuses it (${JSON.stringify(bad)})`);
+    await page.fill('#seed', '');
+    // A game in progress: Start asks before replacing it.
+    await page.click('#scenario-road-to-december');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    await page.click('#start-scenario');
+    const replace = await page.isVisible('#confirm-replace');
+    check(replace && errors.length === 0, 'with a game in progress, Start asks before replacing it');
+    await page.click('#cancel-replace');
+    // On a phone: one column, the chosen campaign under its row, nothing sideways.
+    const phone = [];
+    for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+      await page.setViewportSize(vp);
+      for (const id of ['sandbox-year', 'three-saturdays']) {
+        await page.click(`#scenario-${id}`);
+        phone.push(await page.evaluate((id) => {
+          const row = document.querySelector(`label[for="scenario-${id}"]`), d = document.getElementById('campaign-detail');
+          return { id, w: window.innerWidth, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, next: row?.nextElementSibling === d, below: !!d && !!row && d.getBoundingClientRect().top >= row.getBoundingClientRect().bottom - 1 };
+        }, id));
+      }
+    }
+    check(phone.every((p) => p.sw <= p.cw && p.next && p.below) && errors.length === 0, `on a phone the chosen campaign opens under its row, nothing scrolls sideways (${JSON.stringify(phone)})`);
+    await ctx.close();
+  }
+  // 248. Settings as an options screen (BACKLOG 94 pass 1): the title's Settings opens a screen of four tabs on Options,
+  // where Sound and Motion are switches; a switch keeps its tab and focus and is kept in this browser; the arrows and End
+  // move between tabs; Back returns to the title's Settings link; no dialog is left; and a phone has no sideways scroll.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.click('#title-info');
+    await page.waitForSelector('#settings');
+    const open0 = await page.evaluate(() => ({ tabs: document.querySelectorAll('#settings [role="tab"]').length, options: document.getElementById('tab-options')?.getAttribute('aria-selected'),
+      focus: document.activeElement?.id, sound: document.getElementById('sound-toggle')?.getAttribute('role'), motion: document.getElementById('motion-toggle')?.getAttribute('role'),
+      link: document.getElementById('title-info')?.textContent ?? null, dialog: !!document.getElementById('title-info-dialog') }));
+    const was = await page.getAttribute('#motion-toggle', 'aria-checked');
+    await page.click('#motion-toggle');
+    const flipped = { checked: await page.getAttribute('#motion-toggle', 'aria-checked'), focus: await page.evaluate(() => document.activeElement?.id), options: await page.getAttribute('#tab-options', 'aria-selected') };
+    check(open0.tabs === 4 && open0.options === 'true' && open0.focus === 'tab-options' && open0.sound === 'switch' && open0.motion === 'switch' && !open0.dialog
+      && flipped.checked !== was && flipped.focus === 'motion-toggle' && flipped.options === 'true' && errors.length === 0,
+      `Settings opens on Options with Sound and Motion as switches; a switch keeps its tab and focus (${JSON.stringify({ open0, was, flipped })})`);
+    await page.reload();
+    await page.waitForSelector('#title-info');
+    const linkText = (await page.textContent('#title-info')).trim();
+    await page.click('#title-info');
+    await page.waitForSelector('#settings');
+    const kept = await page.getAttribute('#motion-toggle', 'aria-checked');
+    await page.focus('#tab-options');
+    await page.keyboard.press('ArrowRight');
+    const about = { selected: await page.getAttribute('#tab-about', 'aria-selected'), focus: await page.evaluate(() => document.activeElement?.id), build: await page.isVisible('#build-stamp') };
+    await page.keyboard.press('End');
+    const end = { selected: await page.getAttribute('#tab-feedback', 'aria-selected'), focus: await page.evaluate(() => document.activeElement?.id), note: await page.isVisible('#feedback-note') };
+    check(linkText === 'Settings' && kept === flipped.checked && about.selected === 'true' && about.focus === 'tab-about' && about.build && end.selected === 'true' && end.focus === 'tab-feedback' && end.note && errors.length === 0,
+      `Motion is kept after a reload; ArrowRight and End move between the tabs (${JSON.stringify({ linkText, kept, about, end })})`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    await page.click('#settings-back');
+    await page.waitForSelector('#title-info');
+    const back = { focus: await page.evaluate(() => document.activeElement?.id), settings: !!(await page.$('#settings')), dialog: !!(await page.$('#title-info-dialog')) };
+    check(phone.sw <= phone.cw && back.focus === 'title-info' && !back.settings && !back.dialog && errors.length === 0, `Back returns to the title's Settings link; no sideways scroll at 390 px (${JSON.stringify({ phone, back })})`);
+    await ctx.close();
+  }
+  // 249. Continue resumes at once (BACKLOG 94 pass 1): the title names the game under the menu ("Harbor City Wrestling —
+  // Week N, 1952"), one click on Continue reaches Home with no card ever opened, and only a save that must be rebuilt on
+  // this version opens the card, with its rebuild note. The menu and the line under it carry no dotted strings.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.reload();
+    await page.waitForSelector('#continue');
+    const what = ((await page.$eval('#continue-what', (e) => e.textContent).catch(() => '')) ?? '').trim();
+    const dots = await page.evaluate(() => [...document.querySelectorAll('.title-screen .menu, #continue-what')].map((e) => e.textContent).filter((t) => t.includes(' · ')));
+    const popup = await page.getAttribute('#continue', 'aria-haspopup');
+    await page.evaluate(() => { window.__cardSeen = false; new window.MutationObserver(() => { if (document.getElementById('continue-menu')) window.__cardSeen = true; }).observe(document.body, { childList: true, subtree: true }); });
+    await page.click('#continue');
+    const home = !!(await page.raw.waitForSelector('#home', { timeout: 60000 }).catch(() => null));
+    const cardSeen = await page.evaluate(() => window.__cardSeen);
+    // A save made on an older version: Continue opens its card, which says it's rebuilt.
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#continue');
+    await page.click('#continue');
+    const card = !!(await page.waitForSelector('#continue-menu[open]', { timeout: 3000 }).catch(() => null));
+    const rebuild = card && await page.isVisible('#continue-rebuild');
+    const cardDots = card ? await page.$eval('#continue-menu-detail', (e) => [...e.querySelectorAll('p')].map((p) => p.textContent).filter((t) => t.includes(' · '))) : ['no card'];
+    await ctx.close();
+    check(/^Harbor City Wrestling — Week \d+, 1952$/.test(what) && dots.length === 0 && popup === null && home && !cardSeen && card && rebuild && cardDots.length === 0 && errors.length === 0,
+      `Continue resumes at once with the game named under the menu, and only a save to rebuild opens its card (${JSON.stringify({ what, dots, popup, home, cardSeen, card, rebuild, cardDots, errors })})`);
+  }
+  // 250. Save As as a save screen (BACKLOG 94 pass 1): a small poster of the game, New save, and this career's saves to save
+  // over (newest first; another game's saves never listed), asking first; Replace keeps the slot's name, and a browser
+  // too full to take it leaves the slot as it was. Export is a quiet link, and the ratings note shows once it's pressed.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const slots = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-slot')).map((k) => { const v = localStorage.getItem(k); return { key: k, meta: JSON.parse(v.slice(0, v.indexOf('\n'))), value: v }; }));
+    const open = async () => { await page.click('#save-as'); await page.waitForSelector('#save-name'); };
+    await open();
+    const first = { poster: (await page.textContent('#save-poster-mini').catch(() => '')) ?? '', career: !!(await page.$('#career-saves')), contents: !!(await page.$('#save-contents')), exportLink: /link/.test((await page.getAttribute('#export-current', 'class')) ?? '') };
+    for (const name of ['One', 'Two']) {
+      if (!(await page.$('#save-name'))) await open();
+      await page.fill('#save-name', name);
+      await page.click('#save-confirm');
+      await page.waitForTimeout(30);
+    }
+    // Another game's save, injected: never listed here.
+    await page.evaluate(() => {
+      const k = Object.keys(localStorage).find((x) => x.startsWith('payoff-save-slot')); const v = localStorage.getItem(k), nl = v.indexOf('\n');
+      const data = JSON.parse(v.slice(nl + 1)); data.run.id = 'another-game';
+      localStorage.setItem('payoff-save-slot-zz-other', `${JSON.stringify({ id: 'slot-zz-other', kind: 'slot', name: 'Elsewhere', savedAt: Date.now() + 5 })}\n${JSON.stringify(data)}`);
+    });
+    await open();
+    const listed = await page.$$eval('#career-saves button[id^="save-pick-"]', (bs) => bs.map((b) => b.textContent.replace(/\s+/g, ' ').trim()));
+    const one = (await slots()).find((x) => x.meta.name === 'One');
+    // Save over: asked first; Keep it changes nothing.
+    await page.click(`#save-pick-${one.meta.id}`);
+    await page.click('#save-over');
+    const ask = { text: (await page.textContent('#career-saves')).replace(/\s+/g, ' '), focus: await page.evaluate(() => document.activeElement?.id) };
+    await page.click('#save-over-cancel');
+    const kept = (await slots()).length;
+    await page.waitForTimeout(20);
+    await page.click(`#save-pick-${one.meta.id}`);
+    await page.click('#save-over');
+    await page.click('#save-over-confirm');
+    const notice = await page.textContent('#app');
+    const after = await slots();
+    const oneAfter = after.find((x) => x.meta.id === one.meta.id);
+    // A browser too full to take it: the slot stays byte for byte, and the no-room notice shows.
+    await page.evaluate(() => { const orig = Storage.prototype.setItem; window.__origSet = orig; Storage.prototype.setItem = function (k, v) { if (k.startsWith('payoff-save-')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
+    const before = (await slots()).find((x) => x.meta.id === one.meta.id).value;
+    await open();
+    await page.click(`#save-pick-${one.meta.id}`);
+    await page.click('#save-over');
+    await page.click('#save-over-confirm');
+    const full = { same: (await slots()).find((x) => x.meta.id === one.meta.id).value === before, noRoom: /no room left/.test(await page.textContent('#app')) };
+    await page.evaluate(() => { Storage.prototype.setItem = window.__origSet; });
+    // Export: the ratings note shows once it's pressed; a phone has no sideways scroll.
+    await open();
+    // The status line is a live region before anything is said in it: it must be in the accessibility tree, not display: none.
+    const liveFirst = await page.$eval('#export-status', (p) => getComputedStyle(p).display !== 'none' && p.getAttribute('role') === 'status');
+    check(liveFirst, 'Save As: the export status is a live region in the accessibility tree before Export is pressed');
+    await page.click('#export-current');
+    const contents = await page.isVisible('#save-contents');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    const sideways = await page.evaluate(() => document.scrollingElement.scrollWidth > window.innerWidth || [...document.querySelectorAll('#file-dialog *')].some((e) => e.getBoundingClientRect().right > window.innerWidth + 1));
+    await ctx.close();
+    check(/Harbor City Wrestling/.test(first.poster) && !first.career && !first.contents && first.exportLink
+      && listed.length === 2 && /^Two/.test(listed[0]) && /^One/.test(listed[1]) && /Replace “One” with this week\?/.test(ask.text) && kept === 3
+      && after.length === 3 && oneAfter.meta.name === 'One' && oneAfter.meta.savedAt > one.meta.savedAt && /Saved over “One”/.test(notice)
+      && full.same && full.noRoom && contents && !sideways && errors.length === 0,
+      `Save As: a small poster, this career's saves newest first (not another game's), save over asks first and keeps the name, a full browser leaves the slot as it was, and Export shows the ratings note when pressed (${JSON.stringify({ first, listed, ask, kept, n: after.length, name: oneAfter?.meta.name, grew: oneAfter && oneAfter.meta.savedAt > one.meta.savedAt, full, contents, sideways, errors }).slice(0, 1600)})`);
+  }
+  // 226. New Game opens on the sandbox (D225, kept by BACKLOG 94 pass 1): A year from scratch is chosen, its Start reading
+  // "Go to the draft"; every press of New Game opens on it again; the booking style follows the scenario; and on a phone
+  // no campaign scrolls sideways.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('#new-game');
-    const open0 = () => page.$eval('#story-menu', (d) => d.open);
-    const first = { title: await page.textContent('#scenario-title'), start: (await page.textContent('#start-scenario')).trim(), summary: (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim(),
-      hidden: !(await page.isVisible('#scenario-three-saturdays')), open: await open0(), rows: await page.$$eval('.scenario-item', (r) => r.length), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
-    await page.click('#story-menu-summary');
-    const listed = { open: await open0(), rows: await page.$$eval('#story-menu .scenario-item', (r) => r.filter((e) => e.getBoundingClientRect().height > 0).length), visible: await page.isVisible('#scenario-three-saturdays'),
-      firstRow: await page.$eval('#story-menu .scenario-item .t', (e) => e.textContent) };
+    const first = { title: await page.textContent('#scenario-title'), start: (await page.textContent('#start-scenario')).trim(), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
     const ids = await page.$$eval('input[name="scenario"]', (r) => r.map((i) => i.id));
-    const sat = await page.$eval('label[for="scenario-three-saturdays"] .t', (e) => e.textContent);
-    await page.click('#scenario-three-saturdays');
-    const chose = { open: await open0(), title: await page.textContent('#scenario-title'), focus: await page.evaluate(() => document.activeElement?.id), summary: (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim() };
-    // Real input only from here (D225). The keyboard browses without choosing: Enter on the summary opens, Tab reaches the
-    // checked row, the arrows move between rows (nothing chosen, menu open), Enter or Space on a row chooses it and closes.
-    const focusId = () => page.evaluate(() => document.activeElement?.id);
-    const titleOf = (id) => page.$eval(`label[for="${id}"] .t`, (e) => e.textContent);
-    await page.click('#scenario-sandbox-year');
-    await page.evaluate(() => document.getElementById('story-menu-summary').focus());
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Tab');
-    const kb0 = { open: await open0(), focus: await focusId() };
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    const kb1 = { open: await open0(), focus: await focusId(), title: await page.textContent('#scenario-title'), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
-    await page.keyboard.press('Enter');
-    const kbEnter = { open: await open0(), focus: await focusId(), title: await page.textContent('#scenario-title'), want: await titleOf('scenario-first-champion') };
-    await page.keyboard.press('Shift+Tab');
-    await page.evaluate(() => document.getElementById('story-menu-summary').focus());
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('Space');
-    const kbSpace = { open: await open0(), focus: await focusId(), title: await page.textContent('#scenario-title'), want: await titleOf('scenario-road-to-december') };
-    // Tab out of an open menu closes it, so focus never sits on a control the panel covers.
-    await page.evaluate(() => document.getElementById('story-menu-summary').focus());
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    const tabOut = { open: await open0(), focus: await focusId() };
-    // A click on a control that redraws the page closes the menu and it stays shut: Random territory, Hard.
-    await page.click('#story-menu-summary');
-    await page.click('#random-territory');
-    const rand = await open0();
-    await page.click('#story-menu-summary');
-    await page.click('#difficulty-hard');
-    const hard = await open0();
-    // Leaving New Game with it open: it doesn't come back open.
-    await page.click('#story-menu-summary');
-    await page.click('#back-to-title');
-    await page.click('#new-game');
-    const left = await open0();
-    // A click on empty page closes it and focus goes back to the summary; Escape does the same.
-    await page.click('#story-menu-summary');
-    await page.mouse.click(5, 5);
-    const clicked = { open: await open0(), focus: await focusId() };
-    await page.click('#story-menu-summary');
-    await page.keyboard.press('Escape');
-    const esc = { open: await open0(), focus: await focusId() };
-    // Every press of New Game opens on the sandbox again, whatever was chosen before (D225).
     await page.click('#scenario-tv-bids');
     await page.click('#back-to-title');
     await page.click('#new-game');
-    const again = { title: await page.textContent('#scenario-title'), summary: (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim(), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
+    const again = { title: await page.textContent('#scenario-title'), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
     // The booking style follows the scenario: a storyline's own default shows when it is chosen, and the next New Game has
     // the sandbox's again.
-    const styleOf = async () => { await page.click('#customize summary'); const v = await page.$eval('#feature-style input:checked', (i) => i.value); await page.click('#customize summary'); return v; };
+    const styleOf = () => page.$eval('#feature-style input:checked', (i) => i.value);
     const style = { sandbox: await styleOf() };
     await page.click('#scenario-vacant-belt');
     style.storyline = await styleOf();
@@ -14786,31 +14939,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#new-game');
     style.again = await styleOf();
     style.ok = style.sandbox === 'balanced' && style.storyline === 'feud' && style.again === 'balanced';
-    await page.click('#scenario-sandbox-year');
-    const fits = [];
-    for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
-      await page.setViewportSize(vp);
-      for (const id of ids) {
-        await page.click(`#${id}`);
-        await page.evaluate(() => window.scrollTo(0, 0));
-        const m = await page.evaluate(() => { const r = document.getElementById('start-scenario').getBoundingClientRect(); return { sh: document.documentElement.scrollHeight, ih: window.innerHeight, top: r.top, bottom: r.bottom, left: r.left, right: r.right, iw: window.innerWidth }; });
-        if (!(m.sh <= m.ih + 1 && m.top >= 0 && m.bottom <= m.ih && m.left >= 0 && m.right <= m.iw)) fits.push({ vp: `${vp.width}x${vp.height}`, id, ...m });
-      }
-    }
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = [];
     for (const id of ids) { await page.click(`#${id}`); const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })); if (w.sw > w.iw + 1) phone.push({ id, ...w }); }
-    await page.click('#story-menu-summary');
-    const phoneOpen = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
     await ctx.close();
-    check(first.title === 'A year from scratch' && first.start === 'Go to the draft' && first.summary === 'Storylines' && first.hidden && !first.open && first.checked === 'scenario-sandbox-year'
-      && listed.open && listed.rows === 7 && listed.visible && listed.firstRow === 'A year from scratch' && ids.length === 7 && ids[0] === 'scenario-sandbox-year'
-      && sat === 'Three Saturdays' && !chose.open && chose.title === 'Three Saturdays' && chose.focus === 'scenario-title' && chose.summary === 'Storyline: Three Saturdays'
-      && again.title === 'A year from scratch' && again.summary === 'Storylines' && again.checked === 'scenario-sandbox-year'
-      && kb0.open && kb0.focus === 'scenario-sandbox-year' && kb1.open && kb1.focus === 'scenario-first-champion' && kb1.title === 'A year from scratch' && kb1.checked === 'scenario-sandbox-year'
-      && !kbEnter.open && kbEnter.focus === 'scenario-title' && kbEnter.title === kbEnter.want && !kbSpace.open && kbSpace.focus === 'scenario-title' && kbSpace.title === kbSpace.want
-      && !tabOut.open && tabOut.focus === 'back-to-title' && !rand && !hard && !left && !clicked.open && clicked.focus === 'story-menu-summary' && !esc.open && esc.focus === 'story-menu-summary' && style.ok && fits.length === 0 && phone.length === 0 && phoneOpen.sw <= phoneOpen.iw + 1 && errors.length === 0,
-      `New Game opens on the sandbox with the storylines behind one menu, and fits one screen at 1280×800 and 1440×900 (${JSON.stringify({ first, listed, ids, chose, again, kb0, kb1, kbEnter, kbSpace, tabOut, rand, hard, left, clicked, esc, style, fits, phone, phoneOpen, errors })})`);
+    check(first.title === 'A year from scratch' && first.start === 'Go to the draft' && first.checked === 'scenario-sandbox-year' && ids.length === 7 && ids[0] === 'scenario-sandbox-year'
+      && again.title === 'A year from scratch' && again.checked === 'scenario-sandbox-year' && style.ok && phone.length === 0 && errors.length === 0,
+      `New Game opens on the sandbox every time, the style follows the scenario, and no campaign scrolls sideways on a phone (${JSON.stringify({ first, ids, again, style, phone, errors })})`);
   }
   // 218. A time-limit draw has no winner (BACKLOG 91, the 0.66.0 playtest): two wrestlers picked by hand, Draw chosen with
   // no winner, and the bout locks; the winner step closes and says why.
@@ -14847,7 +14982,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-three-saturdays');
-    await page.click('#customize summary');
+    await page.click('#advanced summary');
     await page.fill('#seed', '2');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });

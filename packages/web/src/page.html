@@ -446,6 +446,21 @@ details.more-details > p { margin: 2px 0; }
 .sp-confirm { border: 1px solid var(--bad); background: var(--bad-bg); border-radius: 4px; padding: 10px 12px; display: grid; gap: 8px; }
 .sp-confirm p { margin: 0; font-weight: 600; }
 .sp-confirm .row { gap: 10px; flex-wrap: wrap; }
+/* Save As as a save screen (BACKLOG 94): Load Game's poster and rows at a smaller size. */
+.save-sheet h3 { margin: 2px 0 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.save-poster-mini { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); min-width: 0; }
+.spm-text { display: grid; gap: 2px; min-width: 0; }
+.spm-head, .spm-sub { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.spm-promo { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .05em; overflow-wrap: anywhere; }
+.spm-week { font-weight: 700; }
+.spm-sub { color: var(--muted); font-size: 13.5px; }
+.career-saves { display: grid; gap: 8px; }
+.career-saves ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.career-saves .save-pick { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; }
+.career-saves .sv-name { font-weight: 600; overflow-wrap: anywhere; }
+.career-saves .sv-when { font-size: 12.5px; color: var(--muted); }
+.save-foot { display: grid; gap: 4px; justify-items: start; }
+.save-foot p:empty { margin: 0; min-height: 0; }
 .load-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
 .load-local { max-width: 460px; display: grid; gap: 4px; }
 .load-local p { margin: 0; }
@@ -1211,6 +1226,7 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .title-hero.painted .menu { width: min(100%, 37cqw); display: flex; flex-wrap: wrap; margin: 0; gap: .8cqw; }
   .title-hero.painted .menu > .menu-item { flex: 1 1 auto; }
   .title-hero.painted .menu > .title-more { flex: 1 0 100%; }
+  .title-hero.painted .menu > .continue-what { flex: 1 0 100%; font-size: max(12px, 1.1cqw); color: rgba(228, 230, 235, .78); }
   .title-hero.painted .menu button { padding: .65cqw 10px; font-size: max(13px, 1.3cqw); white-space: nowrap; }
   .title-hero.painted .menu button:not(.primary, .link) { background: rgba(228, 230, 235, .06); border-color: rgba(228, 230, 235, .4); color: #e4e6eb; box-shadow: none; }
   .title-hero.painted .menu button:not(.primary, .link):hover { background: rgba(228, 230, 235, .14); border-color: #e4e6eb; }
@@ -1553,6 +1569,8 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .menu .title-more { justify-self: center; }
 .menu button.link { width: auto; padding: 2px 0; font-size: 13px; text-align: center; }
 .menu-item .note { font-size: 12.5px; }
+/* The game Continue resumes, named under the menu (BACKLOG 94). */
+.menu > .continue-what { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--ink-2); }
 /* Under the menu, in its column: the rare states (D222), then the beta's playtests and replies. */
 .title-rare { width: min(100%, 1100px); display: grid; justify-items: center; gap: 12px; container-type: inline-size; }
 .title-rare > * { width: min(100%, 26rem); }
@@ -1573,7 +1591,45 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
   .title-hero.painted .cover-col { position: relative; z-index: 1; }
   .title-hero.painted ~ .title-rare > *, .title-hero.painted ~ .title-beta { position: relative; background: var(--surface); color: var(--ink); border-radius: 6px; padding: 10px 14px; box-sizing: border-box; }
 }
-/* The title's card and Settings & info (D222): the page's dialog, narrower. */
+/* Settings (BACKLOG 94 pass 1): the system's own screen in the title's navy, tabs down the side (a row on a phone),
+   Sound and Motion as switches. The same navy in either theme. */
+body:has(.settings) { background: #142337; }
+.settings { --ink: #f3ead8; --ink-2: #e6dcc6; --muted: #aab6c8; --line: rgba(243, 234, 216, .16); --line-2: rgba(243, 234, 216, .32); --surface: #1b2d45; --sunken: #20354f; --accent-text: #f0b9a3; --focus: #f0b9a3;
+  color: var(--ink); max-width: 880px; margin: 0 auto; padding-top: 18px; display: grid; gap: 18px; }
+.settings-head { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
+.settings-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; line-height: 1; }
+.settings-head h2 { font-size: 18px; color: var(--ink-2); font-weight: 600; margin: 0; }
+.settings-head .quiet { margin-left: auto; color: var(--muted); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; font-size: 13.5px; }
+.settings-head .quiet:hover { color: var(--ink); }
+.settings-body { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; align-items: start; }
+.settings-tabs { display: grid; gap: 2px; }
+.settings-tabs [role="tab"] { background: none; border: 0; border-radius: 0; text-align: left; padding: 10px 14px; font-family: var(--display); font-weight: 750; font-size: 17px; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); box-shadow: inset 3px 0 0 transparent; }
+.settings-tabs [role="tab"]:hover { color: var(--ink); background: var(--sunken); }
+.settings-tabs [role="tab"][aria-selected="true"] { color: var(--ink); background: var(--surface); box-shadow: inset 3px 0 0 var(--p-red); }
+.settings-tabs [role="tab"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.settings-pane { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px 22px 22px; min-width: 0; }
+.settings-pane p { margin: 0; }
+.settings-pane .title-foot, .settings-pane #credits { display: grid; gap: 10px; font-size: 14px; color: var(--ink-2); }
+.set-head { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; color: var(--muted); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.set-text { display: grid; gap: 2px; min-width: 0; }
+.set-name { font-weight: 650; font-size: 16px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; flex: none; background: none; border: 0; padding: 4px; color: var(--ink); font-weight: 600; }
+.switch-track { position: relative; width: 44px; height: 24px; border-radius: 12px; background: rgba(243, 234, 216, .22); transition: background .15s; }
+.switch-knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #f3ead8; transition: transform .15s; }
+.switch.on .switch-track { background: var(--p-red); }
+.switch.on .switch-knob { transform: translateX(20px); }
+.switch-word { min-width: 2em; text-align: left; }
+.switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+:root[data-motion="off"] .switch-track, :root[data-motion="off"] .switch-knob { transition: none; }
+@media (max-width: 640px) {
+  .settings-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .settings-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line-2); }
+  .settings-tabs [role="tab"] { text-align: center; padding: 10px 4px; font-size: 15px; box-shadow: inset 0 -3px 0 transparent; }
+  .settings-tabs [role="tab"][aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--p-red); }
+  .settings-pane { padding: 14px 16px 18px; }
+}
+/* The title's Continue card (D222): the page's dialog, narrower. */
 .file-dialog.title-dialog { width: min(400px, calc(100vw - 32px)); gap: 14px; }
 .title-dialog p { margin: 0; }
 .cm-detail { display: grid; gap: 3px; color: var(--ink-2); }
@@ -1584,7 +1640,7 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .title-foot summary { cursor: pointer; }
 .title-foot details p { margin-top: 4px; }
 
-/* ---- New Game (D154, D225): one featured scene with its setup and Start, the scenarios behind the head row's Storylines menu ---- */
+/* ---- New Game (D154, BACKLOG 94 pass 1): the campaign catalog beside the chosen campaign's scene, its setup and Start ---- */
 .setup { display: grid; gap: 16px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
 /* The draft (D135 S4): meters, the pool's table, picked rows; on a phone, fewer columns and the meters stacked. */
 .draft { display: grid; gap: 14px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
@@ -1617,9 +1673,6 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 }
 .detail .victory > summary { font-weight: 600; }
 .victory ul { padding-left: 18px; margin-top: 6px; display: grid; gap: 3px; }
-.customize > summary { font-weight: 600; font-size: 14px; color: var(--ink-2); }
-.customize-body { margin-top: 10px; gap: 14px; }
-.customize-body > .field { max-width: 22rem; }
 
 .loading-screen { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; padding: 40px 0; }
 @media (prefers-reduced-motion: no-preference) { .panel.desk { animation: rise .2s ease-out; } @keyframes rise { from { opacity: .6; } to { opacity: 1; } } }
@@ -2348,28 +2401,29 @@ button:disabled .kbd-hint { opacity: .5; }
 .setup-head h2 { font-size: 18px; color: var(--ink-2); font-weight: 600; }
 .setup-head .quiet { margin-left: 0; color: var(--muted); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; font-size: 13.5px; }
 .setup-head .quiet:hover { color: var(--ink); }
-/* The storylines menu (D225): a quiet bordered button like Delegate…, its list a popover over the page. */
-.story-menu { margin-left: auto; }
-.story-menu > summary { list-style: none; cursor: pointer; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--surface); color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.story-menu > summary::-webkit-details-marker { display: none; }
-.story-menu .sm-caret { color: var(--muted); }
-.story-menu > summary:hover, .story-menu[open] > summary { border-color: var(--ink); }
-.story-menu > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.story-menu .sm-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 12; box-sizing: border-box; margin: 0; width: min(480px, 100%); max-height: min(78vh, 700px); overflow: auto; min-width: 0;
-  background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35); padding: 10px; }
-.story-menu .sm-sub { margin: 6px 2px 0; }
-@media (max-width: 640px) { .setup-head { flex-wrap: wrap; } .story-menu { order: 5; flex: 1 1 100%; margin-left: 0; } .story-menu > summary { display: block; } .setup-head .quiet { margin-left: auto; } }
-.scenario-list { display: grid; gap: 6px; }
-.scenario-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 1px 10px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; align-items: baseline; cursor: pointer; }
-.scenario-item > input { grid-row: 1 / span 3; align-self: start; margin-top: 3px; accent-color: var(--ink); }
-.scenario-item > .t, .scenario-item > .pitch, .scenario-item > .note { grid-column: 2; }
-.scenario-item .t { font-family: var(--display); font-weight: 750; font-size: 17px; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
-.scenario-item .pitch { color: var(--ink-2); font-size: 13.5px; line-height: 1.3; }
-.scenario-item .note { font-size: 12.5px; }
-.scenario-item:hover { border-color: var(--line-2); }
-.scenario-item.selected { background: var(--surface); border-color: var(--line-2); box-shadow: inset 4px 0 0 var(--ink), var(--shadow); }
-.scenario-item:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.detail.feature { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 0; display: grid; gap: 0; min-width: 0; overflow: hidden; }
+.setup-head .quiet { margin-left: auto; }
+/* The catalog (BACKLOG 94 pass 1): numbered rows like Load Game's saves, the chosen campaign beside them from 900px up,
+   under its row below that. The radio covers its row, unseen, so the arrows still choose. */
+.campaigns { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cg-list { display: grid; min-width: 0; }
+.cg-sub { margin: 14px 0 4px; padding-top: 10px; border-top: 1px solid var(--line-2); }
+.campaign { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 1px 10px; align-items: baseline; padding: 9px 10px 9px 13px; border-bottom: 1px solid var(--line); cursor: pointer; box-shadow: inset 3px 0 0 transparent; min-width: 0; }
+.campaign > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.campaign .cg-num { grid-row: 1 / span 2; font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--muted); }
+.campaign .t { grid-column: 2; font-family: var(--display); font-weight: 750; font-size: 17px; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
+.campaign .cg-len { grid-column: 3; grid-row: 1; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.campaign .pitch { grid-column: 2 / span 2; color: var(--ink-2); font-size: 13.5px; line-height: 1.3; }
+.campaign:hover { background: var(--sunken); }
+.campaign.selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.campaign.selected .cg-num { color: var(--ink); }
+.campaign:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+.cg-list > .detail { margin: 8px 0 14px; }
+@media (min-width: 900px) {
+  .cg-list { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); grid-template-rows: repeat(var(--rows), min-content) 1fr; column-gap: 24px; }
+  .cg-list > .campaign, .cg-list > .cg-sub { grid-column: 1; }
+  .cg-list > .detail { grid-column: 2; grid-row: 1 / -1; align-self: start; margin: 0; }
+}
+.detail.feature { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 0; display: grid; gap: 0; min-width: 0; overflow: clip; }
 /* The art and the title share one cell, so the scene grows to fit a long title: the art sits at the foot and the extra
    height above it is the scene's own sky. */
 .feature-stage { position: relative; display: grid; background: #141a29; container-type: inline-size; }
@@ -2409,9 +2463,12 @@ button:disabled .kbd-hint { opacity: .5; }
 .feature-body .lead { margin: 0; }
 .feature-body .span { margin: -4px 0 0; }
 .detail .victory > summary { font-weight: 600; }
-.setup-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 20px; align-items: end; margin-top: 14px; padding: 14px 20px 18px; border-top: 1px solid var(--line); background: var(--bg); }
-.setup-strip > :not(.setup-actions) { grid-column: 1; }
-.setup-strip > .setup-actions { grid-column: 2; grid-row: 1 / span 3; align-self: start; }
+.ng-setup { display: grid; gap: 14px; margin-top: 14px; padding: 14px 20px 18px; border-top: 1px solid var(--line); background: var(--bg); }
+.career-setup { gap: 12px; }
+.career-setup > h4 { margin: 0; }
+.advanced > summary { font-weight: 600; font-size: 14px; color: var(--ink-2); cursor: pointer; }
+.advanced-body { margin-top: 10px; gap: 12px; }
+.advanced-body > .field { max-width: 22rem; }
 fieldset.setting { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .segmented { display: inline-flex; width: max-content; max-width: 100%; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; background: var(--surface); }
@@ -2429,17 +2486,16 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .style-call p { margin: 2px 0; }
 .mast-style::before { content: '· '; }
 #difficulty-note { margin: 6px 0 0; max-width: 40rem; }
-.setup-strip input[type="checkbox"] { accent-color: var(--ink); }
-.setup-strip .territory { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
-.setup-strip .territory > p { margin: 0; }
+.ng-setup input[type="checkbox"] { accent-color: var(--ink); }
+.ng-setup .territory { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.ng-setup .territory > p { margin: 0; }
 .setup-actions { display: flex; }
+.detail > .setup-actions { position: sticky; bottom: 0; z-index: 3; justify-content: flex-end; padding: 10px 20px 14px; background: var(--bg); border-top: 1px solid var(--line); }
 .setup-actions .primary { min-width: 14rem; padding: 11px 20px; font-size: 15px; font-weight: 700; justify-content: center; }
 @media (max-width: 640px) {
-  .setup-strip { grid-template-columns: minmax(0, 1fr); }
-  .setup-strip > .setup-actions { grid-column: 1; grid-row: auto; }
   .setup-actions .primary { width: 100%; }
   /* Start in a low bar along the foot of the screen (D154), with the page padded so the bar never covers a control. */
-  .setup-strip > .setup-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 2px solid var(--ink); box-shadow: 0 -10px 20px -16px rgba(0, 0, 0, .5); }
+  .detail > .setup-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 2px solid var(--ink); box-shadow: 0 -10px 20px -16px rgba(0, 0, 0, .5); }
   .setup-actions .primary { padding: 10px 16px; }
   .setup { padding-bottom: 76px; }
   html:has(.setup-actions) { scroll-padding-bottom: 92px; }
