@@ -15,6 +15,16 @@ const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestle
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
 
 describe('checking a save', () => {
+  it('a save stuck on the held-Cards promos loads with each promo beside its speaker (the 0.66.0 iPad playtest, I340)', () => {
+    const stuck = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestlers: ['a', 'b'], plannedWinner: 'a', finish: 'clean', minutes: null }, { id: 'm2', wrestlers: ['c', 'd'], plannedWinner: 'c', finish: 'clean', minutes: null }], segments: [{ id: 'c1-S1', wrestlerId: 'a', focus: 'match', tone: 'over', at: { after: 'm2' } }] } };
+    const r = whole();
+    r.answers = { cards: stuck };
+    r.draft = { key: 'cards', week: world.week + 1, value: stuck };
+    const s = checkSave(r, id) as unknown as { answers: { cards: typeof stuck }; draft: { value: typeof stuck } };
+    expect(s.answers.cards.loop.segments[0]!.at).toEqual({ after: 'm1' });
+    expect(s.draft.value.loop.segments[0]!.at).toEqual({ after: 'm1' });
+    expect(s.answers.cards.loop.matches).toEqual(stuck.loop.matches);
+  });
   it('loads a whole save', () => {
     const s = checkSave(whole(), id);
     expect(typeof s).toBe('object');
@@ -233,6 +243,9 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
   });
   it('0.65.0\'s saves still load under 0.66.0 (D218)', () => {
     expect(COMPATIBLE_ENGINES).toContain('0.65.0');
+  });
+  it('0.66.0\'s saves still load under 0.66.1 (the 0.66.0 playtest)', () => {
+    expect(COMPATIBLE_ENGINES).toContain('0.66.0');
   });
   it('Saturday\'s own price (D199) needs the admission rules and a price on the steps', () => {
     const w = world as unknown as { promotion: object };

@@ -910,6 +910,8 @@ button.pay-open { font-variant-numeric: tabular-nums; }
   background: var(--tf-navy) linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(0, 0, 0, .14));
   box-shadow: 0 24px 60px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .07);
 }
+/* The Circuit tab's card is a .tf-sheet outside any dialog, so it takes the paper colours itself (the 0.66.0 playtest, proposal A). */
+.tf-sheet { --tf-paper: #e8dec9; --tf-ink: #242323; --tf-navy: #243248; --tf-ox: #742f35; --tf-rule: #b5a58a; --tf-muted: #5a5349; --tf-cream: #f3e9d6; }
 .file-dialog:is(.talent-file, .show-file)::backdrop { background: rgba(8, 10, 16, .55); }
 .tf-tabs { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 :is(.talent-file, .show-file) .tf-tab { display: inline-block; margin-left: 18px; padding: 7px 16px 6px; border-radius: 6px 6px 0 0; background: var(--tf-ox); color: var(--tf-cream); font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; }

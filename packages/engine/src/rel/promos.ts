@@ -18,7 +18,7 @@
  * set them (docs/PROMOS-REPORT.md).
  */
 import type { Constants } from '@payoff/constants';
-import type { Alignment, Card, Division, SegmentBooking } from '../model/types';
+import type { Alignment, Card, Division, MatchBooking, SegmentBooking } from '../model/types';
 import type { World } from '../model/world';
 import { sameDivision } from '../sim/card';
 import { starsFrom } from '../match/quality';
@@ -166,6 +166,24 @@ export interface PromoEffect {
   readonly closed?: { readonly lift: number; readonly towns: readonly string[] };
 }
 
+/**
+ * A card's promos placed legally on these bouts (`promoProblems`' place rule), for bouts that changed under them: a place
+ * that still holds stays; otherwise the promo goes to the same side of its speaker's own bout, or, with none, loses its
+ * place (it runs before the first match, where anyone may speak). Nothing else about a promo changes. Used when the
+ * owner's bouts come back after an Office change beside the booker's new promos.
+ */
+export function fitPromos(segments: readonly SegmentBooking[], matches: readonly Pick<MatchBooking, 'id' | 'wrestlers'>[]): SegmentBooking[] {
+  return segments.map((s) => {
+    const p = placeOf(s);
+    if (!p) return s;
+    const m = matches.find((x) => x.id === p.matchId);
+    if (m && (m.wrestlers.includes(s.wrestlerId) || (p.when === 'before' && s.targetId !== undefined && m.wrestlers.includes(s.targetId)))) return s;
+    const own = matches.find((x) => x.wrestlers.includes(s.wrestlerId));
+    const { at: _at, ...rest } = s;
+    return own ? { ...rest, at: p.when === 'after' ? { after: own.id } : { before: own.id } } : rest;
+  });
+}
+
 /** What `promoProblems` reads about the world. */
 export interface PromoCtx {
   /** Whether he can appear tonight: rostered, active, not held for an attraction's date. */
@@ -197,8 +215,8 @@ export function promoProblems(card: Pick<Card, 'id' | 'matches' | 'segments'>, r
     if (p) {
       const m = card.matches.find((x) => x.id === p.matchId);
       if (!m) out.push(`${card.id}: promo ${s.id} is placed by ${p.matchId}, which isn't on the card`);
-      else if (p.when === 'before' && !m.wrestlers.includes(who) && (t === undefined || !m.wrestlers.includes(t))) out.push(`${card.id}: promo ${s.id} before ${m.id} must have ${who} in that bout or aim at one of its two`);
-      else if (p.when === 'after' && !m.wrestlers.includes(who)) out.push(`${card.id}: promo ${s.id} after ${m.id} must be by one of its two`);
+      else if (p.when === 'before' && !m.wrestlers.includes(who) && (t === undefined || !m.wrestlers.includes(t))) out.push(`${card.id}: promo ${s.id} is placed before ${m.id}, a bout without ${who} or ${who}'s target`);
+      else if (p.when === 'after' && !m.wrestlers.includes(who)) out.push(`${card.id}: promo ${s.id} is placed after ${m.id}, a bout ${who} isn't in`);
     }
   }
   return out;

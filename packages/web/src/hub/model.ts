@@ -1,5 +1,6 @@
 import { LETTER_BANDS, feudGrade } from '@payoff/engine';
 import type { Call, Fighter, FrameFacts, HeatShown, HubFacts, NightFacts, View } from './facts';
+import { roadChip } from '../crowd-scope';
 
 /** Whole dollars from cents, as the masthead's own `dollars()` in main.ts words it. */
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
@@ -71,7 +72,7 @@ export type Tile =
   | { kind: 'date'; label: string; weeks: number; line: string | null; opens: 'headliner' | 'goals' }
   | { kind: 'goal'; line: string }
   | { kind: 'courier' };
-export interface Chip { key: 'heat' | 'price' | 'crowd'; label: string; value: string }
+export interface Chip { key: 'heat' | 'price' | 'house' | 'take' | 'seats' | 'sellout' | 'crowd'; label: string; value: string }
 export interface HubModel {
   /** `end`: "<booker> ends the feud tonight" while the call is open on a feud's planned end (spec §2), else null. */
   big: { state: BigState; night: string | null; line: string | null; pair: readonly [Fighter, Fighter] | null; chips: Chip[]; end: string | null };
@@ -115,6 +116,9 @@ const COUNT = ['No', 'One', 'Two', 'Three'];
 /** The big date's state (B3): the headliner chosen, or the feuds on the shortlist that could carry it. */
 function dateLine(d: NonNullable<HubFacts['date']>): string | null {
   if (!d.classic) return d.where;
+  // The 0.66.0 playtest (proposal A): "Headliner chosen" stood over a plan whose wrestler had left. Stopgap: proposal B's
+  // plan check replaces this.
+  if (d.headliner && d.headlinerOut) return `${d.headlinerOut}. Find a new headliner.`;
   if (d.headliner) return 'Headliner chosen.';
   return d.carry > 0 ? `No headliner yet. ${COUNT[d.carry] ?? d.carry} feud${d.carry === 1 ? '' : 's'} could carry it.` : 'No headliner yet.';
 }
@@ -126,14 +130,23 @@ export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
     // No change figure (B1): the heat as the Feuds view shows it, without last week's arrow.
     if (f.heat) chips.push({ key: 'heat', label: 'Feud heat', value: f.heat.text });
     if (f.price) chips.push({ key: 'price', label: 'Tickets', value: f.price });
-    if (f.crowd) chips.push({ key: 'crowd', label: 'Crowd a night', value: f.crowd });
+    // A Saturday's own house and gate, and the road's crowd apart (the 0.66.0 playtest: the road's figure stood under the
+    // Saturday's hall). The Classic has no house estimate, only its seats and a sellout's take; the road's figure names its
+    // nights (the 0.66.0 playtest (proposal A): a five-night total read as "a night", above the Classic's 4,000 seats).
+    if (f.classic) {
+      chips.push({ key: 'seats', label: 'Seats', value: f.classic.seats }, { key: 'sellout', label: 'At a sellout', value: f.classic.take });
+    } else {
+      if (f.house) chips.push({ key: 'house', label: 'Saturday house', value: f.house });
+      if (f.take) chips.push({ key: 'take', label: 'Gate', value: f.take });
+    }
+    if (f.road) chips.push({ key: 'crowd', ...roadChip(f.road) });
   }
   const tiles: Tile[] = [];
   if (f.star) tiles.push({ kind: 'star', id: f.star.id, name: f.star.name, power: String(Math.round(f.star.power)) });
   if (f.feud) tiles.push({ kind: 'feud', ...f.feud });
   if (f.gate) tiles.push({ kind: 'gate', figure: dollars(f.gate.lately), weeks: f.gate.weeks });
   if (f.goal) tiles.push({ kind: 'goal', line: f.goal.line });
-  else if (f.date) tiles.push({ kind: 'date', label: f.date.label, weeks: f.date.weeks, line: dateLine(f.date), opens: f.date.classic && !f.date.headliner ? 'headliner' : 'goals' });
+  else if (f.date) tiles.push({ kind: 'date', label: f.date.label, weeks: f.date.weeks, line: dateLine(f.date), opens: f.date.classic && (!f.date.headliner || f.date.headlinerOut) ? 'headliner' : 'goals' });
   if (f.courier) tiles.push({ kind: 'courier' });
   return {
     big: { state, night: nightLine(f.night), line: bigLine(f, state), pair: state === 'office-first' ? null : f.pair, chips,

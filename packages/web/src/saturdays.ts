@@ -2,7 +2,7 @@
  * Three Saturdays at the Office (D192): the owner's word on the visiting star, from the page's draft to the engine's
  * ask, and the lines that say his terms and his manager's answer. Pure, so it can be tested on its own.
  */
-import { attractionDatesLeft, attractionFee, calendarWeek, managerAnswer, type Attraction, type AttractionDeal, type ManagerAnswer, type VisitorAsk } from '@payoff/engine';
+import { attractionDatesLeft, attractionFee, calendarWeek, lossAgreedFor, managerAnswer, managerProblems, type Attraction, type AttractionDeal, type ManagerAnswer, type VisitorAsk } from '@payoff/engine';
 
 /** The Office's draft of the owner's word: a town per Saturday moved (week → town index), the counter, a loss asked. */
 export interface VisitorDraft { towns?: Record<string, number>; counter?: boolean; loss?: string }
@@ -62,6 +62,23 @@ export function answerFor(a: Attraction, local: string, now: number): ManagerAns
   return managerAnswer({ datesLeft: attractionDatesLeft(a, now) ?? Infinity, askedBefore: !!a.lossAsked, first }, a.manager);
 }
 
+/**
+ * What his manager won't allow on this week's cards, read before the week runs (D192): the engine's own rule, with a
+ * loss his manager agreed at this week's Office counted. The committed world gets that answer only when the week runs;
+ * the cards decision's view, the engine's after the Office's word, already says it (`lossAgreed`), so it is read there
+ * (check 129: an agreed loss was refused on the card and the week could not run).
+ */
+export function cardManagerProblems(cards: Parameters<typeof managerProblems>[0], attraction: (id: string) => Attraction | undefined,
+  view: { readonly roster: readonly { readonly id: string; readonly attraction?: { readonly lossAgreed?: true } | null }[] }, week: number, bigWeek: boolean,
+  name?: (id: string) => string): string[] {
+  const agreed = (id: string) => view.roster.some((r) => r.id === id && r.attraction?.lossAgreed === true);
+  const at = (id: string): Attraction | undefined => {
+    const a = attraction(id);
+    return a?.manager && !lossAgreedFor(a, week) && agreed(id) ? { ...a, lossAgreed: { week, fee: a.manager.fee } } : a;
+  };
+  return managerProblems(cards, at, week, bigWeek, name);
+}
+
 /** Why the manager said no, in a sentence. */
 export function refusalWords(r: Exclude<ManagerAnswer, { agreed: true }>['reason'], a: Attraction, local: string, name: (id: string) => string): string {
   const first = (a.met ?? []).find((m) => m.id === local);
@@ -85,9 +102,13 @@ export function visitorEventLine(p: { wrestlerId?: string; towns?: readonly Sat[
   return out.join(' ');
 }
 
-/** His date, as the week's results tell it: the house, the gate, his cut and what the office kept. */
-export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }): string =>
-  `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; his cut ${dollars(d.fee)}, and the office netted ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} on the night.`;
+/** His date, as the week's results tell it: the house, the gate, his cut and what the office kept before production and
+ * travel (the measure of the money ending; the night's own result takes them too, so the line says where it stops). */
+export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }, his: string): string =>
+  `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; ${his} cut ${dollars(d.fee)}, and the office kept ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} before production and travel.`;
+
+/** A Star Power gain as the page says it: whole points, signed ("+4", "−16"); a gain that rounds to nothing is "+0". */
+export const gainWords = (gain: number): string => { const g = Math.round(gain); return `${g < 0 ? '−' : '+'}${Math.abs(g)}`; };
 
 /** One line of the accountant's settlement: money in is positive, money out negative. */
 export interface SettlementRow { readonly key: string; readonly label: string; readonly cents: number }
@@ -97,7 +118,7 @@ export interface SettlementRow { readonly key: string; readonly label: string; r
  * hall, his guarantee, his share over the line and any fee for the finish out; what the office kept. The same sum the
  * engine nets in `visitorDates`.
  */
-export function settlementRows(show: { gate: number; concessions: number; payoffPool: number; rent: number }, deal: AttractionDeal, lossFee: number, who: string): SettlementRow[] {
+export function settlementRows(show: { gate: number; concessions: number; payoffPool: number; rent: number }, deal: AttractionDeal, lossFee: number, who: string, his: string): SettlementRow[] {
   const share = feeFor(deal, show.gate) - deal.guarantee || 0;
   const over = Math.max(0, show.gate - deal.over);
   const rows: SettlementRow[] = [
@@ -108,8 +129,8 @@ export function settlementRows(show: { gate: number; concessions: number; payoff
     { key: 'guarantee', label: `${who}'s guarantee`, cents: -deal.guarantee },
     { key: 'share', label: over > 0 ? `${who}'s share: ${Math.round(deal.share * 100)}% of ${dollars(over)} over ${dollars(deal.over)}` : `${who}'s share: the gate didn't pass ${dollars(deal.over)}`, cents: share ? -share : 0 },
   ];
-  if (lossFee > 0) rows.push({ key: 'loss', label: 'His manager\'s fee for the finish', cents: -lossFee });
-  rows.push({ key: 'net', label: 'The office kept', cents: rows.reduce((s, r) => s + r.cents, 0) });
+  if (lossFee > 0) rows.push({ key: 'loss', label: `${his[0]!.toUpperCase()}${his.slice(1)} manager's fee for the finish`, cents: -lossFee });
+  rows.push({ key: 'net', label: 'The office kept, before production and travel', cents: rows.reduce((s, r) => s + r.cents, 0) });
   return rows;
 }
 
