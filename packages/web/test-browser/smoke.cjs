@@ -14825,7 +14825,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const what = ((await page.$eval('#continue-what', (e) => e.textContent).catch(() => '')) ?? '').trim();
     const dots = await page.evaluate(() => [...document.querySelectorAll('.title-screen .menu, #continue-what')].map((e) => e.textContent).filter((t) => t.includes(' · ')));
     const popup = await page.getAttribute('#continue', 'aria-haspopup');
-    await page.evaluate(() => { window.__cardSeen = false; new MutationObserver(() => { if (document.getElementById('continue-menu')) window.__cardSeen = true; }).observe(document.body, { childList: true, subtree: true }); });
+    await page.evaluate(() => { window.__cardSeen = false; new window.MutationObserver(() => { if (document.getElementById('continue-menu')) window.__cardSeen = true; }).observe(document.body, { childList: true, subtree: true }); });
     await page.click('#continue');
     const home = !!(await page.raw.waitForSelector('#home', { timeout: 60000 }).catch(() => null));
     const cardSeen = await page.evaluate(() => window.__cardSeen);
