@@ -1494,9 +1494,8 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .title-foot summary { cursor: pointer; }
 .title-foot details p { margin-top: 4px; }
 
-/* ---- New Game (D154): scenarios as text on the left, one featured scene with its setup and Start on the right ---- */
+/* ---- New Game (D154, D225): one featured scene with its setup and Start, the scenarios behind the head row's Storylines menu ---- */
 .setup { display: grid; gap: 16px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
-.setup-grid { display: grid; gap: 16px; }
 /* The draft (D135 S4): meters, the pool's table, picked rows; on a phone, fewer columns and the meters stacked. */
 .draft { display: grid; gap: 14px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1526,9 +1525,6 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
   .year-review .review-table th[scope="row"] { width: 34%; }
   .year-review .review-table td, .year-review .review-table th { font-size: 13px; padding-left: 4px; padding-right: 4px; }
 }
-@media (min-width: 980px) { .setup-grid { grid-template-columns: 280px minmax(0, 1fr); align-items: start; } }
-@media (min-width: 600px) and (max-width: 979px) { .scenario-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.scenarios { min-width: 0; }
 .detail .victory > summary { font-weight: 600; }
 .victory ul { padding-left: 18px; margin-top: 6px; display: grid; gap: 3px; }
 .customize > summary { font-weight: 600; font-size: 14px; color: var(--ink-2); }
@@ -2230,17 +2226,29 @@ button:disabled .kbd-hint { opacity: .5; }
 
 /* ---- New Game (D154): text-led scenario rows; the feature is one scene with the title over its open sky, the
    challenge up front, and the setup in a strip beside Start. Copper stays on Start alone. ---- */
-.setup-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
+.setup-head { position: relative; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
 .setup-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; line-height: 1; letter-spacing: .01em; }
 .setup-head h2 { font-size: 18px; color: var(--ink-2); font-weight: 600; }
-.setup-head .quiet { margin-left: auto; color: var(--muted); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; font-size: 13.5px; }
+.setup-head .quiet { margin-left: 0; color: var(--muted); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; font-size: 13.5px; }
 .setup-head .quiet:hover { color: var(--ink); }
-.scenario-list { display: grid; gap: 8px; }
-.scenario-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 3px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; align-items: baseline; cursor: pointer; }
+/* The storylines menu (D225): a quiet bordered button like Delegate…, its list a popover over the page. */
+.story-menu { margin-left: auto; }
+.story-menu > summary { list-style: none; cursor: pointer; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--surface); color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.story-menu > summary::-webkit-details-marker { display: none; }
+.story-menu .sm-caret { color: var(--muted); }
+.story-menu > summary:hover, .story-menu[open] > summary { border-color: var(--ink); }
+.story-menu > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.story-menu .sm-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 12; box-sizing: border-box; margin: 0; width: min(480px, 100%); max-height: min(78vh, 700px); overflow: auto; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35); padding: 10px; }
+.story-menu .sm-sub { margin: 6px 2px 0; }
+@media (max-width: 640px) { .setup-head { flex-wrap: wrap; } .story-menu { order: 5; flex: 1 1 100%; margin-left: 0; } .story-menu > summary { display: block; } .setup-head .quiet { margin-left: auto; } }
+.scenario-list { display: grid; gap: 6px; }
+.scenario-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 1px 10px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; align-items: baseline; cursor: pointer; }
 .scenario-item > input { grid-row: 1 / span 3; align-self: start; margin-top: 3px; accent-color: var(--ink); }
 .scenario-item > .t, .scenario-item > .pitch, .scenario-item > .note { grid-column: 2; }
-.scenario-item .t { font-family: var(--display); font-weight: 750; font-size: 20px; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
-.scenario-item .pitch { color: var(--ink-2); font-size: 14px; line-height: 1.35; }
+.scenario-item .t { font-family: var(--display); font-weight: 750; font-size: 17px; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
+.scenario-item .pitch { color: var(--ink-2); font-size: 13.5px; line-height: 1.3; }
+.scenario-item .note { font-size: 12.5px; }
 .scenario-item:hover { border-color: var(--line-2); }
 .scenario-item.selected { background: var(--surface); border-color: var(--line-2); box-shadow: inset 4px 0 0 var(--ink), var(--shadow); }
 .scenario-item:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -2257,6 +2265,12 @@ button:disabled .kbd-hint { opacity: .5; }
 .feature-art svg { display: block; width: 800px; height: 180px; max-width: none; }
 @container (min-width: 750px) { .feature-art svg { width: 1200px; height: 270px; } }
 @container (min-width: 1000px) { .feature-art svg { width: 1600px; height: 360px; } }
+/* On a short desktop window (D225) the scene is cropped from its foot, the empty cobbles, so the whole setup fits one screen:
+   the scale stays whole pixels, only the frame is shorter. */
+@media (min-width: 641px) and (max-height: 860px) {
+  @container (min-width: 1000px) { .feature-art { height: 300px; } }
+  @container (min-width: 750px) and (max-width: 999px) { .feature-art { height: 226px; } }
+}
 .feature-copy { display: grid; gap: 6px; align-content: center; padding: 6px 18px 18px; color: #f3ead8; }
 .feature-copy .label { color: #d8b878; margin: 0; }
 .feature-copy .event-title { color: #fff4de; font-size: clamp(30px, 5.6cqi, 46px); line-height: .98; margin: 0; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
@@ -2312,15 +2326,6 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
   .setup-actions .primary { padding: 10px 16px; }
   .setup { padding-bottom: 76px; }
   html:has(.setup-actions) { scroll-padding-bottom: 92px; }
-  .scenario-list { gap: 6px; }
-  .scenario-item { padding: 9px 12px; gap: 2px 10px; }
-  .scenario-item .t { font-size: 18px; }
-  .scenario-item .pitch { font-size: 13.5px; }
-  /* Five scenarios (I242): on a phone only the chosen one keeps its pitch on screen, so the scene and its challenge stay
-     above the Start bar; the others' pitches stay in their labels for screen readers. */
-  .scenario-item { position: relative; }
-  .scenario-item:not(.selected) > .pitch { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-  .scenario-item > .note { display: none; }
     .segmented { display: flex; width: auto; } .segmented .seg { flex: 1; text-align: center; padding: 8px 6px; }
 }
 /* Once, the first time a scene is drawn (D154): the bulbs come up (the D152 reveal) and the snow settles in five seconds. */
