@@ -1105,3 +1105,24 @@ The reproduction showed otherwise. The booker's call on that date is two out of 
 ## 92. A taller title painting for tall screens (raised 2026-12-15, D226)
 
 The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to edge on its own dark, with the top and bottom faded. A 4:3 or 16:10 version, with more rafters above and more seats below, would fill an iPad without the dark bands. The layout's rule stays the same: the painting fills the width and the menu sits on its plain right side. Only the art changes. This waits on the owner's art.
+
+## 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
+
+**Status:** quick fixes shipped (I346); the bugs are being traced; the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
+
+**Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
+
+**Bugs to trace:**
+- A "Week N opened" notice stays up after Play ahead moves on (Week 47 still showing Week 44's; Week 25 showing Week 22's).
+- After the First Champion's crowning, the phone's home still leads with crowning the champion; it should move on to the first defense.
+- A December headliner whose feud the office dropped (Week 50, delegated) is still offered as the main event with nothing saying it won't count for the goal; it drew 3.75★ and the goal failed. Warn under the matchup, and let delegation stop before the office drops a feud that is the season's headliner plan.
+
+**For design with the owner:**
+- Playback: pause, previous bout, main event, speed, a replay from the show's record, and a standing choice (full show, highlights, main event only, results only).
+- The finish you can see: the decisive move, the cover, the count, the crowd; a near fall unlike the real one; now and then a doubt whether the finish called will happen.
+- Two out of three falls: a fall scoreboard and a title card at each fall.
+- Title ceremonies: a first champion, a defense ("And still"), a change of hands, a disputed retention; the result line says so first.
+- The Lamplight Classic as its own night: the marquee outside, the Deluxe bill's burgundy and gold, introductions, a commemorative close.
+- Moves by ring style (two beats each to start) and mannerisms by wrestler; faces for exertion, pain and celebration; heads matched to the body's angle; rim light for dark skin on dark ground.
+- Each layer its own job: the show (what happened), the summary (how the night did), the Courier (what people will remember, in its own voice), the office report (what it did to the promotion), the Books (the record).
+- Play ahead to the next big show from one place on a phone.

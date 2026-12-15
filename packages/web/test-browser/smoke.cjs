@@ -14473,6 +14473,56 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 242. The match show's size (playtest 0.67.0): on a 1440 × 900 desktop the picture is at least 700px wide on the
+  // arena's dark; at 390 × 844 its three buttons are 44px tall and the show fits; on an 844 × 390 landscape phone the
+  // picture sits left of the words, at least 440px wide, and the buttons are in view. Sound is a link on the dark, with no
+  // pale button behind its light ink.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { viewport: { width: 1440, height: 900 } });
+    await showUp(page);
+    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    const look = () => page.evaluate(() => {
+      const d = document.querySelector('#match-show'), r = (s) => document.querySelector(s)?.getBoundingClientRect();
+      const c = r('#ms-canvas'), res = r('#ms-result');
+      return { open: !!d?.open, cw: Math.round(c.width), cl: Math.round(c.left), rl: Math.round(res.left), fits: d.scrollHeight <= d.clientHeight && d.scrollWidth <= d.clientWidth,
+        bg: getComputedStyle(d).backgroundImage.slice(0, 15), tall: ['#ms-next', '#ms-skip', '#ms-sound'].map((s) => Math.round(r(s).height)),
+        bottom: Math.max(...['#ms-next', '#ms-skip', '#ms-sound'].map((s) => r(s).bottom)), h: window.innerHeight,
+        snd: getComputedStyle(document.querySelector('#ms-sound')).backgroundColor };
+    });
+    const desk = await look();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    const phone = await look();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(150);
+    const land = await look();
+    await ctx.close();
+    check(desk.open && desk.cw >= 700 && /gradient/.test(desk.bg) && desk.fits && desk.snd === 'rgba(0, 0, 0, 0)'
+      && phone.open && phone.tall.every((x) => x >= 44) && phone.fits && phone.cw >= 340
+      && land.open && land.cw >= 440 && land.cl < land.rl && land.fits && land.bottom <= land.h && errors.length === 0,
+      `the match show's picture fills the desktop on the arena's dark, its buttons are 44px on a phone, and a landscape phone puts the picture beside the words (${JSON.stringify({ desk, phone, land, errors })})`);
+  }
+  // 243. The stipulations on a 390px phone (playtest 0.67.0): each option is at least 140px wide and no name is clipped
+  // ("Steel cage", "No disqualification", "Two out of three falls" read whole).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#book-main');
+    await page.click('#book-main');
+    await page.waitForSelector('#suggest-bout');
+    await page.click('#suggest-bout');
+    await page.waitForSelector('#step-stip');
+    if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+    const opts = await page.$$eval('#step-stip .step-opt', (xs) => xs.map((x) => { const b = x.querySelector('.so-top b'); return { name: b?.textContent ?? '', w: Math.round(x.getBoundingClientRect().width), clipped: !!b && b.scrollWidth > b.clientWidth + 1 }; }));
+    const doc = await page.evaluate(() => document.documentElement.scrollWidth);
+    await ctx.close();
+    check(opts.length >= 4 && opts.every((o) => o.w >= 140 && !o.clipped) && doc <= 390 && errors.length === 0,
+      `the stipulations on a 390px phone are at least 140px wide each with no name clipped (${JSON.stringify({ opts, doc, errors })})`);
+  }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
   // closes on a choice (focus to the title, the summary naming the storyline) and on Escape (focus back to the summary);
