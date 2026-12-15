@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { THREE_SATURDAYS, type Attraction } from '@payoff/engine';
 import { SATURDAYS } from '../src/scenarios';
-import { answerFor, counterOpen, gainWords, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
+import { answerFor, cardManagerProblems, counterOpen, gainWords, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
 
 const C = loadPinnedConstants();
 const { world, scenario } = SATURDAYS.start(2, C, undefined, { economy: { version: 1 } });
@@ -105,5 +105,28 @@ describe('the text pilot: the opening and the slip', () => {
     expect(satSlip({ ...base, now: 26 })).toEqual({ action: 'Review his dates', when: 'He works Sat. June 28' });
     expect(satSlip({ ...base, now: 27, lossOpen: true })).toEqual({ action: 'Review his dates', when: 'His manager hears a loss ask this week' });
     expect(satSlip({ ...base, now: 28 })).toBeNull();
+  });
+});
+
+describe('the card\'s manager rule, read before the week runs', () => {
+  // Check 129's star approach: at his last date the Office asked the loss and his manager agreed, but the card still said
+  // "hasn't agreed to a loss" and the week couldn't run. The committed world gets the answer only when the week runs; the
+  // cards decision's view (the engine's own, after the Office's word) already carries it.
+  const local = scenario.prospect!;
+  const name = (id: string) => world.wrestlers[id]?.name ?? id;
+  const card = (winner: string, finish: 'clean' | 'dq') => ({ id: 'C27-B', kind: 'big', matches: [{ id: 'C27-B-6', wrestlers: [local, v] as [string, string], plannedWinner: winner, finish }] });
+  const at = (id: string) => world.wrestlers[id]?.attraction;
+  const view = (agreed: boolean) => ({ roster: [{ id: local }, { id: v, attraction: agreed ? { lossAgreed: true as const } : {} }] });
+  it('refuses a loss his manager hasn\'t agreed', () => {
+    expect(a.lossAgreed).toBeUndefined();
+    expect(cardManagerProblems([card(local, 'clean')], at, view(false), 27, true, name)).toEqual([`C27-B-6: ${name(v)}'s manager hasn't agreed to a loss`]);
+  });
+  it('allows the loss his manager agreed at this week\'s Office, before the world has it', () => {
+    expect(cardManagerProblems([card(local, 'clean')], at, view(true), 27, true, name)).toEqual([]);
+  });
+  it('still allows what protects him either way, and still keeps him off the loop on a Saturday week', () => {
+    expect(cardManagerProblems([card(v, 'clean'), card(local, 'dq')], at, view(false), 27, true, name)).toEqual([]);
+    const loop = { ...card(local, 'clean'), id: 'C27-L', kind: 'loop' };
+    expect(cardManagerProblems([loop], at, view(true), 27, true, name)).toEqual([`C27-B-6: ${name(v)} works the Saturday only on a Saturday week`]);
   });
 });

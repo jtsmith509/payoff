@@ -17,7 +17,6 @@ import {
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
   DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
-  managerProblems,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
@@ -48,7 +47,7 @@ import { slipStory } from './belt';
 import { moveName } from './moves';
 import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from './plan-draft';
 import { REVEALS_KEPT, revealMemory } from './reveal';
-import { answerFor, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
+import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
@@ -9602,7 +9601,8 @@ function cardsRules(d: CardsDecision, fallback: WeekCards = d.proposal as WeekCa
    */
   const managerBlock = (): { which: 'loop' | 'big'; text: string } | null => {
     const w = game!.world, all = latest(), cards = [all.loop, all.big].filter((cd): cd is Card => cd !== undefined);
-    const p = managerProblems(cards, (id) => w.wrestlers[id]?.attraction, w.week + 1, d.view.calendar.isBigShowWeek, nameOf)[0];
+    // A loss agreed at this week's Office is in the decision's view, not yet in the world (check 129).
+    const p = cardManagerProblems(cards, (id) => w.wrestlers[id]?.attraction, d.view, w.week + 1, d.view.calendar.isBigShowWeek, nameOf)[0];
     if (!p) return null;
     const id = p.slice(0, p.indexOf(':')), which = all.big?.matches.some((m) => m.id === id) ? 'big' : 'loop';
     const text = p.slice(p.indexOf(':') + 2);

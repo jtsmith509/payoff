@@ -2,7 +2,7 @@
  * Three Saturdays at the Office (D192): the owner's word on the visiting star, from the page's draft to the engine's
  * ask, and the lines that say his terms and his manager's answer. Pure, so it can be tested on its own.
  */
-import { attractionDatesLeft, attractionFee, calendarWeek, managerAnswer, type Attraction, type AttractionDeal, type ManagerAnswer, type VisitorAsk } from '@payoff/engine';
+import { attractionDatesLeft, attractionFee, calendarWeek, lossAgreedFor, managerAnswer, managerProblems, type Attraction, type AttractionDeal, type ManagerAnswer, type VisitorAsk } from '@payoff/engine';
 
 /** The Office's draft of the owner's word: a town per Saturday moved (week → town index), the counter, a loss asked. */
 export interface VisitorDraft { towns?: Record<string, number>; counter?: boolean; loss?: string }
@@ -60,6 +60,23 @@ export function answerFor(a: Attraction, local: string, now: number): ManagerAns
   if (!a.manager) return null;
   const first = (a.met ?? []).find((m) => m.id === local) ?? null;
   return managerAnswer({ datesLeft: attractionDatesLeft(a, now) ?? Infinity, askedBefore: !!a.lossAsked, first }, a.manager);
+}
+
+/**
+ * What his manager won't allow on this week's cards, read before the week runs (D192): the engine's own rule, with a
+ * loss his manager agreed at this week's Office counted. The committed world gets that answer only when the week runs;
+ * the cards decision's view, the engine's after the Office's word, already says it (`lossAgreed`), so it is read there
+ * (check 129: an agreed loss was refused on the card and the week could not run).
+ */
+export function cardManagerProblems(cards: Parameters<typeof managerProblems>[0], attraction: (id: string) => Attraction | undefined,
+  view: { readonly roster: readonly { readonly id: string; readonly attraction?: { readonly lossAgreed?: true } | null }[] }, week: number, bigWeek: boolean,
+  name?: (id: string) => string): string[] {
+  const agreed = (id: string) => view.roster.some((r) => r.id === id && r.attraction?.lossAgreed === true);
+  const at = (id: string): Attraction | undefined => {
+    const a = attraction(id);
+    return a?.manager && !lossAgreedFor(a, week) && agreed(id) ? { ...a, lossAgreed: { week, fee: a.manager.fee } } : a;
+  };
+  return managerProblems(cards, at, week, bigWeek, name);
 }
 
 /** Why the manager said no, in a sentence. */
