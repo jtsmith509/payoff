@@ -14436,6 +14436,43 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && menu?.clear && !/Can.t start yet/.test(menu.after) && errors.length === 0,
       `a storyline that can't start fits 360 px, says why on line 2, and its End button is in the row's ⋯ menu (${JSON.stringify({ laid, row, menu, errors })})`);
   }
+  // 241. Lock & next in the booker's ideas box (owner request, D228): beside "The booker's ideas", a second Lock & next
+  // that follows the bar's: the same label, off while the bar's is off (a bad length turns both off as it's typed), and
+  // on once an idea is chosen (his idea books at least the stipulation's minutes, so taking it is enough: 2 out of 3 falls
+  // needs 20); pressing it locks the bout and moves to the next, as the bar's does.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#book-main');
+    await page.click('#book-main');
+    await page.waitForSelector('#suggest-bout');
+    await page.click('#suggest-bout');
+    await page.waitForSelector('#booker-ideas');
+    const pair = () => page.evaluate(() => {
+      const a = document.getElementById('ideas-lock'), b = document.getElementById('lock-bout');
+      return { inBox: !!a?.closest('#booker-ideas'), a: a ? { off: a.disabled, text: a.textContent.replace(/\s+/g, ' ').trim() } : null, b: b ? { off: b.disabled, text: b.textContent.replace(/\s+/g, ' ').trim() } : null,
+        ids: document.querySelectorAll('#lock-bout').length, why: document.getElementById('lock-why')?.textContent ?? '' };
+    });
+    await page.fill('#bout-minutes', '61');
+    const bad = await pair();
+    await page.click('#idea-0');
+    await page.waitForSelector('#idea-0[aria-pressed="true"]');
+    const good = await pair();
+    const title = await page.textContent('#bout-title').catch(() => '');
+    await page.click('#ideas-lock').catch(() => {});
+    await page.waitForFunction((t) => (document.getElementById('bout-title')?.textContent ?? '') !== t, title, { timeout: 5000 }).catch(() => {});
+    const after = await page.evaluate(() => ({ title: document.getElementById('bout-title')?.textContent ?? '', focus: document.activeElement?.id ?? '', note: document.querySelector('.commit-note, #commit-note')?.textContent ?? '' }));
+    check(bad.inBox && bad.a?.off === true && bad.b?.off === true && bad.ids === 1
+      && good.a?.off === false && good.b?.off === false && good.a.text === good.b.text.replace(/\s*(Ctrl\+↵|⌘↵)$/, '') && /^Lock & (next|finish card)/.test(good.a.text)
+      && after.title !== title && after.focus === 'bout-title' && errors.length === 0,
+      `the ideas box has its own Lock & next, off and on with the bar's, and it locks the bout and moves on (${JSON.stringify({ bad, good, title, after })})`);
+    await ctx.close();
+  }
+
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
   // closes on a choice (focus to the title, the summary naming the storyline) and on Escape (focus back to the summary);
