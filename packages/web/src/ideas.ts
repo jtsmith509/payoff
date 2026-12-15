@@ -68,14 +68,14 @@ export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: 
     case 'settle_upset': text = `The other payoff: ${w} goes over clean, and the feud ends ${wp.his} way.`; break;
     case 'build_turn': text = why.hold
       ? `${escaped}; ${w} wins by DQ, so it turns without settling before the Classic.`
-      : n >= 2 ? (finish === 'clean' ? `${escaped}; a clean win makes ${w} a credible challenger.` : `${escaped}; ${w} finally wins, ${how}, and the feud turns ${wp.his} way.`) :`${w} wins ${how}: the feud turns ${wp.his} way, and ${l} has something to answer.`; break;
+      : n >= 2 ? (finish === 'clean' ? `${escaped}; a clean win makes ${w} a credible challenger.` : `${escaped}; ${w} finally wins, ${how}, and the feud turns.`) : `${w} wins ${how}: the feud turns, and ${l} has something to answer.`; break;
     case 'build_steal': text = `${l} won clean last time; ${w} steals one back ${how}.`; break;
     case 'build_protect': text = `${w} wins, but not cleanly: the feud stays unresolved and ${l} has a reason to come back.`; break;
     case 'build_momentum': text = `${w} won last time and wins again, clean: momentum.`; break;
-    case 'over_better': text = `${w} is the better prospect: a decisive win builds ${wp.him}.`; break;
+    case 'over_better': text = `${w} is the better prospect, worth building with a decisive win.`; break;
     case 'over_protected': text = `${w} is one of the top three stars: ${wp.he} doesn't lose clean.`; break;
     case 'over_rematch': text = `${w} lost last week: ${wp.he} gets it back.`; break;
-    case 'over_again': text = `${w} beat ${lp.him} last week and does it again.`; break;
+    case 'over_again': text = `${w} beat ${l} last week and does it again.`; break;
     case 'over_upset': text = `The other way: ${w} wins ${how}.`; break;
     // The finishes pass's reasons (D207): a bout's own idea never carries them, but the type is shared.
     case 'draw_even': text = `${w} and ${l} are too even to split: the time limit runs out.`; break;

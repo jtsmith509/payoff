@@ -6323,8 +6323,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await lineup(page);
     const jobs = await page.$$eval('.bout-job', (xs) => xs.map((x) => x.textContent));
     const rows = await page.$$eval('#loop-card .bout', (xs) => xs.length);
-    check(rows >= 3 && jobs.every((j) => /^(Build the feud|Settle the score|Put .+ over): \S/.test(j) && !/\d/.test(j)) && !jobs.some((j) => /but not cleanly: the feud stays unresolved/.test(j)),
-      `the Office's booked card gives a bout the booker booked his way its job and reason, in words, only where the reason says more than the winner and finish (D183) (${rows} bouts: ${JSON.stringify(jobs)})`);
+    check(rows >= 3 && jobs.every((j) => /^(Build the feud|Settle the score|Put .+ over): \S/.test(j) && !/\d/.test(j)) && !jobs.some((j) => /but not cleanly: the feud stays unresolved/.test(j))
+      && !jobs.some((j) => /turns (his|her) way|builds (him|her)\b|beat (him|her) last week/.test(j)),
+      `the Office's booked card gives a bout the booker booked his way its job and reason, in words, only where the reason says more than the winner and finish (D183), naming wrestlers rather than his or her (${rows} bouts: ${JSON.stringify(jobs)})`);
     await page.click('#book-main');
     await page.waitForSelector('[id^="quick-book-"]', { timeout: 30000 });
     await page.click('[id^="quick-book-"]');

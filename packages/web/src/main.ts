@@ -9452,9 +9452,10 @@ function managerReply(): { local: string; agreed: boolean; text: string } | null
   if (!x || !local) return null;
   const r = answerFor(x.a, local, game!.world.week + 1);
   if (!r) return null;
+  const xp = pro(x.id);
   return r.agreed
-    ? { local, agreed: true, text: `${nameOf(x.id)}'s manager agreed: ${nameOf(local)} can beat him on Saturday, for ${dollars(r.fee)} on top of his terms. Book it in the main event.` }
-    : { local, agreed: false, text: `${nameOf(x.id)}'s manager said no. ${refusalWords(r.reason, x.a, local, nameOf)} He has to win, or it ends in a disqualification or a draw.` };
+    ? { local, agreed: true, text: `${nameOf(x.id)}'s manager agreed: ${nameOf(local)} can beat ${xp.him} on Saturday, for ${dollars(r.fee)} on top of ${xp.his} terms. Book it in the main event.` }
+    : { local, agreed: false, text: `${nameOf(x.id)}'s manager said no. ${refusalWords(r.reason, x.a, local, nameOf)} ${xp.He} has to win, or it ends in a disqualification or a draw.` };
 }
 /**
  * Three Saturdays at the Office (D192): his terms and his manager's counter (before his first date), the town each
