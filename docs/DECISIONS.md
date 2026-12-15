@@ -5494,7 +5494,7 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 **I346 (2026-12-15). The match show and the stipulations after the 0.67.0 playtest (BACKLOG 93).** Page only; engine, constants and saves unchanged. The owner chose "Quick fixes first" from the review.
 - *The picture:* `.ms-canvas` grows to the drawing's own 720px (was 480), within the window's height; the sheet is the arena's dark with a warm light behind the ring instead of the page's paper (the match-show spec left the layer's look to the builder). A landscape phone under 520px tall puts the picture left and the night, bout, result and buttons right. The bout line keeps two lines' room so a long pair of names doesn't move the buttons.
-- *The buttons:* Next bout, Show results now and Sound are 44px tall; Sound reads in the sheet's ink.
+- *The buttons:* Next bout, Show results now and Sound are 44px tall; Sound is a link in the sheet's ink (as a pressed toggle it took the pale selected fill, which hid its pale ink on the dark).
 - *Next bout:* `show-play.ts` `closing()` ends the bout on its closing picture before its result, quietly: the finish's result when the bout has one that draws (counted as shown), else its last frame that draws. Before, the result line sat under the frame the show was on.
 - *The result line:* `RESULT_MS` 1.5 s → 2.5 s. Not 3 s: the match-show spec keeps a five-bout card under 55 s, and 3 s reached it.
 - *The stipulations:* `#step-stip` options are at least 150px wide, as many to a row as fit, and a long name wraps; five in one row clipped "Steel cage" to "Ste…" at 390px.

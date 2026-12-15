@@ -14475,7 +14475,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
 
   // 242. The match show's size (playtest 0.67.0): on a 1440 × 900 desktop the picture is at least 700px wide on the
   // arena's dark; at 390 × 844 its three buttons are 44px tall and the show fits; on an 844 × 390 landscape phone the
-  // picture sits left of the words, at least 440px wide, and the buttons are in view.
+  // picture sits left of the words, at least 440px wide, and the buttons are in view. Sound is a link on the dark, with no
+  // pale button behind its light ink.
   {
     const { ctx, page, errors } = await toShowRun(browser, { viewport: { width: 1440, height: 900 } });
     await showUp(page);
@@ -14485,7 +14486,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const c = r('#ms-canvas'), res = r('#ms-result');
       return { open: !!d?.open, cw: Math.round(c.width), cl: Math.round(c.left), rl: Math.round(res.left), fits: d.scrollHeight <= d.clientHeight && d.scrollWidth <= d.clientWidth,
         bg: getComputedStyle(d).backgroundImage.slice(0, 15), tall: ['#ms-next', '#ms-skip', '#ms-sound'].map((s) => Math.round(r(s).height)),
-        bottom: Math.max(...['#ms-next', '#ms-skip', '#ms-sound'].map((s) => r(s).bottom)), h: window.innerHeight };
+        bottom: Math.max(...['#ms-next', '#ms-skip', '#ms-sound'].map((s) => r(s).bottom)), h: window.innerHeight,
+        snd: getComputedStyle(document.querySelector('#ms-sound')).backgroundColor };
     });
     const desk = await look();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -14495,7 +14497,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForTimeout(150);
     const land = await look();
     await ctx.close();
-    check(desk.open && desk.cw >= 700 && /gradient/.test(desk.bg) && desk.fits
+    check(desk.open && desk.cw >= 700 && /gradient/.test(desk.bg) && desk.fits && desk.snd === 'rgba(0, 0, 0, 0)'
       && phone.open && phone.tall.every((x) => x >= 44) && phone.fits && phone.cw >= 340
       && land.open && land.cw >= 440 && land.cl < land.rl && land.fits && land.bottom <= land.h && errors.length === 0,
       `the match show's picture fills the desktop on the arena's dark, its buttons are 44px on a phone, and a landscape phone puts the picture beside the words (${JSON.stringify({ desk, phone, land, errors })})`);

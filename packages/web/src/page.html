@@ -2245,7 +2245,8 @@ button:disabled .kbd-hint { opacity: .5; }
 .match-show .ms-result { margin: 0; max-width: 720px; min-height: 2.6em; font-size: 15px; font-weight: 650; }
 .match-show .ms-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; }
 .match-show .ms-bar button { min-height: 44px; min-width: 44px; padding-inline: 16px; }
-.match-show #ms-sound { color: var(--ms-ink); text-decoration: underline; text-underline-offset: 3px; }
+.match-show #ms-sound { color: var(--ms-ink); background: none; border-color: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; } /* a link on the dark: not the pressed-toggle fill, which put pale ink on cream */
+.match-show #ms-sound:hover { color: #fff; }
 @media (orientation: landscape) and (max-height: 520px) {
   .match-show[open] { grid-template-columns: minmax(0, 1fr) minmax(190px, 34%); grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "pic ." "pic night" "pic bout" "pic result" "pic bar" "pic ."; column-gap: 16px; row-gap: 8px; align-content: stretch; }
   .match-show .ms-canvas { grid-area: pic; align-self: center; width: min(100%, calc((100dvh - 24px) * 5 / 3)); }
