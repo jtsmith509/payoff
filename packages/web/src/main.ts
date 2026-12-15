@@ -2654,6 +2654,12 @@ function render(): void {
   mountApp(app, frameContent ? { inGame: true, content: frameContent, ...frameProps() } : { inGame: false, content });
   // A screen without the ring shot ends the results visit: the next one tries the painted finish afresh (a pixel fallback, a failed file).
   if (!app.querySelector('#ring-moment')) { finishPixel.clear(); finishNoted.clear(); retryFailed(); }
+  // A feud's plan on a phone (D227): its sheet opens over the board; focus stays inside it.
+  const sheet = document.getElementById('feud-sheet') as HTMLDialogElement | null;
+  if (sheet && !sheet.open) {
+    sheet.showModal();
+    if (!focusAfter || !sheet.querySelector(`#${CSS.escape(focusAfter)}`)) focusAfter = 'feud-sheet-title';
+  }
   if (feedback) {
     const dlg = feedbackDialog();
     app.append(dlg);
@@ -5298,6 +5304,25 @@ function pendingFold(p: PendingFeud): HTMLElement {
  * The Feuds tab (D125 E3, D209): the All feuds table, with Start a feud above it, an Ended filter, a pinned Book this feud
  * on every row, and a row's fold with its storyline, ending and Drop.
  */
+/**
+ * A feud's plan as a sheet (D227): on a phone, the board's fold opens as a full-width modal over the board, the feud's
+ * names, premise and origin at its head. Closing it (Close or Escape) closes the feud and puts focus back on its name;
+ * a redraw that removes it closes nothing.
+ */
+function feudSheet(x: BoardRow, fold: HTMLElement, origin: string | null): HTMLElement {
+  const premise = x.kind === 'run' ? x.r.premise : null;
+  const dlg = h('dialog', { class: 'feud-sheet', id: 'feud-sheet', 'aria-labelledby': 'feud-sheet-title', onclose: () => {
+    if (!dlg.isConnected) return;
+    feudOpen = null; feudTake = null; focusAfter = `feud-toggle-${x.a}-${x.b}`; render();
+  } },
+    h('div', { class: 'fs-head' },
+      h('div', { class: 'row', style: 'justify-content: space-between; flex-wrap: nowrap' },
+        h('h2', { id: 'feud-sheet-title', tabindex: -1 }, `${nameOf(x.a)} vs ${nameOf(x.b)}`),
+        h('button', { class: 'ghost', id: 'feud-sheet-close', onclick: () => (dlg as HTMLDialogElement).close() }, 'Close')),
+      premise || origin ? h('p', { class: 'note' }, origin ? h('span', { class: 'badge' }, origin) : null, origin && premise ? ' ' : null, premise) : null),
+    h('div', { class: 'fs-body' }, fold));
+  return dlg;
+}
 function feudsBoard(): HTMLElement {
   const { rows } = feudRows();
   const g = game!, now = g.world.week + 1, tags = feudTags(rows);
@@ -5319,13 +5344,29 @@ function feudsBoard(): HTMLElement {
     return w === null ? null : h('span', { class: 'bad off-script', id: `feud-off-${x.a}-${x.b}` }, `⚑ Week ${wkNo(w)} off script`);
   };
   const toggle = (x: BoardRow) => { feudOpen = feudOpen === x.key ? null : x.key; if (feudOpen === null) feudTake = null; focusAfter = `feud-toggle-${x.a}-${x.b}`; render(); };
+  const feudName = (x: BoardRow) => (x.kind === 'ended' ? h('span', {}, who(x.a), h('span', { class: 'note' }, ' vs '), who(x.b))
+    : h('button', { class: 'link feud-toggle', id: `feud-toggle-${x.a}-${x.b}`, 'aria-expanded': String(feudOpen === x.key), 'aria-controls': `feud-fold-${x.a}-${x.b}`, onclick: () => toggle(x) }, `${nameOf(x.a)} vs ${nameOf(x.b)}`));
+  const labelBadge = (l: string) => h('span', { class: `badge ${l === 'Eligible for a payoff' ? 'ok tag-ends' : l === 'Hottest feud' ? 'tag-hot' : 'tag-paper'}` }, l);
+  const labelsFor = (x: BoardRow) => (x.kind === 'run' && x.r.status !== 'hold' ? labelsOf(x.key, tags) : []);
+  const fold = (x: BoardRow) => (x.kind === 'ended' || feudOpen !== x.key ? null : x.kind === 'pending' ? pendingFold(x.p) : feudFold(x.r, tags));
+  // On a phone (D227) an open feud's plan is a sheet over the board, in Rows and in Compare, never a fold in the table.
+  const phone = phoneNow();
+  const sheetRow = phone ? board.find((x) => x.kind !== 'ended' && x.key === feudOpen) ?? null : null;
+  const slotText = (x: BoardRow) => (x.kind === 'ended' ? '' : slotsThisWeek().get(x.key)?.join(', ') ?? 'not booked');
   const feudCell = (x: BoardRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(x.a, x.b, 24),
     h('span', { class: 'cell-stack' },
-      x.kind === 'ended' ? h('span', {}, who(x.a), h('span', { class: 'note' }, ' vs '), who(x.b))
-        : h('button', { class: 'link feud-toggle', id: `feud-toggle-${x.a}-${x.b}`, 'aria-expanded': String(feudOpen === x.key), 'aria-controls': `feud-fold-${x.a}-${x.b}`, onclick: () => toggle(x) }, `${nameOf(x.a)} vs ${nameOf(x.b)}`),
+      feudName(x),
       x.kind === 'run' && x.r.premise ? h('span', { class: 'note feud-premise', title: 'The premise this feud is sold on' }, x.r.premise) : null,
       ((o, ls) => (o || ls.length ? h('span', { class: 'row feud-labels', style: 'gap: 4px' }, o ? h('span', { class: 'badge' }, o) : null,
-        ls.map((l) => h('span', { class: `badge ${l === 'Eligible for a payoff' ? 'ok tag-ends' : l === 'Hottest feud' ? 'tag-hot' : 'tag-paper'}` }, l))) : null))(origin(x), x.kind === 'run' && x.r.status !== 'hold' ? labelsOf(x.key, tags) : [])));
+        ls.map(labelBadge)) : null))(origin(x), labelsFor(x))));
+  const statusCol = (x: BoardRow): HTMLElement => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
+          : x.kind === 'pending' ? ((later, blk) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${blk && !later ? 'stale' : 'fresh-ok'}` }, later ? `Starts week ${wkNo(x.p.script!.start)}` : blk ? 'Can\'t start yet' : 'Starts this week'), blk, offFlag(x)))(!!x.p.script && x.p.script.start > now, blockNote(x.a, x.b, 'row'))
+          : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
+          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r.status)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r.status)[0]),
+            x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
+            offFlag(x)));
+  const heatCol: SimCol<BoardRow> = { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) };
+  const builtCol: SimCol<BoardRow> = { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) };
   return h('div', { class: 'stack' },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'),
       feudStart ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
@@ -5333,15 +5374,10 @@ function feudsBoard(): HTMLElement {
     feudAskPanel(),
     simTable<BoardRow>('feuds-board', board, [
       { key: 'feud', label: 'Feud', sort: (x, y) => rank(y) - rank(x) || (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: feudCell },
-      { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) },
-      { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) },
+      heatCol,
+      builtCol,
       { key: 'status', label: 'Status', sort: (x, y) => rank(y) - rank(x) || (run(x) && run(y) ? ['hold', 'late', 'december', 'now'].indexOf(run(x)!.status) - ['hold', 'late', 'december', 'now'].indexOf(run(y)!.status) || (run(y)!.timing.next ?? 999) - (run(x)!.timing.next ?? 999) : 0),
-        cell: (x) => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
-          : x.kind === 'pending' ? ((later, blk) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${blk && !later ? 'stale' : 'fresh-ok'}` }, later ? `Starts week ${wkNo(x.p.script!.start)}` : blk ? 'Can\'t start yet' : 'Starts this week'), blk, offFlag(x)))(!!x.p.script && x.p.script.start > now, blockNote(x.a, x.b, 'row'))
-          : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
-          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r.status)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r.status)[0]),
-            x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
-            offFlag(x))) },
+        cell: statusCol },
       ...(noClassic() ? [] : [{ key: 'december', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
       { key: 'last', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : ((sl) => (sl ? h('span', {}, sl) : h('span', { class: 'note' }, 'not booked')))(slotsThisWeek().get(x.key)?.join(', ') ?? null)) },
@@ -5350,7 +5386,21 @@ function feudsBoard(): HTMLElement {
       sort: 'heat', caption: 'Feuds', empty: 'No feuds match.',
       search: (x) => `${nameOf(x.a)} ${nameOf(x.b)}`,
       rowId: (x) => `feud-row-${x.a}-${x.b}`,
-      fold: (x) => (x.kind === 'ended' || feudOpen !== x.key ? null : x.kind === 'pending' ? pendingFold(x.p) : feudFold(x.r, tags)),
+      fold: (x) => (phone ? null : fold(x)),
+      // On a phone (D227): the two faces, the name (it opens the sheet) and at most the first label on line 1, Book this
+      // feud beside them; line 2 heat, weeks built, status and where it's booked, as the table's cells say them.
+      phone: {
+        key: (x) => `${x.a}-${x.b}`, name: (x) => `${nameOf(x.a)} vs ${nameOf(x.b)}`, skip: ['feud'],
+        title: (x) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(x.a, x.b, 28),
+          h('span', { class: 'cell-stack' }, feudName(x), ((l) => (l ? h('span', { class: 'row feud-labels' }, labelBadge(l)) : null))(labelsFor(x)[0]))),
+        items: (x) => [
+          { key: 'heat', label: 'Heat', text: x.kind === 'run' ? cellText(heatCol.cell(x)) : '' },
+          { key: 'weeks', label: 'built', text: x.kind === 'run' ? cellText(builtCol.cell(x)) : '' },
+          { key: 'status', label: '', text: cellText(statusCol(x)) },
+          { key: 'slot', label: '', text: slotText(x) },
+        ],
+        actions: (x) => ({ row: x.kind === 'ended' ? [] : [bookFeudButton(x.a, x.b)], menu: [] }),
+      },
       ...(feudRulesOn() ? { only: { key: 'ended', test: (x: BoardRow) => x.kind === 'ended' } } : {}),
       filters: [
         { key: 'now', label: 'Eligible for a payoff', group: 'status', test: (x) => run(x)?.status === 'now' },
@@ -5360,6 +5410,7 @@ function feudsBoard(): HTMLElement {
         ...(feudRulesOn() ? [{ key: 'ended', label: 'Ended', group: 'status', test: (x: BoardRow) => x.kind === 'ended' }] : []),
       ],
     }),
+    sheetRow ? feudSheet(sheetRow, fold(sheetRow)!, origin(sheetRow)) : null,
     h('p', { class: 'note' }, `Heat is the booker's estimate; its change is since last week's cards. A feud is eligible for a payoff after ${C.BLOWOFF_MIN_WEEKS} completed weeks; its next payoff date is the next big show it can end at, booked every week. It goes stale past ${C.MAX_RUN} weeks.${feudRulesOn() ? ' A feud is declared (by you or the booker) or grows from their matches; it ends at its payoff, when it\'s dropped, or when it goes unbooked too long.' : ''}`));
 }
 
@@ -6194,7 +6245,9 @@ function cellText(c: Child): string {
   if (c === null || c === undefined || c === false) return '';
   if (Array.isArray(c)) return c.map(cellText).join('');
   // A stacked cell's lines keep a space between them ("heel" over "turned, 77% there").
-  const text = (n: Node): string => (n.nodeType === Node.TEXT_NODE ? n.textContent ?? '' : [...n.childNodes].map(text).join(n instanceof Element && n.classList.contains('stack') ? ' ' : ''));
+  // A stacked cell's lines keep a space between them ("heel" over "turned, 77% there"); a Feuds cell's stacked facts a
+  // separator ("Ended" over "Week 12 · dropped").
+  const text = (n: Node): string => (n.nodeType === Node.TEXT_NODE ? n.textContent ?? '' : [...n.childNodes].map(text).filter((t) => t.trim() !== '').join(n instanceof Element && n.classList.contains('cell-stack') ? ' · ' : n instanceof Element && n.classList.contains('stack') ? ' ' : ''));
   return (c instanceof Node ? text(c) : String(c)).replace(/\s+/g, ' ').trim();
 }
 /** Close every open ⋯ menu but `keep` (D227); `focusBtn` puts focus back on the closed menu's ⋯. */

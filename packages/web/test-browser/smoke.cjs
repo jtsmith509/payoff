@@ -14308,6 +14308,65 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && offStep === 0 && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.SP === cells.SP;
     check(ok && errors.length === 0 && hardErrors.length === 0, `the Roster at 360 px: ⋯ holds the table's buttons, Underpaid puts Raise on the row (${JSON.stringify({ a, first, second, tall, opened, esc, turned, open, under, offStep, bits, cells, errors, hardErrors })})`);
   }
+  // 239. Feuds at 360 px (Management at 360, D227): no sideways scroll; line 2 heat, weeks built, status and where it's
+  // booked, line 1 at most one badge; Book this feud books it as on a desktop; the name opens the plan as a full-width
+  // sheet with focus inside, which stays open through Take it over; Escape closes it with focus back on the name; in
+  // Compare the name opens the sheet too, never a fold row; and at 1100 px the name opens today's fold row, no sheet.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.waitForSelector('#approve-cards');
+    await page.click('#tab-feuds');
+    await page.raw.waitForSelector('#feuds-board', { timeout: 10000 });
+    const a0 = await page.evaluate(() => {
+      const fb = document.getElementById('feuds-board');
+      const li = fb.querySelector('.phone-rows > li');
+      const book = fb.querySelector('.phone-rows [id^="feud-book-"]:not([disabled])');
+      return { doc: document.documentElement.scrollWidth, fb: fb.scrollWidth, line: li?.querySelector('.pr-line')?.textContent ?? '', badges: Math.max(0, ...[...fb.querySelectorAll('.phone-rows > li .pr-head')].map((h) => h.querySelectorAll('.badge').length)), book: book?.id ?? null, table: !!fb.querySelector('table') };
+    });
+    const [fa, fbb] = (a0.book ?? 'feud-book-x-y').replace('feud-book-', '').split('-');
+    const tog = `#feud-toggle-${fa}-${fbb}`;
+    await page.click(`#feud-book-${fa}-${fbb}`);
+    if (await page.$('#feud-ask')) {
+      const r = await page.$$eval('#feud-ask-list button[id^="feud-replace-"]', (bs) => bs.map((x) => x.id));
+      await page.click('#' + r.at(-1));
+      if (await page.$('#feud-replace-confirm')) await page.click('#feud-replace-confirm');
+    }
+    const booked = !!(await page.waitForSelector('#bout-title', { timeout: 20000 }).catch(() => null));
+    await page.click('#tab-feuds');
+    await page.raw.waitForSelector(tog, { timeout: 10000 });
+    const slotLine = await page.$eval(`#feuds-board-row-${fa}-${fbb} .pr-line`, (l) => l.textContent);
+    await page.click(tog);
+    const sheet = await page.evaluate(([x, y]) => { const d = document.getElementById('feud-sheet'); return { open: !!d?.open, w: d ? Math.round(d.getBoundingClientRect().width) : 0, fold: !!d?.querySelector(`#feud-fold-${x}-${y}`), focusIn: !!d?.contains(document.activeElement), title: document.getElementById('feud-sheet-title')?.textContent ?? '' }; }, [fa, fbb]);
+    let took = null;
+    if (await page.$(`#feud-sheet #feud-take-${fa}-${fbb}`)) {
+      await page.click(`#feud-take-${fa}-${fbb}`);
+      took = await page.evaluate(([x, y]) => { const d = document.getElementById('feud-sheet'); return { open: !!d?.open, same: !!d?.querySelector(`#feud-fold-${x}-${y}`), go: !!d?.querySelector(`#feud-take-go-${x}-${y}`), focusIn: !!d?.contains(document.activeElement) }; }, [fa, fbb]);
+      await page.click(`#feud-take-cancel-${fa}-${fbb}`);
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    const closed = await page.evaluate(() => ({ sheet: !!document.getElementById('feud-sheet'), focus: document.activeElement?.id ?? '' }));
+    await page.click('#feuds-board-view-compare');
+    await page.click(tog);
+    const cmp = await page.evaluate(() => ({ sheet: !!document.getElementById('feud-sheet')?.open, foldRow: !!document.querySelector('#feuds-board tr.fold-row') }));
+    await page.keyboard.press('Escape');
+    await page.click('#feuds-board-view-rows');
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(300);
+    await page.click(tog);
+    const desk = await page.evaluate(() => ({ sheet: !!document.getElementById('feud-sheet'), foldRow: !!document.querySelector('#feuds-board tr.fold-row') }));
+    await ctx.close();
+    const ok = a0.doc <= 360 && a0.fb <= 360 && !a0.table && /^Heat \S+/.test(a0.line) && /built /.test(a0.line) && /booked|not booked|Loop|Sat/.test(a0.line) && a0.badges <= 1 && !!a0.book
+      && booked && /Loop|Sat/.test(slotLine) && sheet.open && sheet.w >= 340 && sheet.fold && sheet.focusIn && (took === null || (took.open && took.same && took.go && took.focusIn))
+      && !closed.sheet && closed.focus === `feud-toggle-${fa}-${fbb}` && cmp.sheet && !cmp.foldRow && !desk.sheet && desk.foldRow;
+    check(ok && errors.length === 0, `Feuds at 360 px: rows, Book, and the plan as a sheet (${JSON.stringify({ a0, booked, slotLine, sheet, took, closed, cmp, desk, errors })})`);
+  }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
   // closes on a choice (focus to the title, the summary naming the storyline) and on Escape (focus back to the summary);
