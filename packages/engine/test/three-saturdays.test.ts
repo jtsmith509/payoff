@@ -57,6 +57,10 @@ describe('Three Saturdays (D192)', () => {
     expect(verdict.won).toBe(verdict.goals.some((g) => g.met));
     const money = verdict.goals.find((g) => g.id === 'money')!;
     expect(money.met).toBe(dates.reduce((s, d) => s + d.net, 0) - 3 * scenario.without! >= THREE_SATURDAYS.money);
+    // The money ending's label takes the visitor's own pronouns (final review of the trust pass).
+    expect(money.label).toMatch(/^His dates net \$[\d,]+ more after his cut than 3 full houses without him$/);
+    const she = { ...r.world, characters: { ...r.world.characters, [v]: { ...r.world.characters[v]!, division: 'women' as const } } };
+    expect(judgeThreeSaturdays(scenario, she, r.last).goals.find((g) => g.id === 'money')!.label).toMatch(/^Her dates net \$[\d,]+ more after her cut than 3 full houses without her$/);
     // The star ending's headliner faced him on one of his dates.
     const star = verdict.goals.find((g) => g.id === 'star')!;
     const faced = (r.world.wrestlers[v]!.attraction!.met ?? []).map((m) => r.world.wrestlers[m.id]!.ringName ?? r.world.wrestlers[m.id]!.name);

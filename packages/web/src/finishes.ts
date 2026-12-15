@@ -88,6 +88,9 @@ export function callSlot(m: MatchBooking, plan: { winner: string; finish: Finish
 export function applyCall(card: Card, slot: BoutPlan, c?: Constants): Card {
   const main = card.matches.at(-1);
   if (!main) return card;
+  // A call left on another pair would write its winner onto this main event, an illegal card (the 0.66.0 playtest
+  // (proposal A)). Lock refuses it first; this is the backstop.
+  if (slot.wrestlers && !keepCall(slot, main)) throw new Error('The call is not on the main event');
   const finish = slot.finish ?? main.finish;
   const minutes = Math.max(slot.minutes ?? main.minutes, finish === 'draw' ? DRAW_MIN_MINUTES : 0);
   // The slot's stipulation when it has one or dropped his (null: Keep it going on a loser-leaves-town blowoff), else his.

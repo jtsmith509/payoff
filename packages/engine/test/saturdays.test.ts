@@ -160,7 +160,7 @@ describe('the visiting star\'s manager (D192)', () => {
     expect(sat3.payload.townId).toBe(world.towns[2]!.id);
     expect(r.events.find((e) => e.type === 'visitor')!.payload.towns).toEqual([{ week: 3, townIndex: 2 }]);
     expect(() => run(world, 2, asking({ 2: { id: star, towns: [{ week: 2, townIndex: 1 }] } }))).toThrow(/can't be moved/);
-    expect(() => run(world, 1, asking({ 1: { id: star, towns: [{ week: 5, townIndex: 1 }] } }))).toThrow(/isn't one of his dates/);
+    expect(() => run(world, 1, asking({ 1: { id: star, towns: [{ week: 5, townIndex: 1 }] } }))).toThrow(/isn't one of the star's dates/);
   });
   it('the counteroffer is taken once, before his first date', () => {
     const base = visiting(6);
@@ -171,7 +171,7 @@ describe('the visiting star\'s manager (D192)', () => {
     expect(r.world.wrestlers[base.star]!.attraction!.deal).toEqual(counter);
     const fees = r.ledger.filter((e) => e.party === base.star);
     for (const e of fees) expect(-e.amount).toBe(attractionFee(counter, r.ledger.find((x) => x.account === 'gate' && x.day === e.day && x.week === e.week)!.amount));
-    expect(() => run(world, 3, asking({ 3: { id: base.star, counter: true } }))).toThrow(/closed with his first date/);
+    expect(() => run(world, 3, asking({ 3: { id: base.star, counter: true } }))).toThrow(/closed with the first date/);
   });
   it('a loss asked for at his last date is answered by his first match with the local; the answer is final', () => {
     const base = visiting(6);

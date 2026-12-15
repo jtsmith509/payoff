@@ -11,6 +11,10 @@ const OFFICE_TITLE: Record<OfficeReason, string> = {
   changing: 'Office changes not confirmed',
 };
 
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const countWord = (n: number) => WORDS[n] ?? String(n);
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
 /**
  * The week's calls, ordered: owed, then waiting, then optional, each group in the order the week reaches them. A refused
  * answer comes first and stands for its own step, so that step's card isn't owed twice.
@@ -57,8 +61,18 @@ export function callsFor(f: WeekFacts): Call[] {
     owed.push({ key: 'refusal', kind: 'refusal', stamp: 'owed', title: f.who ? `Refusal — ${f.who}` : 'A refusal', line: 'A wrestler turned the booking down', panel: 'step', ...(f.who ? { who: f.who } : {}) });
   }
 
-  for (const p of f.underpaid) {
-    optional.push({ key: `underpaid:${p.id}`, kind: 'underpaid', stamp: 'optional', title: `Underpaid — ${p.name}`, line: 'Short on pay or sore about it', panel: 'office', who: p.name });
+  // The underpaid (the 0.66.0 playtest: six identical calls by week 28): the champion's own call, then one wrestler's
+  // own, or the rest as one call to the Office's list.
+  const one = (p: WeekFacts['underpaid'][number], line: string): Call =>
+    ({ key: `underpaid:${p.id}`, kind: 'underpaid', stamp: 'optional', title: `Underpaid — ${p.name}`, line, panel: 'office', who: p.name });
+  const champ = f.underpaid.filter((p) => p.champ), rest = f.underpaid.filter((p) => !p.champ);
+  for (const p of champ) optional.push(one(p, p.sore ? 'The champion is sore about the pay' : 'The champion is short on pay'));
+  if (rest.length === 1) optional.push(one(rest[0]!, rest[0]!.sore ? 'Sore about the pay' : 'Short on pay'));
+  else if (rest.length > 1) {
+    const sore = rest.filter((p) => p.sore).length, short = rest.length - sore;
+    const parts = [sore ? `${countWord(sore)} ${sore === 1 ? 'is' : 'are'} sore about it` : '', short ? `${countWord(short)} ${short === 1 ? 'is' : 'are'} short on pay` : ''].filter(Boolean);
+    const line = parts.join(', ');
+    optional.push({ key: 'underpaid', kind: 'underpaid', stamp: 'optional', title: `${cap(countWord(rest.length))} wrestlers want more money`, line: cap(line), panel: 'office' });
   }
   if (f.pricesDiffer) {
     optional.push({ key: 'prices', kind: 'prices', stamp: 'optional', title: 'Ticket prices', line: `${f.bookerName} suggests a different price`, panel: 'office' });
@@ -66,7 +80,11 @@ export function callsFor(f: WeekFacts): Call[] {
   if (f.headliner) {
     optional.push({ key: 'headliner', kind: 'headliner', stamp: 'optional', title: 'December headliner', line: 'No headliner plan yet', panel: 'headliner' });
   }
-  if (f.planWarnings > 0) {
+  // A Play ahead stop on a plan is owed, as the week button says (the 0.66.0 playtest (proposal A): the list called it
+  // optional). Stopgap: proposal B's plan check replaces this.
+  if (f.planAsk) {
+    owed.push({ key: 'plans', kind: 'plans', stamp: 'owed', title: 'Your plans', line: 'Play ahead stopped: answer your plans', panel: 'plans' });
+  } else if (f.planWarnings > 0) {
     optional.push({ key: 'plans', kind: 'plans', stamp: 'optional', title: 'Your plans', line: f.planWarnings === 1 ? '1 plan needs a look' : `${f.planWarnings} plans need a look`, panel: 'plans' });
   }
 

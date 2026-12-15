@@ -213,4 +213,12 @@ describe('the call (BACKLOG 78): the booker\'s main event with the player\'s win
     expect(keepCall({ wrestlers: ['logan', 'rourke'] }, { ...main, wrestlers: ['rourke', 'logan'] })).toBe(true);
     expect(keepCall({ wrestlers: ['logan', 'rourke'] }, { ...main, wrestlers: ['logan', 'vance'] })).toBe(false);
   });
+  // The 0.66.0 playtest (proposal A): a call left on the old pair wrote its winner onto a new main event, an illegal card.
+  it('applyCall refuses a call whose pair is not the main event', () => {
+    expect(() => applyCall(card(main), { wrestlers: ['vance', 'boyle'], plannedWinner: 'vance', finish: 'clean' })).toThrow('The call is not on the main event');
+  });
+  it('applyCall takes the same pair either way round', () => {
+    const out = applyCall(card(main), { wrestlers: ['rourke', 'logan'], plannedWinner: 'logan', finish: 'clean' });
+    expect(out.matches.at(-1)!.plannedWinner).toBe('logan');
+  });
 });

@@ -183,7 +183,10 @@ function shimResults(page) {
   const IN_MORE = /^#(approve-cards|reset-cards)$/;
   // The frame's menu (☰) and, on a phone, More (hub T4): what a closed sheet holds is there, unseen until it opens.
   const IN_SHEET = /^#(save-as|feedback-open|to-menu|mast-level|mast-style|next-show|next-bill|tab-circuit|tab-books|tab-inbox|tab-office)$/;
+  const IN_STORY = /^#scenario-(?!title$|badge$)[\w-]+$/;
   const openMenu = async (sel) => {
+    // New Game's scenarios sit behind its Storylines menu (D225): a check choosing one opens the menu first, as a player would.
+    if (typeof sel === 'string' && IN_STORY.test(sel) && (await $('#story-menu:not([open])'))) await click('#story-menu-summary');
     // On a phone the big panel folds its other ways, Delegate… among them, into Other ways (hub T6, B5): opened first.
     if (typeof sel === 'string' && (await $('#home-other:not([open])')) && (await page.evaluate((s) => { try { return !!document.querySelector(s)?.closest('#home-other:not([open])'); } catch { return false; } }, sel))) await click('#home-other > summary');
     if (typeof sel === 'string' && IN_MENU.test(sel) && (await $('#delegate-menu:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#delegate-menu > summary');
@@ -250,7 +253,7 @@ function shimResults(page) {
     if (opts.state !== 'detached' && opts.state !== 'hidden') await pastFile(sel);
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await renewalsFirst(sel, opts);
-    if (typeof sel === 'string' && sel.split(',').some((x) => IN_MENU.test(x.trim()) || IN_MORE.test(x.trim()) || IN_SHEET.test(x.trim())) && !opts.state) opts = { ...opts, state: 'attached' };
+    if (typeof sel === 'string' && sel.split(',').some((x) => IN_MENU.test(x.trim()) || IN_MORE.test(x.trim()) || IN_SHEET.test(x.trim()) || IN_STORY.test(x.trim())) && !opts.state) opts = { ...opts, state: 'attached' };
     await wfs(`${sel}, #results-continue`, opts);
     if (await past(sel)) {
       await cont();
@@ -472,6 +475,8 @@ async function more(page) { if (await page.$('#cards-more:not([open])')) await p
 /** The start flow (D120): New Game, then Start scenario; territory 2 by default, or a number under Customize. */
 async function newRun(page, territory) {
   await page.click('#new-game');
+  // New Game opens on A year from scratch (D225): these checks play Road to December, so they choose it from the menu.
+  await page.click('#scenario-road-to-december');
   if (territory !== undefined) { await page.click('#customize summary'); await page.fill('#seed', String(territory)); }
   await page.click('#start-scenario');
 }
@@ -1190,17 +1195,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(!fresh0.cont && /primary/.test(fresh0.primary) && /Every feud\. Every card\. Every crowd\./.test(fresh0.text) && !/1950/.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
       `${scheme}: a fresh launch shows PAYOFF, the line, and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
     await page.click('#new-game');
-    const setup = { focus: await page.evaluate(() => document.activeElement?.id), checked: await page.isChecked('#scenario-road-to-december'), territory: await page.textContent('#territory-choice'),
+    const setup = { focus: await page.evaluate(() => document.activeElement?.id), opens: (await page.isChecked('#scenario-sandbox-year')) && (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim() === 'Storylines', checked: (await page.click('#scenario-road-to-december'), await page.isChecked('#scenario-road-to-december') && (await page.textContent('#scenario-title')) === 'Road to December'), territory: await page.textContent('#territory-choice'),
       badge: await page.textContent('#scenario-badge'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
     await page.click('.victory summary');
     const victory = await page.$$eval('.victory li', (els) => els.length);
-    check(setup.focus === 'setup-title' && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
-      `${scheme}: New Game focuses its heading, preselects Road to December (Beta scenario) with territory 2 and Normal of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
+    check(setup.focus === 'setup-title' && setup.opens && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
+      `${scheme}: New Game focuses its heading, opens on A year from scratch and offers Road to December (Beta scenario) from the Storylines menu with territory 2 and Normal of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
     await page.click('#customize summary');
     await page.fill('#seed', '9');
     await page.click('#back-to-title');
     const backFocus = await page.evaluate(() => document.activeElement?.id);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     const keptSeed = await page.inputValue('#seed'), keptLine = await page.textContent('#territory-choice');
     check(backFocus === 'new-game' && keptSeed === '9' && /Territory 9/.test(keptLine), `${scheme}: Back returns focus to New Game and keeps the setup for the session (${backFocus}, ${keptSeed})`);
     await page.click('#seed-clear');
@@ -1223,6 +1229,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `${scheme}: Continue leads with the scenario, territory and week, and resumes the cards with focus on the heading (${JSON.stringify(cont)}, ${resumedFocus})`);
     await page.click('#to-menu');
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('#customize summary');
     await page.fill('#seed', '5');
     await page.click('#start-scenario');
@@ -1884,6 +1891,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   for (const lvl of ['hard', 'easy']) {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click(`label[for="difficulty-${lvl}"]`);
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -1913,6 +1921,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   for (const lvl of ['standard', 'easy', 'hard']) {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click(`label[for="difficulty-${lvl}"]`);
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -1964,6 +1973,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     for (const lvl of ['standard', 'hard']) {
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -2086,6 +2096,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-hard"]');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -2354,6 +2365,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-hard"]');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -2420,6 +2432,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     const offered = await page.$eval('#guide-on', (c) => c.checked);
     await page.click('label[for="difficulty-easy"]');
     await page.click('#start-scenario');
@@ -2579,6 +2592,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // New Game → territory 3 → Replace: the backup can't be stored, so the territory 2 campaign stays.
     await page.click('#to-menu');
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('#customize summary');
     await page.fill('#seed', '3');
     await page.click('#start-scenario');
@@ -3251,6 +3265,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // Hard: the office says it in words.
     const t = await fresh(browser);
     await t.page.click('#new-game');
+    await t.page.click('#scenario-road-to-december');
     await t.page.click('label[for="difficulty-hard"]');
     await t.page.click('#start-scenario');
     await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -3601,6 +3616,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // Hard: the table and a feud laid out from its row, without numbers
     const t = await fresh(browser);
     await t.page.click('#new-game');
+    await t.page.click('#scenario-road-to-december');
     await t.page.click('label[for="difficulty-hard"]');
     await t.page.click('#start-scenario');
     await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -5251,12 +5267,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         snowSecs: parseFloat(window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationDuration), width: document.documentElement.scrollWidth };
     });
     const contrast = async () => ({ title: await worstContrast(page, '#scenario-title'), challenge: await worstContrast(page, '.feature-copy .challenge'), badge: await worstContrast(page, '#scenario-badge') });
+    // The sandbox is what New Game opens on (D225): its scene is the one revealed first.
+    const sandbox0 = { ...(await look()), contrast: await contrast() };
+    await page.click('#scenario-road-to-december');
     const road = { ...(await look()), contrast: await contrast(), bulbs: await page.$eval('.feature .pv-bulbs', (e) => window.getComputedStyle(e).animationName) };
     await page.click('.victory summary');
     await page.click('#difficulty-hard');
     const redraw = { hard: await page.$eval('#difficulty input:checked', (i) => i.value), victoryOpen: await page.$eval('.victory', (d) => d.open), snow: await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName) };
     await page.click('#scenario-sandbox-year');
-    const sandbox = { ...(await look()), contrast: await contrast(), focus: await page.evaluate(() => document.activeElement?.id), hall: !!(await page.$('.feature .hall-scene')) };
+    const sandbox = { ...sandbox0, focus: await page.evaluate(() => document.activeElement?.id), hall: !!(await page.$('.feature .hall-scene')) };
     // On a phone: the territory field and its error stay clear of the bar.
     let field = { ok: true };
     if (tag === 'phone') {
@@ -5277,7 +5296,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 3.25★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
       && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && !road.note && !sandbox.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.snow === 'none'
-      && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-sandbox-year' && /December closing in/.test(road.pitches[0])
+      && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-title' && road.pitches.some((x) => /December closing in/.test(x))
       && field.ok && still === 'none' && errors.length === 0,
       `${tag}: New Game shows one scene per scenario, title over it in readable contrast, the challenge up front, Start in view and named for where it goes, levels in one row with no visible description (described for screen readers), motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
     await ctx.close();
@@ -5740,6 +5759,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const sc = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { opening: s.scenario.opening, who: s.scenario.specialist, talk: s.world.wrestlers[s.scenario.specialist]?.grades.storytelling.value }; });
@@ -5866,6 +5886,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-hard"]');
     await page.click('#customize summary');
     await page.fill('#seed', '24');
@@ -5975,6 +5996,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-hard"]');
     await page.click('#customize summary');
     await page.fill('#seed', '24');
@@ -6033,6 +6055,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const a = (await saved(page)).run.id;
     await page.click('#to-menu');
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.evaluate(() => { document.querySelector('#customize').open = true; });
     await page.fill('#seed', '24');
     await page.click('#start-scenario');
@@ -6943,6 +6966,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -7259,7 +7283,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const classic = !!(await page.$('#file-dialog'));
     await ctx.close();
     check(!acrossBig && auto.open && /Saturday night/.test(auto.title) && auto.tally && auto.behind && auto.box === false && /On to the results/.test(auto.onward)
-      && during === before && after > before && closed.results && closed.focus === 'results-bill'
+      && during === before && after > before && closed.results && closed.focus === 'results-title'
       && !byHand.onward && byHand.box === false && stored === 'off' && !classic && errors.length === 0,
       `the Show File opens after a big show you run, over the results, and closes onto them; Play ahead and the Don't open box skip it (${JSON.stringify({ acrossBig, auto, before, during, after, closed, byHand, stored, classic, errors })})`);
   }
@@ -7546,6 +7570,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await page.goto(PAGE + '?style');
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     const fixed = await page.textContent('#style-setting #style-fixed');
     await page.click('#scenario-sandbox-year');
     const choices = await page.evaluate(() => ({ feature: [...document.querySelectorAll('#feature-style input')].map((i) => i.value), roster: [...document.querySelectorAll('#roster-style input')].map((i) => i.value) }));
@@ -7580,6 +7605,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const plain = await fresh(browser);
     await plain.page.goto(PAGE + '?legacy');
     await plain.page.click('#new-game');
+    await plain.page.click('#scenario-road-to-december');
     const plainSetting = !!(await plain.page.$('#style-setting'));
     await plain.page.click('#start-scenario');
     await plain.page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -7603,6 +7629,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const { ctx, page, errors } = await fresh(browser);
       await page.goto(PAGE + '?style');
       await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#customize summary');
       await page.fill('#seed', '13');
@@ -7635,6 +7662,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const plain = await fresh(browser);
     await plain.page.goto(PAGE + '?legacy');
     await plain.page.click('#new-game');
+    await plain.page.click('#scenario-road-to-december');
     await plain.page.click('#start-scenario');
     await plain.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await plain.page.click('#intro-close');
@@ -8501,7 +8529,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // The booking slip (TEXT-PLAN §2): the live issue's action and deadline, one click to his terms.
     await page.click('#sat-slip-go');
     const slipFocus = await page.evaluate(() => document.activeElement?.id ?? '');
-    const termsPrice = /A full Harbor City house at (\$\d\.\d\d) pays him \$[\d,]+\./.exec(start.visitor)?.[1];
+    const termsPrice = /A full Harbor City house at (\$\d\.\d\d) pays the star \$[\d,]+\./.exec(start.visitor)?.[1];
     await page.selectOption('#visitor-town-27', '1');
     await page.selectOption('#visitor-town-28', '1');
     await page.check('#visitor-counter');
@@ -8513,10 +8541,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toWeek(page);
     await page.waitForSelector('#visitor-panel');
     const panel = await page.textContent('#visitor-panel');
-    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. His manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
-      && /^The money: \$[\d,]+ over three full Harbor City houses without him \(\$[\d,]+\)$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
-      && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from him\. Whoever stands/.test(start.booker) && seeTerms === 'visitor-counter'
-      && start.goals.length === 3 && /To his first Saturday/.test(start.mast) && start.counter && start.dates === 4
+    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. The manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
+      && /^The money: \$[\d,]+ over three full Harbor City houses without the star \(\$[\d,]+\)$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
+      && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from the star\. Whoever shares/.test(start.booker) && seeTerms === 'visitor-counter'
+      && start.goals.length === 3 && /To the first date/.test(start.mast) && start.counter && start.dates === 4
       && /· Sat\. June 21/.test(start.slip) && start.slipGo === 'Review terms' && start.slipNote === 'Counter closes Sat. June 21' && start.prioKind !== 'visitor' && slipFocus === 'visitor-counter'
       && !!termsPrice && start.eff.includes(termsPrice) && /first date is week 25/.test(cardsPrio)
       && /week 27's Saturday in Millbrook/i.test(commit) && /take .+'s counteroffer/.test(commit) && /week 28's Saturday in Millbrook/.test(fold) && /July 5 in Millbrook/.test(panel) && errors.length === 0,
@@ -8565,12 +8593,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       dates: document.querySelectorAll('#end-dates tr').length, total: !!document.querySelector('#end-dates-total'), courier: document.querySelector('#end-courier')?.textContent ?? '',
       money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
     check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l) && /He doesn't work for the belt\./.test(l) && /“He can have the Saturdays\. He doesn't get near the belt\.”/.test(l) === champ) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3 && !seen.twice
-      && seen.slips[24]?.[0] === 'Review his dates' && seen.slips[24]?.[1] === 'Towns set by Sat. June 21' && seen.slips[27]?.[1] === 'His manager hears a loss ask this week'
-      && /He puts a local over once, on the last date/.test(seen.loss) && /^visitor-loss-/.test(seen.lossFocus) && /manager (agreed|said no)/.test(seen.reply)
-      && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday while he was here\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
+      && seen.slips[24]?.[0] === 'Review the dates' && seen.slips[24]?.[1] === 'Towns set by Sat. June 21' && seen.slips[27]?.[1] === 'The manager hears a loss ask this week'
+      && /The manager has the star put a local over once, on the last date/.test(seen.loss) && /^visitor-loss-/.test(seen.lossFocus) && /manager (agreed|said no)/.test(seen.reply)
+      && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday during the tour\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
       `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ champ, seen, end })})`);
     const pp = seen.paper ?? {};
-    check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of his three Saturdays here\./.test(pp.courier)
+    check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of three Saturdays here\./.test(pp.courier)
       && pp.guests === 1 && /a guest card for /.test(pp.lede),
       `his first date's Show File has the accountant's settlement, the Courier's line and his guest card (${JSON.stringify(pp)})`);
     await ctx.close();
@@ -8582,7 +8610,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await easy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const easyBooker = (await easy.page.textContent('#intro-booker').catch(() => '')) ?? '';
     await easy.ctx.close();
-    check(/send his second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
+    check(/send the second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
   }
   // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` won each approach before the
   // finishes rules, each is played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
@@ -9444,7 +9472,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await rm.ctx.close();
       const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
       check(behind.there && !behind.anim && shot.kind === 'belt' && /^\d+:Sat:/.test(shot.key) && shot.anim && shot.poses === 3 && shot.continueOn && !waiting
-        && /holds the Heavyweight Championship over (his|her) head while the referee raises (his|her) hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^Won the vacant title against .+, clean, \d+ min\.$/.test(shot.line)
+        && /holds the Heavyweight Championship overhead while the referee raises the winner's hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^Won the vacant title against .+, clean, \d+ min\.$/.test(shot.line)
         && only(frames.start.poses, 0) && frames.start.arms === 0 && frames.start.glint === 0 && only(frames.raise.poses, 1) && frames.raise.arms > 0 && frames.raise.glint === 0 && only(frames.aloft.poses, 2) && frames.aloft.glint === 1 && only(frames.held.poses, 2) && frames.held.glint === 0 && frames.held.arms === 1
         && settled.anim === 0 && only(settled.poses, 2) && again.anim === 0 && again.final === 1 && rec.some((k) => k.startsWith(`ring:${shot.key}:`))
         && still.motion === 'off' && still.running === 0 && only(still.poses, 2) && errors.length === 0 && rm.errors.length === 0,
@@ -9722,14 +9750,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
     const s = await saved(page);
     const sats = (s.world.saturdays ?? []).map((x) => [x.week, x.townIndex]);
-    const ok = /The Office recommends: A local star/.test(seen.recommended[0]?.[1] ?? '') && seen.recommended.some(([w, t]) => w === 26 && /The Office recommends: Millbrook/.test(t) && /won't put/.test(t) && /one of his dates is there already/.test(t))
+    const ok = /The Office recommends: A local star/.test(seen.recommended[0]?.[1] ?? '') && seen.recommended.some(([w, t]) => w === 26 && /The Office recommends: Millbrook/.test(t) && /won't put/.test(t) && /one of the dates is there already/.test(t))
       && seen.answered.some(([w, id]) => w <= 25 && id === 'sat-plan-star-use') && seen.answered.some(([w, id]) => w === 26 && id === 'sat-plan-town-use')
       && seen.booked.some(([w, t]) => w === 25 && /wins dirty/.test(t)) && sats.some(([w, t]) => w === 26 && t === 1) && sats.some(([w, t]) => w === 28 && t === 1)
       && s.satAdvice?.plan === 'town' && seen.priority.length > 0
       && seen.lines.length > 0 && seen.lines.every(([, t]) => !/\.\.|\. \./.test(t) && (/^(This week · |Coming up · |Heads up · )?(Money|A local star|Millbrook)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /won't put|can't make its ending/.test(t))
-        && !/forecasts|on pace for|rated .* before|wants .* before|of his dates is in|None of his dates|The ending still needs/.test(t))
+        && !/forecasts|on pace for|rated .* before|wants .* before|of (his|the) dates is in|None of (his|the) dates|The ending still needs/.test(t))
       && end.won && end.met.some((m) => /A Millbrook Saturday of its own/.test(m)) && errors.length === 0;
-    check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with his second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
+    check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with the second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
     await ctx.close();
   }
 
@@ -10710,6 +10738,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-easy"]');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -10732,6 +10761,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -10783,6 +10813,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     for (const [lvl, touch] of [['standard', false], ['standard', true], ['hard', false]]) {
       const { ctx, page, errors } = await fresh(browser, undefined, { touch });
       await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -10829,6 +10860,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     for (const lvl of ['standard', 'hard']) {
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -10865,6 +10897,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     for (const lvl of ['standard', 'easy', 'hard']) {
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -10911,6 +10944,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -10951,6 +10985,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-easy"]');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -11030,6 +11065,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const run = async (level) => {
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${level}"]`);
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -11185,6 +11221,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setViewportSize({ width: 1280, height: 900 });
     const title = await page.evaluate(() => { const s = document.querySelector('.title-art-wrap svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]') }; });
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     const desk = await page.evaluate(() => { const s = document.querySelector('.detail .feature-art svg'); return { painted: s.classList.contains('painted'), webp: !!s.querySelector('image[href^="data:image/webp"]'), words: [...s.querySelectorAll('.scene-words')].map((t) => t.textContent).join(' ') }; });
     const decoded = await page.evaluate(async () => {
       const hrefs = [...new Set([...document.querySelectorAll('svg.painted image')].map((i) => i.getAttribute('href')))];
@@ -11894,6 +11931,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     for (const lvl of ['standard', 'easy', 'hard']) {
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -11995,6 +12033,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1000, height: 800 });
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -12029,7 +12068,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // the art arrives and opening them again shows the painted result, never a swap while in view. The wait starts only
   // once the picture can be seen: files slower than it, with the Show File held open past it, still give the painted
   // finish. A painting that can't be drawn (its pixels unreadable) falls back to the pixel shot, whether it is drawn as
-  // the files arrive or at once from files already in.
+  // the files arrive or at once from files already in. Skipped (Escape) while the art loads, the painting that arrives
+  // shows its result still; a planner that throws gives the pixel shot (BACKLOG 90).
   {
     const hook = (v) => { globalThis.__finishBlock = v; };
     // Waits that must not take the harness's way past the results (shimResults continues when a selector is absent).
@@ -12103,7 +12143,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     };
     // A painting whose pixels can't be read: getImageData throws (on either kind of canvas) while window.__failPaint is set.
     const failPaint = (on) => `(() => { for (const C of [globalThis.CanvasRenderingContext2D, globalThis.OffscreenCanvasRenderingContext2D]) { if (!C) continue; const g = C.prototype.getImageData; C.prototype.getImageData = function (...a) { if (window.__failPaint) throw new DOMException('test: pixels unreadable', 'SecurityError'); return g.apply(this, a); }; } window.__failPaint = ${on}; })()`;
-    let painted, frames, fighters, expected, reload, blocked, slow, slowArt, reduced, left, back, backArt, heldArt, held, broke, brokeNow, retry, again, swapped;
+    // A planner that throws (BACKLOG 90): the page's finish index with no figures in any painting.
+    const noFigures = `document.addEventListener('DOMContentLoaded', () => { const el = document.getElementById('finish-data'); if (!el) return; const d = JSON.parse(el.textContent); for (const p of Object.values(d.paintings)) if (!('same' in p)) p.figures = {}; el.textContent = JSON.stringify(d); });`;
+    let painted, frames, fighters, expected, reload, blocked, slow, slowArt, reduced, left, back, backArt, heldArt, held, broke, brokeNow, retry, again, swapped, skipped, unplanned;
     try {
       hook(undefined);
       const { ctx, page, errors } = await fresh(browser);
@@ -12164,6 +12206,26 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       brokeNow = { ...(await state(bn.page)), errors: [...bn.errors, ...bn.w.errors], notes: bn.w.notes };
       await bn.ctx.close();
       hook(undefined);
+      // Skipped while the art loads (BACKLOG 90): a first visit again (the save's reveals cleared), the files 2 s each;
+      // Escape while the frame waits in view, and the painting that arrives shows its result still, the moment not played.
+      const first = { ...store };
+      { const sv = JSON.parse(first['payoff-road-to-december']); sv.revealed = []; first['payoff-road-to-december'] = JSON.stringify(sv); }
+      const sk = await reopen(first, 2000);
+      await until(sk.page, '#ring-moment .finish-frame[style*="--rs0"]', 5000);
+      const skWait = await sk.page.$eval('#ring-moment', (f) => f.dataset.art ?? null);
+      await sk.page.keyboard.press('Escape');
+      await until(sk.page, '#ring-moment[data-art="painted"]', 8000);
+      await sk.page.waitForTimeout(300);
+      skipped = { ...(await state(sk.page)), wait: skWait, errors: [...sk.errors, ...sk.w.errors], notes: sk.w.notes };
+      await sk.ctx.close();
+      hook(undefined);
+      // A planner that throws (BACKLOG 90): the pixel shot, one note, the page drawn.
+      try {
+        const pg = await reopen(store, undefined, noFigures);
+        await until(pg.page, '#ring-moment[data-art="pixel"]', 8000);
+        unplanned = { ...(await state(pg.page)), errors: [...pg.errors, ...pg.w.errors], notes: pg.w.notes };
+        await pg.ctx.close();
+      } catch (e) { unplanned = { threw: String(e).slice(0, 200) }; }
       // Reduced motion, on the first visit: the result canvas only.
       const rm = await fresh(browser);
       const rw = watch(rm.page);
@@ -12253,7 +12315,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const firstPixel = (slowArt ?? []).find(([, a]) => a === 'pixel')?.[0] ?? Infinity;
     const noSwap = (seq, to) => { const k = seq.findIndex(([, a]) => a === to); return k >= 0 && seq.slice(0, k).every(([, a]) => a === 'waiting') && seq.slice(k).every(([, a]) => a === to); };
     const ok = painted?.art === 'painted' && painted.canvases.join(',') === 'fp-moment,fp-react,fp-result' && painted.visible && painted.paint === true && !painted.svg && painted.anim
-      && /holds the Heavyweight Championship over (his|her) head while the referee raises (his|her) hand/.test(painted.label)
+      && /holds the Heavyweight Championship overhead while the referee raises the winner's hand/.test(painted.label)
       && frames.start?.moment === 1 && frames.start.react === 0 && frames.start.result === 0 && frames.risen?.moment === 1 && frames.risen.react === 1 && frames.risen.result === 0
       && frames.held?.moment === 0 && frames.held.react === 0 && frames.held.result === 1 && frames.start.cut > frames.start.hit
       && expected !== null && painted.fighters === expected && fighters.errors.length === 0 && fighters.notes.length === 0
@@ -12267,8 +12329,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && brokeNow?.art === 'pixel' && brokeNow.svg && brokeNow.canvases.length === 0 && brokeNow.errors.length === 0 && brokeNow.notes.length === 1
       && retry?.art === 'pixel' && retry.svg && retry.notes === 1 && again?.art === 'painted' && again.paint === true && !again.svg && again.errors.length === 0
       && swapped?.fresh?.newCanvas === true && swapped.fresh.newPixels === true && swapped.errors.length === 0
-      && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0;
-    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning, the wait not run behind the Show File, the pixel shot when the painting can't be drawn (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped }).slice(-3500)})`);
+      && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0
+      && skipped?.wait === 'waiting' && skipped.art === 'painted' && skipped.canvases.join(',') === 'fp-moment,fp-react,fp-result' && !skipped.anim && skipped.result === 1 && skipped.paint === true && skipped.errors.length === 0
+      && unplanned?.art === 'pixel' && unplanned.svg && unplanned.canvases.length === 0 && unplanned.errors.length === 0 && unplanned.notes.length === 1 && /could not be planned/.test(unplanned.notes[0]);
+    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning, the wait not run behind the Show File, the pixel shot when the painting can't be drawn or planned, the result still when skipped while it loads (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped, skipped, unplanned }).slice(-3500)})`);
   }
   // 189. The frame's Preact root carries today's screens (hub T1): `#app` holds one persistent `#frame-root` with the
   // Office inside it; a wrestler card, the Feedback form and the stale-tab screen come and go around it without leaving a
@@ -13161,6 +13225,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // One week run as the office books it, so the gate, the Courier and last week's heat exist.
     const weekOn = async (page, hard) => {
       await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
       if (hard) await page.click('label[for="difficulty-hard"]');
       await page.click('#start-scenario');
       await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
@@ -13383,6 +13448,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       inPanel: !!document.querySelector('dialog.panel[open] #guide-coach'), panel: !!document.querySelector('dialog.panel[open]'),
       results: !!document.querySelector('#results-screen'), home: !!document.querySelector('#home'), review: !!document.querySelector('#week-review') }));
     await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
     await page.click('#start-scenario');
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
     if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
@@ -13803,6 +13869,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const start = async (level, opts) => {
       const { ctx, page, errors } = await fresh(browser, null, opts);
       await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${level}"]`);
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -13951,7 +14018,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(bad.length === 0 && errors.length === 0,
       `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings & info (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
   }
-  // 211. The match show opens after a big Saturday's Run (the match-show plan, Task 7): the bout line, a painted frame,
+  // 230. The match show opens after a big Saturday's Run (the match-show plan, Task 7): the bout line, a painted frame,
   // then Show results now closes it onto the results from the top, and the results' arena reveal plays only after that. Sound is
   // toggled mid-show: the button's aria-pressed changes at once, and the title's Settings & info agrees after.
   {
@@ -13983,7 +14050,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && topOk(top) && !file.show && file.results && after.results && after.anim > 0 && foot.pressed === 'false' && foot.label === 'Sound: off' && errors.length === 0,
       `a big Saturday's Run opens the match show on its first bout with a painted frame; Show results now lands on the results from the top (no Show File opens, its link is there), whose arena reveal plays once the show is gone; Sound toggled mid-show agrees in the footer (${JSON.stringify({ open, first, painted, behind, muted, top, file, after, foot, errors })})`);
   }
-  // 212. Next bout and Escape, on a 360 × 800 phone (Task 7): the Next bout button moves from bout to bout; the dialog
+  // 231. Next bout and Escape, on a 360 × 800 phone (Task 7): the Next bout button moves from bout to bout; the dialog
   // is no taller than the screen and its Next and Show results now buttons are in view; Escape ends the show onto the
   // results from the top. Between the bouts the cut is looked at in a screenshot (the paper, not a dark box).
   {
@@ -14018,7 +14085,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && box.sh <= 800 && box.sw <= box.cw && box.next[0] >= 0 && box.next[1] <= 800 && box.skip[0] >= 0 && box.skip[1] <= 800 && gone && topOk(top) && errors.length === 0,
       `Next bout moves the show from bout to bout; at 360 × 800 the show fits the screen with Next bout and Show results now in view; Escape ends it onto the results from the top, no Show File opened (${JSON.stringify({ lines, names, box, cut, gone, top, errors })})`);
   }
-  // 213. Let it run to its end (Task 7): the show plays the night's last bout to its painted finish and ends by itself;
+  // 232. Let it run to its end (Task 7): the show plays the night's last bout to its painted finish and ends by itself;
   // the results follow from the top, and the ring moment on the results is then its still, with no reveal to play.
   {
     const { ctx, page, errors } = await toShowRun(browser);
@@ -14042,7 +14109,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(total >= 2 && topOk(top) && !shown.show && shown.stored >= 1 && still.anim === 0 && still.wait === 0 && errors.length === 0,
       `the show played to its painted finish and ended by itself onto the results from the top (no Show File opened), and the ring moment on the results is its still (${JSON.stringify({ total, shown, top, still, errors })})`);
   }
-  // 214. Skipping during the finish (Task 7): the finish was on the canvas but not yet at its result, so the ring moment is
+  // 233. Skipping during the finish (Task 7): the finish was on the canvas but not yet at its result, so the ring moment is
   // not marked seen and plays its own reveal on the results.
   {
     const { ctx, page, errors } = await toShowRun(browser);
@@ -14059,7 +14126,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.raw.click('#ms-skip');
     await page.waitForFunction(() => !document.querySelector('#match-show'), null, { timeout: 20000 });
     // (The results are visible at once now, so the reveal marks itself seen as it starts: what shows the skip left it
-    // unseen is that it plays, where check 213's finished show leaves only the still.)
+    // unseen is that it plays, where check 232's finished show leaves only the still.)
     const stored = await page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).revealed ?? []).filter((k) => k.startsWith('ring:')).length);
     const top = await resultsTop(page);
     await page.waitForSelector('#ring-moment', { timeout: 30000 });
@@ -14071,7 +14138,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(total >= 2 && topOk(top) && plays.anim > 0 && errors.length === 0,
       `skipping during the finish leaves the ring moment unseen: it plays its own reveal on the results, shown from the top (${JSON.stringify({ total, stored, top, plays, errors })})`);
   }
-  // 215. Motion off (Task 7): set on the title page, a big Saturday's Run goes to the Show File with no match show.
+  // 234. Motion off (Task 7): set on the title page, a big Saturday's Run goes to the Show File with no match show.
   {
     const { ctx, page, errors } = await toShowRun(browser, { motionOff: true });
     await page.raw.waitForSelector('#sf-continue', { timeout: 120000 });
@@ -14079,7 +14146,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(!seen.show && seen.motion === 'off' && errors.length === 0, `with Motion off a big Saturday's Run opens no match show, only the Show File (${JSON.stringify({ seen, errors })})`);
   }
-  // 216. An ordinary week (Task 7): its Run opens no match show.
+  // 235. An ordinary week (Task 7): its Run opens no match show.
   {
     const { ctx, page, errors } = await toShowRun(browser, { ordinary: true });
     await page.raw.waitForSelector('#results-continue', { timeout: 120000 });
@@ -14088,7 +14155,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(!seen.show && errors.length === 0, `an ordinary week's Run opens no match show (${JSON.stringify({ seen, errors })})`);
   }
-  // 217. The flash files missing (Task 7): with /flashes/ answering 404, a first bout with nothing to show ends the show
+  // 236. The flash files missing (Task 7): with /flashes/ answering 404, a first bout with nothing to show ends the show
   // within FIRST_WAIT_MS (1.5 s from its open) and the results follow from the top.
   {
     globalThis.__flashBlock = 'block';
@@ -14102,6 +14169,707 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await ctx.close();
       check(gone && took <= 1500 + 800 && topOk(top) && errors.length === 0, `with the flash files missing the show ends within FIRST_WAIT_MS + 800 ms (the page's own 300 ms settle included) and the results follow from the top (${JSON.stringify({ took, gone, top, errors })})`);
     } finally { globalThis.__flashBlock = undefined; }
+  // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
+  // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
+  // closes on a choice (focus to the title, the summary naming the storyline) and on Escape (focus back to the summary);
+  // at 1280×800 and 1440×900 the whole setup of the sandbox and of each storyline fits with no page scroll, Start in view;
+  // and a phone has no sideways overflow.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.click('#new-game');
+    const open0 = () => page.$eval('#story-menu', (d) => d.open);
+    const first = { title: await page.textContent('#scenario-title'), start: (await page.textContent('#start-scenario')).trim(), summary: (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim(),
+      hidden: !(await page.isVisible('#scenario-three-saturdays')), open: await open0(), rows: await page.$$eval('.scenario-item', (r) => r.length), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
+    await page.click('#story-menu-summary');
+    const listed = { open: await open0(), rows: await page.$$eval('#story-menu .scenario-item', (r) => r.filter((e) => e.getBoundingClientRect().height > 0).length), visible: await page.isVisible('#scenario-three-saturdays'),
+      firstRow: await page.$eval('#story-menu .scenario-item .t', (e) => e.textContent) };
+    const ids = await page.$$eval('input[name="scenario"]', (r) => r.map((i) => i.id));
+    const sat = await page.$eval('label[for="scenario-three-saturdays"] .t', (e) => e.textContent);
+    await page.click('#scenario-three-saturdays');
+    const chose = { open: await open0(), title: await page.textContent('#scenario-title'), focus: await page.evaluate(() => document.activeElement?.id), summary: (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim() };
+    // Real input only from here (D225). The keyboard browses without choosing: Enter on the summary opens, Tab reaches the
+    // checked row, the arrows move between rows (nothing chosen, menu open), Enter or Space on a row chooses it and closes.
+    const focusId = () => page.evaluate(() => document.activeElement?.id);
+    const titleOf = (id) => page.$eval(`label[for="${id}"] .t`, (e) => e.textContent);
+    await page.click('#scenario-sandbox-year');
+    await page.evaluate(() => document.getElementById('story-menu-summary').focus());
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    const kb0 = { open: await open0(), focus: await focusId() };
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    const kb1 = { open: await open0(), focus: await focusId(), title: await page.textContent('#scenario-title'), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
+    await page.keyboard.press('Enter');
+    const kbEnter = { open: await open0(), focus: await focusId(), title: await page.textContent('#scenario-title'), want: await titleOf('scenario-first-champion') };
+    await page.keyboard.press('Shift+Tab');
+    await page.evaluate(() => document.getElementById('story-menu-summary').focus());
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
+    const kbSpace = { open: await open0(), focus: await focusId(), title: await page.textContent('#scenario-title'), want: await titleOf('scenario-road-to-december') };
+    // Tab out of an open menu closes it, so focus never sits on a control the panel covers.
+    await page.evaluate(() => document.getElementById('story-menu-summary').focus());
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const tabOut = { open: await open0(), focus: await focusId() };
+    // A click on a control that redraws the page closes the menu and it stays shut: Random territory, Hard.
+    await page.click('#story-menu-summary');
+    await page.click('#random-territory');
+    const rand = await open0();
+    await page.click('#story-menu-summary');
+    await page.click('#difficulty-hard');
+    const hard = await open0();
+    // Leaving New Game with it open: it doesn't come back open.
+    await page.click('#story-menu-summary');
+    await page.click('#back-to-title');
+    await page.click('#new-game');
+    const left = await open0();
+    // A click on empty page closes it and focus goes back to the summary; Escape does the same.
+    await page.click('#story-menu-summary');
+    await page.mouse.click(5, 5);
+    const clicked = { open: await open0(), focus: await focusId() };
+    await page.click('#story-menu-summary');
+    await page.keyboard.press('Escape');
+    const esc = { open: await open0(), focus: await focusId() };
+    // Every press of New Game opens on the sandbox again, whatever was chosen before (D225).
+    await page.click('#scenario-tv-bids');
+    await page.click('#back-to-title');
+    await page.click('#new-game');
+    const again = { title: await page.textContent('#scenario-title'), summary: (await page.$eval('#story-menu-summary', (e) => e.firstChild.textContent)).trim(), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
+    // The booking style follows the scenario: a storyline's own default shows when it is chosen, and the next New Game has
+    // the sandbox's again.
+    const styleOf = async () => { await page.click('#customize summary'); const v = await page.$eval('#feature-style input:checked', (i) => i.value); await page.click('#customize summary'); return v; };
+    const style = { sandbox: await styleOf() };
+    await page.click('#scenario-vacant-belt');
+    style.storyline = await styleOf();
+    await page.click('#back-to-title');
+    await page.click('#new-game');
+    style.again = await styleOf();
+    style.ok = style.sandbox === 'balanced' && style.storyline === 'feud' && style.again === 'balanced';
+    await page.click('#scenario-sandbox-year');
+    const fits = [];
+    for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(vp);
+      for (const id of ids) {
+        await page.click(`#${id}`);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const m = await page.evaluate(() => { const r = document.getElementById('start-scenario').getBoundingClientRect(); return { sh: document.documentElement.scrollHeight, ih: window.innerHeight, top: r.top, bottom: r.bottom, left: r.left, right: r.right, iw: window.innerWidth }; });
+        if (!(m.sh <= m.ih + 1 && m.top >= 0 && m.bottom <= m.ih && m.left >= 0 && m.right <= m.iw)) fits.push({ vp: `${vp.width}x${vp.height}`, id, ...m });
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = [];
+    for (const id of ids) { await page.click(`#${id}`); const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })); if (w.sw > w.iw + 1) phone.push({ id, ...w }); }
+    await page.click('#story-menu-summary');
+    const phoneOpen = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    await ctx.close();
+    check(first.title === 'A year from scratch' && first.start === 'Go to the draft' && first.summary === 'Storylines' && first.hidden && !first.open && first.checked === 'scenario-sandbox-year'
+      && listed.open && listed.rows === 7 && listed.visible && listed.firstRow === 'A year from scratch' && ids.length === 7 && ids[0] === 'scenario-sandbox-year'
+      && sat === 'Three Saturdays' && !chose.open && chose.title === 'Three Saturdays' && chose.focus === 'scenario-title' && chose.summary === 'Storyline: Three Saturdays'
+      && again.title === 'A year from scratch' && again.summary === 'Storylines' && again.checked === 'scenario-sandbox-year'
+      && kb0.open && kb0.focus === 'scenario-sandbox-year' && kb1.open && kb1.focus === 'scenario-first-champion' && kb1.title === 'A year from scratch' && kb1.checked === 'scenario-sandbox-year'
+      && !kbEnter.open && kbEnter.focus === 'scenario-title' && kbEnter.title === kbEnter.want && !kbSpace.open && kbSpace.focus === 'scenario-title' && kbSpace.title === kbSpace.want
+      && !tabOut.open && tabOut.focus === 'back-to-title' && !rand && !hard && !left && !clicked.open && clicked.focus === 'story-menu-summary' && !esc.open && esc.focus === 'story-menu-summary' && style.ok && fits.length === 0 && phone.length === 0 && phoneOpen.sw <= phoneOpen.iw + 1 && errors.length === 0,
+      `New Game opens on the sandbox with the storylines behind one menu, and fits one screen at 1280×800 and 1440×900 (${JSON.stringify({ first, listed, ids, chose, again, kb0, kb1, kbEnter, kbSpace, tabOut, rand, hard, left, clicked, esc, style, fits, phone, phoneOpen, errors })})`);
+  }
+  // 218. A time-limit draw has no winner (BACKLOG 91, the 0.66.0 playtest): two wrestlers picked by hand, Draw chosen with
+  // no winner, and the bout locks; the winner step closes and says why.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#pick-wrestlers');
+    const a = await page.$$eval('#bout-a option', (os) => os.find((o) => o.value && !o.disabled)?.value);
+    await page.selectOption('#bout-a', a);
+    const b = await page.$$eval('#bout-b option', (os, x) => os.find((o) => o.value && !o.disabled && o.value !== x)?.value, a);
+    await page.selectOption('#bout-b', b);
+    await page.waitForSelector('#finish-draw');
+    const before = await page.evaluate(() => ({ winner: !!document.querySelector('#step-winner [aria-pressed="true"]'), lock: document.querySelector('#lock-bout')?.disabled ?? null }));
+    await page.click('#finish-draw');
+    await page.waitForTimeout(200);
+    const after = await page.evaluate(() => ({ winner: !!document.querySelector('#step-winner [aria-pressed="true"]'), waiting: document.querySelector('#step-winner')?.classList.contains('waiting') ?? false,
+      note: document.querySelector('#step-winner .note')?.textContent ?? '', lock: document.querySelector('#lock-bout')?.disabled ?? null, why: document.querySelector('#lock-why')?.textContent?.trim() ?? '' }));
+    await page.click('#lock-bout');
+    await page.waitForTimeout(300);
+    const slot = await page.evaluate(() => (document.querySelector('#slot-0')?.innerText ?? '').replace(/\s+/g, ' '));
+    await ctx.close();
+    check(!before.winner && before.lock === true && !after.winner && after.waiting && /^None: a draw goes to the time limit/.test(after.note) && after.lock === false && !/Choose the winner/.test(after.why)
+      && /locked/i.test(slot) && /\d+-minute draw/.test(slot) && errors.length === 0,
+      `a time-limit draw locks with no winner chosen (${JSON.stringify({ before, after, slot, errors }).slice(0, 1200)})`);
+  }
+  // 219. Three Saturdays' Home through the dates (BACKLOG 91): a Saturday shows its own house and gate and calls the road
+  // apart, its crowd over the week's four road nights (the 0.66.0 playtest (proposal A)); wrestlers who want more money come as one call; the visitor's call is gone once his dates are done; the Feuds
+  // tab times feuds to the last show, not December, and the Books name no cash goal the run hasn't got.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-three-saturdays');
+    await page.click('#customize summary');
+    await page.fill('#seed', '2');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const seen = [], words = { feuds: '', cash: '' };
+    for (let k = 0; k < 8; k++) {
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      // The Office's call is read before the Office is answered; the week's chips after, on the week's card.
+      await toWeek(page);
+      await page.waitForSelector('#home .big-panel', { timeout: 10000 }).catch(() => {});
+      const office = await page.$$eval('#home .call-card', (cs) => cs.filter((c) => c.dataset.key === 'office').map((c) => c.querySelector('.call-name')?.textContent ?? ''));
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      await toWeek(page);
+      await page.waitForSelector('#home .big-panel', { timeout: 10000 }).catch(() => {});
+      const sv = await saved(page);
+      seen.push(await page.evaluate((x) => ({ ...x,
+        week: Number(document.querySelector('#mast-week')?.textContent ?? 0),
+        chips: Object.fromEntries([...document.querySelectorAll('#home .big-chip')].map((c) => [c.dataset.chip, [c.querySelector('dt')?.textContent ?? '', c.querySelector('dd')?.textContent ?? '']])),
+        calls: [...document.querySelectorAll('#home .call-card')].map((c) => ({ key: c.dataset.key, name: c.querySelector('.call-name')?.textContent ?? '', open: c.querySelector('.call-open')?.id ?? null })),
+      }), { office, ww: sv.world.week, sats: (sv.world.saturdays ?? []).map((x) => x.week) }));
+      // Midway, the Feuds tab and the Books: a run that ends in July says nothing of December or of a cash goal it hasn't got.
+      if (k === 3) {
+        await page.click('#tab-feuds');
+        await page.waitForSelector('#view-feuds', { timeout: 10000 });
+        await page.waitForTimeout(300);
+        words.feuds = await page.evaluate(() => (document.querySelector('#view-feuds')?.textContent ?? '').replace(/\s+/g, ' '));
+        await page.click('#tab-books');
+        await page.waitForSelector('#fig-cash', { timeout: 10000 });
+        words.cash = await page.textContent('#fig-cash');
+      }
+      await page.click('#tab-card');
+      await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      await page.click((await page.isVisible('#approve-run')) ? '#approve-run' : '#run-booker');
+      await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+    }
+    await ctx.close();
+    const sats = seen.filter((w) => w.chips.house);
+    const opens = seen.map((w) => w.calls.map((c) => c.open).filter(Boolean));
+    const grouped = seen.flatMap((w) => w.calls.filter((c) => c.key === 'underpaid'));
+    check(seen.length >= 5 && sats.length >= 1 && sats.every((w) => w.chips.take && w.chips.crowd?.[0] === 'Road crowd' && / · 4 nights$/.test(w.chips.crowd[1]))
+      && opens.every((ids) => new Set(ids).size === ids.length) && grouped.every((c) => c.open === 'call-open-underpaid' && /^[A-Z][a-z]+ wrestlers want more money$/.test(c.name))
+      && seen.every((w) => w.calls.filter((c) => c.key.startsWith('underpaid')).length <= 2)
+      && seen.every((w) => !w.office.some((n) => /visitor/i.test(n)) || w.sats.some((x) => x >= w.ww + 1)) && seen.some((w) => w.office.some((n) => /visitor/i.test(n)))
+      && words.feuds.length > 0 && !/December/.test(words.feuds) && !!words.cash && !/you need more than/.test(words.cash) && errors.length === 0,
+      `Three Saturdays' Home: a Saturday's house and gate, the road apart over its 4 nights, one call for the underpaid, no visitor call after his dates, no December (${JSON.stringify({ words: { cash: words.cash, len: words.feuds.length, dec: words.feuds.match(/.{0,80}December.{0,80}/g) }, seen, errors }).slice(0, 2400)})`);
+  }
+  // 220. The call follows the card (the 0.66.0 playtest (proposal A)): a headliner pinned from the shortlist, a pairing
+  // that isn't the main event, changes the booker's main event while the call is open. The call reopens on the new pair
+  // (it kept the old one, and Lock wrote the old pair's winner onto the new main event: "Illegal card"), and its Lock runs
+  // the week. A pick already made on the old pair (a save holding it, loaded after the change) is dropped with one line,
+  // the call's own, not also the load's "couldn't be restored".
+  {
+    const out = {}, errs = [];
+    const key = (ids) => [...ids].sort().join('-');
+    const callPair = async (page) => { const s = await saved(page), b = s.build?.big?.call ? s.build.big : s.build?.loop; return [...(b?.slots?.[0]?.wrestlers ?? [])]; };
+    const versus = (page) => page.$eval('#call .versus', (e) => e.textContent.replace(/\s+/g, ' ').trim());
+    // Home's headliner panel: a shortlisted pairing that isn't the main event, a running feud first (it starts this week).
+    const pinOther = async (page, pair) => {
+      await toWeek(page);
+      await page.raw.waitForSelector('#call-open-headliner', { timeout: 30000 });
+      await page.raw.click('#call-open-headliner');
+      await page.raw.waitForSelector('dialog.panel[open][data-kind="headliner"]', { timeout: 10000 });
+      if (await page.raw.$('dialog.panel[open] #december-early')) await page.raw.click('dialog.panel[open] #december-early');
+      await page.raw.waitForSelector('dialog.panel[open] #headliner-list button[id^="headline-"]', { timeout: 10000 });
+      const cands = await page.evaluate(() => [...document.querySelectorAll('dialog.panel[open] #headliner-list > li')].map((e) => ({ id: e.id, hot: !!e.querySelector('.tag-hot') })));
+      const other = cands.filter((c) => key(c.id.replace(/^cand-/, '').split('-')) !== key(pair));
+      const pin = other.find((c) => c.hot) ?? other[0];
+      await page.raw.click('dialog.panel[open] #' + pin.id.replace(/^cand-/, 'headline-'));
+      await page.waitForTimeout(500);
+      await toWeek(page);
+      return pin.id.replace(/^cand-/, '').split('-');
+    };
+    // The call as it reopens, then locked: the headliner's storyline already ticks its beat; anything left open takes the
+    // first choice. The week then runs, anything it still owes answered as advised; no "Illegal card" anywhere on the way.
+    const lockAndRun = async (page) => {
+      await page.waitForSelector('#call-lock', { timeout: 30000 });
+      const now = { pair: await callPair(page), versus: await versus(page), note: (await page.textContent('#call-note').catch(() => '')) ?? '' };
+      for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:not([disabled])`);
+      await page.waitForTimeout(200);
+      const lock = await page.$eval('#call-lock', (b) => ({ disabled: b.disabled, why: document.getElementById('call-status')?.textContent ?? '' }));
+      await page.click('#call-lock');
+      await page.waitForTimeout(400);
+      const bodies = [];
+      for (let k = 0; k < 14; k++) {
+        bodies.push(await page.evaluate(() => document.body.innerText));
+        if ((await page.raw.$('#results-continue')) || /Illegal card/i.test(bodies.at(-1))) break;
+        if (await page.raw.$('#plan-anyway')) await page.raw.click('#plan-anyway');
+        else if (await page.raw.$('#refusal-card')) await page.raw.click('button[id^="refusal-"].suggested');
+        else if (await page.raw.$('#broadcast-air')) await page.raw.click('#broadcast-air');
+        else if (await page.raw.$('#run-week')) await page.raw.click('#run-week');
+        else await page.raw.click('[data-week-button]');
+        await page.raw.waitForSelector('#results-continue, #refusal-card, #broadcast-air, #run-week, #plan-anyway', { timeout: 30000 }).catch(() => {});
+      }
+      return { ...now, lock, illegal: bodies.some((t) => /Illegal card/i.test(t)), ran: !!(await page.raw.$('#results-continue')), end: bodies.at(-1).replace(/\s+/g, ' ').slice(0, 200) };
+    };
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    // The headliner pinned from Home with the call open and nothing picked yet: the playtest's path.
+    await part('open', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.raw.waitForSelector('#call-open-headliner', { timeout: 60000 });
+      const was = await callPair(page), pinned = await pinOther(page, was);
+      return { was, pinned, ...(await lockAndRun(page)) };
+    });
+    // A winner and finish picked on the call, the headliner pinned, and the save loaded again without the booker's card
+    // in hand (the panel's unedited copy of it held the old pair): the pick is dropped with one line, and the call opens
+    // on the new pair.
+    await part('picked', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      await page.click('#step-winner .step-opt');
+      await page.click('#finish-dirty');
+      await page.waitForTimeout(200);
+      const was = await callPair(page), wasPick = (await saved(page)).build?.loop?.slots?.[0] ?? null, pinned = await pinOther(page, was);
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.draft = null; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+      await page.reload();
+      await continueRun(page);
+      await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+      const restoreLine = /couldn't be restored/.test(await page.evaluate(() => document.body.innerText));
+      return { was, restoreLine, wasPick: wasPick && { winner: wasPick.plannedWinner, finish: wasPick.finish }, pinned, ...(await lockAndRun(page)) };
+    });
+    const { open: o, picked: p } = out;
+    const moved = (x) => !!x?.pair && x.pair.length === 2 && key(x.pair) === key(x.pinned ?? []) && key(x.pair) !== key(x.was ?? []) && !x.lock?.disabled && !x.illegal && x.ran;
+    const ok1 = moved(o) && o.note === '';
+    const ok2 = moved(p) && !!p.wasPick?.winner && p.wasPick.finish === 'dirty' && !p.restoreLine && /^.+ vs .+ is no longer the main event; .+'s new pairing is below\.$/.test(p.note);
+    check(ok1 && ok2 && errs.length === 0,
+      `the call follows the card: a pinned headliner reopens the call on the new pair ${ok1}, a pick on the old pair is dropped with a line ${ok2}, and Lock runs the week (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+  }
+  // 221. Every crowd figure says what it covers (the 0.66.0 playtest (proposal A)): a playtester read the road's
+  // five-night total labelled "a night", and the Classic's chip showed a figure above the hall's 4,000 seats. On a loop
+  // week Home's Road crowd chip and the call's line name the week's 5 nights, and nothing says "a night". On the Classic
+  // (the week-51 save check 44 prepares), on Normal and on Hard: Seats reads 4,000 seats with a sellout's take at
+  // Saturday's price beside it, no Saturday house estimate, no figure above the seats "expected", and on Hard no estimate.
+  {
+    const out = {}, errs = [];
+    const home = async (page) => {
+      await toWeek(page);
+      await page.raw.waitForSelector('#home .big-panel .big-chip', { timeout: 30000 });
+      return page.evaluate(() => ({ night: document.querySelector('#big-night')?.textContent ?? '',
+        chips: [...document.querySelectorAll('#home .big-chip')].map((c) => ({ key: c.dataset.chip, label: c.querySelector('dt')?.textContent ?? '', value: c.querySelector('dd')?.textContent ?? '' })) }));
+    };
+    // The call's own line: the call opened from Home's Call the finish when the week doesn't open on it.
+    const callLine = async (page) => {
+      await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 30000 }).catch(() => {});
+      if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+      await page.raw.waitForSelector('#call-lock', { timeout: 30000 }).catch(() => {});
+      return (await page.raw.$('#call-estimate')) ? (await page.textContent('#call-estimate')).trim() : null;
+    };
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    await part('loop', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      const call = await callLine(page);
+      const homed = await home(page);
+      // The Card tab's loop summary says its nights too, as the call's line does (final review of the trust pass).
+      await callLine(page);
+      let expectLine = null;
+      for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:not([disabled])`);
+      await page.click('#call-lock');
+      await page.waitForTimeout(500);
+      await page.click('#tab-card');
+      await page.raw.waitForSelector('#loop-expect', { timeout: 10000 }).catch(() => {});
+      if (await page.raw.$('#loop-expect')) expectLine = (await page.textContent('#loop-expect')).trim();
+      else out.dbg = await page.evaluate(() => [...document.querySelectorAll('[id]')].filter((x) => x.offsetParent).map((x) => x.id).slice(30, 90).join(' '));
+      return { call, expectLine, ...homed };
+    });
+    const classicAt = async (page, level) => {
+      if (typeof week51 !== 'string') return { noSave: true };
+      await page.evaluate(([s, lv]) => { const x = JSON.parse(s); if (lv) x.difficulty = lv; localStorage.setItem('payoff-road-to-december', JSON.stringify(x)); }, [week51, level]);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#confirm-owner');
+      const call = await callLine(page);
+      return { call, ...(await home(page)) };
+    };
+    await part('classic', (page) => classicAt(page, null));
+    await part('hard', (page) => classicAt(page, 'hard'));
+    const { loop: l, classic: c, hard: hd } = out;
+    const chip = (x, key) => x?.chips?.find((k) => k.key === key);
+    const ok1 = /^The loop · /.test(l?.night ?? '') && chip(l, 'crowd')?.label === 'Road crowd' && / · 5 nights$/.test(chip(l, 'crowd')?.value ?? '')
+      && !l.chips.some((k) => /a night/i.test(`${k.label} ${k.value}`)) && / · 5 nights( · |$)/.test(l.call ?? '') && !/a night/i.test(l.call ?? '')
+      && / expected · 5 nights$/.test(l.expectLine ?? '');
+    // A number above the hall's seats with "expected" after it, on a chip or the call's line.
+    const over = (t) => [...(t ?? '').matchAll(/(\d[\d,]*)(?=[^·]*expected)/g)].some((m) => Number(m[1].replace(/,/g, '')) > 4000);
+    // The sellout's take is the seats at Saturday's price, as the Tickets chip shows it.
+    const sellout = (x) => { const p = Number((chip(x, 'price')?.value ?? '').replace(/[$,]/g, '')); return `$${Math.round(4000 * p).toLocaleString('en-US')} at a sellout`; };
+    const classicOk = (x) => /Classic/.test(x?.night ?? '') && chip(x, 'seats')?.label === 'Seats' && chip(x, 'seats')?.value === '4,000 seats'
+      && chip(x, 'sellout')?.label === 'At a sellout' && chip(x, 'sellout')?.value === sellout(x) && !chip(x, 'house') && !chip(x, 'take')
+      && !x.chips.some((k) => over(k.value)) && !over(x.call) && !x.chips.some((k) => /a night/i.test(`${k.label} ${k.value}`))
+      && (x.call === null || x.call.startsWith(`4,000 seats · ${sellout(x)}`));
+    const ok2 = classicOk(c);
+    // Hard: the known facts only; the road's crowd, if shown, in words.
+    const ok3 = classicOk(hd) && !/\d/.test(chip(hd, 'crowd')?.value ?? '') && !/expected/.test(hd.call ?? '');
+    check(ok1 && ok2 && ok3 && errs.length === 0,
+      `every crowd figure says what it covers: the loop's road crowd over its 5 nights ${ok1}, the Classic's seats and sellout ${ok2}, the same on Hard with no estimate ${ok3} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+  }
+  // 222. Home tells the truth about this week (the 0.66.0 playtest (proposal A)): a main event the player locked by hand
+  // in a build (Book every bout myself, the main event's slot locked on a pair that isn't the booker's) is the pair Home
+  // pictures before the booker completes the card; it pictured the booker's pair. And a Play ahead stopped on a plan (a
+  // protect plan the booker's card breaks, as the plan checks above set one up) is owed in the list, as the week button
+  // says Answer: Your plans; the list called it optional.
+  {
+    const out = {}, errs = [];
+    const key = (ids) => [...ids].sort().join('|');
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    await part('locked', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      const s0 = await saved(page), cb = s0.build?.big?.call ? s0.build.big : s0.build?.loop;
+      const booker = [...(cb?.slots?.[0]?.wrestlers ?? [])];
+      await buildLoop(page);
+      await page.click('#pick-wrestlers');
+      const a = await page.$$eval('#bout-a option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, booker);
+      await page.selectOption('#bout-a', a);
+      const b = await page.$$eval('#bout-b option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, [...booker, a]);
+      await page.selectOption('#bout-b', b);
+      await page.waitForSelector('#finish-draw');
+      await page.click('#finish-draw');
+      await page.waitForTimeout(200);
+      await page.click('#lock-bout');
+      await page.waitForTimeout(300);
+      const s1 = await saved(page), slot = s1.build?.loop?.slots?.[0] ?? null;
+      const name = (id) => s1.world.wrestlers[id]?.ringName ?? s1.world.wrestlers[id]?.name ?? id;
+      await toWeek(page);
+      await page.raw.waitForSelector('#home .fo-name', { timeout: 10000 });
+      const shown = await page.evaluate(() => [...document.querySelectorAll('#home .fo-name')].map((e) => e.textContent.trim()));
+      return { booker, picked: [a, b], locked: slot?.locked ?? false, slot: slot?.wrestlers ?? null, want: slot?.wrestlers ? slot.wrestlers.map(name) : [], shown, delegated: !s1.build?.loop?.slots };
+    });
+    await part('plan', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await lineup(page);
+      const sels = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((x) => ({ id: x.id, loser: [...x.options].map((o) => o.value).find((v) => v !== x.value) })));
+      const loser = sels[0].loser;
+      await page.click(`[data-wrestler="${loser}"]`);
+      await page.click(`#pin-${loser}`);
+      await page.waitForSelector('#plan-kind-protect');
+      await page.click('#plan-pin');
+      // The booker's card as it stands (its call taken): Play ahead, the menu's one button when nothing is edited.
+      await page.click('#play-ahead summary');
+      await page.click((await page.$('#play-keep')) ? '#play-keep' : '#play-go');
+      await page.waitForSelector('#plan-ask', { timeout: 60000 });
+      await toWeek(page);
+      await page.raw.waitForSelector('#home .call-card', { timeout: 10000 });
+      const calls = await page.evaluate(() => [...document.querySelectorAll('#home .call-card')].map((c) => ({ key: c.dataset.key, cls: c.className,
+        stamp: c.querySelector('.call-stamp')?.textContent?.trim() ?? '', line: c.textContent.replace(/\s+/g, ' ').trim() })));
+      return { calls, button: await weekButton(page) };
+    });
+    const { locked: l, plan: p } = out;
+    const ok1 = !!l && l.locked && key(l.slot ?? []) === key(l.picked ?? []) && key(l.picked ?? []) !== key(l.booker ?? []) && l.booker.length === 2
+      && l.shown.length === 2 && key(l.shown) === key(l.want) && !l.delegated;
+    const plans = p?.calls?.find((c) => c.key === 'plans');
+    const ok2 = !!plans && /\bstamp-owed\b/.test(plans.cls) && plans.stamp === 'Needs an answer' && /Play ahead stopped: answer your plans/.test(plans.line)
+      && p.button?.label === 'Answer: Your plans' && p.button?.sub === 'A plan needs your answer before the week runs';
+    check(ok1 && ok2 && errs.length === 0,
+      `Home tells the truth about this week: the main event locked by hand is the pair pictured ${ok1}, a plan stop is owed in the list as on the button ${ok2} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+  }
+  // 223. Notices belong to their career, and small false screens (the 0.66.0 playtest (proposal A)): a New Game in the same
+  // tab opens with no green line from the old career; "Lay it out" with a pair chosen doesn't say no pair is free; the Circuit
+  // card is on paper with a tagline that reads against it (contrast computed here with the WCAG formula); and the Circuit page
+  // promises no calendar; the next show's date lands focus on the Feuds heading, not on a tab.
+  {
+    const out = {}, errs = [];
+    const part = async (name, fn) => {
+      const { ctx, page, errors } = await fresh(browser);
+      try { out[name] = await fn(page); } catch (e) { out[name] = { threw: String(e).slice(0, 300) }; }
+      errs.push(...errors);
+      await ctx.close();
+    };
+    await part('carry', async (page) => {
+      await toCards(page);
+      await buildLoop(page);
+      await page.click('#suggest-bout');
+      await page.click('#complete-card');
+      await page.raw.waitForSelector('#home-commit', { timeout: 10000 });
+      const before = await page.evaluate(() => document.getElementById('home-commit')?.textContent ?? null);
+      await page.click('#to-menu');
+      await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
+      await page.click('#start-scenario');
+      if (await page.$('#confirm-replace')) await page.click('#confirm-replace');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      const after = await page.evaluate(() => document.getElementById('home-commit')?.textContent ?? null);
+      return { before, after };
+    });
+    await part('layout', async (page) => {
+      await newRun(page, 24);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.waitForSelector('#headliner-list');
+      const id = await page.$$eval('#headliner-list button[id^="open-feud-"]', (bs) => bs.find((b) => /Lay it out/.test(b.textContent))?.id ?? null);
+      await page.click(`#${id}`);
+      await page.waitForSelector('#feud-start-form');
+      return { id, text: await page.evaluate(() => document.getElementById('feud-start-panel')?.textContent ?? ''), form: await page.evaluate(() => !!document.getElementById('feud-start-form')) };
+    });
+    await part('circuit', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#tab-circuit');
+      await page.raw.waitForSelector('.wc-sheet', { timeout: 10000 });
+      const paint = await page.evaluate(() => {
+        const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number);
+        const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const sheet = document.querySelector('.wc-sheet'), tag = document.querySelector('.wc-tagline');
+        const bg = rgb(getComputedStyle(sheet).backgroundColor), fg = rgb(getComputedStyle(tag).color);
+        const opaque = bg.length < 4 || bg[3] > 0.99;
+        const [l1, l2] = [lum(bg), lum(fg)].sort((a, b) => b - a);
+        return { bg: getComputedStyle(sheet).backgroundColor, fg: getComputedStyle(tag).color, opaque: opaque && bg.length > 0, ratio: (l1 + 0.05) / (l2 + 0.05) };
+      });
+      const link = !!(await page.$('#circuit-calendar'));
+      await page.click('#next-show');
+      await page.waitForTimeout(200);
+      const land = await page.evaluate(() => ({ id: document.activeElement?.id ?? null, inside: document.activeElement?.id === 'feuds-board-title' }));
+      land.link = link;
+      return { paint, land };
+    });
+    const { carry: c, layout: l, circuit: k } = out;
+    const ok1 = !!c && /bouts set/.test(c.before ?? '') && c.after === null;
+    const ok2 = !!l && l.form && !/No pair is free/.test(l.text);
+    const ok3 = !!k?.paint && k.paint.opaque && k.paint.ratio >= 4.5;
+    const ok4 = !!k?.land && k.land.inside && k.land.link === false;
+    check(ok1 && ok2 && ok3 && ok4 && errs.length === 0,
+      `notices belong to their career and the small screens tell the truth: no old green line on a New Game ${ok1}, Lay it out with a pair chosen ${ok2}, the Circuit card on paper with a readable tagline ${ok3}, no calendar link on the Circuit page and the next show's date lands on the Feuds heading ${ok4} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+  }
+  // 224. The big night shows the finish first (the 0.66.0 playtest (proposal A)): at 1280x720, closing the automatic Show File
+  // with On to the results lands on the results' heading at the top, the finish picture below it still in view (the page
+  // scrolled above the picture, not past it), focus on #results-title; the finish is described as the frame on the page
+  // shows the referee, with no his or her; a File the player reopens from #results-bill returns focus to that link.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const runIt = async () => {
+      for (let k = 0; k < 14; k++) {
+        if (await page.$('#run-week')) { await page.click('#run-week'); break; }
+        if (await page.$('#renewal-accept')) await page.click('#renewal-accept');
+        else if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+        else if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
+        else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+        else if (await page.$('#run-booker, #approve-run, #call-lock, #back-to-call')) await runCards(page);
+        await page.waitForSelector('#run-week, #broadcast-air, #accept-rest, #run-booker, #approve-run, #confirm-owner, #renewal-accept', { timeout: 120000 });
+      }
+    };
+    await playAheadTo(page, 'Week 47 ', '#recap');
+    await toWeek(page);
+    await runIt();
+    await page.waitForSelector('#sf-continue', { timeout: 120000 });
+    await page.click('#sf-continue');
+    await page.waitForSelector('#file-dialog', { state: 'detached' });
+    await page.waitForSelector('#ring-moment', { timeout: 20000 });
+    await page.waitForTimeout(600);
+    const top = await page.evaluate(() => {
+      const fig = document.querySelector('#ring-moment'), pic = fig?.querySelector('.ring-pic');
+      const label = (pic?.getAttribute('aria-label') ?? pic?.querySelector('svg')?.getAttribute('aria-label') ?? pic?.querySelector('svg title')?.textContent ?? '');
+      const tt = document.querySelector('#results-title'); return { titleTop: tt ? tt.getBoundingClientRect().top + window.scrollY : null, headerH: document.querySelector('.masthead, header.topbar')?.getBoundingClientRect().height ?? 0, scrollY: window.scrollY, picTop: pic ? pic.getBoundingClientRect().top + window.scrollY : null, picVisible: pic ? pic.getBoundingClientRect().top < window.innerHeight : false,
+        focus: document.activeElement?.id ?? '', art: fig?.dataset.art ?? '', kind: fig?.dataset.kind ?? '', label };
+    });
+    await page.click('#results-bill');
+    await page.waitForSelector('#sf-auto');
+    await page.click('#dialog-close');
+    await page.waitForFunction(() => !document.querySelector('dialog#file-dialog[open]'));
+    await page.waitForTimeout(300);
+    const back = await page.evaluate(() => document.activeElement?.id ?? '');
+    await ctx.close();
+    const ref = top.kind === 'called_off' ? /waves it off; no one's hand is raised/ : /the referee [^;]*raises the winner's hand/;
+    check(top.picTop !== null && top.scrollY < top.picTop && top.picVisible && top.focus === 'results-title' && ref.test(top.label) && !/\b(his|her)\b/i.test(top.label)
+      && back === 'results-bill' && errors.length === 0,
+      `after a big show the results open at the top with the finish in view and described as painted; a File reopened from its link returns to it (${JSON.stringify({ top, back, errors })})`);
+  }
+  // 225. The week's money adds up (the 0.66.0 playtest (proposal A)): after a week's results the nights' working ends in one
+  // line, "Nights +$X · [the December budget -$B · ][the week's other costs -$Y · ]week +$Z", and the figures satisfy nights + parts = week. The
+  // first week is December's budget week (final review of the trust pass): $3,000 is committed, and the line names it and never
+  // calls the week's costs "guarantees, staff and office".
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.fill('#prod', '3000');
+    await page.fill('#promo', '0');
+    await page.click('#confirm-owner');
+    for (let k = 0; k < 12; k++) {
+      await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) break;
+      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+      await runCards(page);
+    }
+    await page.waitForSelector('#results-continue', { timeout: 120000 });
+    const got = await page.evaluate(() => {
+      const lines = [...document.querySelectorAll('.week-money')];
+      const panel = lines[0]?.closest('.report');
+      return { lines: lines.map((e) => e.textContent ?? ''), head: panel?.querySelector('.section-head b')?.textContent ?? '',
+        nets: [...(panel?.querySelectorAll('.night-books .nb-net') ?? [])].map((e) => e.textContent ?? '') };
+    });
+    await ctx.close();
+    const num = (t) => { const m = /([+−])\$([\d,]+(?:\.\d+)?)/.exec(t); return m ? (m[1] === '−' ? -1 : 1) * Math.round(Number(m[2].replace(/,/g, ''))) : NaN; };
+    const m = /^Nights ([+−]\$[\d,]+)((?: · [^·]+? [+−]\$[\d,]+)*) · week ([+−]\$[\d,]+)\.$/.exec(got.lines[0] ?? '');
+    const parts = m ? [...m[2].matchAll(/ · ([^·]+?) ([+−]\$[\d,]+)/g)].map((x) => ({ label: x[1], v: num(x[2]) })) : [];
+    const nightsSum = got.nets.reduce((a, t) => a + num(t), 0);
+    const budgetPart = parts.find((x) => x.label === 'the December budget');
+    const ok = got.lines.length === 1 && !!m && got.nets.length > 0 && Math.abs(num(m[1]) - nightsSum) <= got.nets.length
+      && num(m[3]) === num(got.head) && num(m[1]) + parts.reduce((a, x) => a + x.v, 0) === num(m[3])
+      && !/guarantees, staff and office/.test(got.lines[0]) && !!budgetPart && budgetPart.v === -3000
+      && parts.every((x) => /^(the December budget|the week's other (costs|money)|television, rights less production)$/.test(x.label));
+    check(ok && errors.length === 0, `the week's money is one line at the head of the results and it adds up: nights = the nights' nets, week = the head's net (${JSON.stringify({ got, nightsSum, errors })})`);
+  }
+  // 228. The held Cards keep their promos legal (the 0.66.0 iPad playtest, I340): with Stan's call locked, the loop card
+  // changed by hand (its main event's wrestlers swapped with the opener's) and then the Office changed, the owner's bouts
+  // come back with Stan's new promos, each beside a bout its speaker works, so the week runs; before, Stan's closing promo
+  // stayed after the main event and the week stopped on "Illegal card C5-L: … promo C5-L-S1 after C5-L-4 must be by one
+  // of its two".
+  {
+    const t = await fresh(browser);
+    await newRun(t.page);
+    await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await t.page.$('#intro-close')) await t.page.click('#intro-close');
+    await t.page.click('#confirm-owner');
+    for (let k = 0; k < 14; k++) {
+      await t.page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await t.page.$('#results-continue')) break;
+      if (await t.page.$('#refusal-card')) { await t.page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await t.page.$('#broadcast-air')) { await t.page.click('#broadcast-air'); continue; }
+      if (await t.page.$('#run-week')) { await t.page.click('#run-week'); continue; }
+      await runCards(t.page);
+    }
+    await t.page.click('#results-continue');
+    for (let k = 0; k < 8; k++) {
+      await t.page.waitForSelector('#renewal-accept, #call, #confirm-owner', { timeout: 120000 });
+      if (!(await t.page.$('#renewal-accept'))) break;
+      await t.page.click('#renewal-accept');
+    }
+    if (await t.page.$('#intro-close')) await t.page.click('#intro-close');
+    await toWeek(t.page);
+    await t.page.waitForSelector('#call', { timeout: 60000 });
+    await takeCall(t.page);
+    await t.page.waitForSelector('#approve-run', { timeout: 60000 });
+    // The loop card changed by hand: the opener's wrestlers and the main event's change places (the bouts keep their ids).
+    const before = await t.page.evaluate(() => {
+      const g = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const loop = g.draft.value.loop, a = loop.matches[0], z = loop.matches.at(-1);
+      [a.wrestlers, z.wrestlers] = [z.wrestlers, a.wrestlers];
+      a.plannedWinner = a.wrestlers[0]; z.plannedWinner = z.wrestlers[0];
+      // Its promos follow their speakers, so the held card is legal as it stands.
+      const swap = (id) => (id === a.id ? z.id : id === z.id ? a.id : id);
+      for (const x of loop.segments ?? []) if (x.at) x.at = 'after' in x.at ? { after: swap(x.at.after) } : { before: swap(x.at.before) };
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(g));
+      return { main: z.id, placed: (loop.segments ?? []).filter((x) => x.at).length };
+    });
+    await t.page.reload();
+    await continueRun(t.page);
+    await t.page.waitForSelector('#approve-run', { timeout: 60000 });
+    await t.page.click('#office-change, #change-office');
+    await t.page.waitForSelector('#price', { timeout: 60000 });
+    const prices = await priceListOf(t.page, '#price'), was = await priceOf(t.page, '#price');
+    await pickPrice(t.page, '#price', prices[prices.indexOf(was) - 1] ?? prices[prices.indexOf(was) + 1]);
+    await t.page.click('#confirm-owner');
+    await t.page.waitForSelector('#approve-run, #call-lock', { timeout: 60000 });
+    const notice = (await t.page.$('#cards-notice')) ? await t.page.textContent('#cards-notice') : '';
+    const held = (await saved(t.page)).draft?.value?.loop;
+    const ok1 = !!held && (held.segments ?? []).every((x) => { const id = x.at?.after ?? x.at?.before; const m = id && held.matches.find((b) => b.id === id); return !id || (m && (m.wrestlers.includes(x.wrestlerId) || (x.at.before && m.wrestlers.includes(x.targetId)))); });
+    if (await t.page.$('#call-lock')) await takeCall(t.page);
+    await t.page.click('#approve-run');
+    let refused = '';
+    const seen = [];
+    for (let k = 0; k < 30; k++) {
+      try { await t.page.waitForSelector('#change-decision, #refusal-card, #broadcast-air, #run-week, #results-continue, #see-results, #approve-run:not([hidden])', { timeout: 60000 }); }
+      catch { seen.push(await t.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 700) + ' :: ' + [...document.querySelectorAll('button[id]')].filter((e) => e.offsetParent).map((e) => e.id).join(' '))); break; }
+      if (await t.page.$('#change-decision')) { refused = await t.page.textContent('p.error'); break; }
+      if (await t.page.$('#results-continue, #see-results')) break;
+      const on = await t.page.evaluate(() => ['#refusal-card', '#broadcast-air', '#run-week', '#approve-run'].find((q) => { const e = document.querySelector(q); return e && !e.hidden && e.offsetParent; }));
+      seen.push(on);
+      if (on === '#refusal-card') await t.page.click('button[id^="refusal-"].suggested');
+      else if (on) await t.page.click(on);
+      else await t.page.waitForTimeout(300);
+    }
+    // The week ran: its results, or the next week opened with a link to them.
+    const ran = !!(await t.page.$('#results-continue, #see-results'));
+    check(before.placed > 0 && /kept as you booked/.test(notice) && ok1 && ran && !refused && t.errors.length === 0,
+      `the held Cards keep their promos legal: the owner's bouts come back after the Office with each promo beside its speaker's bout, and the week runs (${JSON.stringify({ before, notice, ok1, ran, refused, seen, segs: held?.segments, bouts: held?.matches?.map((m) => m.id + ':' + m.wrestlers.join('/')) })}; ${t.errors.join('; ')})`);
+    await t.ctx.close();
+  }
+
+  // 227. The title as an arena (D226, I339; the owner on an iPad, 2026-12-15): where the menu sits on the painting
+  // (880px and wider), the screen around the title is the painting's own dark, the painting runs from edge to edge with
+  // its top and bottom fading into that dark, and the menu sits above it and answers a click; nothing scrolls, in either
+  // theme. Narrower, and on every other screen, the page is paper as before.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.waitForSelector('.title-hero.painted svg.painted');
+    const NAVY = 'rgb(20, 35, 55)';
+    const look = () => page.evaluate(() => {
+      const b = (e) => e.getBoundingClientRect();
+      const art = document.querySelector('.title-art-wrap svg'), ng = document.getElementById('new-game');
+      const c = b(ng), hit = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2);
+      const mask = getComputedStyle(art).maskImage || getComputedStyle(art).webkitMaskImage || '';
+      return { bg: getComputedStyle(document.body).backgroundColor, iw: window.innerWidth, ih: window.innerHeight,
+        sw: document.scrollingElement.scrollWidth, sh: document.scrollingElement.scrollHeight,
+        art: { l: b(art).left, r: b(art).right }, mask, hit: !!hit && ng.contains(hit) };
+    });
+    const bad = [];
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [width, height] of [[1180, 820], [1366, 1024], [1440, 900], [880, 700]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const m = await look();
+        if (m.bg !== NAVY || m.art.l > 0.5 || m.art.r < m.iw - 0.5 || !/gradient/.test(m.mask) || !m.hit || m.sw > m.iw || m.sh > m.ih)
+          bad.push({ where: `${scheme} ${width}×${height}`, m });
+      }
+      for (const [width, height] of [[879, 700], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const m = await look();
+        if (m.bg === NAVY || m.sw > m.iw) bad.push({ where: `${scheme} ${width}×${height} (paper)`, m });
+      }
+    }
+    // Off the title, the page is paper again.
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.click('#new-game');
+    await page.waitForSelector('#start-scenario');
+    const setupBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    if (setupBg === NAVY) bad.push({ setupBg });
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0,
+      `the title as an arena: the painting edge to edge on its own dark from 880px, the menu on top, no scroll; paper narrower and off the title (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
   }
   await browser.close();
   server.close();
