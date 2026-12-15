@@ -36,6 +36,8 @@ export interface ScenarioDef {
   readonly goals: 'verdict' | 'scorecard';
   /** The first week played (absolute). */
   readonly firstWeek: number;
+  /** The last week played (absolute), for a campaign that ends; absent for the sandbox (New Game's catalog, D230). */
+  readonly lastWeek?: number;
   /** Whether the first-week guide is offered. */
   readonly guide: boolean;
   /** The player drafts the roster before the run starts (D135 S4). */
@@ -132,6 +134,7 @@ export const ROAD: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: ROAD_TO_DECEMBER.startWeek,
+  lastWeek: ROAD_TO_DECEMBER.endWeek,
   guide: true,
   style: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startRoadToDecember(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.opening !== undefined ? { opening: opts.opening } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -158,6 +161,7 @@ export const FIRST: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: FIRST_CHAMPION.startWeek,
+  lastWeek: FIRST_CHAMPION.endWeek,
   guide: true,
   style: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startFirstChampion(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -180,6 +184,7 @@ export const CHANNEL6: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: CHANNEL_SIX.startWeek,
+  lastWeek: CHANNEL_SIX.endWeek,
   guide: true,
   style: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -207,6 +212,7 @@ export const VACANT: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: VACANT_BELT.startWeek,
+  lastWeek: VACANT_BELT.endWeek,
   guide: true,
   defaultStyle: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startVacantBelt(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -235,6 +241,7 @@ export const SATURDAYS: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: THREE_SATURDAYS.startWeek,
+  lastWeek: THREE_SATURDAYS.endWeek,
   guide: false,
   defaultStyle: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startThreeSaturdays(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -264,6 +271,7 @@ export const BIDS: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: TV_BIDS.startWeek,
+  lastWeek: TV_BIDS.endWeek,
   guide: false,
   style: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startTelevisionBids(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
