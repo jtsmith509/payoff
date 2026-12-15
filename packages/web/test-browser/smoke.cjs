@@ -14361,6 +14361,82 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && parts.every((x) => /^(the December budget|the week's other (costs|money)|television, rights less production)$/.test(x.label));
     check(ok && errors.length === 0, `the week's money is one line at the head of the results and it adds up: nights = the nights' nets, week = the head's net (${JSON.stringify({ got, nightsSum, errors })})`);
   }
+  // 228. The held Cards keep their promos legal (the 0.66.0 iPad playtest, I340): with Stan's call locked, the loop card
+  // changed by hand (its main event's wrestlers swapped with the opener's) and then the Office changed, the owner's bouts
+  // come back with Stan's new promos, each beside a bout its speaker works, so the week runs; before, Stan's closing promo
+  // stayed after the main event and the week stopped on "Illegal card C5-L: … promo C5-L-S1 after C5-L-4 must be by one
+  // of its two".
+  {
+    const t = await fresh(browser);
+    await newRun(t.page);
+    await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await t.page.$('#intro-close')) await t.page.click('#intro-close');
+    await t.page.click('#confirm-owner');
+    for (let k = 0; k < 14; k++) {
+      await t.page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await t.page.$('#results-continue')) break;
+      if (await t.page.$('#refusal-card')) { await t.page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await t.page.$('#broadcast-air')) { await t.page.click('#broadcast-air'); continue; }
+      if (await t.page.$('#run-week')) { await t.page.click('#run-week'); continue; }
+      await runCards(t.page);
+    }
+    await t.page.click('#results-continue');
+    for (let k = 0; k < 8; k++) {
+      await t.page.waitForSelector('#renewal-accept, #call, #confirm-owner', { timeout: 120000 });
+      if (!(await t.page.$('#renewal-accept'))) break;
+      await t.page.click('#renewal-accept');
+    }
+    if (await t.page.$('#intro-close')) await t.page.click('#intro-close');
+    await toWeek(t.page);
+    await t.page.waitForSelector('#call', { timeout: 60000 });
+    await takeCall(t.page);
+    await t.page.waitForSelector('#approve-run', { timeout: 60000 });
+    // The loop card changed by hand: the opener's wrestlers and the main event's change places (the bouts keep their ids).
+    const before = await t.page.evaluate(() => {
+      const g = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const loop = g.draft.value.loop, a = loop.matches[0], z = loop.matches.at(-1);
+      [a.wrestlers, z.wrestlers] = [z.wrestlers, a.wrestlers];
+      a.plannedWinner = a.wrestlers[0]; z.plannedWinner = z.wrestlers[0];
+      // Its promos follow their speakers, so the held card is legal as it stands.
+      const swap = (id) => (id === a.id ? z.id : id === z.id ? a.id : id);
+      for (const x of loop.segments ?? []) if (x.at) x.at = 'after' in x.at ? { after: swap(x.at.after) } : { before: swap(x.at.before) };
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(g));
+      return { main: z.id, placed: (loop.segments ?? []).filter((x) => x.at).length };
+    });
+    await t.page.reload();
+    await continueRun(t.page);
+    await t.page.waitForSelector('#approve-run', { timeout: 60000 });
+    await t.page.click('#office-change, #change-office');
+    await t.page.waitForSelector('#price', { timeout: 60000 });
+    const prices = await priceListOf(t.page, '#price'), was = await priceOf(t.page, '#price');
+    await pickPrice(t.page, '#price', prices[prices.indexOf(was) - 1] ?? prices[prices.indexOf(was) + 1]);
+    await t.page.click('#confirm-owner');
+    await t.page.waitForSelector('#approve-run, #call-lock', { timeout: 60000 });
+    const notice = (await t.page.$('#cards-notice')) ? await t.page.textContent('#cards-notice') : '';
+    const held = (await saved(t.page)).draft?.value?.loop;
+    const ok1 = !!held && (held.segments ?? []).every((x) => { const id = x.at?.after ?? x.at?.before; const m = id && held.matches.find((b) => b.id === id); return !id || (m && (m.wrestlers.includes(x.wrestlerId) || (x.at.before && m.wrestlers.includes(x.targetId)))); });
+    if (await t.page.$('#call-lock')) await takeCall(t.page);
+    await t.page.click('#approve-run');
+    let refused = '';
+    const seen = [];
+    for (let k = 0; k < 30; k++) {
+      try { await t.page.waitForSelector('#change-decision, #refusal-card, #broadcast-air, #run-week, #results-continue, #see-results, #approve-run:not([hidden])', { timeout: 60000 }); }
+      catch { seen.push(await t.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 700) + ' :: ' + [...document.querySelectorAll('button[id]')].filter((e) => e.offsetParent).map((e) => e.id).join(' '))); break; }
+      if (await t.page.$('#change-decision')) { refused = await t.page.textContent('p.error'); break; }
+      if (await t.page.$('#results-continue, #see-results')) break;
+      const on = await t.page.evaluate(() => ['#refusal-card', '#broadcast-air', '#run-week', '#approve-run'].find((q) => { const e = document.querySelector(q); return e && !e.hidden && e.offsetParent; }));
+      seen.push(on);
+      if (on === '#refusal-card') await t.page.click('button[id^="refusal-"].suggested');
+      else if (on) await t.page.click(on);
+      else await t.page.waitForTimeout(300);
+    }
+    // The week ran: its results, or the next week opened with a link to them.
+    const ran = !!(await t.page.$('#results-continue, #see-results'));
+    check(before.placed > 0 && /kept as you booked/.test(notice) && ok1 && ran && !refused && t.errors.length === 0,
+      `the held Cards keep their promos legal: the owner's bouts come back after the Office with each promo beside its speaker's bout, and the week runs (${JSON.stringify({ before, notice, ok1, ran, refused, seen, segs: held?.segments, bouts: held?.matches?.map((m) => m.id + ':' + m.wrestlers.join('/')) })}; ${t.errors.join('; ')})`);
+    await t.ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
