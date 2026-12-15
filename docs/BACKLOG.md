@@ -1108,7 +1108,7 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 
 ## 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
 
-**Status:** quick fixes shipped (I346); three bugs fixed (I347), one part left for design; the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
+**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
 
 **Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
 
@@ -1117,10 +1117,12 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 - After the First Champion's crowning, the goals mark it done and the tile and phone home lead with the first defense.
 - A December main event that can't be a blowoff (feud too young, or dropped by the office on a delegated week) now says so under the feud call, with the goal it misses.
 
-**Left for design:** let delegation stop before the office drops a feud that is the season's headliner plan.
+**Decided and shipped (I348):** making a running feud the December headliner takes it over, so the office can't drop it at ten weeks.
+
+**Decided (playback, the owner, 2026-12-15):** the first playback release has all four: a standing choice of how much to watch (Full show, Main event only, Results only), beside Motion and Sound and remembered in the browser; in-show controls (Pause/Play on Space, Previous bout on the left arrow, Jump to the main event); Watch again from the results; and Speed 1×/2×. Highlights is still open. Not yet specified or built.
 
 **For design with the owner:**
-- Playback: pause, previous bout, main event, speed, a replay from the show's record, and a standing choice (full show, highlights, main event only, results only).
+- Playback: Highlights (the rest is decided above).
 - The finish you can see: the decisive move, the cover, the count, the crowd; a near fall unlike the real one; now and then a doubt whether the finish called will happen.
 - Two out of three falls: a fall scoreboard and a title card at each fall.
 - Title ceremonies: a first champion, a defense ("And still"), a change of hands, a disputed retention; the result line says so first.
@@ -1128,3 +1130,45 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 - Moves by ring style (two beats each to start) and mannerisms by wrestler; faces for exertion, pain and celebration; heads matched to the body's angle; rim light for dark skin on dark ground.
 - Each layer its own job: the show (what happened), the summary (how the night did), the Courier (what people will remember, in its own voice), the office report (what it did to the promotion), the Books (the record).
 - Play ahead to the next big show from one place on a phone.
+
+## 94. "This still feels like a website": the screen audit of 0.67.0 (raised 2026-12-15)
+
+**Status:** recorded; pass 1 begins with Load Game, which the owner approved to build ("Yes, build it", with a mockup). From the owner's audit of every screen outside the match show. The guiding question for every screen: *what would the promoter actually be looking at or doing in this moment?*
+
+**The screens, by priority:**
+- **Critical:** Load Game, Inbox, the Office when closed, Talent, Championship creation.
+- **High:** Storyline selection, Game customization, Settings & Info, This Week's Calls, Feuds, Draft, Match editing, Promo editing, Play Ahead.
+- **Medium:** Visiting wrestlers, Save As, confirmation dialogs.
+
+**What each should become:**
+- **Load Game.** Two columns, as in the owner's mockup. On the left, saves in order, each with its scenario, progress (Week N · the step) and when it was last played (Current, a time, Yesterday). On the right, the selected career: the arena painting, the promotion's crest and name, the scenario, the week and year, the step, the difficulty and territory, and one Resume button. Later, career facts: the current champion with portrait, cash on hand, the most popular wrestler, the next scheduled show, the scenario's objective. Export and Delete move to a menu on the save, and Delete asks first (today it deletes at once). "Saves are stored in this browser." stays on screen. The backup explanation goes into a help section you can open. The hidden-ratings warning shows at export. Held (protected) backups are shown apart from the rolling ones (the screenshot showed 4 backups where the text says 3 are kept). On a phone the selected save opens in place. Use `infoParts()`, not `infoLine()`; the save format doesn't change.
+- **Inbox.** A correspondence desk: a masthead, categories down the left, a reading pane. An illustrated empty state ("No new messages. You're caught up through Saturday, October 11."), and actions that do something.
+- **The Office when closed.** A "Weekly Office Report … APPROVED" document listing the decisions actually taken, with an understated Reopen Office.
+- **Talent.** Roster views: Booking, Scouting, Contracts, Performance, All attributes. The Underpaid filter opens the Contracts view. Bigger portraits, ring name with real name, an alignment marker, a selected-wrestler panel, and an action that fits it. The table wraps and clips at desktop width today.
+- **Championship creation.** An announcement you can preview ("BY ORDER OF THE PROMOTER / A CHAMPION WILL BE CROWNED … HARBOR CITY HEAVYWEIGHT CHAMPIONSHIP … Saturday, April 26"), with belt art, the name and date edited in place, what follows listed, an "Announce the championship" action, and a newspaper announcement saved to the history.
+- **New Game.** Storylines as an illustrated campaign catalog: number, title, length and difficulty, one sentence, shared information said once, the illustration following the choice, radio buttons and keyboard kept. Customize splits into Career setup (difficulty, booker assistance, guided intro) and Advanced (territory number, randomize, reproducibility), closed by default.
+- **This Week's Calls (home).** "Your decision" and "Other business"; whole rows act; no generic Open; fewer boxes inside boxes.
+- **Feuds.** Organized by time: the two portraits side by side with one timeline; a shared deadline warning shown once; when no one is free, a sentence ("Everyone available is already in a rivalry…") instead of a search showing "0 of 0".
+- **Booking.** Committed bouts read as a running order (Position, Booking, Finish, Time); one bout opens at a time; quick edit when wanted.
+- **Promo editor.** A live preview of the segment ("RINGSIDE INTERVIEW …").
+- **Play Ahead.** A calendar that shows which decisions are kept and which are handed to the booker, with one primary "Simulate to …" action.
+- **Settings.** A game's options screen (Presentation: Sound, Motion…), with About, Credits, Privacy and Feedback as secondary places. Drop the Continue confirmation where it's safe to.
+
+**One vocabulary, by purpose:**
+- Entertainment: posters.
+- Business: cream paper ledgers, as in the Books.
+- Personnel: portraits and contracts.
+- Planning: calendars and running orders.
+- Communication: newspapers and memos.
+- The system itself: restrained navy menus.
+
+**Ten patterns to stop using:** repeated generic cards; metadata strung together with middle dots; paragraphs explaining the interface; generic action labels; screens that are empty destinations; the same warning repeated; editing controls always showing; decorative badges everywhere; more than one primary action; page width standing in for composition.
+
+**In the code:** split `.slot-row`, which save rows and booking slots share today.
+
+**The passes, in order:**
+1. The front end: Load, Continue, Save As, Settings, New Game.
+2. Incomplete states: Inbox, the closed Office, empty Feuds, actions that aren't available.
+3. Daily play: Talent, home, booking, promos.
+4. Signature moments: the championship, contracts, announcements.
+5. Consistency across all of it.

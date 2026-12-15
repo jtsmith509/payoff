@@ -14585,6 +14585,57 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /^.+ and .+ aren't in a feud, so this match can't be one, and the .+'s goal is a blowoff rated [\d.]+★ or better\.$/.test(none.note) && errors.length === 0,
       `December's main event says when its pair can't have the blowoff the goal is judged on (${JSON.stringify({ eligible, none, errors })})`);
   }
+  // 245. The headliner is yours (the 0.67.0 review: the office dropped a running feud planned as December's headliner on
+  // week 50, a delegated week, and the goal failed). Making a running office feud the headliner takes it over: the panel
+  // says so, and with the feud near the office's ten-week limit it still runs into the Classic, the owner's.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    if (!(await page.$('#headliner-list'))) await page.click('#december-early');
+    await page.waitForSelector('#headliner-list');
+    // A running feud on the shortlist (its button opens the feud rather than laying a new one out).
+    const pick = await page.$$eval('#headliner-list > li', (els) => {
+      const li = els.find((e) => /^Open feud$/.test(e.querySelector('button[id^="open-feud-"]')?.textContent.trim() ?? ''));
+      return li ? li.id.replace(/^cand-/, '') : null;
+    });
+    let panel = '', run = null, mine = null;
+    if (pick) {
+      const [a, b] = pick.match(/^(C\d+)-(C\d+)$/)?.slice(1) ?? [null, null];
+      await page.click(`#headline-${pick}`);
+      await page.waitForSelector('#headliner-steps, #headliner-need');
+      panel = (await page.textContent('#headliner')).replace(/\s+/g, ' ');
+      // Nine weeks built: the office would drop its own feud at ten, on the next week that isn't a big show.
+      const end = await page.evaluate(([A, B]) => {
+        const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+        const r = s.world.relationships.find((x) => x.program && [x.a, x.b].sort().join() === [A, B].sort().join());
+        r.program.weeks = 9;
+        localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+        return s.world.week + 1;
+      }, [a, b]);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      // Delegate four weeks: at least one of them isn't a big show.
+      for (let k = 0; k < 4; k++) {
+        await toWeek(page);
+        await takeRenewals(page);
+        if (await page.$('#results-continue')) await page.click('#results-continue');
+        await page.waitForSelector('#delegate-run', { timeout: 60000 });
+        await page.click('#delegate-run');
+        await page.waitForSelector('#confirm-owner, #results-continue, #recap, #plan-ask', { timeout: 60000 });
+        if (await page.$('#plan-ask')) break;
+      }
+      const s = await saved(page);
+      const r = s.world.relationships.find((x) => [x.a, x.b].sort().join() === [a, b].sort().join());
+      run = { from: end, at: s.world.week + 1, weeks: r?.program?.weeks ?? null, by: r?.program?.by ?? null };
+      mine = !!r?.program && r.program.by === 'owner' && r.program.weeks >= 10;
+    }
+    check(!!pick && /· yours/.test(panel) && /Yours now: the office won't drop it before the .+\./.test(panel) && mine && errors.length === 0,
+      `a running office feud made the headliner is yours: the panel says so, and it runs past the office's ten weeks (${JSON.stringify({ pick, panel: panel.slice(0, 260), run })})`);
+    await ctx.close();
+  }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
   // closes on a choice (focus to the title, the summary naming the storyline) and on Escape (focus back to the summary);
