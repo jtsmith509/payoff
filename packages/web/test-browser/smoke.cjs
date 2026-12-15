@@ -2776,9 +2776,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await t.ctx.close();
   }
   // Export waits for the viewer's file-save service when the page is published, and never uses a plain link there.
+  // The service answers at load, and its save takes a second and a half, so the button is busy whenever it is read.
   {
     const { ctx, page, errors } = await fresh(browser, () => {
-      window.claude = { use: (name) => new Promise((r) => window.setTimeout(() => r(name === 'downloads' ? { save: async (x) => { window.__saved = x.filename; return { status: 'saved' }; } } : null), 1500)) };
+      window.claude = { use: (name) => new Promise((r) => window.setTimeout(() => r(name === 'downloads' ? { save: async (x) => { await new Promise((w) => window.setTimeout(w, 1500)); window.__saved = x.filename; return { status: 'saved' }; } } : null), 1500)) };
     });
     let linkDownload = false;
     page.on('download', () => { linkDownload = true; });
@@ -2787,9 +2788,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#save-as');
     await page.click('#export-current');
     const busy = await page.textContent('#export-current');
+    // A render while it waits (here a phone-width resize) keeps it busy: the dialog is rebuilt on every render, and its
+    // fresh button read "Export to a file" again, ready to be pressed twice (check 40 flaked on such a render).
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    const still = await page.$eval('#export-current', (b) => ({ text: b.textContent, disabled: b.disabled }));
     await page.waitForFunction(() => !!window.__saved, null, { timeout: 10000 });
     const name = await page.evaluate(() => window.__saved);
-    check(/Preparing/.test(busy) && /^[a-z0-9-]+\.json$/.test(name) && !linkDownload && errors.length === 0, `Export waits for a slow file-save service and saves through it, with a safe file name (${name})`);
+    await page.waitForTimeout(100);
+    const done = await page.$eval('#export-current', (b) => ({ text: b.textContent, disabled: b.disabled }));
+    check(/Preparing/.test(busy) && /Preparing/.test(still.text) && still.disabled && done.text === 'Export to a file' && !done.disabled && /^[a-z0-9-]+\.json$/.test(name) && !linkDownload && errors.length === 0,
+      `Export waits for a slow file-save service and saves through it, with a safe file name, busy through a render (${name} ${JSON.stringify({ busy, still, done })})`);
     await ctx.close();
   }
   // Two tabs on one game: once the other tab saves a newer week, the tab left behind stops and offers Reload, so it
@@ -6756,6 +6765,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tw-lineage');
     await page.waitForSelector('#lineage-table');
     const lineageNight = !!(await page.$('#lineage-night-21'));
+    // After the crowning (the 0.67.0 review): the goals mark it met with the champion's name, the defense names who defends,
+    // and Home's goal tile moves on to the defense.
+    await toWeek(page);
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#tile-goal', { timeout: 60000 });
+    const crowned = { tile: (await page.textContent('#tile-goal')).replace(/\s+/g, ' ').trim() };
+    await page.click('#tile-goal');
+    await page.waitForSelector('#champion-goals');
+    crowned.goals = await page.$$eval('#champion-goals .goal', (gs) => gs.map((g) => ({ text: g.textContent, done: g.classList.contains('done') })));
     await toWeek(page);
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
@@ -6776,8 +6794,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /championship is announced this week/.test(stop1) && office.on === true && office.name === 'Heavyweight Championship' && office.dates.length >= 2 && office.dates.some((d) => /week 21$/.test(d)) && office.when === '21' && office.prio === 'commission'
       && /no first defense/.test(warn) && /announced the Heavyweight Championship/.test(announced) && cands.length >= 2
       && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && ring.kind === 'belt' && ring.label === 'A first champion' && ring.head.startsWith(`${champ}, `) && lineageNight
+      && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text === `✓The first champion: ${champ}, crowned week 21` && !crowned.goals[1].done && crowned.goals[1].text.endsWith(`, ${champ} defending`)
+      && /Week 25: a title match rated/.test(crowned.tile) && !/Crown the first/.test(crowned.tile)
       && /^(The territory has its champion|The first defense fell short)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
-      `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
+      `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, crowned, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
   }
   // 101. Wrestling on Channel 6 (D166, D172): New Game offers it; it opens in January with the station's dates in the
   // intro, goals and masthead. Play ahead stops after the offer (a letter in the Inbox) and before the first episode;
@@ -13366,7 +13386,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // tabs hidden and the week button reading On to Week N ▶; the results' own Books and Inbox links still open their
   // tabs. Pressed, it lands on Home: the new week's calls, the commit line on Home and in #announcer, the focus on Home's
   // heading. A big-show week opens its Show File first, which closes onto the results, then Home. Play ahead to a target
-  // week lands on Home, and Escape on the Roster goes Home, its heading focused.
+  // week lands on Home with no earlier week's notice (the 0.67.0 review: "Results filed. Week N opens…" stayed up after Play ahead), and Escape on the Roster goes Home, its heading focused.
   {
     const { ctx, page, errors } = await fresh(browser);
     const frameOf = () => page.evaluate(() => ({
@@ -13434,9 +13454,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok1 = night.results && night.tabs === 0 && /^On to Week \d+ ▶$/.test(night.wb ?? '') && night.wbId === 'results-continue' && links.books && links.toBooks && links.back && (!links.inbox || links.toInbox);
     const ok2 = home.home && !home.results && home.homeTab && home.tabs > 0 && home.calls > 0 && /^Results filed\./.test(home.commit ?? '') && home.announcer === home.commit && home.focus === 'home-title';
     const ok3 = sf.file && sf.behind && afterFile.results && !afterFile.dialog && afterFile.tabs === 0 && bigHome.home && !bigHome.results && bigHome.homeTab && bigHome.focus === 'home-title';
-    const ok4 = ahead.home && ahead.homeTab && !ahead.results && ahead.focus === 'home-title' && escaped.home && escaped.homeTab && escaped.focus === 'home-title';
+    const ok4 = ahead.home && ahead.homeTab && !ahead.results && ahead.focus === 'home-title' && ahead.commit === null && escaped.home && escaped.homeTab && escaped.focus === 'home-title';
     check(ok1 && ok2 && ok3 && ok4 && errors.length === 0,
-      `through the night and home: the results in the frame ${ok1}, On to Home ${ok2}, a big show's Show File then Home ${ok3}, Play ahead and Escape land Home ${ok4} (${JSON.stringify({ night, links, home, sf, afterFile, bigHome, ahead, escaped, errors })})`);
+      `through the night and home: the results in the frame ${ok1}, On to Home ${ok2}, a big show's Show File then Home ${ok3}, Play ahead and Escape land Home with no earlier week's notice ${ok4} (${JSON.stringify({ night, links, home, sf, afterFile, bigHome, ahead, escaped, errors })})`);
   }
   // 199. The newcomer's first week on the hub (hub T7, spec §10): the guide outlines the week button at Answer: Opening
   // prices, then the price inside the Office's panel; the week button at Call the main event, then the winner step inside
@@ -14522,6 +14542,48 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(opts.length >= 4 && opts.every((o) => o.w >= 140 && !o.clipped) && doc <= 390 && errors.length === 0,
       `the stipulations on a 390px phone are at least 140px wide each with no name clipped (${JSON.stringify({ opts, doc, errors })})`);
+  }
+  // 244. December's goal and a pair with no feud (the 0.67.0 review): the Classic's goal is judged on a blowoff, so a
+  // pair booked there that can't have one says so in the bout (a headliner plan's pair with no feud was booked on the
+  // night and the goal was out of reach unseen); an eligible feud has its call and no such note. From the week-51 save, or
+  // its own run to week 51 when this shard didn't make one.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    if (typeof week51 === 'string') {
+      await page.evaluate((s) => localStorage.setItem('payoff-road-to-december', s), week51);
+      await page.reload();
+      await continueRun(page);
+    } else {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+    }
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await openBig(page);
+    const feud = await feudMain(page);
+    const eligible = { feud, call: !!(await page.$('#feud-call')), note: !!(await page.$('#no-blowoff')) };
+    await page.click('#change-feud');
+    await page.click('#pick-wrestlers');
+    const a = await page.$$eval('#bout-a option', (os) => os.find((o) => o.value && !o.disabled)?.value);
+    await page.selectOption('#bout-a', a);
+    const bs = await page.$$eval('#bout-b option', (os, x) => os.filter((o) => o.value && !o.disabled && o.value !== x).map((o) => o.value), a);
+    let none = null;
+    for (const b of bs) {
+      await page.selectOption('#bout-b', b);
+      await page.waitForSelector('#bout-feud');
+      const line = (await page.textContent('#bout-feud')).trim();
+      if (/^(A new pairing|A rematch, no feud)/.test(line)) { none = { line, call: !!(await page.$('#feud-call')), note: (await page.textContent('#no-blowoff').catch(() => '')) ?? '' }; break; }
+    }
+    await ctx.close();
+    check(!!eligible.feud && eligible.call && !eligible.note && !!none && !none.call
+      && /^.+ and .+ aren't in a feud, so this match can't be one, and the .+'s goal is a blowoff rated [\d.]+★ or better\.$/.test(none.note) && errors.length === 0,
+      `December's main event says when its pair can't have the blowoff the goal is judged on (${JSON.stringify({ eligible, none, errors })})`);
   }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
