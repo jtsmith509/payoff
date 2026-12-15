@@ -10884,7 +10884,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         else if (p.headliner && running) add(x, y, 'Your headliner: keep it on the card');
       }
       const mine = suggestBout(assist, b.slots, b.active, C);
-      if (mine?.wrestlers) add(mine.wrestlers[0], mine.wrestlers[1], 'The booker\'s pairing');
+      if (mine?.wrestlers) {
+        // When the booker's pairing is already a card (the headliner, once it's the owner's feud), that card says so.
+        const same = cards.find((c) => pairKeyOf(c.a, c.b) === pairKeyOf(mine.wrestlers![0], mine.wrestlers![1]));
+        if (same) same.label += ' · the booker\'s pairing too';
+        else add(mine.wrestlers[0], mine.wrestlers[1], 'The booker\'s pairing');
+      }
       return h('div', { class: 'quick-picks', id: 'quick-picks' },
         cards.map((c) => {
           const prog = feuds.find((f) => pairKeyOf(f.a, f.b) === pairKeyOf(c.a, c.b));
