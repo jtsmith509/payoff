@@ -967,7 +967,7 @@ Also in scope (the designer, 2026-12-12): under the feud rules (0.64.0) bar 3's 
 
 ## 78. The mobile milestone (raised 2026-12-13, from the mobile playtest of 0.65.0 · a3945f4)
 
-**Status:** partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. "The first three minutes" shipped (D214, I318, 2026-12-13): every ordinary week opens on the player's call of the main event, the Office as one line, and the Courier leads with the call. Next: management at 360 px, fit, the booker's one voice and the next test, each designed with the owner, one at a time, before the universe (71)
+**Status:** partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. "The first three minutes" shipped (D214, I318, 2026-12-13): every ordinary week opens on the player's call of the main event, the Office as one line, and the Courier leads with the call. Management at 360 px shipped (D227, I344, 2026-12-15): the Roster, Underpaid, Free agents and Feuds as rows on a phone, the table kept as Compare, a Sort control, a ⋯ menu for a wrestler's actions and a feud's plan as a full-width sheet. Next: fit, the booker's one voice and the next test, each designed with the owner, one at a time, before the universe (71)
 
 The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) found the short session good but the player's own decision hard to find and its effect unsaid. Its release plan, after the fixes above:
 
