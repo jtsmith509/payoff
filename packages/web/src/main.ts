@@ -8197,7 +8197,7 @@ function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: st
 /** A plan's main event in a line. */
 function satBoutText(b: SaturdaysBout | null): string {
   if (!b) return `${Cap(bookerName())}'s`;
-  const opp = b.b ? nameOf(b.b) : 'the best man left on the card';
+  const opp = b.b ? nameOf(b.b) : 'the biggest name left on the card';
   return `${nameOf(b.a)} vs ${opp}, ${b.winner === b.a ? nameOf(b.a) : nameOf(b.winner)} wins ${b.finish === 'dq' ? 'by disqualification' : b.finish}`;
 }
 /** A plan's moves into the Office's draft (the 0.58.0 review): Saturday's price and his manager's word (each town, the loss). */
