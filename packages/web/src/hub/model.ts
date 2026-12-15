@@ -69,7 +69,8 @@ export type Tile =
   | { kind: 'star'; id: string; name: string; power: string }
   | { kind: 'feud'; aId: string; bId: string; aName: string; bName: string; heat: HeatShown }
   | { kind: 'gate'; figure: string; weeks: readonly number[] }
-  | { kind: 'date'; label: string; weeks: number; line: string | null; opens: 'headliner' | 'goals' }
+  /** `where`: the line is the next big show's night and town, which the top bar shows on a wide screen. */
+  | { kind: 'date'; label: string; weeks: number; line: string | null; where: boolean; opens: 'headliner' | 'goals' }
   | { kind: 'goal'; line: string }
   | { kind: 'courier' };
 export interface Chip { key: 'heat' | 'price' | 'house' | 'take' | 'seats' | 'sellout' | 'crowd'; label: string; value: string }
@@ -123,6 +124,17 @@ function dateLine(d: NonNullable<HubFacts['date']>): string | null {
   return d.carry > 0 ? `No headliner yet. ${COUNT[d.carry] ?? d.carry} feud${d.carry === 1 ? '' : 's'} could carry it.` : 'No headliner yet.';
 }
 
+/**
+ * The calls Home lists (the home layout, 2026-12-15): the main event's own row is left out, since the big panel beside
+ * the calls is that call; when nothing else is left, the empty line says "else". On a phone the panel has no Call the
+ * finish (`panelCalls: false`), so the row stays: phones keep their layout.
+ */
+export function homeCalls(calls: readonly Call[], { panelCalls = true }: { panelCalls?: boolean } = {}): { shown: Call[]; empty: string | null } {
+  const shown = panelCalls ? calls.filter((c) => c.kind !== 'call') : [...calls];
+  if (shown.length) return { shown, empty: null };
+  return { shown, empty: calls.length ? 'Nothing else needs you this week.' : 'Nothing needs you this week. The office has it in hand.' };
+}
+
 export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
   const state = bigState(f);
   const chips: Chip[] = [];
@@ -146,7 +158,7 @@ export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
   if (f.feud) tiles.push({ kind: 'feud', ...f.feud });
   if (f.gate) tiles.push({ kind: 'gate', figure: dollars(f.gate.lately), weeks: f.gate.weeks });
   if (f.goal) tiles.push({ kind: 'goal', line: f.goal.line });
-  else if (f.date) tiles.push({ kind: 'date', label: f.date.label, weeks: f.date.weeks, line: dateLine(f.date), opens: f.date.classic && (!f.date.headliner || f.date.headlinerOut) ? 'headliner' : 'goals' });
+  else if (f.date) tiles.push({ kind: 'date', label: f.date.label, weeks: f.date.weeks, line: dateLine(f.date), where: !f.date.classic, opens: f.date.classic && (!f.date.headliner || f.date.headlinerOut) ? 'headliner' : 'goals' });
   if (f.courier) tiles.push({ kind: 'courier' });
   return {
     big: { state, night: nightLine(f.night), line: bigLine(f, state), pair: state === 'office-first' ? null : f.pair, chips,

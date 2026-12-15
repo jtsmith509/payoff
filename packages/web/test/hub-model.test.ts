@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { feudGrade } from '@payoff/engine';
-import { HARD_HEAT_WIDTHS, changeMark, frameModel, heatShown, hubModel, prestigeText } from '../src/hub/model';
+import { HARD_HEAT_WIDTHS, changeMark, frameModel, heatShown, homeCalls, hubModel, prestigeText } from '../src/hub/model';
 import type { FrameFacts, HubFacts } from '../src/hub/facts';
 import type { Call } from '../src/hub/facts';
 
@@ -207,5 +207,26 @@ describe('hubModel', () => {
     // The 0.66.0 playtest (proposal A): "Headliner chosen" stood over a plan whose wrestler had left.
     expect(d({ headliner: true, headlinerOut: 'The Weasel has left' })).toMatchObject({ line: 'The Weasel has left. Find a new headliner.', opens: 'headliner' });
     expect(d({ classic: false, label: 'Next big show', where: 'Sat. Oct. 25 · Millbrook' })).toMatchObject({ line: 'Sat. Oct. 25 · Millbrook', opens: 'goals' });
+  });
+});
+
+describe('homeCalls', () => {
+  const mk = (kind: Call['kind'], key: string = kind): Call => ({ key, kind, stamp: 'owed', title: kind, line: '', panel: 'office' as Call['panel'] });
+  const call = mk('call'), office = mk('office'), underpaid = mk('underpaid', 'underpaid:w1');
+  it('leaves out the main event\'s own row: the big panel is the call', () => {
+    expect(homeCalls([call, office])).toEqual({ shown: [office], empty: null });
+  });
+  it('the main event alone: nothing else needs you', () => {
+    expect(homeCalls([call])).toEqual({ shown: [], empty: 'Nothing else needs you this week.' });
+  });
+  it('nothing at all: the office has it in hand', () => {
+    expect(homeCalls([])).toEqual({ shown: [], empty: 'Nothing needs you this week. The office has it in hand.' });
+  });
+  it('keeps the order of the rest', () => {
+    expect(homeCalls([office, underpaid]).shown).toEqual([office, underpaid]);
+  });
+  it('on a phone, where the big panel has no Call the finish, the main event keeps its row', () => {
+    expect(homeCalls([call, office], { panelCalls: false })).toEqual({ shown: [call, office], empty: null });
+    expect(homeCalls([], { panelCalls: false }).empty).toBe('Nothing needs you this week. The office has it in hand.');
   });
 });

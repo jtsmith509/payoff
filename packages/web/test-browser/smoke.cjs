@@ -1231,7 +1231,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#new-game');
     const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await continueDetail(page), newGame: await page.getAttribute('#new-game', 'class') };
     await continueRun(page);
-    // Continue lands on Home (hub T6): the call waits behind its card's Open, a build behind the big panel's Continue.
+    // Continue lands on Home (hub T6): on a phone the call waits behind its card's Open (kept there, D231), a build behind the big panel's Continue.
     await page.raw.waitForSelector('#call-open-call, #home-continue', { timeout: 60000 });
     await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#call-open-call');
     await page.waitForSelector('#run-booker, #approve-run');
@@ -12836,7 +12836,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#confirm-owner');
       await page.raw.waitForSelector('.call-card[data-kind="broadcast"]', { timeout: 60000 });
       const cs = await callCards(page);
-      return { card: cs.find((c) => c.kind === 'broadcast'), call: cs.find((c) => c.kind === 'call'), counts: (await homeBadge(page)) === counted(cs) };
+      // The main event's call is the big panel's (D231): still yours to make, its Call the finish stands there.
+      const open = !!(await page.raw.$('#home .big-panel #home-call'));
+      return { card: cs.find((c) => c.kind === 'broadcast'), call: { open }, counts: (await homeBadge(page)) === counted(cs) };
     });
     await part('headliner', async (page) => {
       await newRun(page);
@@ -12856,7 +12858,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { renewal: r, station: st, broadcast: b, headliner: hl } = out;
     const ok1 = r?.card?.stamp === 'owed' && /Needs an answer/.test(r.card.says ?? '') && r.accept && r.counts && r.dup?.length === 0;
     const ok2 = st?.card?.stamp === 'owed' && st.card.title === 'Channel 6\'s offer' && st.counts;
-    const ok3 = b?.card?.stamp === 'waiting' && b.card.line === 'After the card' && b.card.disabled === 'true' && b.card.open === null && /Your call/.test(b.call?.says ?? '') && b.counts;
+    const ok3 = b?.card?.stamp === 'waiting' && b.card.line === 'After the card' && b.card.disabled === 'true' && b.card.open === null && b.call?.open === true && b.counts;
     const ok4 = hl?.card?.stamp === 'optional' && hl.card.open === 'call-open-headliner' && hl.counts && hl.dup?.length === 0 && hl.closed && hl.gone && hl.plan > 0;
     check(ok1 && ok2 && ok3 && ok4 && errs.length === 0,
       `the kinds of call: a renewal ${ok1}, the station's offer ${ok2}, the broadcast waiting ${ok3}, the December headliner ${ok4} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
@@ -12932,7 +12934,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForTimeout(200);
     const build0 = JSON.stringify((await saved(page)).build ?? null);
     const lands = [];
-    for (const go of ['[data-week-button]', '.call-card[data-kind="call"] button', '#home-continue']) {
+    // The main event's row left Home's calls (D231): the third way back is the Card tab.
+    for (const go of ['[data-week-button]', '#tab-card', '#home-continue']) {
       await R.click('#tab-home');
       await page.waitForTimeout(150);
       const btn = await R.$(go);
@@ -12946,7 +12949,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ok2 = !closed.open && /not confirmed/.test(closed.card?.title ?? '') && closed.again === p1.value;
     const ok3 = tab.steppers === 0 && /the week waits until you confirm/.test(tab.line) && tab.reopened.confirm && tab.reopened.price && /not confirmed/.test(tab.card?.title ?? '') && tab.card?.stamp === 'owed';
     const ok4 = fits.length === 3 && fits.every((f) => f.fits && f.dup.length === 0);
-    const ok5 = lands.length === 3 && lands.every((l) => l.card && l.step === 'step-finish' && l.slot === 'slot-2') && build1 === build0 && build0 !== 'null' && (await dupIds(page)).length === 0;
+    // The Card tab keeps focus on itself, as a tab does; it opens the card at slot 3.
+    const ok5 = lands.length === 3 && lands.every((l) => l.card && l.slot === 'slot-2' && (l.go === '#tab-card' || l.step === 'step-finish')) && build1 === build0 && build0 !== 'null' && (await dupIds(page)).length === 0;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errors.length === 0,
       `panels keep the work: a re-render ${ok1}, closed unconfirmed ${ok2}, the Office tab past its step ${ok3}, every panel fits with unique ids ${ok4}, slot 3's finish step ${ok5} (${JSON.stringify({ p0, p1, closed, tab, fits, lands, errors }).slice(0, 1800)})`);
     await ctx.close();
@@ -13021,9 +13025,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `changing the Office keeps the call ${ok1} and the card ${ok2} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
   // 196. The big panel's states (hub T6, spec §2, B4, B5): week 1 before the Office shows the night line, "First: Opening
-  // prices", no face-off and no crowd chip, and one secondary button opening the Office's panel. After the Office: the
-  // face-off (two busts, names, side and style, VS), the chips, Call the finish (the call's panel), Book every bout
-  // myself (the Card tab, the builder open), Different pairing or format and Delegate…, with the week button the page's
+  // prices", no face-off and no crowd chip, and no button of its own (D231: the week button opens the Office's panel). After
+  // the Office: the face-off (two busts, names, side and style, VS), the chips, Call the finish (the call's panel), Book
+  // every bout myself (the Card tab, the builder open), Different pairing or format and Delegate… under Other ways (D231), with the week button the page's
   // one primary. Locked: "Your call: <winner> over <loser> <finish words>"; reviewed to Ready, the receipt, its Change
   // links and Start the week over on Home, and the week button runs the week from there. A drawn call reads "<a> and <b>
   // to a draw". Bouts of the player's own, reviewed: "Your card", the receipt's cards row yours. Delegate, then review:
@@ -13098,8 +13102,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await part('opening', async (page) => {
       await start(page);
       const before = await bigOf(page);
-      const only = before.buttons.length === 1 ? before.buttons[0] : null;
-      if (only?.id) await page.raw.click('#' + only.id);
+      // The panel names the owed call and has no Open of its own (D231): the week button opens the Office.
+      if (before.buttons.length === 0) await page.raw.click('[data-week-button]');
       await page.waitForTimeout(300);
       before.opens = await page.evaluate(() => !!document.querySelector('dialog.panel[open] #confirm-owner'));
       if (await page.raw.$('dialog.panel[open] #confirm-owner')) { await page.raw.click('dialog.panel[open] #confirm-owner'); await page.waitForTimeout(400); }
@@ -13168,6 +13172,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await part('booker', async (page) => {
       await start(page);
       await office(page);
+      // Delegate… sits under Other ways on a laptop too (D231).
+      if (await page.raw.$('#home-other:not([open])')) await page.raw.click('#home-other > summary');
       await page.raw.click('#home .big-panel #delegate-menu > summary');
       await page.raw.click('#home .big-panel #accept-rest');
       await page.waitForTimeout(500);
@@ -13211,12 +13217,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { opening: o, locked: l, draw: dr, mine: m, booker: bk, end: en } = out;
     const NIGHT = /^(Saturday night|.+) · .+ · .+/;
     const ok1 = NIGHT.test(o?.before?.night ?? '') && o.before.line === 'First: Opening prices' && !o.before.faceOff && !o.before.chips.includes('crowd')
-      && o.before.buttons.length === 1 && !o.before.buttons[0].primary && o.before.opens;
+      && o.before.buttons.length === 0 && o.before.opens;
     const a = o?.after;
     const ok2 = !!a && a.sides.length === 2 && a.sides.every((s) => s.name && /^(Face|Heel) · .+/.test(s.meta ?? '') && s.pic) && a.vs === 'VS'
       && ['price', 'crowd'].every((k) => a.chips.includes(k))
       && a.buttons.some((b) => b.id === 'home-call' && b.text === 'Call the finish') && a.buttons.some((b) => b.id === 'call-book-all-home' && b.text === 'Book every bout myself')
-      && a.buttons.some((b) => b.text === 'Different pairing or format') && a.buttons.some((b) => b.text === 'Delegate…') && a.buttons.every((b) => !b.primary)
+      && a.buttons.some((b) => b.text === 'Other ways') && ['call-change-home', 'delegate-menu'].every((x) => a.other?.ids.includes(x)) && a.buttons.every((b) => !b.primary)
       && a.primaries.length === 1 && a.primaries[0] === 'week' && a.callPanel && a.bookAll.tab && a.bookAll.builder;
     const FIN = /^Your call: (.+) over (.+) (by pinfall|with a dirty finish|by DQ)$/;
     const ok3 = !!l?.locked && FIN.test(l.locked.line ?? '') && l.locked.sides.length === 2
@@ -14915,6 +14921,62 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && after.length === 3 && oneAfter.meta.name === 'One' && oneAfter.meta.savedAt > one.meta.savedAt && /Saved over “One”/.test(notice)
       && full.same && full.noRoom && contents && !sideways && errors.length === 0,
       `Save As: a small poster, this career's saves newest first (not another game's), save over asks first and keeps the name, a full browser leaves the slot as it was, and Export shows the ratings note when pressed (${JSON.stringify({ first, listed, ask, kept, n: after.length, name: oneAfter?.meta.name, grew: oneAfter && oneAfter.meta.savedAt > one.meta.savedAt, full, contents, sideways, errors }).slice(0, 1600)})`);
+  }
+  // 251. The home screen on a laptop (the home layout, 2026-12-15; the owner: "This seems like an inefficient layout"): on
+  // week 1 of a year from scratch at 1440×900 and 1280×800, the calls and the tiles stand in one column beside the night,
+  // and every call and tile is on the first screen; the takeover is one strip with the booker's note behind a toggle; the
+  // big panel is the main event's call, so the calls leave its row out (and say "Nothing else" when it was the only one);
+  // the big panel keeps Call the finish and Book every bout, with the pairing and Delegate… under Other ways; the big
+  // date's night and town (the top bar's) aren't repeated, but are on a phone, whose top bar doesn't show them.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.click('#confirm-owner');
+    await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+    await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 10000 }).catch(() => {});
+    const look = () => page.evaluate(() => {
+      window.scrollTo(0, 0);
+      const r = (s) => document.querySelector(s)?.getBoundingClientRect() ?? null;
+      const vis = (s) => !!document.querySelector(s)?.checkVisibility();
+      const big = r('.big-panel'), side = r('.home-side'), H = window.innerHeight;
+      return {
+        beside: !!big && !!side && side.left >= big.right - 1 && Math.abs(side.top - big.top) <= 2,
+        intro: Math.round(r('#intro')?.height ?? -1), noteShut: !vis('#intro-booker'), exp: document.querySelector('#intro-note')?.getAttribute('aria-expanded') ?? null,
+        below: [...document.querySelectorAll('#home .call-card, #home .tile')].filter((e) => e.getBoundingClientRect().bottom > H).map((e) => e.dataset.kind ?? e.dataset.tile),
+        tiles: document.querySelectorAll('#home .tile').length, cards: document.querySelectorAll('#home .call-card').length,
+        callRow: !!document.querySelector('#home .call-card[data-kind="call"]'), empty: document.querySelector('#calls-empty')?.textContent ?? null,
+        acts: { call: vis('#home-call'), all: vis('#call-book-all-home'), pair: !!document.querySelector('#home-other #call-change-home'), del: !!document.querySelector('#home-other #delegate-menu') },
+        whereShown: vis('#tile-date .tile-where'), whereThere: !!document.querySelector('#tile-date .tile-where'),
+        wide: document.documentElement.scrollWidth <= window.innerWidth,
+      };
+    });
+    const at1440 = await look();
+    await page.raw.click('#intro-note');
+    await page.waitForTimeout(100);
+    const opened = await page.evaluate(() => ({ shown: !!document.querySelector('#intro-booker')?.checkVisibility(), exp: document.querySelector('#intro-note')?.getAttribute('aria-expanded') }));
+    await page.raw.click('#intro-note');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(150);
+    const at1280 = await look();
+    // Between 761 and 1000 px the column stacks as before, but the panel still carries Call the finish, so the row stays out.
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.waitForTimeout(150);
+    const at900 = await page.evaluate(() => ({ callRow: !!document.querySelector('#home .call-card[data-kind="call"]'), call: !!document.querySelector('#home-call')?.checkVisibility(), wide: document.documentElement.scrollWidth <= window.innerWidth }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    const phoneWhere = await page.evaluate(() => !!document.querySelector('#tile-date .tile-where')?.checkVisibility());
+    // A phone's big panel has no Call the finish, so there the main event keeps its row in the calls.
+    const phoneRow = await page.evaluate(() => !!document.querySelector('#home .call-card[data-kind="call"]')?.checkVisibility());
+    await ctx.close();
+    const good = (m) => m.beside && m.intro > 0 && m.intro <= 110 && m.noteShut && m.exp === 'false' && m.below.length === 0 && m.tiles >= 2 && !m.callRow
+      && (m.cards > 0 || m.empty === 'Nothing else needs you this week.') && m.acts.call && m.acts.all && m.acts.pair && m.acts.del && m.whereThere && !m.whereShown && m.wide;
+    check(good(at1440) && good(at1280) && opened.shown && opened.exp === 'true' && !at900.callRow && at900.call && at900.wide && phoneWhere && phoneRow && errors.length === 0,
+      `the home screen on a laptop: calls and tiles beside the night, all on the first screen; the takeover one strip; the main event's call only on the big panel (at 900 px too), its row kept on a phone (${JSON.stringify({ at1440, opened, at1280, at900, phoneWhere, phoneRow, errors })})`);
   }
   // 226. New Game opens on the sandbox (D225, kept by BACKLOG 94 pass 1): A year from scratch is chosen, its Start reading
   // "Go to the draft"; every press of New Game opens on it again; the booking style follows the scenario; and on a phone
