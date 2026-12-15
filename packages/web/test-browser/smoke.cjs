@@ -14169,6 +14169,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await ctx.close();
       check(gone && took <= 1500 + 800 && topOk(top) && errors.length === 0, `with the flash files missing the show ends within FIRST_WAIT_MS + 800 ms (the page's own 300 ms settle included) and the results follow from the top (${JSON.stringify({ took, gone, top, errors })})`);
     } finally { globalThis.__flashBlock = undefined; }
+  }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
   // closes on a choice (focus to the title, the summary naming the storyline) and on Escape (focus back to the summary);
