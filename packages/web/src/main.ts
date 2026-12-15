@@ -90,6 +90,7 @@ import { buildingOf, companyOf } from './places';
 import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
 import { ROAD, SANDBOX, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { gameKey, groupSaves, playedWhen } from './load-list';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
@@ -283,6 +284,10 @@ let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' | 'ow
 let savedWeek: number | null = null;
 /** A message on the Load Game screen (an import, a rebuild that failed). */
 let loadNotice = '';
+/** Load Game's picked save (D229): set out as the poster; null is the autosave, or the first save. */
+let loadPick: string | null = null;
+/** The save whose Delete is asking to be confirmed. */
+let loadDeleting: string | null = null;
 /** The views across the top (D134 M1): this week's desk and result, the feuds, the roster, the inbox and the books. */
 /** The tab on screen (hub T4): Home is the week as it stands; the others are pages in the frame. */
 let view: View = 'home';
@@ -2795,7 +2800,7 @@ function autosaveProblem(): string | null {
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
 function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
-function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); }
+function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; loadPick = null; loadDeleting = null; focusAfter = 'load-title'; render(); }
 /** New Game opens on A year from scratch each time (D225): a storyline chosen earlier, or the demo's Road, doesn't carry over. */
 function goSetup(): void { chooseScenario(SANDBOX); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
@@ -2963,7 +2968,6 @@ function infoParts(i: SaveInfo): { promotion: string; scenario: string; difficul
   return { promotion: i.promotion ?? 'A promotion', scenario: scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', difficulty: DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal',
     when: whenText(i), stage: i.stage, territory: i.territory !== null ? `Territory ${i.territory}` : null };
 }
-const savedWhen = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 /**
  * Load or rebuild a save's text and resume it (D132 K1, I141). Before the autosave is replaced, it's kept as a backup:
  * the current game when another save is loaded, or the original when the autosave itself is rebuilt on this version.
@@ -3011,9 +3015,9 @@ function withName(text: string, name: string | null): string {
 /** Load Game (D132 K1): the autosave, named slots and backups, each with what it is; load, export, delete, import. */
 function loadScreen(): HTMLElement[] {
   const auto = readAuto();
-  const rows: Array<{ id: string; label: string; when: string | null; text: string; kind: 'auto' | SlotMeta['kind'] }> = [];
-  if (auto) rows.push({ id: 'auto', label: 'Current game (autosave)', when: null, text: auto, kind: 'auto' });
-  for (const m of listSlots()) { const text = readSlot(m.id); if (text) rows.push({ id: m.id, label: m.kind === 'backup' ? 'Backup' : m.name, when: savedWhen(m.savedAt), text, kind: m.kind }); }
+  const rows: Array<{ id: string; label: string; savedAt: number | null; text: string; kind: 'auto' | SlotMeta['kind'] }> = [];
+  if (auto) rows.push({ id: 'auto', label: 'Autosave', savedAt: null, text: auto, kind: 'auto' });
+  for (const m of listSlots()) { const text = readSlot(m.id); if (text) rows.push({ id: m.id, label: m.kind === 'backup' ? (heldBackups.has(m.id) ? 'Kept backup' : 'Backup') : m.name, savedAt: m.savedAt, text, kind: m.kind }); }
   // File names carry the promotion and week, never the slot's own name (Codex, I141).
   /**
    * Import (Codex, I141): a file is checked before anything is stored. A save from this version is stored as checked
@@ -3043,30 +3047,85 @@ function loadScreen(): HTMLElement[] {
       render();
     });
   };
+  // The rows with their saves read once (D229): what each is, the game it belongs to, and the one set out as a poster.
+  const now = Date.now();
+  const full = rows.map((r) => { let parsed: unknown = null; try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ } return { ...r, parsed, info: infoOf(parsed) }; });
+  const groups = groupSaves(full.map((r) => { const p = infoParts(r.info); return { id: r.id, kind: r.kind, savedAt: r.savedAt, game: gameKey(r.parsed), gameName: `${p.scenario}, ${p.promotion}` }; }));
+  const picked = full.find((r) => r.id === loadPick) ?? full.find((r) => r.kind === 'auto') ?? full[0];
+  // Backups newest first: past the newest BACKUPS, one is dropped at the next new week unless this session holds it.
+  const backups = full.filter((r) => r.kind === 'backup').map((r) => r.id);
+  const statusText = (i: SaveInfo, parsed: unknown): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? oldSaveText(i) : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
+  const shortStatus = (i: SaveInfo): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? 'Rebuilds when loaded' : i.status === 'newer' ? 'Made by a newer version' : i.status === 'damaged' ? 'Damaged' : 'Can\'t be continued here';
+  const poster = (r: typeof full[number]): HTMLElement => {
+    const i = r.info, p = infoParts(i), prof = promotionProfile((r.parsed as { world?: World } | null)?.world?.promotion);
+    const what = `${r.label}, ${[p.promotion, p.scenario, whenText(i)].filter(Boolean).join(', ')}`;
+    const wk = i.week !== null ? ` Week ${i.week}` : '';
+    const loadText = i.status === 'rebuild' ? 'Rebuild and load' : r.kind === 'auto' ? (i.finished ? 'Read the final paper' : `Resume${wk}`) : `Load${wk}`;
+    const status = statusText(i, r.parsed);
+    const bix = backups.indexOf(r.id);
+    const backupNote = r.kind !== 'backup' ? null : heldBackups.has(r.id) ? 'Kept when you switched games, so it isn\'t dropped while this page is open.'
+      : bix >= BACKUPS ? 'The oldest backup: it\'s dropped when the next new week is saved.' : 'The game as it stood when a new week began.';
+    const art = scenesOnPage().get('arena-inside')?.base ?? null;
+    return h('div', { class: 'save-poster', id: 'save-poster', role: 'region', 'aria-label': what },
+      h('div', { class: 'sp-art', style: art ? `background-image: url("${art}")` : '' },
+        h('span', { class: 'crest big', style: `--brand-a: ${prof.brand.primary}; --brand-b: ${prof.brand.secondary}` }, prof.shortName),
+        h('p', { class: 'sp-promo' }, p.promotion)),
+      h('div', { class: 'sp-body' },
+        h('p', { class: 'sp-week' }, whenText(i) ?? 'Week unknown'),
+        h('p', { class: 'sp-scenario' }, p.scenario),
+        h('dl', { class: 'sp-facts' },
+          h('dt', {}, 'Difficulty'), h('dd', {}, p.difficulty),
+          i.territory !== null ? [h('dt', {}, 'Territory'), h('dd', { class: 'num' }, String(i.territory))] : null,
+          i.stage ? [h('dt', {}, 'Where you left it'), h('dd', {}, i.stage)] : null,
+          h('dt', {}, 'Last played'), h('dd', {}, playedWhen(r.savedAt, now))),
+        status ? h('p', { class: 'note sp-status' }, status) : null,
+        backupNote ? h('p', { class: 'note' }, backupNote) : null,
+        h('div', { class: 'sp-actions' },
+          i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: 'primary', id: `load-${r.id}`, 'aria-label': `${loadText}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, loadText, ic('forward', 16)) : null,
+          i.status === 'old' && i.territory !== null ? h('button', { class: 'primary', id: `restart-${r.id}`, 'aria-label': `${startOverLabel(i)}: ${what}`, onclick: () => startOver(i, r.parsed) }, startOverLabel(i)) : null,
+          i.status === 'redraft' && i.territory !== null && draftedOf(r.parsed) ? h('button', { class: 'primary', id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(r.parsed)!, rulesOf((r.parsed as { world?: World }).world)); } }, 'Restart from the same draft') : null),
+        // The save's own business (BACKLOG 94): its file, and Delete, which asks first.
+        h('div', { class: 'sp-file' },
+          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i, r.kind === 'slot' ? r.label : null), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export to a file'),
+          r.kind !== 'auto' && loadDeleting !== r.id ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { loadDeleting = r.id; focusAfter = `delete-confirm-${r.id}`; render(); } }, 'Delete…') : null),
+        loadDeleting === r.id ? h('div', { class: 'sp-confirm', role: 'alert' },
+          h('p', {}, `Delete “${r.label}”? It can't be brought back.`),
+          h('div', { class: 'row' },
+            h('button', { class: 'primary danger', id: `delete-confirm-${r.id}`, onclick: () => { deleteSlot(r.id); loadDeleting = null; loadPick = null; focusAfter = 'load-title'; render(); } }, 'Delete it'),
+            h('button', { class: 'ghost', id: `delete-cancel-${r.id}`, onclick: () => { loadDeleting = null; focusAfter = `delete-${r.id}`; render(); } }, 'Keep it'))) : null,
+        // A save is the whole game, so it holds what the office can't see (I142): said where it's exported.
+        h('p', { class: 'note', id: 'save-contents' }, 'The file holds the whole game, including wrestlers\' true ratings your office can\'t see.')));
+  };
+  const row = (r: typeof full[number]): HTMLElement => {
+    const on = r.id === picked?.id, i = r.info;
+    return h('li', { class: `save-row ${i.status}${on ? ' picked' : ''}`, id: `slot-${r.id}`, role: 'listitem' },
+      h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
+        h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
+        h('span', { class: 'save-week' }, whenText(i) ?? 'Week unknown'),
+        h('span', { class: 'save-step' }, shortStatus(i) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
+      on ? poster(r) : null);
+  };
+  const byId = new Map(full.map((r) => [r.id, r]));
+  const items: HTMLElement[] = [];
+  let others = false;
+  for (const g of groups) {
+    if (g.kind === 'other' && !others) { others = true; items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, full.some((r) => r.kind === 'auto') ? 'Other games' : 'Saved games'))); }
+    items.push(h('li', { class: `load-group${g.kind === 'other' ? ' load-sub' : ''}`, role: 'presentation' }, h('h3', {}, g.title)));
+    for (const id of g.ids) { const r = byId.get(id); if (r) items.push(row(r)); }
+  }
   return [h('section', { class: 'panel desk load-screen', 'aria-labelledby': 'load-title' },
-    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h2', { id: 'load-title', tabindex: -1 }, 'Load Game'),
+    h('div', { class: 'row load-head' }, h('h2', { id: 'load-title', tabindex: -1 }, 'Load Game'),
       h('button', { class: 'ghost', id: 'load-back', onclick: () => goTitle('load-game') }, ic('back', 14), 'Back')),
     loadNotice ? h('p', { class: 'msg', role: 'status', id: 'load-notice' }, loadNotice) : null,
-    rows.length ? h('ul', { class: 'slot-list', id: 'slot-list' }, rows.map((r) => {
-      let parsed: unknown = null;
-      try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ }
-      const i = infoOf(parsed);
-      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? oldSaveText(i) : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
-      const what = `${r.label}, ${infoLine(i)}`;
-      return h('li', { class: `slot-row ${i.status}`, id: `slot-${r.id}` },
-        h('div', { class: 'stack slot-text', style: 'gap: 2px' }, h('b', {}, r.label), h('span', {}, infoLine(i)), r.when ? h('span', { class: 'note' }, `Saved ${r.when}`) : null, status ? h('span', { class: 'note' }, status) : null),
-        h('div', { class: 'row slot-actions' },
-          i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, 'aria-label': `${i.status === 'rebuild' ? 'Rebuild and load' : 'Load'}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
-          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `${startOverLabel(i)}: ${what}`, onclick: () => startOver(i, parsed) }, startOverLabel(i)) : null,
-          i.status === 'redraft' && i.territory !== null && draftedOf(parsed) ? h('button', { id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(parsed)!, rulesOf((parsed as { world?: World }).world)); } }, 'Restart from the same draft') : null,
-          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i, r.kind === 'slot' ? r.label : null), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export'),
-          r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { deleteSlot(r.id); focusAfter = 'load-title'; render(); } }, 'Delete') : null));
-    })) : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
-    // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
-    h('div', { class: 'row' }, h('label', { class: 'button-like import-label' }, 'Import a save file…', h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile }))),
-    h('p', { class: 'note' }, `Saves live in this browser. Export one to keep it safe or move it to another browser. The first time each new week is saved, the game as it stood is kept as a backup; the last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump.`),
-    // A save is the whole game, so it holds what the office can't see (I142).
-    h('p', { class: 'note', id: 'save-contents' }, 'A save file is the whole game, so it also holds what your office can\'t see, such as wrestlers\' true ratings. Anyone who opens the file can read them.'))];
+    full.length ? h('ul', { class: 'save-list', id: 'slot-list', role: 'list', 'aria-label': 'Saved games', style: `--rows: ${items.length}` }, items)
+      : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
+    h('div', { class: 'load-foot' },
+      // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
+      h('label', { class: 'button-like import-label' }, 'Import a save file…', h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile })),
+      h('div', { class: 'load-local' },
+        h('p', { class: 'note', id: 'load-local' }, 'Saves are stored in this browser. Export one to keep it safe or to move it to another browser.'),
+        h('details', { id: 'backup-help' }, h('summary', {}, 'How backups work'),
+          h('p', { class: 'note' }, `The first time each new week is saved, the game as it stood is kept as a backup. The last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump. Loading or starting another game keeps one more of the game you leave, until your next new week.`)))))];
 }
 
 /**
