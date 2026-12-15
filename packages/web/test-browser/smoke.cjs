@@ -420,7 +420,7 @@ async function pressWeek(page) {
  */
 const callCards = (page) => page.$$eval('.call-card', (cs) => cs.map((c) => ({ kind: c.dataset.kind, stamp: (c.className.match(/stamp-(\w+)/) ?? [])[1] ?? null,
   title: c.querySelector('.call-name')?.textContent.trim() ?? null, line: c.querySelector('.call-line')?.textContent.trim() ?? null,
-  says: c.querySelector('.call-stamp')?.textContent.replace(/\s+/g, ' ').trim() ?? null, disabled: c.getAttribute('aria-disabled'), open: c.querySelector('button')?.id ?? null })));
+  says: c.querySelector('.call-stamp')?.textContent.replace(/\s+/g, ' ').trim() ?? null, disabled: c.getAttribute('data-waiting'), open: c.querySelector('button.call-open')?.id ?? null })));
 const homeBadge = (page) => page.evaluate(() => document.querySelector('#tab-home .mark-due .mark-word')?.textContent.trim() ?? null);
 const dupIds = (page) => page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))]; });
 const panelFit = (page) => page.evaluate(() => {
@@ -1369,8 +1369,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(warned.some((t) => /The main event \(9 min\) is short for .+: their work suits \d+–\d+ minutes/.test(t)) && !cleared.some((t) => /is short for/.test(t)),
       `a main event below its pair's range is flagged while it can be fixed, and clears when fixed (${warned.find((t) => /short/.test(t))?.trim()})`);
     await more(page); await page.click('#approve-cards');
-    await page.waitForSelector('#desk-title');
-    check(!/won't work/.test(await title(page)) && errors.length === 0, `the built card is accepted by the engine (${(await title(page)).trim()})`);
+    // The next step may be a refusal, which arrives as a letter (audit pass 2), not a desk page: no fault either way.
+    await page.raw.waitForSelector('#desk-title, #call-open-refusal, [data-week-button]', { timeout: 60000 });
+    const next17 = await page.evaluate(() => ({ title: document.querySelector('#desk-title')?.textContent?.trim() ?? '', fault: !!document.querySelector('#call-open-fault') }));
+    check(!/won't work/.test(next17.title) && !next17.fault && errors.length === 0, `the built card is accepted by the engine (${next17.title || 'on to the next step'})`);
     await ctx.close();
   }
   // 19. The fourth review of the builder (I120): an invalid length or a lone wrestler can't slip through Complete; a
@@ -1908,8 +1910,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toWeek(page);
     await page.click('#open-talent');
     await page.click('#talent-tab-roster');
-    const after = await page.$eval('#' + row.turn, (b) => ({ disabled: b.disabled, title: b.title, side: b.closest('tr').children[1].textContent }));
-    check(after.disabled && /can turn again in week 1 of next year/.test(after.title) && new RegExp(`^${to}turned, \\d+% there`).test(after.side) && errors.length === 0,
+    // Audit pass 2: a turn only a later week can take isn't a greyed button; its row says when, in a status word.
+    const after = await page.$eval('#' + row.turn.replace(/^turn-/, 'turn-later-'), (b) => ({ gone: !document.getElementById(b.id.replace(/^turn-later-/, 'turn-')), title: b.textContent, side: b.closest('tr').children[1].textContent }));
+    check(after.gone && /Turns again week 1 of next year/.test(after.title) && new RegExp(`^${to}turned, \\d+% there`).test(after.side) && errors.length === 0,
       `the next week he works as a ${to}, still coming round, and can't turn back yet (${after.side} | ${after.title})`);
     await ctx.close();
   }
@@ -2058,12 +2061,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#talent-tab-roster');
     const id = await page.$eval('#roster-board tbody tr button[id^="turn-"]', (b) => b.id.replace('turn-', ''));
     await page.click(`#turn-${id}`);
-    const releaseHeld = await page.$eval(`#release-${id}`, (b) => ({ disabled: b.disabled, title: b.title }));
+    const releaseHeld = await page.$eval(`#release-${id}`, (b) => ({ disabled: b.disabled, title: document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? '' }));
     await page.click(`#turn-${id}`);
     await page.click(`#release-${id}`);
-    const turnHeld = await page.$eval(`#turn-${id}`, (b) => ({ disabled: b.disabled, title: b.title }));
-    check(releaseHeld.disabled && /being turned/.test(releaseHeld.title) && turnHeld.disabled && /being released/.test(turnHeld.title) && errors.length === 0,
-      'a wrestler marked to turn can\'t also be released, and the other way round, with the reason');
+    const turnHeld = await page.$eval(`#turn-${id}`, (b) => ({ disabled: b.disabled, title: document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? '' }));
+    check(releaseHeld.disabled && /being turned/i.test(releaseHeld.title) && turnHeld.disabled && /being released/i.test(turnHeld.title) && errors.length === 0,
+      'a wrestler marked to turn can\'t also be released, and the other way round, with the reason beside it');
     await ctx.close();
   }
   // P2: the Feuds table reads one view, so a reload doesn't change the heat; the Classic week names who can end tonight,
@@ -3946,7 +3949,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
     const free = await page.textContent('#free-agents');
     const allow = await page.textContent('#allowance-left');
-    const signs = await page.$$eval('#free-agents button[id^="sign-"]', (bs) => [bs.length, bs.filter((b) => b.disabled).length]);
+    // Audit pass 2: a signing the allowance can't pay isn't a greyed Sign but the status word "Over the allowance".
+    const signs = await page.$$eval('#free-agents [id^="sign-"]', (bs) => [bs.length, bs.filter((b) => b.tagName !== 'BUTTON' && /^sign-over-/.test(b.id) && b.textContent === 'Over the allowance').length]);
     await toWeek(page);
     check(allow === 'Hiring allowance: $0 left, for signings through week 8' && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
       `through week 8 the free agents show their charge against the allowance, and Sign is off when it can't pay (${signs[1]} of ${signs[0]} off)`);
@@ -5432,6 +5436,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const fileLink = await page.$eval('[id^="inbox-file-"]', (b) => ({ id: b.id, text: b.textContent })).catch(() => ({ id: '', text: '' }));
     let file = { title: '', back: '' };
     if (fileLink.id) {
+      // The Inbox opens on the first waiting letter (D232), so lay the contract's paper open from its row first.
+      const paper = await page.$eval('#' + fileLink.id, (b) => b.closest('[id^="inbox-"]:not([id^="inbox-file-"])')?.id ?? '');
+      if (paper) await page.evaluate((id) => document.querySelector(`[aria-controls="${id}"]`)?.click(), paper);
       await page.click('#' + fileLink.id);
       await page.waitForSelector('#file-dialog[open]');
       file.title = await page.textContent('#file-dialog');
@@ -5907,11 +5914,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const pair = (await page.textContent('#feud-start-form .fp-head b')).split(' vs ');
     await page.click('#feud-start-go');
     await page.waitForSelector(`#feud-toggle-${a}-${b}`);
-    const held = await page.$eval(`#feud-book-${a}-${b}`, (x) => ({ off: x.disabled, why: x.title }));
+    const held = await page.$eval(`#feud-book-${a}-${b}`, (x) => ({ off: x.disabled, why: document.getElementById(x.getAttribute('aria-describedby') ?? '')?.textContent.trim() ?? '', title: x.title }));
     const row = (await page.$eval(`#feud-toggle-${a}-${b}`, (t) => t.closest('tr').textContent)).replace(/\s+/g, ' ');
     check(list.heads.includes('Pair') && list.heads.includes('Heat') && list.heads.includes('First match') && list.sorted === 'First match' && list.rows.length > 0 && feuding.size > 0 && list.rows.every((r) => r.id.split('-').every((x) => !feuding.has(x)))
       && list.rows.every((r) => /★/.test(r.stars) || r.id.split('-').includes(giant)) && list.rows.every((r) => /^(\d\.\d\d|—)$/.test(r.heat))
-      && pair.length === 2 && /Starts this week/.test(row) && held.off && held.why === "Book it when this week's cards are open" && errors.length === 0,
+      && pair.length === 2 && /Starts this week/.test(row) && held.off && held.why === 'Opens once the cards are open' && !held.title && errors.length === 0,
       `Start a feud: the pairs that aren't feuding by the booker's forecast for a first match, with their heat; one started at the Office waits for the Cards (${JSON.stringify({ heads: list.heads, sorted: list.sorted, n: list.rows.length, feuding: feuding.size, top: list.rows.slice(0, 2), pair, held })})`);
     await toWeek(page);
     await page.click('#confirm-owner');
@@ -10231,7 +10238,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.keyboard.press('Escape');
     const helpAfter = await page.evaluate(() => ({ closed: !document.querySelector('#talent-help:popover-open'), stillHere: !!document.getElementById('free-agents') }));
     const why = await page.evaluate(() => {
-      const b = document.querySelector('#free-agents button[id^="sign-"][disabled]');
+      // Audit pass 2: a signing the allowance can't pay is a status word ("Over the allowance"), described by the allowance line.
+      const b = document.querySelector('#free-agents [id^="sign-over-"]');
       const n = b && document.getElementById(b.getAttribute('aria-describedby') ?? '');
       return n ? n.textContent : null;
     });
@@ -10463,7 +10471,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `the wire: a jump to a named office comes as that promoter's telegram, in capitals with STOP; the old save's memo stays a memo (${JSON.stringify({ man, billed, office, got: { ...got, memos: got.memos.map((m) => m.slice(0, 100)) }, errors })})`);
   }
   // 155. Stipulations and draws on a loop card (D207): a new game on Normal, the loop's main event. The Stipulation step
-  // sits folded after the winner: none and two out of three falls open, the other three closed as big shows only. At a
+  // sits folded after the winner: none and two out of three falls, the big-show stipulations left off (D232). At a
   // phone's width it stays folded and nothing runs off the side. A time-limit draw offers only the loop's limits, 20 and
   // 30 minutes, and a 30-minute draw reads as one, with no winner, in the bout's line and on the card once locked.
   {
@@ -10492,11 +10500,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#lock-bout');
     const card = await page.evaluate(() => document.querySelector('#loop-card')?.textContent ?? '');
     await ctx.close();
-    check(stips.join() === 'stip-none+,stip-falls+,stip-nodq- big shows only,stip-cage- big shows only,stip-llt- big shows only' && folded
+    check(stips.join() === 'stip-none+,stip-falls+' && folded
       && phone.fits && phone.folded && phone.inside && /Stipulation/.test(phone.summary)
       && /Time-limit draw/.test(drawRow) && draw.lengths === 'minutes-20,minutes-30' && !draw.tired
       && /^a 30-minute draw · the feud continues/.test(summary.trim()) && !/wins/.test(summary) && /a 30-minute draw/.test(card) && errors.length === 0,
-      `a loop card's Stipulation step: falls open, the rest big shows only; folded at a phone's width; a draw at the loop's limits, booked at 30 minutes (${JSON.stringify({ stips, folded, phone, drawRow: drawRow.replace(/\s+/g, ' ').slice(0, 80), draw, summary: summary.replace(/\s+/g, ' ').slice(0, 120), errors })})`);
+      `a loop card's Stipulation step: none and falls, the big-show ones left off; folded at a phone's width; a draw at the loop's limits, booked at 30 minutes (${JSON.stringify({ stips, folded, phone, drawRow: drawRow.replace(/\s+/g, ' ').slice(0, 80), draw, summary: summary.replace(/\s+/g, ' ').slice(0, 120), errors })})`);
   }
   // 156. Two out of three falls on a big show (D207): a new game's first Saturday, its main event a feud the owner ends.
   // All four stipulations are open on a blowoff; in the cage the DQ closes with its reason. Booked as falls, won clean
@@ -13720,8 +13728,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const order = { kinds, between, tabs: ids('tab').join() === want.tabs.join(), calls: want.calls.every((x) => ids('call').includes(x)) && want.calls.length > 0,
       tiles: want.tiles.every((x) => ids('tile').includes(x)) && want.tiles.length >= 4 };
     // A panel by the keyboard, from a call that isn't the main event's (whose panel opens on the call's own heading,
-    // hub T6): its title, Tab inside it, Escape back to the Open.
-    const open = want.calls.find((x) => x !== 'call-open-call') ?? want.calls[0];
+    // hub T6), nor one answered on its letter in the Inbox (D232): its title, Tab inside it, Escape back to the Open.
+    const open = want.calls.find((x) => /^call-open-/.test(x) && !/^call-open-(call|underpaid|prices|renewal|refusal)/.test(x)) ?? want.calls[0];
     await page.evaluate((id) => document.getElementById(id)?.focus(), open);
     await page.keyboard.press('Enter');
     await R.waitForSelector('dialog.panel[open]', { timeout: 10000 }).catch(() => {});
@@ -14575,18 +14583,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `the match show's picture fills the desktop on the arena's dark, its buttons are 44px on a phone, and a landscape phone puts the picture beside the words (${JSON.stringify({ desk, phone, land, errors })})`);
   }
   // 243. The stipulations on a 390px phone (playtest 0.67.0): each option is at least 140px wide and no name is clipped
-  // ("Steel cage", "No disqualification", "Two out of three falls" read whole).
+  // ("Steel cage", "No disqualification", "Two out of three falls" read whole). A loop card shows only none and falls
+  // (D232), so this is the first Saturday's blowoff, where all of them are open, narrowed to the phone.
   {
     const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await toFirstBig(page);
+    await feudMain(page);
+    await callFeud(page, true);
     await page.setViewportSize({ width: 390, height: 844 });
-    await newRun(page);
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    if (await page.$('#intro-close')) await page.click('#intro-close');
-    await page.click('#confirm-owner');
-    await page.waitForSelector('#book-main');
-    await page.click('#book-main');
-    await page.waitForSelector('#suggest-bout');
-    await page.click('#suggest-bout');
     await page.waitForSelector('#step-stip');
     if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
     const opts = await page.$$eval('#step-stip .step-opt', (xs) => xs.map((x) => { const b = x.querySelector('.so-top b'); return { name: b?.textContent ?? '', w: Math.round(x.getBoundingClientRect().width), clipped: !!b && b.scrollWidth > b.clientWidth + 1 }; }));
@@ -15856,6 +15861,86 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(empty.line === 'No feuds running.' && empty.start && !empty.search && !empty.table && !empty.count && !empty.para && empty.help && empty.helpOpen
       && dated.length > 0 && wrong.length === 0 && errors.length === 0,
       `empty Feuds: one sentence and Start a feud, the rules in a help card; status chips name the date a feud is eligible (${JSON.stringify({ empty, chips, errors })})`);
+  }
+  // 257. Actions you can't take (audit pass 2): a greyed control says why, visibly, beside it, and links to the step that
+  // unlocks it; a control nothing this week can unlock isn't drawn. The draft's Start the year with no picks; Home's
+  // waiting main event call (phone) links to the Office; Feuds' Book this feud while the Office is open; the builder's
+  // Lock & next on a half-made bout, whose link focuses the open step. On every page visited, each visible disabled
+  // button (not a stepper or a move, not busy) has a visible reason through aria-describedby.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const sweep = (where) => page.evaluate((where) => {
+      const seen = (e) => { if (!e || !e.isConnected) return false; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && !/rect\(0(px)? 0(px)? 0(px)? 0(px)?\)/.test(cs.clip); };
+      const bad = [];
+      for (const b of document.querySelectorAll('button:disabled')) {
+        if (!seen(b) || /(^|-)(up|down)$/.test(b.id) || /Preparing…|Sending…/.test(b.textContent ?? '')) continue;
+        const ids = (b.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+        if (!ids.some((i) => seen(document.getElementById(i)) && (document.getElementById(i).textContent ?? '').trim())) bad.push(`${where}:${b.id || b.textContent.trim().slice(0, 30)}`);
+      }
+      return bad;
+    }, where);
+    const bad = [];
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.raw.click('#draft-clear');
+    bad.push(...await sweep('draft'));
+    await page.raw.click('#draft-booker');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 3; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    // An ordinary week's Office is taken as it stands: reopen it (the Office tab's Change), so it waits for the player.
+    await page.raw.click('#tab-office');
+    await page.raw.waitForSelector('#office-reopen', { timeout: 10000 });
+    await page.raw.click('#office-reopen');
+    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    // Home on a phone: the main event's call waits on the Office, and says so with a link to it.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.raw.click('#tab-home');
+    await page.waitForTimeout(300);
+    const home = await page.evaluate(() => { const w = document.querySelector('.call-card[data-kind="call"][data-waiting="true"] .why'); return { id: w?.id ?? null, text: w?.textContent?.trim() ?? '', link: !!w?.querySelector('button') }; });
+    if (home.link) { await page.raw.click(`#${home.id} button`); await page.waitForTimeout(300); }
+    home.focus = await page.evaluate(() => document.activeElement?.id ?? null);
+    bad.push(...await sweep('home-phone'));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Feuds with the Office open: Book this feud is greyed, its reason visible and linked, not a title.
+    await page.raw.click('#tab-feuds');
+    await page.raw.waitForSelector('#feuds-board-title', { timeout: 10000 }).catch(() => {});
+    const feud = await page.evaluate(() => {
+      const b = document.querySelector('button[id^="feud-book-"]:disabled'), w = b && document.getElementById(`why-${b.id}`);
+      return { id: b?.id ?? null, why: w?.textContent?.trim() ?? '', seen: !!w && w.getBoundingClientRect().height > 2, link: !!w?.querySelector('button'), title: b?.getAttribute('title') ?? '' };
+    });
+    bad.push(...await sweep('feuds'));
+    await page.raw.click('#tab-roster').catch(() => {});
+    await page.waitForTimeout(300);
+    bad.push(...await sweep('talent'));
+    // The builder with a bout half-made: the pairing chosen, no winner.
+    await page.raw.click('#tab-home');
+    await page.click('#confirm-owner');
+    await page.raw.waitForSelector('#call-book-all, #call-book-all-home', { timeout: 60000 });
+    await page.raw.click((await page.raw.$('#call-book-all')) ? '#call-book-all' : '#call-book-all-home');
+    await page.raw.waitForSelector('#bout-title', { timeout: 10000 });
+    await openList(page);
+    if (await page.raw.$('#pick-wrestlers')) await page.raw.click('#pick-wrestlers');
+    const pair = await page.$$eval('#bout-a option', (os) => os.filter((o) => o.value && !o.disabled).map((o) => o.value));
+    await page.selectOption('#bout-a', pair[0]);
+    const other = await page.$$eval('#bout-b option', (os) => os.filter((o) => o.value && !o.disabled).map((o) => o.value));
+    await page.selectOption('#bout-b', other[0]);
+    await page.waitForTimeout(200);
+    const lock = await page.evaluate(() => { const w = document.getElementById('why-lock-bout'), b = document.getElementById('lock-bout'), r = w?.getBoundingClientRect();
+      return { text: w?.textContent?.trim() ?? '', seen: !!r && r.height > 2 && !w.closest('.sr'), described: (b?.getAttribute('aria-describedby') ?? '').includes('why-lock-bout'), disabled: !!b?.disabled, link: !!w?.querySelector('button') }; });
+    bad.push(...await sweep('builder'));
+    if (lock.link) await page.raw.click('#why-lock-bout button');
+    await page.waitForTimeout(300);
+    lock.focus = await page.evaluate(() => { const a = document.activeElement; return a?.closest('[id^="step-"]')?.id ?? a?.id ?? null; });
+    await ctx.close();
+    check(/^why-call/.test(home.id ?? '') && /office/i.test(home.text) && home.link && home.focus === 'call-open-office'
+      && !!feud.id && feud.why && feud.seen && feud.link && !feud.title
+      && lock.disabled && lock.text && lock.seen && lock.described && lock.link && /^step-/.test(lock.focus ?? '')
+      && bad.length === 0 && errors.length === 0,
+      `every greyed control says why beside it and links to what unlocks it (${JSON.stringify({ home, feud, lock, bad, errors })})`);
   }
   await browser.close();
   server.close();

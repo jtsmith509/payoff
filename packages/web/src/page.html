@@ -96,6 +96,11 @@ button.ghost:hover:not(:disabled) { border-color: var(--line-2); }
 button.link, button.name { background: none; border: 0; border-radius: 0; padding: 0; font-weight: inherit; text-align: left; }
 button.link { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; color: var(--ink-2); }
 button.link:hover { color: var(--accent-text); text-decoration-color: currentColor; }
+/* Audit pass 2: an unavailable action says why beside it, a link where one thing would open it. */
+.why { font-size: 13px; color: var(--ink-2); }
+.why .link { font-size: inherit; }
+.why-pair { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.status-word { font-size: 13px; color: var(--ink-2); }
 button.name { font-weight: 600; color: inherit; }
 button.name:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
 button:disabled { opacity: .45; cursor: not-allowed; }
@@ -1356,6 +1361,9 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .pr-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .pr-acts { flex: none; display: flex; gap: 4px; align-items: center; }
 .pr-acts button { min-height: 44px; min-width: 44px; }
+/* A row's unavailable action keeps its reason (D232) under the button, so the row still fits 360 px (check 240). */
+.pr-acts .why-pair { flex-direction: column; align-items: flex-end; gap: 0; }
+.pr-acts .why { max-width: 11em; text-align: right; }
 .pr-line { margin: 4px 0 0 34px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .pr-line b { color: var(--ink); }
 .pr-bit { white-space: nowrap; }
