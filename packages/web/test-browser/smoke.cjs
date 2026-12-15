@@ -13886,6 +13886,50 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(bad.length === 0 && errors.length === 0,
       `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings & info (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
   }
+  // 227. The title as an arena (D226, I339; the owner on an iPad, 2026-12-15): where the menu sits on the painting
+  // (880px and wider), the screen around the title is the painting's own dark, the painting runs from edge to edge with
+  // its top and bottom fading into that dark, and the menu sits above it and answers a click; nothing scrolls, in either
+  // theme. Narrower, and on every other screen, the page is paper as before.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.waitForSelector('.title-hero.painted svg.painted');
+    const NAVY = 'rgb(20, 35, 55)';
+    const look = () => page.evaluate(() => {
+      const b = (e) => e.getBoundingClientRect();
+      const art = document.querySelector('.title-art-wrap svg'), ng = document.getElementById('new-game');
+      const c = b(ng), hit = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2);
+      const mask = getComputedStyle(art).maskImage || getComputedStyle(art).webkitMaskImage || '';
+      return { bg: getComputedStyle(document.body).backgroundColor, iw: window.innerWidth, ih: window.innerHeight,
+        sw: document.scrollingElement.scrollWidth, sh: document.scrollingElement.scrollHeight,
+        art: { l: b(art).left, r: b(art).right }, mask, hit: !!hit && ng.contains(hit) };
+    });
+    const bad = [];
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [width, height] of [[1180, 820], [1366, 1024], [1440, 900], [880, 700]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const m = await look();
+        if (m.bg !== NAVY || m.art.l > 0.5 || m.art.r < m.iw - 0.5 || !/gradient/.test(m.mask) || !m.hit || m.sw > m.iw || m.sh > m.ih)
+          bad.push({ where: `${scheme} ${width}×${height}`, m });
+      }
+      for (const [width, height] of [[879, 700], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const m = await look();
+        if (m.bg === NAVY || m.sw > m.iw) bad.push({ where: `${scheme} ${width}×${height} (paper)`, m });
+      }
+    }
+    // Off the title, the page is paper again.
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.click('#new-game');
+    await page.waitForSelector('#start-scenario');
+    const setupBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    if (setupBg === NAVY) bad.push({ setupBg });
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0,
+      `the title as an arena: the painting edge to edge on its own dark from 880px, the menu on top, no scroll; paper narrower and off the title (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
