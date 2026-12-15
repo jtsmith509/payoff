@@ -7790,6 +7790,10 @@ function pinHeadliner(a: string, b: string): void {
   const pv = plannerView(), tc = pv ? toClassic(pv, a, b, now, end) : null;
   const start = tc ? tc.start : now;
   focusAfter = 'headliner';
+  // A running feud of the office's is taken over (the 0.67.0 review): the office drops its own at MAX_RUN weeks, and it
+  // dropped a headliner on week 50. The owner's feuds are the owner's to drop, and a take-over keeps the weeks built.
+  const prog = g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program;
+  if (feudRulesOn() && prog && prog.by !== 'owner') setFeudCall('declare', a, b, true);
   if (!scriptClash([a, b], start, end)) { g.scripts = (g.scripts ?? []).filter((x) => !x.headliner); addScript(a, b, start, end, true); return; }
   const p: Plan = { id: `headliner-${a}-${b}`, kind: 'end', who: [a, b], until: end, made: now, headliner: true };
   g.plans = [...(g.plans ?? []).filter((x) => x.result || !(x.headliner || (x.who.length === 2 && pairKey(x.who[0]!, x.who[1]!) === pairKey(a, b)))), p];
@@ -7880,6 +7884,8 @@ function headlinerPanel(): HTMLElement | null {
     const [a, b] = hp.who as [string, string];
     const rel = g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b));
     const running = !!rel?.program;
+    // The owner's feud, or taken over on this week's cards: the office won't drop it (feud rules only; before them it dropped none).
+    const yours = running && feudRulesOn() && (rel!.program!.by === 'owner' || calledOn('declare', a, b));
     const pv = plannerView();
     const tc = pv ? toClassic(pv, a, b, now, end) : null;
     const start = tc ? tc.start : null;
@@ -7900,7 +7906,8 @@ function headlinerPanel(): HTMLElement | null {
     return h('section', { class: 'headliner', id: 'headliner', tabindex: -1, 'aria-labelledby': 'headliner-title' },
       h('div', { class: 'row', style: 'justify-content: space-between' }, h('b', { id: 'headliner-title' }, `Your headliner for ${classic()}`),
         h('button', { class: 'link', id: 'headliner-change', onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== hp.id); g.scripts = (g.scripts ?? []).filter((x) => `script-${x.id}` !== hp.id); focusAfter = 'headliner'; afterScriptChange(); } }, 'Choose another')),
-      h('div', { class: 'fp-head' }, pairFaces(a, b, 22), h('b', {}, names(a, b)), h('span', { class: 'note' }, running ? ` · ${rel!.program!.weeks} wk built` : ' · not started')),
+      h('div', { class: 'fp-head' }, pairFaces(a, b, 22), h('b', {}, names(a, b)), h('span', { class: 'note' }, running ? ` · ${rel!.program!.weeks} wk built${yours ? ' · yours' : ''}` : ' · not started')),
+      yours ? h('p', { class: 'note', id: 'headliner-yours' }, `Yours now: the office won't drop it before ${classicShort()}.`) : null,
       path.length ? h('ul', { class: 'plain hl-steps', id: 'headliner-steps' }, path.map((x) => h('li', { class: x.week === now ? 'now' : '' },
         h('b', {}, x.week === end ? Cap(classicShort().replace(/^the /, '')) : `Week ${wkNo(x.week)}`), ' · ',
         x.canEnd ? `${x.week === end ? 'the payoff' : 'a payoff date'} · ${payoffDate(x.week)}` : `still building (${x.built} of ${C.BLOWOFF_MIN_WEEKS} weeks)`,

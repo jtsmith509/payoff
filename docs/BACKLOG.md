@@ -1108,7 +1108,7 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 
 ## 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
 
-**Status:** quick fixes shipped (I346); three bugs fixed (I347), one part left for design; the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
+**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
 
 **Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
 
@@ -1117,7 +1117,7 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 - After the First Champion's crowning, the goals mark it done and the tile and phone home lead with the first defense.
 - A December main event that can't be a blowoff (feud too young, or dropped by the office on a delegated week) now says so under the feud call, with the goal it misses.
 
-**Left for design:** let delegation stop before the office drops a feud that is the season's headliner plan.
+**Decided and shipped (I348):** making a running feud the December headliner takes it over, so the office can't drop it at ten weeks.
 
 **For design with the owner:**
 - Playback: pause, previous bout, main event, speed, a replay from the show's record, and a standing choice (full show, highlights, main event only, results only).
