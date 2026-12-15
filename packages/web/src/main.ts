@@ -5422,7 +5422,12 @@ function applyMotion(): void { document.documentElement.dataset.motion = motionO
 function setMotion(on: boolean): void { try { localStorage.setItem(MOTION_KEY, on ? 'on' : 'off'); } catch { /* this session only */ } applyMotion(); }
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
-const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .ring-moment .pv-anim, .marquee-change .pv-anim, .title-wall .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
+const skipReveal = (root: ParentNode = document) => {
+  root.querySelectorAll('.night-scene .pv-anim, .ring-moment .pv-anim, .marquee-change .pv-anim, .title-wall .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
+  // A ring shot still waiting for its art remembers the skip (BACKLOG 90): what arrives later shows its still.
+  const rings = root instanceof HTMLElement && root.matches('.ring-moment') ? [root] : [...root.querySelectorAll<HTMLElement>('.ring-moment')];
+  rings.forEach((f) => { f.dataset.skipped = '1'; });
+};
 try { document.addEventListener('keydown', (e) => { if (e.key === 'Escape') skipReveal(); }); } catch { /* no document */ }
 /** The arena preview (D167, ?arena): the same shot with a poor house, a strong one and a sellout, the numbers hidden. */
 const ARENA_PREVIEW = (() => { try { return new URLSearchParams(location.search).has('arena'); } catch { return false; } })();
@@ -5564,9 +5569,10 @@ function ringScene(r: WeekReport): HTMLElement | null {
   const key = ringRevealKey(m), anim = firstReveal(key), shown = Date.now();
   // The pixel shot: held until it's on screen, or, when it takes over from a painted frame already in view, played now.
   const pixel = (seen: boolean): HTMLElement => {
-    const pic = raw(svg, `ring-pic${anim ? ` pv-anim${seen ? '' : ' pv-wait'}` : ''}`);
-    if (anim && seen) pic.style.setProperty('--rs0', leadIn(shown));
-    else if (anim) startWhenSeen(pic);
+    const play = anim && !fig.dataset.skipped;
+    const pic = raw(svg, `ring-pic${play ? ` pv-anim${seen ? '' : ' pv-wait'}` : ''}`);
+    if (play && seen) pic.style.setProperty('--rs0', leadIn(shown));
+    else if (play) startWhenSeen(pic);
     return pic;
   };
   const fig = h('figure', { class: 'ring-moment', id: 'ring-moment', 'data-kind': m.kind, 'data-key': m.key, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
@@ -5623,6 +5629,14 @@ let finishCanvases: { key: string; moment?: HTMLCanvasElement; react?: HTMLCanva
 type FinishReady = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan; fighters: [string, string] };
 /** The painted finish for a ring moment: its files and draw steps, the two wrestlers by ID as the bout was wrestled, or why not. */
 function finishPlanOf(m: RingMoment): FinishReady | { ok: false; reason: string } {
+  // A throw (a bad index, say) gives the pixel shot, never a blank results screen (BACKLOG 90).
+  try {
+    return planFinishOf(m);
+  } catch (e) {
+    return { ok: false, reason: `the finish could not be planned (${e instanceof Error ? e.message : String(e)})` };
+  }
+}
+function planFinishOf(m: RingMoment): FinishReady | { ok: false; reason: string } {
   const index = finishIndex();
   if (!index || !game) return { ok: false, reason: 'no finish index on the page' };
   const world = game.world, data = portraitsOnPage();
@@ -5650,10 +5664,11 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
   const fade = plan.moment.steps.find((x) => x.op === 'layer' && x.fadeAt !== undefined);
   const hit = fade?.op === 'layer' && fade.fadeAt !== undefined ? fade.fadeAt : HIT[m.kind];
   const frame = h('div', { class: 'ring-pic finish-frame', role: 'img', 'aria-label': alt, style: `--hit:${hit}s;--cut:${LENGTH[m.kind]}s` }, cs);
-  let seen = false, done = false;
+  let seen = false, done = false, wait: ReturnType<typeof setTimeout> | undefined;
   // The visit's fallback: the shot stays pixel until a reload, with one note for us.
   const fallBack = (reason: string) => {
     done = true;
+    clearTimeout(wait);
     finishPixel.add(key);
     finishNote(key, reason);
     fig.dataset.art = 'pixel';
@@ -5677,9 +5692,11 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
   };
   const painted = () => {
     done = true;
+    clearTimeout(wait);
     frame.classList.add('fp-drawn');
     fig.dataset.art = 'painted';
-    if (!play) return;
+    // Skipped while it loaded (a click or Escape): the result still, the moment not played.
+    if (!play || fig.dataset.skipped) return;
     frame.classList.add('pv-anim');
     if (seen) frame.style.setProperty('--rs0', leadIn(shown));
     else frame.classList.add('pv-wait');
@@ -5705,7 +5722,7 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
   // The wait runs only while the picture can be seen: not behind the Show File or another modal dialog over it.
   startWhenSeen(frame, () => {
     seen = true;
-    if (!done) setTimeout(() => { if (!done && frame.isConnected) toPixel(`no art ${WAIT_MS / 1000} s after it came into view`); }, WAIT_MS);
+    if (!done) wait = setTimeout(() => { if (!done && frame.isConnected) toPixel(`no art ${WAIT_MS / 1000} s after it came into view`); }, WAIT_MS);
   }, coveredBy);
   return frame;
 }
@@ -5734,6 +5751,15 @@ function leadIn(shown: number): string {
   return filling ? `${(1400 - (Date.now() - shown)) / 1000}s` : '.15s';
 }
 /**
+ * The scenes still waiting to be seen, by observer, each kept from the frame it was first observed on the page: one that
+ * has since left the page unseen is let go at the next watch (BACKLOG 90). A scene built but not yet attached is never
+ * counted as left.
+ */
+const watching = new Map<IntersectionObserver, HTMLElement>();
+function letGoUnseen(): void {
+  for (const [io, el] of watching) if (!el.isConnected) { io.disconnect(); watching.delete(io); }
+}
+/**
  * A scene that waits to be seen (D200): its animation is held until most of it is on screen, so a shot below the fold
  * plays when the player scrolls to it. While the arena's own reveal is still filling the house, it waits for that.
  */
@@ -5748,14 +5774,17 @@ function startWhenSeen(el: HTMLElement, then?: () => void, covered?: () => HTMLD
   // On screen behind something that covers it (`covered`): watched again once a dialog over it closes; under the Show
   // File not at all, as the page is redrawn when it closes.
   const watch = () => {
+    letGoUnseen();
     const io = new IntersectionObserver((xs) => {
+      if (!el.isConnected) { io.disconnect(); watching.delete(io); return; }
       if (!xs.some((x) => x.isIntersecting)) return;
       io.disconnect();
+      watching.delete(io);
       const over = covered?.() ?? null;
       if (over === null) go();
       else if (over !== true) over.addEventListener('close', () => { if (el.isConnected) watch(); }, { once: true });
     }, { threshold: 0.5 });
-    requestAnimationFrame(() => io.observe(el));
+    requestAnimationFrame(() => { io.observe(el); if (el.isConnected) watching.set(io, el); });
   };
   watch();
 }

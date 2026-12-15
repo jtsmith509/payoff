@@ -12003,7 +12003,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // the art arrives and opening them again shows the painted result, never a swap while in view. The wait starts only
   // once the picture can be seen: files slower than it, with the Show File held open past it, still give the painted
   // finish. A painting that can't be drawn (its pixels unreadable) falls back to the pixel shot, whether it is drawn as
-  // the files arrive or at once from files already in.
+  // the files arrive or at once from files already in. Skipped (Escape) while the art loads, the painting that arrives
+  // shows its result still; a planner that throws gives the pixel shot (BACKLOG 90).
   {
     const hook = (v) => { globalThis.__finishBlock = v; };
     // Waits that must not take the harness's way past the results (shimResults continues when a selector is absent).
@@ -12077,7 +12078,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     };
     // A painting whose pixels can't be read: getImageData throws (on either kind of canvas) while window.__failPaint is set.
     const failPaint = (on) => `(() => { for (const C of [globalThis.CanvasRenderingContext2D, globalThis.OffscreenCanvasRenderingContext2D]) { if (!C) continue; const g = C.prototype.getImageData; C.prototype.getImageData = function (...a) { if (window.__failPaint) throw new DOMException('test: pixels unreadable', 'SecurityError'); return g.apply(this, a); }; } window.__failPaint = ${on}; })()`;
-    let painted, frames, fighters, expected, reload, blocked, slow, slowArt, reduced, left, back, backArt, heldArt, held, broke, brokeNow, retry, again, swapped;
+    // A planner that throws (BACKLOG 90): the page's finish index with no figures in any painting.
+    const noFigures = `document.addEventListener('DOMContentLoaded', () => { const el = document.getElementById('finish-data'); if (!el) return; const d = JSON.parse(el.textContent); for (const p of Object.values(d.paintings)) if (!('same' in p)) p.figures = {}; el.textContent = JSON.stringify(d); });`;
+    let painted, frames, fighters, expected, reload, blocked, slow, slowArt, reduced, left, back, backArt, heldArt, held, broke, brokeNow, retry, again, swapped, skipped, unplanned;
     try {
       hook(undefined);
       const { ctx, page, errors } = await fresh(browser);
@@ -12138,6 +12141,26 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       brokeNow = { ...(await state(bn.page)), errors: [...bn.errors, ...bn.w.errors], notes: bn.w.notes };
       await bn.ctx.close();
       hook(undefined);
+      // Skipped while the art loads (BACKLOG 90): a first visit again (the save's reveals cleared), the files 2 s each;
+      // Escape while the frame waits in view, and the painting that arrives shows its result still, the moment not played.
+      const first = { ...store };
+      { const sv = JSON.parse(first['payoff-road-to-december']); sv.revealed = []; first['payoff-road-to-december'] = JSON.stringify(sv); }
+      const sk = await reopen(first, 2000);
+      await until(sk.page, '#ring-moment .finish-frame[style*="--rs0"]', 5000);
+      const skWait = await sk.page.$eval('#ring-moment', (f) => f.dataset.art ?? null);
+      await sk.page.keyboard.press('Escape');
+      await until(sk.page, '#ring-moment[data-art="painted"]', 8000);
+      await sk.page.waitForTimeout(300);
+      skipped = { ...(await state(sk.page)), wait: skWait, errors: [...sk.errors, ...sk.w.errors], notes: sk.w.notes };
+      await sk.ctx.close();
+      hook(undefined);
+      // A planner that throws (BACKLOG 90): the pixel shot, one note, the page drawn.
+      try {
+        const pg = await reopen(store, undefined, noFigures);
+        await until(pg.page, '#ring-moment[data-art="pixel"]', 8000);
+        unplanned = { ...(await state(pg.page)), errors: [...pg.errors, ...pg.w.errors], notes: pg.w.notes };
+        await pg.ctx.close();
+      } catch (e) { unplanned = { threw: String(e).slice(0, 200) }; }
       // Reduced motion, on the first visit: the result canvas only.
       const rm = await fresh(browser);
       const rw = watch(rm.page);
@@ -12241,8 +12264,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && brokeNow?.art === 'pixel' && brokeNow.svg && brokeNow.canvases.length === 0 && brokeNow.errors.length === 0 && brokeNow.notes.length === 1
       && retry?.art === 'pixel' && retry.svg && retry.notes === 1 && again?.art === 'painted' && again.paint === true && !again.svg && again.errors.length === 0
       && swapped?.fresh?.newCanvas === true && swapped.fresh.newPixels === true && swapped.errors.length === 0
-      && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0;
-    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning, the wait not run behind the Show File, the pixel shot when the painting can't be drawn (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped }).slice(-3500)})`);
+      && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0
+      && skipped?.wait === 'waiting' && skipped.art === 'painted' && skipped.canvases.join(',') === 'fp-moment,fp-react,fp-result' && !skipped.anim && skipped.result === 1 && skipped.paint === true && skipped.errors.length === 0
+      && unplanned?.art === 'pixel' && unplanned.svg && unplanned.canvases.length === 0 && unplanned.errors.length === 0 && unplanned.notes.length === 1 && /could not be planned/.test(unplanned.notes[0]);
+    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning, the wait not run behind the Show File, the pixel shot when the painting can't be drawn or planned, the result still when skipped while it loads (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped, skipped, unplanned }).slice(-3500)})`);
   }
   // 189. The frame's Preact root carries today's screens (hub T1): `#app` holds one persistent `#frame-root` with the
   // Office inside it; a wrestler card, the Feedback form and the stale-tab screen come and go around it without leaving a
