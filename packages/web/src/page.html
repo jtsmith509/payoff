@@ -2825,6 +2825,33 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 .mail-row .f { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
 .mail-desk { display: flex; justify-content: center; min-width: 0; padding: 4px 0 24px; }
 @media (max-width: 760px) { .pile { grid-template-columns: minmax(0, 1fr); } .mail-rows { position: static; } }
+/* The Inbox as a desk (audit pass 2): masthead, answers first, the reply slip under a letter, an empty tray. */
+.inbox-mast { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 0 0 10px; margin: 0 0 14px; border-bottom: 2px solid var(--line-2); }
+.inbox-mast .im-name { font-family: var(--headline); font-size: 22px; letter-spacing: .02em; text-transform: uppercase; }
+.inbox-mast .im-office { font-size: 13px; color: var(--muted); font-style: italic; }
+.inbox-mast .im-date { margin-left: auto; font-size: 13px; color: var(--muted); }
+.mail-list { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 12px; min-width: 0; }
+.mail-list .mail-rows { position: static; }
+.mail-group h3 { margin: 0 0 6px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mail-row .k.owed { color: var(--accent); font-weight: 700; }
+.mail-row .k.stamped { font-family: var(--courier); font-size: 11.5px; letter-spacing: .04em; }
+.reply-slip { width: auto; margin: 18px 0 0; padding: 16px 18px 18px; font-family: var(--body); font-size: 15px; line-height: 1.45; background: var(--surface); color: var(--ink); border: 1px solid var(--line-2); border-top: 2px dashed var(--line-2); border-radius: 0 0 4px 4px; }
+.reply-slip > h4 { margin: 0 0 10px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.reply-stamp { display: inline-block; margin: 2px 0 8px; padding: 4px 10px; border: 2px solid #b3261e; border-radius: 3px; color: #b3261e; font-family: var(--courier); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-2deg); }
+.reply-delegate { margin-top: 12px; }
+.feuds-empty { margin: 4px 0 0; font-size: 16px; }
+.reply-delegate .delegate-menu .dm-panel { position: static; width: auto; max-height: none; margin-top: 8px; }
+.office-report { padding: 16px 18px; }
+.office-report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.office-report-head h3 { margin: 0; font-family: var(--courier); font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+.office-report-head .reply-stamp { margin: 0; }
+.office-report-rows { width: 100%; margin-top: 10px; border-collapse: collapse; }
+.office-report-rows th { text-align: left; font-weight: 600; padding: 4px 16px 4px 0; width: 8.5em; vertical-align: top; }
+.office-report-rows td { padding: 4px 0; overflow-wrap: anywhere; }
+.reply-slip ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.inbox-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 12px; color: var(--muted); text-align: center; }
+.tray-art { color: var(--line-2); }
+@media (max-width: 760px) { .mail-list { position: static; } .inbox-mast .im-date { margin-left: 0; } .reply-slip { padding: 14px 12px; } }
 .paper.item { display: block; gap: 0; }
 .paper { width: 100%; color: #1f1d19; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 10px 24px rgba(0, 0, 0, .28); overflow-wrap: anywhere; text-align: left; }
 .paper p { margin: 0 0 12px; }

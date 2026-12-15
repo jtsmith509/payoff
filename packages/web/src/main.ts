@@ -22,7 +22,7 @@ import {
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
 import { seasonHead } from './season-head';
-import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from './feud-table';
+import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
@@ -64,6 +64,7 @@ import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, fallSc
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
+import { officeReportRows } from './office-report';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
@@ -75,7 +76,7 @@ import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, 
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
-import { talentHelp, type HelpSection } from './help-copy';
+import { feudsHelp, talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
@@ -97,11 +98,12 @@ import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, sceneOf, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
-import { callsFor } from './hub/calls';
+import { callsFor, underpaidGroups } from './hub/calls';
+import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
 import { PHONE_QUERY, phoneLine, sortChoices, viewOf, type BoardView, type PhoneItem } from './phone-rows';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
@@ -2057,6 +2059,15 @@ function afterChange(): void {
   // An answer closes its panel and returns Home (hub T5, spec §3); a Change door shows the step it took back.
   view = 'home';
   dropPanel();
+  // An answer given on a letter's slip keeps the Inbox open (audit pass 2): on the next owed letter, else the stamped one.
+  if (answeredOn) {
+    const was = answeredOn;
+    answeredOn = null;
+    view = 'inbox';
+    inboxOpen = deskLettersNow().find((l) => l.waiting && l.owed)?.key ?? was;
+    focusDesk = false;
+    focusAfter = null;
+  }
   if (landing) { const to = landing; landing = null; landOn(to); }
 }
 
@@ -3810,8 +3821,8 @@ function weekFacts(): WeekFacts {
     step: at,
     office: d?.kind === 'owner' ? officeReason(d.view.calendar) ?? 'held' : null,
     who: d?.kind === 'renewal' || d?.kind === 'refusal' ? nameOf(d.situation.wrestlerId) : null,
-    renewalKey: d?.kind === 'renewal' ? renewalKey(d.situation) : null,
-    refusalKey: d?.kind === 'refusal' ? refusalKey(d.situation) : null,
+    renewalKey: d?.kind === 'renewal' ? d.key : null,
+    refusalKey: d?.kind === 'refusal' ? d.key : null,
     call: rules ? (rules.calling() ? 'open' : rules.building().length ? 'building' : called) : before ? 'open' : called,
     // A broadcast pick follows the cards and any refusal (the engine's order), until it is answered.
     broadcastLater: (before || at === 'cards' || at === 'refusal') && !g.answers.broadcast && onAir(w.tv, wk),
@@ -3910,6 +3921,9 @@ function dropPanel(): void { panel = null; panelOpener = null; panelCall = null;
  */
 function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus = 'panel-title'): void {
   if (k === 'step' && atCardsStep()) { toCard(); return; }
+  // A renewal or a refusal is answered on its letter (audit pass 2), not in a panel.
+  const lk = k === 'step' ? letterStepKey() : null;
+  if (lk) { openLetter(lk); return; }
   if (k === 'step' && step?.kind === 'done') { dropPanel(); view = 'home'; dialogFor = null; focusDesk = true; render(); return; }
   panel = k; panelOpener = opener; panelSerial++; panelWeek = game?.world.week ?? -1;
   panelCall = call ? { key: call.key, stamp: call.stamp, title: call.title } : null;
@@ -4015,6 +4029,8 @@ function landOn(to: 'desk' | 'office'): void {
   if (atCardsStep()) { view = 'card'; return; }
   if (to === 'office' && s?.kind === 'decision' && s.decision.kind === 'owner') { view = 'office'; return; }
   if (!s || s.kind === 'done') return;
+  const lk = letterStepKey();
+  if (lk) { view = 'inbox'; inboxOpen = lk; return; }
   const c = firstOwed();
   panel = 'step'; panelOpener = c ? callOpenId(c) : 'home-title'; panelSerial++; panelWeek = game?.world.week ?? -1;
   panelCall = c ? { key: c.key, stamp: c.stamp, title: c.title } : null;
@@ -4029,6 +4045,7 @@ function reopenOffice(): void {
 /** A call card's Open (spec §2): its panel, or the Card tab for the card in progress. */
 function openCallCard(c: Call): void {
   if (c.tab === 'card') { toCard(); return; }
+  if (c.letter) { openLetter(c.letter); return; }
   // The underpaid and the prices are the Office's: its desk while the Office is the step, else the Office as answered.
   const k: PanelKey = c.panel === 'office' && step?.kind === 'decision' && step.decision.kind === 'owner' ? 'step' : c.panel;
   if (k === 'call' && view === 'card' && atCardsStep()) { toCard(); return; }
@@ -4036,18 +4053,30 @@ function openCallCard(c: Call): void {
   openPanel(k, callOpenId(c), c, k === 'call' ? 'call-title' : 'panel-title');
 }
 /**
- * The Office as answered (spec §3's off-step views), in a panel or on the Office tab: read-only, its receipt row and a
- * Change that reopens it; before the Office's step, what comes first, with that call's button.
+ * The Office as answered (spec §3's off-step views), in a panel or on the Office tab: the Weekly Office Report (audit
+ * pass 2), stamped APPROVED, one row per decision taken, and a quiet Reopen the office; before the Office's step, what
+ * comes first, with that call's button.
  */
 function officeOffStep(where: 'panel' | 'tab'): HTMLElement {
   const at = stepKindOf(step);
   const before = at === 'renewal' || at === 'recovery';
-  if (before || !game?.answers.owner) return stepElsewhere('office', where === 'tab' ? 'office' : 'office-panel');
-  const row = receipt().find((x) => x.key === 'owner');
-  return h('section', { class: 'stack off-step', id: `office-answered${where === 'tab' ? '' : '-panel'}`, 'aria-label': 'The office as answered' },
-    row ? receiptRows([row], `office-receipt${where === 'tab' ? '' : '-panel'}`) : null,
-    h('p', { class: 'note', id: `office-change-line${where === 'tab' ? '-tab' : '-panel'}` }, 'Changing the office reopens it; the week waits until you confirm.'),
-    h('div', { class: 'row' }, h('button', { id: where === 'tab' ? 'office-change-tab' : 'office-change-panel', 'aria-describedby': `office-change-line${where === 'tab' ? '-tab' : '-panel'}`, onclick: reopenOffice }, ic('edit', 14), 'Change the office')));
+  const o = game?.answers.owner;
+  if (before || !o) return stepElsewhere('office', where === 'tab' ? 'office' : 'office-panel');
+  const sfx = where === 'tab' ? '' : '-panel', b = o.eventBudget;
+  const tv = o.television === 'accept' ? 'Took the station\'s offer' : o.television === 'decline' ? 'Turned down the station\'s offer' : o.television === 'off' ? 'Off the air after this week' : undefined;
+  const rows = officeReportRows({
+    tickets: admissionOf(o, 'receipt').replace(/^tickets /, ''), signed: o.hire ? nameOf(o.hire) : undefined, released: o.release ? nameOf(o.release) : undefined,
+    turned: (o.turns ?? []).map((t) => nameOf(t)), raises: (o.raises ?? []).map((r) => nameOf(r)),
+    december: b ? `${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : undefined,
+    announced: o.commission ? `the ${o.commission.name}` : undefined, television: tv,
+  });
+  return h('section', { class: 'stack off-step', id: `office-answered${sfx}`, 'aria-label': 'The office as answered' },
+    h('article', { class: 'paper paper-memo office-report', id: `office-report${sfx}` },
+      h('header', { class: 'office-report-head' },
+        h('h3', {}, `Weekly Office Report · week of ${dateLong(nightDate(game!.world.week, 'Mon'))}`),
+        h('span', { class: 'reply-stamp' }, 'Approved')),
+      h('table', { class: 'office-report-rows' }, rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', {}, r.text))))),
+    h('div', { class: 'row end' }, h('button', { class: 'link', id: `office-reopen${sfx}`, onclick: reopenOffice }, 'Reopen the office')));
 }
 /** The cards as approved (the Card tab past the cards step): their receipt row and a Change that reopens them. */
 function cardsOffStep(): HTMLElement {
@@ -4112,6 +4141,7 @@ function runNext(a: NextAction): void {
   if (a.act === 'continue') { continueFromResults(); return; }
   if (a.act === 'review') { continueReview(); return; }
   if (a.act === 'card') { if (a.focus) toBlockingRow(a.focus); else toCard(); return; }
+  if (a.act === 'letter' && a.letter) { openLetter(a.letter); return; }
   const calls = callsFor(weekFacts());
   if (a.panel === 'plans') { openPanel('plans', a.id, null, planAsk ? 'plan-ask' : 'panel-title'); return; }
   if (a.panel === 'call') {
@@ -5330,7 +5360,7 @@ function feudShareRow(a: string | undefined, b: string | undefined, rowOf: Reado
     a && b ? h('span', { class: 'row share-pair', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(a, b, 22), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`)) : h('span', { class: 'note share-pair' }, 'Not set yet'),
     r ? heatBar(r) : h('span', { class: 'note' }, '—'),
     r ? builtBar(r.weeks) : h('span', { class: 'note' }, '—'),
-    r ? h('span', { class: `fresh ${STATUS_CHIP(r.status)[1]}`, title: r.statusText }, STATUS_CHIP(r.status)[0]) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
+    r ? h('span', { class: `fresh ${STATUS_CHIP(r)[1]}`, title: r.statusText }, STATUS_CHIP(r)[0]) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
     act ?? null);
 }
 /** The full card's question (D209), above the table: this week's bouts in the shared row, each with Replace. */
@@ -5412,15 +5442,26 @@ function pendingFeuds(): PendingFeud[] {
 }
 
 /** Start a feud (D209): pairs that aren't feuding, in the table's format, and the storyline, ending and premise for one. */
-function feudStartPanel(): HTMLElement {
+/** The pairs that could start a feud this week (Start a feud's list), or null before the booker has a read on the roster. */
+function startPairs(): ReturnType<typeof startCandidates> | null {
   const g = game!, now = g.world.week + 1, pv = plannerView(), desk = deskRoster();
-  const st = feudStart!;
-  const close = h('button', { class: 'ghost', id: 'feud-start-close', onclick: () => { feudStart = null; focusAfter = 'feud-start'; render(); } }, 'Close');
-  if (!pv) return h('div', { class: 'feud-start', id: 'feud-start-panel' }, h('p', { class: 'note' }, 'The booker has no read on the roster yet.'), close);
+  if (!pv) return null;
   const ids = desk ? desk.entries.map((x) => x.id) : pv.roster.map((x) => x.id);
   const busy = new Set(pendingFeuds().flatMap((p) => [p.a, p.b]));
   const roster = ids.map((id) => ({ id, division: divOfId(id), available: !busy.has(id) && (desk ? desk.available.has(id) : true) }));
-  const pairs = startCandidates({ roster, rels: g.world.relationships, week: now, legal: canMeet });
+  return startCandidates({ roster, rels: g.world.relationships, week: now, legal: canMeet });
+}
+/** Start a feud with nobody free (audit pass 2): the one sentence the chooser and the empty board both say. */
+const NONE_FREE = 'Everyone available is already in a rivalry.';
+function feudStartPanel(): HTMLElement {
+  const pv = plannerView();
+  const st = feudStart!;
+  const close = h('button', { class: 'ghost', id: 'feud-start-close', onclick: () => { feudStart = null; focusAfter = 'feud-start'; render(); } }, 'Close');
+  const pairs = startPairs();
+  if (!pv || !pairs) return h('div', { class: 'feud-start', id: 'feud-start-panel' }, h('p', { class: 'note' }, 'The booker has no read on the roster yet.'), close);
+  if (!pairs.length) return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
+    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
+    h('p', { id: 'feud-start-none' }, NONE_FREE));
   interface StartRow { a: string; b: string; cooling?: true; p: FbPair; heat: number | null; fit: ReturnType<typeof pairFit> }
   const rows: StartRow[] = pairs.map((x) => { const p = fbPair(pv, x.a, x.b); return { ...x, p, heat: pv.pairs.get(pairKeyOf(x.a, x.b))?.estHeat ?? null, fit: pairFit(pv, [x.a, x.b]) }; });
   const f = st.form;
@@ -5519,17 +5560,24 @@ function feudsBoard(): HTMLElement {
   const statusCol = (x: BoardRow): HTMLElement => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
           : x.kind === 'pending' ? ((later, blk) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${blk && !later ? 'stale' : 'fresh-ok'}` }, later ? `Starts week ${wkNo(x.p.script!.start)}` : blk ? 'Can\'t start yet' : 'Starts this week'), blk, offFlag(x)))(!!x.p.script && x.p.script.start > now, blockNote(x.a, x.b, 'row'))
           : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
-          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r.status)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r.status)[0]),
+          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r)[0]),
             x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
             offFlag(x)));
   const heatCol: SimCol<BoardRow> = { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) };
   const builtCol: SimCol<BoardRow> = { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) };
+  // Nothing in it (audit pass 2): one sentence and the action, no search, chips, count or table; only ended feuds, the
+  // sentence and the table on its Ended filter.
+  const running = board.filter((x) => x.kind !== 'ended').length;
+  const state = feudsEmpty({ running, ended: board.length - running, candidates: running ? 1 : startPairs()?.length ?? 0 });
+  if (state === 'ended-only') { const st = listStateOf('feuds-board', 'heat', -1); if (!st.on.includes('ended')) st.on = ['ended']; }
+  const help = helpCard('feuds-help', 'How feuds work', feudsHelp({ minWeeks: C.BLOWOFF_MIN_WEEKS, staleWeeks: C.MAX_RUN }).filter((x) => feudRulesOn() || x.title !== 'How a feud starts and ends'));
   return h('div', { class: 'stack' },
-    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'),
-      feudStart ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
+    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('div', { class: 'row', style: 'gap: 8px' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'), help),
+      feudStart || state === 'none-blocked' ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
+    state === 'table' ? null : h('p', { class: 'feuds-empty', id: 'feuds-empty' }, state === 'none-blocked' ? NONE_FREE : 'No feuds running.'),
     feudStart ? feudStartPanel() : null,
     feudAskPanel(),
-    simTable<BoardRow>('feuds-board', board, [
+    state === 'none-start' || state === 'none-blocked' ? null : simTable<BoardRow>('feuds-board', board, [
       { key: 'feud', label: 'Feud', sort: (x, y) => rank(y) - rank(x) || (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: feudCell },
       heatCol,
       builtCol,
@@ -5568,8 +5616,7 @@ function feudsBoard(): HTMLElement {
         ...(feudRulesOn() ? [{ key: 'ended', label: 'Ended', group: 'status', test: (x: BoardRow) => x.kind === 'ended' }] : []),
       ],
     }),
-    sheetRow ? feudSheet(sheetRow, fold(sheetRow)!, origin(sheetRow)) : null,
-    h('p', { class: 'note' }, `Heat is the booker's estimate; its change is since last week's cards. A feud is eligible for a payoff after ${C.BLOWOFF_MIN_WEEKS} completed weeks; its next payoff date is the next big show it can end at, booked every week. It goes stale past ${C.MAX_RUN} weeks.${feudRulesOn() ? ' A feud is declared (by you or the booker) or grows from their matches; it ends at its payoff, when it\'s dropped, or when it goes unbooked too long.' : ''}`));
+    sheetRow ? feudSheet(sheetRow, fold(sheetRow)!, origin(sheetRow)) : null);
 }
 
 const VIEW_TITLE: Record<Exclude<View, 'home'>, string> = { card: 'Card', roster: 'Roster', feuds: 'Feuds', circuit: 'Circuit', books: 'Books', inbox: 'Inbox', office: 'Office' };
@@ -6597,7 +6644,7 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     const statusText = away.length
       ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'})`
       : timing.eligible ? `Eligible for a payoff · ${built}${date}`
-      : timing.december ? `Eligible ${byEnd()} · needs ${need} more week${need === 1 ? '' : 's'}${date}`
+      : timing.december ? `${STATUS_CHIP({ status, timing })[0]} · needs ${need} more week${need === 1 ? '' : 's'}${date}`
       : `Not eligible ${byEnd()} · needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then`;
     let last: FeudRow['last'] = null;
     const na = nameOf(r.a), nb = nameOf(r.b);
@@ -6613,7 +6660,8 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
   rows.sort((x, y) => (y.heat ?? 0) - (x.heat ?? 0) || y.weeks - x.weeks);
   return { rows, heatWeek: bv ? calendarWeek(bv.week).weekOfYear : null, ended: game!.reports.at(-1)?.feudsEnded ?? [] };
 }
-const STATUS_CHIP = (st: FeudRow['status']): [string, string] => ({ now: ['Eligible for a payoff', 'ready'], december: [`Eligible ${byEnd()}`, 'fresh-ok'], late: [`Not eligible ${byEnd()}`, 'stale'], hold: ['On hold', 'peaking'] } as Record<FeudRow['status'], [string, string]>)[st];
+/** A feud's status chip (audit pass 2): one eligible before the last show names its first payoff date. */
+const STATUS_CHIP = (r: Pick<FeudRow, 'status' | 'timing'>): [string, string] => statusWords(r.status, r.timing.next, feudEndWeek(), (wk) => dateShort(nightDate(wk, 'Sat')), byEnd());
 /** December's second fact (D181), apart from eligibility: fresh or stale at the Classic, for a feud eligible by then. */
 const decemberWords = (r: FeudRow) => (!r.timing.december ? null : r.timing.staleDecember ? [`Stale ${byEnd()}`, 'stale'] as const : [`Fresh ${atEnd()}`, 'ready'] as const);
 /** A heat bar: estimated heat 1–3 across the bar, with last week's change. */
@@ -7026,9 +7074,10 @@ function mailOf(r: WeekReport): WeekReport['items'] {
   return extra.length ? [...r.items, ...extra] : r.items;
 }
 /**
- * The Inbox as a pile (Parking lot 73): one row per piece of mail, newest first, and the one picked lying open on the
- * desk beside it (above it on a phone). The rows are buttons in tab order; the arrow keys move between them. Picking one
- * opens its paper without drawing the page again.
+ * The Inbox as a desk (Parking lot 73; audit pass 2): the masthead, then the letters that need an answer, then everything
+ * else newest first, and the one picked lying open beside the list (above it on a phone). A question someone put to the
+ * promoter (a renewal, a refusal, the underpaid, Stan's price) is a letter made here from the owed call, with the reply on
+ * a slip under it, stamped once it's answered. The rows are buttons in tab order; the arrow keys move between them.
  */
 function inboxFile(): HTMLElement {
   const g = game!;
@@ -7036,40 +7085,66 @@ function inboxFile(): HTMLElement {
   const seenIds = new Set<string>();
   const entries = [...bidsMail().map((it) => ({ it, week: g.world.week })), ...g.reports.slice(-3).reverse().flatMap((r) => mailOf(r).map((it) => ({ it, week: r.week })))]
     .filter(({ it }) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
-  if (!entries.length) return h('p', { class: 'note' }, g.reports.length ? 'Nothing new in the last three weeks. Papers, memos and calls arrive here as the weeks run.' : 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
-  const mail = newestFirst(entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week) })));
-  const open = mail.find((m) => m.key === inboxOpen) ?? mail[0]!;
-  // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to his file (D181).
-  const dealOf = (it: MailItem) => ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1));
+  const mail: InboxEntry[] = newestFirst(entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week) })));
+  const letters = deskLettersNow();
+  const { waiting, earlier } = inboxGroups(mail, letters);
+  const asEntry = (x: InboxEntry | DeskLetter): InboxEntry => ('kind' in x && 'waiting' in x ? { key: x.key, paper: x.paper, letter: x } : x as InboxEntry);
+  const top: InboxEntry[] = waiting.map(asEntry), rest: InboxEntry[] = earlier.map(asEntry), all = [...top, ...rest];
+  const mast = inboxMasthead();
+  if (!all.length) {
+    const sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
+    return h('div', { class: 'stack inbox-desk' }, mast,
+      h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))));
+  }
+  const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? all[0]!;
+  inboxOpen = open.key;
+  // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to that file (D181).
+  const dealOf = (it: MailItem | undefined) => (it ? ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1)) : null);
   const pick = (key: string) => {
     inboxOpen = key;
-    for (const m of mail) {
+    for (const m of all) {
       const on = m.key === key;
-      document.getElementById(`inbox-row-${m.key}`)?.setAttribute('aria-current', String(on));
-      const a = document.getElementById(`inbox-${m.key}`);
+      document.getElementById(`inbox-row-${domId(m.key)}`)?.setAttribute('aria-current', String(on));
+      const a = document.getElementById(`inbox-${domId(m.key)}`);
       if (a) a.hidden = !on;
     }
     if (window.matchMedia('(max-width: 760px)').matches) document.getElementById('inbox-desk')?.scrollIntoView({ block: 'start' });
   };
   const step = (e: KeyboardEvent, key: string) => {
-    const k = mail.findIndex((m) => m.key === key);
-    const to = e.key === 'ArrowDown' ? k + 1 : e.key === 'ArrowUp' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? mail.length - 1 : -1;
-    if (to < 0 || to >= mail.length || to === k) return;
+    const k = all.findIndex((m) => m.key === key);
+    const to = e.key === 'ArrowDown' ? k + 1 : e.key === 'ArrowUp' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1;
+    if (to < 0 || to >= all.length || to === k) return;
     e.preventDefault();
-    document.getElementById(`inbox-row-${mail[to]!.key}`)?.focus();
+    document.getElementById(`inbox-row-${domId(all[to]!.key)}`)?.focus();
   };
-  return h('div', { class: 'pile', id: 'inbox-pile' },
-    h('ul', { class: 'mail-rows', id: 'inbox-rows', 'aria-label': 'Your mail, newest first' }, mail.map((m) => h('li', {},
-      h('button', { class: 'mail-row', id: `inbox-row-${m.key}`, 'aria-controls': `inbox-${m.key}`, 'aria-current': String(m === open), onclick: () => pick(m.key), onkeydown: (e: KeyboardEvent) => step(e, m.key) },
-        h('span', { class: 'd' }, rowDate(m.paper.date)), h('span', { class: 'k' }, PAPER_KIND_LABEL[m.paper.kind]), h('span', { class: 's' }, m.paper.subject), h('span', { class: 'f' }, m.paper.from))))),
-    h('div', { class: 'mail-desk', id: 'inbox-desk' }, mail.map((m, k) => {
-      const el = paperEl(m.paper, { id: `inbox-${m.key}`, channel: m.it.channel, photo: clipPhoto(m.it),
-        extra: ((id) => (id ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`)) : null))(dealOf(m.it)) });
-      el.hidden = m !== open;
-      return el;
-    })));
+  const row = (m: InboxEntry) => h('li', {},
+    h('button', { class: `mail-row${m.letter?.waiting ? ' waiting' : ''}`, id: `inbox-row-${domId(m.key)}`, 'aria-controls': `inbox-${domId(m.key)}`, 'aria-current': String(m === open), onclick: () => pick(m.key), onkeydown: (e: KeyboardEvent) => step(e, m.key) },
+      h('span', { class: 'd' }, rowDate(m.paper.date)),
+      m.letter?.waiting ? h('span', { class: `k due${m.letter.owed ? ' owed' : ''}` }, m.letter.owed ? 'Answer owed' : 'When you\'re ready') : m.letter?.stamp ? h('span', { class: 'k stamped' }, m.letter.stamp) : h('span', { class: 'k' }),
+      h('span', { class: 's' }, m.paper.subject), h('span', { class: 'f' }, m.paper.from)));
+  const group = (id: string, title: string, xs: InboxEntry[]) => xs.length ? h('section', { class: 'mail-group', id, 'aria-labelledby': `${id}-title` },
+    h('h3', { class: 'label', id: `${id}-title` }, title), h('ul', { class: 'mail-rows' }, xs.map(row))) : null;
+  return h('div', { class: 'stack inbox-desk' }, mast,
+    h('div', { class: 'pile', id: 'inbox-pile' },
+      h('div', { class: 'mail-list', id: 'inbox-rows' }, group('inbox-waiting', 'Needs your answer', top), group('inbox-earlier', top.length ? 'Earlier' : 'Your mail', rest)),
+      h('div', { class: 'mail-desk', id: 'inbox-desk' }, all.map((m, k) => {
+        const link = ((id) => (id ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`)) : null))(dealOf(m.it));
+        const el = paperEl(m.paper, { id: `inbox-${domId(m.key)}`, ...(m.it?.channel ? { channel: m.it.channel } : {}), ...(m.it ? { photo: clipPhoto(m.it) } : {}), extra: m.letter ? replySlip(m.letter) : link });
+        el.hidden = m !== open;
+        return el;
+      }))));
 }
-/** Open the Inbox with one item lying open (D119 item 11); an item no longer in it leaves the newest open. */
+/** A desk key as a DOM id's tail: a decision's key holds colons and slashes. */
+const domId = (key: string): string => key.replace(/[^\w-]/g, '_');
+/** One row on the desk: a piece of mail, or one of the week's letters. */
+interface InboxEntry { key: string; paper: Paper; it?: MailItem; letter?: DeskLetter }
+/** The Inbox's masthead: the promotion, the promoter's office, the week's Monday. */
+function inboxMasthead(): HTMLElement {
+  const g = game!, wk = g.world.week + 1;
+  return h('header', { class: 'inbox-mast', id: 'inbox-masthead' },
+    h('span', { class: 'im-name' }, g.world.promotion?.name ?? 'The promotion'), h('span', { class: 'im-office' }, 'Office of the Promoter'), h('span', { class: 'im-date num' }, dateFull(nightDate(wk, 'Mon'))));
+}
+/** Open the Inbox with one item lying open (D119 item 11); an item no longer in it leaves the first waiting letter open. */
 function showInboxItem(itemId: string): void {
   inboxOpen = itemId;
   keepInboxOpen = true;
@@ -7078,6 +7153,102 @@ function showInboxItem(itemId: string): void {
   if (!el) return;
   el.scrollIntoView({ block: 'start' });
   el.focus({ preventScroll: true });
+}
+/** A question put to the promoter, opened where it's answered: its letter in the Inbox (audit pass 2). */
+function openLetter(key: string): void { showInboxItem(key); }
+/** The step's own letter, when the step is a question someone put to the promoter (a renewal, a refusal). */
+const letterStepKey = (): string | null => (step?.kind === 'decision' && (step.decision.kind === 'renewal' || step.decision.kind === 'refusal') ? step.decision.key : null);
+/** The letter just answered on its slip: the Inbox stays open on it, or on the next owed letter (afterChange). */
+let answeredOn: string | null = null;
+/** Answer on a letter's slip: the Inbox stays open, the letter stamped. */
+function answerOnLetter(key: string, update: (a: WeekAnswers) => WeekAnswers): void {
+  answeredOn = key;
+  answer(update);
+}
+/** Stan's ticket-price memo answered: kept as he set it, or sent back to last week's price (with the two prices). */
+interface PricesAnswer { run: string; week: number; kept?: boolean; changed?: { was: number; now: number } }
+const PRICES_KEY = 'payoff-prices-kept';
+const runOf = () => (game ? `${game.scenario.id}|${game.scenario.seed}` : '');
+function pricesAnswer(): PricesAnswer | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PRICES_KEY) ?? 'null') as PricesAnswer | null;
+    return v && v.run === runOf() && v.week === (game?.world.week ?? -1) + 1 ? v : null;
+  } catch { return null; }
+}
+function setPricesAnswer(v: Omit<PricesAnswer, 'run' | 'week'>): void {
+  try { localStorage.setItem(PRICES_KEY, JSON.stringify({ run: runOf(), week: (game?.world.week ?? -1) + 1, ...v })); } catch { /* the stamp is a convenience */ }
+}
+/** This week's letters (audit pass 2), made from the owed calls and the answers already given. Nothing is saved. */
+function deskLettersNow(): DeskLetter[] {
+  const g = game;
+  if (!g || !step || screen !== 'play') return [];
+  const wk = g.world.week + 1, d = step.kind === 'decision' ? step.decision : null, a = g.answers;
+  const renewals: DeskInput['renewals'][number][] = Object.entries(a.renewals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.slice('renewal:'.length).split('/')[0] ?? ''), answer, pending: false }));
+  if (d?.kind === 'renewal' && !renewals.some((r) => r.key === d.key)) renewals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
+  const refusals: DeskInput['refusals'][number][] = Object.entries(a.refusals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.split(':')[2] ?? ''), answer, pending: false }));
+  if (d?.kind === 'refusal' && !refusals.some((r) => r.key === d.key)) refusals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
+  const wf = weekFacts(), od = officeStep();
+  const raises = od ? weekOfficeDraft(od).raises ?? [] : a.owner?.raises ?? [];
+  const roster = lastOwnerView?.roster ?? [];
+  const underpaid = underpaidGroups(wf.underpaid).map((grp) => ({ key: grp.key, names: grp.people.map((p) => {
+    const r = roster.find((x) => x.id === p.id);
+    return { id: p.id, name: p.name, raisable: !!r && (canRaise(r, wk) || raises.includes(p.id)), raised: raises.includes(p.id) };
+  }) }));
+  const pa = pricesAnswer(), promo = g.world.promotion;
+  const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
+    : pa?.changed ? { key: 'prices' as const, was: price(pa.changed.was), now: price(pa.changed.now), kept: false, changed: true } : null;
+  const monday = nightDate(wk, 'Mon');
+  return deskLetters({ date: dateFull(monday), stampDate: dateShort(monday), booker: bookerName(), promoter: 'The Boss', office: promo?.name ?? '',
+    renewals, refusals, underpaid, prices }, dollars);
+}
+/** A letter's reply slip (audit pass 2): the answer's own controls while it's open, its stamp once it's answered. */
+function replySlip(l: DeskLetter): HTMLElement {
+  const stamp = l.stamp ? h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${l.stamp}` }, l.stamp) : null;
+  const d = step?.kind === 'decision' ? step.decision : null;
+  const body = l.kind === 'renewal' && d?.kind === 'renewal' && d.key === l.key && !l.stamp ? renewalSlip(d)
+    : l.kind === 'refusal' && d?.kind === 'refusal' && d.key === l.key && !l.stamp ? refusalSlip(d)
+    : l.kind === 'underpaid' ? underpaidSlip(l)
+    : l.kind === 'prices' && !l.stamp ? pricesSlip()
+    : null;
+  // The week's own step answered on its letter keeps the week's Delegate… beside the reply (the desk isn't drawn for it),
+  // so handing the week to the office and playing ahead stay a tap away.
+  const menu = d && (l.kind === 'renewal' || l.kind === 'refusal') && d.kind === l.kind && d.key === l.key && !l.stamp ? h('div', { class: 'row end reply-delegate' }, delegateMenu(`${game!.world.week}:${d.key}`)) : null;
+  return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp, body, menu);
+}
+/** The underpaid letter's slip: each name with the Office's Raise, which reopens the Office when it's closed. */
+function underpaidSlip(l: DeskLetter): HTMLElement | null {
+  const g = game!, wk = g.world.week + 1, roster = lastOwnerView?.roster ?? [];
+  const od = officeStep(), o = od ? weekOfficeDraft(od) : null;
+  const before = stepBefore('owner');
+  const people = (l.key === 'underpaid' ? underpaidGroups(weekFacts().underpaid).find((x) => x.key === 'underpaid')?.people ?? [] : [{ id: l.key.slice('underpaid:'.length) }])
+    .map((p) => roster.find((r) => r.id === p.id)).filter((r): r is OwnerRosterEntry => !!r && !!r.deal);
+  if (!people.length) return null;
+  return h('ul', { class: 'plain underpaid', id: l.waiting ? `underpaid-list${l.key === 'underpaid' ? '' : `-${domId(l.key)}`}` : undefined }, people.map((r) => {
+    const dl = r.deal!, sore = shortOf(dl) === 'sore', raised = (o ? o.raises : g.answers.owner?.raises)?.includes(r.id) === true;
+    const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, wk) || raised, active: true, leaving: false, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS });
+    const act = fix !== 'raise' ? (fix ? h('span', { class: 'note' }, fixLine(fix, pro(r.id), wkNo(dl.endsWeek))) : null)
+      : o ? raiseButton(r, wk, o, 'office')
+      : before ? h('span', { class: 'note' }, 'At the Office, after this week\'s first answers')
+      : raised ? h('span', { class: 'note' }, 'Raised at the Office')
+      // The Office settled itself or was answered: the Raise reopens it with the raise drafted, and the week waits for Confirm.
+      : h('button', { class: 'chip', id: `raise-office-${r.id}`, 'aria-pressed': 'false', title: 'Reopens the office with this raise drafted; the week waits until you confirm.', onclick: () => { reopenOffice(); talentRaise(r.id); } }, 'Raise');
+    return h('li', { class: 'row', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 24), h('b', {}, nameOf(r.id)),
+      h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`), act);
+  }));
+}
+/** Stan's price memo's slip: keep his price, or go back to last week's, which reopens the Office with it drafted. */
+function pricesSlip(): HTMLElement | null {
+  const g = game!, o = g.answers.owner, promo = g.world.promotion;
+  if (!o || !promo) return null;
+  const was = promo.ticketPrice, now = o.ticketPrice;
+  return h('div', { class: 'row', style: 'gap: 8px' },
+    h('button', { class: 'primary', id: 'prices-keep', onclick: () => { setPricesAnswer({ kept: true }); render(); } }, `Keep ${price(now)}`),
+    h('button', { id: 'prices-back', onclick: () => {
+      setPricesAnswer({ changed: { was, now } });
+      reopenOffice();
+      const od = officeStep();
+      if (od) setDraft(od.key, { ...weekOfficeDraft(od), price: was });
+    } }, `Go back to ${price(was)}`));
 }
 
 
@@ -9660,9 +9831,9 @@ function decisionPanel(d: Decision): Child {
   switch (d.kind) {
     case 'owner': return ownerPanel(d);
     case 'cards': return cardsPanel(d);
-    case 'refusal': return refusalPanel(d);
     case 'recovery': return recoveryPanel(d);
-    case 'renewal': return renewalPanel(d);
+    // Answered on their letters (audit pass 2); a desk drawn for one points there.
+    case 'refusal': case 'renewal': return h('p', { class: 'note' }, 'This is answered on its letter in the Inbox. ', h('button', { class: 'link', id: 'open-letter', onclick: () => openLetter(d.key) }, 'Open the letter'));
     case 'broadcast': return broadcastPanel(d);
   }
 }
@@ -10047,7 +10218,6 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         o.hire ? `Signing ${nameOf(o.hire)}${o.hire === p.hire ? ' (the office\'s pick)' : ''}` : null,
         o.release ? `Releasing ${nameOf(o.release)}${o.release === p.release ? ' (the office\'s pick)' : ''}` : null,
         ...(o.turns ?? []).map((id) => `Turning ${nameOf(id)}`)].filter((x): x is string => !!x)),
-      underpaidList(v.roster, v.calendar.week, o),
       champRun() && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       tvOfficeSection(o, set),
       visitorSection(o, set),
@@ -12909,19 +13079,6 @@ function dealCell(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } |
     game && contractDue(dl.endsWeek, game.world.week + 1, r.status) ? mark('contract', { week: wkNo(dl.endsWeek) }) : null, short);
 }
 
-/** The Office's Underpaid list (2026-12-11): each active wrestler paid under his worth, with the same Raise as his mark. */
-function underpaidList(roster: readonly OwnerRosterEntry[], week: number, o: OwnerDraft): HTMLElement | null {
-  const short = roster.filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no');
-  if (!short.length) return null;
-  return h('div', { class: 'form-sub', id: 'underpaid-list' }, h('h3', {}, 'Underpaid'),
-    h('ul', { class: 'plain underpaid' }, short.map((r) => {
-      const dl = r.deal!, sore = shortOf(dl) === 'sore';
-      const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, week) || o.raises?.includes(r.id) === true, active: true, leaving: false, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week, clearWeeks: RAISE_CLEAR_WEEKS });
-      return h('li', { class: 'row', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 24), h('b', {}, nameOf(r.id)),
-        h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`),
-        fix === 'raise' ? raiseButton(r, week, o, 'office') : fix ? h('span', { class: 'note' }, fixLine(fix, pro(r.id), wkNo(dl.endsWeek))) : null);
-    })));
-}
 /** The Underpaid mark's fix (2026-12-11): a Raise at the Office, else when and where it can be settled. */
 function underpayFixEl(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } | null): HTMLElement | null {
   const dl = r.deal!, x = pro(r.id), week = office?.week ?? (game?.world.week ?? 0) + 1;
@@ -12935,7 +13092,7 @@ function underpayFixEl(r: OwnerRosterEntry, office: { week: number; o: OwnerDraf
  * and what happens if he isn't renewed. The terms show on every level; the read on a counter follows the level: Easy an
  * estimate, Normal a range, Hard the booker's word.
  */
-function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
+function renewalSlip(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
   const s = d.situation, id = s.wrestlerId, x = pro(id), t = PAYROLL[1];
   const p0 = d.proposal;
   type Counter = { guarantee: number; points: number };
@@ -12973,10 +13130,10 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
     if (btn) { btn.textContent = offerLabel(a); btn.disabled = a.problem !== null; }
   };
   const sendCounter = () => { const a = assess(current()); if (!a.problem) choose({ kind: 'counter', guarantee: a.offer.guarantee as never, points: a.offer.points })(); };
-  const choose = (r: RenewalAnswer) => () => answer((a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
+  const choose = (r: RenewalAnswer) => () => answerOnLetter(d.key, (a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
+  // The letter says whose deal it is (audit pass 2): the slip has the terms, the advice and the reply.
   return h('div', { class: 'stack', id: 'renewal' },
-    h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(id, 48), who(id))),
-    h('div', { class: 'screen-head' }, h('p', { class: 'lead' }, `${nameOf(id)}'s deal ends this week. ${x.He} seems ${MOOD_WORDS[s.mood]}.`), helpCard('renewal-help', 'How renewals work', renewalHelp({ term: t.TERM }))),
+    h('div', { class: 'screen-head' }, h('p', { class: 'note' }, `${x.He} seems ${MOOD_WORDS[s.mood]}.`), helpCard('renewal-help', 'How renewals work', renewalHelp({ term: t.TERM }))),
     h('table', { class: 'deal-terms', id: 'deal-terms' },
       h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, 'A week'), h('th', { class: 'r' }, 'Points')),
       h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
@@ -13352,7 +13509,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       mineNow ? h('button', { class: 'ghost', id: 'broadcast-reset', onclick: () => setDraft(d.key, d.proposal) }, 'Back to the booker\'s pick') : null));
 }
 
-function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
+function refusalSlip(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   const s = d.situation;
   const advice = bookerRefusalAdvice(s, C, divOfId(s.wrestlerId)); // reads the public band (s.reliability), not the number
   const card = s.cardKind === 'loop' ? game!.answers.cards?.loop : game!.answers.cards?.big;
@@ -13376,12 +13533,12 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
     ['threaten', `Lean on ${x.him}`, `Whether ${x.he} folds depends on your standing in the dressing room and ${x.his} pride.`],
     ['call_bluff', `Call ${x.his} bluff`, `Keep the finish. ${x.He} may double-cross you in the ring.`],
   ];
-  return h('div', { class: 'stack' },
-    h('div', {}, h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(s.wrestlerId, 48), who(s.wrestlerId)), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(s.opponentId), face(s.opponentId, 48))), h('p', { class: 'note', id: 'refusal-where' }, where)),
-    h('p', { class: 'lead' }, `${nameOf(s.wrestlerId)} won't do it${blowoff ? ', in a feud\'s blowoff' : ''}.`),
+  // The slip from the switchboard says who called (audit pass 2): the reply says where, and what each answer does.
+  return h('div', { class: 'stack', id: 'refusal' },
+    h('p', { class: 'note', id: 'refusal-where' }, where, blowoff ? ' · a feud\'s blowoff' : ''),
     affected,
     h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
-    h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
+    h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answerOnLetter(d.key, (a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
       h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, consequence)))),
     h('details', { class: 'files' }, h('summary', {}, 'Your files on both wrestlers'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)));
 }

@@ -170,10 +170,10 @@ describe('callsFor', () => {
   });
 
   it('a renewal step carries its letter', () => {
-    expect(callsFor(f({ step: 'renewal', who: 'Sid Tully', renewalKey: 'k1' }))[0]).toMatchObject({ kind: 'renewal', letter: 'renewal:k1' });
+    expect(callsFor(f({ step: 'renewal', who: 'Sid Tully', renewalKey: 'renewal:k1' }))[0]).toMatchObject({ kind: 'renewal', letter: 'renewal:k1' });
   });
   it('a refusal carries its letter', () => {
-    const c = callsFor(f({ step: 'refusal', who: 'Rocky Oakes', refusalKey: 'r1', call: 'called' }));
+    const c = callsFor(f({ step: 'refusal', who: 'Rocky Oakes', refusalKey: 'refusal:r1', call: 'called' }));
     expect(c.find((x) => x.kind === 'refusal')).toMatchObject({ letter: 'refusal:r1' });
   });
   it('the underpaid and prices carry their letters', () => {

@@ -8,7 +8,7 @@ import { deskLetters, emptyDeskLine, inboxGroups, replyStamp, type DeskInput } f
 
 const base: DeskInput = {
   date: 'March 3, 1952', stampDate: 'Mar. 3', booker: 'Stan Colter', promoter: 'The promoter', office: 'Harbor City Wrestling',
-  renewals: [], refusal: null, underpaid: [], prices: null,
+  renewals: [], refusals: [], underpaid: [], prices: null,
 };
 const x = (o: Partial<DeskInput>): DeskInput => ({ ...base, ...o });
 const money = (c: number) => `$${c / 100}`;
@@ -17,28 +17,31 @@ const words = (p: Paper): string => JSON.stringify(p);
 
 describe('deskLetters', () => {
   it('renewal owed: a memo from Stan, waiting and owed', () => {
-    const [l] = deskLetters(x({ renewals: [{ key: 'k1', name: 'Sid Tully', answer: null, pending: true }] }));
+    const [l] = deskLetters(x({ renewals: [{ key: 'renewal:k1', name: 'Sid Tully', answer: null, pending: true }] }));
     expect(l).toMatchObject({ key: 'renewal:k1', kind: 'renewal', waiting: true, owed: true, stamp: null });
+    // the memo doesn't promise terms it can't keep: renewing is at the wrestler's ask, on the slip below
+    expect(JSON.stringify(l!.paper)).not.toMatch(/as it stands/);
+    expect(JSON.stringify(l!.paper)).toMatch(/Sid Tully's contract is up this week\. The ask and my advice are on the slip below\./);
     expect(l!.paper).toMatchObject({ kind: 'memo', from: 'Stan Colter', re: "Sid Tully's contract is up", date: 'March 3, 1952' });
   });
 
   it('two renewals: the answered one stamped, the next waiting', () => {
     const ls = deskLetters(x({ renewals: [
-      { key: 'k1', name: 'Sid Tully', answer: { kind: 'accept' }, pending: false },
-      { key: 'k2', name: 'Bob Kane', answer: null, pending: true },
+      { key: 'renewal:k1', name: 'Sid Tully', answer: { kind: 'accept' }, pending: false },
+      { key: 'renewal:k2', name: 'Bob Kane', answer: null, pending: true },
     ] }));
     expect(ls.find((l) => l.key === 'renewal:k1')).toMatchObject({ waiting: false, stamp: 'RENEWED · Mar. 3' });
     expect(ls.find((l) => l.key === 'renewal:k2')).toMatchObject({ waiting: true, stamp: null });
   });
 
   it('refusal owed: a While-you-were-out slip from the wrestler', () => {
-    const [l] = deskLetters(x({ refusal: { key: 'r1', name: 'Rocky Oakes', answer: null, pending: true } }));
+    const [l] = deskLetters(x({ refusals: [{ key: 'refusal:r1', name: 'Rocky Oakes', answer: null, pending: true }] }));
     expect(l).toMatchObject({ key: 'refusal:r1', kind: 'refusal', waiting: true, owed: true });
     expect(l!.paper).toMatchObject({ kind: 'slip', caller: 'Rocky Oakes', boxes: ['telephoned'], message: "Won't do the job. Wants to talk." });
   });
 
   it('refusal answered: stamped, no longer waiting', () => {
-    const [l] = deskLetters(x({ refusal: { key: 'r1', name: 'Rocky Oakes', answer: 'pay', pending: false } }));
+    const [l] = deskLetters(x({ refusals: [{ key: 'refusal:r1', name: 'Rocky Oakes', answer: 'pay', pending: false }] }));
     expect(l).toMatchObject({ waiting: false, stamp: 'PAID' });
   });
 
@@ -71,8 +74,8 @@ describe('deskLetters', () => {
 
   it('no wrestler pronouns anywhere', () => {
     const ls = deskLetters(x({
-      renewals: [{ key: 'k1', name: 'Sid Tully', answer: null, pending: true }],
-      refusal: { key: 'r1', name: 'Rocky Oakes', answer: null, pending: true },
+      renewals: [{ key: 'renewal:k1', name: 'Sid Tully', answer: null, pending: true }],
+      refusals: [{ key: 'refusal:r1', name: 'Rocky Oakes', answer: null, pending: true }],
       underpaid: [{ key: 'underpaid:w1', names: [{ id: 'w1', name: 'Al Vance', raisable: true, raised: false }] }, { key: 'underpaid', names: [{ id: 'b', name: 'B', raisable: true, raised: false }, { id: 'c', name: 'C', raisable: false, raised: false }] }],
     }));
     for (const l of ls) expect(words(l.paper)).not.toMatch(/\b(his|her|He|She|him)\b/);
@@ -97,8 +100,8 @@ describe('replyStamp', () => {
 describe('inboxGroups', () => {
   it('waiting letters first in order; the rest after', () => {
     const ls = deskLetters(x({
-      renewals: [{ key: 'k1', name: 'A', answer: { kind: 'accept' }, pending: false }, { key: 'k2', name: 'B', answer: null, pending: true }],
-      refusal: { key: 'r1', name: 'C', answer: null, pending: true },
+      renewals: [{ key: 'renewal:k1', name: 'A', answer: { kind: 'accept' }, pending: false }, { key: 'renewal:k2', name: 'B', answer: null, pending: true }],
+      refusals: [{ key: 'refusal:r1', name: 'C', answer: null, pending: true }],
     }));
     const g = inboxGroups([{ key: 'm1' }, { key: 'm2' }], ls);
     expect(g.waiting.map((l) => l.key)).toEqual(['renewal:k2', 'refusal:r1']);

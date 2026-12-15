@@ -25,8 +25,9 @@ export interface DeskInput {
   booker: string;               // "Stan Colter"
   promoter: string;             // the TO: line ("The promoter")
   office: string;               // the memo's office line: the promotion's name
+  /** Keys are the engine's decision keys (`renewal:…`, `refusal:…`), so a letter's key is its decision's. */
   renewals: ReadonlyArray<{ key: string; name: string; answer: RenewalAnswer | null; pending: boolean }>;
-  refusal: { key: string; name: string; answer: RefusalResponse | null; pending: boolean } | null;
+  refusals: ReadonlyArray<{ key: string; name: string; answer: RefusalResponse | null; pending: boolean }>;
   underpaid: ReadonlyArray<{ key: string; names: ReadonlyArray<{ id: string; name: string; raisable: boolean; raised: boolean }> }>;
   prices: { key: 'prices'; was: string; now: string; kept: boolean; changed: boolean } | null;
 }
@@ -61,20 +62,19 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
   for (const r of x.renewals) {
     const re = `${r.name}'s contract is up`;
     const paper = memo(x, re, [
-      `${r.name}'s contract runs out this week. Renew it as it stands, make a counter-offer, or let the contract lapse.`,
+      `${r.name}'s contract is up this week. The ask and my advice are on the slip below.`,
     ]);
     const stamp = r.answer ? dated(replyStamp('renewal', r.answer, money), x) : null;
-    out.push({ key: `renewal:${r.key}`, kind: 'renewal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
+    out.push({ key: r.key, kind: 'renewal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
   }
-  if (x.refusal) {
-    const r = x.refusal;
+  for (const r of x.refusals) {
     const paper: Paper = {
       kind: 'slip', date: x.date, subject: "Won't do the job", from: r.name,
       for: x.promoter, time: '', caller: r.name, of: 'the dressing room', phone: '',
       boxes: ['telephoned'], message: "Won't do the job. Wants to talk.", takenBy: 'S.',
     };
     const stamp = r.answer ? replyStamp('refusal', r.answer) : null;
-    out.push({ key: `refusal:${r.key}`, kind: 'refusal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
+    out.push({ key: r.key, kind: 'refusal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
   }
   for (const u of x.underpaid) {
     const many = u.names.length > 1;
