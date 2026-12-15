@@ -14170,6 +14170,67 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(gone && took <= 1500 + 800 && topOk(top) && errors.length === 0, `with the flash files missing the show ends within FIRST_WAIT_MS + 800 ms (the page's own 300 ms settle included) and the results follow from the top (${JSON.stringify({ took, gone, top, errors })})`);
     } finally { globalThis.__flashBlock = undefined; }
   }
+  // 237. Free agents at 360 px (Management at 360, D227): two-line rows, no table, nothing wider than the phone; the
+  // controls at least 44 px tall; line 2 the grades; Sign works on the row; Sort bolds the sorted figure (appended when
+  // line 2 lacks it); Compare shows today's table, survives a reload, and Rows comes back; turning the phone to 900 px
+  // keeps the search and its count; and at 1100 px nothing changes: no toggle, no Sort, the table.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    const toFree = async () => { await page.click('#tab-roster'); await page.click('#talent-tab-free'); await page.raw.waitForSelector('#free-agents', { timeout: 10000 }); };
+    await toFree();
+    const look = () => page.evaluate(() => {
+      const fa = document.getElementById('free-agents');
+      const lis = [...fa.querySelectorAll('.phone-rows > li')];
+      const hgt = (id) => { const e = document.getElementById(id); return e ? Math.round(e.getBoundingClientRect().height) : 0; };
+      const first = lis[0], sign = first?.querySelector('[id^="sign-"]');
+      return { rows: lis.length, labelled: lis.every((l) => !!l.getAttribute('aria-label')), table: !!fa.querySelector('table'), doc: document.documentElement.scrollWidth, fa: fa.scrollWidth,
+        tall: [hgt('free-agents-sort'), hgt('free-agents-sort-dir'), hgt('free-agents-view-rows'), hgt('free-agents-view-compare'), sign ? Math.round(sign.getBoundingClientRect().height) : 0],
+        line: first?.querySelector('.pr-line')?.textContent ?? '', sign: sign?.id ?? null, count: document.getElementById('free-agents-count')?.textContent ?? '' };
+    });
+    const a = await look();
+    const ok1 = a.rows > 0 && a.labelled && !a.table && a.doc <= 360 && a.fa <= 360 && a.tall.every((x) => x >= 44);
+    const ok2 = /Ring \S+ · Talk \S+ · Look \S+/.test(a.line);
+    if (a.sign) await page.click(`#${a.sign}`);
+    const pressed = a.sign ? await page.getAttribute(`#${a.sign}`, 'aria-pressed') : null;
+    const bolds = () => page.$$eval('#free-agents .phone-rows > li', (ls) => ls.map((l) => [...l.querySelectorAll('.pr-line b')].map((b) => b.textContent)));
+    await page.selectOption('#free-agents-sort', 'talk');
+    const talk = await bolds();
+    await page.selectOption('#free-agents-sort', 'age');
+    const age = await page.$$eval('#free-agents .phone-rows > li .pr-line', (ls) => ls.map((l) => { const b = l.querySelectorAll('b'); const last = l.lastElementChild; return b.length === 1 && last === b[0] ? b[0].textContent : null; }));
+    await page.click('#free-agents-view-compare');
+    const cmp = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), rows: !!document.querySelector('#free-agents .phone-rows'), sort: document.querySelector('#free-agents th:has(#free-agents-sort-age)')?.getAttribute('aria-sort') ?? null, sel: !!document.getElementById('free-agents-sort')?.offsetParent }));
+    await page.reload();
+    await continueRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    await toFree();
+    const kept = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), pressed: document.getElementById('free-agents-view-compare')?.getAttribute('aria-pressed') }));
+    await page.click('#free-agents-view-rows');
+    const back = await page.evaluate(() => !!document.querySelector('#free-agents .phone-rows') && !document.querySelector('#free-agents table'));
+    // Rotation: a search, then the phone turned to 900 px and back.
+    const name0 = await page.$eval('#free-agents .phone-rows > li', (l) => l.getAttribute('aria-label'));
+    await page.fill('#free-agents-search', name0.slice(0, 3));
+    const c360 = await page.textContent('#free-agents-count');
+    await page.setViewportSize({ width: 900, height: 780 });
+    await page.waitForTimeout(300);
+    const wide = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), q: document.getElementById('free-agents-search')?.value, count: document.getElementById('free-agents-count')?.textContent }));
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.waitForTimeout(300);
+    const narrow = await page.evaluate(() => ({ rows: !!document.querySelector('#free-agents .phone-rows'), count: document.getElementById('free-agents-count')?.textContent }));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(300);
+    const desk = await page.evaluate(() => ({ toggle: !!document.getElementById('free-agents-view-rows'), sort: !!document.getElementById('free-agents-sort'), table: !!document.querySelector('#free-agents table') }));
+    await ctx.close();
+    const ok3 = pressed === 'true';
+    const ok4 = talk.length > 0 && talk.every((bs) => bs.length === 1 && /^Talk /.test(bs[0]));
+    const ok5 = age.length > 0 && age.every((x) => x !== null && /^Age \d+$/.test(x));
+    const ok6 = cmp.table && !cmp.rows && cmp.sort !== null && !cmp.sel && kept.table && kept.pressed === 'true' && back;
+    const ok7 = wide.table && wide.q === name0.slice(0, 3) && wide.count === c360 && narrow.rows && narrow.count === c360;
+    const ok8 = !desk.toggle && !desk.sort && desk.table;
+    check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && errors.length === 0, `Free agents at 360 px: rows, Sign, Sort, Compare, rotation, and the desktop unchanged (${JSON.stringify({ a, pressed, talk: talk.slice(0, 2), age: age.slice(0, 2), cmp, kept, back, c360, wide, narrow, desk, errors })})`);
+  }
   // 226. New Game opens on the sandbox, with the storylines behind one menu (D225). A fresh New Game shows A year from
   // scratch, its Start reading "Go to the draft"; the Storylines menu is closed and its inputs unseen, opens on seven rows,
   // closes on a choice (focus to the title, the summary naming the storyline) and on Escape (focus back to the summary);

@@ -101,6 +101,7 @@ import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Ho
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
 import { callsFor } from './hub/calls';
 import { nextAction } from './hub/next';
+import { PHONE_QUERY, phoneLine, sortChoices, viewOf, type BoardView, type PhoneItem } from './phone-rows';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
 
 const C = loadPinnedConstants();
@@ -6171,23 +6172,48 @@ interface SimCol<T> { key: string; label: Child; /** The column's name, for a he
 /** A filter chip; chips in one group widen each other (Face or Heel), groups narrow (and on the card). */
 interface SimFilter<T> { key: string; label: string; group?: string; test: (r: T) => boolean }
 /** Each list's sort, direction, filters and search, remembered for the session and, where the browser allows, across visits. */
-const listState = new Map<string, { sort: string; dir: 1 | -1; on: string[]; q: string }>();
+/** On a phone (D227) a board also keeps its view, Rows or Compare (kept across visits), and how many rows Show more has
+ * opened (this session only, so a turn of the phone that redraws the page keeps them). */
+type ListState = { sort: string; dir: 1 | -1; on: string[]; q: string; view?: BoardView; shown?: number };
+const listState = new Map<string, ListState>();
 function listStateOf(id: string, sort: string, dir: 1 | -1, on: readonly string[] = []) {
   if (!listState.has(id)) {
-    let kept: { sort: string; dir: 1 | -1; on: string[]; q: string } | null = null;
+    let kept: ListState | null = null;
     try { kept = JSON.parse(localStorage.getItem(`payoff-list-${id}`) ?? 'null'); } catch { /* not kept */ }
-    listState.set(id, kept && typeof kept.sort === 'string' && (kept.dir === 1 || kept.dir === -1) && Array.isArray(kept.on) ? { ...kept, q: '' } : { sort, dir, on: [...on], q: '' });
+    listState.set(id, kept && typeof kept.sort === 'string' && (kept.dir === 1 || kept.dir === -1) && Array.isArray(kept.on) ? { sort: kept.sort, dir: kept.dir, on: kept.on, q: '', view: viewOf(kept) } : { sort, dir, on: [...on], q: '' });
   }
   return listState.get(id)!;
 }
-function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '' })); } catch { /* not kept */ } }
+function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '', shown: undefined })); } catch { /* not kept */ } }
+/** A phone's width (D227): the boards draw two-line rows there. */
+function phoneNow(): boolean { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } }
+// Turning a phone (or narrowing a window) past the line redraws the open game, so a board swaps rows for its table.
+try { matchMedia(PHONE_QUERY).addEventListener('change', () => { if (game) render(); }); } catch { /* no media queries */ }
+/** The text a cell shows, for a phone row's line 2. */
+function cellText(c: Child): string {
+  if (c === null || c === undefined || c === false) return '';
+  if (Array.isArray(c)) return c.map(cellText).join('');
+  return c instanceof Node ? (c.textContent ?? '').replace(/\s+/g, ' ').trim() : String(c);
+}
+/**
+ * A board's phone rows (D227): line 1 its own name cell and the row's actions, line 2 the figures as words. No new
+ * information: every item is a cell's own text. `skip` names the columns line 1 already shows.
+ */
+interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[] }
 /**
  * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
  * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
  */
-function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean } }): HTMLElement {
+function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T> }): HTMLElement {
   const st = listStateOf(id, opts.sort, opts.dir ?? -1, opts.defaultOn);
-  let limit = opts.page ?? Infinity;
+  const limit = () => st.shown ?? opts.page ?? Infinity;
+  const phone = opts.phone && phoneNow() ? opts.phone : null;
+  const choices = phone ? sortChoices(cols) : [];
+  const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => { st.sort = (e.target as HTMLSelectElement).value; st.dir = -1; keepListState(id); draw(); } }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
+  const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { st.dir = st.dir === 1 ? -1 : 1; keepListState(id); draw(); } }) : null;
+  const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
+  const viewBtn = (v: BoardView, label: string) => h('button', { class: 'chip', id: `${id}-view-${v}`, onclick: () => { st.view = v; keepListState(id); draw(); } }, label);
+  const views = phone ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
   const body = h('div', { id: `${id}-body` });
   const count = h('span', { class: 'note num', id: `${id}-count`, 'aria-live': 'polite', tabindex: -1 });
   const more = h('div', { class: 'sim-more' });
@@ -6197,12 +6223,31 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
     for (const f of on) groups.set(f.group ?? f.key, [...(groups.get(f.group ?? f.key) ?? []), f]);
     const q = st.q.trim().toLowerCase();
     const col = cols.find((c) => c.key === st.sort && c.sort) ?? cols.find((c) => c.sort);
+    const rowsView = phone !== null && viewOf(st) === 'rows';
+    if (phone) {
+      views.forEach((b) => b.setAttribute('aria-pressed', String(b.id.endsWith(`-${viewOf(st)}`))));
+      sortBox!.hidden = !rowsView;
+      if (col) sortSel!.value = col.key;
+      sortDir!.textContent = st.dir === 1 ? '↑' : '↓';
+    }
     const shown = rows.filter((r) => (!opts.only || !opts.only.test(r) || st.on.includes(opts.only.key)) && [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
     if (col?.sort) shown.sort((x, y) => st.dir * col.sort!(x, y));
-    count.textContent = shown.length > limit ? `${limit} of ${shown.length} shown · ${rows.length} in all` : `${shown.length} of ${rows.length}`;
+    count.textContent = shown.length > limit() ? `${limit()} of ${shown.length} shown · ${rows.length} in all` : `${shown.length} of ${rows.length}`;
     const total = shown.length;
-    shown.splice(limit);
-    more.replaceChildren(total > shown.length ? h('button', { class: 'ghost', id: `${id}-more`, onclick: () => { limit += opts.page ?? total; draw(); document.getElementById(`${id}-more`)?.focus(); } }, `Show ${Math.min(opts.page ?? total, total - shown.length)} more`) : '');
+    shown.splice(limit());
+    more.replaceChildren(total > shown.length ? h('button', { class: 'ghost', id: `${id}-more`, onclick: () => { st.shown = limit() + (opts.page ?? total); draw(); document.getElementById(`${id}-more`)?.focus(); } }, `Show ${Math.min(opts.page ?? total, total - shown.length)} more`) : '');
+    if (rowsView && phone && shown.length) {
+      const sortName = col ? sortChoices([col])[0]?.name ?? col.key : '';
+      body.replaceChildren(h('ul', { class: 'phone-rows', 'aria-label': opts.caption }, shown.map((r) => {
+        const acts = phone.actions(r, st.on);
+        const bits = phoneLine(phone.items(r, st.on), col ? { key: col.key, label: sortName, text: cellText(col.cell(r)) } : null, phone.skip);
+        return h('li', { class: 'phone-row', id: `${id}-row-${phone.key(r)}`, tabindex: -1, 'aria-label': phone.name(r) },
+          h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.length ? h('span', { class: 'pr-acts' }, acts.row) : null),
+          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: 'pr-bit' }, b.text)])) : null,
+          opts.fold?.(r) ?? null);
+      })));
+      return;
+    }
     body.replaceChildren(shown.length ? h('div', { class: 'scroll' }, h('table', { class: 'sim-table' },
       h('caption', { class: 'visually-hidden' }, opts.caption),
       h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.cls ?? '', scope: 'col', 'aria-sort': c.sort && c.key === col?.key ? (st.dir === 1 ? 'ascending' : 'descending') : undefined, title: c.title },
@@ -6219,7 +6264,7 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
         (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(st.on.includes(f.key)));
         keepListState(id); draw();
       } }, f.label)),
-      count),
+      count, sortBox, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null),
     body, more);
 }
 
@@ -6535,7 +6580,18 @@ function talentScreen(): HTMLElement {
       ...(free.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
       ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
-    ], { sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
+    ], { sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
+      // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
+      phone: {
+        key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name), skip: ['name'],
+        items: (x) => [
+          { key: 'side', label: '', text: x.r.alignment ?? '' },
+          ...gradeCols<FreeRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) })),
+          ...(x.r.ask ? [{ key: 'ask', label: 'asks', text: `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` }] : []),
+          ...(al ? [{ key: 'charge', label: 'charge', text: dollars(al.charges[x.r.id] ?? 0) }] : []),
+        ],
+        actions: (x) => ({ row: d ? [action('hire', x.r.id)] : [], menu: [] }),
+      } });
     // What's left while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
     // Said once above the table as a figure; how it works is in the help card (D208).
     const said = al ? h('p', { class: 'ledger-line', id: 'allowance-left' }, allowanceLine(al.left, allowanceUntil!)) : room ? h('p', { class: 'ledger-line', id: 'room-to-hire' }, roomLine(room)) : null;
