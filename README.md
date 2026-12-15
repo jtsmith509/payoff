@@ -72,4 +72,4 @@ Runs every seed in summary mode on worker threads (about 2 minutes for 100 × 30
 
 ## License
 
-Proprietary: © 2026 Joshua Smith, all rights reserved. See [LICENSE](LICENSE). The web build bundles three typefaces under the SIL Open Font License 1.1; their notices and licences are in [third-party/fonts](third-party/fonts).
+Proprietary: © 2026 Joshua Smith, all rights reserved. See [LICENSE](LICENSE). The web build bundles three typefaces under the SIL Open Font License 1.1; their notices and licences are in [third-party/fonts](third-party/fonts). It also bundles Preact (MIT); its licence is in [third-party/preact](third-party/preact).

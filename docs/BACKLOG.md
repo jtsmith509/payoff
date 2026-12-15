@@ -429,7 +429,7 @@ Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV 
 
 ## 52. After the 0.38.0 review (raised 2026-12-05, I245)
 
-**Status:** raised — the review's suggestions, each needing its own decision; status of each not checked · I245
+**Status:** open — checked 2026-12-15: the Vacant Belt's price lesson is built (the price ladder beside the choice: "$1.75 needs a sellout · $2.00 needs 3,500 paid"); the others are not, and `credibleNewcomer` still picks before checking for a free opponent · I245
 
 The review's findings are fixed in I245. These are its suggestions that change how styled runs play, or that are new features, so each needs its own decision:
 
@@ -602,7 +602,7 @@ The park commits: c8fe381 (design), b158b29 (plan), b006c77 (engine 0.60.0: the 
 
 ## 69. After the 0.57.0 review (raised 2026-12-07, I297)
 
-**Status:** raised — the review's follow-ups; status not checked against the later reviews (I299) · I297
+**Status:** open — checked 2026-12-15: the money plan's Classic figure and the last-call advice are not built; of the browser cases, check 128 moves a Three Saturdays date by hand through the Office, and the rest were not found · I297
 
 - **The money plan's projection:** the money plan's checkpoint projects the deal's money and the guaranteed weeks; say on the page what the Classic must gross on top, and whether the new market's Saturday helps or risks it.
 - **Booking the new market below target at the last call:** the row says how short the house falls; whether the Office should advise booking it anyway (a smaller second ending, the money it brings) is a design question for the user.
@@ -619,6 +619,7 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 - **History's calendar plus the player's choices:** national events happen on schedule in every run (the TV boom, the networks dropping wrestling, the 1956 antitrust decree, the mid-50s slump); the player's choices decide how the territory rides them. Names stay invented; the broad history is real.
 - **The order, approved:** (1) history's calendar, in four phases (Expansion to 1952, Consolidation 1953–55, Disruption 1956–57, Restructuring 1958–59), with homes with a set, stations on the air, the networks' appetite and each town's own path; (2) television's life cycle in the sandbox (Channel 6, more stations, the networks, overexposure); (3) a national promoters' alliance that develops over the run, and a storyline of its own: joining, its politics, the player's rising role, control of talent, its touring champion against a regional one, the decree; (4) crowd taste and freshness (tag teams, juniors, masked men and other attractions; the crowd's memory of predictable finishes, item 14); (5) founding a championship as a sandbox moment.
 - **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed). The start year is settled: January 1952, for eight years (item 86, 2026-12-14).
+- **Shipped as part of the "sandbox as default" direction (2026-12-14, D225, I338):** New Game opens on A year from scratch and the six storylines sit behind one Storylines menu; storylines as lenses on the sandbox remains the later project.
 - **The owner's redesign (2026-12-14), item 86:** the sandbox as an eight-year game ending on January 1, 1960; storylines in an area of their own; every feature an Evolution.
 
 ## 74. Into the 1960s (raised 2026-12-11)
@@ -674,7 +675,7 @@ TV feedback should be how you know more about your stars. And stars that make it
 
 ## 83. Watch the week play out: results one at a time, with flashes of the match (raised 2026-12-14)
 
-**Status:** open; a presentation layer until the in-ring game exists. Sound for it is ready: the item 89 library
+**Status:** shipped (D223, I333): after Run on a big Saturday the night plays bout by bout with the painted flashes and sound, ending the ring moment's bout on its painted finish, then the Show File, then the results. Still open: commentary over the frames (item 80) and a Watch again for a past night. A presentation layer until the in-ring game exists. Sound for it is ready: the item 89 library
 (`packages/web/art/sounds/`, the owner chose the recorded B set). The owner (2026-12-14): "explore slowing each
 week, or at least each monthly big show, down. Each result can come one at a time, maybe there can be cut scenes or
 'loading' scenes in between. Eventually, this won't matter once we develop the actual in-ring variations of the game,
@@ -896,6 +897,25 @@ sequences, `listen.html`, `manifest.json` with every source and licence, `make_s
 - Not decided: on or off by default; how many sounds the first release has (decided with item 83); voices (a recorded
   announcer saying names is a large job; a generic call is small).
 
+## 91. After the 0.66.0 playtest: trust first, then a booker who knows the story (raised 2026-12-14)
+
+**Status:** built (proposal A); B and C approved, planned. From the owner's desktop replay of Three Saturdays (Normal, territory 2, 0.66.0 · 61bd50e), against the same run on 0.65.0. Overall 8 → 8.5; booker intelligence unchanged at 5.5. The reviewer's advice: no more wholesale redesign; refine, remove friction, make the promotion feel alive.
+
+**Trust (first):**
+- **Home's Saturday forecast is the road's.** Confirmed in code: on a big week `hubFacts` shows `cardCrowd(...).short`, the loop forecast a night at the road price, under "Saturday Night · Harbor City · 4,000 seats" (5,776–6,100 expected for a 4,000-seat hall). Show three figures: Saturday's house against its seats, the road across its towns, and the gate range at each price.
+- **Finished calls stay on top.** "The visitor's dates" stays the week's first call after his last date; a money goal that can no longer be met stays the headline while the goal still open to him (Calder headlining before 3,000) sits in Goals. Home should lead with the goal still in play.
+- **Underpaid calls one each.** Six identical "Underpaid" calls by Week 28 (`callsFor` pushes one per wrestler). Group them ("Six wrestlers want more money · Review payroll"); keep a call of its own for one who threatens to leave.
+- **A card that can't run is found at Run.** The visitor's unpaid clean loss locks and the card completes; "That won't work" appears only after Run the Week. Flag it at the bout, as an empty promo speaker already does ("Fix the card").
+- **Still present from 0.65.0:** the booker calls a rematch "a new pairing" and says "a decisive win builds" the departing visitor; December advice in a July scenario; conflicting nightly profit figures; a time-limit draw asks for a winner; heat shown to two decimals.
+
+**Big-show night (with BACKLOG 83, the match show):** the Show File opens over the results, and "On to the results" lands below the painted finish. Sequence: the house, the main event, the finish full screen, the reaction, the morning paper, then the Show File; a lasting option to speed up or skip.
+
+**The action bar names the next step:** "Finish the card" is the largest button while the bout still needs a winner. Choose winner, Choose finish, Choose length, Lock main event, Book semi-main, Review and run, Fix (the problem).
+
+**A booker who knows the story (design with the owner):** one shared record of what matters, read by the booker, the Courier, the Office, Home and the files: past meetings and disputed results, the player's plans, contracts (the visitor's paid loss), scenario deadlines, title history, last week's crowd, departing talent and who should inherit his heat. Stan may disagree or be wrong, but his reasons show he understands. Home's last week of Three Saturdays as the test: "Can Calder draw without Graves?"
+
+**Later, from the same review:** promo subjects that set a short-lived promise the game remembers (demand a rematch, challenge the champion, promise revenge, thank the town); more finish compositions by circumstance (upset, title defense, feud's end, dirty win, DQ, draw); roster and feud tables at narrow widths (BACKLOG 78, Manage 360); persistent history (progress over time, spec 2026-12-14).
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
@@ -967,18 +987,15 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 - **The auto-taken Office line:** it names only the loop ticket; an old save's pending Office draft (turns, raises, a hire or release) and an office-set Saturday price are taken without being named.
 - **Rebuilt saves:** a save rebuilt by replaying its log drops `officeAuto`, `called` and `mine.call`, so a rebuilt locked call loses its Courier lead.
 
-## 90. Painted finishes: the final review's minors (raised 2026-12-14, I323)
+## 90. Painted finishes: the final review's minors that live in main.ts (raised 2026-12-14, I323; part done, I328)
 
-**Status:** not started. The branch review of the painted finishes (BACKLOG 76, I323) found these. Each is small, and none changes what a player normally sees; the two Important findings (a stale painting after a Replay, and one failed load keeping the pixel shot all session) were fixed before shipping (Version 195).
+**Status:** done (I342, 2026-12-15): the planner guarded, a skip during the wait remembered, the timer and unseen observers let go; the substitute and leave-and-return cases were already in check 188, and the other-tab case stands. The branch review of the painted finishes (BACKLOG 76, I323) found these; the ones outside `main.ts` are fixed (I328: pinned pages off the main host, the zero-width-image test, `hex()` shorthand, the NaN mask band, the head-count test, the test servers' parsers, `finish-sheet.cjs`'s output path, the FINISH-BRIEF "Delivered" line). What is left is all in `main.ts`, small, and none of it changes what a player normally sees:
 
 - **The planner isn't guarded:** `finishPlanOf` and `planFinish` run outside a try in `main.ts`; a throw from a bad index would blank the ring scene instead of giving the pixel shot. Wrap it so a throw gives `{ ok: false, reason }`.
 - **Two cases have no test:** a substitute working the bout (the figures come from `m.ids`, correct by reading) and leaving the results before the art loads, then coming back. Add a browser step for each.
-- **Pinned pages off the main host:** on `*.workers.dev` or a preview, a pinned `/b/<build>/` page resolves the relative `finishes/` under `/b/<build>/` and falls back to pixel. Resolve against the site root when the path starts `/b/`.
 - **Timers and observers:** the 4-second timer is never cleared, and an observer on a frame left unseen never disconnects.
 - **Skipping during the wait:** a click or Escape while the art loads doesn't stop the painted moment that arrives later; remember the skip on the frame.
 - **Another tab from open results** counts as leaving the visit, so coming back may show painted where pixel was seen (a fresh frame, never a swap in view).
-- **Tooling and docs:** `scripts/finish-sheet.cjs` defaults its output to a scratch path from the session that made it (use the system temp folder or require the argument); FINISH-BRIEF item 6 lacks its "Delivered" line.
-- **Smaller:** a masked head with an empty mask band gives NaN (guard like the skin path); `hex()` mis-reads `#abc` shorthand; the test server's `_headers` parser and `decodeURIComponent` (test-only); tests that hard-code 95 heads; no unit test for an image with `naturalWidth` 0.
 
 ## 80. Two voices: the TV commentator and the ring announcer (raised 2026-12-13)
 
@@ -996,7 +1013,8 @@ distinct personalities, each with art.
 
 ## 81. Promos that open and close the show earn something of their own (raised 2026-12-13)
 
-**Status:** open, after the promo card redesign. The owner (2026-12-13) chose that the show's opening and closing
+**Status:** built (D218, I329, engine 0.66.0, 2026-12-14): the owner chose (2026-12-14) to build the rules now, ahead of
+the promo card redesign, which may restyle them. The owner (2026-12-13) had chosen that the show's opening and closing
 promos carry only a promo's own effects in their first release (option A), with their own effects later (option B):
 
 - **The opener warms the house:** a small lift to the night's first bout.
@@ -1083,3 +1101,7 @@ The Channel 6 offer in a year from scratch reads like modern generated text on a
 Found by browser check 129 during the UI polish pass (I311): on territory 2, in the local-star approach, the first of the visitor's dates (the prospect against him) came out about 1.4★, under the 1.6★ his manager asks before he'll put a local over. It was first read as the booker's falls call being too long for the prospect, and the designer decided (2026-12-12) that the booker should weigh stamina and the manager's star ask and book straight when falls would fall short.
 
 The reproduction showed otherwise. The booker's call on that date is two out of three falls at 20 minutes, and worked as falls it rates about 2.0★ (a straight match at his 9 or 10 minutes about 1.95★). What sank the date was the page: it marked the booker's call on the Stipulation and Time steps from the bare pairing, so after the owner chose the finish it still showed falls and 20 minutes as his call. But the booker makes no finishes call over the owner's finish (D207), so the bout locked as a straight 20 minutes, which the pair can't carry (1.43★). Now each step's call is asked with the owner's choices before it: once the finish is chosen, the booker's stipulation is none and his length the straight one, and a falls call is forecast as the paced match it would be. The stamina and star-ask weighing wasn't needed. Check 129 keeps the booker's call on each date and meets the ask.
+
+## 92. A taller title painting for tall screens (raised 2026-12-15, D226)
+
+The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to edge on its own dark, with the top and bottom faded. A 4:3 or 16:10 version, with more rafters above and more seats below, would fill an iPad without the dark bands. The layout's rule stays the same: the painting fills the width and the menu sits on its plain right side. Only the art changes. This waits on the owner's art.

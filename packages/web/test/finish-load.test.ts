@@ -19,7 +19,7 @@ class FakeImage {
     FakeImage.made.push(v);
     setTimeout(() => {
       if (v.includes('missing')) { this.onerror?.(); return; }
-      this.naturalWidth = 10;
+      this.naturalWidth = v.includes('zerowidth') ? 0 : 10;
       this.onload?.();
     }, 0);
   }
@@ -33,6 +33,20 @@ describe('finish-load', () => {
   it('finishBase: the site root on payoffwrestling.com hosts, relative elsewhere', () => {
     for (const h of ['payoffwrestling.com', 'beta.payoffwrestling.com', 'www.payoffwrestling.com']) expect(finishBase({ hostname: h })).toBe('/finishes/');
     for (const h of ['claude.ai', '127.0.0.1', 'payoff.jtsmith509.workers.dev', 'notpayoffwrestling.com', 'payoffwrestling.com.evil.io']) expect(finishBase({ hostname: h })).toBe('finishes/');
+  });
+
+  it('finishBase: a pinned /b/<build>/ page resolves against the site root on any host', () => {
+    for (const h of ['claude.ai', 'payoff.jtsmith509.workers.dev', 'preview.example.pages.dev']) {
+      expect(finishBase({ hostname: h, pathname: '/b/0a1b2c3/' })).toBe('/finishes/');
+      expect(finishBase({ hostname: h, pathname: '/b/0a1b2c3/index.html' })).toBe('/finishes/');
+      expect(finishBase({ hostname: h, pathname: '/payoff.html' })).toBe('finishes/');
+      expect(finishBase({ hostname: h, pathname: '/bb/x' })).toBe('finishes/');
+    }
+  });
+
+  it('a file that loads with no width is unreadable, and counts as failed', async () => {
+    await expect(loadImages(['zerowidth.eeeeeeee.webp'], 'finishes/')).rejects.toThrow(/unreadable/);
+    expect(anyFailed(['zerowidth.eeeeeeee.webp'], 'finishes/')).toBe(true);
   });
 
   it('waits up to four seconds', () => {

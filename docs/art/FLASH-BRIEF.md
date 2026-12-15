@@ -178,10 +178,61 @@ women.
    - Their manifest entries and `sheets/style-frames.jpg`.
 
    The owner reviews them at 200 px and 480 px. Nothing else is painted until they are approved.
+
+   **Approved (2026-12-14):** all of batch 1 as delivered (9550013): `strike` in every build for both figures, the
+   `chop` insert (men's and women's) and `crowd` with its `-thin`. One change: the women's chop is too dark. At 200 px the
+   hand is lost against the suit (`w-strong-u30-01`'s tone over a brown suit). Repaint `chop-b-w`, `chop-b-w-skin` and
+   `chop-b-w-trunks` so the hand and the burst read clearly against the suit, with more light on the suit and a
+   brighter edge where the palm lands, and re-render its row of the sheet. Deliver it in the batch 2 commit.
 2. **The rest of the men's wide beats,** all builds: `lockup`, `hold`, `nearfall`, `comeback`, `cheat`. Contact sheet
    `sheets/men.jpg`, each frame in three pairings that put every build in both roles: Radford over Slade, Slade over
    Easton (`heavy`), Easton over Radford.
+
+   **Approved (2026-12-14):** the five men's wide beats as delivered (d2fb024): `lockup`, `hold`, `nearfall`, `comeback`
+   and `cheat`, every build in both roles, with their manifest entries and `sheets/men.jpg`.
+
+   **Not approved: the women's chop repaint** (`chop-b-w`, `chop-b-w-skin`, `chop-b-w-trunks` in d2fb024). The hand now
+   reads, but part of the suit is painted a fixed cream in the ink layer, and `chop-b-w-trunks` covers only the upper
+   suit. The game tints the trunks layer by multiplying it with the wrestler's colour, so under the hand her suit is
+   cream whatever her colour is and reads as two-toned. Repaint it again:
+   - The whole suit is in `chop-b-w-trunks`, in light greys, so it takes her colour everywhere. No suit colour in the
+     ink layer.
+   - The hand stands out through the ink, not the suit: a light rim around the palm and fingers, and a brighter burst
+     behind the hand where it lands.
+   - Re-render its row of `sheets/style-frames.jpg` four times, once in each of the game's suit colours `#6b4c35`
+     (brown, the case that failed), `#1d1d24`, `#8a1f22` and `#1f3a6b`, with `w-strong-u30-01`'s skin.
+
+   Deliver it in the batch 3 commit.
 3. **The rest of the inserts:** `bell`, `mat` (and `mat-w`), `count`.
+
+   **Approved (2026-12-14):** batch 3 as delivered (920320d). The inserts `bell`, `mat` (with `mat-w`) and `count`, with
+   their bursts, manifest entries and `sheets/inserts.jpg`. The women's chop repaint (`chop-b-w`, `chop-b-w-skin`,
+   `chop-b-w-trunks`): the whole suit is in the trunks layer and takes each of the four suit colours, and the hand
+   reads through its rim and burst, the brown suit included. In `count` the referee's arm stays in the base painting;
+   the tinted parts are the pinning wrestler's hand (`a`) and the pinned wrestler's leg (`b`). When inserts are wired,
+   the striking part draws over the struck one (the chop's `a` over `b`).
 4. **The women's wide beats,** `lean` and `strong` for both figures, the men's approved compositions repainted for
    women's builds and ring wear. Contact sheet `sheets/women.jpg`, `w-strong-u30-01` over `w-lean-u30-01` and the
    reverse.
+
+   **Approved (2026-12-14):** batch 4 as delivered (7793cfe): `lockup`, `hold`, `nearfall`, `comeback` and `cheat` in
+   `lean` and `strong` for both figures, with their manifest entries and `sheets/women.jpg`. Each suit is wholly in its
+   trunks layer and takes her colour everywhere; no ink layer carries suit colour.
+
+   **Missing: the women's `strike`.** Every wide beat must work for any two women (see "The two kinds of frame"), and
+   `strike` has only the men's builds. It is batch 5.
+5. **The women's `strike`,** `lean` and `strong` for both figures, the approved men's composition (`a` lands a forearm,
+   `b` bent back by it, speed lines across the swing, the burst at the contact) repainted for women's builds and ring
+   wear, on the same layer rules as batch 4: the whole suit in the trunks layer in light greys, skin in the skin layer,
+   no suit colour in the ink layer. Its manifest entries under `strike`'s `figures`, every file 1920×1152. Add its rows
+   to `sheets/women.jpg`: `w-strong-u30-01` over `w-lean-u30-01` and the reverse, in suit colours `#6b4c35` and
+   `#1f3a6b`.
+
+   **Approved (the owner, 2026-12-14, acd73a1).** Every file 1920×1152; `lean` and `strong` for both figures in the
+   manifest; no suit colour in the ink; the suits tint fully in `#6b4c35` and `#1f3a6b`; `b`'s `-over` fist and arm sit
+   in front of her own head (`"tone": "b"`); the referee is the beat's one shared `strike-ref`. Every beat now has men's
+   and women's builds: the flash art is complete.
+
+## Wired
+
+The flashes are in the game (D223, I333; BACKLOG 83). `pnpm art:flashes` derives 720 × 432 copies and an index; the page draws them with the finishes' compositor and plays them after Run on a big Saturday, bout by bout, with each frame's sound. The files serve beside the page under `/flashes/`. A frame whose files are missing is skipped, never replaced.

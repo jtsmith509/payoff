@@ -9,9 +9,14 @@
  * accent. Stronger colour is kept for game states (errors, warnings, goals) and always comes with words.
  */
 :root {
-  --bg: #f3f1ec; --surface: #fcfbf8; --sunken: #ebe8e1; --ink: #1c1f26; --ink-2: #3f4450; --muted: #676c79; --line: #e0dcd3; --line-2: #c8c2b6;
-  --accent: #9a4a31; --accent-ink: #fff; --accent-soft: #f0e2da; --accent-text: #8a3f28;
-  --chart-money: #9a4a31; --chart-crowd: #2f6c9e; --ok: #2c6a44; --ok-bg: #e4eee6; --warn: #8a5800; --warn-bg: #f5ead3; --bad: #a2312a; --bad-bg: #f5e0dc; --focus: var(--accent); --star: #7a5a0c;
+  /* The fight poster (spec 7): cream stock, navy ink, rust red, gold. The older tokens below are references to these. */
+  --p-paper: #f1e8d4; --p-card: #f8f1e1; --p-tab: #e4d7ba; --p-ink: #1c2742; --p-muted: #585c68; --p-red: #a2312a; --p-gold: #b8892c;
+  --p-on-red: #f8ecd0; --p-on-ink: #f1e8d4; --p-ok: #2c6a44; --p-stock: none; --p-shadow: 3px 3px 0 #0e1526;
+  --p-band: #1c2742; --p-on-band: #f1e8d4;
+  --bg: var(--p-paper); --surface: var(--p-card); --sunken: var(--p-tab); --ink: var(--p-ink); --ink-2: var(--p-ink); --muted: var(--p-muted);
+  --line: color-mix(in srgb, var(--p-ink) 20%, transparent); --line-2: color-mix(in srgb, var(--p-ink) 40%, transparent);
+  --accent: var(--p-red); --accent-ink: var(--p-on-red); --accent-soft: #eed9c8; --accent-text: var(--p-red);
+  --chart-money: #9a4a31; --chart-crowd: #2f6c9e; --ok: var(--p-ok); --ok-bg: #e4eee6; --warn: #8a5800; --warn-bg: #f5ead3; --bad: var(--p-red); --bad-bg: #f5e0dc; --focus: var(--accent); --star: #7a5a0c;
   --help: #4b45a1; --help-bg: #efeef9; --help-ink: #fff;
   --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
@@ -25,9 +30,13 @@
   --vn-main: #aaa395; --vn-trim: #6e675b; --vn-door: #3f4450;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
-  --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
-  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
+  --p-paper: #141b2e; --p-card: #1c2640; --p-tab: #26324f; --p-ink: #f1e8d4; --p-muted: #aeb4c4; --p-red: #ef8478; --p-gold: #7c5a0a;
+  --p-on-red: #141b2e; --p-on-ink: #141b2e; --p-ok: #7fcf9c; --p-stock: none; --p-shadow: 3px 3px 0 #05080f;
+  --p-band: #0a0f1c; --p-on-band: #f1e8d4;
+  --bg: var(--p-paper); --surface: var(--p-card); --sunken: var(--p-tab); --ink: var(--p-ink); --ink-2: var(--p-ink); --muted: var(--p-muted);
+  --line: color-mix(in srgb, var(--p-ink) 20%, transparent); --line-2: color-mix(in srgb, var(--p-ink) 40%, transparent);
+  --accent: var(--p-red); --accent-ink: var(--p-on-red); --accent-soft: #3a2530; --accent-text: var(--p-red);
+  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: var(--p-ok); --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: var(--p-red); --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
   --help: #aaa5f2; --help-bg: #22213a; --help-ink: #15142b;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
@@ -36,9 +45,13 @@
   --ta-light: #fff1c4; --ta-crowd: #1c2029; --ta-mat: #242a35; --ta-apron: #7d3c28; --ta-rope: #c65a46; --ta-post: #59606e;
   --vn-main: #4c5362; --vn-trim: #8a90a0; --vn-door: #15181e; } }
 :root[data-theme="dark"] {
-  --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
-  --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
-  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
+  --p-paper: #141b2e; --p-card: #1c2640; --p-tab: #26324f; --p-ink: #f1e8d4; --p-muted: #aeb4c4; --p-red: #ef8478; --p-gold: #7c5a0a;
+  --p-on-red: #141b2e; --p-on-ink: #141b2e; --p-ok: #7fcf9c; --p-stock: none; --p-shadow: 3px 3px 0 #05080f;
+  --p-band: #0a0f1c; --p-on-band: #f1e8d4;
+  --bg: var(--p-paper); --surface: var(--p-card); --sunken: var(--p-tab); --ink: var(--p-ink); --ink-2: var(--p-ink); --muted: var(--p-muted);
+  --line: color-mix(in srgb, var(--p-ink) 20%, transparent); --line-2: color-mix(in srgb, var(--p-ink) 40%, transparent);
+  --accent: var(--p-red); --accent-ink: var(--p-on-red); --accent-soft: #3a2530; --accent-text: var(--p-red);
+  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: var(--p-ok); --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: var(--p-red); --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
   --help: #aaa5f2; --help-bg: #22213a; --help-ink: #15142b;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
@@ -53,7 +66,7 @@
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* The builder's sticky bar never covers the field in focus (I120). */
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--body); }
+body { margin: 0; background: var(--p-paper) var(--p-stock) repeat; background-blend-mode: multiply; color: var(--ink); font: 14px/1.45 var(--body); }
 .wrap { max-width: 1480px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); }
 h1, h2, h3 { font-family: var(--body); margin: 0; line-height: 1.25; font-weight: 650; letter-spacing: -.005em; text-wrap: balance; }
 h1 { font-size: 22px; } h2 { font-size: 20px; } h3 { font-size: 15px; }
@@ -897,6 +910,8 @@ button.pay-open { font-variant-numeric: tabular-nums; }
   background: var(--tf-navy) linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(0, 0, 0, .14));
   box-shadow: 0 24px 60px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .07);
 }
+/* The Circuit tab's card is a .tf-sheet outside any dialog, so it takes the paper colours itself (the 0.66.0 playtest, proposal A). */
+.tf-sheet { --tf-paper: #e8dec9; --tf-ink: #242323; --tf-navy: #243248; --tf-ox: #742f35; --tf-rule: #b5a58a; --tf-muted: #5a5349; --tf-cream: #f3e9d6; }
 .file-dialog:is(.talent-file, .show-file)::backdrop { background: rgba(8, 10, 16, .55); }
 .tf-tabs { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 :is(.talent-file, .show-file) .tf-tab { display: inline-block; margin-left: 18px; padding: 7px 16px 6px; border-radius: 6px 6px 0 0; background: var(--tf-ox); color: var(--tf-cream); font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; }
@@ -1129,8 +1144,38 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .venue { display: inline-block; line-height: 0; vertical-align: middle; margin-right: 8px; }
 .with-venue { white-space: nowrap; }
 .title-screen { position: relative; overflow: hidden; }
-.title-art-wrap { order: 9; display: block; width: min(100%, 620px); line-height: 0; pointer-events: none; opacity: .75; margin-top: 4px; }
+.title-art-wrap { display: block; width: 100%; line-height: 0; pointer-events: none; opacity: 1; margin: 0; }
 .title-art-wrap svg { width: 100%; height: auto; }
+/* The title's banner (D217): the painting whole, the cover on its plain right 42% above 640px; on a phone the ring, the cover under it. */
+.title-hero { display: grid; justify-items: center; gap: 12px; width: min(100%, 1100px); container-type: inline-size; }
+.title-hero.painted .title-art-wrap svg { display: block; aspect-ratio: 400 / 180; height: auto; border-radius: 4px; }
+/* The cover's column (D222) lays out as its cover and menu until the menu joins the cover on the painting. */
+.cover-col { display: contents; }
+@media (min-width: 641px) {
+  .title-hero.painted > *, .title-hero.painted .cover { grid-area: 1 / 1; }
+  .title-hero.painted .title-art-wrap svg { aspect-ratio: 680 / 180; }
+  .title-hero.painted .cover { justify-self: end; align-self: center; width: 42%; border: 0; padding: 0 8px; gap: 1cqw; }
+  .title-hero.painted .title-word { font-size: 13cqw; color: #e4e6eb; }
+  .title-hero.painted .tagline { font-size: max(11px, 1.6cqw); color: #c2c6cf; margin: 0; }
+  .title-hero.painted .kicker { font-size: max(9px, 1.15cqw); letter-spacing: .25em; color: #dc9273; white-space: nowrap; }
+}
+/* The title on one screen (D222): where the painting is 880px wide or more, the menu sits under PAYOFF and the tagline in
+   the plain right column, sized with the painting so the column fits it; narrower, it stays under the painting. */
+@container (min-width: 880px) {
+  .title-hero.painted .cover-col { display: grid; grid-area: 1 / 1; justify-self: end; align-self: center; justify-items: center; width: 42%; padding: 0 8px; gap: 2cqw; }
+  .title-hero.painted .cover { width: 100%; }
+  .title-hero.painted .title-word { font-size: 11cqw; }
+  /* One row: Continue, Load Game, New Game (a longer label wraps the row), then Settings & info under it. */
+  .title-hero.painted .menu { width: min(100%, 37cqw); display: flex; flex-wrap: wrap; margin: 0; gap: .8cqw; }
+  .title-hero.painted .menu > .menu-item { flex: 1 1 auto; }
+  .title-hero.painted .menu > .title-more { flex: 1 0 100%; }
+  .title-hero.painted .menu button { padding: .65cqw 10px; font-size: max(13px, 1.3cqw); white-space: nowrap; }
+  .title-hero.painted .menu button:not(.primary, .link) { background: rgba(228, 230, 235, .06); border-color: rgba(228, 230, 235, .4); color: #e4e6eb; box-shadow: none; }
+  .title-hero.painted .menu button:not(.primary, .link):hover { background: rgba(228, 230, 235, .14); border-color: #e4e6eb; }
+  .title-hero.painted .menu button.link { padding: 2px 0; color: #c2c6cf; text-decoration-color: rgba(194, 198, 207, .55); font-size: max(12px, 1.15cqw); }
+  .title-hero.painted .menu button.link:hover { color: #fff; text-decoration-color: currentColor; }
+  .title-hero.painted .menu :focus-visible { outline-color: #e8c37a; }
+}
 .clip-photo-wrap { display: block; line-height: 0; margin: 6px 0; max-width: 260px; border: 1px solid var(--line-2); }
 .clip-photo-wrap svg { display: block; width: 100%; height: auto; }
 .sold { white-space: nowrap; margin-left: 6px; }
@@ -1421,23 +1466,51 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 button.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--accent-ink); }
 
 /* ---- the title: a fight program's cover ---- */
-.title-screen { min-height: min(calc(100svh - 32px), 780px); display: grid; align-content: center; justify-items: center; text-align: center; gap: 14px; padding: 24px 0; }
+.title-screen { min-height: min(calc(100svh - 64px), 900px); display: grid; align-content: center; justify-items: center; text-align: center; gap: 16px; padding: 12px 0; }
 .cover { display: grid; justify-items: center; gap: 12px; padding: 22px 8px 26px; border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); width: min(100%, 40rem); }
 .kicker { margin: 0; font-size: 11.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--accent-text); font-weight: 700; }
 .title-word { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(92px, 27vw, 200px); line-height: .8; letter-spacing: -.01em; margin: 0; }
 .tagline { font-size: clamp(15px, 4.2vw, 18px); color: var(--ink-2); }
-.menu { width: min(100%, 19rem); display: grid; gap: 10px; margin-top: 6px; }
+.menu { width: min(100%, 19rem); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.menu > .lead, .menu > .title-more { grid-column: 1 / -1; }
 .menu-item { display: grid; gap: 5px; }
-.menu button { width: 100%; padding: 11px 16px; font-size: 15px; }
+.menu button, .title-beta button { width: 100%; padding: 11px 16px; font-size: 15px; }
+.menu .title-more { justify-self: center; }
+.menu button.link { width: auto; padding: 2px 0; font-size: 13px; text-align: center; }
 .menu-item .note { font-size: 12.5px; }
-.title-foot { display: grid; gap: 2px; justify-items: center; margin-top: 10px; font-size: 12px; color: var(--muted); }
-.title-foot p { margin: 0; }
-.title-foot details { max-width: 34rem; }
+/* Under the menu, in its column: the rare states (D222), then the beta's playtests and replies. */
+.title-rare { width: min(100%, 1100px); display: grid; justify-items: center; gap: 12px; container-type: inline-size; }
+.title-rare > * { width: min(100%, 26rem); }
+.title-beta { width: min(100%, 19rem); display: grid; gap: 10px; }
+@container (min-width: 880px) { .title-hero.painted ~ .title-rare > * { justify-self: end; width: 42%; padding: 0 8px; } }
+/* The title as an arena (D226; the owner on an iPad): where the menu sits on the painting, the screen around the title is
+   the painting's own dark (its plain right side, #142337), the painting runs edge to edge, and its top and bottom fade
+   into that dark, so a tall screen reads as the arena, not as paper around a strip. The menu is lifted above the faded
+   painting (a mask makes the painting its own layer), and the rare notes and the beta's panels sit on cards. */
+@media (min-width: 880px) {
+  body:has(.title-hero.painted) { background: #142337; }
+  .wrap:has(.title-hero.painted) { max-width: none; padding: 0; }
+  .title-screen:has(.title-hero.painted) { min-height: 100svh; box-sizing: border-box; padding: 16px 0; }
+  .title-hero.painted { width: 100%; }
+  .title-hero.painted .title-art-wrap svg { border-radius: 0;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent); }
+  .title-hero.painted .cover-col { position: relative; z-index: 1; }
+  .title-hero.painted ~ .title-rare > *, .title-hero.painted ~ .title-beta { position: relative; background: var(--surface); color: var(--ink); border-radius: 6px; padding: 10px 14px; box-sizing: border-box; }
+}
+/* The title's card and Settings & info (D222): the page's dialog, narrower. */
+.file-dialog.title-dialog { width: min(400px, calc(100vw - 32px)); gap: 14px; }
+.title-dialog p { margin: 0; }
+.cm-detail { display: grid; gap: 3px; color: var(--ink-2); }
+.cm-detail .cm-promo { font: 800 30px/1 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--ink); margin-bottom: 6px; }
+.cm-actions { justify-content: flex-end; gap: 18px; }
+.title-foot { display: grid; gap: 10px; font-size: 13.5px; color: var(--ink-2); }
+.title-foot .foot-fine { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
 .title-foot summary { cursor: pointer; }
+.title-foot details p { margin-top: 4px; }
 
-/* ---- New Game (D154): scenarios as text on the left, one featured scene with its setup and Start on the right ---- */
+/* ---- New Game (D154, D225): one featured scene with its setup and Start, the scenarios behind the head row's Storylines menu ---- */
 .setup { display: grid; gap: 16px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
-.setup-grid { display: grid; gap: 16px; }
 /* The draft (D135 S4): meters, the pool's table, picked rows; on a phone, fewer columns and the meters stacked. */
 .draft { display: grid; gap: 14px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1467,9 +1540,6 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
   .year-review .review-table th[scope="row"] { width: 34%; }
   .year-review .review-table td, .year-review .review-table th { font-size: 13px; padding-left: 4px; padding-right: 4px; }
 }
-@media (min-width: 980px) { .setup-grid { grid-template-columns: 280px minmax(0, 1fr); align-items: start; } }
-@media (min-width: 600px) and (max-width: 979px) { .scenario-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.scenarios { min-width: 0; }
 .detail .victory > summary { font-weight: 600; }
 .victory ul { padding-left: 18px; margin-top: 6px; display: grid; gap: 3px; }
 .customize > summary { font-weight: 600; font-size: 14px; color: var(--ink-2); }
@@ -1560,7 +1630,8 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .feud-share > :first-child:not(.share-pair) { min-width: 84px; }
 .feud-ask-list { list-style: none; padding-left: 0; margin: 0; }
 .feud-ask-list li { padding: 6px 0; border-bottom: 1px solid var(--line-2); }
-@media (max-width: 640px) { .feud-share { grid-template-columns: 1fr 1fr; } .feud-share .share-pair { grid-column: 1 / -1; } }
+/* Its six columns need about 900 px of page: narrower, it stacks (hub T4a: it overflowed 641–900 px, now the frame's phone and narrow desktop). */
+@media (max-width: 940px) { .feud-share { grid-template-columns: 1fr 1fr; } .feud-share .share-pair { grid-column: 1 / -1; } }
 .feud-toggle { font-weight: 600; text-align: left; }
 .feud-toggle[aria-expanded="true"]::after { content: ' ▴'; }
 .feud-toggle[aria-expanded="false"]::after { content: ' ▾'; }
@@ -1636,9 +1707,9 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
   .plan-wk { flex-basis: 132px; }
 }
 /* ---- controls (D146): compact rectangular buttons with distinct states; rust only for the primary and a real selection ---- */
-:root { --raised: #fffefb; --hover: #f6f3ec; --pressed: #e6e2d9; --ink-line: #8d877b; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --raised: #232731; --hover: #2a2f3a; --pressed: #171a20; --ink-line: #6b7180; } }
-:root[data-theme="dark"] { --raised: #232731; --hover: #2a2f3a; --pressed: #171a20; --ink-line: #6b7180; }
+:root { --raised: #fffbf0; --hover: #f3ead6; --pressed: #e4d7ba; --ink-line: color-mix(in srgb, var(--p-ink) 55%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --raised: #26324f; --hover: #2d3a5c; --pressed: #101726; --ink-line: color-mix(in srgb, var(--p-ink) 50%, transparent); } }
+:root[data-theme="dark"] { --raised: #26324f; --hover: #2d3a5c; --pressed: #101726; --ink-line: color-mix(in srgb, var(--p-ink) 50%, transparent); }
 button { border-radius: 3px; transition: background-color .08s ease, border-color .08s ease, box-shadow .08s ease; }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* A secondary: raised off the page, so it reads as a button and not a label. */
@@ -2120,6 +2191,21 @@ button:disabled .kbd-hint { opacity: .5; }
 .ring-moment .label, .ring-moment .note { color: #a3b2c4; }
 .ring-moment b { font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: .02em; text-transform: uppercase; color: #fff; }
 @media (max-width: 640px) { .ring-moment { grid-template-columns: 1fr; gap: 10px; } .ring-moment b { font-size: 19px; } }
+/* The match show: a full-viewport sheet in the page's paper and ink over the results. The frame is 5:3 at the full width up
+   to the ring picture's (480px), the names above it, the result and the two buttons below; nothing scrolls. A frame's hit
+   pushes the canvas in and shakes it for 120ms (data-hit). */
+.match-show { border: 0; padding: 12px 16px; margin: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; box-sizing: border-box; overflow: hidden; background: var(--bg); color: var(--ink); }
+.match-show:not([open]) { display: none; }
+.match-show[open] { display: grid; grid-template-rows: auto auto auto minmax(2.6em, auto) auto; align-content: center; justify-items: center; gap: 10px; text-align: center; }
+.match-show::backdrop { background: var(--bg); }
+.match-show .ms-night { margin: 0; font-size: 11.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--accent-text); font-weight: 700; }
+.match-show .ms-bout { margin: 0; min-height: 1.3em; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.match-show .ms-canvas { display: block; width: min(100%, 480px, calc((100dvh - 230px) * 5 / 3)); aspect-ratio: 5 / 3; height: auto; background: #0b0f18; border: 1px solid var(--ink-line, var(--line-2)); border-radius: 4px; cursor: pointer; overflow: hidden; }
+.match-show .ms-canvas[data-hit] { animation: ms-hit .12s linear; }
+@keyframes ms-hit { 0% { transform: scale(1.04) translate(0, 0); } 25% { transform: scale(1.04) translate(-3px, 2px); } 50% { transform: scale(1.04) translate(3px, -2px); } 75% { transform: scale(1.02) translate(-2px, 1px); } 100% { transform: none; } }
+.match-show .ms-result { margin: 0; max-width: 480px; font-size: 15px; font-weight: 650; }
+.match-show .ms-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; }
+.match-show .ms-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ring-shot .rs-pose { opacity: 0; }
 .ring-shot .rs-pose.rs-final { opacity: 1; }
 .pv-wait, .pv-wait * { animation-play-state: paused !important; }
@@ -2170,17 +2256,29 @@ button:disabled .kbd-hint { opacity: .5; }
 
 /* ---- New Game (D154): text-led scenario rows; the feature is one scene with the title over its open sky, the
    challenge up front, and the setup in a strip beside Start. Copper stays on Start alone. ---- */
-.setup-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
+.setup-head { position: relative; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
 .setup-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; line-height: 1; letter-spacing: .01em; }
 .setup-head h2 { font-size: 18px; color: var(--ink-2); font-weight: 600; }
-.setup-head .quiet { margin-left: auto; color: var(--muted); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; font-size: 13.5px; }
+.setup-head .quiet { margin-left: 0; color: var(--muted); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; font-size: 13.5px; }
 .setup-head .quiet:hover { color: var(--ink); }
-.scenario-list { display: grid; gap: 8px; }
-.scenario-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 3px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; align-items: baseline; cursor: pointer; }
+/* The storylines menu (D225): a quiet bordered button like Delegate…, its list a popover over the page. */
+.story-menu { margin-left: auto; }
+.story-menu > summary { list-style: none; cursor: pointer; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--surface); color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.story-menu > summary::-webkit-details-marker { display: none; }
+.story-menu .sm-caret { color: var(--muted); }
+.story-menu > summary:hover, .story-menu[open] > summary { border-color: var(--ink); }
+.story-menu > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.story-menu .sm-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 12; box-sizing: border-box; margin: 0; width: min(480px, 100%); max-height: min(78vh, 700px); overflow: auto; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35); padding: 10px; }
+.story-menu .sm-sub { margin: 6px 2px 0; }
+@media (max-width: 640px) { .setup-head { flex-wrap: wrap; } .story-menu { order: 5; flex: 1 1 100%; margin-left: 0; } .story-menu > summary { display: block; } .setup-head .quiet { margin-left: auto; } }
+.scenario-list { display: grid; gap: 6px; }
+.scenario-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 1px 10px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; align-items: baseline; cursor: pointer; }
 .scenario-item > input { grid-row: 1 / span 3; align-self: start; margin-top: 3px; accent-color: var(--ink); }
 .scenario-item > .t, .scenario-item > .pitch, .scenario-item > .note { grid-column: 2; }
-.scenario-item .t { font-family: var(--display); font-weight: 750; font-size: 20px; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
-.scenario-item .pitch { color: var(--ink-2); font-size: 14px; line-height: 1.35; }
+.scenario-item .t { font-family: var(--display); font-weight: 750; font-size: 17px; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
+.scenario-item .pitch { color: var(--ink-2); font-size: 13.5px; line-height: 1.3; }
+.scenario-item .note { font-size: 12.5px; }
 .scenario-item:hover { border-color: var(--line-2); }
 .scenario-item.selected { background: var(--surface); border-color: var(--line-2); box-shadow: inset 4px 0 0 var(--ink), var(--shadow); }
 .scenario-item:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -2197,6 +2295,12 @@ button:disabled .kbd-hint { opacity: .5; }
 .feature-art svg { display: block; width: 800px; height: 180px; max-width: none; }
 @container (min-width: 750px) { .feature-art svg { width: 1200px; height: 270px; } }
 @container (min-width: 1000px) { .feature-art svg { width: 1600px; height: 360px; } }
+/* On a short desktop window (D225) the scene is cropped from its foot, the empty cobbles, so the whole setup fits one screen:
+   the scale stays whole pixels, only the frame is shorter. */
+@media (min-width: 641px) and (max-height: 860px) {
+  @container (min-width: 1000px) { .feature-art { height: 300px; } }
+  @container (min-width: 750px) and (max-width: 999px) { .feature-art { height: 226px; } }
+}
 .feature-copy { display: grid; gap: 6px; align-content: center; padding: 6px 18px 18px; color: #f3ead8; }
 .feature-copy .label { color: #d8b878; margin: 0; }
 .feature-copy .event-title { color: #fff4de; font-size: clamp(30px, 5.6cqi, 46px); line-height: .98; margin: 0; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
@@ -2252,15 +2356,6 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
   .setup-actions .primary { padding: 10px 16px; }
   .setup { padding-bottom: 76px; }
   html:has(.setup-actions) { scroll-padding-bottom: 92px; }
-  .scenario-list { gap: 6px; }
-  .scenario-item { padding: 9px 12px; gap: 2px 10px; }
-  .scenario-item .t { font-size: 18px; }
-  .scenario-item .pitch { font-size: 13.5px; }
-  /* Five scenarios (I242): on a phone only the chosen one keeps its pitch on screen, so the scene and its challenge stay
-     above the Start bar; the others' pitches stay in their labels for screen readers. */
-  .scenario-item { position: relative; }
-  .scenario-item:not(.selected) > .pitch { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-  .scenario-item > .note { display: none; }
     .segmented { display: flex; width: auto; } .segmented .seg { flex: 1; text-align: center; padding: 8px 6px; }
 }
 /* Once, the first time a scene is drawn (D154): the bulbs come up (the D152 reveal) and the snow settles in five seconds. */
@@ -2540,6 +2635,8 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 .min-plot .mp-ideal { fill: var(--ink-2); }
 .min-plot .mp-col:hover .mp-range { fill: var(--ink-2); }
 .ft-row .sp-bar { display: inline-block; vertical-align: middle; width: calc(var(--w, 0) * 40px); height: 6px; margin-right: 6px; border-radius: 3px; background: var(--ink-2); }
+.ft-row .sp-side { display: block; white-space: nowrap; }
+.ft-sp-note { margin-top: 4px; }
 @media (max-width: 640px) { .fill-strip { white-space: normal; flex-wrap: wrap; } }
 /* The Office's status in one flat line; Talent a small button in the label's column, the week's changes beside it. */
 .office-status { margin: 0; }
@@ -2638,6 +2735,7 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 .paper-clipping.compact .story { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .fp-col .paper { margin-bottom: 12px; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 .evidence .paper { margin: 4px 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
+/* UI */
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

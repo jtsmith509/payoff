@@ -1,0 +1,291 @@
+/* The frame's, home screen's and panels' styles (hub step 1), inlined by build.ts at the UI marker in page.html. */
+
+/* ---- the top bar (spec §1, §7): a navy band, a gold rule and a red under-rule, edge to edge ---- */
+header.topbar {
+  --ink: var(--p-on-band); --ink-2: var(--p-on-band); --muted: color-mix(in srgb, var(--p-on-band) 75%, transparent);
+  --line-2: color-mix(in srgb, var(--p-on-band) 40%, transparent); --accent-text: var(--p-on-band); --focus: #f2c46b;
+  position: relative; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 0;
+  color: var(--p-on-band); border-bottom: 7px solid transparent;
+  /* The band and its two rules, painted past the page's gutters without widening it. */
+  border-image: linear-gradient(to bottom, var(--p-band) calc(100% - 7px), var(--p-gold) calc(100% - 7px) calc(100% - 3px), var(--p-red) calc(100% - 3px)) fill 0 / 0 / 0 100vmax;
+}
+@media (min-width: 761px) { header.topbar { position: sticky; top: 0; } }
+.tb-brand { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 0 1 auto; }
+header.topbar .crest { width: 48px; min-width: 48px; height: 48px; padding: 0; border: 2px solid var(--p-gold); border-radius: 50%; background: var(--p-red); color: var(--p-on-red);
+  box-shadow: 0 0 0 3px var(--p-band), 0 0 0 4px var(--p-gold); font-size: 15px; letter-spacing: .02em; }
+header.topbar button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 5px; }
+.tb-title { display: grid; gap: 1px; min-width: 0; }
+.tb-title .promo { font-family: var(--display); font-weight: 800; font-size: 21px; line-height: 1.05; text-transform: uppercase; letter-spacing: .04em; color: var(--p-on-band); }
+.tb-when { font-size: 13px; opacity: .85; }
+.tb-week b { font-weight: 700; font-variant-numeric: tabular-nums; }
+#mast-dates::before { content: '· '; }
+.tb-next .stat, .more-facts .stat { white-space: normal; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; }
+.tb-next .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
+/* The next show's label over its date, as the stats' labels sit over their figures, so the bar keeps one row at 1280 px. */
+.tb-next { flex: 0 1 auto; min-width: 0; max-width: 210px; }
+.tb-stats { display: flex; align-items: flex-end; gap: 22px; margin-left: auto; }
+.tb-stat { display: grid; gap: 1px; white-space: nowrap; }
+.tb-stat small { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
+.tb-stat b { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+
+/* ---- the week button (spec §4): the frame's one primary; rust red, a gold edge, a hard shadow, stamped capitals ---- */
+/* When the bar wraps, the button keeps to the right-hand end of its row, the menu after it (spec §9: the week button is
+   the first stop after the brand). Its live region sits inside it, not past its edge. */
+header.topbar .tb-act { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.week-button { position: relative; }
+.week-button > .visually-hidden { left: 0; top: 0; }
+.week-button button.primary { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 8px 22px; border: 2px solid var(--p-gold); border-radius: 0;
+  background: var(--p-red); color: var(--p-on-red); box-shadow: 3px 3px 0 #05080f; font-family: var(--display); font-weight: 800; font-size: 19px; line-height: 1.1; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+/* The second line: what pressing does or where it stops, in the body face, smaller and never stamped. */
+.week-button .week-sub { max-width: 40ch; white-space: normal; text-wrap: balance; font-family: var(--body); font-weight: 600; font-size: 12px; letter-spacing: 0; text-transform: none; opacity: .92; }
+.week-button button.primary:hover { border-color: var(--p-gold); filter: brightness(1.08); }
+.week-button button.primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #05080f; }
+.week-button button.primary:focus-visible { outline: 3px solid #f2c46b; outline-offset: 3px; }
+
+/* ---- sheets on a native disclosure: the menu (☰) and, on a phone, More ---- */
+.frame-sheet { position: relative; }
+.frame-sheet > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px;
+  border: 1px solid var(--line-2); color: var(--p-on-band); font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
+.frame-sheet > summary::-webkit-details-marker { display: none; }
+.frame-sheet > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.frame-sheet[open] > summary { border-color: var(--p-on-band); }
+.sheet-body {
+  --ink: var(--p-ink); --ink-2: var(--p-ink); --muted: var(--p-muted); --line-2: color-mix(in srgb, var(--p-ink) 40%, transparent); --accent-text: var(--p-red); --focus: var(--p-red);
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; display: grid; gap: 10px; min-width: 230px; padding: 14px 16px;
+  background: var(--p-card); color: var(--p-ink); border: 2px solid var(--p-ink); outline: 1px solid var(--p-ink); outline-offset: -6px; box-shadow: var(--p-shadow); text-align: left; }
+.sheet-body button.link { font-size: 14px; padding: 4px 0; }
+.menu-facts { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line-2); }
+:root[data-motion="on"] .frame-sheet[open] > .sheet-body { animation: sheet-in .18s ease-out; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---- the tabs (spec §1, §7): folder tabs on the paper, below the top bar ---- */
+nav.frame-tabs { display: flex; gap: 4px; margin: 0 0 16px; padding-top: 14px; border-bottom: 2px solid var(--p-ink); overflow-x: auto; scrollbar-width: none; }
+nav.frame-tabs::-webkit-scrollbar { display: none; }
+nav.frame-tabs .tab { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; margin-bottom: -2px; padding: 9px 16px; border: 2px solid var(--p-ink); border-bottom: 0; border-radius: 0;
+  background: var(--p-tab); color: var(--p-ink); font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
+nav.frame-tabs .tab:hover:not(:disabled) { border-color: var(--p-ink); background: var(--p-paper); }
+nav.frame-tabs .tab[aria-pressed="true"] { background: var(--p-paper); color: var(--p-red); border-bottom: 2px solid var(--p-paper); }
+nav.frame-tabs .mark, nav.bottombar .mark { font-family: var(--body); letter-spacing: 0; text-transform: none; }
+
+/* ---- narrow desktops (761–900 px): the same bar, tighter, its rows wrapping inside it ---- */
+@media (min-width: 761px) and (max-width: 900px) {
+  header.topbar { gap: 8px 16px; padding: 10px 0; }
+  header.topbar .crest { width: 40px; min-width: 40px; height: 40px; font-size: 13px; }
+  .tb-title .promo { font-size: 18px; }
+  .tb-stats { gap: 16px; }
+  .tb-stat small { font-size: 10px; }
+  .tb-stat b { font-size: 20px; }
+  .week-button button.primary { font-size: 16px; padding: 9px 16px; min-height: 44px; }
+  nav.frame-tabs .tab { padding: 8px 10px; font-size: 14px; }
+}
+
+/* ---- the page under the frame ---- */
+.frame-banners { display: grid; gap: 8px; margin: 0 0 12px; }
+.step-strip { margin: 0 0 6px; }
+.view-line { margin: 8px 0 16px; }
+/* A page's action row is in the page now (hub T4), at the end of its content: the week button is the way on. */
+.action-bar.page-actions { position: static; box-shadow: none; }
+html { scroll-padding-top: calc(var(--top-h, 0px) + 8px); }
+html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); }
+
+/* ---- the phone (the frame's 760 px rule; the old pages keep their 640 px ones): the bar shrinks; the week button and the tabs dock at the bottom ---- */
+@media (max-width: 760px) {
+  html { scroll-padding-top: 0; scroll-padding-bottom: calc(var(--dock-h, 0px) + 12px); }
+  #app:has(.week-dock) { padding-bottom: calc(var(--dock-h, 0px) + 24px); }
+  header.topbar { gap: 8px 12px; padding: 10px 0; margin-bottom: 8px; flex-wrap: nowrap; }
+  /* Until the frame re-renders for the new width (a media change is heard at the next frame), the desktop's own pieces keep out of the way. */
+  header.topbar .tb-next, header.topbar [data-stat="countdown"], header.topbar .tb-act, nav.frame-tabs { display: none; }
+  /* Spec §1: the bar shrinks to the crest, the week, cash and Prestige (the crest's name says the promotion); the crest a thumb's size (§9). */
+  header.topbar .tb-title .promo, header.topbar #mast-dates { display: none; }
+  header.topbar .crest { width: 44px; min-width: 44px; height: 44px; font-size: 13px; }
+  .tb-brand { flex: 1 1 auto; gap: 12px; }
+  .tb-when { font-size: 15px; opacity: 1; }
+  .tb-stats { gap: 12px; flex: none; }
+  .tb-stat small { font-size: 10px; }
+  .tb-stat b { font-size: 18px; }
+  .week-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; padding: 10px max(16px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(16px, env(safe-area-inset-left, 0px));
+    background: var(--p-band); color: var(--p-on-band); border-top: 4px solid var(--p-gold);
+    --ink: var(--p-on-band); --ink-2: var(--p-on-band); --line-2: color-mix(in srgb, var(--p-on-band) 40%, transparent); --focus: #f2c46b; }
+  /* Full width, so a long label (On to Week 47 · Nov. 17–22, 1952 · big show) wraps rather than widening the page. */
+  .week-dock .week-button button.primary { width: 100%; font-size: 19px; white-space: normal; text-wrap: balance; }
+  .week-dock .week-button .week-sub { max-width: 100%; font-size: 13px; }
+  nav.bottombar { display: flex; justify-content: space-around; align-items: stretch; gap: 2px; padding: 4px 0 6px; }
+  nav.bottombar .tab, nav.bottombar .frame-sheet > summary { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 56px; min-height: 48px; padding: 6px 8px;
+    background: none; border: 0; border-radius: 0; color: var(--p-on-band); font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+  nav.bottombar .tab[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--p-gold); }
+  nav.bottombar .tab .mark { position: absolute; top: 0; right: 0; }
+  nav.bottombar > .tab .mark { color: var(--p-on-band); }
+  .more .sheet-body { position: fixed; left: 0; right: 0; top: auto; bottom: var(--dock-h, 0px); max-height: 70vh; overflow: auto; min-width: 0; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 18px;
+    border-width: 2px 0 0; outline: 0; box-shadow: 0 -8px 20px -12px rgba(0, 0, 0, .5); }
+  :root[data-motion="on"] .more[open] > .sheet-body { animation: sheet-up .18s ease-out; }
+  .more-views { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  nav.bottombar .more-views .tab { flex-direction: row; min-height: 48px; justify-content: flex-start; padding: 10px 14px; border: 2px solid var(--p-ink); background: var(--p-tab); color: var(--p-ink); font-family: var(--display); font-weight: 700; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; }
+  nav.bottombar .more-views .tab[aria-pressed="true"] { box-shadow: none; background: var(--p-paper); color: var(--p-red); }
+  .more-facts { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+  .more-facts .tb-stat { display: flex; align-items: baseline; gap: 8px; }
+  .more-facts .tb-stat b { font-size: 18px; }
+  .more-menu { display: grid; gap: 6px; }
+  .more-menu button.link { min-height: 44px; font-size: 15px; }
+  .delegate-menu .dm-panel { bottom: calc(var(--dock-h, 0px) + 8px); }
+}
+@media (min-width: 761px) { .week-dock { display: none; } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .sheet-body { animation: none !important; } }
+
+/* ---- Home's calls (spec §2, §7): a handbill of the week's decisions, each a card with its stamp and one Open ---- */
+.home-calls { margin-bottom: 16px; }
+.calls-box { display: grid; gap: 10px; padding: 14px 16px 16px; background: var(--p-card); border: 2px solid var(--p-ink); outline: 1px solid var(--p-ink); outline-offset: -6px; box-shadow: var(--p-shadow); }
+.calls-head { margin: 0; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .05em; text-transform: uppercase; }
+.call-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.call-card { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 10px; border: 1px solid var(--line-2); background: var(--p-paper); }
+.call-card.stamp-owed { border-left: 4px solid var(--p-red); }
+.call-card.stamp-waiting { opacity: .62; border-style: dashed; }
+.call-pic { display: grid; place-items: center; width: 48px; height: 48px; border: 2px solid var(--p-paper); outline: 1px solid var(--line-2); background: var(--p-tab); overflow: hidden; }
+.call-pic svg { display: block; width: 48px; height: 48px; filter: sepia(.15); }
+.call-pic .icw svg { width: 22px; height: 22px; }
+.call-text { display: grid; gap: 1px; min-width: 0; }
+.call-name { font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
+.call-line { font-size: 13px; color: var(--p-muted); }
+.call-stamp { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1.5px solid currentColor; font-family: var(--display); font-weight: 700; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.call-stamp.stamp-owed { color: var(--p-red); }
+.call-stamp.stamp-yours { color: var(--p-ink); }
+.call-stamp.stamp-waiting, .call-stamp.stamp-optional { color: var(--p-muted); border-style: dashed; }
+.call-open { min-height: 44px; min-width: 64px; }
+@media (max-width: 760px) {
+  .call-card { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  .call-stamp { grid-column: 2; justify-self: start; }
+  .call-open { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* ---- the home screen (spec §2, the approved poster mock): the big panel and the calls side by side, five tiles beneath ---- */
+#home.layout { max-width: 1180px; }
+.home-strips { display: grid; gap: 10px; margin: 0 0 14px; }
+.home-strips > div { display: contents; }
+.home-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.home-grid > .big-panel { grid-column: 1 / 4; }
+.home-grid > .home-calls { grid-column: 4 / 6; margin: 0; }
+/* The night: the arena painting behind, darkened at the top for the night line; the busts framed like poster stills. */
+.big-panel { position: relative; display: flex; flex-direction: column; min-height: 400px; color: var(--p-ink);
+  background: var(--p-band) var(--big-art, none) center 40% / cover no-repeat; border: 3px solid var(--p-ink); box-shadow: 5px 5px 0 var(--p-ink); }
+.big-panel::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(14, 21, 38, .72), rgba(14, 21, 38, .18) 34%, rgba(14, 21, 38, 0) 58%); }
+.big-panel > * { position: relative; }
+.big-night { margin: 0; padding: 16px 20px 0; color: #f6ecd6; font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: .07em; text-transform: uppercase; text-shadow: 0 1px 2px #000; }
+.face-off { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; padding: 10px 20px 0; }
+.face-off .fo-side { margin: 0; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.fo-bust { display: block; width: 170px; max-width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border: 4px solid #f1e8d4; outline: 2px solid #1c2742; box-shadow: 4px 4px 0 rgba(0, 0, 0, .45); background: #e4d7ba; filter: sepia(.25) contrast(1.05); }
+.fo-bust img, .fo-bust svg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.fo-side figcaption { margin-top: 8px; padding: 5px 10px; max-width: 100%; text-align: center; background: #f1e8d4; color: #1c2742; border: 2px solid #1c2742; }
+.fo-meta { display: block; color: #a2312a; font-weight: 700; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.fo-name { display: block; font-family: var(--display); font-size: 22px; line-height: 1.05; text-transform: uppercase; overflow-wrap: anywhere; }
+.fo-vs { align-self: center; margin-bottom: 40px; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 54px; color: #a2312a; -webkit-text-stroke: 2px #f1e8d4; text-shadow: 3px 3px 0 #1c2742; }
+.big-foot { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: auto; padding: 12px 20px; background: var(--p-card); border-top: 3px double var(--p-ink); }
+.big-office-first .big-foot { margin-top: auto; }
+.big-chips { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; }
+.big-chip dt { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--p-muted); }
+.big-chip dd { margin: 0; font-family: var(--display); font-weight: 800; font-size: 21px; font-variant-numeric: tabular-nums; }
+.big-line { flex: 1 1 220px; margin: 0; font-family: var(--display); font-weight: 800; font-size: 19px; letter-spacing: .03em; text-transform: uppercase; }
+/* A feud's planned end (spec §2): the call's own note, on its own row of the foot, its Keep it going a 44px link. */
+.big-end { flex: 1 0 100%; margin: 0; color: var(--p-red); font-weight: 700; }
+.big-end .link { min-height: 44px; font-weight: 700; }
+.big-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
+.big-act { min-height: 44px; }
+.big-delegate { display: contents; }
+/* Delegate… opens down from the big panel's foot, over the tiles, not up into the face-off. */
+@media (min-width: 641px) { .big-panel .delegate-menu { position: static; } .big-panel .delegate-menu .dm-panel { top: calc(100% + 8px); bottom: auto; left: 0; right: 0; width: auto; } }
+.big-plan, .big-receipt { padding: 0 12px 12px; background: var(--p-card); }
+.big-receipt > div > .panel.desk { margin: 0; box-shadow: none; }
+.home-other > summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-2); cursor: pointer; font-weight: 600; }
+.home-other-body { display: grid; gap: 10px; justify-items: start; padding: 10px 0 0; }
+/* The tiles: each a small poster card that opens its page; the Courier's carries last week's line. */
+.tile { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 190px; min-width: 0; margin: 0; padding: 14px 16px; text-align: left; font: inherit; color: var(--p-ink);
+  background: var(--p-card); border: 2px solid var(--p-ink); box-shadow: 4px 4px 0 var(--p-ink); outline: 1px solid var(--p-ink); outline-offset: -7px; border-radius: 0; cursor: pointer; }
+button.tile:hover { background: var(--p-paper); }
+.tile-courier { cursor: auto; }
+.tile-head { display: block; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--p-ink); color: var(--p-red); font-family: var(--display); font-weight: 800; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
+.tile-name { display: block; font-family: var(--display); font-size: 18px; line-height: 1.05; text-transform: uppercase; overflow-wrap: anywhere; }
+.tile-figure { display: block; font-family: var(--display); font-weight: 800; font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; }
+.tile-weeks .tile-figure { display: inline; }
+.tile small { font-size: 12px; color: var(--p-muted); }
+.tile-line { font-size: 13px; }
+.tile-row { display: flex; gap: 10px; align-items: center; }
+.tile-face svg, .tile-pair svg { display: block; border: 2px solid var(--p-ink); filter: sepia(.25); }
+.tile-pair { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.tile-pair i { font-family: var(--display); font-weight: 800; font-style: normal; }
+.tile-bar { display: block; height: 10px; margin: 6px 0 2px; overflow: hidden; background: var(--p-tab); border: 1px solid var(--p-ink); }
+.tile-bar > span { display: block; height: 100%; background: repeating-linear-gradient(135deg, var(--p-red) 0 6px, #b8453c 6px 9px); }
+.tile-cols { display: block; width: 100%; height: 40px; margin-top: auto; }
+.tile-cols rect { fill: color-mix(in srgb, var(--p-ink) 35%, transparent); }
+.tile-cols rect.now { fill: var(--p-ink); }
+.tile-courier-body { display: grid; gap: 6px; }
+.tile-courier-body .fp-photo { margin: 0 -16px; }
+.tile-courier-body .fp-photo svg { display: block; width: 100%; height: 92px; object-fit: cover; filter: sepia(.6) contrast(1.1); border-bottom: 2px solid var(--p-ink); }
+.tile-courier-body .fp-photo figcaption { display: none; }
+.tile-courier .last-week-line { margin: 0; padding: 0; border: 0; background: none; }
+.tile-courier #lw-headline { font-family: 'Old Standard TT', Georgia, serif; font-size: 19px; }
+@media (max-width: 1000px) and (min-width: 761px) {
+  .home-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .home-grid > .big-panel, .home-grid > .home-calls { grid-column: 1 / -1; }
+  .home-grid > .tile { grid-column: span 2; }
+  .home-grid > .tile:nth-last-child(-n+2) { grid-column: span 3; }
+}
+/* A phone (B5): the big panel, the calls, then the tiles two across with the Courier full width. */
+@media (max-width: 760px) {
+  .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .home-grid > .big-panel, .home-grid > .home-calls, .home-grid > .tile-courier { grid-column: 1 / -1; }
+  /* Spec Goals: at 360 × 800 the night line, the face-off and the first call's title clear the week button. The
+     caption overlaps the foot of its portrait, as on the approved phone mock, and the chips run on one line. */
+  .big-panel { min-height: 0; }
+  .big-night { font-size: 14px; padding: 10px 14px 0; }
+  .face-off { padding: 6px 10px 0; gap: 4px; }
+  .fo-bust { width: 108px; }
+  .fo-side figcaption { position: relative; margin-top: -18px; padding: 3px 8px; }
+  .fo-meta { font-size: 10px; letter-spacing: .06em; }
+  .fo-name { font-size: 17px; }
+  .fo-vs { font-size: 32px; margin-bottom: 34px; }
+  .big-foot { gap: 8px 14px; padding: 8px 14px 10px; }
+  .big-chips { gap: 4px 16px; }
+  .big-chip dt { font-size: 10px; }
+  .big-chip dd { font-size: 17px; }
+  .big-acts { margin-left: 0; width: 100%; }
+  .home-strips { gap: 6px; margin-bottom: 10px; }
+  .home-calls { margin-bottom: 12px; }
+  .calls-box { gap: 8px; padding: 8px 12px 12px; }
+  .calls-head { font-size: 18px; }
+  .tile { min-height: 170px; padding: 12px; }
+  .tile-figure { font-size: 30px; }
+}
+
+/* ---- panels (spec §3, A2): a native dialog over the dimmed page; desk-wide on a desktop, the call's 480 px; a sheet on a phone ---- */
+dialog.panel {
+  --ink: var(--p-ink); --ink-2: var(--p-ink); --muted: var(--p-muted);
+  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; width: min(940px, calc(100vw - 48px)); max-width: none; height: 100%; max-height: none;
+  flex-direction: column; gap: 0; overflow: hidden; background: var(--p-paper) var(--p-stock) repeat; background-blend-mode: multiply; color: var(--p-ink);
+  border: 0; border-left: 2px solid var(--p-ink); box-shadow: -6px 0 0 color-mix(in srgb, var(--p-ink) 35%, transparent);
+}
+dialog.panel[data-kind="call"] { width: min(480px, calc(100vw - 48px)); }
+dialog.panel[open] { display: flex; }
+dialog.panel:not([open]) { display: none; }
+dialog.panel::backdrop { background: rgba(5, 8, 15, .5); }
+/* While a panel, a file or any other modal dialog is open, the page behind holds still (the owner in Safari, I343): the wheel
+   over a panel's header or the dimmed page scrolled the page, and Safari's scroll gesture then stayed with the page. No
+   scrollbar gutter is kept: it narrows the viewport that a phone's bottom sheet spans. */
+:root:has(dialog:modal) { overflow: hidden; }
+.panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--p-band); color: var(--p-on-band); border-bottom: 4px solid var(--p-gold); }
+.panel-head h2 { margin: 0; min-width: 0; font-family: var(--display); font-weight: 800; font-size: 22px; line-height: 1.1; letter-spacing: .05em; text-transform: uppercase; color: var(--p-on-band); }
+.panel-head h2:focus-visible { outline: 2px solid #f2c46b; outline-offset: 4px; }
+.panel-close { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 1px solid color-mix(in srgb, var(--p-on-band) 50%, transparent); border-radius: 0; background: none; color: var(--p-on-band); font-size: 18px; }
+.panel-close:focus-visible { outline: 2px solid #f2c46b; outline-offset: 2px; }
+/* The body is the containing block of what's positioned inside it (visually hidden text among them), so nothing escapes
+   its scroll to make the dialog scroll under its header when a control is scrolled into view (hub T8). */
+.panel-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 14px; align-content: start; padding: 16px 20px 28px; }
+.panel-body > * { min-width: 0; }
+.off-step .receipt { margin: 0; }
+:root[data-motion="on"] dialog.panel[open] { animation: panel-in .18s ease-out; }
+@keyframes panel-in { from { transform: translateX(100%); } }
+@media (max-width: 760px) {
+  dialog.panel, dialog.panel[data-kind="call"] { inset: auto 0 0 0; width: 100%; height: auto; max-height: 92vh; border-left: 0; border-top: 2px solid var(--p-ink); box-shadow: 0 -8px 20px -12px rgba(0, 0, 0, .5); }
+  .panel-head { padding: 10px 16px; }
+  .panel-body { padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  :root[data-motion="on"] dialog.panel[open] { animation-name: sheet-up; }
+}
+@media (prefers-reduced-motion: reduce) { dialog.panel { animation: none !important; } }

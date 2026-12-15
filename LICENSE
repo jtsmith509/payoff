@@ -27,5 +27,8 @@ Each file holds that typeface's copyright notice and the full licence text, as
 published in its Fontsource package. The licence lets the fonts be bundled with
 software, sold or not, provided that notice and licence come with them.
 
+The web build also bundles Preact 11.2.0 (https://preactjs.com), licensed under the MIT
+License: third-party/preact/LICENSE.
+
 Build and test tools (esbuild, TypeScript, Vitest, ESLint, Playwright and others)
 are used to build and check the game and are not included in it.

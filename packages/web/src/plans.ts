@@ -96,15 +96,30 @@ export function planText(p: Plan, ctx: Pick<PlanContext, 'name'>, show: (week: n
   }
 }
 
+/** Leaving or gone for good, as a one-wrestler plan reads it; anything else is a week out. */
+const DEPARTED = /left|leaving|retired|released|finished/;
 /**
  * A plan a wrestler can't work for this week (Codex R10): a feud plan can't be kept, and a wrestler who has left can't be
  * protected or given a win. Known at the Office as well as the Cards.
  */
 export function unavailableConflict(p: Plan, ctx: Pick<PlanContext, 'name' | 'unavailable'>): PlanConflict | null {
   const out1 = p.who.map((id) => [id, ctx.unavailable?.(id) ?? null] as const).find(([, why]) => why !== null);
-  if (!out1 || !(p.who.length === 2 || /left|leaving|retired|released/.test(out1[1]!))) return null;
+  if (!out1 || !(p.who.length === 2 || DEPARTED.test(out1[1]!))) return null;
   const [x, y] = p.who.map(ctx.name);
   return { plan: p, text: p.who.length === 2 ? `${ctx.name(out1[0])} ${out1[1]}, so ${x} and ${y} can't be booked together and this plan can't be kept.` : `${ctx.name(out1[0])} ${out1[1]}, so this plan can't be kept.` };
+}
+/**
+ * Why the headliner's pair can't headline, in the big-date tile's words, or null while it still can: a wrestler who has
+ * left ("Hale has left") or is leaving this week ("Hale is leaving"), or both gone ("Hale and Boyle can no longer be
+ * booked"). A week out (hurt, suspended, away) is no reason: the plan still stands. The 0.66.0 playtest (proposal A): the
+ * tile said "Headliner chosen" over a plan whose wrestler had left. Stopgap: proposal B's plan check replaces this.
+ */
+export function headlinerOut(who: readonly string[], name: (id: string) => string, unavailable: (id: string) => string | null): string | null {
+  const gone = who.map((id) => [id, unavailable(id)] as const).filter((x): x is readonly [string, string] => x[1] !== null && DEPARTED.test(x[1]));
+  if (!gone.length) return null;
+  if (gone.length > 1) return `${who.map(name).join(' and ')} can no longer be booked`;
+  const [id, why] = gone[0]!;
+  return `${name(id)} ${/^is /.test(why) ? 'is leaving' : 'has left'}`;
 }
 /**
  * Where this week's cards break a running plan, each with a one-click fix when there is one. `week` is the week the

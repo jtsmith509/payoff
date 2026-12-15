@@ -3,9 +3,10 @@
  * the card (before or after a match), and what each does to the speaker's Star Power, the feud's heat and his grades.
  */
 import { describe, expect, it } from 'vitest';
+import { loadPinnedConstants } from '@payoff/constants';
 import {
   PROMO_AFTER_LOSS_TERM, PROMO_AFTER_WIN, PROMO_MATCH_EXPOSURE, PROMO_OFFSIDE_COST, PROMO_REPEAT_FADE, PROMO_SELF_EXPOSURE,
-  PROMO_TONE_DRIVER, cardShapeProblems, chapterValue, promoExposureMult, promoHeatPart, promoProblems, promoTerm, toneDrivers, withPromos,
+  PROMO_CLOSER_LIFT, PROMO_OPENER_LIFT, PROMO_TONE_DRIVER, cardShapeProblems, openerStars, promoLifts, promoSpot, withPromoEnds, chapterValue, promoExposureMult, promoHeatPart, promoProblems, promoTerm, toneDrivers, withPromos, fitPromos,
   type Card, type Division, type PromoCtx, type SegmentBooking,
 } from '../src/index';
 
@@ -150,5 +151,91 @@ describe('promoHeatPart: what one promo adds to its pair’s heat chapter (final
   it('a match push counts in full; after his own loss with heat, it sells harder', () => {
     expect(promoHeatPart({ wrestlerId: 'a' }, matches, 'face', true)).toEqual({ term: 1, showUp: 0 });
     expect(promoHeatPart({ wrestlerId: 'a', tone: 'heat', at: { after: 'm1' } }, matches, 'face', true)).toEqual({ term: 1 + PROMO_AFTER_LOSS_TERM, showUp: 0 });
+  });
+});
+
+describe('the promo ends (D218)', () => {
+  const ms = [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }];
+  it('promoSpot: before the first bout opens the show, after the main event closes it', () => {
+    expect(promoSpot({ at: { before: 'm1' } }, ms)).toBe('opens');
+    expect(promoSpot({ at: { after: 'm3' } }, ms)).toBe('closes');
+    expect(promoSpot({ at: { after: 'm1' } }, ms)).toBeNull();
+    expect(promoSpot({ at: { before: 'm3' } }, ms)).toBeNull();
+    expect(promoSpot({ at: { before: 'm2' } }, ms)).toBeNull();
+    expect(promoSpot({}, ms)).toBeNull();
+    expect(promoSpot({ at: { before: 'gone' } }, ms)).toBeNull();
+  });
+  it('promoSpot: on a one-bout card, before opens and after closes', () => {
+    expect(promoSpot({ at: { before: 'm1' } }, [{ id: 'm1' }])).toBe('opens');
+    expect(promoSpot({ at: { after: 'm1' } }, [{ id: 'm1' }])).toBe('closes');
+    expect(promoSpot({ at: { after: 'm1' } }, [])).toBeNull();
+  });
+  it('promoLifts: only with both rules; the sweep values when set', () => {
+    expect(promoLifts({})).toBeNull();
+    expect(promoLifts({ promos: { version: 1 } })).toBeNull();
+    expect(promoLifts({ promoEnds: { version: 1 } })).toBeNull();
+    expect(promoLifts({ promos: { version: 1 }, promoEnds: { version: 1 } })).toEqual({ opener: PROMO_OPENER_LIFT, closer: PROMO_CLOSER_LIFT });
+    expect(promoLifts({ promos: { version: 1 }, promoEnds: { version: 1, opener: 1.1, closer: 0.05 } })).toEqual({ opener: 1.1, closer: 0.05 });
+  });
+  it('withPromoEnds adds the rules', () => {
+    expect(withPromoEnds(withPromos({ week: 1 } as never)).promoEnds).toEqual({ version: 1 });
+  });
+  it('the sizes are small lifts', () => {
+    expect(PROMO_OPENER_LIFT).toBeGreaterThan(1);
+    expect(PROMO_OPENER_LIFT).toBeLessThan(PROMO_BEFORE_LIFT_MAX);
+    expect(PROMO_CLOSER_LIFT).toBeGreaterThan(0);
+    expect(PROMO_CLOSER_LIFT).toBeLessThan(0.1);
+  });
+  it('the opener is noticeable (the owner, 2026-12-14: "Make it noticeable"): +0.05★ or more on a typical first bout', () => {
+    const c = loadPinnedConstants();
+    // The median night's first bout reads about 1.5★ (`sim promos --policy ends`, seeds 1–40: at ×1.06, a lift that adds
+    // +0.050★ at 1.5★, 49% of 10,400 first bouts gained +0.05★ or more).
+    expect(openerStars(1.5, PROMO_OPENER_LIFT, c)).toBeGreaterThanOrEqual(0.05);
+    expect(openerStars(2, PROMO_OPENER_LIFT, c)).toBeGreaterThanOrEqual(0.1);
+  });
+  it('openerStars: what a rating lift adds at a star level', () => {
+    const c = loadPinnedConstants();
+    expect(openerStars(2.5, 1, c)).toBeCloseTo(0, 12);
+    const mid = openerStars(2.5, 1.05, c);
+    expect(mid).toBeGreaterThan(0);
+    expect(openerStars(0.3, 1.05, c)).toBeLessThan(mid);
+    expect(openerStars(4.9, 1.05, c)).toBeLessThan(mid);
+    expect(openerStars(5, 1.05, c)).toBe(0);
+    expect(openerStars(0, 1.05, c)).toBe(0);
+    // Below about 0.82★ the star scale's inverse reads a negative rating, which no bout has: never a negative lift.
+    expect(openerStars(0.5, 1.05, c)).toBe(0);
+    expect(openerStars(0.8, PROMO_OPENER_LIFT, c)).toBeGreaterThanOrEqual(0);
+  });
+});
+const PROMO_BEFORE_LIFT_MAX = 1.2;
+
+describe('fitPromos: promos follow the bouts they sit beside (the held Cards after an Office change)', () => {
+  const div: Record<string, Division> = { A: 'men', B: 'men', C: 'men', D: 'men', E: 'men', F: 'men' };
+  const ctx: PromoCtx = { bookable: (id) => id in div, division: (id) => div[id] };
+  const sg = (o: Partial<SegmentBooking> & { wrestlerId: string }): SegmentBooking => ({ id: `s-${o.wrestlerId}`, focus: 'match', tone: 'over', ...o });
+  const booker = [{ id: 'k-1', wrestlers: ['A', 'B'] }, { id: 'k-2', wrestlers: ['C', 'D'] }] as unknown as Card['matches'];
+  // The owner's bouts in the same slots: k-1 is now C vs E, k-2 is A vs F; B and D are off the card.
+  const mine = [{ id: 'k-1', wrestlers: ['C', 'E'] }, { id: 'k-2', wrestlers: ['A', 'F'] }] as unknown as Card['matches'];
+  it("the booker's promos, placed by his bouts, are legal again on the owner's bouts", () => {
+    const segs = [sg({ wrestlerId: 'A', at: { after: 'k-1' } }), sg({ wrestlerId: 'C', at: { after: 'k-2' } })];
+    expect(promoProblems({ id: 'k', matches: mine, segments: segs }, true, ctx)).not.toEqual([]);
+    const fit = fitPromos(segs, mine);
+    expect(promoProblems({ id: 'k', matches: mine, segments: fit }, true, ctx)).toEqual([]);
+    // Each moves to the speaker's own bout, the same side of it.
+    expect(fit.map((s) => s.at)).toEqual([{ after: 'k-2' }, { after: 'k-1' }]);
+  });
+  it('a place that still holds is kept, a before-promo aimed at a wrestler in the bout included', () => {
+    const segs = [sg({ wrestlerId: 'A', at: { after: 'k-2' } }), sg({ wrestlerId: 'E', targetId: 'F', at: { before: 'k-2' } })];
+    expect(fitPromos(segs, mine)).toEqual(segs);
+  });
+  it('a promo-only speaker keeps his promo and loses only a place that no longer holds', () => {
+    const segs = [sg({ wrestlerId: 'B', at: { after: 'k-1' } }), sg({ wrestlerId: 'D' })];
+    const fit = fitPromos(segs, mine);
+    expect(fit).toEqual([sg({ wrestlerId: 'B' }), sg({ wrestlerId: 'D' })]);
+    expect(promoProblems({ id: 'k', matches: mine, segments: fit }, true, ctx)).toEqual([]);
+  });
+  it('a booker reading the same bouts changes nothing', () => {
+    const segs = [sg({ wrestlerId: 'A', at: { after: 'k-1' } }), sg({ wrestlerId: 'D', at: { before: 'k-2' } })];
+    expect(fitPromos(segs, booker)).toEqual(segs);
   });
 });

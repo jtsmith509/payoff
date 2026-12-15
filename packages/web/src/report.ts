@@ -2,7 +2,7 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { JUDGED_EPISODES, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -21,12 +21,14 @@ export interface NightLine {
   money?: NightMoney;
   /** Its promos under the promo rules (D211; absent without them and in older saves), in the card's order. */
   promos?: PromoNight[];
+  /** The promo ends (D218): the share a closing promo on the town's last show added to this night's crowd (absent when none did). */
+  closerLift?: number;
 }
 /**
  * A promo on a night (D211): what it did over the week (the engine sums a promo over the nights it ran), whether it went
  * on that night, and its speaker's and target's names as they were.
  */
-export type PromoNight = PromoEffect & { who: string; target: string | null };
+export type PromoNight = PromoEffect & { who: string; target: string | null; /** A closer's towns by name as they were (D218), in its `closed.towns` order. */ closedTowns?: string[] };
 /** A night's running order, opener first: each promo before or after the bout it was placed by, an unplaced one last. */
 export function nightRows(n: NightLine): Array<{ kind: 'bout'; m: MatchLine } | { kind: 'promo'; p: PromoNight }> {
   const ps = n.promos ?? [];
@@ -39,7 +41,8 @@ export function nightRows(n: NightLine): Array<{ kind: 'bout'; m: MatchLine } | 
 }
 /** A promo's line in the results: what it did over the week, or that it didn't go on that night. */
 export function promoNightLine(p: PromoNight, level: Difficulty): string {
-  const line = promoResultLine(p, (id) => (id === p.wrestlerId ? p.who : id === p.targetId && p.target ? p.target : id), level);
+  const townOf = (id: string) => p.closedTowns?.[p.closed?.towns.indexOf(id) ?? -1] ?? id;
+  const line = promoResultLine(p, (id) => (id === p.wrestlerId ? p.who : id === p.targetId && p.target ? p.target : id), level, townOf);
   return p.ran && p.nights > 1 ? `${line} (over ${p.nights} nights)` : line;
 }
 /** The week's promo that moved Star Power most, of those that went on; null when none moved it. */
@@ -305,7 +308,8 @@ function promosOn(after: World, r: TickResult, day: string, cardId: unknown): Pr
   return r.events.filter((e) => e.type === 'segment' && e.day === day).flatMap((e) => {
     const x = effects.find((f) => f.segmentId === e.payload.segmentId);
     if (!x) return [];
-    return [{ ...x, ran: e.payload.ran === true, placed: e.payload.placed === true, who: nameIn(after, x.wrestlerId), target: x.targetId ? nameIn(after, x.targetId) : null }];
+    return [{ ...x, ran: e.payload.ran === true, placed: e.payload.placed === true, who: nameIn(after, x.wrestlerId), target: x.targetId ? nameIn(after, x.targetId) : null,
+      ...(x.closed ? { closedTowns: x.closed.towns.map((t) => townIn(after, t)) } : {}) }];
   });
 }
 export function weekReport(before: World, r: TickResult): WeekReport {
@@ -317,6 +321,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
       day: n.day, town: townIn(after, n.townId), townId: n.townId, kind: String(show?.payload.kind ?? 'loop'), attendance: n.attendance, capacity: Number(show?.payload.capacity ?? 0), gate: n.gate, money: nightMoney(n),
       matches: results.map((e) => matchLine(after, e, seed, before)),
       ...((ps) => (ps.length ? { promos: ps } : {}))(promosOn(after, r, n.day, show?.payload.cardId)),
+      ...(typeof show?.payload.closerLift === 'number' ? { closerLift: show.payload.closerLift } : {}),
     };
   });
   const cancelled = r.events.filter((e) => e.type === 'show_cancelled').map((e) => `${e.day ?? ''} · ${townIn(after, String(e.payload.townId))}`);
@@ -337,7 +342,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   // Three Saturdays (D192): the owner's word on the visiting star, then his date this week.
   const visitor = [
     ...r.events.filter((e) => e.type === 'visitor').map((e) => visitorEventLine(e.payload as Parameters<typeof visitorEventLine>[0], (id) => nameIn(after, id), (i) => after.towns[i]?.name ?? `town ${i + 1}`)),
-    ...Object.keys(after.wrestlers).filter((id) => after.wrestlers[id]!.attraction?.deal).flatMap((id) => visitorDates(after, id).filter((d) => d.week === after.week).map((d) => visitorDateLine(nameIn(after, id), { ...d, townName: townIn(after, d.townId) }))),
+    ...Object.keys(after.wrestlers).filter((id) => after.wrestlers[id]!.attraction?.deal).flatMap((id) => visitorDates(after, id).filter((d) => d.week === after.week).map((d) => visitorDateLine(nameIn(after, id), { ...d, townName: townIn(after, d.townId) }, pronounsOf(after.characters[id]).his))),
   ].filter(Boolean);
   // The Television Bids (D197): the counter, the answers and the new market's Saturday, in the order they happened.
   const offerOf = (id: string) => after.bids?.offers.find((o) => o.id === id);

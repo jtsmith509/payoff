@@ -1,11 +1,13 @@
 import { settledValue } from '../rel/settled';
-import { BOOKER_SELF_PUSH_GAP } from '../rel/promos';
+import { BOOKER_SELF_PUSH_GAP, PROMO_AFTER_LOSS_TERM, PROMO_BEFORE_LIFT, focusOf } from '../rel/promos';
+import { heatForecast } from './forecast';
+import { PROMO_FORECAST_STARS } from './promo-forecast';
 import type { Constants } from '@payoff/constants';
 import type { RngSource } from '../core/rng';
 import { clamp } from '../core/numeric';
 import type { Alignment, AllocationShare, Card, CardKind, MatchBooking, SegmentBooking, WeekCards, FeudDeclaration, FeudDrop } from '../model/types';
 import { defineEntry } from '../registry/types';
-import { calendarWeek } from '../sim/calendar';
+import { calendarWeek, weekNights } from '../sim/calendar';
 import { ATTRACTION_APPEAL } from '../sim/attraction';
 import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MIN, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
@@ -333,7 +335,12 @@ export function promoPlan(view: BookerView, matches: readonly MatchBooking[], se
   const boutOf = (x: string) => matches.find((m) => m.wrestlers.includes(x));
   const out: SegmentBooking[] = segments.map((s) => {
     const m = s.targetId === undefined ? undefined : matches.find((x) => x.wrestlers.includes(s.wrestlerId) && x.wrestlers.includes(s.targetId!));
-    return { ...s, focus: 'match', tone: sideTone(side(s.wrestlerId)), ...(m ? { at: { after: m.id } } : {}) };
+    const seg: SegmentBooking = { ...s, focus: 'match', tone: sideTone(side(s.wrestlerId)), ...(m ? { at: { after: m.id } } : {}) };
+    // The promo ends (D218): a feud in the opener opens the show when the spot reads worth more than after the bout. A
+    // feud in the main event is already after it: the closing spot.
+    if (!view.promoEnds || !m || m !== matches[0]) return seg;
+    const w = openingWorth(view, matches, seg, c);
+    return w.opening > w.after ? { ...seg, at: { before: m.id } } : seg;
   });
   const topTwo = matches.slice(-2).flatMap((m) => [...m.wrestlers]);
   const sp = (x: string) => view.roster.find((r) => r.id === x)?.starPower ?? 0;
@@ -349,6 +356,28 @@ export function promoPlan(view: BookerView, matches: readonly MatchBooking[], se
   if (fitted.reduce((a, m) => a + m.minutes, 0) + c.PROMO_MINUTES * (out.length + 1) > showMinutes('loop', c)) return out;
   const cardId = matches[0]!.id.replace(/-\d+$/, '');
   return [...out, { id: `${cardId}-SP`, wrestlerId: who, focus: 'self', tone: sideTone(side(who)), at: { before: boutOf(who)!.id } }];
+}
+
+/**
+ * The opening spot against the place after the bout (D218), for a promo by one of the opener's two at the other, each as
+ * a share of the bout's match value by the booker's read (`matchValue` is quality × alignment × heat, so a lift on the
+ * heat multiplier is that share of it): before the opener, tonight's lift on its heat (PROMO_BEFORE_LIFT) and its rating
+ * (the opener's lift); after it, a loser's heat promo's extra heat (PROMO_AFTER_LOSS_TERM) on the pair's heat multiplier
+ * after the week, by his heat forecast at an average night's stars. Anything else after the bout reads nothing more.
+ */
+export function openingWorth(view: BookerView, matches: readonly MatchBooking[], s: SegmentBooking, c: Constants): { opening: number; after: number } {
+  const lift = view.promoEnds?.opener ?? 1;
+  const opening = PROMO_BEFORE_LIFT * lift - 1;
+  const m = matches[0];
+  const t = s.targetId;
+  const tone = s.tone ?? sideTone(view.roster.find((r) => r.id === s.wrestlerId)?.alignment ?? 'face');
+  if (!m || t === undefined || focusOf(s) !== 'match' || tone !== 'heat' || m.plannedWinner === s.wrestlerId || !m.wrestlers.includes(s.wrestlerId) || !m.wrestlers.includes(t)) return { opening, after: 0 };
+  const nights = weekNights(view.calendar).filter((n) => n.card === 'loop').length;
+  const bookings = Array.from({ length: nights }, (_, j) => ({ stars: PROMO_FORECAST_STARS, finish: m.finish === 'draw' ? 'draw' as const : m.finish, blowoff: m.blowoff === true, townId: `town-${j}` }));
+  const plain = heatForecast(view, s.wrestlerId, t, bookings, true, c, s.wrestlerId, { term: 1, showUp: 0 });
+  const loss = heatForecast(view, s.wrestlerId, t, bookings, true, c, s.wrestlerId, { term: 1 + PROMO_AFTER_LOSS_TERM, showUp: 0 });
+  if (!plain || !loss) return { opening, after: 0 };
+  return { opening, after: heatMult(loss.after, c) / heatMult(plain.after, c) - 1 };
 }
 
 /**

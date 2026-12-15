@@ -8,12 +8,14 @@
     "build": "tsx build.ts",
     "art": "tsx art/derive.ts",
     "art:scenes": "tsx art/derive-scenes.ts",
-    "art:finishes": "tsx art/derive-finishes.ts"
+    "art:finishes": "tsx art/derive-finishes.ts",
+    "art:flashes": "tsx art/derive-flashes.ts"
   },
   "dependencies": {
     "@payoff/constants": "workspace:*",
     "@payoff/engine": "workspace:*",
-    "@payoff/media": "workspace:*"
+    "@payoff/media": "workspace:*",
+    "preact": "11.2.0"
   },
   "devDependencies": {
     "@fontsource/big-shoulders-display": "5.3.0",

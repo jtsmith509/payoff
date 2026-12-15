@@ -3,15 +3,17 @@
  * opens the page with `?sheet`, and composites every painting for five pairings through the game's own planner and
  * compositor (`window.__finishSheet`). Writes, per pairing, contact sheets at 200 and 480 px wide (moment beside
  * result, one row a painting) and a reference image beside the matching cell of the approved sheet.
- * Run after `npx tsx build.ts`:   node scripts/finish-sheet.cjs [outDir]
+ * Run after `npx tsx build.ts`:   node scripts/finish-sheet.cjs [outDir]   (default: payoff-finish-sheet in the system temp folder)
  */
 const { chromium } = require('playwright');
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
+const { parseHeaders, safeDecode } = require('./site-server.cjs');
 
-const OUT = process.argv[2] || '/tmp/claude-0/-home-user-payoff/0c8c0043-164d-57f3-a845-c0af69538437/scratchpad/finish-sheet';
+const OUT = process.argv[2] || path.join(os.tmpdir(), 'payoff-finish-sheet');
 const SITE = path.join(__dirname, '..', 'dist', 'site');
 const SHEETS = path.join(__dirname, '..', 'art', 'finishes', 'sheets');
 const IDS = ['belt-1', 'belt-2', 'tap-1', 'tap-2', 'knee-1', 'knee-2', 'slam-1', 'slam-2', 'stoppage-1', 'stoppage-2', 'decisive-1', 'decisive-2', 'called_off-1', 'called_off-2'];
@@ -30,20 +32,14 @@ const PAIRINGS = [
 
 function serve() {
   const headers = {};
-  let cur = null;
-  const blocks = {};
-  for (const line of fs.readFileSync(path.join(SITE, '_headers'), 'utf8').split('\n')) {
-    if (/^\S/.test(line)) { cur = line.trim(); blocks[cur] = {}; continue; }
-    const m = line.match(/^\s+([^:]+):\s*(.+)$/);
-    if (m && cur) blocks[cur][m[1]] = m[2];
-  }
+  const blocks = parseHeaders(fs.readFileSync(path.join(SITE, '_headers'), 'utf8'));
   Object.assign(headers, blocks['/*'] ?? {});
   const fin = blocks['/finishes/*'] ?? {};
   const server = http.createServer((req, res) => {
     if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); res.end(fs.readFileSync(path.join(SITE, 'index.html'))); return; }
     if (req.url.startsWith('/finishes/')) {
-      const name = decodeURIComponent(req.url.slice('/finishes/'.length).split('?')[0]);
-      const file = path.join(SITE, 'finishes', name);
+      const name = safeDecode(req.url.slice('/finishes/'.length).split('?')[0]);
+      const file = path.join(SITE, 'finishes', name ?? '');
       if (!name || name.includes('/') || name.includes('..') || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'content-type': 'image/webp', ...fin }); res.end(fs.readFileSync(file)); return;
     }

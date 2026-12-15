@@ -29,6 +29,13 @@ describe('finish-draw', () => {
     expect(Math.abs(cy - 300)).toBeLessThan(0.5);
   });
 
+  it('tintPixels reads #abc shorthand as #aabbcc, and a bad colour as black rather than NaN', () => {
+    const white = new Uint8ClampedArray([255, 255, 255, 255]);
+    expect([...tintPixels(white, '#c80')]).toEqual([...tintPixels(white, '#cc8800')]);
+    expect([...tintPixels(white, 'c80')]).toEqual([204, 136, 0, 255]);
+    expect([...tintPixels(white, 'nonsense')]).toEqual([0, 0, 0, 255]);
+  });
+
   it('tintPixels: white becomes the colour, black stays black, alpha kept', () => {
     const out = tintPixels(new Uint8ClampedArray([255, 255, 255, 128, 0, 0, 0, 255]), '#c08060');
     expect([...out]).toEqual([192, 128, 96, 128, 0, 0, 0, 255]);

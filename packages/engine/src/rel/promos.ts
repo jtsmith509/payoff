@@ -10,12 +10,18 @@
  * - Before a match, a promo lifts that bout's heat tonight; after it, the winner's self push pays more and the loser's
  *   heat promo selling the rematch builds more heat.
  *
+ * The promo ends (D218, docs/superpowers/specs/2026-12-14-promo-ends-design.md), their own rules on top: a promo before the
+ * night's first bout lifts that bout's rating (the opener warms the house), and a promo after the main event lifts the
+ * town's next show's crowd (the closer sells the next show).
+ *
  * The constants live here, not in constants.json, so the constants hash (and every older world's) holds; `sim promos`
  * set them (docs/PROMOS-REPORT.md).
  */
-import type { Alignment, Card, Division, SegmentBooking } from '../model/types';
+import type { Constants } from '@payoff/constants';
+import type { Alignment, Card, Division, MatchBooking, SegmentBooking } from '../model/types';
 import type { World } from '../model/world';
 import { sameDivision } from '../sim/card';
+import { starsFrom } from '../match/quality';
 
 /** A self push's exposure, × today's segment exposure. */
 export const PROMO_SELF_EXPOSURE = 5;
@@ -40,8 +46,48 @@ export const PROMO_AFTER_LOSS_TERM = 0.5;
 /** The booker's self push goes to a top-two-slot wrestler this far behind the others' Star Power. */
 export const BOOKER_SELF_PUSH_GAP = 10;
 
+/**
+ * The promo ends (D218): a promo before the night's first bout multiplies that bout's rating by this, tonight. Sized to be
+ * noticed (the owner's ruling, 2026-12-14: "Make it noticeable"): +0.05★ or more on a typical first bout, which on an
+ * opener is more than one step of a feud's heat.
+ */
+export const PROMO_OPENER_LIFT = 1.08;
+/** The promo ends (D218): a promo after the main event lifts its town's next show's demand by this share. */
+export const PROMO_CLOSER_LIFT = 0.02;
+
 /** The promo rules' version 1 (D211). */
 export const withPromos = (world: World): World => ({ ...world, promos: { version: 1 } });
+
+/** The promo ends' version 1 (D218); they do nothing without the promo rules. */
+export const withPromoEnds = (world: World): World => ({ ...world, promoEnds: { version: 1 } });
+
+/** The two lifts in a world with the promo rules and the promo ends (the harness's sweep values when set); null otherwise. */
+export function promoLifts(world: Pick<World, 'promos' | 'promoEnds'>): { opener: number; closer: number } | null {
+  if (!world.promos || !world.promoEnds) return null;
+  return { opener: world.promoEnds.opener ?? PROMO_OPENER_LIFT, closer: world.promoEnds.closer ?? PROMO_CLOSER_LIFT };
+}
+
+/**
+ * Which end of the card a promo is at (D218), by its place among `matches` in running order (the opener first): before
+ * the first bout opens the show, after the main event closes it. A promo with no place is at neither.
+ */
+export function promoSpot(s: Pick<SegmentBooking, 'at'>, matches: readonly { readonly id: string }[]): 'opens' | 'closes' | null {
+  const p = placeOf(s);
+  if (!p || !matches.length) return null;
+  if (p.when === 'before' && matches[0]!.id === p.matchId) return 'opens';
+  if (p.when === 'after' && matches[matches.length - 1]!.id === p.matchId) return 'closes';
+  return null;
+}
+
+/**
+ * The stars a rating lift adds to a bout expected at `stars` (the rating read back from the star scale, then lifted).
+ * Below about 0.82★ the scale reads back a negative rating, which no bout has (its rating is never below 0): none there.
+ */
+export function openerStars(stars: number, lift: number, c: Pick<Constants, 'STAR_MID' | 'STAR_WIDTH'>): number {
+  if (!(stars > 0) || stars >= 5) return 0;
+  const m = c.STAR_MID - c.STAR_WIDTH * Math.log(5.3 / stars - 1);
+  return Math.max(0, starsFrom(m * lift, c as Constants) - stars);
+}
 
 /** A promo's focus, with the old rule's default. */
 export const focusOf = (s: Pick<SegmentBooking, 'focus'>): 'self' | 'match' => s.focus ?? 'match';
@@ -114,6 +160,28 @@ export interface PromoEffect {
   /** The drivers it put on his Face and Heel grades. */
   readonly face: number;
   readonly heel: number;
+  /** Under the promo ends (D218): it opened the show, and the stars its lift added to the first bout, a mean over the nights it lifted it. */
+  readonly opened?: number;
+  /** Under the promo ends (D218): it closed the show, and the towns whose next crowd it lifts, by this share. */
+  readonly closed?: { readonly lift: number; readonly towns: readonly string[] };
+}
+
+/**
+ * A card's promos placed legally on these bouts (`promoProblems`' place rule), for bouts that changed under them: a place
+ * that still holds stays; otherwise the promo goes to the same side of its speaker's own bout, or, with none, loses its
+ * place (it runs before the first match, where anyone may speak). Nothing else about a promo changes. Used when the
+ * owner's bouts come back after an Office change beside the booker's new promos.
+ */
+export function fitPromos(segments: readonly SegmentBooking[], matches: readonly Pick<MatchBooking, 'id' | 'wrestlers'>[]): SegmentBooking[] {
+  return segments.map((s) => {
+    const p = placeOf(s);
+    if (!p) return s;
+    const m = matches.find((x) => x.id === p.matchId);
+    if (m && (m.wrestlers.includes(s.wrestlerId) || (p.when === 'before' && s.targetId !== undefined && m.wrestlers.includes(s.targetId)))) return s;
+    const own = matches.find((x) => x.wrestlers.includes(s.wrestlerId));
+    const { at: _at, ...rest } = s;
+    return own ? { ...rest, at: p.when === 'after' ? { after: own.id } : { before: own.id } } : rest;
+  });
 }
 
 /** What `promoProblems` reads about the world. */
@@ -147,8 +215,8 @@ export function promoProblems(card: Pick<Card, 'id' | 'matches' | 'segments'>, r
     if (p) {
       const m = card.matches.find((x) => x.id === p.matchId);
       if (!m) out.push(`${card.id}: promo ${s.id} is placed by ${p.matchId}, which isn't on the card`);
-      else if (p.when === 'before' && !m.wrestlers.includes(who) && (t === undefined || !m.wrestlers.includes(t))) out.push(`${card.id}: promo ${s.id} before ${m.id} must have ${who} in that bout or aim at one of its two`);
-      else if (p.when === 'after' && !m.wrestlers.includes(who)) out.push(`${card.id}: promo ${s.id} after ${m.id} must be by one of its two`);
+      else if (p.when === 'before' && !m.wrestlers.includes(who) && (t === undefined || !m.wrestlers.includes(t))) out.push(`${card.id}: promo ${s.id} is placed before ${m.id}, a bout without ${who} or ${who}'s target`);
+      else if (p.when === 'after' && !m.wrestlers.includes(who)) out.push(`${card.id}: promo ${s.id} is placed after ${m.id}, a bout ${who} isn't in`);
     }
   }
   return out;

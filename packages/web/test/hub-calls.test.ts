@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { callsFor } from '../src/hub/calls';
+import type { OfficeReason, WeekFacts } from '../src/hub/facts';
+
+const base: WeekFacts = {
+  step: 'cards', office: null, who: null, call: 'open', broadcastLater: false,
+  results: false, review: false, finished: false, resultsNext: null, planAsk: false, cardsBlocked: null, fault: null, officeNext: null,
+  underpaid: [], pricesDiffer: false, headliner: false, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
+};
+const f = (o: Partial<WeekFacts>): WeekFacts => ({ ...base, ...o });
+
+describe('callsFor', () => {
+  it('renewal step: one owed renewal call titled with the wrestler', () => {
+    const c = callsFor(f({ step: 'renewal', who: 'Sid Tully' }));
+    expect(c).toHaveLength(2);
+    expect(c[0]).toMatchObject({ kind: 'renewal', stamp: 'owed', title: 'Renewal — Sid Tully', panel: 'step' });
+    expect(c[1]).toMatchObject({ kind: 'call', stamp: 'waiting', line: 'After the deals' });
+  });
+
+  it('recovery step: owed, panel step', () => {
+    const c = callsFor(f({ step: 'recovery' }));
+    expect(c[0]).toMatchObject({ kind: 'recovery', stamp: 'owed', panel: 'step' });
+  });
+
+  it('owner step owed for each reason gives the reason\'s title', () => {
+    const titles: Array<[OfficeReason, string]> = [
+      ['opening', 'Opening prices'], ['budget', "December's budget"], ['tv', "Channel 6's offer"],
+      ['commission', 'The championship'], ['visitor', "The visitor's dates"], ['bids', 'The television bids'],
+      ['held', 'The office'], ['changing', 'Office changes not confirmed'],
+    ];
+    for (const [reason, title] of titles) {
+      const c = callsFor(f({ step: 'owner', office: reason })).filter((x) => x.kind === 'office');
+      expect(c).toHaveLength(1);
+      expect(c[0]).toMatchObject({ stamp: 'owed', title });
+    }
+    const changing = callsFor(f({ step: 'owner', office: 'changing' })).find((x) => x.kind === 'office')!;
+    expect(changing.line).toBe('Confirm them to go on');
+  });
+
+  it('owner step not owed: no office call', () => {
+    expect(callsFor(f({ step: 'owner', office: null })).some((x) => x.kind === 'office')).toBe(false);
+  });
+
+  it('the call is owed at the cards step while open, panel call', () => {
+    const c = callsFor(f({ call: 'open' }));
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ kind: 'call', stamp: 'owed', panel: 'call' });
+  });
+
+  it('the call is waiting before the cards, after the office', () => {
+    const c = callsFor(f({ step: 'owner', office: 'opening' }));
+    expect(c.find((x) => x.kind === 'call')).toMatchObject({ stamp: 'waiting', line: 'After the office' });
+  });
+
+  it('building: the call card reads Card in progress with panel step', () => {
+    const c = callsFor(f({ call: 'building' }));
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ kind: 'call', title: 'Card in progress', panel: 'step' });
+  });
+
+  it('called: no owed call', () => {
+    expect(callsFor(f({ call: 'called' }))).toEqual([]);
+    expect(callsFor(f({ call: 'booker' }))).toEqual([]);
+  });
+
+  it('broadcast later: waiting card after the call', () => {
+    const c = callsFor(f({ broadcastLater: true }));
+    expect(c.map((x) => x.kind)).toEqual(['call', 'broadcast']);
+    expect(c[1]).toMatchObject({ stamp: 'waiting', line: 'After the card' });
+  });
+
+  it('broadcast step: owed', () => {
+    const c = callsFor(f({ step: 'broadcast', call: 'called' }));
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ kind: 'broadcast', stamp: 'owed', panel: 'step' });
+  });
+
+  it('refusal step: owed with the wrestler', () => {
+    const c = callsFor(f({ step: 'refusal', who: 'Sid Tully', call: 'called' }));
+    expect(c[0]).toMatchObject({ kind: 'refusal', stamp: 'owed', who: 'Sid Tully', panel: 'step' });
+    expect(c[0]!.title).toContain('Sid Tully');
+  });
+
+  it('the underpaid come as one call, the champion apart (the 0.66.0 playtest)', () => {
+    const p = (id: string, sore = false, champ = false) => ({ id, name: id.toUpperCase(), sore, champ });
+    const c = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a', true), p('b'), p('c'), p('d', true), p('e'), p('f'), p('g', false, true)] }));
+    expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.title, x.line])).toEqual([
+      ['underpaid:g', 'Underpaid — G', 'The champion is short on pay'],
+      ['underpaid', 'Six wrestlers want more money', 'Two are sore about it, four are short on pay'],
+    ]);
+    expect(c.find((x) => x.key === 'underpaid')).toMatchObject({ panel: 'office', stamp: 'optional' });
+    expect(c.find((x) => x.key === 'underpaid')!.who).toBeUndefined();
+  });
+  it('one underpaid wrestler keeps a call of his own', () => {
+    const c = callsFor(f({ step: 'run', call: 'called', underpaid: [{ id: 'a', name: 'Ann', sore: true, champ: false }] }));
+    expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.line])).toEqual([['underpaid:a', 'Sore about the pay']]);
+  });
+  it('optional cards show only while their condition holds', () => {
+    const c = callsFor(f({
+      step: 'run', call: 'called',
+      underpaid: [{ id: 'a', name: 'Ann', sore: false, champ: false }],
+      pricesDiffer: true, headliner: true, planWarnings: 2,
+    }));
+    expect(c.map((x) => x.key)).toEqual(['underpaid:a', 'prices', 'headliner', 'plans']);
+    expect(c.every((x) => x.stamp === 'optional')).toBe(true);
+    expect(c.filter((x) => x.kind === 'underpaid').every((x) => x.panel === 'office')).toBe(true);
+    expect(c.find((x) => x.kind === 'prices')!.panel).toBe('office');
+    expect(c.find((x) => x.kind === 'headliner')!.panel).toBe('headliner');
+    const plans = c.find((x) => x.kind === 'plans')!;
+    expect(plans.panel).toBe('plans');
+    expect(plans.line).toContain('2');
+    expect(callsFor(f({ step: 'run', call: 'called' }))).toEqual([]);
+  });
+
+  // The 0.66.0 playtest (proposal A): Play ahead stopped on a plan and the button said "Answer: Your plans" while the list
+  // called the row optional.
+  it('a Play ahead stop on a plan: the plans row is owed, as the button says', () => {
+    const c = callsFor(f({ step: 'run', call: 'called', planAsk: true, planWarnings: 0 }));
+    expect(c.find((x) => x.kind === 'plans')).toMatchObject({ key: 'plans', stamp: 'owed', title: 'Your plans', line: 'Play ahead stopped: answer your plans', panel: 'plans' });
+  });
+  it('plans with warnings and no stop: the row stays optional', () => {
+    const c = callsFor(f({ step: 'run', call: 'called', planAsk: false, planWarnings: 2 }));
+    expect(c.find((x) => x.kind === 'plans')).toMatchObject({ stamp: 'optional', line: '2 plans need a look' });
+  });
+
+  it('order: owed, then waiting, then optional', () => {
+    const c = callsFor(f({ step: 'renewal', who: 'Sid Tully', pricesDiffer: true, broadcastLater: true }));
+    expect(c.map((x) => x.stamp)).toEqual(['owed', 'waiting', 'waiting', 'optional']);
+  });
+
+  it('the fault comes first: the engine refused an answer', () => {
+    const c = callsFor(f({ step: 'run', call: 'called', planWarnings: 1, fault: { key: 'cards', message: 'X is booked twice' } }));
+    expect(c[0]).toEqual({ key: 'fault', kind: 'fault', stamp: 'owed', title: 'That won\'t work', line: 'X is booked twice', panel: 'step' });
+    expect(c.map((x) => x.kind)).toEqual(['fault', 'plans']);
+  });
+
+  it('a fault stands for its own step: the refused renewal is not owed twice', () => {
+    const c = callsFor(f({ step: 'renewal', fault: { key: 'renewal:1:a', message: 'No such offer' } }));
+    expect(c.filter((x) => x.stamp === 'owed').map((x) => x.kind)).toEqual(['fault']);
+  });
+
+  it('recovery\'s line: a broken finish to settle', () => {
+    expect(callsFor(f({ step: 'recovery' }))[0]!.line).toBe('A broken finish to settle');
+  });
+
+  it('a waiting Office card at renewal and recovery when the Office will be owed after them', () => {
+    const r = callsFor(f({ step: 'renewal', who: 'Sid Tully', officeNext: 'budget' })).find((x) => x.kind === 'office');
+    expect(r).toMatchObject({ stamp: 'waiting', title: "December's budget", line: 'After the deals' });
+    const v = callsFor(f({ step: 'recovery', officeNext: 'budget' })).find((x) => x.kind === 'office');
+    expect(v).toMatchObject({ stamp: 'waiting', title: "December's budget", line: 'After the broken finish' });
+    expect(callsFor(f({ step: 'renewal', officeNext: null })).some((x) => x.kind === 'office')).toBe(false);
+  });
+
+  it('the card in progress opens the Card tab', () => {
+    expect(callsFor(f({ call: 'building' })).find((x) => x.kind === 'call')).toMatchObject({ tab: 'card' });
+  });
+
+  it('mine: no owed call at the cards', () => {
+    expect(callsFor(f({ call: 'mine' }))).toEqual([]);
+  });
+
+  it('a broadcast pick to follow at the refusal step still shows waiting', () => {
+    const c = callsFor(f({ step: 'refusal', who: 'Sid Tully', call: 'called', broadcastLater: true }));
+    expect(c.find((x) => x.kind === 'broadcast')).toMatchObject({ stamp: 'waiting' });
+  });
+
+  it('nothing at run with no optional: empty list', () => {
+    expect(callsFor(f({ step: 'run', call: 'called' }))).toEqual([]);
+  });
+});
