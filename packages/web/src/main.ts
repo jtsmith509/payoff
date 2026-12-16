@@ -88,6 +88,7 @@ import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahea
 import { airNote, airSlot, airWhen, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
 import { audienceText, recapNotes } from './recap-notes';
+import { signedFixed } from './signed';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -8789,7 +8790,7 @@ function tvJudged(tv: Television, now: number): HTMLElement | null {
   if (recent.length && recent.reduce((a, e) => a + (e.bout?.starsRaw ?? 0), 0) / recent.length < 2.5) advice.push(`Each star the featured bout earns adds ${AUDIENCE.perStar} points: feature the card's best match, not its biggest.`);
   if (recent.some((e) => e.bout && !e.bout.decisive)) advice.push(`A result on the air adds ${AUDIENCE.decisive} points, but a settled pairing sells fewer tickets in the station's towns for two weeks.`);
   const row = (e: Episode) => h('tr', {}, h('td', {}, weekLabel(e.week, false)), h('td', { class: 'r num' }, e.audience.toFixed(2)),
-    h('td', { class: 'note' }, [`${AUDIENCE.base} base`, ...episodeParts(e, prevOf(e)).map((p) => `${p.v >= 0 ? '+' : '−'}${Math.abs(p.v).toFixed(1)} ${p.what}`)].join(' · ')));
+    h('td', { class: 'note' }, [`${AUDIENCE.base} base`, ...episodeParts(e, prevOf(e)).map((p) => `${signedFixed(p.v, 1)} ${p.what}`)].join(' · ')));
   const head = () => h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Audience'), h('th', {}, 'What made it'));
   // One count for every screen (D184): the judged six by their weeks; earlier episodes are auditions and count for nothing.
   return h('div', { class: 'stack', id: 'tv-judged' },
@@ -10687,7 +10688,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     if (!p.wrestlerId) return null;
     try { return bookerPromoCall(d.view, { segments: [{ id: p.id, wrestlerId: p.wrestlerId, ...(p.targetId ? { targetId: p.targetId } : {}) }] }, p.id); } catch { return null; }
   };
-  const signedText = (x: number, dp = 0) => { const r = Number(x.toFixed(dp)); return `${r < 0 ? '−' : '+'}${Math.abs(r).toFixed(dp)}`; };
+  const signedText = (x: number, dp = 0) => signedFixed(x, dp);
   /** A focus's effects by difficulty (H3): Easy the range, Normal the numbers, Hard none (the booker's words instead). */
   const focusDetail = (f: ReturnType<typeof promoCast>, p: PromoDraft): string | null => {
     if (!f || blind()) return null;
@@ -11624,7 +11625,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         const hf = heats.get(f) ?? null;
         const spSide = spSides(shortName(spWin), shortName(spLoser), f === 'draw' ? 0 : swing(spWin, f), easy);
         const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
-        const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${d0 >= 0 ? '+' : '−'}${Math.abs(d0).toFixed(2)})`;
+        const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${signedFixed(d0, 2)})`;
         const rows: Array<[string, string]> = blind()
           ? [['Feud', f === 'clean' ? 'settles it' : f === 'draw' ? 'keeps them even' : 'leaves it unresolved'], ['Crowd', CROWD[f]!]]
           : [['Heat', heat], ['Star Power', spSide.join(', ')], ['Crowd', CROWD[f]!]];
@@ -12561,7 +12562,7 @@ function promoGradesNote(ps: ReadonlyArray<{ week: number; p: PromoNight }>, r: 
   const since = game!.world.week - 8, recent = ps.filter((x) => x.week > since && x.p.ran);
   const face = recent.reduce((a, x) => a + x.p.face, 0), heel = recent.reduce((a, x) => a + x.p.heel, 0);
   const now = r?.sides ? `Face ${grade(r.sides.face)}, Heel ${grade(r.sides.heel)} now. ` : '';
-  const num = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}`;
+  const num = (x: number) => signedFixed(x, 2);
   const way = (x: number) => (Math.abs(x) < 0.005 ? 'unchanged' : x > 0 ? 'up' : 'down');
   const did = !recent.length ? 'No promos in the last eight weeks.'
     : level() === 'hard' ? `His promos of the last eight weeks pushed his Face grade ${way(face)} and his Heel grade ${way(heel)}.`
