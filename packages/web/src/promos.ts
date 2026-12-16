@@ -123,7 +123,7 @@ export function promoRowWords(p: PromoDraft, nameOf: (id: string) => string, bou
   const who = p.wrestlerId ? `${nameOf(p.wrestlerId)}${p.targetId ? ` on ${nameOf(p.targetId)}` : ''}` : 'no speaker yet';
   const a = anchorOf(p.at);
   return ['Promo', who,
-    ...(p.focus ? [p.focus === 'self' ? 'sells himself' : 'sells the match'] : []),
+    ...(p.focus ? [p.focus === 'self' ? 'a self-promo' : 'sells the match'] : []),
     ...(p.tone ? [p.tone === 'over' ? 'gets over' : 'heat'] : []),
     `${c.PROMO_MINUTES} min`,
     ...(a && p.wrestlerId ? [`${a.when} ${boutName(a.id)}`] : []),

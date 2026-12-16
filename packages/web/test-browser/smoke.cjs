@@ -16306,6 +16306,75 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(o1 && o2 && o3 && o4 && o5 && out.errors.length === 0 && out.dErrors.length === 0,
       `the running order: rows print ${o1}, one row open at a time and Escape ${o2}, promos added once at the top or beside a bout with warnings listed once ${o3}, an old save without promos ${o4}, a resize and 360 px ${o5} (${JSON.stringify(out)})`);
   }
+  // 261. The promo slip (audit pass 3): an open promo is typed up as a slip above its four steps — an in-ring address
+  // until it has a target, then a ringside interview with both faces; the speaker's line once focus and tone are set, the
+  // same line when the row is opened again; what it does on the card; and where it sits at the show's ends.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page.raw);
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#confirm-owner');
+    await page.waitForTimeout(800);
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 60000 }).catch(() => {});
+    if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+    await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+    for (const st of ['winner', 'finish']) if (!(await page.raw.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#step-${st} .step-opt:not([disabled])`);
+    await page.raw.click('#call-lock');
+    await page.waitForTimeout(600);
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#loop-add-promo', { timeout: 30000 });
+    await page.raw.click('#loop-add-promo');
+    await page.waitForTimeout(500);
+    const slip = () => page.evaluate(() => {
+      const t = (sel) => document.querySelector(sel)?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+      const box = document.querySelector('#promo-slip');
+      return { box: !!box, first: box ? box === document.querySelector('#promo-editor')?.firstElementChild : false,
+        kind: t('#promo-slip-kind'), spot: t('#promo-slip-spot'), quote: t('#promo-slip-quote'), effect: t('#promo-slip-effect'),
+        faces: box ? box.querySelectorAll('.slip-face svg').length : 0, frames: box ? box.querySelectorAll('.slip-face.empty').length : 0,
+        mirrored: box ? getComputedStyle(box.querySelector('.slip-target svg') ?? box).transform : null,
+        actsBeforeSteps: (() => { const ed = document.querySelector('#promo-editor'); const a = ed?.querySelector('.promo-acts'), s = ed?.querySelector('#promo-step-1');
+          return !!(a && s && (a.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)); })() };
+    });
+    const rowId = await page.evaluate(() => document.querySelector('#loop-card .lineup button.promo-words[aria-expanded="true"]')?.id ?? null);
+    out.empty = await slip();
+    await page.raw.click('#promo-step-1 [id^="promo-speaker-"]');
+    await page.waitForTimeout(300);
+    out.alone = await slip();
+    await page.raw.click('#promo-step-2 [id^="promo-target-"]:not(#promo-target-none)');
+    await page.waitForTimeout(300);
+    out.at = await slip();
+    await page.raw.click('#promo-focus-self');
+    await page.waitForTimeout(300);
+    await page.raw.click('#promo-tone-over');
+    await page.waitForTimeout(300);
+    out.said = await slip();
+    // Close the row and open it again: the same line.
+    if (rowId) {
+      if (await page.evaluate((id) => document.getElementById(id)?.getAttribute('aria-expanded') === 'true', rowId)) { await page.raw.click(`#${rowId}`); await page.waitForTimeout(300); }
+      out.shut = !(await page.raw.$('#promo-slip'));
+      await page.raw.click(`#${rowId}`);
+      await page.waitForTimeout(300);
+    }
+    out.again = await slip();
+    out.rowText = rowId ? await page.evaluate((id) => document.getElementById(id)?.textContent.replace(/\s+/g, ' ').trim(), rowId) : null;
+    out.errors = errors;
+    await ctx.close();
+    const ok1 = out.empty.box && out.empty.first && out.empty.kind === 'IN-RING ADDRESS' && out.empty.frames === 2 && out.empty.actsBeforeSteps;
+    const ok2 = out.alone.kind === 'IN-RING ADDRESS' && out.alone.faces === 1 && out.at.kind === 'RINGSIDE INTERVIEW' && out.at.faces === 2 && out.at.frames === 0
+      && /matrix\(-1/.test(out.at.mirrored ?? '');
+    const ok3 = !!out.said.quote && out.said.quote.length > 4 && !/[{}]/.test(out.said.quote) && /3 min/.test(out.said.effect ?? '') && /a self-promo/.test(out.said.effect ?? '');
+    const ok4 = !!rowId && out.shut && out.again.quote === out.said.quote && /a self-promo/.test(out.rowText ?? '') && !/himself/.test(out.rowText ?? '');
+    const ok5 = out.said.spot === 'Closes the show';
+    check(ok1 && ok2 && ok3 && ok4 && ok5 && out.errors.length === 0,
+      `the promo slip: an empty slip on top of the editor ${ok1}, address then interview with both faces ${ok2}, the line and its effect ${ok3}, the same line on reopening ${ok4}, closes the show ${ok5} (${JSON.stringify(out)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

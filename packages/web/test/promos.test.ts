@@ -98,7 +98,7 @@ describe('the words', () => {
   it('a promo row reads speaker, target, focus, tone, minutes and place', () => {
     const p: PromoDraft = { id: 'p', wrestlerId: 'c', targetId: 'd', focus: 'match', tone: 'heat', at: { after: 'm1' } };
     expect(promoRowWords(p, nameOf, boutName, C)).toBe('Promo · The Weasel on Sunny Sam Hale · sells the match · heat · 3 min · after Graves–Radford');
-    expect(promoRowWords({ id: 'q', wrestlerId: 'g', focus: 'self', tone: 'over', at: { before: 'm3' } }, nameOf, boutName, C)).toBe('Promo · Moody · sells himself · gets over · 3 min · before Kane–Lusk');
+    expect(promoRowWords({ id: 'q', wrestlerId: 'g', focus: 'self', tone: 'over', at: { before: 'm3' } }, nameOf, boutName, C)).toBe('Promo · Moody · a self-promo · gets over · 3 min · before Kane–Lusk');
     expect(promoRowWords({ id: 'r' }, nameOf, boutName, C)).toBe('Promo · no speaker yet · 3 min');
   });
   const effect = (x: Partial<PromoEffect>): PromoEffect => ({

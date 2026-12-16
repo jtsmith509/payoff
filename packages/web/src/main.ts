@@ -73,6 +73,7 @@ import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from 
 import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing } from './running-order';
+import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { callLead, nextCall, type CallRecord } from './call-lead';
@@ -10536,7 +10537,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     return `${built} ${signedText(gain, 2)}${cost < 0 ? ` · ${other} ${signedText(cost, 2)}` : ''}`;
   };
   /** The promo editor (D211): Speaker, Target, Focus and Tone as the bout steps are (D129), the booker's call marked. */
-  const promoEditor = (which: 'loop' | 'big', p: PromoDraft): HTMLElement => {
+  const promoEditor = (which: 'loop' | 'big', p: PromoDraft, acts: HTMLElement | null = null): HTMLElement => {
     const card = cardOf(which), workers = new Set(card.matches.flatMap((m) => m.wrestlers));
     const others = new Set(draftsOf(which).filter((x) => x.id !== p.id).flatMap((x) => (x.wrestlerId ? [x.wrestlerId] : [])));
     const call = promoCall(p);
@@ -10560,10 +10561,24 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       ...targets.map((x) => opt(`promo-target-${x}`, p.targetId === x, false, nameOf(x), rival(x) ? `${pro(p.wrestlerId!).his} feud rival` : `in the ${slotOf(x)}`, pick({ targetId: x }, 'promo-step-3')))];
     // 3. Focus and 4. Tone: each option with its effects by difficulty; the booker's call marked.
     const toneNow = p.tone ?? call?.tone ?? 'over', focusNow = p.focus ?? call?.focus ?? 'match';
-    const s3 = (['self', 'match'] as const).map((f) => opt(`promo-focus-${f}`, p.focus === f, call?.focus === f, f === 'self' ? 'Sell himself' : 'Sell the match', focusDetail(promoCast(which, p, f, toneNow), p), pick({ focus: f }, 'promo-step-4')));
+    const s3 = (['self', 'match'] as const).map((f) => opt(`promo-focus-${f}`, p.focus === f, call?.focus === f, f === 'self' ? 'Self-promo' : 'Sell the match', focusDetail(promoCast(which, p, f, toneNow), p), pick({ focus: f }, 'promo-step-4')));
     const s4 = (['over', 'heat'] as const).map((t) => opt(`promo-tone-${t}`, p.tone === t, call?.tone === t, t === 'over' ? 'Get over' : 'Get heat', p.wrestlerId ? toneDetail(promoCast(which, p, focusNow, t), t, p.wrestlerId) : null, pick({ tone: t }, `${which}-promo-${p.id}-row`)));
     const end = endLine(which, p);
+    // The slip (audit pass 3): the segment as the producer would type it up — its kind and place at the show's ends, the
+    // two faces (or empty frames), the speaker's line once focus and tone are set, and what it does on the card.
+    const spot = p.at ? promoSpot({ at: p.at as SegmentBooking['at'] }, refsOf(card.matches)) : null;
+    const quote = slipQuote(p, nameOf);
+    const frame = (id: string | null | undefined, target: boolean) => h('span', { class: `slip-face${target ? ' slip-target' : ''}${id ? '' : ' empty'}` },
+      id ? face(id, 56) : null, h('span', { class: 'slip-name' }, id ? nameOf(id) : target ? 'No one' : 'Speaker'));
+    const slip = h('div', { class: 'promo-slip', id: 'promo-slip' },
+      h('p', { class: 'slip-head' }, h('span', { class: 'slip-kind', id: 'promo-slip-kind' }, slipKind(p)),
+        spot ? h('span', { class: 'slip-spot', id: 'promo-slip-spot' }, spot === 'opens' ? 'Opens the show' : 'Closes the show') : null),
+      h('div', { class: 'slip-faces' }, frame(p.wrestlerId, false), frame(p.targetId, true)),
+      quote ? h('blockquote', { id: 'promo-slip-quote' }, `“${quote}”`) : h('blockquote', { id: 'promo-slip-quote', class: 'blank', 'aria-label': 'The line comes once focus and tone are set' }),
+      h('p', { class: 'note slip-effect', id: 'promo-slip-effect' }, slipEffect(p, boutWords(which), C)));
     return h('div', { class: 'promo-editor', id: 'promo-editor' },
+      slip,
+      acts,
       step(1, 'Speaker', true, '', s1),
       step(2, 'Target', !!p.wrestlerId, 'Pick the speaker first.', s2),
       step(3, 'Focus', !!p.wrestlerId, 'Pick the speaker first.', s3),
@@ -10605,12 +10620,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('span', { class: 'c-slot slot' }, 'Promo'), ' ', promoRowWords(p, nameOf, boutWords(which), C).replace(/^Promo · /, '')),
       lost ? h('p', { class: 'warn-line', id: pid('need') }, ic('alert', 12), ' Its bout left the card: move it up or down to place it.')
         : need ? h('p', { class: 'warn-line', id: pid('need') }, ic('alert', 12), ` This promo ${need}.`) : null,
-      open ? promoEditor(which, p) : null,
-      open ? h('div', { class: 'row promo-acts' },
+      open ? promoEditor(which, p, h('div', { class: 'row promo-acts' },
         flipped !== p ? h('button', { class: 'ghost', id: pid('flip'), onclick: () => { focusAfter = pid('flip'); setPromos(which, drafts.map((x) => (x.id === id ? flipped : x))); } }, `Switch to ${where}`) : null,
         h('button', { class: 'ghost', id: pid('up'), disabled: k >= rows.length - 1 && !!p.at, 'aria-label': `Promo: move up the card`, onclick: () => movePromo(which, id, 1) }, '↑ Up'),
         h('button', { class: 'ghost', id: pid('down'), disabled: k <= 0, 'aria-label': `Promo: move down the card`, onclick: () => movePromo(which, id, -1) }, '↓ Down'),
-        h('button', { class: 'ghost', id: pid('drop'), onclick: () => dropPromo(which, id) }, 'Drop')) : null);
+        h('button', { class: 'ghost', id: pid('drop'), onclick: () => dropPromo(which, id) }, 'Drop'))) : null);
   };
   /**
    * The running order under the promo rules: bouts and promo rows, main event first (displayRows). A promo is added at
@@ -12323,7 +12337,7 @@ function wrestlerFile(id: string): HTMLElement {
     // His promos (D211): the last six, and what his talking did to his Face and Heel grades over the last eight weeks.
     ((ps) => (ps.length ? sec('card-promos', 'Promos',
       h('ol', { class: 'tf-ledger', id: 'card-promo-list' }, ps.slice(0, 6).map((x, k) => h('li', { id: `card-promo-${k}` },
-        h('b', {}, `Week ${calendarWeek(x.week).weekOfYear}`), ` · ${x.p.focus === 'self' ? 'sold himself' : 'sold the match'} · ${x.p.tone === 'over' ? 'to get over' : 'for heat'} · `,
+        h('b', {}, `Week ${calendarWeek(x.week).weekOfYear}`), ` · ${x.p.focus === 'self' ? 'a self-promo' : 'sold the match'} · ${x.p.tone === 'over' ? 'to get over' : 'for heat'} · `,
         h('span', { class: x.p.ran ? '' : 'note' }, promoNightLine(x.p, level()))))),
       promoGradesNote(ps, r)) : null))(promosOf(id)),
     // His pay on paper (D179 slice 1): the latest check, and the ones the file keeps.

@@ -2684,6 +2684,21 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .promo-row .promo-editor { flex-basis: 100%; display: grid; gap: 10px; margin-top: 6px; padding: 10px 12px; background: var(--sunken); border-radius: 4px; }
 /* The speaker and target lists are long: as many boxes a row as fit, each wide enough for a billed name. */
 .promo-editor :is(#promo-step-1, #promo-step-2) .step-options { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+/* The promo slip (audit pass 3): the segment typed up like a producer's slip, above the four steps. */
+.promo-slip { display: grid; gap: 8px; padding: 10px 12px; background: var(--paper, #f6f1e4); border: 1px solid var(--rule, #c9bfa8); border-radius: 3px; }
+.promo-slip .slip-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0; font-family: var(--type, ui-monospace, monospace); font-size: 12px; letter-spacing: .08em; }
+.promo-slip .slip-kind { font-weight: 700; }
+.promo-slip .slip-spot { color: var(--muted); }
+.promo-slip .slip-faces { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.promo-slip .slip-face { display: grid; justify-items: center; gap: 2px; min-width: 64px; font-size: 12px; }
+.promo-slip .slip-face.empty::before { content: ''; display: block; width: 56px; height: 56px; border: 1px dashed var(--rule, #c9bfa8); border-radius: 3px; }
+.promo-slip .slip-face.empty .slip-name { color: var(--muted); }
+.promo-slip .slip-target svg { transform: scaleX(-1); }
+.promo-slip blockquote { margin: 0; font-style: italic; font-size: 15px; line-height: 1.4; }
+.promo-slip blockquote.blank { min-height: 1.4em; border-bottom: 1px solid var(--rule, #c9bfa8); }
+.promo-slip .slip-effect { margin: 0; }
+.promo-editor > .promo-acts { gap: 6px; flex-wrap: wrap; }
+.promo-editor > .promo-acts button { min-height: 32px; padding: 4px 10px; font-size: 12.5px; }
 /* The one add point (audit pass 3): above the main event, on a line of its own. */
 .promo-add.top { display: flex; padding: 2px 0 4px; border-bottom: 1px solid var(--line); }
 .promo-add.top .link { min-height: 36px; padding: 4px 6px 4px 0; font-size: 13px; color: var(--muted); }
