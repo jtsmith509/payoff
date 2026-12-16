@@ -114,21 +114,17 @@ My earlier framing was "their seats go empty in a thin house". The art and the R
 
 The existing `crowd` (with `pop`) is the cheer.
 
-**Which bouts.** Only a bout where `crowdOk` already holds:
-- the main event or a blowoff;
-- in a sellout, or a hot bout;
-- not a plain short bout.
+**Which bouts** (the owner: "Every main event"):
+- **every big night's main event**, in any house, thin or full;
+- **a blowoff** under today's rule (`crowdOk`: a sellout or a hot bout, not a plain short bout).
 
-These are the bouts that already get the mid-bout cheer.
+Either way, the cover needs a read (below). The thin paintings therefore show on every thin night whose main event is face against heel.
 
 **Which cover: "the biggest attempted pin by a crowd favorite", once per bout.**
 - The house favors the face. A cover has a **read** only when the two wrestlers are on opposite sides.
-- *My call, for the owner to confirm:* the sequence goes on the bout's **last cover with a read**:
-  - the winning pinfall, when the bout ends by pinfall;
-  - otherwise the bout's last near fall (the `nearfall` beat on `lead`).
-
-  A bout ending by DQ, count-out, submission, time limit or a broken finish keeps that ending on its own path. Its earlier near fall can still carry the sequence.
-- A falls bout's first fall is a real pin. When it is the bout's last cover with a read, it takes the sequence as a pin that held.
+- The owner chose "near fall if one". The sequence goes on the bout's **near fall with a read** (the `nearfall` beat), when the bout has one. Otherwise it goes on the **winning pinfall with a read**. That way a player sees both endings over a season and can't tell from the crowd shot which one is coming.
+- A bout ending by DQ, count-out, submission, time limit or a broken finish keeps that ending on its own path. Its near fall can still carry the sequence.
+- A falls bout's first fall is its `nearfall` beat, but it is a real pin. When it carries the sequence, it takes the "pin holds" ending, except that no `bell-finish` plays, because the bout goes on.
 
 **The sequence** (README §1's table; timings are review values, and the production timing follows the match's beats):
 
@@ -251,12 +247,13 @@ None of them gives a wrestler a pronoun, and none uses an era word.
 
 **Planner unit tests (`show-plan`):**
 - A face's near fall on a heel: crowd-hush, then crowd-two, with count-2 and no third contact.
-- A face's winning pin: crowd-hush, then crowd, with the full count and bell-finish.
+- A face's winning pin, in a bout with no near fall: crowd-hush, then crowd, with the full count and bell-finish.
+- A bout with both a near fall and a winning pin: the sequence on the near fall only.
 - A heel's near fall on a face: the cheer.
 - A heel's winning pin on a face: crowd-two.
 - Face against face: today's frames exactly.
 - No mid-bout cheer in a bout that gets the sequence.
-- A bout outside `crowdOk` is unchanged.
+- A semi or undercard bout that isn't a qualifying blowoff is unchanged. A thin house's main event gets the sequence.
 - The first two seconds are identical between the two endings, for the same bout key.
 - A five-bout sellout card's length stays under 55 s.
 - The slip's marks land as §4 says for `2-0`, `2-1` and `1-1`, with none when `firstFall` is missing.
