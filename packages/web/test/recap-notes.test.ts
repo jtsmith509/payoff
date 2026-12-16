@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recapNotes, type RecapWeek } from '../src/recap-notes';
+import { audienceText, recapNotes, type RecapWeek } from '../src/recap-notes';
 
 /** A played week with nothing in it but what a test gives it. */
 const week = (x: Partial<RecapWeek> = {}): RecapWeek => ({ nights: [], feudsEnded: [], cancelled: [], ...x });
@@ -33,6 +33,17 @@ describe('Play Ahead\'s notes for a skipped week (Version 225: it said nothing o
   it('carries the networks\', the visitor\'s and the town\'s lines, without their full stops', () => {
     expect(recapNotes(week({ bids: ['The Meridian Broadcasting Company wrote back: no counter.'], visitor: ['Vane drew 2,400 in Port Adair.'], town: ['Abe Slade left town until week 30'] }), 20.5))
       .toEqual(['The Meridian Broadcasting Company wrote back: no counter', 'Vane drew 2,400 in Port Adair', 'Abe Slade left town until week 30']);
+  });
+  it('keeps a line\'s closing p.m. (Version 225 review)', () => {
+    expect(recapNotes(week({ bids: ['The office countered for the earlier slot, Saturday 10:00–10:30 p.m.'] }), 20.5))
+      .toEqual(['The office countered for the earlier slot, Saturday 10:00–10:30 p.m.']);
+  });
+  it('shows the audience precisely enough to agree with over or under (Version 225 review: 20.5, under the 20.50)', () => {
+    expect(audienceText(18, 20.5)).toBe('18.0');
+    expect(audienceText(20.5, 20.5)).toBe('20.5');
+    expect(audienceText(20.46, 20.5)).toBe('20.46');
+    expect(audienceText(20.497, 20.5)).toBe('20.497');
+    expect(recapNotes(week({ tv: { station: 'Channel 6', episode: ep({ audience: 20.46 }) } }), 20.5)).toEqual(['Channel 6 aired Sid Tully vs The Midnight Condor: audience 20.46, under the 20.50 it wants']);
   });
   it('uses none of the era\'s wrong words', () => {
     const all = recapNotes(week({ tv: { station: 'Channel 6', episode: ep(), review: { kind: 'review', score: 21, bar: 20.5, ok: true, episodes: 3, early: 0, late: 0 } } }), 20.5).join(' ');

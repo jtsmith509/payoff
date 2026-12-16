@@ -63,8 +63,20 @@ const ordinal = (k: number): string => ORDINALS[k] ?? `${k}${k % 100 >= 11 && k 
  * town sold out, this one included; `was` is the last visit's price when it differs. A repeat at an unchanged price is
  * told as one and is no longer the week's lead; a sell-out after a price change is news.
  */
-export function soldTake(o: { towns: readonly string[]; price: string; runs: number; was: string | null }): { text: string; repeat: boolean } {
+/**
+ * One streak for several sold-out towns (the Version 225 review): a town on its first sell-out makes the line a first
+ * one; towns that agree share their streak; towns that each sold out before, but on different runs or prices, are
+ * 'mixed', told as again without a count.
+ */
+export function soldCommon<P>(streaks: ReadonlyArray<{ runs: number; was: P | null }>): { runs: number; was: P | null } | 'mixed' {
+  if (!streaks.length || streaks.some((s) => s.runs < 2)) return { runs: 1, was: null };
+  const [a] = streaks;
+  return streaks.every((s) => s.runs === a!.runs && s.was === a!.was) ? { runs: a!.runs, was: a!.was } : 'mixed';
+}
+
+export function soldTake(o: { towns: readonly string[]; price: string; runs: number | 'mixed'; was: string | null }): { text: string; repeat: boolean } {
   const who = list(o.towns);
+  if (o.runs === 'mixed') return { text: `${who} sold out again at ${o.price}: each sold out on its visit before as well, so demand there still runs above the hall.`, repeat: false };
   if (o.runs < 2) return { text: `${who} sold out at ${o.price}, so demand there ran above the hall. The price is yours to weigh against the crowd.`, repeat: false };
   if (o.was) return { text: `${who} sold out again at ${o.price}, after ${o.was} on the visit before: demand still ran above the hall.`, repeat: false };
   return { text: `${who} sold out again at ${o.price}, the ${ordinal(o.runs)} visit running at that price. A full hall turns people away; the price is yours to weigh.`, repeat: true };

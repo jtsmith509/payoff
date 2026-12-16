@@ -20,7 +20,18 @@ export interface RecapWeek {
 
 const two = (x: number): string => x.toFixed(2);
 const pair = (b: { a: string; b: string } | null | undefined): string | null => (b ? `${b.a} vs ${b.b}` : null);
-const bare = (s: string): string => s.replace(/\.\s*$/, '');
+// A closing full stop goes; the one that ends "p.m." or "a.m." stays (the Version 225 review).
+const bare = (s: string): string => s.replace(/(?<![ap]\.m)\.\s*$/, '');
+
+/**
+ * The audience with one decimal, or as many more as it takes for the figure to read on the same side of the bar as the
+ * audience is (the Version 225 review: 20.46 read "20.5, under the 20.50").
+ */
+export function audienceText(a: number, bar: number): string {
+  let d = 1;
+  while (d < 4 && (Number(a.toFixed(d)) >= bar) !== (a >= bar)) d++;
+  return a.toFixed(d);
+}
 
 /** What aired, and its audience against the station's bar (a network has none). */
 function airedNote(t: WeekTv, bar: number): string | null {
@@ -29,7 +40,7 @@ function airedNote(t: WeekTv, bar: number): string | null {
   const bouts = [pair(e.bout), pair(e.second)].filter((x): x is string => !!x);
   const what = bouts.length ? bouts.join(' and ') : e.interview ? `an interview with ${e.interview.name}` : 'no bout';
   const against = t.network ? '' : `, ${e.audience >= bar ? 'over' : 'under'} the ${two(bar)} it wants`;
-  return `${t.station} aired ${what}: audience ${e.audience.toFixed(1)}${against}`;
+  return `${t.station} aired ${what}: audience ${t.network ? e.audience.toFixed(1) : audienceText(e.audience, bar)}${against}`;
 }
 
 /** The notes for one week, in the order a reader wants them. `bar` is the station's audience bar (RENEW_BAR). */

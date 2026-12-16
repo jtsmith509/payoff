@@ -1,6 +1,6 @@
 /** An ordinary week's results (the text pilot, TEXT-PLAN §5): what the owner set, each result once, the hint and its detail. */
 import { describe, expect, it } from 'vitest';
-import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldTake, splitDecisions, thinTake } from '../src/results-copy';
+import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from '../src/results-copy';
 
 describe("the week's results", () => {
   it('sorts the decision lines by kind, and an old report without kinds keeps every line as a call', () => {
@@ -72,6 +72,17 @@ describe('the sold-out takeaway remembers the visits before (Version 225)', () =
     expect(soldTake({ towns: ['Harbor City'], price: '$2.00', runs: 14, was: null }).text).toMatch(/the 14th visit running/);
     expect(soldTake({ towns: ['Harbor City'], price: '$2.00', runs: 22, was: null }).text).toMatch(/the 22nd visit running/);
     expect(soldTake({ towns: ['Harbor City'], price: '$2.00', runs: 31, was: null }).text).toMatch(/the 31st visit running/);
+  });
+  it('several towns share a streak only when each has it (Version 225 review: Millbrook\'s first sell-out read as again)', () => {
+    expect(soldCommon([{ runs: 2, was: null }, { runs: 1, was: null }])).toEqual({ runs: 1, was: null });
+    expect(soldCommon([{ runs: 3, was: null }, { runs: 3, was: null }])).toEqual({ runs: 3, was: null });
+    expect(soldCommon([{ runs: 2, was: 200 }, { runs: 2, was: 200 }])).toEqual({ runs: 2, was: 200 });
+    expect(soldCommon([{ runs: 3, was: null }, { runs: 2, was: null }])).toEqual('mixed');
+    expect(soldCommon([{ runs: 2, was: 200 }, { runs: 2, was: null }])).toEqual('mixed');
+  });
+  it('towns that each sold out before, on different runs, say again without a count', () => {
+    expect(soldTake({ towns: ['Harbor City', 'Millbrook'], price: '$2.00', runs: 'mixed', was: null })).toEqual({
+      text: 'Harbor City and Millbrook sold out again at $2.00: each sold out on its visit before as well, so demand there still runs above the hall.', repeat: false });
   });
   it('a sell-out after a price change is news, not a repeat', () => {
     expect(soldTake({ towns: ['Harbor City'], price: '$2.25', runs: 2, was: '$2.00' })).toEqual({

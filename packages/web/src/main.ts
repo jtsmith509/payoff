@@ -87,8 +87,8 @@ import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesPr
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airNote, airSlot, airWhen, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
-import { recapNotes } from './recap-notes';
-import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldTake, splitDecisions, thinTake } from './results-copy';
+import { audienceText, recapNotes } from './recap-notes';
+import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
@@ -8653,7 +8653,7 @@ function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
   // The Channel 6 review: what aired, how it drew against the station's bar, and one reason, before the money.
   return h('p', { class: 'tv-line', id }, ic('tv', 14), ' ', h('b', {}, `${t.station} aired ${aired}. `),
     // One flex item, so the colon stays with the audience on a wrapped line (Version 225).
-    h('span', { class: 'tv-audience' }, h('span', { class: 'num' }, `Audience ${e.audience.toFixed(1)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `),
+    h('span', { class: 'tv-audience' }, h('span', { class: 'num' }, `Audience ${t.network ? e.audience.toFixed(1) : audienceText(e.audience, RENEW_BAR)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `),
     h('span', { class: 'note' }, `${airNote(t.slot ?? airSlot(t.network ? game?.world.tv?.network?.slot.label : null, !!game?.world.bids), e.day, e.town)}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
 }
 /**
@@ -14094,9 +14094,10 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     takeaways.push({ text: [take.line, detail].filter(Boolean).join(' '), line: take.line, detail,
       links: [...priceLink, { label: thin.length === 1 ? `Compare ${thin[0]!.n.town}'s visits` : 'Compare their visits', id: 'take-visits', run: () => openFile('books', thin.map((x) => x.n.town)) }] });
   }
-  // The sell-out remembers the first town's visits before (Version 225): again, how long at this price, or after a change.
-  const sold = soldOut.length ? soldStreak(r, soldOut[0]!) : null;
-  const soldLine = sold ? soldTake({ towns: soldOut.map((n) => n.town), price: price(visitPrice(r, soldOut[0]!)), runs: sold.runs, was: sold.was === null ? null : price(sold.was) }) : null;
+  // The sell-out remembers each town's visits before (Version 225): again, how long at this price, or after a change; a
+  // town on its first sell-out makes it a first one for the line (the review: Millbrook's first read as again).
+  const sold = soldOut.length ? soldCommon(soldOut.map((n) => soldStreak(r, n))) : null;
+  const soldLine = sold ? soldTake({ towns: soldOut.map((n) => n.town), price: price(visitPrice(r, soldOut[0]!)), runs: sold === 'mixed' ? 'mixed' : sold.runs, was: sold === 'mixed' || sold.was === null ? null : price(sold.was) }) : null;
   if (soldLine && !soldLine.repeat) takeaways.push({ text: soldLine.text, links: priceLink });
   const long = rows.find((x) => x.b.long.length);
   if (long) takeaways.push({ text: `${long.b.a} vs ${long.b.b} ran long. Book them nearer the booker's ${long.f?.recommended ?? 'recommended'} minutes; the builder flags a length past their stamina.` });
