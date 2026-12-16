@@ -8357,6 +8357,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#play-go');
     await page.waitForSelector('#recap', { timeout: 120000 });
     await page.click('#tab-roster');
+    await allColumns(page); // audit pass 3: Pay/wk is in All attributes (and Contracts), not the Booking view the Roster opens on
     const top = await page.$$eval('button.pay-open', (bs) => bs.map((b) => ({ id: b.id, v: Number(b.textContent.replace(/[$,]/g, '')) })).sort((a, b) => b.v - a.v)[0] ?? null);
     let paper = null, back = null, file = null, week = null;
     if (top) {
