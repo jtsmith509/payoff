@@ -9656,9 +9656,19 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
       : `Your office has filled in a ticket price${noClassic() ? '' : ' and a December budget'}. A higher price earns more a seat but draws fewer people. Keep the suggestion${noClassic() ? '' : 's'} and select Review cards.`;
     why = scorecard() && !game!.reports.length ? 'A higher price earns more a seat but draws fewer people. After a month of crowds the office sets its price from them, balancing the house against the gate.' : 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
   } else if (g.step === 'details' && at === 'cards') {
+    // The guide follows the card (Polish Audit release 1): the pair on the main event as it stands, and what it still needs.
     const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
+    const slot = builds.loop?.slots[0] ?? null;
+    const pair = slot?.wrestlers?.[0] && slot.wrestlers[1] ? slot.wrestlers : main?.wrestlers ?? null;
+    const vs = (p: readonly string[]) => `${nameOf(p[0])} vs ${nameOf(p[1])}`;
+    const his = !!main && !!pair && pair.every((id) => main.wrestlers.includes(id));
+    const next = !pair || !slot?.wrestlers ? 'Pick a pairing, then a winner, a finish and Lock.'
+      : slot.finish === 'draw' ? 'A draw has no winner: press Lock when the length is right.'
+      : slot.plannedWinner && slot.finish ? 'The winner and the finish are set: press Lock.'
+      : slot.plannedWinner ? 'Now choose a finish, then Lock.'
+      : 'You decide who wins and how: pick a winner, then a finish, then Lock.';
     title = 'Step 2 of 4 · Call the main event';
-    text = `${Cap(bookerName())} has picked ${main ? `${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])}` : 'a main event'} to headline the loop. You decide who wins and how: pick a winner, then a finish, then Lock.`;
+    text = `${his || !pair ? `${Cap(bookerName())} has picked ${pair ? vs(pair) : 'a main event'} to headline the loop.` : `Your main event is ${vs(pair)}${main ? ` (${bookerName()} had picked ${vs(main.wrestlers)})` : ''}.`} ${next}`;
     why = `The main event draws the crowd and carries the most production, so it's where your choices move the most. ${Cap(bookerName())}'s calls are marked: he usually puts the bigger draw over, and a dirty finish keeps a young feud's heat building.`;
   } else if (g.step === 'finish' && at === 'cards' && !builds.loop && !builds.big) {
     // The card is set (the 0.64.0 playtest: the step still asked for Booker finishes card): what's left is the run.

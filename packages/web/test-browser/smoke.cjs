@@ -17370,6 +17370,55 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok = /counts 45% or more in a town besides /.test(books.mark ?? '') && honest && goal.some((x) => /· \d of 3 towns|No wrestler reached 45%/.test(x)) && errors.length === 0;
     check(ok, `the Bids face goal shows its 45% mark beside known, the towns that count, and who is how close (${JSON.stringify({ books, goal, errors })})`);
   }
+  // 280. The guide follows the card (Polish Audit release 1, Version 226): the newcomer's call, then Different pairing or
+  // format to The Weasel vs "Steady" Sam Calder: the guide names the pair on the card (the booker's only as what he had
+  // picked); a draw never asks for a winner; back on the booker's pair, the guide names it again.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    const coach = () => page.evaluate(() => document.getElementById('guide-coach')?.textContent.replace(/\s+/g, ' ').trim() ?? null);
+    const pickPair = async (a, b) => {
+      if (await page.raw.$('#change-feud')) { await page.raw.click('#change-feud'); await page.waitForTimeout(200); }
+      if (await page.raw.$('#pick-wrestlers')) await page.raw.click('#pick-wrestlers');
+      await page.raw.waitForSelector('#bout-a', { timeout: 10000 });
+      const va = await page.evaluate((n) => [...document.querySelectorAll('#bout-a option')].find((o) => o.value && o.textContent.includes(n))?.value ?? null, a);
+      if (va) await page.selectOption('#bout-a', va);
+      await page.waitForTimeout(150);
+      const vb = await page.evaluate((n) => [...document.querySelectorAll('#bout-b option')].find((o) => o.value && o.textContent.includes(n))?.value ?? null, b);
+      if (vb) await page.selectOption('#bout-b', vb);
+      await page.waitForTimeout(250);
+      return !!(va && vb);
+    };
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('#start-scenario');
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('dialog.panel[open] #price', { timeout: 10000 });
+    await page.raw.click('#confirm-owner');
+    await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('dialog.panel[open] #step-winner', { timeout: 10000 });
+    const first = await coach();
+    const orig = /picked (.+?) vs (.+?) to headline/.exec(first ?? '');
+    await page.raw.click('#call-change');
+    await page.waitForTimeout(400);
+    const set = await pickPair('The Weasel', 'Sam Calder');
+    const changed = await coach();
+    await page.raw.click('#finish-draw').catch(() => {});
+    await page.waitForTimeout(250);
+    const drawn = await coach();
+    const back = orig ? await pickPair(orig[1].replace(/^.*" /, ''), orig[2].replace(/^.*" /, '')) : false;
+    const restored = await coach();
+    await ctx.close();
+    const ok1 = !!orig && set && /The Weasel/.test(changed ?? '') && /Calder/.test(changed ?? '') && !(changed ?? '').replace(/\([^)]*had picked[^)]*\)/, '').includes(`${orig[1]} vs ${orig[2]}`);
+    const ok1b = !!orig && !new RegExp(`(?<!had )picked ${orig[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(changed ?? '');
+    const ok2 = !!drawn && !/pick a winner|Choose the winner/i.test(drawn) && /Lock|finish/.test(drawn);
+    const ok3 = back && !!orig && (restored ?? '').includes(`${orig[1]} vs ${orig[2]}`) && !/had picked/.test(restored ?? '');
+    check(ok1 && ok1b && ok2 && ok3 && errors.length === 0,
+      `the guide follows the card: the pair on it, a draw without a winner, the booker's pair again (${JSON.stringify({ first, set, changed, drawn, back, restored, errors }).slice(0, 1600)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
