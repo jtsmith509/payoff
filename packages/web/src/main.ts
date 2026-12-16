@@ -6035,6 +6035,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     canDraw: (id, a, b) => flash(id, a, b, false).ok,
     finishBout: finishAt >= 0 ? finishAt : null,
     sellout: state === 'sellout',
+    thin: false,
   }, sounds, showResultLine);
   if (!plan.bouts.length) return null;
   const frameAt = (bout: number, frame: number): FlashPlan => {
