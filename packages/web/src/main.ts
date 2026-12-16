@@ -6035,7 +6035,8 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     canDraw: (id, a, b) => flash(id, a, b, false).ok,
     finishBout: finishAt >= 0 ? finishAt : null,
     sellout: state === 'sellout',
-    thin: false,
+    thin: state === 'light',
+    hits: Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.hit])) as Partial<Record<FlashId, number>>,
   }, sounds, showResultLine);
   if (!plan.bouts.length) return null;
   const frameAt = (bout: number, frame: number): FlashPlan => {
@@ -6070,6 +6071,9 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     },
     mixer: showMixer(), bed: `house-${state}`, soundOn: soundOn(), onSound: (on) => setSound(on),
     name: (id) => nameOf(id),
+    // The falls slip's heading: the promotion, then the night's weekday and year in the calendar's words.
+    slipHead: { promotion: world.promotion?.name ?? profile().shortName, edition: `${dayName(nightDate(r.week, big.day as Weekday)).toUpperCase()} • ${yearName(calendarWeek(r.week).year)}` },
+    matches: big.matches,
     onEnd: ({ finishShown }) => matchShowEnded(g, r.week, finishShown ? ringKey : null),
   };
 }

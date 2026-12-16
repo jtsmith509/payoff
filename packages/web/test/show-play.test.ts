@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FlashPlan } from '../src/flash-plan';
-import { FINISH_MS, FIRST_WAIT_MS, GAP_MS, HIT_MS, OPEN_MS, RESULT_MS, WIDE_MS, type ShowPlan } from '../src/show-plan';
+import { COVER, FINISH_MS, FIRST_WAIT_MS, GAP_MS, HELD_MS, HIT_MS, OPEN_MS, RESULT_MS, THIN_GAIN, WIDE_MS, type ShowPlan } from '../src/show-plan';
+import type { MatchLine } from '../src/report';
 import type { Mixer } from '../src/show-sound';
 import { playShow, type PlayOpts } from '../src/show-play';
 
@@ -63,7 +64,7 @@ const okPlan = (file: string, burst = false): FlashPlan => ({ ok: true, plan: { 
 const bout = (index: number, frames: number, o: Partial<ShowPlan['bouts'][0]> = {}) => ({
   index, ids: [`a${index}`, `b${index}`] as [string, string], title: index === 1 ? 'Main event' : `Bout ${index + 1} of 2`,
   frames: Array.from({ length: frames }, (_, i) => ({ frame: 'strike' as const, a: `a${index}`, b: `b${index}`, ms: WIDE_MS, sound: `snd-${index}-${i}` })),
-  finish: false, result: `Result ${index}`, ...o,
+  finish: false, result: `Result ${index}`, slip: null, ...o,
 });
 const plan: ShowPlan = { bouts: [bout(0, 2), bout(1, 2)] };
 
@@ -328,3 +329,144 @@ describe('playShow', () => {
   });
 
 });
+
+describe('the Regulars in the player', () => {
+  const idA = 'w-earl', idB = 'w-weasel';
+  const falls: MatchLine = { slot: 'main', a: 'Earl Radford', b: 'The Weasel', winner: 'Earl Radford', winnerId: idA, finish: 'clean', minutes: 20, blowoff: false, critic: 3, official: 3, broken: false, ids: [idA, idB], stip: 'falls', falls: '2-1', firstFall: 'The Weasel' };
+  // bout 0: a falls bout whose first fall carries the sequence (the Weasel, a face, covers a heel and the pin holds)
+  const covered = {
+    index: 0, ids: [idA, idB] as [string, string], title: 'Main event', finish: false, result: 'Earl Radford beat The Weasel',
+    slip: { order: [idB, idA, idA], time: false },
+    frames: [
+      { frame: 'nearfall' as const, a: idB, b: idA, ms: HELD_MS, sound: null },
+      { frame: 'crowd-hush' as const, a: idB, b: idA, ms: COVER.hushPin, sound: null, cues: [{ at: 0, sound: 'hush', quiet: true }, { at: 0, sound: 'count' }], words: 'In a thin house, the two regulars lean in over the count.' },
+      { frame: 'crowd' as const, a: idB, b: idA, ms: COVER.reactPin, sound: null, cues: [{ at: COVER.react, sound: 'pop', quiet: true }, { at: COVER.bell, sound: 'bell-finish' }, { at: COVER.pencil, sound: 'pencil-tick' }], words: 'In a thin house, the two regulars are on their feet.', mark: { fall: 1 as const, id: idB, at: COVER.pencil } },
+      { frame: 'comeback' as const, a: idA, b: idB, ms: WIDE_MS, sound: null, cues: [{ at: 400, sound: 'pencil-tick' }, { at: 400, sound: 'bell-fall' }], mark: { fall: 2 as const, id: idA, at: 400 } },
+      { frame: 'count' as const, a: idA, b: idB, ms: 1200, sound: null, cues: [{ at: 300, sound: 'pencil-tick' }], mark: { fall: 3 as const, id: idA, at: 300 } },
+    ],
+  };
+  const two: ShowPlan = { bouts: [covered, { ...bout(1, 1), index: 1 }] };
+  const slipOpts = (o: Partial<PlayOpts> = {}) => opts({ plan: two, matches: [falls], slipHead: { promotion: 'Harbor City Wrestling', edition: 'SATURDAY • 1952' }, ...o });
+  const find = (e: El, pred: (x: El) => boolean): El | null => { if (pred(e)) return e; for (const k of e.children) { const r = find(k, pred); if (r) return r; } return null; };
+  const cell = (doc: Doc, who: string, fall: string) => find(id(doc, 'ms-slip'), (x) => x.attrs['data-fall'] === fall && x.parent?.attrs['data-who'] === who)!;
+  const t0 = OPEN_MS; // the first frame starts here
+  const hushAt = t0 + HELD_MS, reactAt = hushAt + COVER.hushPin;
+
+  it('plays each cue at its time with the thin level', async () => {
+    const { root } = setup();
+    const { o, m } = slipOpts();
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(hushAt + 1);
+    expect(m.play).toHaveBeenCalledWith('hush', THIN_GAIN);
+    expect(m.play).toHaveBeenCalledWith('count', 1);
+    expect(m.play).not.toHaveBeenCalledWith('pop', expect.anything());
+    await vi.advanceTimersByTimeAsync(COVER.hushPin + COVER.react);
+    expect(m.play).toHaveBeenCalledWith('pop', THIN_GAIN);
+    await vi.advanceTimersByTimeAsync(COVER.bell - COVER.react);
+    expect(m.play).toHaveBeenCalledWith('bell-finish', 1);
+  });
+  it('the canvas names the frame it shows', async () => {
+    const { doc, root } = setup();
+    const { o } = slipOpts();
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(t0 + 1);
+    expect(id(doc, 'ms-canvas').attrs['data-frame']).toBe('nearfall');
+    await vi.advanceTimersByTimeAsync(HELD_MS);
+    expect(id(doc, 'ms-canvas').attrs['data-frame']).toBe('crowd-hush');
+    await vi.advanceTimersByTimeAsync(COVER.hushPin);
+    expect(id(doc, 'ms-canvas').attrs['data-frame']).toBe('crowd');
+  });
+  it('Next bout cancels the cover\'s later cues', async () => {
+    const { root } = setup();
+    const { o, m } = slipOpts();
+    const show = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(reactAt + 30);
+    m.play.mockClear();
+    show.next();
+    await vi.advanceTimersByTimeAsync(10_000);
+    const ids = m.play.mock.calls.map((c) => c[0]);
+    for (const s of ['groan', 'pop', 'bell-finish', 'pencil-tick']) expect(ids).not.toContain(s);
+  });
+  it('a cue never plays with Sound turned off', async () => {
+    const { doc, root } = setup();
+    const { o, m } = slipOpts();
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(reactAt + 30);
+    id(doc, 'ms-sound').fire('click');
+    m.play.mockClear();
+    await vi.advanceTimersByTimeAsync(COVER.reactPin);
+    expect(m.play.mock.calls.map((c) => c[0])).toEqual([]);
+  });
+  it('announces a frame\'s words', async () => {
+    const { doc, root } = setup();
+    const { o } = slipOpts();
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(hushAt + 1);
+    expect(id(doc, 'ms-live').text).toBe('In a thin house, the two regulars lean in over the count.');
+  });
+  it('the slip marks a fall at its time and reads the standing', async () => {
+    const { doc, root } = setup();
+    const { o } = slipOpts();
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(t0 + 1);
+    expect(find(id(doc, 'ms-slip'), (x) => x.text === 'Best two falls in three')).toBeTruthy();
+    expect(find(id(doc, 'ms-slip'), (x) => x.text === 'Harbor City Wrestling')).toBeTruthy();
+    expect(id(doc, 'ms-slip-standing').text).toBe('No falls yet');
+    expect(cell(doc, idB, '1').text).toBe('');
+    await vi.advanceTimersByTimeAsync(reactAt + COVER.pencil - t0);
+    expect(cell(doc, idB, '1').text).toBe('✓');
+    expect(id(doc, 'ms-slip-standing').text).toBe('The Weasel leads');
+    expect(id(doc, 'ms-slip-live').text).toBe('First fall: The Weasel.');
+    await vi.advanceTimersByTimeAsync(COVER.reactPin - COVER.pencil + 400);
+    expect(cell(doc, idA, '2').text).toBe('✓');
+    expect(id(doc, 'ms-slip-standing').text).toBe('One fall apiece');
+  });
+  it('Next bout puts every fall on the slip and the final line, with no pencil sound', async () => {
+    const { doc, root } = setup();
+    const { o, m } = slipOpts();
+    const show = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(hushAt + 5);
+    m.play.mockClear();
+    show.next();
+    expect(cell(doc, idB, '1').text).toBe('✓');
+    expect(cell(doc, idA, '2').text).toBe('✓');
+    expect(cell(doc, idA, '3').text).toBe('✓');
+    expect(id(doc, 'ms-slip-standing').text).toBe('Earl Radford wins, two falls to one');
+    expect(m.play.mock.calls.map((c) => c[0])).not.toContain('pencil-tick');
+    expect(id(doc, 'ms-slip').removed).toBe(false);
+  });
+  it('the slip leaves at the next bout\'s bell', async () => {
+    const { doc, root } = setup();
+    const { o } = slipOpts();
+    const show = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(t0 + 1);
+    const slip = id(doc, 'ms-slip');
+    show.next();
+    expect(slip.removed).toBe(false);
+    show.next();
+    expect(slip.removed).toBe(true);
+  });
+  it('a falls bout without its order shows the standing line only, and the result at the end', async () => {
+    const { doc, root } = setup();
+    const noOrder: ShowPlan = { bouts: [{ ...covered, slip: { order: null, time: false }, frames: covered.frames.map(({ mark: _m, ...f }) => f) }, two.bouts[1]!] };
+    const { o } = slipOpts({ plan: noOrder, matches: [{ ...falls, firstFall: undefined }] });
+    const show = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(t0 + 1);
+    expect(id(doc, 'ms-slip-standing').text).toBe('No falls yet');
+    show.next();
+    expect(id(doc, 'ms-slip-standing').text).toBe('Earl Radford wins, two falls to one');
+    expect(find(id(doc, 'ms-slip'), (x) => x.text === '✓')).toBeNull();
+  });
+  it('a time slip writes Time in the third column at the result', async () => {
+    const { doc, root } = setup();
+    const draw = { ...falls, winner: null, winnerId: undefined, falls: '1-1' as const };
+    const p: ShowPlan = { bouts: [{ ...covered, slip: { order: [idB, idA], time: true }, frames: covered.frames.slice(0, 4) }, two.bouts[1]!] };
+    const { o } = slipOpts({ plan: p, matches: [draw] });
+    const show = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(t0 + 1);
+    show.next();
+    expect(find(id(doc, 'ms-slip'), (x) => x.text === 'Time')).toBeTruthy();
+    expect(id(doc, 'ms-slip-standing').text).toBe('Time: one fall apiece');
+  });
+});
+

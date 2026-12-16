@@ -93,3 +93,39 @@ describe('the Regulars\' sounds', () => {
     }
   });
 });
+
+describe('the mixer\'s level and the test log', () => {
+  const fakeCtx = (gains: { value: number }[]) => {
+    const node = () => { const g = { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} }, connect() {}, disconnect() {} }; gains.push(g.gain); return g; };
+    return {
+      currentTime: 0, destination: {}, state: 'running', resume: async () => {}, createGain: node,
+      createBufferSource: () => ({ buffer: null as unknown, loop: false, connect() {}, start() {}, stop() {} }),
+      decodeAudioData: async () => ({}),
+    } as unknown as AudioContext;
+  };
+  it('play(id, gain) multiplies the shots\' gain', async () => {
+    const gains: { value: number }[] = [];
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) }));
+    try {
+      const m = makeMixer('sounds/', fakeCtx(gains));
+      await m.ready(['pop']);
+      const before = gains.length;
+      m.play('pop', 0.5);
+      expect(gains.slice(before).map((g) => g.value)).toEqual([0.5]);
+      m.play('pop');
+      expect(gains.length).toBe(before + 1);
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('the sound log records when the test array exists', () => {
+    const g = globalThis as { __soundLog?: unknown };
+    try {
+      const m = makeMixer('sounds/', null);
+      expect(() => m.play('pop')).not.toThrow();
+      g.__soundLog = [];
+      m.play('pop', 0.5); m.play('count-2');
+      m.bed('house-light');
+      expect(g.__soundLog).toEqual([{ id: 'pop', gain: 0.5 }, { id: 'count-2', gain: 1 }]);
+    } finally { delete g.__soundLog; }
+  });
+});
+

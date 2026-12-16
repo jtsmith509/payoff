@@ -410,6 +410,65 @@ async function toShowRun(browser, { motionOff = false, ordinary = false, viewpor
   await runCards(page);
   return x;
 }
+/**
+ * The Regulars' checks (267, 268): a new Road run (territory 1) to its first big Saturday with the show on, its main event
+ * the first pairing with a feud to call, booked as a blowoff in best two falls of three, a clean win by `score`. A falls
+ * bout always holds a near fall in the show's plan, and a feud's pairing is a face against a heel, so the crowd's cover
+ * lands on it. Before Run the page keeps a log of the
+ * show's sounds (`__soundLog`) and of the frames its canvas names (`__frames`). Resolves once the show is open.
+ */
+async function toFallsShow(browser, { viewport = null, score = '2-1' } = {}) {
+  const x = await fresh(browser, undefined, { show: true });
+  const { page } = x;
+  if (viewport) await page.setViewportSize(viewport);
+  await newRun(page, 1);
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+  await page.click('#play-ahead summary');
+  await page.click('#play-go');
+  await page.waitForSelector('#recap', { timeout: 120000 });
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  await openBig(page);
+  x.pair = await feudMain(page);
+  await callFeud(page, true);
+  if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+  await page.click('#stip-falls');
+  if (await page.$('#change-finish')) await page.click('#change-finish');
+  await page.click('#finish-clean');
+  await page.click(`#falls-${score}`);
+  await lengthAtLeast(page, 20);
+  await page.click('#lock-bout');
+  await page.click('#complete-card');
+  await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+  await page.evaluate(() => {
+    window.__soundLog = []; window.__frames = [];
+    new MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'ms-canvas') window.__frames.push(m.target.getAttribute('data-frame')); })
+      .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-frame'] });
+  });
+  for (let k = 0; k < 14 && !(await page.$('#match-show')); k++) {
+    await page.waitForSelector('#match-show, #refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week', { timeout: 120000 });
+    if (await page.$('#match-show')) break;
+    if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+    if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+    if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+    await runCards(page);
+    await page.waitForTimeout(300);
+  }
+  await showUp(page);
+  return x;
+}
+/** Through the show's earlier bouts with Next bout, to the last (the main event); resolves with the bout count. */
+async function toLastBout(page) {
+  await page.waitForFunction(() => /^Bout 1 of \d+/.test(document.querySelector('#ms-live')?.textContent ?? ''), null, { timeout: 15000 });
+  const total = Number(/of (\d+)/.exec(await page.textContent('#ms-live'))?.[1] ?? 0);
+  for (let n = 1; n < total; n++) {
+    await page.raw.click('#ms-next');
+    await page.raw.click('#ms-next');
+    await page.waitForFunction((n) => new RegExp(`^Bout ${n + 1} of`).test(document.querySelector('#ms-live')?.textContent ?? ''), n, { timeout: 15000 });
+  }
+  return total;
+}
 /** The show's canvas has paint on it (a sample of its alpha channel). */
 const showPainted = (page) => page.evaluate(() => {
   const c = document.querySelector('#ms-canvas'); if (!c) return false;
@@ -16760,6 +16819,53 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     const ok = !!out.id && out.feuds === true && !!out.back && !out.back.sheet && out.back.rows > 0;
     check(ok && out.errors.length === 0, `a phone's Start a feud leaves nothing picked: back on Talent, no sheet (${JSON.stringify(out)})`);
+  }
+  // 267. The crowd's cover (the Regulars, spec §1): a falls main event between a face and a heel. Its first fall is the
+  // cover: the canvas shows the hush insert and then a reaction (crowd or crowd-two); the sounds go count (the fall's pin)
+  // then pop or groan, at the level the house calls for (the thin level under two thirds full, as the night line shows).
+  // A fresh game's first big Saturday sells out even at the top price, so the thin level itself is pinned by the unit tests.
+  {
+    const { ctx, page, errors, pair } = await toFallsShow(browser);
+    const night = (await page.textContent('#ms-night').catch(() => '')) ?? '';
+    await toLastBout(page);
+    await page.waitForFunction(() => { const f = window.__frames ?? []; const i = f.indexOf('crowd-hush'); return i >= 0 && f.slice(i + 1).some((x) => x === 'crowd' || x === 'crowd-two'); }, null, { timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const seen = await page.evaluate(() => ({ frames: window.__frames.filter((f, i, a) => f !== a[i - 1]), log: window.__soundLog.slice() }));
+    await ctx.close();
+    const nums = /([\d,]+) \/ ([\d,]+)/.exec(night);
+    const fill = nums ? Number(nums[1].replace(/,/g, '')) / Number(nums[2].replace(/,/g, '')) : null;
+    const hush = seen.frames.indexOf('crowd-hush'), react = seen.frames.findIndex((f, i) => i > hush && (f === 'crowd' || f === 'crowd-two'));
+    const ids = seen.log.map((x) => x.id), pin = ids.findIndex((x) => x === 'count' || x === 'count-2'), cheer = ids.findIndex((x, i) => i > pin && (x === 'pop' || x === 'groan'));
+    const level = fill !== null && fill < 2 / 3 ? 0.5 : 1, cue = seen.log.filter((x) => x.id === 'hush').at(-1);
+    check(!!pair && fill !== null && hush >= 0 && react > hush && pin >= 0 && cheer > pin && cue?.gain === level && seen.log[cheer].gain === level && errors.length === 0,
+      `the crowd's cover: the hush insert then the reaction on the canvas, the pin's count then pop or groan in the sound log, at the house's level (${JSON.stringify({ pair, night, fill, ...seen, errors }).slice(0, 2400)})`);
+  }
+  // 268. The falls slip (the Regulars, spec §4): a falls main event, two falls to one, on a 390 px phone and a 1280 px
+  // screen. The slip comes with its bell, its three marks reach the score and its standing reads the win, it stays through
+  // the closing picture clear of the frame, and it goes with the show (the main event is the last bout; the unit tests
+  // take it away at a next bout's bell). A screenshot of each is kept for a look.
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    const { ctx, page, errors } = await toFallsShow(browser, { viewport });
+    const total = await toLastBout(page);
+    await page.waitForSelector('#ms-slip', { timeout: 5000 }).catch(() => {});
+    const opened = await page.evaluate(() => ({ slip: !!document.querySelector('#ms-slip'), head: document.querySelector('.ms-slip-head')?.textContent ?? '', label: document.querySelector('.ms-slip-label')?.textContent ?? '', marks: document.querySelectorAll('#ms-slip [data-mark]').length }));
+    await page.waitForFunction(() => (document.querySelector('#ms-result')?.textContent ?? '').trim().length > 0, null, { timeout: 60000 }).catch(() => {});
+    const closing = await page.evaluate(() => ({
+      slip: !!document.querySelector('#ms-slip'), marks: [...document.querySelectorAll('#ms-slip [data-mark]')].map((c) => `${c.parentElement.getAttribute('data-who')}:${c.getAttribute('data-fall')}`),
+      standing: document.querySelector('#ms-slip-standing')?.textContent ?? '', said: document.querySelector('#ms-slip-live')?.textContent ?? '', result: document.querySelector('#ms-result')?.textContent ?? '',
+      box: (() => {
+        const r = (q) => document.querySelector(q)?.getBoundingClientRect(), s = r('#ms-slip'), c = r('#ms-canvas'), d = document.querySelector('#match-show');
+        return s && c ? { overlap: !(s.right <= c.left || s.left >= c.right || s.bottom <= c.top || s.top >= c.bottom), inView: s.top >= 0 && s.bottom <= window.innerHeight && s.left >= 0 && s.right <= window.innerWidth, scroll: d.scrollHeight > d.clientHeight || d.scrollWidth > d.clientWidth } : null;
+      })(),
+    }));
+    await page.locator('#match-show').screenshot({ path: path.join(require('os').tmpdir(), `ms-slip-${viewport.width}.png`) }).catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('#match-show'), null, { timeout: 60000 }).catch(() => {});
+    const after = await page.evaluate(() => ({ show: !!document.querySelector('#match-show'), slip: !!document.querySelector('#ms-slip') }));
+    await ctx.close();
+    check(total >= 2 && opened.slip && /•/.test(opened.head) && /Best two falls in three/i.test(opened.label) && opened.marks === 0
+      && closing.slip && closing.marks.length === 3 && closing.marks.filter((m) => m.endsWith(':3')).length === 1 && /wins, two falls to one/.test(closing.standing)
+      && closing.box && !closing.box.overlap && closing.box.inView && !closing.box.scroll && !after.show && !after.slip && errors.length === 0,
+      `at ${viewport.width} px the falls slip comes with the main event's bell, its three marks reach the score and the standing reads the win, it stays to the closing picture clear of the frame and in view, and it goes with the show (${JSON.stringify({ total, opened, closing, after, errors })})`);
   }
   await browser.close();
   server.close();

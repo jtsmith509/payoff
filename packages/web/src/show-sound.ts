@@ -21,14 +21,23 @@ export function soundBase(loc: { hostname: string; pathname?: string }): string 
 
 export interface Mixer {
   ready(ids: readonly string[]): Promise<void>;
-  play(id: string): void;
+  /** Plays a one-shot at `gain` (default 1) times the shots' level. */
+  play(id: string, gain?: number): void;
   bed(id: string | null): void;
   mute(on: boolean): void;
   stop(): void;
 }
 
 const BED_GAIN = 0.25, FADE_S = 0.5;
-const SILENT: Mixer = { ready: async () => {}, play() {}, bed() {}, mute() {}, stop() {} };
+
+/** The browser checks' hook: when the page's `__soundLog` is an array, every `play` records its id and gain there first. */
+function logSound(id: string, gain: number): void {
+  try {
+    const log = (globalThis as { __soundLog?: unknown }).__soundLog;
+    if (Array.isArray(log)) log.push({ id, gain });
+  } catch { /* never in the way */ }
+}
+const SILENT: Mixer = { ready: async () => {}, play(id, gain = 1) { logSound(id, gain); }, bed() {}, mute() {}, stop() {} };
 
 /** A mixer over `${base}${id}.mp3`; a null context gives a silent one. */
 export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
@@ -69,14 +78,20 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
 
   return {
     async ready(ids) { try { await Promise.all(ids.map(load)); } catch { /* silent */ } },
-    play(id) {
+    play(id, gain = 1) {
+      logSound(id, gain);
       try {
         const buf = buffers.get(id);
         if (!buf || !shots || muted) return;
         resume();
         const src = audio.createBufferSource();
         src.buffer = buf;
-        src.connect(shots);
+        if (gain !== 1) {
+          const level = audio.createGain();
+          level.gain.value = gain;
+          level.connect(shots);
+          src.connect(level);
+        } else src.connect(shots);
         src.start();
       } catch { /* silent */ }
     },
