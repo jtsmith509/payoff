@@ -414,13 +414,34 @@ async function pressWeek(page) {
   });
 }
 /**
- * Home's calls (hub T5, spec §2): each card's kind, stamp, title, line, stamp text and Open button; the Home tab's due
- * count; the ids on the page twice; and, with a panel open, its body's overflow at the right edge (A2), descendants in
- * a scrolling box of their own aside.
+ * Home's calls (hub T5, spec §2; audit pass 3): Your decision (the big panel's button, its title from "First: …"), any
+ * other answer owed under it, and the rows of Other business, each with its kind, stamp (owed, waiting or optional, now
+ * read from where it sits), title, line, what its button says and its button's id; the Home tab's due count; the ids on
+ * the page twice; and, with a panel open, its body's overflow at the right edge (A2), descendants in a scrolling box of
+ * their own aside.
  */
-const callCards = (page) => page.$$eval('.call-card', (cs) => cs.map((c) => ({ kind: c.dataset.kind, stamp: (c.className.match(/stamp-(\w+)/) ?? [])[1] ?? null,
-  title: c.querySelector('.call-name')?.textContent.trim() ?? null, line: c.querySelector('.call-line')?.textContent.trim() ?? null,
-  says: c.querySelector('.call-stamp')?.textContent.replace(/\s+/g, ' ').trim() ?? null, disabled: c.getAttribute('data-waiting'), open: c.querySelector('button.call-open')?.id ?? null })));
+const callCards = (page) => page.evaluate(() => {
+  const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null), out = [];
+  const main = document.querySelector('#home .home-main[data-kind]');
+  if (main) {
+    const b = main.querySelector('.big-acts > .big-act');
+    out.push({ kind: main.dataset.kind, key: main.dataset.key, stamp: 'owed', where: 'decision', title: (t(document.getElementById('big-line')) ?? '').replace(/^First: /, '') || null, line: null, says: t(b), disabled: null, open: b?.id ?? null });
+  }
+  for (const r of document.querySelectorAll('#also-owed .also-row')) out.push({ kind: r.dataset.kind, key: r.dataset.key, stamp: 'owed', where: 'also', title: t(r.querySelector('b')), line: null, says: t(r), disabled: null, open: r.id });
+  for (const r of document.querySelectorAll('#business .business-row')) {
+    const w = r.dataset.waiting === 'true';
+    out.push({ kind: r.dataset.kind, key: r.dataset.key, stamp: w ? 'waiting' : 'optional', where: 'business', title: t(r.querySelector('.business-title')), line: t(r.querySelector('.business-line')), says: t(r.querySelector('.business-act')), disabled: r.dataset.waiting ?? null, open: w ? null : r.id });
+  }
+  return out;
+});
+/** Home's call of a kind (audit pass 3): its row, or Your decision's column when the big panel carries it. */
+const callSel = (kind) => `#home [data-kind="${kind}"]`;
+/** Open a call from Home: its row's button, or the big panel's own when the call is Your decision. Returns the id clicked. */
+async function openCall(page, kind) {
+  const id = await page.evaluate((k) => { const e = document.querySelector(`#home [data-kind="${k}"]`); return !e ? null : e.matches('.home-main') ? e.querySelector('.big-acts > .big-act')?.id ?? null : e.id || null; }, kind);
+  if (id) await page.raw.click('#' + id);
+  return id;
+}
 const homeBadge = (page) => page.evaluate(() => document.querySelector('#tab-home .mark-due .mark-word')?.textContent.trim() ?? null);
 const dupIds = (page) => page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))]; });
 const panelFit = (page) => page.evaluate(() => {
@@ -12738,17 +12759,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errs.length === 0,
       `the week button tells the truth: broadcast ${ok1}, plans ${ok2}, fix ${ok3}, verdict and fold ${ok4}, refused ${ok5} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
-  // 193. An owed call in a panel (hub T5, spec §2, §3): a new game's week 1 lists the Office's Opening prices on Home,
-  // stamped Needs an answer, and the Home tab's count is 1. The week button opens it in a panel over Home, the desk's
+  // 193. An owed call in a panel (hub T5, spec §2, §3): a new game's week 1 has the Office's Opening prices as Your
+  // decision, the big panel's Open the Office › (audit pass 3), and the Home tab's count is 1. The week button opens it in a panel over Home, the desk's
   // head and Confirm inside, the focus on the panel's title, no id on the page twice. Escape closes the panel onto its
-  // call's Open; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
+  // call's button; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
   // from a panel (the call's) stacks above it and closes back into it. On a phone, a double tap on the week button opens the panel
   // once: the second tap, 120 ms on, lands on nothing in it (the 600 ms guard, A3c), and the draft is untouched.
   {
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
     await newRun(page);
-    await R.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+    await R.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
     if (await R.$('#intro-close')) await R.click('#intro-close');
     const cards = await callCards(page), badge = await homeBadge(page), wb0 = await weekButton(page);
     const office = cards.find((c) => c.kind === 'office');
@@ -12760,7 +12781,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
     const escaped = await page.evaluate(() => ({ panel: !!document.querySelector('dialog.panel[open]'), focus: document.activeElement?.id ?? null }));
-    await R.click('#call-open-office').catch(() => {});
+    await R.click('#home-first').catch(() => {});
     await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 }).catch(() => {});
     await R.click('dialog.panel[open] #confirm-owner').catch(() => {});
     await page.waitForTimeout(400);
@@ -12787,7 +12808,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const t = await fresh(browser, null, { touch: true });
       const tp = t.page;
       await newRun(tp);
-      await tp.raw.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+      await tp.raw.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
       if (await tp.raw.$('#intro-close')) await tp.raw.click('#intro-close');
       const d0 = JSON.stringify((await saved(tp)).draft ?? null);
       const box = await (await tp.raw.$('[data-week-button]')).boundingBox();
@@ -12800,10 +12821,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await t.ctx.close();
       return t.errors;
     })()));
-    const ok1 = office?.stamp === 'owed' && office.title === 'Opening prices' && /Needs an answer/.test(office.says ?? '') && office.open === 'call-open-office' && badge === '1' && wb0?.label === 'Answer: Opening prices';
+    const ok1 = office?.stamp === 'owed' && office.title === 'Opening prices' && office.says === 'Open the Office ›' && office.open === 'home-first' && badge === '1' && wb0?.label === 'Answer: Opening prices';
     const ok2 = opened.title && opened.confirm && opened.focus === 'panel-title' && opened.dup.length === 0;
     const ok3 = file.name && file.shown && file.panel && file.inside;
-    const ok4 = !escaped.panel && escaped.focus === 'call-open-office';
+    const ok4 = !escaped.panel && escaped.focus === 'home-first';
     const ok5 = !answered.panel && answered.home && answered.said.length > 0 && answered.line.includes(answered.said.trim()) && answered.wb?.label === 'Call the main event' && answered.focus === 'home-title';
     const ok6 = file.tap?.panel && file.tap.same && file.tap.sheet?.width === 390 && file.tap.sheet.bottom === 844;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && errors.length === 0,
@@ -12828,9 +12849,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await newRun(page);
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       await playAheadTo(page, 'Week 45', '#recap');
-      await page.raw.waitForSelector('.call-card[data-kind="renewal"]', { timeout: 60000 });
+      await page.raw.waitForSelector(callSel('renewal'), { timeout: 60000 });
       const cs = await callCards(page), badge = await homeBadge(page);
-      await page.raw.click('#call-open-renewal');
+      await openCall(page, 'renewal');
       await page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
       return { card: cs.find((c) => c.kind === 'renewal'), counts: badge === counted(cs), accept: !!(await page.raw.$('#reply-renewal #renewal-accept')), dup: await dupIds(page) };
     });
@@ -12871,7 +12892,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await ahead();
       await ahead();
       await page.click('#confirm-owner');
-      await page.raw.waitForSelector('.call-card[data-kind="broadcast"]', { timeout: 60000 });
+      await page.raw.waitForSelector(callSel('broadcast'), { timeout: 60000 });
       const cs = await callCards(page);
       // The main event's call is the big panel's (D231): still yours to make, its Call the finish stands there.
       const open = !!(await page.raw.$('#home .big-panel #home-call'));
@@ -12879,7 +12900,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     await part('headliner', async (page) => {
       await newRun(page);
-      await page.raw.waitForSelector('.call-card[data-kind="headliner"]', { timeout: 60000 });
+      await page.raw.waitForSelector(callSel('headliner'), { timeout: 60000 });
       if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
       const before = await callCards(page);
       await page.raw.click('#call-open-headliner');
@@ -12893,7 +12914,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return { card: before.find((c) => c.kind === 'headliner'), counts: (await homeBadge(page)) === counted(before), dup, closed: !(await page.raw.$('dialog.panel[open]')), gone: !after.some((c) => c.kind === 'headliner'), plan: ((await saved(page)).plans ?? []).length };
     });
     const { renewal: r, station: st, broadcast: b, headliner: hl } = out;
-    const ok1 = r?.card?.stamp === 'owed' && /Needs an answer/.test(r.card.says ?? '') && r.accept && r.counts && r.dup?.length === 0;
+    const ok1 = r?.card?.stamp === 'owed' && /^Answer .+ ›$/.test(r.card.says ?? '') && r.accept && r.counts && r.dup?.length === 0;
     const ok2 = st?.card?.stamp === 'owed' && st.card.title === 'Channel 6\'s offer' && st.counts;
     const ok3 = b?.card?.stamp === 'waiting' && b.card.line === 'After the card' && b.card.disabled === 'true' && b.card.open === null && b.call?.open === true && b.counts;
     const ok4 = hl?.card?.stamp === 'optional' && hl.card.open === 'call-open-headliner' && hl.counts && hl.dup?.length === 0 && hl.closed && hl.gone && hl.plan > 0;
@@ -12910,7 +12931,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
     await newRun(page);
-    await R.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+    await R.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
     if (await R.$('#intro-close')) await R.click('#intro-close');
     const fits = [];
     await R.click('[data-week-button]');
@@ -12927,7 +12948,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await R.click('#panel-close').catch(() => {});
     await page.waitForTimeout(250);
     const closed = { open: !!(await R.$('dialog.panel[open]')), card: (await callCards(page)).find((c) => c.kind === 'office') };
-    await R.click('#call-open-office').catch(() => {});
+    await R.click('#home-first').catch(() => {});
     await R.waitForSelector('dialog.panel[open] #price', { timeout: 10000 }).catch(() => {});
     closed.again = await page.evaluate(() => document.getElementById('price')?.getAttribute('aria-valuenow') ?? null);
     // Past the Office: the Office tab, read-only, and its Change.
@@ -12954,7 +12975,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await R.click('#tab-home');
     tab.card = (await callCards(page)).find((c) => c.kind === 'office');
     // Slot 3's finish step on the Card tab.
-    await R.click('#call-open-office').catch(() => {});
+    await R.click('#home-first').catch(() => {});
     await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 }).catch(() => {});
     await R.click('dialog.panel[open] #confirm-owner').catch(() => {});
     await page.waitForTimeout(400);
@@ -13006,7 +13027,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     };
     const R0 = async (page) => {
       await newRun(page);
-      await page.raw.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+      await page.raw.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
       if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
       await page.raw.click('[data-week-button]');
       await page.raw.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
@@ -13062,14 +13083,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `changing the Office keeps the call ${ok1} and the card ${ok2} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
   // 196. The big panel's states (hub T6, spec §2, B4, B5): week 1 before the Office shows the night line, "First: Opening
-  // prices", no face-off and no crowd chip, and no button of its own (D231: the week button opens the Office's panel). After
+  // prices", no face-off and no crowd chip, and its one button Open the Office › (audit pass 3), as the week button. After
   // the Office: the face-off (two busts, names, side and style, VS), the chips, Call the finish (the call's panel), Book
   // every bout myself (the Card tab, the builder open), Different pairing or format and Delegate… under Other ways (D231), with the week button the page's
   // one primary. Locked: "Your call: <winner> over <loser> <finish words>"; reviewed to Ready, the receipt, its Change
   // links and Start the week over on Home, and the week button runs the week from there. A drawn call reads "<a> and <b>
   // to a draw". Bouts of the player's own, reviewed: "Your card", the receipt's cards row yours. Delegate, then review:
   // "<booker>'s card", and the receipt's Change the cards takes it back. A build left for Home: "Card in progress" and
-  // Continue back to its slot. On a phone the big panel drops Call the finish and folds the rest into Other ways. A call
+  // Continue back to its slot. On a phone the big panel's call reads Call the main event › and the rest fold into Other ways. A call
   // that ends a feud says so on the big panel as the call does, "<booker> ends the feud tonight", and its Keep it going
   // keeps the feud going in the call's panel.
   {
@@ -13139,8 +13160,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await part('opening', async (page) => {
       await start(page);
       const before = await bigOf(page);
-      // The panel names the owed call and has no Open of its own (D231): the week button opens the Office.
-      if (before.buttons.length === 0) await page.raw.click('[data-week-button]');
+      // The panel names the owed call, and its own button opens it (audit pass 3: Open the Office ›).
+      await page.raw.click(before.buttons.length ? '#home-first' : '[data-week-button]');
       await page.waitForTimeout(300);
       before.opens = await page.evaluate(() => !!document.querySelector('dialog.panel[open] #confirm-owner'));
       if (await page.raw.$('dialog.panel[open] #confirm-owner')) { await page.raw.click('dialog.panel[open] #confirm-owner'); await page.waitForTimeout(400); }
@@ -13254,7 +13275,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { opening: o, locked: l, draw: dr, mine: m, booker: bk, end: en } = out;
     const NIGHT = /^(Saturday night|.+) · .+ · .+/;
     const ok1 = NIGHT.test(o?.before?.night ?? '') && o.before.line === 'First: Opening prices' && !o.before.faceOff && !o.before.chips.includes('crowd')
-      && o.before.buttons.length === 0 && o.before.opens;
+      && o.before.buttons.length === 1 && o.before.buttons[0].id === 'home-first' && o.before.buttons[0].text === 'Open the Office ›' && o.before.opens;
     const a = o?.after;
     const ok2 = !!a && a.sides.length === 2 && a.sides.every((s) => s.name && /^(Face|Heel) · .+/.test(s.meta ?? '') && s.pic) && a.vs === 'VS'
       && ['price', 'crowd'].every((k) => a.chips.includes(k))
@@ -13266,7 +13287,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && l.ready.line === l.locked.line && l.ready.receipt && l.ready.revise.includes('revise-cards') && l.ready.revise.includes('revise-owner') && l.ready.restart
       && l.ready.wb?.id === 'run-week' && l.ready.ran && l.ready.dup.length === 0;
     const ok4 = !!dr?.big && /^Your call: .+ and .+ to a draw$/.test(dr.big.line ?? '') && dr.call.pair.every((n) => dr.big.line.includes(n))
-      && !dr.phone.buttons.some((b) => b.id === 'home-call') && dr.phone.other?.tag === 'DETAILS' && ['call-book-all-home', 'call-change-home', 'delegate-menu'].every((x) => dr.phone.other.ids.includes(x));
+      && dr.phone.buttons.some((b) => b.id === 'home-call' && b.text === 'Call the main event ›') && dr.phone.other?.tag === 'DETAILS' && ['call-book-all-home', 'call-change-home', 'delegate-menu'].every((x) => dr.phone.other.ids.includes(x));
     const ok5 = !!m?.building && m.building.line === 'Card in progress' && m.building.buttons.some((b) => b.id === 'home-continue') && m.back.tab && m.left.slot === 'slot-2' && m.back.slot === m.left.slot && m.back.inStep && m.back.same
       && m.ready.line === 'Your card' && m.ready.rows.some((r) => /card/i.test(r.what ?? '') && r.whose === 'yours');
     const ok6 = !!bk && /^.+'s card$/.test(bk.line ?? '') && bk.line !== 'Your card' && bk.receipt && bk.back?.cards;
@@ -13457,7 +13478,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       results: !!document.querySelector('#results-screen'), home: !!document.querySelector('#home'), tabs: document.querySelectorAll('[id^="tab-"]').length,
       homeTab: !!document.querySelector('#tab-home[aria-pressed="true"]'), focus: document.activeElement?.id ?? null,
       wb: document.querySelector('[data-week-button] .week-label')?.textContent.trim() ?? null, wbId: document.querySelector('[data-week-button]')?.id ?? null,
-      calls: document.querySelectorAll('.call-card').length, commit: document.getElementById('home-commit')?.textContent.trim() ?? null, announcer: document.getElementById('announcer')?.textContent.trim() ?? null,
+      calls: document.querySelectorAll('#home [data-kind]').length, commit: document.getElementById('home-commit')?.textContent.trim() ?? null, announcer: document.getElementById('announcer')?.textContent.trim() ?? null,
       dialog: !!document.querySelector('dialog[open]') }));
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -13591,14 +13612,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       home: !!document.querySelector('#home'), homeTab: !!document.querySelector('#tab-home[aria-pressed="true"]'), results: !!document.querySelector('#results-screen'),
       tabs: document.querySelectorAll('[id^="tab-"]').length, panel: !!document.querySelector('dialog[open]'), focus: document.activeElement?.id ?? null,
       wb: document.querySelector('[data-week-button] .week-label')?.textContent.trim() ?? null,
-      calls: [...document.querySelectorAll('.call-card')].map((c) => `${c.dataset.kind}:${(c.className.match(/stamp-(\w+)/) ?? [])[1] ?? ''}`),
+      calls: [...document.querySelectorAll('#home [data-kind]')].map((c) => `${c.dataset.kind}:${c.matches('.home-main, .also-row') ? 'owed' : c.dataset.waiting ? 'waiting' : 'optional'}`),
       big: document.querySelector('#home .big-panel')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) ?? null, cont: !!document.querySelector('#home-continue') }));
     const reopen = async (page) => { await page.reload(); await continueRun(page); await page.raw.waitForSelector('#home, #results-screen', { timeout: 60000 }); await page.waitForTimeout(300); };
     await part('renewal', async (page) => {
       await newRun(page);
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       await playAheadTo(page, 'Week 45', '#recap');
-      await page.raw.waitForSelector('.call-card[data-kind="renewal"]', { timeout: 60000 });
+      await page.raw.waitForSelector(callSel('renewal'), { timeout: 60000 });
       await reopen(page);
       return landed(page);
     });
@@ -13640,16 +13661,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `old saves land on Home: a renewal owed ${ok1}, the results unread ${ok2}, a bout being built ${ok3} (${JSON.stringify({ out, errs })})`);
   }
   // 201. The hub on a 360 × 800 phone (hub T8, spec Goals, §1, §3, §9): on an ordinary week after the Office, with
-  // touch, the big panel's night line, both face-off portraits and the first call's title sit wholly on screen above
-  // the week button, which sits above the bottom bar; nothing scrolls sideways; every button and tab of the frame, the
-  // call cards and the panel's header is at least 44 × 44; the call's panel opens as a bottom sheet, full width and no
+  // touch, the big panel's night line, both face-off portraits and Your decision's button (audit pass 3: the first
+  // call is the panel's own, Call the main event ›) sit wholly on screen above the week button, which sits above the
+  // bottom bar; nothing scrolls sideways; every button and tab of the frame, Home's rows and the panel's header is at
+  // least 44 × 44; the call's panel opens as a bottom sheet, full width and no
   // taller than 92% of the screen, its header whole (the sheet itself never scrolls when its body brings a step into view).
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
     const R = page.raw;
     await page.setViewportSize({ width: 360, height: 800 });
     await newRun(page);
-    await R.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+    await R.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
     if (await R.$('#intro-close')) await R.click('#intro-close');
     await R.click('[data-week-button]');
     await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
@@ -13667,8 +13689,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const q = (s) => document.querySelector(s), page = document.documentElement.scrollWidth;
       if (w === 'sheet') { const d = q('dialog.panel[open]'); return d ? { kind: d.dataset.kind, at: box(d), head: box(d.querySelector('.panel-head')), scroll: d.scrollTop, small: small('dialog.panel[open] .panel-head button'), page } : null; }
       return { wb: box(q('[data-week-button]')), nav: box(q('nav.bottombar')), night: box(q('#home #big-night')), busts: [...document.querySelectorAll('#home .face-off .fo-bust')].map(box),
-        first: box(q('#home .call-card .call-name')), firstTitle: q('#home .call-card .call-name')?.textContent ?? null, label: q('[data-week-button] .week-label')?.textContent ?? null,
-        page, small: small('header.topbar button, header.topbar summary, .week-dock button, .week-dock summary, #home .call-card button') };
+        first: box(q('#home .home-main .big-acts > .big-act')), firstTitle: q('#home .home-main .big-acts > .big-act')?.textContent ?? null, label: q('[data-week-button] .week-label')?.textContent ?? null,
+        page, small: small('header.topbar button, header.topbar summary, .week-dock button, .week-dock summary, #home button.business-row, #home .also-row, #home .home-main .big-acts button') };
     }, where);
     const hub = await measure('hub');
     await R.click('[data-week-button]');
@@ -13685,11 +13707,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 202. The keyboard and motion (hub T8, spec §8, §9): from the top of Home, Tab reaches the crest, then the week button
   // (the first stop after the brand), then the tabs, then the big panel's buttons, the calls and the tiles, in that
-  // order, each of them. A panel opened by the keyboard from its call's Open puts the focus on the panel's title, Tab
+  // order, each of them. A panel opened by the keyboard from its call's row puts the focus on the panel's title, Tab
   // stays inside it (or passes to the browser's own controls, never the page behind), and Escape gives the focus back
-  // to that Open. The panel slides in over 0.18s, and not at all with
+  // to that row. The panel slides in over 0.18s, and not at all with
   // Motion off or with the system's reduced motion (Motion on). The heat changes, where the frame shows them (the
-  // Feuds), carry ▲ or ▼, and every call's stamp is in words.
+  // Feuds), carry ▲ or ▼, and every row of Other business names what it does ("Review pay ›", audit pass 3).
   {
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
@@ -13714,7 +13736,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const e = document.activeElement;
         if (!e || e === document.body) return { id: null, kind: 'none' };
         const kind = e.id === 'mast-crest' ? 'crest' : e.hasAttribute('data-week-button') ? 'week' : e.closest('nav.frame-tabs') ? 'tab' : e.closest('#home .big-panel') ? 'big'
-          : e.closest('#home .call-card') ? 'call' : e.closest('#home .tile') ? 'tile' : e.closest('header.topbar .tb-brand, header.topbar .tb-next') ? 'brand' : 'other';
+          : e.closest('#home #business, #home #also-owed') ? 'call' : e.closest('#home .tile') ? 'tile' : e.closest('header.topbar .tb-brand, header.topbar .tb-next') ? 'brand' : 'other';
         return { id: e.id || e.className || e.tagName, kind };
       });
       stops.push(s);
@@ -13722,9 +13744,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     const want = await page.evaluate(() => ({
       tabs: [...document.querySelectorAll('nav.frame-tabs .tab')].map((e) => e.id),
-      calls: [...document.querySelectorAll('#home .call-card button')].filter((e) => e.checkVisibility()).map((e) => e.id),
+      calls: [...document.querySelectorAll('#home #business button, #home #also-owed button')].filter((e) => e.checkVisibility()).map((e) => e.id),
       tiles: [...document.querySelectorAll('#home button.tile')].map((e) => e.id),
-      stamps: [...document.querySelectorAll('#home .call-stamp')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+      acts: [...document.querySelectorAll('#home #business .business-act')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
     }));
     const kinds = stops.map((s) => s.kind).filter((k) => k !== 'other' && k !== 'none').filter((k, i, a) => k !== a[i - 1]);
     const i0 = stops.findIndex((s) => s.kind === 'crest'), i1 = stops.findIndex((s) => s.kind === 'week');
@@ -13778,9 +13800,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok2 = !!order.between && order.between.every((k) => k === 'brand') && order.tabs && order.calls && order.tiles;
     const ok3 = panel.opened === 'panel-title' && panel.inside.length === 40 && panel.inside.every((x, i, a) => x === 'in' || (x === 'browser' && a[i - 1] !== 'browser')) && panel.inside.includes('in') && panel.closed && panel.back === open;
     const ok4 = motion.on?.setting === 'on' && motion.on.name !== 'none' && motion.on.anim === '0.18s' && motion.off?.setting === 'off' && still(motion.off) && motion.reduced?.setting === 'on' && still(motion.reduced);
-    const ok5 = marks.length > 0 && marks.every((t) => /[▲▼]/.test(t)) && want.stamps.length > 0 && want.stamps.every((t) => /^(Needs an answer|Your call|Waiting|Optional)$/.test(t));
+    const ok5 = marks.length > 0 && marks.every((t) => /[▲▼]/.test(t)) && want.acts.length > 0 && want.acts.every((t) => /^[A-Z].* ›$/.test(t));
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errors.length === 0,
-      `the keyboard and motion: Tab from the top in order ${ok1}, the week button first after the brand and every tab, call and tile reached ${ok2}, a panel holds the focus and gives it back ${ok3}, the slide only with motion ${ok4}, changes and stamps in words ${ok5} (${JSON.stringify({ order, stops: stops.map((s) => `${s.kind}:${s.id}`), panel, motion, marks, stamps: want.stamps, errors }).slice(0, 2400)})`);
+      `the keyboard and motion: Tab from the top in order ${ok1}, the week button first after the brand and every tab, call and tile reached ${ok2}, a panel holds the focus and gives it back ${ok3}, the slide only with motion ${ok4}, changes in words and rows that name what they do ${ok5} (${JSON.stringify({ order, stops: stops.map((s) => `${s.kind}:${s.id}`), panel, motion, marks, acts: want.acts, errors }).slice(0, 2400)})`);
   }
   // 209. Links into the big date's panels, and the Card tab's answers, lead Home (hub final review; spec §2, §5): at
   // week 1 (December's headliner season) the priority "Choose a headliner" (#plan-december), from the call's panel and
@@ -13798,7 +13820,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // A new game's Office answered in its panel; the call's panel open.
     const R0 = async (page) => {
       await newRun(page);
-      await page.raw.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+      await page.raw.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
       if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
       await page.raw.click('[data-week-button]');
       await page.raw.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
@@ -14977,13 +14999,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       window.scrollTo(0, 0);
       const r = (s) => document.querySelector(s)?.getBoundingClientRect() ?? null;
       const vis = (s) => !!document.querySelector(s)?.checkVisibility();
-      const big = r('.big-panel'), side = r('.home-side'), H = window.innerHeight;
+      const big = r('.home-main'), side = r('.home-side'), H = window.innerHeight;
       return {
         beside: !!big && !!side && side.left >= big.right - 1 && Math.abs(side.top - big.top) <= 2,
         intro: Math.round(r('#intro')?.height ?? -1), noteShut: !vis('#intro-booker'), exp: document.querySelector('#intro-note')?.getAttribute('aria-expanded') ?? null,
-        below: [...document.querySelectorAll('#home .call-card, #home .tile')].filter((e) => e.getBoundingClientRect().bottom > H).map((e) => e.dataset.kind ?? e.dataset.tile),
-        tiles: document.querySelectorAll('#home .tile').length, cards: document.querySelectorAll('#home .call-card').length,
-        callRow: !!document.querySelector('#home .call-card[data-kind="call"]'), empty: document.querySelector('#calls-empty')?.textContent ?? null,
+        below: [...document.querySelectorAll('#home .business-row, #home .tile')].filter((e) => e.getBoundingClientRect().bottom > H).map((e) => e.dataset.kind ?? e.dataset.tile),
+        tiles: document.querySelectorAll('#home .tile').length, cards: document.querySelectorAll('#home .business-row').length,
+        callRow: !!document.querySelector('#home #business [data-kind="call"]'), empty: !document.querySelector('#business'),
         acts: { call: vis('#home-call'), all: vis('#call-book-all-home'), pair: !!document.querySelector('#home-other #call-change-home'), del: !!document.querySelector('#home-other #delegate-menu') },
         whereShown: vis('#tile-date .tile-where'), whereThere: !!document.querySelector('#tile-date .tile-where'),
         wide: document.documentElement.scrollWidth <= window.innerWidth,
@@ -15000,17 +15022,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // Between 761 and 1000 px the column stacks as before, but the panel still carries Call the finish, so the row stays out.
     await page.setViewportSize({ width: 900, height: 800 });
     await page.waitForTimeout(150);
-    const at900 = await page.evaluate(() => ({ callRow: !!document.querySelector('#home .call-card[data-kind="call"]'), call: !!document.querySelector('#home-call')?.checkVisibility(), wide: document.documentElement.scrollWidth <= window.innerWidth }));
+    const at900 = await page.evaluate(() => ({ callRow: !!document.querySelector('#home #business [data-kind="call"]'), call: !!document.querySelector('#home-call')?.checkVisibility(), wide: document.documentElement.scrollWidth <= window.innerWidth }));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(150);
     const phoneWhere = await page.evaluate(() => !!document.querySelector('#tile-date .tile-where')?.checkVisibility());
-    // A phone's big panel has no Call the finish, so there the main event keeps its row in the calls.
-    const phoneRow = await page.evaluate(() => !!document.querySelector('#home .call-card[data-kind="call"]')?.checkVisibility());
+    // A phone's big panel carries the call too (audit pass 3: Call the main event ›), so it has no row there either.
+    const phoneRow = await page.evaluate(() => !!document.querySelector('#home-call')?.checkVisibility() && !document.querySelector('#home #business [data-kind="call"]'));
     await ctx.close();
     const good = (m) => m.beside && m.intro > 0 && m.intro <= 110 && m.noteShut && m.exp === 'false' && m.below.length === 0 && m.tiles >= 2 && !m.callRow
-      && (m.cards > 0 || m.empty === 'Nothing else needs you this week.') && m.acts.call && m.acts.all && m.acts.pair && m.acts.del && m.whereThere && !m.whereShown && m.wide;
+      && (m.cards > 0 || m.empty) && m.acts.call && m.acts.all && m.acts.pair && m.acts.del && m.whereThere && !m.whereShown && m.wide;
     check(good(at1440) && good(at1280) && opened.shown && opened.exp === 'true' && !at900.callRow && at900.call && at900.wide && phoneWhere && phoneRow && errors.length === 0,
-      `the home screen on a laptop: calls and tiles beside the night, all on the first screen; the takeover one strip; the main event's call only on the big panel (at 900 px too), its row kept on a phone (${JSON.stringify({ at1440, opened, at1280, at900, phoneWhere, phoneRow, errors })})`);
+      `the home screen on a laptop: calls and tiles beside the night, all on the first screen; the takeover one strip; the main event's call only on the big panel (at 900 px and on a phone too) (${JSON.stringify({ at1440, opened, at1280, at900, phoneWhere, phoneRow, errors })})`);
   }
   // 226. New Game opens on the sandbox (D225, kept by BACKLOG 94 pass 1): A year from scratch is chosen, its Start reading
   // "Go to the draft"; every press of New Game opens on it again; the booking style follows the scenario; and on a phone
@@ -15090,7 +15112,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       // The Office's call is read before the Office is answered; the week's chips after, on the week's card.
       await toWeek(page);
       await page.waitForSelector('#home .big-panel', { timeout: 10000 }).catch(() => {});
-      const office = await page.$$eval('#home .call-card', (cs) => cs.filter((c) => c.dataset.key === 'office').map((c) => c.querySelector('.call-name')?.textContent ?? ''));
+      const office = await page.evaluate(() => [...document.querySelectorAll('#home [data-key="office"]')].map((c) => (c.matches('.home-main') ? (document.getElementById('big-line')?.textContent ?? '').replace(/^First: /, '') : c.querySelector('.business-title, b')?.textContent) ?? ''));
       await page.click('#confirm-owner');
       await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
       await toWeek(page);
@@ -15099,7 +15121,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       seen.push(await page.evaluate((x) => ({ ...x,
         week: Number(document.querySelector('#mast-week')?.textContent ?? 0),
         chips: Object.fromEntries([...document.querySelectorAll('#home .big-chip')].map((c) => [c.dataset.chip, [c.querySelector('dt')?.textContent ?? '', c.querySelector('dd')?.textContent ?? '']])),
-        calls: [...document.querySelectorAll('#home .call-card')].map((c) => ({ key: c.dataset.key, name: c.querySelector('.call-name')?.textContent ?? '', open: c.querySelector('.call-open')?.id ?? null })),
+        calls: [...document.querySelectorAll('#home #business .business-row, #home #also-owed .also-row')].map((c) => ({ key: c.dataset.key, name: c.querySelector('.business-title, b')?.textContent ?? '', open: c.matches('button') ? c.id : null })),
       }), { office, ww: sv.world.week, sats: (sv.world.saturdays ?? []).map((x) => x.week) }));
       // Midway, the Feuds tab and the Books: a run that ends in July says nothing of December or of a cash goal it hasn't got.
       if (k === 3) {
@@ -15352,16 +15374,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click((await page.$('#play-keep')) ? '#play-keep' : '#play-go');
       await page.waitForSelector('#plan-ask', { timeout: 60000 });
       await toWeek(page);
-      await page.raw.waitForSelector('#home .call-card', { timeout: 10000 });
-      const calls = await page.evaluate(() => [...document.querySelectorAll('#home .call-card')].map((c) => ({ key: c.dataset.key, cls: c.className,
-        stamp: c.querySelector('.call-stamp')?.textContent?.trim() ?? '', line: c.textContent.replace(/\s+/g, ' ').trim() })));
+      await page.raw.waitForSelector('#home [data-key="plans"]', { timeout: 10000 });
+      // Owed now (audit pass 3): Your decision's column, or a row under the big panel; the week button says what it asks.
+      const calls = await page.evaluate(() => [...document.querySelectorAll('#home [data-key]')].map((c) => ({ key: c.dataset.key, owed: c.matches('.home-main, .also-row'),
+        line: c.textContent.replace(/\s+/g, ' ').trim() })));
       return { calls, button: await weekButton(page) };
     });
     const { locked: l, plan: p } = out;
     const ok1 = !!l && l.locked && key(l.slot ?? []) === key(l.picked ?? []) && key(l.picked ?? []) !== key(l.booker ?? []) && l.booker.length === 2
       && l.shown.length === 2 && key(l.shown) === key(l.want) && !l.delegated;
     const plans = p?.calls?.find((c) => c.key === 'plans');
-    const ok2 = !!plans && /\bstamp-owed\b/.test(plans.cls) && plans.stamp === 'Needs an answer' && /Play ahead stopped: answer your plans/.test(plans.line)
+    const ok2 = !!plans && plans.owed
       && p.button?.label === 'Answer: Your plans' && p.button?.sub === 'A plan needs your answer before the week runs';
     check(ok1 && ok2 && errs.length === 0,
       `Home tells the truth about this week: the main event locked by hand is the pair pictured ${ok1}, a plan stop is owed in the list as on the button ${ok2} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
@@ -15720,7 +15743,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await playAheadTo(page, 'Week 45', '#recap');
-    await page.raw.waitForSelector('.call-card[data-kind="renewal"]', { timeout: 60000 });
+    await page.raw.waitForSelector(callSel('renewal'), { timeout: 60000 });
     if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
     await page.raw.click('[data-week-button]');
     await page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
@@ -15916,7 +15939,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.setViewportSize({ width: 390, height: 844 });
     await page.raw.click('#tab-home');
     await page.waitForTimeout(300);
-    const home = await page.evaluate(() => { const w = document.querySelector('.call-card[data-kind="call"][data-waiting="true"] .why'); return { id: w?.id ?? null, text: w?.textContent?.trim() ?? '', link: !!w?.querySelector('button') }; });
+    const home = await page.evaluate(() => { const w = document.querySelector('#business [data-kind="call"][data-waiting="true"] .why'); return { id: w?.id ?? null, text: w?.textContent?.trim() ?? '', link: !!w?.querySelector('button') }; });
     if (home.link) { await page.raw.click(`#${home.id} button`); await page.waitForTimeout(300); }
     home.focus = await page.evaluate(() => document.activeElement?.id ?? null);
     bad.push(...await sweep('home-phone'));
@@ -15952,7 +15975,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForTimeout(300);
     lock.focus = await page.evaluate(() => { const a = document.activeElement; return a?.closest('[id^="step-"]')?.id ?? a?.id ?? null; });
     await ctx.close();
-    check(/^why-call/.test(home.id ?? '') && /office/i.test(home.text) && home.link && home.focus === 'call-open-office'
+    check(/^why-call/.test(home.id ?? '') && /office/i.test(home.text) && home.link && home.focus === 'home-first'
       && !!feud.id && feud.why && feud.seen && feud.link && !feud.title
       && lock.disabled && lock.text && lock.seen && lock.described && lock.link && /^step-/.test(lock.focus ?? '')
       && bad.length === 0 && errors.length === 0,
@@ -16041,6 +16064,67 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && hold.row && /hold/i.test(hold.chip) && !hold.book && /suspended/i.test(hold.act)
       && a.errors.length === 0 && b.errors.length === 0 && c.errors.length === 0,
       `the final review's fixes: a feud started from only ended ones is listed; the report's date is the masthead's; every mail row has its kind; an on-hold feud says why instead of Book this feud (${JSON.stringify({ ended, before, pair, listed, report, mast, kinds, held, hold, errors: [a.errors, b.errors, c.errors] })})`);
+  }
+  // 259. Your decision and Other business (audit pass 3): the big panel is Your decision; every other call is a row that
+  // names its action ("Review pay ›"), with no stamps and no Open; the main event's call is never also a row, on a phone
+  // too, where the panel carries "Call the main event ›"; a week that opens on the Office gets the panel's own button.
+  {
+    const seen = {};
+    for (const [tag, vp] of [['wide', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize(vp);
+      await newRun(page.raw);
+      await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.raw.click('#confirm-owner');
+      await page.waitForTimeout(800);
+      if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+      await page.raw.click('#tab-home');
+      seen[tag] = await page.evaluate(() => ({
+        decision: document.querySelector('#decision-title')?.textContent?.trim() ?? null,
+        business: document.querySelector('#business-title')?.textContent?.trim() ?? null,
+        open: [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Open'),
+        stamps: document.querySelectorAll('.call-stamp').length,
+        rows: [...document.querySelectorAll('#business button.business-row')].map((b) => ({ id: b.id, kind: b.dataset.kind, text: b.textContent.replace(/\s+/g, ' ').trim() })),
+        callRow: !!document.querySelector('#business [data-kind="call"]'),
+        homeCall: document.querySelector('#home-call')?.textContent?.trim() ?? null,
+        wide: document.documentElement.scrollWidth <= window.innerWidth,
+      }));
+      if (tag === 'phone') { await page.setViewportSize({ width: 360, height: 800 }); await page.waitForTimeout(400); seen.narrow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth); }
+      seen[`${tag}Errors`] = errors;
+      await ctx.close();
+    }
+    // A year from scratch, week 1: the Office comes first, and the panel opens it.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.raw.click('#new-game');
+      await page.raw.click('#scenario-sandbox-year');
+      await page.raw.click('#start-scenario');
+      await page.raw.waitForSelector('#draft-start', { timeout: 60000 });
+      await page.raw.click('#draft-start');
+      await page.raw.waitForSelector('#tab-home', { timeout: 60000 });
+      await page.waitForTimeout(600);
+      if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+      await page.raw.click('#tab-home');
+      await page.waitForTimeout(400);
+      seen.first = await page.evaluate(() => ({ text: document.querySelector('#home-first')?.textContent?.trim() ?? null, office: !!document.querySelector('#business [data-kind="office"]'), before: !!document.querySelector('#confirm-owner') }));
+      if (seen.first.text) { await page.raw.click('#home-first'); await page.waitForTimeout(600); }
+      seen.firstOpens = !!(await page.raw.$('#confirm-owner'));
+      seen.firstErrors = errors;
+      await ctx.close();
+    }
+    const w = seen.wide, p = seen.phone;
+    const under = w.rows.find((r) => r.kind === 'underpaid'), head = w.rows.find((r) => r.kind === 'headliner');
+    check(w.decision === 'Your decision' && w.business === 'Other business' && !w.open && w.stamps === 0 && !w.callRow
+      && !!under && /Review pay ›$/.test(under.text) && !!head && /Choose a headliner ›$/.test(head.text)
+      && w.rows.every((r) => / ›$/.test(r.text))
+      && p.homeCall === 'Call the main event ›' && !p.callRow && p.decision === 'Your decision' && seen.narrow
+      && seen.first.text === 'Open the Office ›' && !seen.first.office && !seen.first.before && seen.firstOpens
+      && !seen.wideErrors.length && !seen.phoneErrors.length && !seen.firstErrors.length,
+      `Your decision and Other business: rows name their action, no stamps, no Open; the call is the panel's on a phone too; the Office week's panel opens it (${JSON.stringify(seen)})`);
   }
   await browser.close();
   server.close();

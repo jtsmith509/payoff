@@ -4020,7 +4020,7 @@ function toStepDesk(): void {
   if (atCardsStep()) { toCard(); return; }
   if (!step || step.kind === 'done') { openFile('home'); return; }
   const c = firstOwed();
-  openPanel('step', c ? callOpenId(c) : 'home-title', c);
+  openPanel('step', c ? callButtonId(c) : 'home-title', c);
 }
 /**
  * After a Change door's answer is taken back (afterChange): the step it reopened, shown. The cards on the Card tab, the
@@ -4034,7 +4034,7 @@ function landOn(to: 'desk' | 'office'): void {
   const lk = letterStepKey();
   if (lk) { view = 'inbox'; inboxOpen = lk; focusDesk = false; focusAfter = `inbox-${domId(lk)}`; return; }
   const c = firstOwed();
-  panel = 'step'; panelOpener = c ? callOpenId(c) : 'home-title'; panelSerial++; panelWeek = game?.world.week ?? -1;
+  panel = 'step'; panelOpener = c ? callButtonId(c) : 'home-title'; panelSerial++; panelWeek = game?.world.week ?? -1;
   panelCall = c ? { key: c.key, stamp: c.stamp, title: c.title } : null;
 }
 /**
@@ -4044,7 +4044,17 @@ function landOn(to: 'desk' | 'office'): void {
 function reopenOffice(): void {
   if (atCardsStep()) changeOffice(); else changeAnswer('owner');
 }
-/** A call card's Open (spec §2): its panel, or the Card tab for the card in progress. */
+/**
+ * The button on Home that carries a call (audit pass 3): its own row in Other business or under the big panel, or the
+ * big panel's own button when the call is Your decision. A closed panel gives the focus back to it.
+ */
+function callButtonId(c: Call): string {
+  const id = callOpenId(c);
+  if (document.getElementById(id)) return id;
+  const main = document.querySelector<HTMLElement>('#home .home-main');
+  return main?.dataset.key === c.key ? main.querySelector<HTMLElement>('.big-acts > .big-act')?.id ?? id : id;
+}
+/** A call's row or the big panel's button (spec §2, audit pass 3): its panel, or the Card tab for the card in progress. */
 function openCallCard(c: Call): void {
   if (c.tab === 'card') { toCard(); return; }
   if (c.letter) { openLetter(c.letter); return; }
@@ -4052,7 +4062,7 @@ function openCallCard(c: Call): void {
   const k: PanelKey = c.panel === 'office' && step?.kind === 'decision' && step.decision.kind === 'owner' ? 'step' : c.panel;
   if (k === 'call' && view === 'card' && atCardsStep()) { toCard(); return; }
   // The call's panel opens on the call's own heading, as Call the finish and a reload's Continue once did (hub T6).
-  openPanel(k, callOpenId(c), c, k === 'call' ? 'call-title' : 'panel-title');
+  openPanel(k, callButtonId(c), c, k === 'call' ? 'call-title' : 'panel-title');
 }
 /**
  * The Office as answered (spec §3's off-step views), in a panel or on the Office tab: the Weekly Office Report (audit
@@ -4150,7 +4160,7 @@ function runNext(a: NextAction): void {
     const c = calls.find((x) => x.kind === 'call') ?? null;
     if (view === 'card') { toCard(); return; }
     // The call's next pick, or Lock once the picks are made (spec §6: the one primary does the step).
-    openPanel('call', c ? callOpenId(c) : a.id, c, 'call-title');
+    openPanel('call', c ? callButtonId(c) : a.id, c, 'call-title');
     const at = document.querySelector<HTMLElement>('dialog.panel #call-lock:not(:disabled)') ?? document.querySelector<HTMLElement>('dialog.panel fieldset.bout-step:not(.waiting):not(:has([aria-pressed="true"]))');
     const el = at && at.matches('fieldset') ? at.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? at : at;
     if (at && el) { at.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }
