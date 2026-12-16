@@ -126,15 +126,16 @@ function dateLine(d: NonNullable<HubFacts['date']>): string | null {
 
 /**
  * Home's two lists (audit pass 3): the step that holds up the week is the big panel's (Your decision), any other answer
- * owed sits under it, and everything else is Other business. No call is in two places.
+ * owed sits under it, and everything else is Other business. No call is in two places. The owed rows read "Also needs
+ * your answer" under a decision, and "Needs your answer" under a panel that holds none (the card called).
  */
-export function homeLists(calls: readonly Call[], state: BigState): { decision: Call | null; alsoOwed: Call[]; business: Call[] } {
+export function homeLists(calls: readonly Call[], state: BigState): { decision: Call | null; alsoOwed: Call[]; business: Call[]; owedLead: 'Also needs your answer' | 'Needs your answer' } {
   const decision = state === 'office-first' ? calls.find((c) => c.stamp === 'owed' && c.kind !== 'call') ?? null
     : state === 'call' || state === 'building' ? calls.find((c) => c.stamp === 'owed' && c.kind === 'call') ?? null
     : null;
   const alsoOwed = calls.filter((c) => c !== decision && c.stamp === 'owed' && c.kind !== 'call');
   const business = calls.filter((c) => c !== decision && c.stamp !== 'owed');
-  return { decision, alsoOwed, business };
+  return { decision, alsoOwed, business, owedLead: decision ? 'Also needs your answer' : 'Needs your answer' };
 }
 
 /** What a call's row does, as a verb and its object (audit pass 3); a waiting call has none. */

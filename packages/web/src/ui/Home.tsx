@@ -90,14 +90,14 @@ function Business({ calls, face, onCall }: Omit<CallListProps, 'promotion' | 'ca
 }
 
 /** Another answer owed this week, under the big panel: a row each, after the one the panel carries. */
-function AlsoOwed({ calls, onCall }: { calls: readonly Call[]; onCall: (c: Call) => void }) {
+function AlsoOwed({ calls, lead, onCall }: { calls: readonly Call[]; lead: string; onCall: (c: Call) => void }) {
   if (!calls.length) return null;
   return (
     <ul class="also-owed" id="also-owed">
       {calls.map((c) => (
         <li key={c.key}>
           <button type="button" class="also-row" id={callOpenId(c)} data-kind={c.kind} data-key={c.key} onClick={() => onCall(c)}>
-            Also needs your answer · <b>{c.title}</b> ›
+            {lead} · <b>{c.title}</b> ›
           </button>
         </li>
       ))}
@@ -289,7 +289,7 @@ export function Home({ home, calls, face, onCall, promotion, phone }: CallListPr
         <div class="home-main" data-kind={lists.decision?.kind} data-key={lists.decision?.key}>
           <h3 class="home-head" id="decision-title">Your decision</h3>
           <BigPanel model={home.big} nodes={n} phone={phone} canChange={home.canChange} decision={lists.decision} onBig={home.onBig} />
-          <AlsoOwed calls={lists.alsoOwed} onCall={onCall} />
+          <AlsoOwed calls={lists.alsoOwed} lead={lists.owedLead} onCall={onCall} />
         </div>
         {/* The side column (the home layout): Other business, then the tiles beneath, beside the night. */}
         <div class="home-side">
