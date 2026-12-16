@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { THREE_SATURDAYS, type Attraction } from '@payoff/engine';
 import { SATURDAYS } from '../src/scenarios';
-import { answerFor, cardManagerProblems, counterOpen, gainWords, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
+import { answerFor, cardManagerProblems, counterOpen, gainWords, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, fullHouseLine, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
 
 const C = loadPinnedConstants();
 const { world, scenario } = SATURDAYS.start(2, C, undefined, { economy: { version: 1 } });
@@ -74,6 +74,10 @@ describe('Three Saturdays at the Office', () => {
     const thin = settlementRows({ ...show, gate: 500_000 }, d, 50_000, 'Vane', 'her');
     expect(thin.find((r) => r.key === 'share')).toMatchObject({ label: 'Vane\'s share: the gate didn\'t pass $7,000', cents: 0 });
     expect(thin.find((r) => r.key === 'loss')).toEqual({ key: 'loss', label: 'Her manager\'s fee for the finish', cents: -50_000 });
+  });
+  it("prices a full house at the next date's hall, and says nothing once the dates are done (BACKLOG 95)", () => {
+    expect(fullHouseLine({ left: 2, hall: 'Millbrook', price: '$2.00', fee: '$1,400' })).toBe(' A full Millbrook house at $2.00 pays the star $1,400.');
+    expect(fullHouseLine({ left: 0, hall: 'Harbor City', price: '$2.00', fee: '$2,100' })).toBe('');
   });
   it('gives the Courier a line on his dates and on the first house without him', () => {
     expect(courierVisitorLine('Jack Vane', 1, 3, 'Harbor City', 4000)).toBe('Jack Vane drew 4,000 to Harbor City, the second of three Saturdays on the tour.');

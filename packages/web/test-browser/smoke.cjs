@@ -8713,12 +8713,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && !!termsPrice && start.eff.includes(termsPrice) && /first date is week 25/.test(cardsPrio)
       && /week 27's Saturday in Millbrook/i.test(commit) && /take .+'s counteroffer/.test(commit) && /week 28's Saturday in Millbrook/.test(fold) && /July 5 in Millbrook/.test(panel) && errors.length === 0,
       `Three Saturdays opens on the manager's wire, his terms and three endings, and the Office moves his dates and takes the counter (${JSON.stringify({ ng, start, slipFocus, termsPrice, cardsPrio, commit, fold, panel })})`);
-    const seen = { lines: [], results: [], loss: '', lossFocus: '', reply: '', paper: null, slips: {} };
+    const seen = { lines: [], results: [], loss: '', lossFocus: '', reply: '', paper: null, slips: {}, terms: {} };
     for (let wk = 23; wk <= 28; wk++) {
       if (wk > 23) {
         await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
         if (await page.$('#end-goals')) break;
         seen.slips[wk] = await page.evaluate(() => [document.querySelector('#sat-slip-go')?.textContent ?? '', document.querySelector('#sat-slip .note')?.textContent ?? '']);
+        seen.terms[wk] = await page.evaluate(() => document.querySelector('#visitor-terms')?.textContent ?? '');
         const loss = await page.$('#visitor-loss');
         if (loss) {
           seen.loss = await loss.textContent();
@@ -8757,6 +8758,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       dates: document.querySelectorAll('#end-dates tr').length, total: !!document.querySelector('#end-dates-total'), courier: document.querySelector('#end-courier')?.textContent ?? '',
       money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
     check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l) && /He doesn't work for the belt\./.test(l) && /“He can have the Saturdays\. He doesn't get near the belt\.”/.test(l) === champ) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3 && !seen.twice
+      // A full house priced at the hall of the next date, Millbrook's for week 27, and not at all once the dates are done (BACKLOG 95).
+      && /A full Millbrook house at /.test(seen.terms[27] ?? '') && !/A full .+ house/.test(seen.terms[28] ?? '')
       && seen.slips[24]?.[0] === 'Review the dates' && seen.slips[24]?.[1] === 'Towns set by Sat. June 21' && seen.slips[27]?.[1] === 'The manager hears a loss ask this week'
       && /The manager has the star put a local over once, on the last date/.test(seen.loss) && /^visitor-loss-/.test(seen.lossFocus) && /manager (agreed|said no)/.test(seen.reply)
       && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday during the tour\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,

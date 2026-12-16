@@ -188,3 +188,6 @@ export function satGoalPick(o: { easy: boolean; chosen: SatEndingId | null; reco
 }
 /** The endings still open, in one line. */
 export const satGoalsLine = (titles: string[]): string => `Any one wins: ${titles.join(' · ')}`;
+/** What a full house pays the star, at the hall of his next date (BACKLOG 95); nothing once his dates are done. */
+export const fullHouseLine = (o: { left: number; hall: string; price: string; fee: string }): string =>
+  o.left > 0 ? ` A full ${o.hall} house at ${o.price} pays the star ${o.fee}.` : '';

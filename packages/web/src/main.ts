@@ -54,7 +54,7 @@ import { slipStory } from './belt';
 import { moveName } from './moves';
 import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from './plan-draft';
 import { REVEALS_KEPT, revealMemory } from './reveal';
-import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satGoalPick, satGoalsLine, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
+import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satGoalPick, satGoalsLine, fullHouseLine, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
@@ -10040,14 +10040,17 @@ function visitorSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerende
   const { id, a } = x, g = game!, now = g.world.week + 1, d = o.visitor ?? {};
   const put = (patch: Partial<VisitorDraft>) => set({ visitor: { ...d, ...patch } });
   // His fee at the price Saturday is actually charged (the effective Saturday price, not the road's).
-  const hall = g.world.towns[0]!, satPrice = satDraftPrice(), fullGate = hall.capacity * satPrice;
-  const sats = movableSaturdays(g.world.saturdays, now), first = barsOf(THREE_SATURDAYS, g.world).dates[0]!;
+  // A full house at the hall of his next date, as the town picker has it (BACKLOG 95: the sheet priced Harbor City wherever he went).
+  const hall = g.world.towns[0]!, satPrice = satDraftPrice(), dates = barsOf(THREE_SATURDAYS, g.world).dates, nextDate = dates.find((w) => w >= now);
+  const nextHall = (nextDate === undefined ? undefined : g.world.towns[d.towns?.[nextDate] ?? g.world.saturdays?.find((s) => s.week === nextDate)?.townIndex ?? 0]) ?? hall;
+  const fullGate = nextHall.capacity * satPrice;
+  const sats = movableSaturdays(g.world.saturdays, now), first = dates[0]!;
   const left = attractionDatesLeft(a, now) ?? 0;
   const faced = facedHim(a, (m) => !!g.world.promotion?.roster.includes(m));
   const pick = (local: string | null, label: string) => h('label', { class: 'check-row', for: `visitor-loss-${local ?? 'none'}` },
     h('input', { type: 'radio', name: 'visitor-loss', id: `visitor-loss-${local ?? 'none'}`, checked: (d.loss ?? null) === local, onchange: () => put(local ? { loss: local } : { loss: undefined }) }), h('span', {}, label));
   return h('div', { class: 'form-sub', id: 'visitor' }, h('h3', {}, `${nameOf(id)} in person`),
-    h('p', { class: 'note', id: 'visitor-terms' }, `${a.countered ? 'The manager\'s counter, taken' : 'The terms'}: ${termsText(a.deal!)}, paid from each Saturday on the tour. ${left} date${left === 1 ? '' : 's'} left. A full ${hall.name} house at ${price(satPrice)} pays the star ${dollars(feeFor(a.deal!, fullGate))}.`),
+    h('p', { class: 'note', id: 'visitor-terms' }, `${a.countered ? 'The manager\'s counter, taken' : 'The terms'}: ${termsText(a.deal!)}, paid from each Saturday on the tour. ${left} date${left === 1 ? '' : 's'} left.${fullHouseLine({ left, hall: nextHall.name, price: price(satPrice), fee: dollars(feeFor(a.deal!, fullGate)) })}`),
     counterOpen(a) ? h('label', { class: 'check-row', for: 'visitor-counter' },
       h('input', { type: 'checkbox', id: 'visitor-counter', checked: !!d.counter, onchange: (e: Event) => put({ counter: (e.target as HTMLInputElement).checked || undefined }) }),
       h('span', {}, `Take the counter: ${termsText(a.counter!)} (a full house pays the star ${dollars(feeFor(a.counter!, fullGate))}) · open until Sat. ${saturdayWords(first)}`)) : null,
