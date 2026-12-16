@@ -9051,6 +9051,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         listing: document.querySelector('#bids-listings-clip tr.ours')?.textContent ?? '', head: document.querySelector('#bids-listings-clip .sf-clip-head')?.textContent ?? '' }));
       await page.click('#tab-books');
       const books = (await page.textContent('#tv-network').catch(() => '')) ?? '';
+      // The TV audit: each of the hour's broadcasts lists both its bouts in the Books.
+      const tvRows = await page.$$eval('#tv-table tr', (rs) => rs.slice(1).map((r) => r.children[1]?.textContent ?? ''));
       await toWeek(page);
       await playAheadTo(page, '', '#end-goals');
       for (let k = 0; k < 12 && !(await page.$('#end-goals')); k++) {
@@ -9065,15 +9067,21 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         money: document.querySelector('#end-money')?.textContent ?? '', deal: document.querySelector('#end-deal')?.textContent ?? '', goals: document.querySelectorAll('#end-goals .goal').length,
         acct: [...document.querySelectorAll('#end-accountant tr')].map((r) => r.id), notes: document.querySelector('#acct-notes')?.textContent ?? '', net: document.querySelector('#acct-net td')?.textContent ?? '',
         listing: document.querySelector('#end-listings tr.ours')?.textContent ?? '' }));
+      // The TV audit: the accountant's report fits a 390 px phone (its headers wrap; the amounts stay on one line).
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(200);
+      const narrow = await page.evaluate(() => ({ page: document.scrollingElement.scrollWidth, report: Math.round(document.querySelector('#end-accountant')?.getBoundingClientRect().right ?? 9999),
+        amounts: [...document.querySelectorAll('#end-accountant td.num')].every((td) => td.getClientRects().length === 1) }));
       check(/Keystone/.test(commit) && /took the Keystone Television Network's offer/.test(w40.lines) && gone
         && w41.desk && /^The Keystone Television Network goes out Saturday 7:00–8:00 p\.m\., taped \w+day.* for broadcast 1 of the network deal: two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
         && /Keystone/.test(panel.status) && /\$[\d,]+/.test(panel.classic) && panel.given.length > 0 && panel.face.length > 0
         && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
-        && /Keystone/.test(books) && /guaranteed/.test(books)
+        && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 1 && tvRows.every((r) => (r.match(/ vs /g) ?? []).length === 2)
+        && narrow.page <= 390 && narrow.report <= 390 && narrow.amounts
         && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
-        `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line; the finale with the accountant's report and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, end, errors })})`);
+        `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line and both of each hour's bouts; the finale with the accountant's report (fitting a phone) and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, tvRows, end, narrow, errors })})`);
       await ctx.close();
     }
   }

@@ -86,6 +86,7 @@ import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy
 import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airNote, airWhen, choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
+import { airedCell, episodeParts as partsOf } from './episode-parts';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -8579,22 +8580,8 @@ function tvTag(a: string, b: string, week: number): string | null {
   if (!e) return null;
   return `${e.finish === 'clean' || e.finish === 'dirty' ? 'Settled' : 'Built'} on ${airName(tv)} ${e.age === 1 ? 'last week' : 'two weeks ago'}`;
 }
-/** What made an episode's audience (D166's figure, taken apart): the bout's stars, a result, the interview, repeats, known faces. */
-function episodeParts(e: Episode, prev: Episode | undefined): Array<{ what: string; v: number }> {
-  const parts: Array<{ what: string; v: number }> = [];
-  if (e.bout) {
-    parts.push({ what: starText(e.bout.starsRaw), v: AUDIENCE.perStar * Math.max(0, e.bout.starsRaw ?? 0) });
-    if (e.bout.decisive) parts.push({ what: 'a result', v: AUDIENCE.decisive });
-  }
-  if (e.interview) parts.push({ what: `${nameOf(e.interview.wrestlerId)} talking`, v: AUDIENCE.talk * e.interview.talk });
-  const rerunPair = !!(e.bout && prev?.bout && prev.week === e.week - 1 && samePairs(e.bout.wrestlers, prev.bout.wrestlers));
-  const rerunVoice = !!(e.interview && prev?.interview && prev.week === e.week - 1 && prev.interview.wrestlerId === e.interview.wrestlerId);
-  if (rerunPair) parts.push({ what: 'the same pairing as the week before', v: -AUDIENCE.rerunPair });
-  if (rerunVoice) parts.push({ what: 'the same speaker as the week before', v: -AUDIENCE.rerunVoice });
-  const familiar = e.audience - AUDIENCE.base - parts.reduce((a, p) => a + p.v, 0);
-  if (familiar >= 0.05) parts.push({ what: 'known faces', v: familiar });
-  return parts;
-}
+/** What made an episode's audience (D166's figure, taken apart): episode-parts.ts, with the page's names. */
+const episodeParts = (e: Episode, prev: Episode | undefined) => partsOf(e, prev, { nameOf, starText });
 
 /** The best audience an episode can draw (the station's own parts, all at their top). */
 const AUDIENCE_MOST = AUDIENCE.base + AUDIENCE.perStar * 5 + AUDIENCE.decisive + AUDIENCE.talk + AUDIENCE.familiar;
@@ -8774,7 +8761,7 @@ function tvBooks(): HTMLElement | null {
   const reach = Object.entries(tv.station.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]);
   const known = knownOnAir(tv);
   const rows = (rs: readonly WeekReport[], withYear: boolean) => rs.slice().reverse().map((r) => { const e = r.tv!.episode!; return h('tr', {}, h('td', {}, weekLabel(r.week, withYear)),
-    h('td', { class: 'note' }, [e.bout ? `${e.bout.a} vs ${e.bout.b} (${FINISH_TEXT[e.bout.finish] ?? e.bout.finish})` : 'no bout', e.interview ? `${e.interview.name} talks` : null].filter(Boolean).join(' · ')),
+    h('td', { class: 'note' }, airedCell(e, (f) => FINISH_TEXT[f] ?? f, withYear ? r.tv!.station : undefined)),
     h('td', { class: 'r num' }, e.audience.toFixed(1)), h('td', { class: 'r num' }, signedDollars(e.rights - e.production))); });
   const head = h('tr', {}, h('th', {}, 'Week'), h('th', {}, 'Aired'), h('th', { class: 'r' }, 'Audience'), h('th', { class: 'r' }, 'Net'));
   return h('div', { class: 'stack', id: 'books-tv-body' },
@@ -8790,7 +8777,7 @@ function tvBooks(): HTMLElement | null {
     deal.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-table', class: 'ledger-table' }, head, rows(deal, false))) : null,
     recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's broadcasts ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
     deal.length >= 2 ? h('div', { class: 'trends' }, columnChart('trend-audience', 'Audience by broadcast', deal.map((r) => ({ label: trendLabel(r.week), v: Math.round(r.tv!.episode!.audience * 10) })), false, 'crowd')) : null,
-    earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive' }, h('summary', {}, `All ${tv.station.name} broadcasts`),
+    earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive' }, h('summary', {}, 'All broadcasts, every deal'),
       h('p', { class: 'ledger-said', id: 'tv-all-money' }, `${aired.length} broadcast${aired.length === 1 ? '' : 's'} across every deal: production −${dollars(all.spent)}, fees +${dollars(all.fees)}, `, h('b', { class: all.fees - all.spent >= 0 ? 'up' : 'down' }, signedDollars(all.fees - all.spent))),
       lost ? h('p', { class: 'note', id: 'tv-lost' }, 'An earlier deal\'s broadcasts were saved by an older version that didn\'t keep them: they aren\'t listed or counted here.') : null,
       aired.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-all', class: 'ledger-table' }, head, rows(aired, true))) : null) : null);
