@@ -11962,13 +11962,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#call', { timeout: 60000 });
     await page.click('#card-tab-loop');
-    await page.waitForSelector('[id^="loop-"][id$="-minutes"]');
+    await page.waitForSelector('#loop-card .bout-row');
     const loopTab = await page.evaluate(() => { const b = document.querySelector('#approve-run'); return { run: b ? { disabled: b.disabled, hidden: b.hidden } : null, back: !!document.querySelector('#back-to-call') }; });
-    // A loop bout's length edited while Saturday's call is open, then the Office changed.
-    const edit = await page.evaluate(() => {
-      const el = [...document.querySelectorAll('[id^="loop-"][id$="-minutes"]')].find((e) => document.getElementById(e.id.replace(/-minutes$/, '-finish'))?.value !== 'draw' && !/falls|cage|disqualification|leaves town/i.test(e.closest('li, tr, .bout')?.textContent ?? ''));
-      return el ? { id: el.id, to: String(Math.max(5, Number(el.value) - 1)) } : null;
-    });
+    // A loop bout's length edited while Saturday's call is open, then the Office changed (its row opened first, audit pass 3).
+    let edit = null;
+    for (const id of (await boutIds(page, 'loop')).reverse()) {
+      const row = await page.$eval(`#loop-${id}-minutes`, (e) => ({ id: e.id, to: String(Math.max(5, Number(e.value) - 1)), fin: document.getElementById(e.id.replace(/-minutes$/, '-finish'))?.value ?? '', text: e.closest('li, tr, .bout')?.textContent ?? '' })).catch(() => null);
+      if (row && row.fin !== 'draw' && !/falls|cage|disqualification|leaves town/i.test(row.text)) { edit = { id: row.id, to: row.to }; break; }
+    }
     if (edit) await page.fill(`#${edit.id}`, edit.to);
     const boutId = edit?.id.replace(/^loop-/, '').replace(/-minutes$/, '');
     await page.click('#office-change, #change-office');
@@ -12057,7 +12058,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#call', { timeout: 60000 });
     await page.click('#card-tab-loop');
-    await page.waitForSelector('[id^="loop-"][id$="-minutes"]');
+    await page.waitForSelector('#loop-card .bout-row');
     const go = await page.$('#priority-go');
     const goText = go ? (await go.textContent()) : '';
     if (go) await go.click();
