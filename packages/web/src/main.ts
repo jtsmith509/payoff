@@ -13795,7 +13795,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     h('details', { class: easy ? 'bc-stakes' : 'note', id: 'broadcast-stakes', open: !tv.episodes.length && !game!.reports.some((r) => r.tv?.episode) },
       h('summary', {}, 'How TV affects the gate'),
       h('p', {}, `The station reaches ${reached.join(', ')}. A good broadcast draws a bigger audience and makes the wrestlers on it known there, which sells tickets.`),
-      easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know him, the more his interview sells and the more an appearance does for the pairing. The office reads it from his look and a little of his talk until he\'s been on, and better each time he is.') : null,
+      easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know the wrestler, the more an interview sells and the more an appearance does for the pairing. The office reads it from the wrestler\'s look and a little talk until the first time on the air, and better each time after.') : null,
       easy ? h('p', {}, 'But what airs free is seen for free. A clean win on television settles a pairing in those towns, so they pay less to see it again for about two weeks; a dirty finish costs about half that. A DQ or a draw keeps them wanting the rematch, and an interview only builds. The booker airs the semi-main to keep the main event for the house.') : null),
     h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
@@ -15161,8 +15161,8 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
   if (cp.metric === 'face') {
     const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', v = (cp.now ?? 0).toFixed(2);
     return {
-      text: cp.state === 'ahead' ? `${who} is known well enough in ${fig.bars.faceTowns} towns besides home (${v}): the face ending is there.` : `${who}: ${v} in his ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${cp.target.toFixed(2)} by ${by}${cp.target < fig.bars.faceRecognition ? `, and ${fig.bars.faceRecognition.toFixed(2)} by the Classic` : ''}.`,
-      fix: cp.state === 'behind' ? `Keep ${who} on the air every week: his bout and his interview (the plan's pick on the broadcast).` : null,
+      text: cp.state === 'ahead' ? `${who} is known well enough in ${fig.bars.faceTowns} towns besides home (${v}): the face ending is there.` : `${who}: ${v} in ${p.face ? pro(p.face).his : 'the wrestler\'s'} ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${cp.target.toFixed(2)} by ${by}${cp.target < fig.bars.faceRecognition ? `, and ${fig.bars.faceRecognition.toFixed(2)} by the Classic` : ''}.`,
+      fix: cp.state === 'behind' ? `Keep ${who} on the air every week: a bout and an interview (the plan's pick on the broadcast).` : null,
     };
   }
   if (cp.metric === 'market') {
@@ -15224,7 +15224,7 @@ function bidsPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: b
         h('ul', { class: 'plain' },
           h('li', {}, h('span', { class: 'label' }, 'Deal '), `${Cap(offerName(p.offer))}${p.counter ? `, countered for ${termName(p.counter.offer, p.counter.term)}` : ''}`),
           h('li', {}, h('span', { class: 'label' }, 'Money '), p.counter ? `${dollars(p.money.letter)} on the letter's terms, ${dollars(p.money.countered)} if the counter is agreed` : dollars(p.money.letter)),
-          h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}, his bout and his interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
+          h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}: a bout and an interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
           ck ? h('li', { id: `bids-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
         // The plan's answer is its Deal line above; only the new market's booking, which no line above says, keeps its note.
         dec ? h('div', { class: 'row' }, p.decision!.market !== undefined ? h('span', { class: 'note' }, dec) : null, h('button', { class: 'secondary', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => setPlan(id, bidsPlanMoves(p.decision!), o, set) }, game!.world.bids?.chosen ? 'Set this week as this plan does' : 'Use this plan\'s answer this week')) : null);
