@@ -8,7 +8,7 @@ import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, bestKnown, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -90,6 +90,7 @@ import { airedCell, episodeParts as partsOf, outlookRange } from './episode-part
 import { audienceText, recapNotes } from './recap-notes';
 import { signedFixed } from './signed';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
+import { faceLine, faceProgress, markPct } from './face-goal';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -8650,19 +8651,41 @@ function stationPanel(): HTMLElement | null {
     h('p', { class: 'note', id: 'station-status' }, tv.status === 'renewed' ? `Renewed: it airs to week ${wkNo(tv.until)} at ${dollars(tv.fee)} a week.` : tv.status === 'passed' ? 'It passed on the show: no more broadcasts.' : now < tv.from ? `The pilot starts in week ${wkNo(tv.from)}.` : `The pilot: it decides at the end of week ${wkNo(tv.decide)}.`),
     h('p', { class: 'note' }, stationLine(tv)),
     known.length ? h('div', {}, h('span', { class: 'label' }, 'Known from television'),
-      h('ul', { class: 'plain', id: 'station-known' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ` · ${k.where}`))))) : null);
+      knownMark(), h('ul', { class: 'plain', id: 'station-known' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ' · ', knownWhere(k)))))) : null);
 }
 /** Who television has made known, most first (D166): by the reach-weighted recognition across the station's towns. */
-function knownOnAir(tv: Television): Array<{ id: string; v: number; where: string }> {
-  const g = game!, by = new Map<string, Array<{ town: string; v: number }>>();
+function knownOnAir(tv: Television): Array<{ id: string; v: number; where: string; towns: Array<{ townId: string; town: string; v: number }> }> {
+  const g = game!, by = new Map<string, Array<{ townId: string; town: string; v: number }>>();
   // The engine keeps recognition by wrestler, then town (Codex, channel-6 review: it was read the other way round).
   for (const [id, rec] of Object.entries(tv.recognition)) for (const [townId, v] of Object.entries(rec)) if (v >= 0.05) {
-    const list = by.get(id) ?? []; list.push({ town: townById(townId)?.name ?? townId, v }); by.set(id, list);
+    const list = by.get(id) ?? []; list.push({ townId, town: townById(townId)?.name ?? townId, v }); by.set(id, list);
   }
   const word = (v: number) => v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face';
   return [...by.entries()].filter(([id]) => g.world.promotion?.roster.includes(id))
-    .map(([id, list]) => { list.sort((a, b) => b.v - a.v); return { id, v: list.reduce((a, x) => a + x.v, 0), where: list.map((x) => `${word(x.v)} in ${x.town}`).join(', ') }; })
+    .map(([id, list]) => { list.sort((a, b) => b.v - a.v); return { id, v: list.reduce((a, x) => a + x.v, 0), where: list.map((x) => `${word(x.v)} in ${x.town}`).join(', '), towns: list }; })
     .sort((a, b) => b.v - a.v);
+}
+/**
+ * Where a wrestler is known (Version 226). On a Television Bids run each town carries its recognition (as a percent, never
+ * rounded up to the face ending's 45% from under it; Hard keeps the word alone) and the away towns at the mark say they
+ * count for the goal. Other runs keep the words.
+ */
+function knownWhere(k: ReturnType<typeof knownOnAir>[number]): Child {
+  if (!bidsRun()) return k.where;
+  const bar = TV_BIDS.faceRecognition, home = bidsHall()?.id;
+  const word = (v: number) => (v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face');
+  return k.towns.map((x, i) => {
+    const away = x.townId !== home, counts = away && x.v >= bar;
+    return [i ? ', ' : '', h('span', { class: 'kt', 'data-away': away ? '1' : '0', 'data-counts': counts ? '1' : '0' }, `${word(x.v)} in ${x.town}`, blind() ? '' : ` (${markPct(x.v, bar)})`, counts ? h('b', { class: 'goal-mark' }, ' · counts for the goal') : '')];
+  });
+}
+/** The face ending's mark, said once beside the list (Version 226). */
+const knownMark = () => (bidsRun() ? h('p', { class: 'note', id: 'tv-known-mark' }, `The face ending counts ${Math.round(TV_BIDS.faceRecognition * 100)}% or more in a town besides ${bidsHall()?.name ?? 'home'}.`) : null);
+/** The face goal in one line: who, how many of the towns, the closest short of the mark (Version 226). */
+function faceGoalLine(): string {
+  const w = game!.world, bar = TV_BIDS.faceRecognition;
+  const p = faceProgress(w.tv?.recognition ?? {}, w.towns.slice(1).map((t) => t.id), bar);
+  return faceLine(p, TV_BIDS.faceTowns, bar, nameOf, (t) => townById(t)?.name ?? t, !blind());
 }
 /** Channel 6's line at the Office (D172): the pilot's start, the station's decision, and the September show. */
 function tvPriorities(): Priority[] {
@@ -8992,8 +9015,8 @@ function tvBooks(): HTMLElement | null {
     tv.network ? h('p', { class: 'note', id: 'tv-network' }, `${Cap(tv.network.name)}: ${tv.network.slot.label}, guaranteed to ${wkDated(tv.until)}${((x) => (x.weeks ? `, ${x.weeks} week${x.weeks === 1 ? '' : 's'} of it after the Classic (${dollars(x.net)} still to come)` : ''))(afterRunOf(tv, TV_BIDS.endWeek))}. Its ${tv.network.stations.length} stations: ${tv.network.stations.map((s) => `${s.callSign} ${s.name}`).join(', ')}.`) : null,
     h('p', { class: 'note', id: 'tv-reach' }, `Its signal: ${reach.map(([id, r]) => `${townById(id)?.name ?? id} ${r >= 0.9 ? 'clear' : r >= 0.5 ? 'fair' : 'faint'}`).join(' · ')}. Seen free on the air, a settled pairing sells fewer tickets there for two weeks; its known faces sell more.`),
     live ? tvJudged(tv, now) : null,
-    known.length ? h('div', { id: 'tv-known' }, h('span', { class: 'label' }, 'Known from television'),
-      h('ul', { class: 'plain' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ` · ${k.where}`))))) : null,
+    known.length ? h('div', { id: 'tv-known' }, h('span', { class: 'label' }, 'Known from television'), knownMark(),
+      h('ul', { class: 'plain' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ' · ', knownWhere(k)))))) : knownMark(),
     knownChart(tv),
     deal.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-table', class: 'ledger-table' }, head(), rows(deal, false))) : null,
     recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's broadcasts ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
@@ -14621,7 +14644,7 @@ function endScreen(): HTMLElement[] {
     seasonPlans.length ? h('div', { class: 'season-plans', id: 'season-plans' }, h('span', { class: 'label' }, 'Your plans this season'),
       h('ul', { class: 'plain' }, seasonPlans.map((p) => h('li', { class: p.result?.met ? 'met' : p.result ? 'miss' : '' },
         h('i', {}, p.result ? (p.result.met ? '✓' : '✗') : '·'), ' ', planText(p, { name: nameOf }, showName), p.result ? h('span', { class: 'note' }, ` · ${p.result.why}`) : h('span', { class: 'note' }, ' · not settled'))))) : null,
-    h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${tentpoleWords(x.label)}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
+    h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.id === 'face' && bidsRun() ? `One wrestler at ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}` : tentpoleWords(x.label)}: ${folded && x.id !== 'cash' ? 'never reached' : x.id === 'face' && bidsRun() ? faceGoalLine() : x.detail}`)))),
     // Leaving tries the save again; if it still can't be kept, the campaign stays up with Export or an explicit leave (Codex R8).
     unsavedPanel(),
     h('div', { class: 'row' },
@@ -15135,12 +15158,12 @@ function accountantReport(): HTMLElement | null {
   const last = g.reports.find((r) => r.week === TV_BIDS.endWeek), classic = last?.nights.find((n) => n.kind !== 'loop' && n.capacity > 0);
   const given = givenList(tv, b.letters, TV_BIDS.endWeek + 1), pair = classicPair();
   const isPair = (x: { a: string; b: string }) => !!pair && pair.includes(x.a) && pair.includes(x.b);
-  const face = bestKnown(w, TV_BIDS.faceRecognition), mk = w.market;
+  const mk = w.market;
   const mNight = b.market && mk ? g.reports.find((r) => r.week === b.market!.week)?.nights.find((n) => n.townId === mk.id || n.town === mk.name) : undefined;
   const notes = [
     classic ? `The Classic drew ${classic.attendance.toLocaleString('en-US')} for ${dollars(classic.gate)}, against the line of ${dollars(classicFloorGate(g.scenario))}.` : null,
     given.length ? `The air gave away ${given.length === 1 ? 'one pairing' : `${given.length} pairings`} since the letters; the most, ${nameOf(given[0]!.a)} vs. ${nameOf(given[0]!.b)}, drew about ${Math.round(givenAtHome(given[0]!.share) * 100)}% less at the Classic${isPair(given[0]!) ? ', and it was the Classic\'s main event' : ''}.` : 'Nothing was given away on the air: every pairing came to the Classic whole.',
-    face && face.towns.length ? `Known away from home: ${nameOf(face.id)}, in ${listNames(face.towns.map((t) => townById(t)?.name ?? t))}.` : 'No one became known away from home.',
+    `The face ending (${Math.round(TV_BIDS.faceRecognition * 100)}% in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}): ${faceGoalLine()}`,
     mk ? (mNight ? `${mk.name}: ${mNight.attendance.toLocaleString('en-US')} paid ${dollars(mNight.gate)} on the office's first night there.` : `${mk.name}: no Saturday was run there.`) : null,
   ].filter((x): x is string => !!x);
   return h('section', { class: 'acct-report sf-tally sf-settle', id: 'end-accountant', 'aria-labelledby': 'end-accountant-title' },
@@ -15173,12 +15196,11 @@ function bidsIntro(): HTMLElement {
 function bidsGoals(): HTMLElement {
   const g = game!, w = g.world, sc = g.scenario, b = w.bids, mk = w.market;
   const after = afterRunOf(w.tv, TV_BIDS.endWeek), run = (w.promotion?.cash ?? 0) - sc.startCash, net = run + after.net;
-  const face = bestKnown(w, TV_BIDS.faceRecognition);
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals', id: 'bids-goals' },
       h('div', { class: 'goal', id: 'bids-goal-money' }, h('i', {}, '·'), h('span', {}, `Money: ${dollars(barsOf(TV_BIDS, game!.world).money)} net over the run, guaranteed weeks counted (${signed(net)} so far${after.weeks ? `, ${after.weeks} guaranteed weeks in it` : ''})`)),
-      h('div', { class: 'goal', id: 'bids-goal-face' }, h('i', {}, '·'), h('span', {}, `A face: one wrestler known in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}${face && face.towns.length ? ` (${nameOf(face.id)}: ${face.towns.length})` : ' (no one yet)'}`)),
+      h('div', { class: 'goal', id: 'bids-goal-face' }, h('i', {}, '·'), h('span', {}, `A face: one wrestler needs ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}. ${faceGoalLine()}`)),
       h('div', { class: 'goal', id: 'bids-goal-market' }, h('i', {}, '·'), h('span', {}, `A new market: ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')} at a Saturday in ${mk?.name ?? 'the new market'}${b?.market ? ((pl) => (pl ? ` (week ${wkNo(pl.week)}: drew ${pl.house.toLocaleString('en-US')})` : ` (week ${wkNo(b.market!.week)})`))(marketPlayed()) : ' (none booked)'}`)),
       h('div', { class: 'goal', id: 'bids-goal-house' }, h('i', {}, '·'), h('span', {}, `And for any of them: the Classic grosses ${dollars(classicFloorGate(sc))}`))),
     h('p', { class: 'note' }, 'One ending is enough, with the Classic\'s gate.'));
@@ -15232,9 +15254,9 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
     fix: cp.state === 'behind' ? 'Air the plan\'s pick this week: the biggest stars\' bout and the best talker on the card.' : null,
   };
   if (cp.metric === 'face') {
-    const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', v = (cp.now ?? 0).toFixed(2);
+    const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', bar = fig.bars.faceRecognition, v = markPct(cp.now ?? 0, bar), pc = (x: number) => `${Math.round(x * 100)}%`;
     return {
-      text: cp.state === 'ahead' ? `${who} is known well enough in ${fig.bars.faceTowns} towns besides home (${v}): the face ending is there.` : `${who}: ${v} in ${p.face ? pro(p.face).his : 'the wrestler\'s'} ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${cp.target.toFixed(2)} by ${by}${cp.target < fig.bars.faceRecognition ? `, and ${fig.bars.faceRecognition.toFixed(2)} by the Classic` : ''}.`,
+      text: cp.state === 'ahead' ? `${who} is at the ${pc(bar)} mark in ${fig.bars.faceTowns} towns besides home (${v} in the ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best): the face ending is there.` : `${who}: ${v} in ${p.face ? pro(p.face).his : 'the wrestler\'s'} ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${pc(cp.target)} by ${by}${cp.target < bar ? `, and ${pc(bar)} by the Classic` : ''}.`,
       fix: cp.state === 'behind' ? `Keep ${who} on the air every week: a bout and an interview (the plan's pick on the broadcast).` : null,
     };
   }
@@ -15356,7 +15378,6 @@ function bidsPanel(): HTMLElement | null {
     : net && now >= (tv?.from ?? 0) ? `On ${net.name}: ${net.slot.label}, ${net.stations.length} stations, guaranteed to ${wkDated(tv!.until)}.`
     : `You took ${offerName(ch.offer)}'s offer: its first broadcast is week ${wkNo(ch.week + 1)}.`;
   const given = givenList(tv, b.letters, now), pair = classicPair();
-  const face = bestKnown(w, TV_BIDS.faceRecognition);
   const known = marketKnown();
   const isPair = (a: string, c: string) => !!pair && ((pair[0] === a && pair[1] === c) || (pair[0] === c && pair[1] === a));
   return h('section', { class: 'headliner', id: 'bids-panel', tabindex: -1, 'aria-labelledby': 'bids-title' },
@@ -15367,7 +15388,7 @@ function bidsPanel(): HTMLElement | null {
       h('ul', { class: 'plain', id: 'bids-given' }, given.map((x) => h('li', { class: isPair(x.a, x.b) ? 'warn-line' : '' },
         `${nameOf(x.a)} vs ${nameOf(x.b)}: draws about ${Math.round(givenAtHome(x.share) * 100)}% less at the Classic`, isPair(x.a, x.b) ? h('b', {}, ' · your Classic headliner') : null))))
       : h('p', { class: 'note', id: 'bids-given-none' }, `Nothing given away yet. A clean result on the air takes ${Math.round(GIVEN_CLEAN * 100)}% off what that pairing draws at the Classic, a dirty one half that; a DQ or a draw builds it.`),
-    h('p', { class: 'note', id: 'bids-face' }, face && face.towns.length ? `Best known away from home: ${nameOf(face.id)}, in ${face.towns.map((t) => townById(t)?.name ?? t).join(', ')}. The face ending needs ${TV_BIDS.faceTowns}.` : `No one is known away from home yet. The face ending needs one wrestler known in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}.`),
+    h('p', { class: 'note', id: 'bids-face' }, `The face ending needs one wrestler at ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}. ${faceGoalLine()}`),
     ((clip) => (clip ? h('details', { class: 'bids-listings', id: 'bids-listings' }, h('summary', {}, 'Saturday\'s listings in the Courier'), clip) : null))(listingsClip('bids-listings-clip')),
     mk && (b.market || known.length) ? h('p', { class: 'note', id: 'bids-market' }, `${mk.name}: ${b.market ? `a Saturday booked, ${nightLabel(b.market.week, 'Sat')}. ` : ''}${known.length ? `Known there: ${known.map((k) => `${nameOf(k.id)} (${knownWords(k.v)})`).join(', ')}.` : 'Nobody is known there yet.'}`) : null);
 }

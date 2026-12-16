@@ -17342,6 +17342,34 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!!id && picked && hidden && cleared && rest && out.errors.length === 0,
       `roster actions follow the visible selection: picked ${picked}, hidden by a search ${hidden}, Clear filters ${cleared}, filter, sort, legal name and Free agents ${rest} (${JSON.stringify({ id, side, ...out })})`);
   }
+  // 279. The Bids face goal's mark beside "known" (Version 226, the Polish Audit: "known" is 25%, the goal counts 45%). A
+  // 0.53.0 Television Bids save: Books' television recognition says the mark once, each away town carries its percent,
+  // and a town is marked as counting exactly when it is at 45% or more (never "45%" shown under the mark); the goal's
+  // line says who, how many of 3 towns, or that no one has reached it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.53.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-books');
+    await page.waitForSelector('#books-tv-body', { timeout: 30000, state: 'attached' });
+    const books = await page.evaluate(() => ({
+      mark: document.getElementById('tv-known-mark')?.textContent.trim() ?? null,
+      towns: [...document.querySelectorAll('#tv-known .kt')].map((e) => ({ text: e.textContent.trim(), counts: e.dataset.counts === '1', away: e.dataset.away === '1' })),
+    }));
+    await page.click('#tab-home');
+    const goalText = () => page.evaluate(() => [...document.querySelectorAll('#bids-face, #bids-goal-face')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+    let goal = await goalText();
+    if (!goal.length) { await page.toStep('#bids-panel').catch(() => {}); goal = await goalText(); }
+    await ctx.close();
+    const pct = (t) => { const m = /(under )?(\d+)%/.exec(t); return m ? { under: !!m[1], v: Number(m[2]) } : null; };
+    const honest = books.towns.length > 0 && books.towns.every((t) => { const p = pct(t.text); return !!p && (t.counts === (t.away && !p.under && p.v >= 45)) && (!p.under || p.v === 45) && (p.under || p.v < 45 || t.counts || !t.away); });
+    const ok = /counts 45% or more in a town besides /.test(books.mark ?? '') && honest && goal.some((x) => /· \d of 3 towns|No wrestler reached 45%/.test(x)) && errors.length === 0;
+    check(ok, `the Bids face goal shows its 45% mark beside known, the towns that count, and who is how close (${JSON.stringify({ books, goal, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
