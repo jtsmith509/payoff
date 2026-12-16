@@ -87,6 +87,7 @@ import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesPr
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airNote, airSlot, airWhen, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
+import { recapNotes } from './recap-notes';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -2317,13 +2318,8 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     planAck = null;
     const rep = applyWeek(s.result, a);
     a = {};
-    const notes = [
-      ...rep.nights.flatMap((n) => n.matches.filter((m) => m.broken).map((m) => `${n.day}: ${m.a} vs ${m.b}, broken finish`)),
-      ...rep.feudsEnded.map((f) => `${f.a} vs ${f.b} ${f.how === 'blowoff' ? 'blown off' : 'ended'}`),
-      ...rep.cancelled.map((c) => `cancelled: ${c}`),
-      ...(rep.title ?? []),
-      ...(rep.plans ?? []).map((p) => `your plan ${p.met ? 'kept' : 'missed'}: ${p.why}`),
-    ];
+    // What broke or ended, and what the television and the market did (Version 225: it said nothing of the TV market).
+    const notes = recapNotes(rep, RENEW_BAR);
     rows.push({ label: weekLabel(rep.week, false), gate: rep.nights.reduce((x, n) => x + n.gate, 0), net: rep.cashAfter - rep.cashBefore, notes });
     // A severe drop, or cash newly under two weeks of costs, stops any run (the 0.53.0 review).
     const books = s.result.world.history.at(-1);

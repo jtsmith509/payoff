@@ -17210,6 +17210,29 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the week's review remembers a sell-out ("again", never the same sentence twice running) and the broadcast line keeps its reason with the audience (${JSON.stringify({ n: weeks.length, pairs: pairs.length, againOk, sameSentence, sameLead, weeks, errors })})`);
   }
 
+  // 276. Play Ahead tells the television (Version 225, BACKLOG 95: it said nothing of the TV market when it skipped
+  // weeks). A genuine 0.53.0 Television Bids save, on the air every Saturday, played ahead from the Office: each played
+  // week's row in the recap says what aired and its audience, as the week's own results would.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.53.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playAheadTo(page, '', '#recap');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const seen = await page.evaluate(() => ({
+      recap: (document.querySelector('#recap')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      rows: [...document.querySelectorAll('#recap tr')].slice(1).map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.replace(/\s+/g, ' ').trim())),
+    }));
+    await ctx.close();
+    const notes = seen.rows.map((r) => r[3] ?? '');
+    check(seen.rows.length >= 1 && notes.every((x) => /aired .+: audience \d+\.\d/.test(x)) && !/episode|taped/i.test(notes.join(' ')) && errors.length === 0,
+      `Play Ahead's recap says what aired each week it played, and the audience (${JSON.stringify({ seen, errors })})`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
