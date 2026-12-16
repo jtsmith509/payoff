@@ -87,7 +87,7 @@ import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesPr
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airNote, airSlot, airWhen, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
-import { feudEndLine, ownerCalls, priceCallText, rosterCallText, splitDecisions, thinTake } from './results-copy';
+import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
@@ -8656,7 +8656,8 @@ function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
   const aired = boutText ? `${boutText}${secondText ? `; ${secondText}` : ''}${e.interview ? `, and ${e.interview.name} talking` : ''}` : e.interview ? `no bout, an interview with ${e.interview.name}` : 'no bout and no interview';
   // The Channel 6 review: what aired, how it drew against the station's bar, and one reason, before the money.
   return h('p', { class: 'tv-line', id }, ic('tv', 14), ' ', h('b', {}, `${t.station} aired ${aired}. `),
-    h('span', { class: 'num' }, `Audience ${e.audience.toFixed(1)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `,
+    // One flex item, so the colon stays with the audience on a wrapped line (Version 225).
+    h('span', { class: 'tv-audience' }, h('span', { class: 'num' }, `Audience ${e.audience.toFixed(1)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `),
     h('span', { class: 'note' }, `${airNote(t.slot ?? airSlot(t.network ? game?.world.tv?.network?.slot.label : null, !!game?.world.bids), e.day, e.town)}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
 }
 /**
@@ -14023,6 +14024,20 @@ function lastVisit(town: string, week: number): { r: WeekReport; n: WeekReport['
   }
   return null;
 }
+/** A loop night that sold out. */
+const soldOutNight = (n: WeekReport['nights'][number]): boolean => n.capacity > 0 && n.attendance >= n.capacity;
+/**
+ * A sold-out town's run (Version 225): the visits in a row it sold out at this night's price, this one included, or 2
+ * with the visit before's price when that one sold out at another.
+ */
+function soldStreak(r: WeekReport, n: WeekReport['nights'][number]): { runs: number; was: number | null } {
+  const p = visitPrice(r, n);
+  let v = lastVisit(n.town, r.week);
+  if (v && soldOutNight(v.n) && visitPrice(v.r, v.n) !== p) return { runs: 2, was: visitPrice(v.r, v.n) };
+  let runs = 1;
+  while (v && soldOutNight(v.n) && visitPrice(v.r, v.n) === p) { runs++; v = lastVisit(n.town, v.r.week); }
+  return { runs, was: null };
+}
 /** A takeaway's links, each a button; `key` keeps the ids apart where the lead repeats the first takeaway. */
 const takeLinks = (links: ReadonlyArray<{ label: string; id: string; run: () => void }> | undefined, key: string) =>
   links?.length ? links.map((l) => [' ', h('button', { class: 'link', id: `${l.id}-${key}`, onclick: l.run }, l.label)]) : null;
@@ -14083,7 +14098,10 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     takeaways.push({ text: [take.line, detail].filter(Boolean).join(' '), line: take.line, detail,
       links: [...priceLink, { label: thin.length === 1 ? `Compare ${thin[0]!.n.town}'s visits` : 'Compare their visits', id: 'take-visits', run: () => openFile('books', thin.map((x) => x.n.town)) }] });
   }
-  if (soldOut.length) takeaways.push({ text: `${listNames(soldOut.map((n) => n.town))} sold out at ${price(visitPrice(r, soldOut[0]!))}, so demand there ran above the hall. The price is yours to weigh against the crowd.`, links: priceLink });
+  // The sell-out remembers the first town's visits before (Version 225): again, how long at this price, or after a change.
+  const sold = soldOut.length ? soldStreak(r, soldOut[0]!) : null;
+  const soldLine = sold ? soldTake({ towns: soldOut.map((n) => n.town), price: price(visitPrice(r, soldOut[0]!)), runs: sold.runs, was: sold.was === null ? null : price(sold.was) }) : null;
+  if (soldLine && !soldLine.repeat) takeaways.push({ text: soldLine.text, links: priceLink });
   const long = rows.find((x) => x.b.long.length);
   if (long) takeaways.push({ text: `${long.b.a} vs ${long.b.b} ran long. Book them nearer the booker's ${long.f?.recommended ?? 'recommended'} minutes; the builder flags a length past their stamina.` });
   const over = rows.find((x) => x.f && x.b.critic.length > 1 && q4(x.avg) > criticRange(x.f, x.b.critic.length).high && !x.b.broken.length);
@@ -14092,6 +14110,8 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   if (under) takeaways.push({ text: `${under.b.a} vs ${under.b.b} fell short of the booker's read all week: a different pairing may serve better.` });
   const apart = r.feudsEnded.filter((f) => f.how === 'apart');
   if (apart.length) takeaways.push({ text: `${apart.map((f) => `${f.a} vs ${f.b}`).join(' and ')} ended because the pair wasn't booked: a feud keeps only while it's on the card each week.` });
+  // A sell-out at an unchanged price, told before: last, so it leads only when nothing else does.
+  if (soldLine?.repeat) takeaways.push({ text: soldLine.text, links: priceLink });
   const verdictCell = (v2: string | null) => (v2 === null ? h('span', { class: 'note' }, '—') : h('span', { class: v2 === 'below' ? 'bad' : 'good' }, v2 === 'as expected' ? '✓ as forecast' : v2 === 'above' ? '▲ above' : '▼ below'));
   const misses = townRows.filter((x) => x.verdict === 'below' || x.verdict === 'above').length;
   const headline = weekHeadline(r, blind() || !fcTowns ? null : misses);
@@ -14167,7 +14187,9 @@ function weekHeadline(r: WeekReport, misses: number | null): string {
   const sold = loop.filter((n) => n.attendance >= n.capacity).map((n) => n.town);
   const thin = loop.filter((n) => n.capacity > 0 && n.attendance / n.capacity < 1 / 3).map((n) => n.town);
   const list = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
-  if (sold.length) say.push(`${list(sold)} sold out${big ? ' on the loop' : ''}.`);
+  // Again when every town that sold out had sold out on its visit before too (Version 225).
+  const again = sold.length > 0 && sold.every((t) => { const v = lastVisit(t, r.week); return !!v && soldOutNight(v.n); });
+  if (sold.length) say.push(`${list(sold)} sold out${again ? ' again' : ''}${big ? ' on the loop' : ''}.`);
   else if (thin.length) say.push(`${list(thin)} ran under a third full.`);
   else if (!big) say.push(`${loop.reduce((x, n) => x + n.attendance, 0).toLocaleString('en-US')} came through the loop.`);
   if (misses !== null) say.push(misses ? `${countWord(misses)} town${misses === 1 ? '' : 's'} missed the office's estimate.` : 'Every town came in as the office expected.');

@@ -55,6 +55,21 @@ export function feudEndLine(ends: ReadonlyArray<{ a: string; b: string; how: Feu
   return parts.length ? parts.join(' ') : null;
 }
 
+const ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+/** "third", "14th", "22nd". */
+const ordinal = (k: number): string => ORDINALS[k] ?? `${k}${k % 100 >= 11 && k % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] ?? 'th'}`;
+/**
+ * The sold-out takeaway (Version 225: it said the same sentence every week). `runs` counts the visits in a row the first
+ * town sold out, this one included; `was` is the last visit's price when it differs. A repeat at an unchanged price is
+ * told as one and is no longer the week's lead; a sell-out after a price change is news.
+ */
+export function soldTake(o: { towns: readonly string[]; price: string; runs: number; was: string | null }): { text: string; repeat: boolean } {
+  const who = list(o.towns);
+  if (o.runs < 2) return { text: `${who} sold out at ${o.price}, so demand there ran above the hall. The price is yours to weigh against the crowd.`, repeat: false };
+  if (o.was) return { text: `${who} sold out again at ${o.price}, after ${o.was} on the visit before: demand still ran above the hall.`, repeat: false };
+  return { text: `${who} sold out again at ${o.price}, the ${ordinal(o.runs)} visit running at that price. A full hall turns people away; the price is yours to weigh.`, repeat: true };
+}
+
 /**
  * The hint for towns that ran thin (`lead-take`): the town and the figure in the line, what "under the forecast" means in
  * a detail. `verdict` is null on Hard or without a forecast; a fact the hint carries (the miss repeats) stays visible.
