@@ -32,3 +32,13 @@ export function airedCell(e: { bout: AiredBout | null; second?: AiredBout | null
   const text = [e.bout ? bout(e.bout) : 'no bout', e.second ? bout(e.second) : null, e.interview ? `${e.interview.name} talks` : null].filter(Boolean).join(' · ');
   return station ? `${station}: ${text}` : text;
 }
+
+/**
+ * The desk's forecast range, summed the way the station sums the audience: the fixed part (base, talk, faces, Presence,
+ * repeats), the first bout's stars and result, and an hour's second bout at SECOND_BOUT of the first's weight (the TV
+ * audit: the forecast had left the second bout out).
+ */
+export function outlookRange(fixed: number, first: { low: number; high: number; won: number } | null, second: { low: number; high: number } | null): { low: number; high: number } {
+  const at = (k: 'low' | 'high') => fixed + (first ? AUDIENCE.perStar * first[k] + first.won : 0) + (second ? SECOND_BOUT * AUDIENCE.perStar * second[k] : 0);
+  return { low: at('low'), high: at('high') };
+}

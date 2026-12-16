@@ -1,7 +1,7 @@
 /** What made a broadcast's audience, taken apart (the TV audit): an hour's second bout is its own part, not "known faces". */
 import { AUDIENCE, SECOND_BOUT, type Episode } from '@payoff/engine';
 import { describe, expect, it } from 'vitest';
-import { airedCell, episodeParts } from '../src/episode-parts';
+import { airedCell, episodeParts, outlookRange } from '../src/episode-parts';
 
 const names = { nameOf: (id: string) => id.toUpperCase(), starText: (s: number | null) => `${s}★` };
 const bout = (a: string, b: string, stars: number, decisive = true) => ({ matchId: `${a}${b}`, wrestlers: [a, b] as [string, string], winnerId: a, finish: 'clean' as const, starsRaw: stars, decisive });
@@ -31,5 +31,18 @@ describe('a broadcast in the Books', () => {
   it('says no bout when none aired, and names the station when asked', () => {
     expect(airedCell({ bout: null, interview: { name: 'Vane' } }, finish)).toBe('no bout · Vane talks');
     expect(airedCell({ bout: b1, interview: null }, finish, 'Channel 6')).toBe('Channel 6: Hale vs Boyle (clean)');
+  });
+});
+
+describe('the desk\'s audience forecast', () => {
+  it('adds an hour\'s second bout at its own weight, as the station counts it (the TV audit)', () => {
+    const one = outlookRange(10, { low: 2, high: 3, won: AUDIENCE.decisive }, null);
+    expect(one).toEqual({ low: 10 + AUDIENCE.perStar * 2 + AUDIENCE.decisive, high: 10 + AUDIENCE.perStar * 3 + AUDIENCE.decisive });
+    const two = outlookRange(10, { low: 2, high: 3, won: AUDIENCE.decisive }, { low: 1, high: 2 });
+    expect(two.low).toBeCloseTo(one.low + SECOND_BOUT * AUDIENCE.perStar * 1, 5);
+    expect(two.high).toBeCloseTo(one.high + SECOND_BOUT * AUDIENCE.perStar * 2, 5);
+  });
+  it('with no bouts the forecast is the fixed part alone', () => {
+    expect(outlookRange(12.5, null, null)).toEqual({ low: 12.5, high: 12.5 });
   });
 });

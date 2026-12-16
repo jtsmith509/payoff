@@ -86,7 +86,7 @@ import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy
 import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airNote, airWhen, choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
-import { airedCell, episodeParts as partsOf } from './episode-parts';
+import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -13385,8 +13385,10 @@ function deskReads(d: BroadcastDecision): Map<string, PresenceRead> {
 function audienceOutlook(d: BroadcastDecision, pick: BroadcastPick): { low: number; high: number } | null {
   const tv = d.tv, wk = game!.world.week + 1;
   const m = pick.matchId === null ? undefined : d.card.matches.find((x) => x.id === pick.matchId);
+  // An hour's second bout (D197) counts as the station counts it: its stars, and its wrestlers among the faces (the TV audit).
+  const m2 = (tv.network?.slot.bouts ?? 1) === 2 && pick.second != null ? d.card.matches.find((x) => x.id === pick.second) : undefined;
   const home = stationHome(tv.station);
-  const faces = [...(m ? m.wrestlers : []), ...(pick.interview ? [pick.interview] : [])];
+  const faces = [...(m ? m.wrestlers : []), ...(m2 ? m2.wrestlers : []), ...(pick.interview ? [pick.interview] : [])];
   const familiar = faces.length && home ? faces.reduce((a, id) => a + (tv.recognition[id]?.[home] ?? 0), 0) / faces.length : 0;
   const last = tv.episodes.at(-1), lastWeek = last?.week === wk - 1;
   const rerunPair = !!(m && lastWeek && last!.bout && samePairs(m.wrestlers, last!.bout.wrestlers));
@@ -13396,11 +13398,9 @@ function audienceOutlook(d: BroadcastDecision, pick: BroadcastPick): { low: numb
   const presence = game!.world.presence && mids.length ? AUDIENCE.presence * (mids.reduce((a, v) => a + v, 0) / mids.length - 1) : 0;
   const fixed = AUDIENCE.base + presence + (pick.interview ? AUDIENCE.talk * (d.talk[pick.interview] ?? 0) : 0) + AUDIENCE.familiar * familiar
     - (rerunPair ? AUDIENCE.rerunPair : 0) - (rerunVoice ? AUDIENCE.rerunVoice : 0);
-  if (!m) return { low: fixed, high: fixed };
-  const st = loopBoutStars(m);
-  if (!st) return null;
-  const won = settlesOnAir(m) ? AUDIENCE.decisive : 0;
-  return { low: fixed + AUDIENCE.perStar * st.low + won, high: fixed + AUDIENCE.perStar * st.high + won };
+  const st = m ? loopBoutStars(m) : null, st2 = m2 ? loopBoutStars(m2) : null;
+  if ((m && !st) || (m2 && !st2)) return null;
+  return outlookRange(fixed, m && st ? { low: st.low, high: st.high, won: settlesOnAir(m) ? AUDIENCE.decisive : 0 } : null, st2);
 }
 /** The outlook in words (Hard) or as a range (Easy, Normal), against the station's bar. */
 function outlookText(o: { low: number; high: number } | null): string | null {
