@@ -11293,6 +11293,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // Week 42's Office: Road's authored renewal (week 45) is inside four weeks on the roster; in week 45 it asks first.
     await page.click('#tab-roster');
     await page.waitForSelector('#roster-board', { timeout: 60000 });
+    await allColumns(page); // audit pass 3: the deal column, where the mark sits, is in All attributes (and Contracts)
     t.contract = await page.$$eval('#roster-board .mark-contract', (ms) => (ms[0] ? [ms[0].querySelector('.mark-word')?.textContent ?? '', ms[0].getAttribute('title') ?? ''] : null));
     await page.click('#tab-home');
     await playTo(page, 45);
