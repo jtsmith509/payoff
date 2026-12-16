@@ -5998,6 +5998,22 @@ function showMixer(): Mixer {
   try { if (showAudio.ctx?.state === 'suspended') void showAudio.ctx.resume().catch(() => {}); } catch { /* silent */ }
   return showAudio.mixer;
 }
+/** Whether the player has clicked or pressed a key in this page life: a browser lets a page sound only after one. */
+let uiClicked = false;
+try { for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, () => { uiClicked = true; }, { capture: true }); } catch { /* no document */ }
+/**
+ * One of the desk's own sounds (the Regulars): the turnstile on a week's box office, the wire desk on a telegram. Only
+ * under the Sound switch and after a click; over the show's mixer, so the sounds decode once. Never in the way.
+ */
+function uiSound(id: 'turnstile' | 'wire-desk'): void {
+  try {
+    if (!soundOn() || !uiClicked) return;
+    const m = showMixer();
+    void m.ready([id]).then(() => m.play(id)).catch(() => {});
+  } catch { /* silent */ }
+}
+/** The weeks whose box office has clicked the turnstile in this page life: once a week's file. */
+const turnstiled = new Set<number>();
 /** A bout's result line on the show, in the results table's words: who beat whom, the finish, the minutes. */
 function showResultLine(m: MatchLine): string {
   const who = m.winner ? `${m.winner} beat ${m.winner === m.a ? m.b : m.a}` : `${m.a} and ${m.b}`;
@@ -7301,6 +7317,7 @@ function inboxFile(): HTMLElement {
   // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to that file (D181).
   const dealOf = (it: MailItem | undefined) => (it ? ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1)) : null);
   const pick = (key: string) => {
+    if (key !== inboxOpen && all.find((m) => m.key === key)?.paper.kind === 'wire') uiSound('wire-desk');
     inboxOpen = key;
     for (const m of all) {
       const on = m.key === key;
@@ -7351,6 +7368,8 @@ function showInboxItem(itemId: string): void {
   try { openFile('inbox'); } finally { keepInboxOpen = false; }
   const el = document.querySelector<HTMLElement>('#inbox-desk > article.paper:not([hidden])');
   if (!el) return;
+  // A click that jumps to a telegram opens it on the wire desk (the Regulars).
+  if (el.classList.contains('paper-wire') && el.id === `inbox-${domId(itemId)}`) uiSound('wire-desk');
   el.scrollIntoView({ block: 'start' });
   el.focus({ preventScroll: true });
 }
@@ -13225,6 +13244,7 @@ function nightRent(week: number, night: Night): number {
  * the last show in the same hall and its best house before tonight.
  */
 function boxOffice(r: WeekReport, night: Night, b: ShowBill): HTMLElement {
+  if (!turnstiled.has(r.week)) { turnstiled.add(r.week); uiSound('turnstile'); }
   const here = (n: Night) => (night.townId && n.townId ? n.townId === night.townId : n.town === night.town);
   const earlier = game!.reports.filter((x) => x.week < r.week).flatMap((x) => x.nights.filter(here).map((n) => ({ week: x.week, n })));
   const last = earlier.at(-1);

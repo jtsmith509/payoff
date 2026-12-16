@@ -16964,6 +16964,83 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && second.line && !second.fig && errors.length === 0,
       `the couple at home watch the first broadcast just before its station line, captioned and named, fitting one phone screen with the line, and not the next broadcast without an interview (${JSON.stringify({ first, second, errors })})`);
   }
+  // 271. The turnstile and the wire desk (the Regulars, spec §5): under the Sound switch, after a click, a week's Show
+  // File clicks the turnstile the first time its box office shows in this page life and not again; a telegram opened by
+  // a click in the Inbox sends the wire desk once, the telegram lying on top when the Inbox opens sends nothing; with
+  // the sound off neither plays. The 0.54.0 Television Bids save (several big nights run) and check 154's telegram.
+  {
+    const ids = (page) => page.evaluate(() => window.__soundLog.map((x) => x.id));
+    const settle = (page) => page.waitForTimeout(900);
+    const { ctx, page, errors } = await fresh(browser);
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8'));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-books');
+    const bills = await page.$$eval('[id^="books-bill-"]', (bs) => bs.map((b) => b.id));
+    await page.evaluate(() => { window.__soundLog = []; localStorage.setItem('payoff-sound', 'off'); });
+    await page.click(`#${bills[0]}`);
+    await page.waitForSelector('#sf-tally');
+    await settle(page);
+    const off = await ids(page);
+    await page.click('#dialog-close');
+    await page.waitForSelector('#sf-tally', { state: 'hidden' });
+    await page.evaluate(() => localStorage.removeItem('payoff-sound'));
+    await page.click(`#${bills.at(-1)}`);
+    await page.waitForSelector('#sf-tally');
+    await page.waitForFunction(() => window.__soundLog.length > 0, null, { timeout: 5000 }).catch(() => {});
+    await settle(page);
+    const first = await ids(page);
+    await page.click('#dialog-close');
+    await page.waitForSelector('#sf-tally', { state: 'hidden' });
+    await page.click(`#${bills.at(-1)}`);
+    await page.waitForSelector('#sf-tally');
+    await settle(page);
+    const again = await ids(page);
+    await ctx.close();
+    // The telegram: check 154's jumping man, wired by the office he goes to.
+    const t = await fresh(browser);
+    await newRun(t.page, 1);
+    await t.page.waitForSelector('#desk-title', { timeout: 60000 });
+    const s = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'inbox-0.61.0.json'), 'utf8'));
+    const w = s.world, office = w.contacts[0];
+    const man = w.promotion.roster.find((id) => w.promotion.title?.holder !== id && w.wrestlers[id].status === 'active');
+    Object.assign(w.wrestlers[man], { pendingDeparture: true, leaving: 'jumped', jumpedTo: office.id });
+    await t.page.evaluate((x) => localStorage.setItem('payoff-road-to-december', x), JSON.stringify(s));
+    await t.page.reload();
+    await continueRun(t.page);
+    await t.page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await t.page.$('#intro-close')) await t.page.$eval('#intro-close', (b) => b.click());
+    await toWeek(t.page);
+    await playOfficeWeek(t.page);
+    await t.page.evaluate(() => { window.__soundLog = []; });
+    await t.page.click('#tab-inbox');
+    await t.page.waitForSelector('#inbox-desk article.paper-wire', { state: 'attached' });
+    await settle(t.page);
+    const rows = await t.page.evaluate(() => [...document.querySelectorAll('#inbox-rows button.mail-row')].map((b) => ({ id: b.id, wire: !!document.getElementById(b.getAttribute('aria-controls'))?.classList.contains('paper-wire'), on: b.getAttribute('aria-current') === 'true' })));
+    const opened = await ids(t.page);
+    const wire = rows.find((r) => r.wire), other = rows.find((r) => !r.wire);
+    // The telegram on top when the Inbox opened sent nothing: step off it, then back to it by a click.
+    if (wire?.on && other) { await t.page.click(`#${other.id}`); await settle(t.page); }
+    const beforeWire = await ids(t.page);
+    if (wire) await t.page.click(`#${wire.id}`);
+    await t.page.waitForFunction(() => window.__soundLog.some((x) => x.id === 'wire-desk'), null, { timeout: 5000 }).catch(() => {});
+    await settle(t.page);
+    if (wire) await t.page.click(`#${wire.id}`);
+    await settle(t.page);
+    const clicked = await ids(t.page);
+    await t.page.evaluate(() => { localStorage.setItem('payoff-sound', 'off'); window.__soundLog = []; });
+    if (other) { await t.page.click(`#${other.id}`); await t.page.click(`#${wire.id}`); }
+    await settle(t.page);
+    const offWire = await ids(t.page);
+    await t.ctx.close();
+    const count = (xs, id) => xs.filter((x) => x === id).length;
+    check(bills.length >= 2 && off.length === 0 && count(first, 'turnstile') === 1 && first.length === 1 && again.length === 1
+      && !!wire && !!other && opened.length === 0 && beforeWire.length === 0 && count(clicked, 'wire-desk') === 1 && clicked.length === 1 && offWire.length === 0
+      && errors.length === 0 && t.errors.length === 0,
+      `the box office clicks the turnstile once a week's file and the telegram sends the wire desk once a click opens it, neither with the sound off nor for the telegram on top (${JSON.stringify({ bills, off, first, again, rows, opened, beforeWire, clicked, offWire, errors, terrs: t.errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
