@@ -9122,7 +9122,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click(r.take);
       if (r.market) await page.selectOption('#bids-market', '50');
       const refused = [];
-      const aired = { weeks: 0, prospectTalked: 0, prospectSecond: 0, main: 0, starTalked: 0 };
+      const aired = { weeks: 0, prospectTalked: 0, prospectSecond: 0, main: 0, starTalked: 0, outlooked: 0, outMoved: 0 };
       // The desk on a network week: the route's pick, from the card's bouts as the desk lists them.
       const desk = async () => {
         const lead = (await page.textContent('#broadcast .lead')) ?? '';
@@ -9150,7 +9150,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           if (!m) return;
           if (await talk(prospect)) aired.prospectTalked++;
           const base = card.bouts.find((b) => b.on);
-          if (m.id !== base?.id && (await page.$(`#bc-second-${m.id}`))) { await page.check(`#bc-second-${m.id}`); aired.prospectSecond++; }
+          if (m.id !== base?.id && (await page.$(`#bc-second-${m.id}`))) {
+            // Each option's forecast airs the hour's second bout too (the bug release's review): choosing another moves them.
+            const outs = () => page.$$eval('.bc-option .bc-o-outlook', (es) => es.map((e) => e.textContent));
+            const was = await outs();
+            await page.check(`#bc-second-${m.id}`); aired.prospectSecond++;
+            const now = await outs();
+            if (was.length && now.length) { aired.outlooked++; if (JSON.stringify(was) !== JSON.stringify(now)) aired.outMoved++; }
+          }
         } else {
           const main = card.bouts.at(-1);
           await page.check(`#bc-bout-${main.id}`);
@@ -9185,7 +9192,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         net: document.querySelector('#acct-net td')?.textContent ?? '' }));
       const s = await saved(page);
       const ok = end.met.some((m) => r.want.test(m)) && end.met.some((m) => /The Classic grosses/.test(m)) && r.not.every((x) => !end.met.some((m) => x.test(m)))
-        && (r.air !== 'prospect' || (aired.weeks > 0 && aired.prospectTalked > 0)) && (r.air !== 'stars' || (aired.main === aired.weeks && aired.weeks > 0))
+        && (r.air !== 'prospect' || (aired.weeks > 0 && aired.prospectTalked > 0 && (aired.outlooked === 0 || aired.outMoved > 0))) && (r.air !== 'stars' || (aired.main === aired.weeks && aired.weeks > 0))
         && (r.market ? s.world.bids?.market?.week === 50 : !s.world.bids?.market) && errors.length === 0;
       check(ok, `Television Bids' ${r.key} ending, played through the page on territory 21, meets its own ending (${JSON.stringify({ prospect, aired, refused, end, errors })})`);
       await ctx.close();
@@ -9746,7 +9753,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [], boxes: [], desks: [], avgCounter: null };
+    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [], boxes: [], desks: [], leads: [], avgCounter: null };
     for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
@@ -9795,6 +9802,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         if (await page.$('#broadcast-air')) {
           seen.airWeeks++;
           // The counter week (TEXT-PLAN §4): the target on the desk, each choice's audience against it.
+          // When it airs (the bug release's review): every deal in the Television Bids airs in a Saturday slot, the home
+          // station's in the Courier's half-hour; the plan's reason names the counter's audience only when the desk's target does.
+          seen.leads.push(await page.evaluate((wk) => ({ wk, lead: document.querySelector('#broadcast .lead')?.textContent ?? '', plan: !!document.querySelector('#broadcast-plan'),
+            aud: /this week's audience/i.test(document.querySelector('#broadcast-plan')?.textContent ?? ''), target: !!document.querySelector('#broadcast-target') }), wk));
           if (wk === 40) seen.counterDesk ??= await page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? '', outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) }));
           // The plan's block is one line; its bout and speaker carry the badge where they're listed. When no choice above the
           // fold airs the plan's bout, the block names the bout once (not its speaker, badged in Who talks) and the fold stays
@@ -9848,6 +9859,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && !lc.raised.set && lc.back.draw === lc.before.draw && lc.back.set)(seen.lastCall)
       && seen.counterDesk?.target === 'This week\'s audience answers your counter: 22.5 or better.' && seen.counterDesk.outs.length > 0 && seen.counterDesk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
       && seen.badges.length > 0 && !seen.badges.includes('wrong')
+      && seen.leads.length > 0 && seen.leads.every((x) => /goes out Saturday \d{1,2}:\d{2}/.test(x.lead) && !/goes out live/.test(x.lead) && (!x.plan || x.aud === x.target))
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
       && seen.lines.length > 0 && seen.lines.every(([, t, homed]) => !/\.\.|\. \./.test(t) && (/^(This week · |Coming up · |Heads up · )?(Money|A face|The new market)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /can't make its ending|No plan can make|On the deal you took/.test(t))
         // Homed, a status line is the status alone (its figures and its fix are beside the plan's control), or the last call.
@@ -11840,6 +11852,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (await page.$('#call-blowoff')) {
         const line = (await page.textContent('#call-blowoff')).replace(/\s+/g, ' ');
         const drawShut = await page.$eval('#finish-draw', (b) => b.disabled).catch(() => null);
+        // The call's warnings follow the call (the bug release's review): Stan's blowoff on a DQ says what a DQ pays.
+        let dqWarn = null;
+        if (await page.$('#finish-dq:not([disabled])')) {
+          await page.click('#finish-dq');
+          dqWarn = /Ending the feud on a DQ/.test(await page.textContent('#call'));
+          await page.click('#step-finish .step-opt:has(.booker-call)');
+        }
         await page.click('#call-keep');
         await page.waitForSelector('#call-end');
         const drawOpen = await page.$eval('#finish-draw', (b) => !b.disabled).catch(() => null);
@@ -11847,7 +11866,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         await page.click('#call-lock');
         await page.waitForSelector('#approve-run:not([hidden])');
         const v = (await saved(page)).draft.value, card = v.big ?? v.loop;
-        blow = { line, drawShut, drawOpen, ended: card.matches.at(-1).blowoff === true };
+        blow = { line, drawShut, drawOpen, dqWarn, ended: card.matches.at(-1).blowoff === true };
         break;
       }
       if ((await page.$('#confirm-owner')) && !(await page.$('#call'))) { await page.click('#confirm-owner'); continue; }
@@ -11883,7 +11902,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     errors.push(...q.errors);
     await q.ctx.close();
     check(/Saturday, [A-Z]/.test(head) && lockText === 'Lock & fill both cards' && both
-      && !!blow && /ends the feud tonight/.test(blow.line) && blow.drawShut === true && blow.drawOpen === true && blow.ended === false
+      && !!blow && /ends the feud tonight/.test(blow.line) && blow.dqWarn === true && blow.drawShut === true && blow.drawOpen === true && blow.ended === false
       && plan.winner === 'true' && plan.finish === 'true' && plan.marks.length === 2 && plan.marks.every((m) => m === 'your plan') && plan.lock
       && errors.length === 0,
       `a big week calls Saturday's main event; Stan's blowoff can be kept going; a plan opens ticked (head ${head.slice(0, 80)}, lock ${lockText}, both ${both}, blowoff ${JSON.stringify(blow)}, plan ${JSON.stringify(plan)}; ${errors.join(' | ').slice(0, 200)})`);
