@@ -1172,3 +1172,27 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 3. Daily play: Talent, home, booking, promos.
 4. Signature moments: the championship, contracts, announcements.
 5. Consistency across all of it.
+
+## 95. Two outside audits of 0.67.x: television, and the game against its genre (raised 2026-12-16)
+
+**Status:** raised. The bug claims were checked against the code on 2026-12-16 (audit-pass-3 branch): nine are real, one partly. Nothing fixed yet. From two audits the owner passed on: a television presentation audit, and a cross-genre playtest (8.3/10) with a PDF. The audits' Broadcast File prototype and 5,300-word brief were links the session could not open; they are not in the repo.
+
+**Television bugs (confirmed):**
+- The Keystone desk says the hour "goes out live Monday" (the taping night) while the network slot is Saturday 7:00–8:00 p.m. The results line has the same "Live Mon". Say the slot, and that it was taped on the night.
+- The Books' TV rows list one bout and the interview, never the network hour's second bout; the judged-weeks table counts the second bout's stars under "known faces".
+- The audience forecast on the desk ignores the second bout, though the engine counts it (stars at the second-bout weight, and its wrestlers as faces). The forecast runs low for every hour slot.
+- After an outright accept of Keystone's offer, the desk still shows "This week's audience answers your counter" and the counter target, until the week runs. With no counter sent at all, "your counter" is wrong too.
+- The broadcast archive is headed "All Keystone Television Network broadcasts" though it holds every deal's weeks, Channel 6 included. Head it "All broadcasts", with the station on each row.
+
+**Playtest bugs (confirmed unless marked):**
+- *Critical:* on the Call the main event panel, the reason and the crowd note ("I'm keeping it anyway") describe Stan's winner and finish while the estimate above them uses yours. The advice must follow the pick on screen.
+- *High, partly:* an assisted card can put the title on an undercard bout with a finish that changes hands. The preview says "title match" but never that the belt changes hands, and the warnings have no title check.
+- *High:* in Three Saturdays the goal line keeps showing the money goal while you play for Millbrook. The pinned route is honoured only on Easy; Normal defaults to the star plan and Hard always shows money first.
+- *High:* the TV Bids accountant's report is wider than a 390 px phone (a global `th { white-space: nowrap }`). The audit's CSS fix works as written: let the report's headers wrap and keep the amounts on one line.
+- *Medium:* the Courier calls Graves's Millbrook date "the third of three Saturdays here" (his third on tour, his first in Millbrook), and the visitor sheet still prices a full Harbor City house for him after his dates are over, whatever town the date is in.
+
+**Medium, not yet checked:** Play Ahead says nothing of the TV market (offers, deadlines) when it skips weeks; the weekly reports repeat the same lines week after week.
+
+**Television presentation (design, for the owner):** TV looks underdeveloped beside the live shows. The audit proposes a Broadcast File: opening title cards, station identification slides (WHCV-TV, Keystone, Meridian), a sponsored ringside interview ("At Ringside", from a local bakery), one recurring announcer, a director's cue sheet in place of the broadcast picker, TV listings in the Courier, viewer postcards and fan mail, publicity photos, an affiliate map and clearance sheets, kinescope film cans for the archive, and an "As seen on Channel 6" rematch handbill. In four passes: identity, history, personalities, prestige. No new TV mechanics until the presentation is done. Overlaps 80 (two voices).
+
+**The game against its genre (design, for the owner):** the playtest puts Three Saturdays forward as the first campaign a new player meets. For a 9/10, in order: stories that react to what happened (a Courier lead such as "Forty bouts. One win.", a dressing-room callback); wrestler personalities; the promoter's own identity; an industry that moves without you; the first fifteen minutes; and an editorial pass. Smaller asks: a note pinned to the desk; "what the office did while I was away" after Play ahead (Port Adair's recognition went unexplained); on a phone, the Three Saturdays ledger puts the office's net first.
