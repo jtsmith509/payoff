@@ -9209,9 +9209,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // under the promo ends every new game has (D218; $26,000 under the feud rules alone, D209; $28,000 before).
   {
     const ROUTES = [
-      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,500 or more/, not: [/known in 3 towns/, /A Saturday in Port Adair/] },
-      { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /known in 3 towns/, not: [/A Saturday in Port Adair/] },
-      { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,300/, not: [/known in 3 towns/] },
+      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,500 or more/, not: [/45% recognition in 3 towns/, /A Saturday in Port Adair/] },
+      { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /45% recognition in 3 towns/, not: [/A Saturday in Port Adair/] },
+      { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,300/, not: [/45% recognition in 3 towns/] },
     ];
     for (const r of ROUTES) {
       const { ctx, page, errors } = await fresh(browser);
@@ -14523,7 +14523,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 237. Free agents at 360 px (Management at 360, D227): two-line rows, no table, nothing wider than the phone; the
   // controls at least 44 px tall; line 2 the grades; Sign works on the row; Sort bolds the sorted figure (appended when
-  // line 2 lacks it); Compare shows today's table, survives a reload, and Rows comes back; turning the phone to 900 px
+  // line 2 lacks it); Compare shows today's table with its view's own sort (Version 226), survives a reload, and Rows comes back; turning the phone to 900 px
   // keeps the search and its count; and at 1100 px nothing changes: no toggle, no Sort, the table.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -14557,7 +14557,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const age = await page.$$eval('#free-agents .phone-rows > li .pr-line', (ls) => ls.map((l) => { const b = l.querySelectorAll('b'); const last = l.lastElementChild; return b.length === 1 && last === b[0] ? b[0].textContent : null; }));
     await page.click('#free-agents-view-compare');
     await allColumns(page); // audit pass 3: Compare shows the view's columns; Age is in Scouting and All attributes
-    const cmp = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), rows: !!document.querySelector('#free-agents .phone-rows'), sort: document.querySelector('#free-agents th:has(#free-agents-sort-age)')?.getAttribute('aria-sort') ?? null, sel: !!document.getElementById('free-agents-sort')?.offsetParent }));
+    const cmp = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), rows: !!document.querySelector('#free-agents .phone-rows'), sort: document.querySelector('#free-agents th[aria-sort]')?.getAttribute('aria-sort') ?? null, sel: !!document.getElementById('free-agents-sort')?.offsetParent }));
     await page.reload();
     await continueRun(page);
     await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
@@ -16740,9 +16740,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok = out.rows > 0 && out.menus === 0 && !!out.sheet && out.sheet.turn && out.sheet.close && !!out.closed && out.closed[0] && out.closed[1] === `roster-board-row-${id}` && out.sw[0] <= out.sw[1];
     check(ok && out.errors.length === 0, `Talent on a phone: no ⋯, a tap opens the sheet, Close returns to the row, no sideways scroll (${JSON.stringify(out)})`);
   }
-  // 265. Talent's views keep the list's order (audit pass 3 review): a view without the sorted column still sorts by it
-  // (roster by Star Power in Scouting, free agents by Ring in Booking), in the same order the All view shows, with no
-  // arrow on Wrestler; and on territory 24 a wrestler already in a feud gets no Start a feud button, with the reason
+  // 265. Talent's views show their own sort (Version 226 replaced audit pass 3's carried order): Scouting by Potential,
+  // free agents' Booking by Star Power, each with its arrow, none on Wrestler; and on territory 24 a wrestler already in a feud gets no Start a feud button, with the reason
   // beside it, while a free one gets the button.
   {
     const out = {};
@@ -16758,6 +16757,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.click('#talent-view-scouting');
     out.scouting = await order('roster-board');
     out.scoutingArrow = await nameSort('roster-board');
+    const sorted = (b) => page.evaluate((x) => { const th = document.querySelector(`#${x} th[aria-sort]`); return th ? `${th.querySelector('button')?.id.replace(`${x}-sort-`, '')}:${th.getAttribute('aria-sort')}` : null; }, b);
+    out.scoutingSort = await sorted('roster-board');
     await page.raw.click('#talent-view-all');
     out.rosterAll = await order('roster-board');
     // Every roster row's panel: its Feud line, and whether Start a feud is offered (or why not).
@@ -16777,17 +16778,18 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.waitForSelector('#free-agents', { timeout: 10000 });
     out.freeBooking = await order('free-agents');
     out.freeArrow = await nameSort('free-agents');
+    out.freeSort = await sorted('free-agents');
     await page.raw.click('#talent-view-all');
     out.freeAll = await order('free-agents');
     out.errors = errors;
     await ctx.close();
-    const same = (a, b) => a.length > 1 && JSON.stringify(a) === JSON.stringify(b);
-    const ok1 = same(out.scouting, out.rosterAll) && out.scoutingArrow === null;
-    const ok2 = same(out.freeBooking, out.freeAll) && out.freeArrow === null;
+    // Version 226: a view shows its own sort (Scouting by Potential, free agents' Booking by Star Power), never another's.
+    const ok1 = out.scouting.length > 1 && out.scoutingArrow === null && out.scoutingSort === 'pot:descending';
+    const ok2 = out.freeBooking.length > 1 && out.freeArrow === null && out.freeSort === 'star:descending';
     const feuding = out.feuds.filter((f) => f.feud && f.feud !== 'None');
     const ok3 = feuding.length > 0 && feuding.every((f) => !f.btn && !!f.why) && out.feuds.some((f) => f.btn);
     check(ok1 && ok2 && ok3 && out.errors.length === 0,
-      `Talent's views keep the order: roster Scouting as All ${ok1}, free agents Booking as All ${ok2}; no Start a feud for a feuding wrestler, with why ${ok3} (${JSON.stringify(out)})`);
+      `Talent's views show their own sort: roster Scouting by Potential ${ok1}, free agents Booking by Star Power ${ok2}; no Start a feud for a feuding wrestler, with why ${ok3} (${JSON.stringify(out)})`);
   }
   // 266. A phone's Start a feud leaves Talent with nothing picked (audit pass 3 review, territory 24): coming back to
   // Talent shows the rows, not the sheet.
@@ -17233,6 +17235,270 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `Play Ahead's recap says what aired each week it played, and the audience (${JSON.stringify({ seen, errors })})`);
   }
 
+  // 277. Every view keeps its own visible sort (Version 226, the Polish Audit: Contracts' Pay/wk order carried into
+  // Scouting with no arrow). Contracts sorted by Pay/wk low to high; Scouting shows its own sort, Potential
+  // high to low, with the arrow; back on Contracts, Pay/wk low to high again. Typing in the search leaves the sort alone.
+  // Free agents in Scouting, Potential low to high: an unscouted "?" comes after every graded row. The draft's Star Power
+  // header says what it shows: descending when the first row is the larger.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster');
+    await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+    const active = (b) => page.evaluate((x) => [...document.querySelectorAll(`#${x} th[aria-sort]`)].map((th) => `${th.querySelector('button')?.id.replace(`${x}-sort-`, '')}:${th.getAttribute('aria-sort')}:${/[▲▼]/.exec(th.textContent)?.[0] ?? ''}`), b);
+    await page.raw.click('#talent-view-contracts');
+    await page.raw.click('#roster-board-sort-pay');
+    out.contracts = await active('roster-board');
+    await page.raw.click('#talent-view-scouting');
+    out.scouting = await active('roster-board');
+    await page.fill('#roster-board-search', 'a');
+    out.searched = await active('roster-board');
+    await page.fill('#roster-board-search', '');
+    await page.raw.click('#talent-view-contracts');
+    out.back = await active('roster-board');
+    await page.raw.click('#talent-tab-free');
+    await page.raw.waitForSelector('#free-agents', { timeout: 10000 });
+    await page.raw.click('#talent-view-scouting');
+    await page.raw.click('#free-agents-sort-pot');
+    out.free = await active('free-agents');
+    out.freePot = await page.evaluate(() => {
+      const th = document.getElementById('free-agents-sort-pot').closest('th'), i = [...th.parentElement.children].indexOf(th);
+      return [...document.querySelectorAll('#free-agents-body tr[data-id]')].map((tr) => tr.children[i]?.textContent.trim());
+    });
+    await ctx.close();
+    const d = await fresh(browser);
+    await d.page.click('#new-game');
+    await d.page.click('#scenario-sandbox-year');
+    await d.page.click('#start-scenario');
+    await d.page.waitForSelector('#draft-table', { timeout: 60000 });
+    await d.page.click('#draft-sort-sp');
+    out.draft = await d.page.evaluate(() => {
+      const th = document.getElementById('draft-sort-sp').closest('th'), i = [...th.parentElement.children].indexOf(th);
+      const vals = [...document.querySelectorAll('#draft-table tr')].filter((tr) => tr.querySelector('td')).slice(0, 2).map((tr) => Number(tr.children[i]?.textContent.replace(/[^\d.]/g, '')));
+      return { sort: th.getAttribute('aria-sort'), mark: /[▲▼]/.exec(th.textContent)?.[0] ?? '', vals };
+    });
+    await d.ctx.close();
+    out.errors = [...errors, ...d.errors];
+    const one = (a, want) => a.length === 1 && a[0] === want;
+    const lastGraded = out.freePot.reduce((m, t, i) => (t !== '?' ? i : m), -1), firstUnknown = out.freePot.indexOf('?');
+    const okRoster = one(out.contracts, 'pay:ascending:▲') && one(out.scouting, 'pot:descending:▼') && one(out.searched, 'pot:descending:▼') && one(out.back, 'pay:ascending:▲');
+    const okFree = one(out.free, 'pot:ascending:▲') && out.freePot.length > 1 && firstUnknown > lastGraded;
+    const okDraft = out.draft.vals.length === 2 && out.draft.vals[0] !== out.draft.vals[1] ? (out.draft.vals[0] > out.draft.vals[1]) === (out.draft.sort === 'descending') && out.draft.mark === (out.draft.sort === 'descending' ? '▼' : '▲') : out.draft.vals.length === 2;
+    check(okRoster && okFree && okDraft && out.errors.length === 0,
+      `each view keeps its own visible sort ${okRoster}; unscouted last ${okFree}; the draft's sort said as shown ${okDraft} (${JSON.stringify(out)})`);
+  }
+  // 278. Roster actions follow the visible selection (Version 226, the Polish Audit: a search hid the selected row while
+  // its Release stayed live in the panel). Road to December, The Weasel picked: a search that hides the row closes the
+  // panel and leaves no button for that wrestler; "No wrestlers match" offers Clear filters, which brings the rows back and
+  // puts focus in the search; the side filter the Weasel isn't on closes it too; a sort keeps it; the legal name finds
+  // the row; and Free agents opens with nothing picked.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster');
+    await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+    const id = await page.evaluate(() => [...document.querySelectorAll('#roster-board tr[data-id]')].find((tr) => /The Weasel/.test(tr.textContent))?.dataset.id ?? null);
+    const side = await page.evaluate((x) => (document.querySelector(`#roster-board tr[data-id="${x}"] .side-mark`)?.classList.contains('side-heel') ? 'heel' : 'face'), id);
+    const panel = () => page.evaluate((x) => ({
+      title: document.getElementById('talent-panel-title')?.textContent.trim() ?? null,
+      live: [...document.querySelectorAll('#talent-panel button, #talent-sheet button')].filter((b) => b.id.endsWith(`-${x}`) && !b.disabled).map((b) => b.id),
+    }), id);
+    await talentRow(page, id);
+    out.picked = await panel();
+    await page.fill('#roster-board-search', 'zzzz');
+    out.hidden = await panel();
+    out.none = await page.evaluate(() => ({ note: document.getElementById('roster-board-body')?.textContent.trim() ?? '', clear: !!document.getElementById('roster-board-clear') }));
+    if (out.none.clear) await page.raw.click('#roster-board-clear'); else await page.fill('#roster-board-search', '');
+    out.cleared = await page.evaluate(() => ({ rows: document.querySelectorAll('#roster-board tr[data-id]').length, focus: document.activeElement?.id ?? null, q: document.getElementById('roster-board-search')?.value ?? null, title: document.getElementById('talent-panel-title')?.textContent.trim() ?? null }));
+    await talentRow(page, id);
+    await page.raw.click(`#roster-board-chip-${side === 'heel' ? 'face' : 'heel'}`);
+    out.filtered = await panel();
+    await page.raw.click(`#roster-board-chip-${side === 'heel' ? 'face' : 'heel'}`);
+    await talentRow(page, id);
+    await page.raw.click('#roster-board-sort-star');
+    out.sorted = await panel();
+    await page.fill('#roster-board-search', 'Lou Tolliver');
+    out.legal = await page.evaluate((x) => [...document.querySelectorAll('#roster-board tr[data-id]')].map((tr) => tr.dataset.id).includes(x), id);
+    await page.fill('#roster-board-search', '');
+    await talentRow(page, id);
+    await page.raw.click('#talent-tab-free');
+    await page.raw.waitForSelector('#free-agents', { timeout: 10000 });
+    out.free = await panel();
+    out.errors = errors;
+    await ctx.close();
+    const picked = out.picked.title === 'The Weasel' && out.picked.live.length > 0;
+    const hidden = out.hidden.title !== 'The Weasel' && out.hidden.live.length === 0 && /No wrestlers match/.test(out.none.note) && out.none.clear;
+    const cleared = out.cleared.rows > 1 && out.cleared.focus === 'roster-board-search' && out.cleared.q === '' && out.cleared.title === 'Pick a wrestler';
+    const rest = out.filtered.title !== 'The Weasel' && out.filtered.live.length === 0 && out.sorted.title === 'The Weasel' && out.legal && out.free.title !== 'The Weasel' && out.free.live.length === 0;
+    check(!!id && picked && hidden && cleared && rest && out.errors.length === 0,
+      `roster actions follow the visible selection: picked ${picked}, hidden by a search ${hidden}, Clear filters ${cleared}, filter, sort, legal name and Free agents ${rest} (${JSON.stringify({ id, side, ...out })})`);
+  }
+  // 279. The Bids face goal's mark beside "known" (Version 226, the Polish Audit: "known" is 25%, the goal counts 45%). A
+  // 0.53.0 Television Bids save: Books' television recognition says the mark once, each away town carries its percent,
+  // and a town is marked as counting exactly when it is at 45% or more (never "45%" shown under the mark); the goal's
+  // line says who, how many of 3 towns, or that no one has reached it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.53.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-books');
+    await page.waitForSelector('#books-tv-body', { timeout: 30000, state: 'attached' });
+    const books = await page.evaluate(() => ({
+      mark: document.getElementById('tv-known-mark')?.textContent.trim() ?? null,
+      towns: [...document.querySelectorAll('#tv-known .kt')].map((e) => ({ text: e.textContent.trim(), counts: e.dataset.counts === '1', away: e.dataset.away === '1' })),
+    }));
+    await page.click('#tab-home');
+    const goalText = () => page.evaluate(() => [...document.querySelectorAll('#bids-face, #bids-goal-face')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+    let goal = await goalText();
+    if (!goal.length) { await page.toStep('#bids-panel').catch(() => {}); goal = await goalText(); }
+    await ctx.close();
+    const pct = (t) => { const m = /(under )?(\d+)%/.exec(t); return m ? { under: !!m[1], v: Number(m[2]) } : null; };
+    const honest = books.towns.length > 0 && books.towns.every((t) => { const p = pct(t.text); return !!p && (t.counts === (t.away && !p.under && p.v >= 45)) && (!p.under || p.v === 45) && (p.under || p.v < 45 || t.counts || !t.away); });
+    const ok = /counts 45% or more in a town besides /.test(books.mark ?? '') && honest && goal.some((x) => /· \d of 3 towns|No wrestler reached 45%/.test(x)) && errors.length === 0;
+    check(ok, `the Bids face goal shows its 45% mark beside known, the towns that count, and who is how close (${JSON.stringify({ books, goal, errors })})`);
+  }
+  // 280. The guide follows the card (Polish Audit release 1, Version 226): the newcomer's call, then Different pairing or
+  // format to The Weasel vs "Steady" Sam Calder: the guide names the pair on the card (the booker's only as what he had
+  // picked); a draw never asks for a winner; back on the booker's pair, the guide names it again.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    const coach = () => page.evaluate(() => document.getElementById('guide-coach')?.textContent.replace(/\s+/g, ' ').trim() ?? null);
+    const pickPair = async (a, b) => {
+      if (await page.raw.$('#change-feud')) { await page.raw.click('#change-feud'); await page.waitForTimeout(200); }
+      if (await page.raw.$('#pick-wrestlers')) await page.raw.click('#pick-wrestlers');
+      await page.raw.waitForSelector('#bout-a', { timeout: 10000 });
+      const va = await page.evaluate((n) => [...document.querySelectorAll('#bout-a option')].find((o) => o.value && o.textContent.includes(n))?.value ?? null, a);
+      if (va) await page.selectOption('#bout-a', va);
+      await page.waitForTimeout(150);
+      const vb = await page.evaluate((n) => [...document.querySelectorAll('#bout-b option')].find((o) => o.value && o.textContent.includes(n))?.value ?? null, b);
+      if (vb) await page.selectOption('#bout-b', vb);
+      await page.waitForTimeout(250);
+      return !!(va && vb);
+    };
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('#start-scenario');
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('dialog.panel[open] #price', { timeout: 10000 });
+    await page.raw.click('#confirm-owner');
+    await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('dialog.panel[open] #step-winner', { timeout: 10000 });
+    const first = await coach();
+    const orig = /picked (.+?) vs (.+?) to headline/.exec(first ?? '');
+    await page.raw.click('#call-change');
+    await page.waitForTimeout(400);
+    const set = await pickPair('The Weasel', 'Sam Calder');
+    const changed = await coach();
+    await page.raw.click('#finish-draw').catch(() => {});
+    await page.waitForTimeout(250);
+    const drawn = await coach();
+    const back = orig ? await pickPair(orig[1].replace(/^.*" /, ''), orig[2].replace(/^.*" /, '')) : false;
+    const restored = await coach();
+    await ctx.close();
+    const ok1 = !!orig && set && /The Weasel/.test(changed ?? '') && /Calder/.test(changed ?? '') && !(changed ?? '').replace(/\([^)]*had picked[^)]*\)/, '').includes(`${orig[1]} vs ${orig[2]}`);
+    const ok1b = !!orig && !new RegExp(`(?<!had )picked ${orig[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(changed ?? '');
+    const ok2 = !!drawn && !/pick a winner|Choose the winner/i.test(drawn) && /Lock|finish/.test(drawn);
+    const ok3 = back && !!orig && (restored ?? '').includes(`${orig[1]} vs ${orig[2]}`) && !/had picked/.test(restored ?? '');
+    check(ok1 && ok1b && ok2 && ok3 && errors.length === 0,
+      `the guide follows the card: the pair on it, a draw without a winner, the booker's pair again (${JSON.stringify({ first, set, changed, drawn, back, restored, errors }).slice(0, 1600)})`);
+  }
+  // 281. December's reason, said once (Polish Audit release 1, Version 226): through the Classic's week of a genuine
+  // Television Bids save, no screen says the same sentence twice (Stan's reason, then the reason again after his quote),
+  // and no nickname's straight quotes sit inside Stan's curly ones.
+  {
+    const screens = [];
+    const errs = [];
+    for (const difficulty of ['standard', 'easy']) {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8')), difficulty });
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    await openOffice(page);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const look = async (where) => screens.push(await page.evaluate((w) => {
+      const root = document.querySelector('dialog.panel[open]') ?? document.querySelector('main') ?? document.body;
+      const text = (root.innerText ?? '').replace(/\s+/g, ' ');
+      const sents = text.split(/(?<=[.!?”])\s+/).map((s) => s.replace(/^[“"]|[”"]$/g, '').trim()).filter((s) => s.length >= 30);
+      const seen = new Set(), twice = [];
+      for (const s of sents) { if (seen.has(s) && !twice.includes(s)) twice.push(s); seen.add(s); }
+      const nested = (text.match(/“[^”]*"[^”]*”/g) ?? []).filter((q) => q.length < 600);
+      const quotes = [...root.querySelectorAll('blockquote.advice')].map((b) => b.innerText.replace(/\s+/g, ' ').slice(0, 300));
+      return { where: w, twice, nested, quotes };
+    }, `${difficulty} ${where}`));
+    await look('office');
+    await page.click('#confirm-owner');
+    for (let j = 0; j < 14; j++) {
+      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+      await look(await page.evaluate(() => ['#refusal-card', '#broadcast-air', '#call-lock', '#run-booker', '#approve-run', '#run-week', '#results-continue', '#end-goals'].find((s) => document.querySelector(s)) ?? '?'));
+      if (await page.$('#results-continue, #end-goals')) break;
+      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+      if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+      await runCards(page);
+    }
+    await ctx.close();
+    errs.push(...errors);
+    }
+    const errors = errs;
+    const bad = screens.filter((s) => s.twice.length || s.nested.length);
+    check(screens.length >= 4 && bad.length === 0 && errors.length === 0,
+      `December's reason is said once and no quotes sit inside Stan's (${JSON.stringify({ bad, screens: screens.map((s) => [s.where, s.quotes]), errors }).slice(0, 3000)})`);
+  }
+  // 282. The Bids face goal says its mark where it is first read and where it is judged (Version 226, the final review):
+  // the scenario's intro letter, and the finale's goal line, give 45% recognition in 3 towns, never "known in" (the
+  // 25% word), and the finale's line says who and how many towns; the intro's booker says no "young man".
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#intro-endings', { timeout: 60000 });
+    const intro = await page.evaluate(() => document.getElementById('intro-bids')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    for (let wk = 0; wk < 4 && !(await page.$('#end-goals')); wk++) {
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      for (let j = 0; j < 14; j++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#results-continue, #end-goals')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+    }
+    await page.waitForSelector('#end-goals', { timeout: 120000 });
+    const goals = await page.evaluate(() => [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent.replace(/\s+/g, ' ').trim()));
+    await ctx.close();
+    const face = goals.find((g) => /recognition in 3 towns|known in 3 towns/.test(g)) ?? '';
+    const ok = /A face across the towns\. One wrestler at 45% recognition in 3 towns besides /.test(intro) && !/known in 3 towns/.test(intro) && !/young man/.test(intro)
+      && /One wrestler at 45% recognition in 3 towns besides /.test(face) && /· \d of 3 towns|No wrestler reached 45%/.test(face) && !goals.some((g) => /known in 3 towns/.test(g)) && errors.length === 0;
+    check(ok, `the Bids face goal says 45% in the intro and at the finale (${JSON.stringify({ intro: intro.slice(0, 1500), goals, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

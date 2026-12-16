@@ -461,6 +461,11 @@ describe('the Books\' payroll per paid week, and the year\'s deals (calibration 
 });
 
 describe('Road to December states the bar a new game is judged on (the 0.64.0 review)', () => {
+  it('gives the Bids face goal its 45% recognition mark, not the 25% word known', () => {
+    const face = BIDS.victory.find((v) => /A face across the towns/.test(v)) ?? '';
+    expect(face).toMatch(/45% recognition in 3 towns besides Harbor City/);
+    expect(face).not.toMatch(/\bknown\b/);
+  });
   it('names the feud rules\' blowoff mark, not the old 4★, in the challenge and the victory conditions', () => {
     const bar = barsOf(ROAD_TO_DECEMBER, NEW_GAME).blowoffStars;
     expect(bar).toBe(3.25);

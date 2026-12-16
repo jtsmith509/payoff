@@ -8,7 +8,7 @@ import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, bestKnown, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -88,6 +88,10 @@ import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahea
 import { airNote, airSlot, airWhen, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
 import { audienceText, recapNotes } from './recap-notes';
+import { signedFixed } from './signed';
+import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
+import { plainName } from './plain-name';
+import { faceLine, faceProgress, markPct } from './face-goal';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -3445,9 +3449,11 @@ function draftScreen(): HTMLElement[] {
     }
   };
   const rows = pool.candidates.map((c) => c.id).sort((a, b) => { const x = key(a), y = key(b); const o = x < y ? -1 : x > y ? 1 : (a < b ? -1 : 1); return d.desc ? -o : o; });
-  const head = (k: DraftSort, label: string, cls = '', short?: string) => h('th', { class: cls, 'aria-sort': d.sort === k ? (d.desc ? 'descending' : 'ascending') : 'none' },
+  // The grades' keys are negated, so the first order shows high to low: say what is shown (Version 226), ▼ descending, ▲ ascending.
+  const shownDown = (k: DraftSort) => (['sp', 'ring', 'talk', 'look', 'pot'].includes(k) ? !d.desc : d.desc);
+  const head = (k: DraftSort, label: string, cls = '', short?: string) => h('th', { class: cls, 'aria-sort': d.sort === k ? (shownDown(k) ? 'descending' : 'ascending') : 'none' },
     h('button', { class: 'link sort', id: `draft-sort-${k}`, 'aria-label': `Sort by ${label.toLowerCase()}`, onclick: () => { if (d.sort === k) d.desc = !d.desc; else { d.sort = k; d.desc = false; } keepDraft(); focusAfter = `draft-sort-${k}`; render(); } },
-      short ? [h('span', { class: 'wide-only' }, label), h('span', { class: 'narrow-only' }, short)] : label, d.sort === k ? (d.desc ? ' ↑' : ' ↓') : ''));
+      short ? [h('span', { class: 'wide-only' }, label), h('span', { class: 'narrow-only' }, short)] : label, d.sort === k ? (shownDown(k) ? ' ▼' : ' ▲') : ''));
   const toggle = (id: string) => { if (d.picks.has(id)) d.picks.delete(id); else d.picks.add(id); keepDraft(); focusAfter = `draft-pick-${id}`; render(); };
   const n = picks.length;
   // Under personal deals the running cost is the picks' own opening guarantees, not the flat retainer (salary review P2).
@@ -6512,19 +6518,19 @@ function deskRoster(): { entries: OwnerRosterEntry[]; available: Set<string> } |
 }
 
 /** A column of a sim table (D125 E4): its header, how to sort by it, and its cell. */
-interface SimCol<T> { key: string; label: Child; /** The column's name, for a header that's an icon on a phone (D159). */ name?: string; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child; /** The cell's words on a phone row (D227), where its text alone would run together. */ phoneText?: (r: T) => string }
+interface SimCol<T> { key: string; label: Child; /** The column's name, for a header that's an icon on a phone (D159). */ name?: string; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child; /** The cell's words on a phone row (D227), where its text alone would run together. */ phoneText?: (r: T) => string; /** A row whose value isn't known ("?"): last in either direction (Version 226). */ missing?: (r: T) => boolean }
 /** A filter chip; chips in one group widen each other (Face or Heel), groups narrow (and on the card). */
 interface SimFilter<T> { key: string; label: string; group?: string; test: (r: T) => boolean }
 /** Each list's sort, direction, filters and search, remembered for the session and, where the browser allows, across visits. */
 /** On a phone (D227) a board also keeps its view, Rows or Compare (kept across visits), and how many rows Show more has
  * opened (this session only, so a turn of the phone that redraws the page keeps them). */
-type ListState = { sort: string; dir: 1 | -1; on: string[]; q: string; view?: BoardView; shown?: number };
+type ListState = { sort: string; dir: 1 | -1; on: string[]; q: string; view?: BoardView; shown?: number; /** Each column view's own sort (Version 226). */ sorts?: Record<string, ViewSort> };
 const listState = new Map<string, ListState>();
 function listStateOf(id: string, sort: string, dir: 1 | -1, on: readonly string[] = []) {
   if (!listState.has(id)) {
     let kept: ListState | null = null;
     try { kept = JSON.parse(localStorage.getItem(`payoff-list-${id}`) ?? 'null'); } catch { /* not kept */ }
-    listState.set(id, kept && typeof kept.sort === 'string' && (kept.dir === 1 || kept.dir === -1) && Array.isArray(kept.on) ? { sort: kept.sort, dir: kept.dir, on: kept.on, q: '', view: viewOf(kept) } : { sort, dir, on: [...on], q: '' });
+    listState.set(id, kept && typeof kept.sort === 'string' && (kept.dir === 1 || kept.dir === -1) && Array.isArray(kept.on) ? { sort: kept.sort, dir: kept.dir, on: kept.on, q: '', view: viewOf(kept), ...(kept.sorts && typeof kept.sorts === 'object' ? { sorts: kept.sorts } : {}) } : { sort, dir, on: [...on], q: '' });
   }
   return listState.get(id)!;
 }
@@ -6570,7 +6576,7 @@ document.addEventListener('click', (e) => {
  * information: every item is a cell's own text. `skip` names the columns line 1 already shows.
  */
 /** A board whose rows select one at a time (audit pass 3, Talent): the row's key, the one selected, and what picking does. */
-interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void }
+interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void; /** The selected row left the shown rows (a search or filter hid it): drop the selection (Version 226). */ hidden?: () => void }
 /** A selecting row's click and keys: a click on the row (not on a control inside it), Enter or Space on the row itself. */
 const selectRow = (key: string, pick: (key: string) => void) => ({
   onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details')) pick(key); },
@@ -6581,20 +6587,40 @@ interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r
  * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
  * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
  */
-function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T>; /** Rows that select (audit pass 3): a click, Enter or Space picks the row. */ select?: SimSelect<T>; /** After a filter chip changes (Talent's Underpaid opens Contracts). */ onFilters?: (on: readonly string[]) => void; /** The columns the table shows (Talent's views); phone Rows, which the views don't cover, still sort by every column. */ view?: (key: string) => boolean }): HTMLElement {
+function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T>; /** Rows that select (audit pass 3): a click, Enter or Space picks the row. */ select?: SimSelect<T>; /** After a filter chip changes (Talent's Underpaid opens Contracts). */ onFilters?: (on: readonly string[]) => void; /** The columns the table shows (Talent's views); phone Rows, which the views don't cover, still sort by every column. */ view?: (key: string) => boolean; /** The column view shown, which keeps its own sort (Version 226), and each view's first sort. */ sortView?: string; sortDefaults?: Readonly<Record<string, ViewSort>>; /** Equal rows in this order (name, then ID). */ tie?: (r: T) => string; /** What an empty result says while a search or filter is on, beside Clear filters (Version 226). */ noMatch?: string }): HTMLElement {
   const st = listStateOf(id, opts.sort, opts.dir ?? -1, opts.defaultOn);
   const limit = () => st.shown ?? opts.page ?? Infinity;
   const phone = opts.phone && phoneNow() ? opts.phone : null;
   const cols = opts.view ? allCols.filter((c) => opts.view!(c.key)) : allCols, rowsCols = allCols;
   const choices = phone ? sortChoices(rowsCols) : [];
-  const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => { st.sort = (e.target as HTMLSelectElement).value; st.dir = -1; keepListState(id); draw(); } }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
-  const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { st.dir = st.dir === 1 ? -1 : 1; keepListState(id); draw(); } }) : null;
+  const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => setSort({ sort: (e.target as HTMLSelectElement).value, dir: -1 }) }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
+  const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { const a = activeSort(rowsCols); setSort({ sort: a.sort, dir: a.dir === 1 ? -1 : 1 }); } }) : null;
   const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
   const viewBtn = (v: BoardView, label: string) => h('button', { class: 'chip', id: `${id}-view-${v}`, onclick: () => { st.view = v; keepListState(id); draw(); } }, label);
   const views = phone ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
   const body = h('div', { id: `${id}-body` });
   const count = h('span', { class: 'note num', id: `${id}-count`, 'aria-live': 'polite', tabindex: -1 });
   const more = h('div', { class: 'sim-more' });
+  // The sort shown (Version 226): each column view keeps its own, and never takes a sort it has no column for.
+  const vn = opts.sortView ?? '';
+  const activeSort = (pool: ReadonlyArray<SimCol<T>>): ViewSort => {
+    const valid = pool.filter((c) => c.sort).map((c) => c.key);
+    const def = opts.sortDefaults?.[vn] ?? { sort: opts.sort, dir: opts.dir ?? -1 };
+    const fallback: ViewSort = valid.includes(def.sort) ? def : { sort: valid.find((k) => k !== 'name') ?? valid[0] ?? def.sort, dir: -1 };
+    return viewSort(vn ? st.sorts : { '': { sort: st.sort, dir: st.dir } }, vn, valid, fallback);
+  };
+  // The selected row, until a search or filter hides it (Version 226): then the selection goes, not only the row.
+  let sel = opts.select?.selected ?? null;
+  const clearFilters = () => {
+    st.on = []; st.q = '';
+    const box = document.getElementById(`${id}-search`) as HTMLInputElement | null;
+    if (box) box.value = '';
+    for (const f of opts.filters ?? []) document.getElementById(`${id}-chip-${f.key}`)?.setAttribute('aria-pressed', 'false');
+    keepListState(id); draw();
+    opts.onFilters?.(st.on);
+    document.getElementById(`${id}-search`)?.focus();
+  };
+  const setSort = (s: ViewSort) => { if (vn) st.sorts = { ...st.sorts, [vn]: s }; else { st.sort = s.sort; st.dir = s.dir; } keepListState(id); draw(); };
   const draw = () => {
     const on = (opts.filters ?? []).filter((f) => st.on.includes(f.key));
     const groups = new Map<string, Array<SimFilter<T>>>();
@@ -6602,18 +6628,19 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
     const q = st.q.trim().toLowerCase();
     const rowsView = phone !== null && viewOf(st) === 'rows';
     const pool = rowsView ? rowsCols : cols;
-    // A view without the sorted column keeps the list's order (sorted by it, no arrow shown), not the name's.
-    const col = pool.find((c) => c.key === st.sort && c.sort) ?? allCols.find((c) => c.key === st.sort && c.sort) ?? pool.find((c) => c.sort);
+    const active = activeSort(pool), dir = active.dir;
+    const col = pool.find((c) => c.key === active.sort && c.sort);
     // Which layout the body holds, for styles around the board (Talent hides its column views over phone rows).
     body.dataset.view = rowsView ? 'rows' : 'table';
     if (phone) {
       views.forEach((b) => b.setAttribute('aria-pressed', String(b.id.endsWith(`-${viewOf(st)}`))));
       sortBox!.hidden = !rowsView;
       if (col) sortSel!.value = col.key;
-      sortDir!.textContent = st.dir === 1 ? '↑' : '↓';
+      sortDir!.textContent = dir === 1 ? '↑' : '↓';
     }
     const shown = rows.filter((r) => (!opts.only || !opts.only.test(r) || st.on.includes(opts.only.key)) && [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
-    if (col?.sort) shown.sort((x, y) => st.dir * col.sort!(x, y));
+    if (sel !== null && opts.select && !shown.some((r) => opts.select!.key(r) === sel)) { sel = null; opts.select.hidden?.(); }
+    if (col?.sort) sortShown(shown, col.sort, dir, col.missing ?? (() => false), opts.tie ?? (() => ''));
     count.textContent = shown.length > limit() ? `${limit()} of ${shown.length} shown · ${rows.length} in all` : `${shown.length} of ${rows.length}`;
     const total = shown.length;
     shown.splice(limit());
@@ -6649,10 +6676,12 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
     }
     body.replaceChildren(shown.length ? h('div', { class: 'scroll' }, h('table', { class: 'sim-table' },
       h('caption', { class: 'visually-hidden' }, opts.caption),
-      h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.cls ?? '', scope: 'col', 'aria-sort': c.sort && c.key === col?.key ? (st.dir === 1 ? 'ascending' : 'descending') : undefined, title: c.title },
-        c.sort ? h('button', { class: 'th-sort', id: `${id}-sort-${c.key}`, 'aria-label': c.name ? `Sort by ${c.name}` : undefined, onclick: () => { if (st.sort === c.key) st.dir = st.dir === 1 ? -1 : 1; else { st.sort = c.key; st.dir = -1; } keepListState(id); draw(); } }, c.label, c.key === col?.key ? (st.dir === 1 ? ' ▲' : ' ▼') : '') : c.label)))),
-      h('tbody', {}, shown.map((r) => [h('tr', { ...(opts.rowId ? { id: opts.rowId(r), tabindex: -1 } : {}), ...(opts.select ? ((k) => ({ 'data-id': k, 'aria-selected': String(k === opts.select!.selected), tabindex: 0, class: 'pickable', ...selectRow(k, opts.select!.pick) }))(opts.select.key(r)) : {}) }, cols.map((c) => h('td', { class: c.cls ?? '' }, c.cell(r)))),
-        ((f) => (f ? h('tr', { class: 'fold-row' }, h('td', { colspan: cols.length }, f)) : null))(opts.fold?.(r) ?? null)])))) : h('p', { class: 'note' }, opts.empty));
+      h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.cls ?? '', scope: 'col', 'aria-sort': c.sort && c.key === col?.key ? (dir === 1 ? 'ascending' : 'descending') : undefined, title: c.title },
+        c.sort ? h('button', { class: 'th-sort', id: `${id}-sort-${c.key}`, 'aria-label': c.name ? `Sort by ${c.name}` : undefined, onclick: () => setSort(c.key === col?.key ? { sort: c.key, dir: dir === 1 ? -1 : 1 } : { sort: c.key, dir: -1 }) }, c.label, c.key === col?.key ? (dir === 1 ? ' ▲' : ' ▼') : '') : c.label)))),
+      h('tbody', {}, shown.map((r) => [h('tr', { ...(opts.rowId ? { id: opts.rowId(r), tabindex: -1 } : {}), ...(opts.select ? ((k) => ({ 'data-id': k, 'aria-selected': String(k === sel), tabindex: 0, class: 'pickable', ...selectRow(k, opts.select!.pick) }))(opts.select.key(r)) : {}) }, cols.map((c) => h('td', { class: c.cls ?? '' }, c.cell(r)))),
+        ((f) => (f ? h('tr', { class: 'fold-row' }, h('td', { colspan: cols.length }, f)) : null))(opts.fold?.(r) ?? null)])))) : rows.length && (q || on.length)
+      ? h('div', { class: 'row sim-none' }, h('p', { class: 'note' }, opts.noMatch ?? opts.empty), h('button', { class: 'secondary', id: `${id}-clear`, onclick: clearFilters }, 'Clear filters'))
+      : h('p', { class: 'note' }, opts.empty));
   };
   draw();
   return h('div', { class: 'sim-list', id },
@@ -6927,8 +6956,8 @@ function talentScreen(): HTMLElement {
     { key: 'ring', label: [ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
     { key: 'talk', label: [ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
     { key: 'look', label: [ic('eye', 14), h('span', { class: 'th-word' }, 'Look')], name: 'Look', title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
-    { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note', title: 'Not yet scouted' }, '?'); } },
-    { key: 'prog', label: 'Progress', title: 'Progress toward the wrestler\'s potential', cls: 'r wide-only', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? potentialText(p, level(), divOfId(x.r.id)).progress : '—'; } },
+    { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', missing: (x) => !potentialFor(x.r.id, game?.world, x.r), sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note', title: 'Not yet scouted' }, '?'); } },
+    { key: 'prog', label: 'Progress', title: 'Progress toward the wrestler\'s potential', cls: 'r wide-only', missing: (x) => !potentialFor(x.r.id, game?.world, x.r), sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? potentialText(p, level(), divOfId(x.r.id)).progress : '—'; } },
     { key: 'star', label: [ic('spark', 14), h('span', { class: 'th-word' }, 'Star Power')], name: 'Star Power', title: 'Star Power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
     { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? RECORD_SHORT[x.r.record] ?? x.r.record : '—') },
   ];
@@ -7035,10 +7064,10 @@ function talentScreen(): HTMLElement {
         return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, title: 'Open last week\'s check and pay envelope', onclick: () => openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
       } },
       ...(rows?.some((x) => x.r.deal) ? [shortCol] : []),
-    ], { view: inView,
+    ], { view: inView, sortView: shownView, sortDefaults: TALENT_SORT_DEFAULTS, tie: (x) => `${x.name}\u0000${x.r.id}`,
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       // A row opens the wrestler in the panel (audit pass 3); filtering Underpaid opens the Contracts view.
-      select: { key: (x) => x.r.id, selected: talentSelected, pick }, rowId: (x) => `roster-board-tr-${x.r.id}`,
+      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick }, rowId: (x) => `roster-board-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       onFilters: (on) => { const v = viewForFilters(on, talentViewNow()); if (v !== talentViewNow()) setTalentView(v); },
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
       filters: [
@@ -7080,8 +7109,8 @@ function talentScreen(): HTMLElement {
       ...gradeCols<FreeRow>(),
       ...(agents.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
-    ], { view: inView, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
-      select: { key: (x) => x.r.id, selected: talentSelected, pick }, rowId: (x) => `free-agents-tr-${x.r.id}`,
+    ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
+      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
       phone: {
         key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name), skip: ['name'],
@@ -7111,13 +7140,32 @@ function talentScreen(): HTMLElement {
    * The table with its views, and the selected wrestler (audit pass 3): beside the table on a wide screen, as a full-width
    * sheet on a phone. Escape in the panel, or closing the sheet, puts focus back on the wrestler's row.
    */
+  /** The panel with nobody picked. */
+  function pickNote(): HTMLElement[] {
+    const summary = free ? `${pool.length} free agent${pool.length === 1 ? '' : 's'} this week.` : rows ? `${rows.length} on the roster: ${rows.filter((x) => x.r.alignment === 'face').length} faces, ${rows.filter((x) => x.r.alignment === 'heel').length} heels; ${rows.filter((x) => x.slot).length} on this week's cards.` : '';
+    return [h('h3', { id: 'talent-panel-title', tabindex: -1 }, 'Pick a wrestler'), h('p', { class: 'note', id: 'talent-panel-summary' }, summary),
+      h('p', { class: 'note' }, free ? 'Click a row to see the wrestler here, with Sign.' : 'Click a row to see the wrestler here, with what you can do this week.')];
+  }
+  /**
+   * A search or filter hid the picked wrestler (Version 226): the panel lets go, so no Raise, Release, Turn or Sign acts on
+   * a row that isn't shown. Only the panel changes, so focus stays in the search box.
+   */
+  function dropTalentPick(): void {
+    talentSelected = null;
+    document.getElementById('talent-panel')?.replaceChildren(...pickNote());
+    document.getElementById('talent-sheet')?.remove();
+  }
   function talentMain(table: HTMLElement): HTMLElement {
     if (talentTab === 'other') return table;
     const board = free ? 'free-agents' : 'roster-board';
     const hit = !talentSelected ? null : free ? ((r) => (r ? { r, name: r.name ?? nameOf(r.id) } : null))(pool.find((r) => r.id === talentSelected)) : rows?.find((x) => x.r.id === talentSelected) ?? null;
     const rowEl = (k: string) => document.getElementById(`${board}-row-${k}`) ?? document.getElementById(`${board}-tr-${k}`);
     // A panel button redraws the page: focus comes back to that button (Open file and Start a feud say where it goes).
-    const keepFocus = (e: Event) => { const b = (e.target as Element).closest('button[id]'); if (b) focusAfter = b.id; };
+    // Nothing in the panel acts for a wrestler whose row isn't shown (Version 226).
+    const keepFocus = (e: Event) => {
+      if (hit && (talentSelected !== hit.r.id || !rowEl(hit.r.id))) { e.preventDefault(); e.stopPropagation(); dropTalentPick(); return; }
+      const b = (e.target as Element).closest('button[id]'); if (b) focusAfter = b.id;
+    };
     const phone = phoneNow();
     if (phone) {
       if (!hit) return h('div', { class: 'talent-main' }, viewTabs, table);
@@ -7131,11 +7179,9 @@ function talentScreen(): HTMLElement {
       dlg.addEventListener('click', keepFocus, true);
       return h('div', { class: 'talent-main' }, viewTabs, table, dlg);
     }
-    const summary = free ? `${pool.length} free agent${pool.length === 1 ? '' : 's'} this week.` : rows ? `${rows.length} on the roster: ${rows.filter((x) => x.r.alignment === 'face').length} faces, ${rows.filter((x) => x.r.alignment === 'heel').length} heels; ${rows.filter((x) => x.slot).length} on this week's cards.` : '';
     const aside = h('aside', { class: 'talent-side', id: 'talent-panel', 'aria-labelledby': 'talent-panel-title',
-      onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && hit) { e.preventDefault(); e.stopPropagation(); rowEl(hit.r.id)?.focus(); } } },
-      hit ? panelFor(hit.r, hit.name) : [h('h3', { id: 'talent-panel-title', tabindex: -1 }, 'Pick a wrestler'), h('p', { class: 'note', id: 'talent-panel-summary' }, summary),
-        h('p', { class: 'note' }, free ? 'Click a row to see the wrestler here, with Sign.' : 'Click a row to see the wrestler here, with what you can do this week.')]);
+      onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && hit && talentSelected === hit.r.id) { e.preventDefault(); e.stopPropagation(); rowEl(hit.r.id)?.focus(); } } },
+      hit ? panelFor(hit.r, hit.name) : pickNote());
     aside.addEventListener('click', keepFocus, true);
     return h('div', { class: 'talent-main talent-split' }, h('div', { class: 'talent-table' }, viewTabs, table), aside);
   }
@@ -8606,19 +8652,46 @@ function stationPanel(): HTMLElement | null {
     h('p', { class: 'note', id: 'station-status' }, tv.status === 'renewed' ? `Renewed: it airs to week ${wkNo(tv.until)} at ${dollars(tv.fee)} a week.` : tv.status === 'passed' ? 'It passed on the show: no more broadcasts.' : now < tv.from ? `The pilot starts in week ${wkNo(tv.from)}.` : `The pilot: it decides at the end of week ${wkNo(tv.decide)}.`),
     h('p', { class: 'note' }, stationLine(tv)),
     known.length ? h('div', {}, h('span', { class: 'label' }, 'Known from television'),
-      h('ul', { class: 'plain', id: 'station-known' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ` · ${k.where}`))))) : null);
+      knownMark(), h('ul', { class: 'plain', id: 'station-known' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ' · ', knownWhere(k)))))) : null);
 }
 /** Who television has made known, most first (D166): by the reach-weighted recognition across the station's towns. */
-function knownOnAir(tv: Television): Array<{ id: string; v: number; where: string }> {
-  const g = game!, by = new Map<string, Array<{ town: string; v: number }>>();
+function knownOnAir(tv: Television): Array<{ id: string; v: number; where: string; towns: Array<{ townId: string; town: string; v: number }> }> {
+  const g = game!, by = new Map<string, Array<{ townId: string; town: string; v: number }>>();
   // The engine keeps recognition by wrestler, then town (Codex, channel-6 review: it was read the other way round).
   for (const [id, rec] of Object.entries(tv.recognition)) for (const [townId, v] of Object.entries(rec)) if (v >= 0.05) {
-    const list = by.get(id) ?? []; list.push({ town: townById(townId)?.name ?? townId, v }); by.set(id, list);
+    const list = by.get(id) ?? []; list.push({ townId, town: townById(townId)?.name ?? townId, v }); by.set(id, list);
   }
   const word = (v: number) => v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face';
   return [...by.entries()].filter(([id]) => g.world.promotion?.roster.includes(id))
-    .map(([id, list]) => { list.sort((a, b) => b.v - a.v); return { id, v: list.reduce((a, x) => a + x.v, 0), where: list.map((x) => `${word(x.v)} in ${x.town}`).join(', ') }; })
+    .map(([id, list]) => { list.sort((a, b) => b.v - a.v); return { id, v: list.reduce((a, x) => a + x.v, 0), where: list.map((x) => `${word(x.v)} in ${x.town}`).join(', '), towns: list }; })
     .sort((a, b) => b.v - a.v);
+}
+/**
+ * Where a wrestler is known (Version 226). On a Television Bids run each town carries its recognition (as a percent, never
+ * rounded up to the face ending's 45% from under it; Hard keeps the word alone) and the away towns at the mark say they
+ * count for the goal. Other runs keep the words.
+ */
+function knownWhere(k: ReturnType<typeof knownOnAir>[number]): Child {
+  if (!bidsRun()) return k.where;
+  const bar = TV_BIDS.faceRecognition, home = bidsHall()?.id;
+  const word = (v: number) => (v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face');
+  return k.towns.map((x, i) => {
+    const away = x.townId !== home, counts = away && x.v >= bar;
+    return [i ? ', ' : '', h('span', { class: 'kt', 'data-away': away ? '1' : '0', 'data-counts': counts ? '1' : '0' }, `${word(x.v)} in ${x.town}`, blind() ? '' : ` (${markPct(x.v, bar)})`, counts ? h('b', { class: 'goal-mark' }, ' · counts for the goal') : '')];
+  });
+}
+/** The face ending's mark, said once beside the list (Version 226). */
+const knownMark = () => (bidsRun() ? h('p', { class: 'note', id: 'tv-known-mark' }, `The face ending counts ${Math.round(TV_BIDS.faceRecognition * 100)}% or more in a town besides ${bidsHall()?.name ?? 'home'}.`) : null);
+/** The face goal in one line: who, how many of the towns, the closest short of the mark (Version 226). */
+/** The face goal's name with its mark (Version 226): one wrestler at 45% recognition in 3 towns besides home. */
+function faceGoalName(): string {
+  return `One wrestler at ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}`;
+}
+
+function faceGoalLine(): string {
+  const w = game!.world, bar = TV_BIDS.faceRecognition;
+  const p = faceProgress(w.tv?.recognition ?? {}, w.towns.slice(1).map((t) => t.id), bar);
+  return faceLine(p, TV_BIDS.faceTowns, bar, nameOf, (t) => townById(t)?.name ?? t, !blind());
 }
 /** Channel 6's line at the Office (D172): the pilot's start, the station's decision, and the September show. */
 function tvPriorities(): Priority[] {
@@ -8789,7 +8862,7 @@ function tvJudged(tv: Television, now: number): HTMLElement | null {
   if (recent.length && recent.reduce((a, e) => a + (e.bout?.starsRaw ?? 0), 0) / recent.length < 2.5) advice.push(`Each star the featured bout earns adds ${AUDIENCE.perStar} points: feature the card's best match, not its biggest.`);
   if (recent.some((e) => e.bout && !e.bout.decisive)) advice.push(`A result on the air adds ${AUDIENCE.decisive} points, but a settled pairing sells fewer tickets in the station's towns for two weeks.`);
   const row = (e: Episode) => h('tr', {}, h('td', {}, weekLabel(e.week, false)), h('td', { class: 'r num' }, e.audience.toFixed(2)),
-    h('td', { class: 'note' }, [`${AUDIENCE.base} base`, ...episodeParts(e, prevOf(e)).map((p) => `${p.v >= 0 ? '+' : '−'}${Math.abs(p.v).toFixed(1)} ${p.what}`)].join(' · ')));
+    h('td', { class: 'note' }, [`${AUDIENCE.base} base`, ...episodeParts(e, prevOf(e)).map((p) => `${signedFixed(p.v, 1)} ${p.what}`)].join(' · ')));
   const head = () => h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Audience'), h('th', {}, 'What made it'));
   // One count for every screen (D184): the judged six by their weeks; earlier episodes are auditions and count for nothing.
   return h('div', { class: 'stack', id: 'tv-judged' },
@@ -8948,8 +9021,8 @@ function tvBooks(): HTMLElement | null {
     tv.network ? h('p', { class: 'note', id: 'tv-network' }, `${Cap(tv.network.name)}: ${tv.network.slot.label}, guaranteed to ${wkDated(tv.until)}${((x) => (x.weeks ? `, ${x.weeks} week${x.weeks === 1 ? '' : 's'} of it after the Classic (${dollars(x.net)} still to come)` : ''))(afterRunOf(tv, TV_BIDS.endWeek))}. Its ${tv.network.stations.length} stations: ${tv.network.stations.map((s) => `${s.callSign} ${s.name}`).join(', ')}.`) : null,
     h('p', { class: 'note', id: 'tv-reach' }, `Its signal: ${reach.map(([id, r]) => `${townById(id)?.name ?? id} ${r >= 0.9 ? 'clear' : r >= 0.5 ? 'fair' : 'faint'}`).join(' · ')}. Seen free on the air, a settled pairing sells fewer tickets there for two weeks; its known faces sell more.`),
     live ? tvJudged(tv, now) : null,
-    known.length ? h('div', { id: 'tv-known' }, h('span', { class: 'label' }, 'Known from television'),
-      h('ul', { class: 'plain' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ` · ${k.where}`))))) : null,
+    known.length ? h('div', { id: 'tv-known' }, h('span', { class: 'label' }, 'Known from television'), knownMark(),
+      h('ul', { class: 'plain' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ' · ', knownWhere(k)))))) : knownMark(),
     knownChart(tv),
     deal.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-table', class: 'ledger-table' }, head(), rows(deal, false))) : null,
     recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's broadcasts ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
@@ -9069,7 +9142,7 @@ function satIntro(): HTMLElement {
       a?.deal ? [h('dt', {}, 'The terms'), h('dd', { id: 'intro-terms' }, `${termsText(a.deal)}. The manager's counter is open until Sat. ${saturdayWords(d1)}.`)] : null),
     h('p', { class: 'intro-endings-head' }, h('b', {}, 'Any one of these wins')),
     h('ul', { class: 'plain', id: 'intro-endings' }, satEndingList().map((e) => h('li', {}, h('b', {}, `${e.title}: `), e.text))),
-    booker ? h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, `“${booker}”`), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)) : null,
+    booker ? h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, `“${plainName(booker)}”`), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)) : null,
     h('button', { class: 'secondary', id: 'intro-see-terms', onclick: toVisitorTerms }, 'See the terms'));
 }
 /** Three Saturdays' goals (D192), each with where it stands. */
@@ -9589,9 +9662,19 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
       : `Your office has filled in a ticket price${noClassic() ? '' : ' and a December budget'}. A higher price earns more a seat but draws fewer people. Keep the suggestion${noClassic() ? '' : 's'} and select Review cards.`;
     why = scorecard() && !game!.reports.length ? 'A higher price earns more a seat but draws fewer people. After a month of crowds the office sets its price from them, balancing the house against the gate.' : 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
   } else if (g.step === 'details' && at === 'cards') {
+    // The guide follows the card (Polish Audit release 1): the pair on the main event as it stands, and what it still needs.
     const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
+    const slot = builds.loop?.slots[0] ?? null;
+    const pair = slot?.wrestlers?.[0] && slot.wrestlers[1] ? slot.wrestlers : main?.wrestlers ?? null;
+    const vs = (p: readonly string[]) => `${nameOf(p[0])} vs ${nameOf(p[1])}`;
+    const his = !!main && !!pair && pair.every((id) => main.wrestlers.includes(id));
+    const next = !pair || !slot?.wrestlers ? 'Pick a pairing, then a winner, a finish and Lock.'
+      : slot.finish === 'draw' ? 'A draw has no winner: press Lock when the length is right.'
+      : slot.plannedWinner && slot.finish ? 'The winner and the finish are set: press Lock.'
+      : slot.plannedWinner ? 'Now choose a finish, then Lock.'
+      : 'You decide who wins and how: pick a winner, then a finish, then Lock.';
     title = 'Step 2 of 4 · Call the main event';
-    text = `${Cap(bookerName())} has picked ${main ? `${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])}` : 'a main event'} to headline the loop. You decide who wins and how: pick a winner, then a finish, then Lock.`;
+    text = `${his || !pair ? `${Cap(bookerName())} has picked ${pair ? vs(pair) : 'a main event'} to headline the loop.` : `Your main event is ${vs(pair)}${main ? ` (${bookerName()} had picked ${vs(main.wrestlers)})` : ''}.`} ${next}`;
     why = `The main event draws the crowd and carries the most production, so it's where your choices move the most. ${Cap(bookerName())}'s calls are marked: he usually puts the bigger draw over, and a dirty finish keeps a young feud's heat building.`;
   } else if (g.step === 'finish' && at === 'cards' && !builds.loop && !builds.big) {
     // The card is set (the 0.64.0 playtest: the step still asked for Booker finishes card): what's left is the run.
@@ -10687,7 +10770,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     if (!p.wrestlerId) return null;
     try { return bookerPromoCall(d.view, { segments: [{ id: p.id, wrestlerId: p.wrestlerId, ...(p.targetId ? { targetId: p.targetId } : {}) }] }, p.id); } catch { return null; }
   };
-  const signedText = (x: number, dp = 0) => { const r = Number(x.toFixed(dp)); return `${r < 0 ? '−' : '+'}${Math.abs(r).toFixed(dp)}`; };
+  const signedText = (x: number, dp = 0) => signedFixed(x, dp);
   /** A focus's effects by difficulty (H3): Easy the range, Normal the numbers, Hard none (the booker's words instead). */
   const focusDetail = (f: ReturnType<typeof promoCast>, p: PromoDraft): string | null => {
     if (!f || blind()) return null;
@@ -10743,7 +10826,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       h('p', { class: 'slip-head' }, h('span', { class: 'slip-kind', id: 'promo-slip-kind' }, slipKind(p)),
         spot ? h('span', { class: 'slip-spot', id: 'promo-slip-spot' }, spot === 'opens' ? 'Opens the show' : 'Closes the show') : null),
       h('div', { class: 'slip-faces' }, frame(p.wrestlerId, false), frame(p.targetId, true)),
-      quote ? h('blockquote', { id: 'promo-slip-quote' }, `“${quote}”`) : h('blockquote', { id: 'promo-slip-quote', class: 'blank', 'aria-label': 'The line comes once focus and tone are set' }),
+      quote ? h('blockquote', { id: 'promo-slip-quote' }, `“${plainName(quote)}”`) : h('blockquote', { id: 'promo-slip-quote', class: 'blank', 'aria-label': 'The line comes once focus and tone are set' }),
       h('p', { class: 'note slip-effect', id: 'promo-slip-effect' }, slipEffect(p, boutWords(which), C)));
     return h('div', { class: 'promo-editor', id: 'promo-editor' },
       slip,
@@ -11624,7 +11707,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         const hf = heats.get(f) ?? null;
         const spSide = spSides(shortName(spWin), shortName(spLoser), f === 'draw' ? 0 : swing(spWin, f), easy);
         const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
-        const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${d0 >= 0 ? '+' : '−'}${Math.abs(d0).toFixed(2)})`;
+        const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${signedFixed(d0, 2)})`;
         const rows: Array<[string, string]> = blind()
           ? [['Feud', f === 'clean' ? 'settles it' : f === 'draw' ? 'keeps them even' : 'leaves it unresolved'], ['Crowd', CROWD[f]!]]
           : [['Heat', heat], ['Star Power', spSide.join(', ')], ['Crowd', CROWD[f]!]];
@@ -12561,7 +12644,7 @@ function promoGradesNote(ps: ReadonlyArray<{ week: number; p: PromoNight }>, r: 
   const since = game!.world.week - 8, recent = ps.filter((x) => x.week > since && x.p.ran);
   const face = recent.reduce((a, x) => a + x.p.face, 0), heel = recent.reduce((a, x) => a + x.p.heel, 0);
   const now = r?.sides ? `Face ${grade(r.sides.face)}, Heel ${grade(r.sides.heel)} now. ` : '';
-  const num = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}`;
+  const num = (x: number) => signedFixed(x, 2);
   const way = (x: number) => (Math.abs(x) < 0.005 ? 'unchanged' : x > 0 ? 'up' : 'down');
   const did = !recent.length ? 'No promos in the last eight weeks.'
     : level() === 'hard' ? `His promos of the last eight weeks pushed his Face grade ${way(face)} and his Heel grade ${way(heel)}.`
@@ -13488,7 +13571,7 @@ function renewalSlip(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
       h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
       h('tr', {}, h('td', {}, h('b', {}, `${x.His} ask, for ${t.TERM} weeks`)), h('td', { class: 'r num' }, h('b', {}, dollars(s.ask.guarantee))), h('td', { class: 'r num' }, h('b', {}, pointsText(s.ask.points))))),
     h('p', { class: 'ledger-line', id: 'deal-change' }, payrollLine(change, s.committed ?? 0, dollars)),
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' },
       h('button', { id: 'renewal-accept', class: `choice${p0.kind === 'accept' ? ' suggested' : ''}`, onclick: choose({ kind: 'accept' }) },
         h('b', {}, `Sign ${x.him} at ${x.his} ask`), p0.kind === 'accept' ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, `${dollars(s.ask.guarantee)} a week and ${pointsText(s.ask.points)} points, for a year.`)),
@@ -13804,7 +13887,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       h('p', {}, `The station reaches ${reached.join(', ')}. A good broadcast draws a bigger audience and makes the wrestlers on it known there, which sells tickets.`),
       easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know the wrestler, the more an interview sells and the more an appearance does for the pairing. The office reads it from the wrestler\'s look and a little talk until the first time on the air, and better each time after.') : null,
       easy ? h('p', {}, 'But what airs free is seen for free. A clean win on television settles a pairing in those towns, so they pay less to see it again for about two weeks; a dirty finish costs about half that. A DQ or a draw keeps them wanting the rematch, and an interview only builds. The booker airs the semi-main to keep the main event for the house.') : null),
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
       // One line of why: the pick itself is badged where it's listed (the Office's plans, said once).
       h('p', {}, h('b', {}, `${PLAN_NAMES[plan.id]}: `), plan.why),
@@ -13893,7 +13976,7 @@ function refusalSlip(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   return h('div', { class: 'stack', id: 'refusal' },
     h('p', { class: 'note', id: 'refusal-where' }, where, blowoff ? ' · a feud\'s blowoff' : ''),
     affected,
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice.reason)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answerOnLetter(d.key, (a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
       h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, consequence)))),
     h('details', { class: 'files' }, h('summary', {}, 'Your files on both wrestlers'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)));
@@ -13929,7 +14012,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
       Object.entries(inc.findings).map(([id, v]) => row([h('b', {}, 'Your booker found'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, `As for his judgment, ${bookerTrustLabel(inc.bookerAccuracy)}.`))),
       items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], paperEl(it.paper!, { channel: it.channel, photo: clipPhoto({ ...it, subjects: [...it.subjects] }) }), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
       inc.victim ? row([h('b', {}, 'Who it cost'), ` · ${nameOf(inc.victim)}`], fileOn(d.view, inc.victim)) : null),
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker · he'd ${describe(advice.plan)}`),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice.reason)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker · he'd ${describe(advice.plan)}`),
       h('button', { class: 'ghost', id: 'take-advice', onclick: () => setDraft(d.key, { ...plan, ...advice.plan, verify: advice.plan.verify === true }) }, 'Fill in his plan')),
     legal.verify ? h('div', { class: 'tabs modes' },
       h('button', { id: 'mode-decide', class: 'tab', 'aria-pressed': String(!plan.verify), onclick: () => set({ verify: false }) }, 'Decide now'),
@@ -15091,12 +15174,12 @@ function accountantReport(): HTMLElement | null {
   const last = g.reports.find((r) => r.week === TV_BIDS.endWeek), classic = last?.nights.find((n) => n.kind !== 'loop' && n.capacity > 0);
   const given = givenList(tv, b.letters, TV_BIDS.endWeek + 1), pair = classicPair();
   const isPair = (x: { a: string; b: string }) => !!pair && pair.includes(x.a) && pair.includes(x.b);
-  const face = bestKnown(w, TV_BIDS.faceRecognition), mk = w.market;
+  const mk = w.market;
   const mNight = b.market && mk ? g.reports.find((r) => r.week === b.market!.week)?.nights.find((n) => n.townId === mk.id || n.town === mk.name) : undefined;
   const notes = [
     classic ? `The Classic drew ${classic.attendance.toLocaleString('en-US')} for ${dollars(classic.gate)}, against the line of ${dollars(classicFloorGate(g.scenario))}.` : null,
     given.length ? `The air gave away ${given.length === 1 ? 'one pairing' : `${given.length} pairings`} since the letters; the most, ${nameOf(given[0]!.a)} vs. ${nameOf(given[0]!.b)}, drew about ${Math.round(givenAtHome(given[0]!.share) * 100)}% less at the Classic${isPair(given[0]!) ? ', and it was the Classic\'s main event' : ''}.` : 'Nothing was given away on the air: every pairing came to the Classic whole.',
-    face && face.towns.length ? `Known away from home: ${nameOf(face.id)}, in ${listNames(face.towns.map((t) => townById(t)?.name ?? t))}.` : 'No one became known away from home.',
+    `The face ending (${Math.round(TV_BIDS.faceRecognition * 100)}% in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}): ${faceGoalLine()}`,
     mk ? (mNight ? `${mk.name}: ${mNight.attendance.toLocaleString('en-US')} paid ${dollars(mNight.gate)} on the office's first night there.` : `${mk.name}: no Saturday was run there.`) : null,
   ].filter((x): x is string => !!x);
   return h('section', { class: 'acct-report sf-tally sf-settle', id: 'end-accountant', 'aria-labelledby': 'end-accountant-title' },
@@ -15119,22 +15202,21 @@ function bidsIntro(): HTMLElement {
     h('p', {}, 'Any one of three endings wins, judged at the Classic:'),
     h('ul', { class: 'plain', id: 'intro-endings' },
       h('li', {}, h('b', {}, 'Money. '), `The office nets ${dollars(barsOf(TV_BIDS, game!.world).money)} over the run, counting the deal's guaranteed weeks after it.`),
-      h('li', {}, h('b', {}, 'A face across the towns. '), `One wrestler known in ${TV_BIDS.faceTowns} towns besides ${hall?.name ?? 'home'}.`),
+      h('li', {}, h('b', {}, 'A face across the towns. '), `${faceGoalName()}.`),
       h('li', {}, h('b', {}, 'A new market. '), `A Saturday in ${mk?.name ?? 'a new city'} draws ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')}.`)),
     h('p', { id: 'intro-classic' }, `And every ending needs the Classic to gross ${dollars(classicLine())}: a full ${hall?.name ?? 'home'} house at today's ${price(at)}. Each clean result the air shows of a pairing takes ${Math.round(GIVEN_CLEAN * 100)}% off what it draws at the Classic, a dirty one ${Math.round(GIVEN_DIRTY * 1000) / 10}%, up to ${Math.round(GIVEN_CAP * 100)}%.`),
-    h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, '“The hour has room to bring a young man along. The late show has the city. Whichever you take, don\'t give them December\'s main event for nothing.”'), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)));
+    h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, '“The hour has room to bring a new face along. The late show has the city. Whichever you take, don\'t give them December\'s main event for nothing.”'), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)));
 }
 
 /** The bids' goals (D197), each with where it stands. */
 function bidsGoals(): HTMLElement {
   const g = game!, w = g.world, sc = g.scenario, b = w.bids, mk = w.market;
   const after = afterRunOf(w.tv, TV_BIDS.endWeek), run = (w.promotion?.cash ?? 0) - sc.startCash, net = run + after.net;
-  const face = bestKnown(w, TV_BIDS.faceRecognition);
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals', id: 'bids-goals' },
       h('div', { class: 'goal', id: 'bids-goal-money' }, h('i', {}, '·'), h('span', {}, `Money: ${dollars(barsOf(TV_BIDS, game!.world).money)} net over the run, guaranteed weeks counted (${signed(net)} so far${after.weeks ? `, ${after.weeks} guaranteed weeks in it` : ''})`)),
-      h('div', { class: 'goal', id: 'bids-goal-face' }, h('i', {}, '·'), h('span', {}, `A face: one wrestler known in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}${face && face.towns.length ? ` (${nameOf(face.id)}: ${face.towns.length})` : ' (no one yet)'}`)),
+      h('div', { class: 'goal', id: 'bids-goal-face' }, h('i', {}, '·'), h('span', {}, `A face: one wrestler needs ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}. ${faceGoalLine()}`)),
       h('div', { class: 'goal', id: 'bids-goal-market' }, h('i', {}, '·'), h('span', {}, `A new market: ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')} at a Saturday in ${mk?.name ?? 'the new market'}${b?.market ? ((pl) => (pl ? ` (week ${wkNo(pl.week)}: drew ${pl.house.toLocaleString('en-US')})` : ` (week ${wkNo(b.market!.week)})`))(marketPlayed()) : ' (none booked)'}`)),
       h('div', { class: 'goal', id: 'bids-goal-house' }, h('i', {}, '·'), h('span', {}, `And for any of them: the Classic grosses ${dollars(classicFloorGate(sc))}`))),
     h('p', { class: 'note' }, 'One ending is enough, with the Classic\'s gate.'));
@@ -15188,9 +15270,9 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
     fix: cp.state === 'behind' ? 'Air the plan\'s pick this week: the biggest stars\' bout and the best talker on the card.' : null,
   };
   if (cp.metric === 'face') {
-    const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', v = (cp.now ?? 0).toFixed(2);
+    const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', bar = fig.bars.faceRecognition, v = markPct(cp.now ?? 0, bar), pc = (x: number) => `${Math.round(x * 100)}%`;
     return {
-      text: cp.state === 'ahead' ? `${who} is known well enough in ${fig.bars.faceTowns} towns besides home (${v}): the face ending is there.` : `${who}: ${v} in ${p.face ? pro(p.face).his : 'the wrestler\'s'} ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${cp.target.toFixed(2)} by ${by}${cp.target < fig.bars.faceRecognition ? `, and ${fig.bars.faceRecognition.toFixed(2)} by the Classic` : ''}.`,
+      text: cp.state === 'ahead' ? `${who} is at the ${pc(bar)} mark in ${fig.bars.faceTowns} towns besides home (${v} in the ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best): the face ending is there.` : `${who}: ${v} in ${p.face ? pro(p.face).his : 'the wrestler\'s'} ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${pc(cp.target)} by ${by}${cp.target < bar ? `, and ${pc(bar)} by the Classic` : ''}.`,
       fix: cp.state === 'behind' ? `Keep ${who} on the air every week: a bout and an interview (the plan's pick on the broadcast).` : null,
     };
   }
@@ -15312,7 +15394,6 @@ function bidsPanel(): HTMLElement | null {
     : net && now >= (tv?.from ?? 0) ? `On ${net.name}: ${net.slot.label}, ${net.stations.length} stations, guaranteed to ${wkDated(tv!.until)}.`
     : `You took ${offerName(ch.offer)}'s offer: its first broadcast is week ${wkNo(ch.week + 1)}.`;
   const given = givenList(tv, b.letters, now), pair = classicPair();
-  const face = bestKnown(w, TV_BIDS.faceRecognition);
   const known = marketKnown();
   const isPair = (a: string, c: string) => !!pair && ((pair[0] === a && pair[1] === c) || (pair[0] === c && pair[1] === a));
   return h('section', { class: 'headliner', id: 'bids-panel', tabindex: -1, 'aria-labelledby': 'bids-title' },
@@ -15323,7 +15404,7 @@ function bidsPanel(): HTMLElement | null {
       h('ul', { class: 'plain', id: 'bids-given' }, given.map((x) => h('li', { class: isPair(x.a, x.b) ? 'warn-line' : '' },
         `${nameOf(x.a)} vs ${nameOf(x.b)}: draws about ${Math.round(givenAtHome(x.share) * 100)}% less at the Classic`, isPair(x.a, x.b) ? h('b', {}, ' · your Classic headliner') : null))))
       : h('p', { class: 'note', id: 'bids-given-none' }, `Nothing given away yet. A clean result on the air takes ${Math.round(GIVEN_CLEAN * 100)}% off what that pairing draws at the Classic, a dirty one half that; a DQ or a draw builds it.`),
-    h('p', { class: 'note', id: 'bids-face' }, face && face.towns.length ? `Best known away from home: ${nameOf(face.id)}, in ${face.towns.map((t) => townById(t)?.name ?? t).join(', ')}. The face ending needs ${TV_BIDS.faceTowns}.` : `No one is known away from home yet. The face ending needs one wrestler known in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}.`),
+    h('p', { class: 'note', id: 'bids-face' }, `The face ending needs one wrestler at ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}. ${faceGoalLine()}`),
     ((clip) => (clip ? h('details', { class: 'bids-listings', id: 'bids-listings' }, h('summary', {}, 'Saturday\'s listings in the Courier'), clip) : null))(listingsClip('bids-listings-clip')),
     mk && (b.market || known.length) ? h('p', { class: 'note', id: 'bids-market' }, `${mk.name}: ${b.market ? `a Saturday booked, ${nightLabel(b.market.week, 'Sat')}. ` : ''}${known.length ? `Known there: ${known.map((k) => `${nameOf(k.id)} (${knownWords(k.v)})`).join(', ')}.` : 'Nobody is known there yet.'}`) : null);
 }
@@ -15352,7 +15433,7 @@ function bidsEnd(): HTMLElement[] {
         h('div', { id: 'end-classic' }, h('span', { class: 'label' }, 'The Classic'), classicNight ? [h('b', { class: `num ${met('house') ? 'good' : 'bad'}` }, dollars(classicNight.gate)), h('span', { class: 'note num' }, `${classicNight.attendance.toLocaleString('en-US')} of ${classicNight.capacity.toLocaleString('en-US')}; the line ${dollars(classicFloorGate(sc))}`)] : h('span', { class: 'note' }, 'not run')),
         h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'The money'), h('b', { class: `num ${met('money') ? 'good' : ''}` }, signed(net)), h('span', { class: 'note num' }, `${signed(run)} over the run${after.weeks ? `, ${signed(after.net)} from ${after.weeks} guaranteed weeks` : ''}; ${dollars(x.money)} wanted`)),
         h('div', { id: 'end-deal' }, h('span', { class: 'label' }, 'The deal'), h('b', {}, Cap(deal)), h('span', { class: 'note' }, b?.counter ? `countered for ${termName(b.counter.offer, b.counter.term)}: ${b.counter.agreed ? 'agreed' : 'refused'}` : 'no counter'))) : null,
-      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}` }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, `${y.label}: ${folded ? 'never reached' : y.detail}`)))),
+      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}` }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, y.id === 'face' ? `${faceGoalName()}: ${folded ? 'never reached' : faceGoalLine()}` : `${y.label}: ${folded ? 'never reached' : y.detail}`)))),
       !folded ? h('div', { class: 'bids-paper' }, accountantReport(), listingsClip('end-listings', x.endWeek)) : null,
       unsavedPanel(),
       h('div', { class: 'row' },
