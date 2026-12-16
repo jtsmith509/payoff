@@ -505,6 +505,14 @@ async function takeRenewals(page) {
   }
 }
 /** The underpaid letters' Raise buttons (audit pass 2): their wrestlers' ids, read in the Inbox. */
+/** Opens a wrestler in Talent's panel (audit pass 3): a click on the wrestler's row, in the table or the phone rows. */
+async function talentRow(page, id) {
+  const hit = await page.evaluate((x) => { const el = document.querySelector(`tr.pickable[data-id="${x}"]`) ?? document.querySelector(`li.phone-row.pickable[id$="-row-${x}"]`); el?.click(); return !!el; }, id);
+  if (hit) await page.raw.waitForSelector('#talent-open-file', { timeout: 10000 });
+  return hit;
+}
+/** Talent's All attributes view (audit pass 3): every column, as the table showed before the views. Kept for the context. */
+async function allColumns(page) { if (await page.raw.$('#talent-view-all')) await page.raw.click('#talent-view-all'); }
 async function underpaidIds(page) {
   await page.click('#tab-inbox');
   return page.evaluate(() => [...document.querySelectorAll('[id^="underpaid-list"] [id^="raise-office-"]')].map((b) => b.id.replace(/^raise-office-/, '')));
@@ -850,7 +858,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const none0 = (await page.textContent('#talent-summary')) ?? '';
     await page.click('#open-talent');
     await page.waitForSelector('#free-agents');
-    const firstAgent = await page.$eval('#free-agents tbody tr:first-child button[id^="sign-"]', (b) => b.id);
+    const agentId = await page.$eval('#free-agents tbody tr:first-child', (r) => r.dataset.id);
+    const firstAgent = `sign-${agentId}`;
+    await talentRow(page, agentId);
     await page.click('#' + firstAgent);
     const week = await page.textContent('#talent-week');
     await page.click('#talent-tab-other');
@@ -863,7 +873,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `signing on the Talent screen shows in the Office's summary; other promotions are locked (${none0.trim()} | ${summary.trim()})`);
     await toWeek(page);
     await page.click('#' + 'open-talent');
+    await talentRow(page, agentId);
     await page.click('#' + firstAgent);
+    // Escape in the panel goes back to the row (audit pass 3); from the row, a second leaves the page.
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     check((await page.textContent('#talent-summary')) === none0, 'a second click on Signing ✓ takes it back');
     await page.fill('#prod', '3000');
@@ -1116,15 +1129,21 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toWeek(page);
     await page.click('#open-talent');
     await page.click('#talent-tab-roster');
-    const options = await page.$$eval('#roster-board tbody tr', (rs) => rs.map((r) => ({ v: r.querySelector('button[id^="release-"]')?.id, t: r.querySelector('button.name')?.textContent ?? '' })));
+    // A row opens the wrestler's panel, where Release is (audit pass 3).
+    const options = await page.$$eval('#roster-board tbody tr[data-id]', (rs) => rs.map((r) => ({ id: r.dataset.id, t: r.querySelector('.tw-ring')?.textContent ?? '' })));
     const feudsBefore = await viewText(page, 'feuds');
     // Release someone who is in a running feud, so both files have something to drop.
-    const target = options.find((o) => o.v && feudsBefore.includes(o.t.split(' (')[0].split(' · ')[0])) ?? options.find((o) => o.v);
     await toWeek(page);
     await page.click('#open-talent');
     await page.click('#talent-tab-roster');
-    await page.click('#' + target.v);
+    let target = null;
+    for (const o of [...options.filter((x) => feudsBefore.includes(x.t)), ...options]) {
+      await talentRow(page, o.id);
+      if (await page.raw.$(`#release-${o.id}:not([disabled])`)) { target = o; break; }
+    }
+    await page.click(`#release-${target.id}`);
     const name = (await page.textContent('#talent-week')).match(/release (.+?)\./)[1];
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await page.click('#confirm-owner');
     await page.waitForSelector('#approve-cards');
@@ -1972,10 +1991,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toWeek(page);
     await page.click('#open-talent');
     await page.click('#talent-tab-roster');
+    // Every column (the Side and the Face and Heel grades); the row opens the panel with Turn (audit pass 3).
+    await allColumns(page);
     const heads = await page.$$eval('#roster-board thead th', (els) => els.map((e) => e.textContent.trim()));
-    const row = await page.$eval('#roster-board tbody tr', (r) => ({ turn: r.querySelector('button[id^="turn-"]').id, label: r.querySelector('button[id^="turn-"]').textContent, name: r.querySelector('button.name').textContent, side: r.children[1].textContent }));
+    const first = await page.$eval('#roster-board tbody tr[data-id]', (r) => ({ id: r.dataset.id, name: r.querySelector('.tw-ring').textContent, side: r.children[1].textContent }));
+    await talentRow(page, first.id);
+    const row = { ...first, turn: `turn-${first.id}`, label: await page.textContent(`#turn-${first.id}`) };
     await page.click('#' + row.turn);
     const week = await page.textContent('#talent-week');
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     const summary = await page.textContent('#talent-summary');
     await page.click('#confirm-owner');
@@ -1991,8 +2015,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toWeek(page);
     await page.click('#open-talent');
     await page.click('#talent-tab-roster');
-    // Audit pass 2: a turn only a later week can take isn't a greyed button; its row says when, in a status word.
-    const after = await page.$eval('#' + row.turn.replace(/^turn-/, 'turn-later-'), (b) => ({ gone: !document.getElementById(b.id.replace(/^turn-later-/, 'turn-')), title: b.textContent, side: b.closest('tr').children[1].textContent }));
+    // Audit pass 2: a turn only a later week can take isn't a greyed button; the panel says when, in a status word.
+    await talentRow(page, row.id);
+    const after = await page.$eval('#' + row.turn.replace(/^turn-/, 'turn-later-'), (b) => ({ gone: !document.getElementById(b.id.replace(/^turn-later-/, 'turn-')), title: b.textContent, side: document.querySelector(`tr[data-id="${b.id.replace(/^turn-later-/, '')}"]`).children[1].textContent }));
     check(after.gone && /Turns again week 1 of next year/.test(after.title) && new RegExp(`^${to}turned, \\d+% there`).test(after.side) && errors.length === 0,
       `the next week he works as a ${to}, still coming round, and can't turn back yet (${after.side} | ${after.title})`);
     await ctx.close();
@@ -2140,7 +2165,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toWeek(page);
     await page.click('#open-talent');
     await page.click('#talent-tab-roster');
-    const id = await page.$eval('#roster-board tbody tr button[id^="turn-"]', (b) => b.id.replace('turn-', ''));
+    // Turn and Release sit in the wrestler's panel (audit pass 3).
+    const id = await page.$eval('#roster-board tbody tr[data-id]', (r) => r.dataset.id);
+    await talentRow(page, id);
     await page.click(`#turn-${id}`);
     const releaseHeld = await page.$eval(`#release-${id}`, (b) => ({ disabled: b.disabled, title: document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? '' }));
     await page.click(`#turn-${id}`);
@@ -3139,6 +3166,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toWeek(page);
     await page.click('#open-talent');
     await page.click('#talent-tab-roster');
+    await talentRow(page, 'C0017');
     await page.click('#release-C0017');
     await page.keyboard.press('Escape');
     // A feud's Pin a plan is in its row's fold (D209), on a feud the booker runs.
@@ -4027,10 +4055,18 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#intro-close');
     await page.click('#tab-roster');
     if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
+    await allColumns(page);
     const free = await page.textContent('#free-agents');
     const allow = await page.textContent('#allowance-left');
     // Audit pass 2: a signing the allowance can't pay isn't a greyed Sign but the status word "Over the allowance".
-    const signs = await page.$$eval('#free-agents [id^="sign-"]', (bs) => [bs.length, bs.filter((b) => b.tagName !== 'BUTTON' && /^sign-over-/.test(b.id) && b.textContent === 'Over the allowance').length]);
+    // Audit pass 3: Sign lives in the picked agent's panel, so each agent's panel is opened in turn.
+    const signs = [0, 0];
+    for (const id of await page.$$eval('#free-agents tr[data-id]', (rs) => rs.map((r) => r.dataset.id))) {
+      await talentRow(page, id);
+      const s = await page.evaluate(() => [...document.querySelectorAll('#talent-panel [id^="sign-"]')].map((b) => [b.tagName, b.id, b.textContent]));
+      signs[0] += s.length;
+      signs[1] += s.filter(([t, i, x]) => t !== 'BUTTON' && /^sign-over-/.test(i) && x === 'Over the allowance').length;
+    }
     await toWeek(page);
     check(allow === 'Hiring allowance: $0 left, for signings through week 8' && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
       `through week 8 the free agents show their charge against the allowance, and Sign is off when it can't pay (${signs[1]} of ${signs[0]} off)`);
@@ -4397,6 +4433,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#intro-close');
+    await page.click('#tab-roster');
+    await allColumns(page);
     const roster = await viewText(page, 'roster');
     const name = await page.$eval('#view-roster button.name', (b) => b.textContent);
     await page.click('#view-roster button.name');
@@ -4444,6 +4482,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#tab-roster');
     const champ = (await page.$eval('[id^="champion-"]', (b) => b.id)).replace('champion-', '');
     const champName = await page.$eval(`[id="champion-${champ}"]`, (b) => b.closest('tr').querySelector('button.name').textContent);
+    await talentRow(page, champ);
     await page.click(`#release-${champ}`);
     await toWeek(page);
     await page.click('#confirm-owner');
@@ -5507,6 +5546,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
+    await allColumns(page);
     const head = await page.$$eval('#view-roster th', (els) => els.map((e) => e.textContent.trim()));
     const deals = await page.$$eval('#view-roster td .num', (els) => els.map((e) => e.textContent).filter((t) => / pts$/.test(t)));
     const worth = await page.$$eval('#view-roster td .note[title]', (els) => els.map((e) => e.getAttribute('title')).filter((t) => /^Worth \$[\d,]+–\$[\d,]+ a week$/.test(t)));
@@ -5542,6 +5582,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await legacy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await legacy.page.click('#tab-roster');
     await legacy.page.click('#talent-tab-roster');
+    await allColumns(legacy.page);
     const legacyHead = await legacy.page.$$eval('#view-roster th', (els) => els.map((e) => e.textContent.trim()));
     await legacy.page.click('#tab-books');
     const legacyBooks = !!(await legacy.page.$('#books-payroll'));
@@ -5663,8 +5704,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#dialog-close');
     await page.waitForFunction(() => /^books-week-/.test(document.activeElement?.id ?? ''), null, { timeout: 3000 }).catch(() => {});
     const returned = await page.evaluate(() => document.activeElement?.id);
-    // The Roster's headers.
+    // The Roster's headers (all columns, audit pass 3).
     await page.click('#tab-roster');
+    await allColumns(page);
     const heads = await page.$$eval('#view-roster .th-word', (els) => els.filter((e) => e.offsetParent).map((e) => e.textContent));
     const named = await page.$$eval('#view-roster .th-sort[aria-label]', (els) => els.map((e) => e.getAttribute('aria-label')));
     // Run week 43 as the booker has it: the paper opens on the short strip (no title change, no record, not the Classic).
@@ -5817,6 +5859,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page2.click('#tab-roster');
     await page2.click('#talent-tab-roster');
     await page2.click('#roster-board-view-compare'); // D227: the table's marks are in Compare on a phone
+    await allColumns(page2); // audit pass 3: the deal column, where the mark sits, is in All attributes (and Contracts)
     const marks = await page2.$$('#view-roster details.short-mark');
     let opened = null;
     if (marks.length) {
@@ -5845,7 +5888,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const bar0 = await page.textContent('#owner-commit-line');
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
-    const buttons = await page.$$eval('#view-roster [id^="raise-"]:not([id^="raise-fold-"]):not([id^="raise-undo-"])', (bs) => bs.map((b) => ({ id: b.id.replace(/^raise-/, ''), title: b.title, pressed: b.getAttribute('aria-pressed') })));
+    await allColumns(page);
+    // Audit pass 3: one Underpaid mark in the table, and Raise in the marked star's panel.
+    const marked = await page.$$eval('#view-roster details.short-mark', (ds) => ds.map((d) => d.id.replace(/^short-/, '')));
+    if (marked[0]) await talentRow(page, marked[0]);
+    const buttons = marked.length !== 1 ? [] : await page.$$eval('#talent-panel [id^="raise-"]:not([id^="raise-fold-"]):not([id^="raise-undo-"])', (bs) => bs.map((b) => ({ id: b.id.replace(/^raise-/, ''), title: b.title, pressed: b.getAttribute('aria-pressed') })));
     const who = buttons[0]?.id;
     if (who) await page.click(`#short-${who} summary`);
     const before = who ? await page.$eval(`#short-${who}`, (d) => ({ badge: d.querySelector('summary').textContent, why: d.querySelector('p').textContent, deal: d.parentElement.querySelector('.num').textContent,
@@ -5865,13 +5912,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const inbox = await viewText(page, 'inbox');
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
-    const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), deal: await page.$eval(`#raise-${who}, #release-${who}`, (b) => b.closest('tr').querySelector('.deal-cell .num').textContent) } : null;
+    await allColumns(page);
+    if (who) await talentRow(page, who);
+    const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), release: !!(await page.$(`#talent-panel #release-${who}`)), deal: await page.$eval(`tr[data-id="${who}"] .deal-cell .num`, (n) => n.textContent) } : null;
     const money = (t) => Number((/\$([\d,]+)/.exec(t ?? '') ?? [])[1]?.replace(/,/g, ''));
     check(buttons.length === 1 && buttons[0].pressed === 'false' && /Re-sign/.test(buttons[0].title) && /^Underpaid/.test(before?.badge ?? '') && !/at the Office to settle/.test(before?.why ?? '')
       && /^Raise to /.test(before?.fold ?? '') && /a week on the payroll, for a year/.test(before?.cost ?? '') && office === 'true'
       && !/raise/i.test(bar0) && pressed === 'true' && /^Raise /.test(bar1)
       && /has a new contract: \$[\d,]+ a week .* up from \$[\d,]+\. That settles/.test(inbox)
-      && after && !after.mark && !after.button && money(after.deal) > money(before.deal),
+      && after && !after.mark && !after.button && after.release && money(after.deal) > money(before.deal),
       `Raise re-signs the stale star at his worth, from the mark's fold (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; office ${office}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new contract[^.]*\./.exec(inbox)?.[0]})`);
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
@@ -7913,6 +7962,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (x) {
         await page.click('#open-talent');
         if (await page.$('#talent-tab-roster')) await page.click('#talent-tab-roster');
+        await talentRow(page, x.id);
         await page.click(`#release-${x.id}`);
         await toWeek(page);
       }
@@ -7925,6 +7975,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const rookie = Object.values((await saved(page)).world.wrestlers).filter((x) => x.status === 'prospect' && x.careerMatches === 0).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
       await page.click('#tab-roster');
       if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
+      await talentRow(page, rookie.id);
       await page.click(`#sign-${rookie.id}`);
       await toWeek(page);
       await followRelease(page);
@@ -10355,9 +10406,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     await page.keyboard.press('Escape');
     const helpAfter = await page.evaluate(() => ({ closed: !document.querySelector('#talent-help:popover-open'), stillHere: !!document.getElementById('free-agents') }));
+    // Audit pass 3: the status word is in the picked agent's panel, so open agents' panels until one says it.
+    for (const id of await page.$$eval('#free-agents tr[data-id]', (rs) => rs.map((r) => r.dataset.id))) {
+      await talentRow(page, id);
+      if (await page.raw.$('#talent-panel [id^="sign-over-"]')) break;
+    }
     const why = await page.evaluate(() => {
       // Audit pass 2: a signing the allowance can't pay is a status word ("Over the allowance"), described by the allowance line.
-      const b = document.querySelector('#free-agents [id^="sign-over-"]');
+      const b = document.querySelector('#talent-panel [id^="sign-over-"]');
       const n = b && document.getElementById(b.getAttribute('aria-describedby') ?? '');
       return n ? n.textContent : null;
     });
@@ -10746,6 +10802,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (who) { await openLetterWith(page, `#raise-office-${who}`); await page.raw.click(`#raise-office-${who}`); }
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
+    await allColumns(page); // audit pass 3: the deal column, with the mark, and Raise in the star's panel
+    if (who) await talentRow(page, who);
     if (who && !(await page.$(`#short-${who}[open]`))) await page.click(`#short-${who} summary`);
     const raised = who ? await page.$eval(`#short-${who}`, (d) => d.textContent) : '';
     if (who) await page.click(`#raise-undo-${who}`);
@@ -10755,6 +10813,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const bar = await page.textContent('#owner-commit-line');
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
+    await allColumns(page);
     if (who && !(await page.$(`#short-${who}[open]`))) await page.click(`#short-${who} summary`);
     if (who) await page.click(`#raise-fold-${who}`);
     await toWeek(page);
@@ -10762,6 +10821,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
+    await allColumns(page);
     const marks = await page.$$eval('#view-roster details.short-mark', (ds) => ds.map((d) => { d.open = true; return { id: d.id.replace(/^short-/, ''), button: !!d.querySelector('[id^="raise-fold-"]'), text: d.textContent }; }));
     check(!!who && /Raising/.test(raised) && states.length === 2 && states.every((s) => s === 'false') && officeState === 'false' && !/raise/i.test(bar)
       && marks.every((m) => !m.button && (m.id === who ? /Raising him this week: the new deal starts when the week runs/ : /at the start of next week|settle it at the renewal/).test(m.text)),
@@ -12036,7 +12096,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#open-talent');
     await page.click('#talent-tab-roster');
     let released = null;
-    for (const id of locked) if (await page.$eval(`#release-${id}`, (b) => !b.disabled).catch(() => false)) { await page.click(`#release-${id}`); released = id; break; }
+    for (const id of locked) {
+      await talentRow(page, id); // audit pass 3: Release is in the wrestler's panel
+      if (await page.$eval(`#release-${id}`, (b) => !b.disabled).catch(() => false)) { await page.click(`#release-${id}`); released = id; break; }
+    }
+    await page.keyboard.press('Escape'); // the panel's Escape returns to the row; the next goes Home
     await page.keyboard.press('Escape');
     await page.click('#confirm-owner');
     await page.waitForSelector('#call, #approve-run:not([hidden])', { timeout: 60000 });
@@ -14411,22 +14475,27 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const fa = document.getElementById('free-agents');
       const lis = [...fa.querySelectorAll('.phone-rows > li')];
       const hgt = (id) => { const e = document.getElementById(id); return e ? Math.round(e.getBoundingClientRect().height) : 0; };
-      const first = lis[0], sign = first?.querySelector('[id^="sign-"]');
+      const first = lis[0];
       return { rows: lis.length, labelled: lis.every((l) => !!l.getAttribute('aria-label')), table: !!fa.querySelector('table'), doc: document.documentElement.scrollWidth, fa: fa.scrollWidth,
-        tall: [hgt('free-agents-sort'), hgt('free-agents-sort-dir'), hgt('free-agents-view-rows'), hgt('free-agents-view-compare'), sign ? Math.round(sign.getBoundingClientRect().height) : 0],
-        line: first?.querySelector('.pr-line')?.textContent ?? '', sign: sign?.id ?? null, count: document.getElementById('free-agents-count')?.textContent ?? '' };
+        tall: [hgt('free-agents-sort'), hgt('free-agents-sort-dir'), hgt('free-agents-view-rows'), hgt('free-agents-view-compare')],
+        line: first?.querySelector('.pr-line')?.textContent ?? '', first: first?.id.replace(/^free-agents-row-/, '') ?? null, count: document.getElementById('free-agents-count')?.textContent ?? '' };
     });
     const a = await look();
-    const ok1 = a.rows > 0 && a.labelled && !a.table && a.doc <= 360 && a.fa <= 360 && a.tall.every((x) => x >= 44);
+    // Audit pass 3: Sign is in the agent's sheet, opened by a tap on the row.
+    if (a.first) await talentRow(page, a.first);
+    a.sign = await page.evaluate((x) => { const b = document.querySelector(`#talent-sheet [id="sign-${x}"]`); return b ? { id: b.id, h: Math.round(b.getBoundingClientRect().height) } : null; }, a.first);
+    const ok1 = a.rows > 0 && a.labelled && !a.table && a.doc <= 360 && a.fa <= 360 && a.tall.every((x) => x >= 44) && (a.sign?.h ?? 0) >= 44;
     const ok2 = /Ring \S+ · Talk \S+ · Look \S+/.test(a.line);
-    if (a.sign) await page.click(`#${a.sign}`);
-    const pressed = a.sign ? await page.getAttribute(`#${a.sign}`, 'aria-pressed') : null;
+    if (a.sign) await page.click(`#${a.sign.id}`);
+    const pressed = a.sign ? await page.getAttribute(`#${a.sign.id}`, 'aria-pressed') : null;
+    if (await page.raw.$('#talent-sheet-close')) await page.click('#talent-sheet-close');
     const bolds = () => page.$$eval('#free-agents .phone-rows > li', (ls) => ls.map((l) => [...l.querySelectorAll('.pr-line b')].map((b) => b.textContent)));
     await page.selectOption('#free-agents-sort', 'talk');
     const talk = await bolds();
     await page.selectOption('#free-agents-sort', 'age');
     const age = await page.$$eval('#free-agents .phone-rows > li .pr-line', (ls) => ls.map((l) => { const b = l.querySelectorAll('b'); const last = l.lastElementChild; return b.length === 1 && last === b[0] ? b[0].textContent : null; }));
     await page.click('#free-agents-view-compare');
+    await allColumns(page); // audit pass 3: Compare shows the view's columns; Age is in Scouting and All attributes
     const cmp = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), rows: !!document.querySelector('#free-agents .phone-rows'), sort: document.querySelector('#free-agents th:has(#free-agents-sort-age)')?.getAttribute('aria-sort') ?? null, sel: !!document.getElementById('free-agents-sort')?.offsetParent }));
     await page.reload();
     await continueRun(page);
@@ -14457,10 +14526,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok8 = !desk.toggle && !desk.sort && desk.table;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && errors.length === 0, `Free agents at 360 px: rows, Sign, Sort, Compare, rotation, and the desktop unchanged (${JSON.stringify({ a, pressed, talk: talk.slice(0, 2), age: age.slice(0, 2), cmp, kept, back, c360, wide, narrow, desk, errors })})`);
   }
-  // 238. The Roster at 360 px (Management at 360, D227): no sideways scroll; line 2 the side, grades and Star Power; ⋯
-  // (44 px) holds the row's Turn and Release, closes on Escape with focus back on it, and after a Turn the row reads
-  // "face → heel this week" with focus on its ⋯; one menu open at a time; with Underpaid on the deal leads line 2 and
-  // Raise sits on the row; off the Office step no ⋯; and on Hard line 2's Ring, Talk and SP are the table's own text.
+  // 238. The Roster at 360 px (Management at 360, D227): no sideways scroll; line 2 the side, grades and Star Power. Since
+  // audit pass 3 a tap opens the wrestler's sheet, which holds Turn (44 px) and Release and closes on Escape with focus
+  // back on the row; after a Turn the row reads "face → heel this week"; with Underpaid on the deal leads line 2 and
+  // Raise is in the sheet; off the Office step the sheet says when; and on Hard line 2's Ring, Talk and SP are the table's own text.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 360, height: 780 });
@@ -14472,40 +14541,43 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toRoster();
     const a = await page.evaluate(() => {
       const rb = document.getElementById('roster-board');
-      const lines = [...rb.querySelectorAll('.phone-rows > li .pr-line')].map((l) => l.textContent);
-      const btns = [...rb.querySelectorAll('[id^="roster-board-menu-"]:not([id$="-list"])')].map((b) => b.id.replace(/^roster-board-menu-/, ''));
-      return { doc: document.documentElement.scrollWidth, rb: rb.scrollWidth, lines: lines.slice(0, 3), linesOk: lines.length > 0 && lines.every((l) => /^(face|heel)/.test(l) && /Ring /.test(l) && /Talk /.test(l) && /Look /.test(l) && /SP /.test(l)), menus: btns };
+      const lis = [...rb.querySelectorAll('.phone-rows > li')];
+      const lines = lis.map((l) => l.querySelector('.pr-line')?.textContent ?? '');
+      return { doc: document.documentElement.scrollWidth, rb: rb.scrollWidth, lines: lines.slice(0, 3), linesOk: lines.length > 0 && lines.every((l) => /^(face|heel)/.test(l) && /Ring /.test(l) && /Talk /.test(l) && /Look /.test(l) && /SP /.test(l)),
+        ids: lis.map((l) => l.id.replace(/^roster-board-row-/, '')), menus: rb.querySelectorAll('.row-menu-btn').length };
     });
-    const first = a.menus.find((x) => x !== who) ?? a.menus[0], second = a.menus.find((x) => x !== first);
-    const m1 = `#roster-board-menu-${first}`;
-    const tall = await page.$eval(m1, (b) => Math.round(b.getBoundingClientRect().height));
-    await page.click(m1);
-    const opened = { exp: await page.getAttribute(m1, 'aria-expanded'), turn: await page.isVisible(`#turn-${first}`), rel: await page.isVisible(`#release-${first}`) };
+    // Audit pass 3: no ⋯ on the rows; a tap opens the wrestler's sheet, which holds Turn and Release.
+    const first = a.ids.find((x) => x !== who) ?? a.ids[0];
+    await talentRow(page, first);
+    const tall = await page.$eval(`#talent-sheet #turn-${first}`, (b) => Math.round(b.getBoundingClientRect().height)).catch(() => 0);
+    const opened = { sheet: !!(await page.raw.$('dialog#talent-sheet[open]')), turn: await page.isVisible(`#turn-${first}`), rel: await page.isVisible(`#release-${first}`) };
     await page.keyboard.press('Escape');
-    const esc = { turn: await page.isVisible(`#turn-${first}`), exp: await page.getAttribute(m1, 'aria-expanded'), focus: await page.evaluate(() => document.activeElement?.id) };
-    await page.click(m1);
+    await page.waitForTimeout(200);
+    const esc = { sheet: !!(await page.raw.$('dialog#talent-sheet[open]')), focus: await page.evaluate(() => document.activeElement?.id) };
+    await talentRow(page, first);
     await page.click(`#turn-${first}`);
-    const turned = { line: await page.textContent(`#roster-board-row-${first} .pr-line`), menu: await page.isVisible(`#turn-${first}`), focus: await page.evaluate(() => document.activeElement?.id) };
-    await page.click(m1);
-    if (second) await page.click(`#roster-board-menu-${second}`);
-    const open = await page.$$eval('.row-menu:not([hidden])', (ms) => ms.map((m) => m.id));
-    if (second) await page.click(`#roster-board-menu-${second}`);
-    // Underpaid on: the deal leads, Raise on the row.
+    const turnedIn = { sheet: !!(await page.raw.$('dialog#talent-sheet[open]')), label: await page.textContent(`#turn-${first}`) };
+    await page.click('#talent-sheet-close');
+    const turned = { ...turnedIn, line: await page.textContent(`#roster-board-row-${first} .pr-line`), focus: await page.evaluate(() => document.activeElement?.id) };
+    // Underpaid on: the deal leads line 2; Raise is in the sheet.
     let under = null;
     if (who) {
       await page.click('#roster-board-chip-short');
       const line = await page.textContent(`#roster-board-row-${who} .pr-line`);
-      const onRow = await page.$$eval(`#roster-board-row-${who} .pr-acts #raise-${who}`, (b) => b.length);
+      await talentRow(page, who);
+      const inSheet = await page.$$eval(`#talent-sheet #raise-${who}`, (b) => b.length);
       await page.click(`#raise-${who}`);
-      under = { line, onRow, pressed: await page.getAttribute(`#raise-${who}`, 'aria-pressed'), sw: await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('roster-board').scrollWidth]) };
+      under = { line, inSheet, pressed: await page.getAttribute(`#raise-${who}`, 'aria-pressed'), sw: await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('roster-board').scrollWidth]) };
+      await page.click('#talent-sheet-close');
       await page.click('#roster-board-chip-short');
     }
-    // Off the Office step: no ⋯.
+    // Off the Office step: the sheet holds no Turn or Release, and says when they can be done.
     await toWeek(page);
     await page.click('#confirm-owner');
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await toRoster();
-    const offStep = await page.$$eval('[id^="roster-board-menu-"]', (b) => b.length);
+    await talentRow(page, first);
+    const offStep = { acts: await page.$$eval('#talent-sheet [id^="turn-"], #talent-sheet [id^="release-"]', (b) => b.length), closed: !!(await page.raw.$('#talent-sheet #talent-panel-closed')) };
     await ctx.close();
     // Hard: line 2's Ring, Talk and SP are the Compare cells' own text.
     const x = await fresh(browser);
@@ -14519,6 +14591,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await x.page.raw.waitForSelector('#roster-board .phone-rows', { timeout: 10000 });
     const bits = await x.page.$eval('#roster-board .phone-rows > li .pr-line', (l) => Object.fromEntries([...l.querySelectorAll('.pr-bit')].map((b) => b.textContent).map((t) => [t.split(' ')[0], t.slice(t.indexOf(' ') + 1)])));
     await x.page.click('#roster-board-view-compare');
+    await allColumns(x.page); // audit pass 3: Ring and Talk are in Scouting and All attributes
     const cells = await x.page.evaluate(() => {
       const heads = [...document.querySelectorAll('#roster-board thead th')];
       const at = (k) => heads.findIndex((th) => th.querySelector(`#roster-board-sort-${k}`));
@@ -14527,12 +14600,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     const hardErrors = x.errors;
     await x.ctx.close();
-    const ok = a.doc <= 360 && a.rb <= 360 && a.linesOk && tall >= 44 && opened.exp === 'true' && opened.turn && opened.rel && !esc.turn && esc.exp === 'false' && esc.focus === `roster-board-menu-${first}`
-      && /^(face → heel|heel → face) this week/.test(turned.line) && !turned.menu && turned.focus === `roster-board-menu-${first}`
-      && (!second || (open.length === 1 && open[0] === `roster-board-menu-${second}-list`))
-      && !!under && /^\$/.test(under.line) && /pts · to week/.test(under.line) && /Underpaid/.test(under.line) && under.onRow === 1 && under.pressed === 'true' && under.sw[0] <= 360 && under.sw[1] <= 360
-      && offStep === 0 && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.SP === cells.SP;
-    check(ok && errors.length === 0 && hardErrors.length === 0, `the Roster at 360 px: ⋯ holds the table's buttons, Underpaid puts Raise on the row (${JSON.stringify({ a, first, second, tall, opened, esc, turned, open, under, offStep, bits, cells, errors, hardErrors })})`);
+    const ok = a.doc <= 360 && a.rb <= 360 && a.linesOk && a.menus === 0 && tall >= 44 && opened.sheet && opened.turn && opened.rel && !esc.sheet && esc.focus === `roster-board-row-${first}`
+      && /^(face → heel|heel → face) this week/.test(turned.line) && turned.focus === `roster-board-row-${first}`
+      && !!under && /^\$/.test(under.line) && /pts · to week/.test(under.line) && /Underpaid/.test(under.line) && under.inSheet === 1 && under.pressed === 'true' && under.sw[0] <= 360 && under.sw[1] <= 360
+      && offStep.acts === 0 && offStep.closed && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.SP === cells.SP;
+    check(ok && errors.length === 0 && hardErrors.length === 0, `the Roster at 360 px: the row's sheet holds its buttons, Underpaid puts Raise in it (${JSON.stringify({ a, first, tall, opened, esc, turned, under, offStep, bits, cells, errors, hardErrors })})`);
   }
   // 239. Feuds at 360 px (Management at 360, D227): no sideways scroll; line 2 heat, weeks built, status and where it's
   // booked, line 1 at most one badge; Book this feud books it as on a desktop; the name opens the plan as a full-width
@@ -16491,6 +16563,203 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok2 = !!out.call.winner && out.marked === out.call.winner;
     check(ok1 && ok2 && out.errors.length === 0,
       `the booker's main event is his call: his called pair is the booker's pairing ${ok1}, his winner marked on it ${ok2} (${JSON.stringify(out)})`);
+  }
+  // 263. Talent's views and panel (audit pass 3): Talent opens on the Booking view (Style and Star Power, no Ring);
+  // Scouting (Ring, Talk, Look, Potential) is remembered across a reload; Arrow, End and Home move along the views;
+  // Underpaid switches to Contracts; no turn or release buttons in the table; a row opens the panel beside it with the
+  // name, side, Turn, Open file and Start a feud (or why not); Escape returns focus to the row; Open file opens the Talent File; and a free agent's
+  // panel holds Sign.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    const toTalent = async () => { await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster'); await page.raw.waitForSelector('#roster-board', { timeout: 10000 }); };
+    const cols = () => page.evaluate(() => ['style', 'star', 'ring', 'talk', 'look', 'pot'].filter((k) => document.getElementById(`roster-board-sort-${k}`)));
+    const sel = () => page.evaluate(() => document.querySelector('#talent-views [aria-selected="true"]')?.id ?? null);
+    await toTalent();
+    out.open = { sel: await sel(), cols: await cols() };
+    if (await page.raw.$('#talent-view-scouting')) await page.raw.click('#talent-view-scouting');
+    out.scouting = { sel: await sel(), cols: await cols() };
+    await page.reload();
+    await continueRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    await toTalent();
+    out.reloaded = await sel();
+    out.keys = [];
+    if (await page.raw.$('#talent-view-scouting')) {
+      await page.evaluate(() => document.getElementById('talent-view-scouting')?.focus());
+      for (const k of ['ArrowRight', 'End', 'Home']) {
+        await page.keyboard.press(k);
+        await page.waitForTimeout(150);
+        out.keys.push(await page.evaluate(() => [document.activeElement?.id ?? null, document.querySelector('#talent-views [aria-selected="true"]')?.id ?? null]));
+      }
+    }
+    if (await page.raw.$('#roster-board-chip-short')) {
+      await page.raw.click('#roster-board-chip-short');
+      out.underpaid = await sel();
+      await page.raw.click('#roster-board-chip-short');
+    }
+    out.rowButtons = await page.evaluate(() => document.querySelectorAll('#roster-board-body button[id^="turn-"], #roster-board-body [id^="release-"]').length);
+    const id = await page.evaluate(() => document.querySelector('#roster-board-body tr[data-id]')?.dataset.id ?? null);
+    out.id = id;
+    if (id) {
+      await page.raw.click(`#roster-board-body tr[data-id="${id}"] td:nth-child(3)`);
+      await page.waitForTimeout(200);
+      out.panel = await page.evaluate((x) => {
+        const p = document.getElementById('talent-panel');
+        const row = document.querySelector(`#roster-board-body tr[data-id="${x}"]`);
+        return p ? { text: p.textContent.replace(/\s+/g, ' ').slice(0, 300), side: p.querySelector('.side-mark')?.textContent.trim() ?? null, turn: p.querySelector(`#turn-${x}`)?.textContent.trim() ?? null, file: !!p.querySelector('#talent-open-file'), feud: !!p.querySelector('#talent-start-feud') || !!p.querySelector('#talent-feud-why'), selected: row?.getAttribute('aria-selected') ?? null, inPanel: p.contains(document.activeElement) } : null;
+      }, id);
+      out.name = await page.evaluate((x) => document.querySelector(`#roster-board-body tr[data-id="${x}"] .tw-ring`)?.textContent.trim() ?? null, id);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(150);
+      out.escFocus = await page.evaluate(() => [document.activeElement?.tagName ?? null, document.activeElement?.dataset?.id ?? null]);
+      if (await page.raw.$('#talent-open-file')) {
+        await page.raw.click('#talent-open-file');
+        await page.waitForTimeout(300);
+        out.file = await page.evaluate(() => !!document.querySelector('dialog#file-dialog.talent-file[open]'));
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+      }
+    }
+    await page.raw.click('#talent-tab-free');
+    await page.raw.waitForSelector('#free-agents', { timeout: 10000 });
+    const fid = await page.evaluate(() => document.querySelector('#free-agents-body tr[data-id]')?.dataset.id ?? null);
+    out.fid = fid;
+    if (fid) {
+      await page.raw.click(`#free-agents-body tr[data-id="${fid}"] td:first-child`);
+      await page.waitForTimeout(200);
+      out.sign = await page.evaluate((x) => !!document.querySelector(`#talent-panel [id="sign-${x}"]`), fid);
+    }
+    out.errors = errors;
+    await ctx.close();
+    const ok1 = out.open.sel === 'talent-view-booking' && out.open.cols.includes('style') && out.open.cols.includes('star') && !out.open.cols.includes('ring');
+    const ok2 = out.scouting.sel === 'talent-view-scouting' && ['ring', 'talk', 'look', 'pot'].every((k) => out.scouting.cols.includes(k)) && out.reloaded === 'talent-view-scouting';
+    const ok3 = JSON.stringify(out.keys) === JSON.stringify([['talent-view-contracts', 'talent-view-contracts'], ['talent-view-all', 'talent-view-all'], ['talent-view-booking', 'talent-view-booking']]);
+    const ok4 = out.underpaid === 'talent-view-contracts' && out.rowButtons === 0;
+    const ok5 = !!out.panel && !!out.name && out.panel.text.includes(out.name) && /^(face|heel)$/i.test(out.panel.side ?? '') && /^Turn (heel|face)$/.test(out.panel.turn ?? '') && out.panel.file && out.panel.feud && out.panel.selected === 'true' && out.panel.inPanel
+      && out.escFocus[0] === 'TR' && out.escFocus[1] === out.id && out.file === true;
+    const ok6 = out.sign === true;
+    check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && out.errors.length === 0,
+      `Talent's views and panel: Booking first ${ok1}, Scouting remembered ${ok2}, keys ${ok3}, Underpaid to Contracts and no row buttons ${ok4}, the panel ${ok5}, Sign on a free agent ${ok6} (${JSON.stringify(out)})`);
+  }
+  // 264. Talent on a phone (audit pass 3): the rows keep the phone layout with no ⋯; a tap opens the wrestler's sheet with
+  // the actions; Close shuts it with focus back on the row; and at 360 px nothing scrolls sideways.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster');
+    await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+    out.rows = await page.evaluate(() => document.querySelectorAll('#roster-board .phone-rows > li').length);
+    out.menus = await page.evaluate(() => document.querySelectorAll('#roster-board .row-menu-btn').length);
+    const id = await page.evaluate(() => document.querySelector('#roster-board .phone-rows > li')?.id.replace(/^roster-board-row-/, '') ?? null);
+    out.id = id;
+    if (id) {
+      await page.raw.click(`#roster-board-row-${id} .pr-line`);
+      await page.waitForTimeout(300);
+      out.sheet = await page.evaluate((x) => { const d = document.querySelector('dialog#talent-sheet[open]'); return d ? { turn: !!d.querySelector(`#turn-${x}`), close: !!d.querySelector('#talent-sheet-close'), w: Math.round(d.getBoundingClientRect().width) } : null; }, id);
+      if (out.sheet?.close) {
+        await page.raw.click('#talent-sheet-close');
+        await page.waitForTimeout(300);
+        out.closed = await page.evaluate(() => [!document.querySelector('dialog#talent-sheet[open]'), document.activeElement?.id ?? null]);
+      }
+    }
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.waitForTimeout(300);
+    out.sw = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    out.errors = errors;
+    await ctx.close();
+    const ok = out.rows > 0 && out.menus === 0 && !!out.sheet && out.sheet.turn && out.sheet.close && !!out.closed && out.closed[0] && out.closed[1] === `roster-board-row-${id}` && out.sw[0] <= out.sw[1];
+    check(ok && out.errors.length === 0, `Talent on a phone: no ⋯, a tap opens the sheet, Close returns to the row, no sideways scroll (${JSON.stringify(out)})`);
+  }
+  // 265. Talent's views keep the list's order (audit pass 3 review): a view without the sorted column still sorts by it
+  // (roster by Star Power in Scouting, free agents by Ring in Booking), in the same order the All view shows, with no
+  // arrow on Wrestler; and on territory 24 a wrestler already in a feud gets no Start a feud button, with the reason
+  // beside it, while a free one gets the button.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page, 24);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster');
+    await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+    const order = (b) => page.evaluate((x) => [...document.querySelectorAll(`#${x}-body tr[data-id]`)].map((r) => r.dataset.id), b);
+    const nameSort = (b) => page.evaluate((x) => document.getElementById(`${x}-sort-name`)?.closest('th')?.getAttribute('aria-sort') ?? null, b);
+    await page.raw.click('#talent-view-scouting');
+    out.scouting = await order('roster-board');
+    out.scoutingArrow = await nameSort('roster-board');
+    await page.raw.click('#talent-view-all');
+    out.rosterAll = await order('roster-board');
+    // Every roster row's panel: its Feud line, and whether Start a feud is offered (or why not).
+    out.feuds = [];
+    for (const id of out.rosterAll) {
+      await page.raw.click(`#roster-board-body tr[data-id="${id}"] td:nth-child(3)`);
+      await page.waitForTimeout(80);
+      out.feuds.push(await page.evaluate((x) => {
+        const p = document.getElementById('talent-panel');
+        const dt = [...p.querySelectorAll('.tp-facts dt')].find((e) => e.textContent === 'Feud');
+        return { id: x, feud: dt?.nextElementSibling?.textContent.trim() ?? null, btn: !!p.querySelector('#talent-start-feud'), why: p.querySelector('#talent-feud-why')?.textContent.trim() ?? null };
+      }, id));
+    }
+    await page.keyboard.press('Escape');
+    await page.raw.click('#talent-view-booking');
+    await page.raw.click('#talent-tab-free');
+    await page.raw.waitForSelector('#free-agents', { timeout: 10000 });
+    out.freeBooking = await order('free-agents');
+    out.freeArrow = await nameSort('free-agents');
+    await page.raw.click('#talent-view-all');
+    out.freeAll = await order('free-agents');
+    out.errors = errors;
+    await ctx.close();
+    const same = (a, b) => a.length > 1 && JSON.stringify(a) === JSON.stringify(b);
+    const ok1 = same(out.scouting, out.rosterAll) && out.scoutingArrow === null;
+    const ok2 = same(out.freeBooking, out.freeAll) && out.freeArrow === null;
+    const feuding = out.feuds.filter((f) => f.feud && f.feud !== 'None');
+    const ok3 = feuding.length > 0 && feuding.every((f) => !f.btn && !!f.why) && out.feuds.some((f) => f.btn);
+    check(ok1 && ok2 && ok3 && out.errors.length === 0,
+      `Talent's views keep the order: roster Scouting as All ${ok1}, free agents Booking as All ${ok2}; no Start a feud for a feuding wrestler, with why ${ok3} (${JSON.stringify(out)})`);
+  }
+  // 266. A phone's Start a feud leaves Talent with nothing picked (audit pass 3 review, territory 24): coming back to
+  // Talent shows the rows, not the sheet.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await newRun(page, 24);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    const toTalent = async () => { await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster'); await page.raw.waitForSelector('#roster-board', { timeout: 10000 }); };
+    await toTalent();
+    const ids = await page.evaluate(() => [...document.querySelectorAll('#roster-board .phone-rows > li')].map((li) => li.id.replace(/^roster-board-row-/, '')));
+    for (const id of ids) {
+      await page.raw.click(`#roster-board-row-${id} .pr-line`);
+      await page.waitForTimeout(150);
+      if (await page.raw.$('dialog#talent-sheet[open] #talent-start-feud')) { out.id = id; break; }
+      await page.raw.click('#talent-sheet-close');
+      await page.waitForTimeout(100);
+    }
+    if (out.id) {
+      await page.raw.click('#talent-start-feud');
+      await page.waitForTimeout(300);
+      out.feuds = await page.evaluate(() => !!document.getElementById('feud-start-title'));
+      await page.raw.click('#tab-roster');
+      await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+      await page.waitForTimeout(300);
+      out.back = await page.evaluate(() => ({ sheet: !!document.querySelector('dialog#talent-sheet[open]'), rows: document.querySelectorAll('#roster-board .phone-rows > li').length }));
+    }
+    out.errors = errors;
+    await ctx.close();
+    const ok = !!out.id && out.feuds === true && !!out.back && !out.back.sheet && out.back.rows > 0;
+    check(ok && out.errors.length === 0, `a phone's Start a feud leaves nothing picked: back on Talent, no sheet (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();
