@@ -1,6 +1,6 @@
 /** The broadcast desk's words (the text pilot, TEXT-PLAN §4): choices named by what they do, audiences against a target. */
 import { describe, expect, it } from 'vitest';
-import { airNote, airWhen, choiceTitle, reachText } from '../src/broadcast-copy';
+import { airNote, airWhen, choiceTitle, counterTarget, reachText } from '../src/broadcast-copy';
 
 describe('the broadcast desk', () => {
   it('names each choice by what it does', () => {
@@ -23,5 +23,12 @@ describe('the broadcast desk', () => {
     expect(airWhen('Saturday 11:00–11:30 p.m.', 'Tuesday', null)).toBe('goes out Saturday 11:00–11:30 p.m., taped Tuesday');
     expect(airNote(null, 'Mon', 'Harbor City')).toBe('Live Mon from Harbor City');
     expect(airNote('Saturday 7:00–8:00 p.m.', 'Mon', 'Harbor City')).toBe('Taped Mon in Harbor City for Saturday 7:00–8:00 p.m.');
+  });
+  it('the counter week\'s target: gone after an outright accept, "your counter" only with one out (the TV audit)', () => {
+    expect(counterTarget({ recordWeek: false, accepted: false, counterOut: true }, 22.5)).toBeNull();
+    expect(counterTarget({ recordWeek: true, accepted: true, counterOut: false }, 22.5)).toBeNull();
+    expect(counterTarget({ recordWeek: true, accepted: true, counterOut: true }, 22.5)).toBeNull();
+    expect(counterTarget({ recordWeek: true, accepted: false, counterOut: true }, 22.5)).toBe('This week\'s audience answers your counter: 22.5 or better.');
+    expect(counterTarget({ recordWeek: true, accepted: false, counterOut: false }, 22.5)).toBe('This week\'s audience goes on the record a counter is judged by: 22.5 or better.');
   });
 });

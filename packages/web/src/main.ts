@@ -85,7 +85,7 @@ import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
 import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
-import { airNote, airWhen, choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
+import { airNote, airWhen, choiceTitle, counterTarget, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -13473,9 +13473,10 @@ function planPick(d: BroadcastDecision): { id: BidsPlanId; pick: BroadcastPick; 
   const pick = bidsBroadcast(f.p.id, f.a.fig, d.card.matches, hour ? 2 : 1, { ...(f.p.face ? { face: f.p.face } : {}), behind: f.p.checkpoint?.state === 'behind' });
   if (!pick) return null;
   const record = f.p.checkpoint?.metric === 'record';
-  const why = record ? 'this week\'s audience answers your counter, so the biggest stars\' bout that settles none of the Classic\'s likely headliners, and the best talker on the card.'
-    : f.p.id === 'face' ? `keeps ${f.p.face ? nameOf(f.p.face) : 'the plan\'s wrestler'} on the air, his bout and his interview, and never the Classic's main event.`
-    : f.p.checkpoint?.state === 'behind' ? 'the main event, with its less known man talking, so the new market knows both.'
+  const bw = game!.answers.owner?.bids, said = bw?.accept ? '' : `${game!.world.bids?.counter || bw?.counter ? 'this week\'s audience answers your counter' : 'this week\'s audience goes on the record a counter is judged by'}, so `;
+  const why = record ? `${said}the biggest stars' bout that settles none of the Classic's likely headliners, and the best talker on the card.`
+    : f.p.id === 'face' ? `keeps ${f.p.face ? nameOf(f.p.face) : 'the plan\'s wrestler'} on the air, in a bout and the interview, and never the Classic's main event.`
+    : f.p.checkpoint?.state === 'behind' ? 'the main event, with its less known wrestler talking, so the new market knows both.'
     : 'the main event and the card\'s biggest star talking, so the new market learns the faces on top.';
   return { id: f.p.id, pick, why };
 }
@@ -13509,7 +13510,10 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const status = [rc ? `judged weeks ${wkNo(rc.first)}–${wkNo(rc.by)} at ${score2(RENEW_BAR)}` : null, prev && prev.week === wk - 1 ? `last week ${prev.audience.toFixed(1)}` : null];
   // The counter week (the Television Bids): this week's audience answers the counter, on every level.
   const bidsFig = bidsRun() && game!.world.bids ? bidsFiguresOf(game!.world, C, game!.scenario.startCash, barsOf(TV_BIDS, game!.world)) : null;
-  const counterWeek = !!bidsFig && bidsRecordWeek(bidsFig);
+  // Not once the owner takes an offer outright this week (the TV audit): the letters are answered, the record no longer counts.
+  const bidsWord = game!.answers.owner?.bids;
+  const target = counterTarget({ recordWeek: !!bidsFig && bidsRecordWeek(bidsFig), accepted: !!bidsWord?.accept, counterOut: !!(game!.world.bids?.counter || bidsWord?.counter) }, COUNTER_BAR);
+  const counterWeek = target !== null;
   const outlookOf = (p: BroadcastPick) => { const o = audienceOutlook(d, p); return counterWeek && o && !blind() ? `Audience about ${audienceReach(o, COUNTER_BAR)}` : outlookText(o); };
   const planNow = planPick(d);
   // Easy marks the plan's pick on the desk's rows (a followed plan is Easy's only).
@@ -13587,7 +13591,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { class: 'label', id: 'broadcast-phase' }, phase.label), ` · broadcast ${ep}`, status.filter(Boolean).map((x) => ` · ${x}`)),
       phase.note && !phase.judged ? h('p', { class: 'note' }, phase.note) : null,
       needs ? h('p', { id: 'broadcast-need' }, needs) : null,
-      counterWeek ? h('p', { id: 'broadcast-target' }, `This week's audience answers your counter: ${COUNTER_BAR.toFixed(1)} or better.`) : null),
+      target ? h('p', { id: 'broadcast-target' }, target) : null),
     septemberLeadUp(tv, wk),
     // How television works, open until the first episode has aired, folded after (TEXT-PLAN §4).
     h('details', { class: easy ? 'bc-stakes' : 'note', id: 'broadcast-stakes', open: !tv.episodes.length && !game!.reports.some((r) => r.tv?.episode) },
