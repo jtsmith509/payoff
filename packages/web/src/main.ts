@@ -109,6 +109,7 @@ import { callsFor, underpaidGroups } from './hub/calls';
 import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
 import { PHONE_QUERY, phoneLine, sortChoices, viewOf, type BoardView, type PhoneItem } from './phone-rows';
+import { FREE_VIEW_COLUMNS, rememberedView, TALENT_VIEW_KEY, TALENT_VIEWS, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
 
 const C = loadPinnedConstants();
@@ -2693,11 +2694,12 @@ function renderScreen(): void {
   // A screen without the ring shot ends the results visit: the next one tries the painted finish afresh (a pixel fallback, a failed file).
   if (!app.querySelector('#ring-moment')) { finishPixel.clear(); finishNoted.clear(); retryFailed(); }
   // A feud's plan on a phone (D227): its sheet opens over the board; focus stays inside it.
-  const sheet = document.getElementById('feud-sheet') as HTMLDialogElement | null;
+  // A wrestler's sheet on a phone (audit pass 3) opens the same way, focus on the wrestler's name.
+  const sheet = document.querySelector<HTMLDialogElement>('dialog#feud-sheet, dialog#talent-sheet');
   if (sheet && !sheet.open) {
     sheet.showModal();
     // A dialog asked from inside the sheet (Pin a plan, a bout's record) opens over it below and takes the focus itself.
-    if (!focusAfter || !sheet.querySelector(`#${CSS.escape(focusAfter)}`)) focusAfter = dialogFor ? null : 'feud-sheet-title';
+    if (!focusAfter || !sheet.querySelector(`#${CSS.escape(focusAfter)}`)) focusAfter = dialogFor ? null : sheet.id === 'talent-sheet' ? 'talent-panel-title' : 'feud-sheet-title';
   }
   if (feedback) {
     const dlg = feedbackDialog();
@@ -5680,7 +5682,7 @@ function viewPanel(v: Exclude<View, 'home'>): HTMLElement {
   const boxed = (id: string, el: HTMLElement) => h('section', { class: 'book-panel', id }, el);
   const at = stepKindOf(step);
   const body = v === 'feuds' ? [boxed('feuds-board-panel', feudsBoard())]
-    : v === 'roster' ? [boxed('talent-panel', talentScreen())] : v === 'inbox' ? [inboxFile()] : v === 'books' ? [booksFile()]
+    : v === 'roster' ? [boxed('talent-screen', talentScreen())] : v === 'inbox' ? [inboxFile()] : v === 'books' ? [booksFile()]
     : v === 'circuit' ? [circuitPage()]
     // The Card and Office tabs (hub T5): the desk at their step; before it, what comes first; after it, the answer as
     // taken, read-only, with Change. Visiting never changes an answer.
@@ -6536,16 +6538,24 @@ document.addEventListener('click', (e) => {
  * A board's phone rows (D227): line 1 its own name cell and the row's actions, line 2 the figures as words. No new
  * information: every item is a cell's own text. `skip` names the columns line 1 already shows.
  */
+/** A board whose rows select one at a time (audit pass 3, Talent): the row's key, the one selected, and what picking does. */
+interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void }
+/** A selecting row's click and keys: a click on the row (not on a control inside it), Enter or Space on the row itself. */
+const selectRow = (key: string, pick: (key: string) => void) => ({
+  onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details')) pick(key); },
+  onkeydown: (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(key); } },
+});
 interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[] }
 /**
  * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
  * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
  */
-function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T> }): HTMLElement {
+function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T>; /** Rows that select (audit pass 3): a click, Enter or Space picks the row. */ select?: SimSelect<T>; /** After a filter chip changes (Talent's Underpaid opens Contracts). */ onFilters?: (on: readonly string[]) => void; /** The columns the table shows (Talent's views); phone Rows, which the views don't cover, still sort by every column. */ view?: (key: string) => boolean }): HTMLElement {
   const st = listStateOf(id, opts.sort, opts.dir ?? -1, opts.defaultOn);
   const limit = () => st.shown ?? opts.page ?? Infinity;
   const phone = opts.phone && phoneNow() ? opts.phone : null;
-  const choices = phone ? sortChoices(cols) : [];
+  const cols = opts.view ? allCols.filter((c) => opts.view!(c.key)) : allCols, rowsCols = allCols;
+  const choices = phone ? sortChoices(rowsCols) : [];
   const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => { st.sort = (e.target as HTMLSelectElement).value; st.dir = -1; keepListState(id); draw(); } }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
   const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { st.dir = st.dir === 1 ? -1 : 1; keepListState(id); draw(); } }) : null;
   const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
@@ -6559,8 +6569,11 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
     const groups = new Map<string, Array<SimFilter<T>>>();
     for (const f of on) groups.set(f.group ?? f.key, [...(groups.get(f.group ?? f.key) ?? []), f]);
     const q = st.q.trim().toLowerCase();
-    const col = cols.find((c) => c.key === st.sort && c.sort) ?? cols.find((c) => c.sort);
     const rowsView = phone !== null && viewOf(st) === 'rows';
+    const pool = rowsView ? rowsCols : cols;
+    const col = pool.find((c) => c.key === st.sort && c.sort) ?? pool.find((c) => c.sort);
+    // Which layout the body holds, for styles around the board (Talent hides its column views over phone rows).
+    body.dataset.view = rowsView ? 'rows' : 'table';
     if (phone) {
       views.forEach((b) => b.setAttribute('aria-pressed', String(b.id.endsWith(`-${viewOf(st)}`))));
       sortBox!.hidden = !rowsView;
@@ -6592,8 +6605,9 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
             btn!.setAttribute('aria-expanded', String(opening));
           } }, '⋯');
         }
-        return h('li', { class: 'phone-row', id: `${id}-row-${phone.key(r)}`, tabindex: -1, 'aria-label': phone.name(r),
-          onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && list && !list.hidden) { e.preventDefault(); e.stopPropagation(); closeRowMenus(null, true); } } },
+        const pickable = opts.select ? selectRow(opts.select.key(r), opts.select.pick) : null;
+        return h('li', { class: opts.select ? 'phone-row pickable' : 'phone-row', id: `${id}-row-${phone.key(r)}`, tabindex: opts.select ? 0 : -1, 'aria-label': phone.name(r), ...(pickable ? { onclick: pickable.onclick } : {}),
+          onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && list && !list.hidden) { e.preventDefault(); e.stopPropagation(); closeRowMenus(null, true); return; } pickable?.onkeydown(e); } },
           h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
           list,
           bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, b.text)])) : null,
@@ -6605,7 +6619,7 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
       h('caption', { class: 'visually-hidden' }, opts.caption),
       h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.cls ?? '', scope: 'col', 'aria-sort': c.sort && c.key === col?.key ? (st.dir === 1 ? 'ascending' : 'descending') : undefined, title: c.title },
         c.sort ? h('button', { class: 'th-sort', id: `${id}-sort-${c.key}`, 'aria-label': c.name ? `Sort by ${c.name}` : undefined, onclick: () => { if (st.sort === c.key) st.dir = st.dir === 1 ? -1 : 1; else { st.sort = c.key; st.dir = -1; } keepListState(id); draw(); } }, c.label, c.key === col?.key ? (st.dir === 1 ? ' ▲' : ' ▼') : '') : c.label)))),
-      h('tbody', {}, shown.map((r) => [h('tr', opts.rowId ? { id: opts.rowId(r), tabindex: -1 } : {}, cols.map((c) => h('td', { class: c.cls ?? '' }, c.cell(r)))),
+      h('tbody', {}, shown.map((r) => [h('tr', { ...(opts.rowId ? { id: opts.rowId(r), tabindex: -1 } : {}), ...(opts.select ? ((k) => ({ 'data-id': k, 'aria-selected': String(k === opts.select!.selected), tabindex: 0, class: 'pickable', ...selectRow(k, opts.select!.pick) }))(opts.select.key(r)) : {}) }, cols.map((c) => h('td', { class: c.cls ?? '' }, c.cell(r)))),
         ((f) => (f ? h('tr', { class: 'fold-row' }, h('td', { colspan: cols.length }, f)) : null))(opts.fold?.(r) ?? null)])))) : h('p', { class: 'note' }, opts.empty));
   };
   draw();
@@ -6616,6 +6630,7 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
         st.on = st.on.includes(f.key) ? st.on.filter((k) => k !== f.key) : [...st.on, f.key];
         (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(st.on.includes(f.key)));
         keepListState(id); draw();
+        opts.onFilters?.(st.on);
       } }, f.label)),
       count, sortBox, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null),
     body, more);
@@ -6805,6 +6820,19 @@ function rosterRows(): RosterRow[] | null {
 }
 /** The Talent screen's open tab (D128 H2). */
 let talentTab: 'roster' | 'free' | 'other' = 'roster';
+/** Talent's view (audit pass 3): which columns the table shows, remembered across visits where the browser allows. */
+let talentView: TalentView | null = null;
+const talentViewNow = (): TalentView => (talentView ??= rememberedView(() => localStorage.getItem(TALENT_VIEW_KEY)));
+function setTalentView(v: TalentView, focus = false): void {
+  talentView = v;
+  try { localStorage.setItem(TALENT_VIEW_KEY, v); } catch { /* not kept */ }
+  if (focus) focusAfter = `talent-view-${v}`;
+  render();
+}
+/** The wrestler open in Talent's panel (audit pass 3): on the roster tab or the free agents'. */
+let talentSelected: string | null = null;
+/** A wrestler's side as a marker (audit pass 3): face or heel, nothing before the debut settles it. */
+const sideMark = (a: string | undefined) => (a === 'face' || a === 'heel' ? h('span', { class: `side-mark side-${a}` }, a) : null);
 /** The Office decision, while it's this week's step: signing and releasing happen only then. */
 const officeStep = () => (step?.kind === 'decision' && step.decision.kind === 'owner' ? step.decision : null);
 /**
@@ -6852,12 +6880,17 @@ function talentScreen(): HTMLElement {
   const rows = rosterRows();
   const d = officeStep(), o = d ? weekOfficeDraft(d) : null;
   const pool = (d?.view ?? lastOwnerView)?.pool ?? [];
-  const tab = (id: typeof talentTab, label: string, n: number | null, locked = false) => h('button', { class: talentTab === id ? 'tab on' : 'tab', id: `talent-tab-${id}`, role: 'tab', 'aria-selected': String(talentTab === id), 'aria-pressed': String(talentTab === id), onclick: () => { talentTab = id; render(); } },
+  const tab = (id: typeof talentTab, label: string, n: number | null, locked = false) => h('button', { class: talentTab === id ? 'tab on' : 'tab', id: `talent-tab-${id}`, role: 'tab', 'aria-selected': String(talentTab === id), 'aria-pressed': String(talentTab === id), onclick: () => { talentTab = id; talentSelected = null; render(); } },
     locked ? ic('lock', 13) : null, label, n !== null ? h('span', { class: 'count' }, ` ${n}`) : null);
   // On Hard a grade sorts by its letter band, so equal-looking letters keep one order either way (Codex R12).
   const gv = (v: number) => (blind() ? bandRank(v) : v);
   const g = <T extends { r: OwnerRosterEntry }>(k: 'physicality' | 'storytelling' | 'persona') => (x: T, y: T) => gv(x.r.est[k]) - gv(y.r.est[k]);
-  const wrestlerCell = (r: OwnerRosterEntry, name: string) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, face(r.id, 28), h('span', { class: 'stack', style: 'gap: 0' }, h('span', { class: 'row', style: 'gap: 6px' }, who(r.id), titleOf(game?.world)?.holder === r.id ? h('span', { class: 'badge title-badge', id: `champion-${r.id}`, title: `Holds the ${titleOf(game?.world)!.name}` }, ic('trophy', 12), 'Champion') : null), r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note' }, r.legalName) : null));
+  // The row's wrestler (audit pass 3): portrait, ring name, the real name under it, and the side. The name opens the
+  // Talent File, as a name does everywhere (D119 item 11); anywhere else on the row opens the panel.
+  const champ = (id: string) => (titleOf(game?.world)?.holder === id ? h('span', { class: 'badge title-badge', id: `champion-${id}`, title: `Holds the ${titleOf(game?.world)!.name}` }, ic('trophy', 12), 'Champion') : null);
+  const wrestlerCell = (r: OwnerRosterEntry, name: string) => h('span', { class: 'row tw-cell', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 40), h('span', { class: 'stack', style: 'gap: 0' },
+    h('span', { class: 'row', style: 'gap: 6px' }, h('span', { class: 'tw-ring' }, who(r.id)), champ(r.id)),
+    r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note tw-legal' }, r.legalName) : null, sideMark(r.alignment)));
   const gradeCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => [
     { key: 'ring', label: [ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
     { key: 'talk', label: [ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
@@ -6889,6 +6922,59 @@ function talentScreen(): HTMLElement {
   // A mixed run's tables name each wrestler's division, and filter by it (D144).
   const divCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => (mixedGame() ? [{ key: 'division', label: 'Division', sort: (x: T, y: T) => (divOfId(x.r.id) < divOfId(y.r.id) ? -1 : divOfId(x.r.id) > divOfId(y.r.id) ? 1 : 0), cell: (x: T) => h('span', { class: `badge div-${divOfId(x.r.id)}` }, divOfId(x.r.id) === 'women' ? 'Women' : 'Men') }] : []);
   const divFilters = <T extends { r: OwnerRosterEntry }>() => (mixedGame() ? (['men', 'women'] as const).map((dv) => ({ key: dv, label: dv === 'women' ? 'Women' : 'Men', group: 'division', test: (x: T) => divOfId(x.r.id) === dv })) : []);
+  // The grade for the side the wrestler works now, and how long a deal has run short (audit pass 3's views).
+  const nowGrade = (r: OwnerRosterEntry) => (r.sides && (r.alignment === 'face' || r.alignment === 'heel') ? gv(r.sides[r.alignment]) : -99);
+  const gradeCol = <T extends { r: OwnerRosterEntry }>(): SimCol<T> => ({ key: 'grade', label: 'Grade', title: 'The booker\'s grade for the side the wrestler works now', cls: 'r', sort: (x: T, y: T) => nowGrade(x.r) - nowGrade(y.r), cell: (x: T) => (x.r.alignment === 'face' || x.r.alignment === 'heel' ? sideGrade(x.r, x.r.alignment) : h('span', { class: 'note' }, '—')) });
+  const shortCol: SimCol<RosterRow> = { key: 'short', label: 'Short', title: 'Weeks paid well under the wrestler\'s worth', cls: 'r num', sort: (x, y) => (x.r.deal?.weeksShort ?? 0) - (y.r.deal?.weeksShort ?? 0), cell: (x) => (x.r.deal && x.r.deal.weeksShort > 0 ? `${x.r.deal.weeksShort} week${x.r.deal.weeksShort === 1 ? '' : 's'}` : h('span', { class: 'note' }, '—')) };
+  // The view's columns (audit pass 3): the name always, a mixed run's division always, then the view's own.
+  const free = talentTab === 'free';
+  const offered = TALENT_VIEWS.filter((v) => !free || v.id in FREE_VIEW_COLUMNS);
+  const shownView: TalentView = offered.some((v) => v.id === talentViewNow()) ? talentViewNow() : 'booking';
+  const allow = free ? FREE_VIEW_COLUMNS[shownView] ?? null : VIEW_COLUMNS[shownView];
+  const inView = (key: string) => !allow || key === 'name' || key === 'division' || allow.includes(key);
+  const viewTabs = talentTab === 'other' ? null : h('div', { class: 'talent-views', id: 'talent-views', role: 'tablist', 'aria-label': 'Columns' },
+    offered.map((v, i) => h('button', { class: v.id === shownView ? 'view-tab on' : 'view-tab', id: `talent-view-${v.id}`, role: 'tab', 'aria-selected': String(v.id === shownView), tabindex: v.id === shownView ? 0 : -1,
+      onclick: () => setTalentView(v.id, true),
+      onkeydown: (e: KeyboardEvent) => {
+        const to = e.key === 'ArrowRight' ? offered[(i + 1) % offered.length] : e.key === 'ArrowLeft' ? offered[(i - 1 + offered.length) % offered.length] : e.key === 'Home' ? offered[0] : e.key === 'End' ? offered.at(-1) : null;
+        if (!to) return;
+        e.preventDefault();
+        setTalentView(to.id, true);
+      } }, v.label)));
+  // A row picks the wrestler for the panel (audit pass 3); focus goes to the panel's heading.
+  const pick = (key: string) => { talentSelected = key; focusAfter = 'talent-panel-title'; render(); };
+  /** The panel's insides for one wrestler: portrait, names, side and grade, the week, the deal, and what can be done. */
+  const panelFor = (r: OwnerRosterEntry, name: string): Child[] => {
+    const id = r.id, row = free ? null : rows?.find((x) => x.r.id === id) ?? null, week = d?.view.calendar.week ?? 0;
+    const a = r.alignment === 'face' || r.alignment === 'heel' ? r.alignment : null;
+    const fact = (k: string, v: Child) => [h('dt', {}, k), h('dd', {}, v)];
+    const office = (word: string) => h('p', { class: 'note', id: 'talent-panel-closed' }, `${word} happen at the Office step at the start of each week.`);
+    const acts: Child[] = free ? [d ? action('hire', id) : office('Signings')]
+      : d ? [r.status === 'away' ? null : turnButton(r, week, o!), r.status === 'away' ? null : raiseButton(r, week, o!, 'row'), r.status === 'active' ? action('release', id) : null] : [office('Turns, raises and releases')];
+    const feudBtn = free || r.status === 'away' ? null : h('button', { class: 'ghost', id: 'talent-start-feud', onclick: () => {
+      // Book a Feud (Start a feud) with this wrestler chosen: its list narrowed to the pairs the wrestler is in.
+      dropPanel(); view = 'feuds'; feudStart = { form: null };
+      listStateOf('feud-start-table', blind() ? 'heat' : 'stars', -1).q = name;
+      focusAfter = 'feud-start-title'; render();
+    } }, `Start a feud with ${name}`);
+    return [
+      h('div', { class: 'tp-head' }, face(id, 120), h('div', { class: 'stack', style: 'gap: 2px; min-width: 0' },
+        h('h3', { id: 'talent-panel-title', tabindex: -1 }, name), r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note' }, r.legalName) : null,
+        h('span', { class: 'row', style: 'gap: 6px' }, sideMark(r.alignment), a && r.sides ? h('span', { class: 'note' }, 'grade ', sideGrade(r, a)) : null), champ(id))),
+      h('dl', { class: 'tp-facts' },
+        fact('Style', styleShort(id)),
+        fact('Ring · Talk · Look', `${grade(r.est.physicality)} · ${grade(r.est.storytelling)} · ${grade(r.est.persona)}`),
+        fact('Star Power', String(Math.round(r.starPower))),
+        row ? fact('This week', row.out ? h('span', { class: 'bad' }, statusWord(id, r.status)) : row.slot ?? 'Not on the cards') : null,
+        row ? fact('Feud', row.feud ?? 'None') : null,
+        !free && r.deal ? fact('Deal', dealText(r, true)) : null,
+        free && r.ask ? fact('Asks', `${dollars(r.ask.guarantee)} · ${pointsText(r.ask.points)} pts`) : null,
+        free && al ? fact('Charge', dollars(al.charges[id] ?? 0)) : null),
+      h('div', { class: 'tp-acts row' }, acts),
+      h('div', { class: 'tp-links row' }, feudBtn,
+        h('button', { class: 'ghost', id: 'talent-open-file', onclick: () => { focusAfter = null; dialogFor = { kind: 'wrestler', id, back: 'talent-open-file' }; render(); } }, ic('files', 13), 'Open Talent File')),
+    ];
+  };
   let body: HTMLElement;
   const booked = bookedThisWeek();
   if (talentTab === 'roster') {
@@ -6899,6 +6985,7 @@ function talentScreen(): HTMLElement {
       ...divCols<RosterRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<RosterRow>(),
+      gradeCol<RosterRow>(),
       { key: 'face', label: 'Face', title: 'Work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.face) : -99) - (y.r.sides ? gv(y.r.sides.face) : -99), cell: (x) => sideGrade(x.r, 'face') },
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
@@ -6910,9 +6997,12 @@ function talentScreen(): HTMLElement {
         const wk = lastOwnerView?.history.at(-1)?.week, c = wk !== undefined ? checkFor(game?.pay, x.r.id, wk) : null;
         return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, title: 'Open last week\'s check and pay envelope', onclick: () => openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
       } },
-      ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, x.r.status === 'away' ? null : turnButton(x.r, d.view.calendar.week, o!), x.r.status === 'away' ? null : raiseButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
-    ], {
+      ...(rows?.some((x) => x.r.deal) ? [shortCol] : []),
+    ], { view: inView,
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
+      // A row opens the wrestler in the panel (audit pass 3); filtering Underpaid opens the Contracts view.
+      select: { key: (x) => x.r.id, selected: talentSelected, pick }, rowId: (x) => `roster-board-tr-${x.r.id}`,
+      onFilters: (on) => { const v = viewForFilters(on, talentViewNow()); if (v !== talentViewNow()) setTalentView(v); },
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
       filters: [
         { key: 'face', label: 'Face', group: 'side', test: (x) => x.r.alignment === 'face' },
@@ -6937,29 +7027,24 @@ function talentScreen(): HTMLElement {
             { key: 'feud', label: '', text: x.feud ? 'in a feud' : '' }, { key: 'slot', label: '', text: x.slot ? 'on the card' : '' },
             { key: 'out', label: '', text: x.out ? statusWord(x.r.id, x.r.status) : '' }, { key: 'short', label: '', text: short ? 'underpaid' : '' }];
         },
-        actions: (x, on) => {
-          if (!d) return { row: [], menu: [] };
-          const week = d.view.calendar.week, away = x.r.status === 'away';
-          const raise = away ? null : raiseButton(x.r, week, o!);
-          const turn = away ? null : turnButton(x.r, week, o!), release = x.r.status === 'active' ? action('release', x.r.id) : null;
-          return on.includes('short') ? { row: [raise], menu: [turn, release] } : { row: [], menu: [turn, raise, release] };
-        },
+        // The row's actions live in the wrestler's sheet (audit pass 3): a tap on the row opens it.
+        actions: () => ({ row: [], menu: [] }),
       },
     });
   } else if (talentTab === 'free') {
     type FreeRow = { r: OwnerRosterEntry; name: string };
-    const free: FreeRow[] = pool.map((r) => ({ r, name: r.name ?? nameOf(r.id) }));
-    body = simTable<FreeRow>('free-agents', free, [
+    const agents: FreeRow[] = pool.map((r) => ({ r, name: r.name ?? nameOf(r.id) }));
+    body = simTable<FreeRow>('free-agents', agents, [
       { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
       { key: 'side', label: 'Side', title: 'Face or heel; a newcomer\'s side is settled at the debut', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, '—') },
       styleCol<FreeRow>(),
       ...divCols<FreeRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<FreeRow>(),
-      ...(free.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
+      ...(agents.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
-      ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
-    ], { sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
+    ], { view: inView, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
+      select: { key: (x) => x.r.id, selected: talentSelected, pick }, rowId: (x) => `free-agents-tr-${x.r.id}`,
       // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
       phone: {
         key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name), skip: ['name'],
@@ -6969,7 +7054,7 @@ function talentScreen(): HTMLElement {
           ...(x.r.ask ? [{ key: 'ask', label: 'asks', text: `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` }] : []),
           ...(al ? [{ key: 'charge', label: 'charge', text: dollars(al.charges[x.r.id] ?? 0) }] : []),
         ],
-        actions: (x) => ({ row: d ? [action('hire', x.r.id)] : [], menu: [] }),
+        actions: () => ({ row: [], menu: [] }),
       } });
     // What's left while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
     // Said once above the table as a figure; how it works is in the help card (D208).
@@ -6984,7 +7069,39 @@ function talentScreen(): HTMLElement {
     d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
       : h('p', { class: 'note', id: 'talent-week' }, 'Signing and releasing happen at the Office step at the start of each week.'),
-    body);
+    talentMain(body));
+  /**
+   * The table with its views, and the selected wrestler (audit pass 3): beside the table on a wide screen, as a full-width
+   * sheet on a phone. Escape in the panel, or closing the sheet, puts focus back on the wrestler's row.
+   */
+  function talentMain(table: HTMLElement): HTMLElement {
+    if (talentTab === 'other') return table;
+    const board = free ? 'free-agents' : 'roster-board';
+    const hit = !talentSelected ? null : free ? ((r) => (r ? { r, name: r.name ?? nameOf(r.id) } : null))(pool.find((r) => r.id === talentSelected)) : rows?.find((x) => x.r.id === talentSelected) ?? null;
+    const rowEl = (k: string) => document.getElementById(`${board}-row-${k}`) ?? document.getElementById(`${board}-tr-${k}`);
+    // A panel button redraws the page: focus comes back to that button (Open file and Start a feud say where it goes).
+    const keepFocus = (e: Event) => { const b = (e.target as Element).closest('button[id]'); if (b) focusAfter = b.id; };
+    const phone = phoneNow();
+    if (phone) {
+      if (!hit) return h('div', { class: 'talent-main' }, viewTabs, table);
+      const dlg = h('dialog', { class: 'talent-sheet', id: 'talent-sheet', 'aria-labelledby': 'talent-panel-title', onclose: () => {
+        if (!dlg.isConnected) return;
+        const k = hit.r.id;
+        talentSelected = null; focusAfter = rowEl(k)?.id ?? null; render();
+      } },
+        h('div', { class: 'fs-head' }, h('div', { class: 'row', style: 'justify-content: flex-end' }, h('button', { class: 'ghost', id: 'talent-sheet-close', onclick: () => (dlg as HTMLDialogElement).close() }, 'Close'))),
+        h('div', { class: 'fs-body talent-side' }, panelFor(hit.r, hit.name)));
+      dlg.addEventListener('click', keepFocus, true);
+      return h('div', { class: 'talent-main' }, viewTabs, table, dlg);
+    }
+    const summary = free ? `${pool.length} free agent${pool.length === 1 ? '' : 's'} this week.` : rows ? `${rows.length} on the roster: ${rows.filter((x) => x.r.alignment === 'face').length} faces, ${rows.filter((x) => x.r.alignment === 'heel').length} heels; ${rows.filter((x) => x.slot).length} on this week's cards.` : '';
+    const aside = h('aside', { class: 'talent-side', id: 'talent-panel', 'aria-labelledby': 'talent-panel-title',
+      onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && hit) { e.preventDefault(); e.stopPropagation(); rowEl(hit.r.id)?.focus(); } } },
+      hit ? panelFor(hit.r, hit.name) : [h('h3', { id: 'talent-panel-title', tabindex: -1 }, 'Pick a wrestler'), h('p', { class: 'note', id: 'talent-panel-summary' }, summary),
+        h('p', { class: 'note' }, free ? 'Click a row to see the wrestler here, with Sign.' : 'Click a row to see the wrestler here, with what you can do this week.')]);
+    aside.addEventListener('click', keepFocus, true);
+    return h('div', { class: 'talent-main talent-split' }, h('div', { class: 'talent-table' }, viewTabs, table), aside);
+  }
 }
 
 /** His side, with a turn this week or one still coming round (D128 H4). */
