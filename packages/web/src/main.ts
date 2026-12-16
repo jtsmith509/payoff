@@ -74,6 +74,7 @@ import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finis
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
+import { bookersMarks, bookersPair } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { callLead, nextCall, type CallRecord } from './call-lead';
@@ -11324,12 +11325,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         else if (p.headliner && !running && tc && tc.start <= wk) add(x, y, 'Your headliner: start it this week');
         else if (p.headliner && running) add(x, y, 'Your headliner: keep it on the card');
       }
+      // On the main event the booker's pairing is the one he called (audit pass 3), while it can still be booked.
       const mine = suggestBout(assist, b.slots, b.active, C);
-      if (mine?.wrestlers) {
+      const his = bookersPair(b.active, base.matches.at(-1), (x, y) => free.has(x) && free.has(y) && canMeet(x, y), mine?.wrestlers as readonly [string, string] | undefined);
+      if (his) {
         // When the booker's pairing is already a card (the headliner, once it's the owner's feud), that card says so.
-        const same = cards.find((c) => pairKeyOf(c.a, c.b) === pairKeyOf(mine.wrestlers![0], mine.wrestlers![1]));
+        const same = cards.find((c) => pairKeyOf(c.a, c.b) === pairKeyOf(his[0], his[1]));
         if (same) same.label += ' · the booker\'s pairing too';
-        else add(mine.wrestlers[0], mine.wrestlers[1], 'The booker\'s pairing');
+        else add(his[0], his[1], 'The booker\'s pairing');
       }
       return h('div', { class: 'quick-picks', id: 'quick-picks' },
         cards.map((c) => {
@@ -11359,8 +11362,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       // On the call (BACKLOG 78) the marks are his proposed main event's winner and finish, or the player's own plan.
       const callMain = b.call ? base.matches.at(-1) : undefined, planned = callMain ? planOf(callMain) : null;
       const markText = !b.call ? 'booker\'s call' : planned ? 'your plan' : `${bookerName()}'s call`;
-      const markWinner = callMain ? planned?.winner ?? callMain.plannedWinner : call?.plannedWinner;
-      const markFinish = callMain ? planned?.finish ?? callMain.finish : call?.finish;
+      // Off the call, the main event's marks are still his call's for the pair he called (audit pass 3).
+      const asked = callMain ? null : bookersMarks(b.active, pair as [string, string], base.matches.at(-1), call);
+      const markWinner = callMain ? planned?.winner ?? callMain.plannedWinner : asked!.winner;
+      const markFinish = callMain ? planned?.finish ?? callMain.finish : asked!.finish;
       // His stipulation, kept from his card (the guided main event, the mobile playtest High 02), is marked his while the
       // owner's winner and finish are his or not yet chosen; asked afresh for the bare pairing he could say none. A
       // stipulation left open is asked of him as the fill will ask it.

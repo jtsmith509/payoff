@@ -16392,6 +16392,50 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(ok1 && ok2 && ok3 && ok4 && ok5 && out.errors.length === 0,
       `the promo slip: an empty slip on top of the editor ${ok1}, address then interview with both faces ${ok2}, the line and its effect ${ok3}, the same line on reopening ${ok4}, closes the show ${ok5} (${JSON.stringify(out)})`);
   }
+  // 262. The booker's main event is his call (audit pass 3): booking every bout yourself, the main event's "The booker's
+  // pairing" is the pair the call panel showed, and its winner is marked as his call's winner.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page.raw);
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#confirm-owner');
+    await page.waitForTimeout(800);
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#home-call', { timeout: 60000 });
+    await page.raw.click('#home-call');
+    await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+    out.call = await page.evaluate(() => ({
+      pair: [...document.querySelectorAll('#call .face-off .fo-side [data-wrestler]')].map((b) => b.dataset.wrestler),
+      winner: [...document.querySelectorAll('#call [id^="winner-"]')].find((o) => o.querySelector('.booker-call'))?.id.replace(/^winner-/, '') ?? null,
+    }));
+    await page.raw.click('#panel-close');
+    await page.waitForTimeout(200);
+    await page.raw.click('#call-book-all-home');
+    await page.raw.waitForSelector('#quick-picks', { timeout: 30000 });
+    const [a, b] = out.call.pair;
+    out.picks = await page.evaluate(() => [...document.querySelectorAll('#quick-picks .quick-pick')].map((q) => ({ id: q.id, label: q.querySelector('.label')?.textContent ?? '' })));
+    const his = out.picks.find((q) => q.id === `quick-${a}-${b}` || q.id === `quick-${b}-${a}`);
+    out.his = his ?? null;
+    out.others = out.picks.filter((q) => q !== his && /The booker's pairing/.test(q.label)).length;
+    if (his) {
+      await page.raw.click(`#${his.id.replace(/^quick-/, 'quick-book-')}`);
+      await page.raw.waitForSelector('#step-winner', { timeout: 30000 });
+      await page.waitForTimeout(300);
+      out.marked = await page.evaluate(() => [...document.querySelectorAll('#step-winner [id^="winner-"]')].find((o) => o.querySelector('.booker-call'))?.id.replace(/^winner-/, '') ?? null);
+    }
+    out.errors = errors;
+    await ctx.close();
+    const ok1 = out.call.pair.length === 2 && !!his && /The booker's pairing/.test(his.label) && out.others === 0;
+    const ok2 = !!out.call.winner && out.marked === out.call.winner;
+    check(ok1 && ok2 && out.errors.length === 0,
+      `the booker's main event is his call: his called pair is the booker's pairing ${ok1}, his winner marked on it ${ok2} (${JSON.stringify(out)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
