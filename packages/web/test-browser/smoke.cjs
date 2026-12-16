@@ -17094,6 +17094,49 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!!out.link && out.after?.kept === true && out.after.live === 'polite' && out.after.row === `loop-${mainId}-row` && out.after.minutes !== out.was && errors.length === 0,
       `the warnings box refreshes in place and its focused link keeps focus (${JSON.stringify({ out, errors })})`);
   }
+  // 273. A bout reopened by Go to it opens without its Change section (Small fixes 224): Change opened on the main
+  // event, then a promo added (its row opens), then Go to it on the main event's bad length.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page.raw);
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#confirm-owner');
+    await page.waitForTimeout(800);
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 60000 }).catch(() => {});
+    if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+    await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+    for (const st of ['winner', 'finish']) if (!(await page.raw.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#step-${st} .step-opt:not([disabled])`);
+    await page.raw.click('#call-lock');
+    await page.waitForTimeout(600);
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#loop-card .lineup', { timeout: 30000 });
+    const mainRow = await page.evaluate(() => [...document.querySelectorAll('#loop-card .lineup button[id$="-row"]')].map((b) => b.id).find((id) => !id.includes('-promo-')) ?? null);
+    const m = mainRow?.replace(/^loop-/, '').replace(/-row$/, '');
+    const out = { m };
+    if (m) {
+      await page.raw.click(`#${mainRow}`);
+      await page.waitForTimeout(300);
+      await page.fill(`#loop-${m}-minutes`, '99');
+      await page.raw.click(`#loop-${m}-change`);
+      await page.waitForTimeout(300);
+      out.changeOpen = !!(await page.raw.$(`#loop-${m}-extra`));
+      out.add = !!(await page.raw.$(`#loop-${m}-promo-after`));
+      if (out.add) { await page.raw.click(`#loop-${m}-promo-after`); await page.waitForTimeout(400); }
+      out.promoOpen = await page.evaluate(() => !!document.querySelector('#loop-card .promo-row.open'));
+      out.go = !!(await page.raw.$('#first-error'));
+      if (out.go) { await page.raw.click('#first-error'); await page.waitForTimeout(400); }
+      out.after = await page.evaluate((x) => ({ open: document.getElementById(`loop-${x}-row`)?.getAttribute('aria-expanded'), extra: !!document.getElementById(`loop-${x}-extra`), focus: document.activeElement?.id ?? null }), m);
+    }
+    await ctx.close();
+    check(out.changeOpen && out.add && out.promoOpen && out.go && out.after?.open === 'true' && out.after.extra === false && out.after.focus === `loop-${m}-minutes` && errors.length === 0,
+      `a bout reopened by Go to it opens with Change closed (${JSON.stringify({ out, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

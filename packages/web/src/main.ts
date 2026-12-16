@@ -10648,7 +10648,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   const addPromo = (which: 'loop' | 'big', index: number) => {
     const drafts = draftsOf(which), rows = orderRows(refsOf(cardOf(which).matches), drafts);
     const id = newPromoId(cardOf(which).id, drafts);
-    openRow = { which, key: `promo:${id}` }; focusAfter = 'promo-step-1';
+    openRow = { which, key: `promo:${id}` }; rowChange = null; focusAfter = 'promo-step-1';
     setPromos(which, insertPromo(drafts, index, rows, id));
   };
   /** Move a promo one row later in the night (`by` 1, up the card as shown) or earlier (-1, down it). */
@@ -10996,7 +10996,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const m = p ? undefined : cardOf(which).matches.find((x) => elId.startsWith(`${which}-${x.id}-`));
     const key = p ? `promo:${p.id}` : m && !elId.endsWith('-row') ? m.id : null;
     const opening = !!key && !(openRow?.which === which && openRow.key === key);
-    if (opening) openRow = { which, key: key! };
+    // A row opened here opens without a Change section left from another bout (Small fixes 224).
+    if (opening) { openRow = { which, key: key! }; rowChange = null; }
     if (cardTab !== which || opening) { cardTab = which; render(); }
     const el = document.getElementById(elId);
     el?.scrollIntoView({ block: 'center' });
