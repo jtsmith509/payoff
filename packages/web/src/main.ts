@@ -91,7 +91,7 @@ import { audienceText, recapNotes } from './recap-notes';
 import { signedFixed } from './signed';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
 import { plainName } from './plain-name';
-import { faceLine, faceProgress, markPct } from './face-goal';
+import { faceLine, faceProgress, markPct, knownTier, pctUnder } from './face-goal';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -8661,7 +8661,7 @@ function knownOnAir(tv: Television): Array<{ id: string; v: number; where: strin
   for (const [id, rec] of Object.entries(tv.recognition)) for (const [townId, v] of Object.entries(rec)) if (v >= 0.05) {
     const list = by.get(id) ?? []; list.push({ townId, town: townById(townId)?.name ?? townId, v }); by.set(id, list);
   }
-  const word = (v: number) => v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face';
+  const word = knownTier;
   return [...by.entries()].filter(([id]) => g.world.promotion?.roster.includes(id))
     .map(([id, list]) => { list.sort((a, b) => b.v - a.v); return { id, v: list.reduce((a, x) => a + x.v, 0), where: list.map((x) => `${word(x.v)} in ${x.town}`).join(', '), towns: list }; })
     .sort((a, b) => b.v - a.v);
@@ -8674,7 +8674,7 @@ function knownOnAir(tv: Television): Array<{ id: string; v: number; where: strin
 function knownWhere(k: ReturnType<typeof knownOnAir>[number]): Child {
   if (!bidsRun()) return k.where;
   const bar = TV_BIDS.faceRecognition, home = bidsHall()?.id;
-  const word = (v: number) => (v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face');
+  const word = knownTier;
   return k.towns.map((x, i) => {
     const away = x.townId !== home, counts = away && x.v >= bar;
     return [i ? ', ' : '', h('span', { class: 'kt', 'data-away': away ? '1' : '0', 'data-counts': counts ? '1' : '0' }, `${word(x.v)} in ${x.town}`, blind() ? '' : ` (${markPct(x.v, bar)})`, counts ? h('b', { class: 'goal-mark' }, ' · counts for the goal') : '')];
@@ -15012,7 +15012,7 @@ function marketKnown(n = 3): Array<{ id: string; v: number }> {
   const w = game!.world;
   return (w.promotion?.roster ?? []).map((id) => ({ id, v: knownInMarket(id) })).filter((x) => x.v >= 0.05).sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1)).slice(0, n);
 }
-const knownWords = (v: number) => (v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face');
+const knownWords = knownTier;
 
 /**
  * The letters at the Office (D197): the two networks' offers beside Channel 6's deal, a counter on one term of one of
@@ -15270,7 +15270,7 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
     fix: cp.state === 'behind' ? 'Air the plan\'s pick this week: the biggest stars\' bout and the best talker on the card.' : null,
   };
   if (cp.metric === 'face') {
-    const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', bar = fig.bars.faceRecognition, v = markPct(cp.now ?? 0, bar), pc = (x: number) => `${Math.round(x * 100)}%`;
+    const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', bar = fig.bars.faceRecognition, v = pctUnder(cp.now ?? 0, cp.target, bar), pc = (x: number) => `${Math.round(x * 100)}%`;
     return {
       text: cp.state === 'ahead' ? `${who} is at the ${pc(bar)} mark in ${fig.bars.faceTowns} towns besides home (${v} in the ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best): the face ending is there.` : `${who}: ${v} in ${p.face ? pro(p.face).his : 'the wrestler\'s'} ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${pc(cp.target)} by ${by}${cp.target < bar ? `, and ${pc(bar)} by the Classic` : ''}.`,
       fix: cp.state === 'behind' ? `Keep ${who} on the air every week: a bout and an interview (the plan's pick on the broadcast).` : null,

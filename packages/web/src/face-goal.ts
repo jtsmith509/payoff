@@ -3,10 +3,18 @@
  * home. The Polish Audit saw "known" (the 25% tier) beside a goal that counts 45%; these say the mark and the shortfall.
  */
 
+/** A value as a percent, never rounded up onto any of the targets from under it ("under 30%", "under 45%") (Version 227). */
+export function pctUnder(v: number, ...targets: number[]): string {
+  const pct = Math.round(v * 100);
+  const hit = targets.filter((t) => v < t && pct >= Math.round(t * 100)).sort((a, b) => a - b)[0];
+  return hit !== undefined ? `under ${Math.round(hit * 100)}%` : `${pct}%`;
+}
 /** A recognition as a percent, never rounded up to the mark from under it ("under 45%"). */
-export function markPct(v: number, bar: number): string {
-  const pct = Math.round(v * 100), mark = Math.round(bar * 100);
-  return v < bar && pct >= mark ? `under ${mark}%` : `${pct}%`;
+export function markPct(v: number, bar: number): string { return pctUnder(v, bar); }
+/** The recognition tier named from the percent shown beside it, so "known (25%)" never reads "a familiar face (25%)" (Version 227). */
+export function knownTier(v: number): 'well known' | 'known' | 'a familiar face' {
+  const pct = Math.round(v * 100);
+  return pct >= 50 ? 'well known' : pct >= 25 ? 'known' : 'a familiar face';
 }
 
 type Rec = Readonly<Record<string, Readonly<Record<string, number>>>>;
