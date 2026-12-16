@@ -23,3 +23,22 @@ export function bookersMarks(active: number, pair: readonly [string, string],
   if (active === 0 && proposalMain && samePair(proposalMain.wrestlers, pair)) return { winner: proposalMain.plannedWinner, finish: proposalMain.finish };
   return { winner: asked?.plannedWinner, finish: asked?.finish };
 }
+
+type Suggestable = { wrestlers?: readonly [string, string]; one?: string; plannedWinner?: string; finish?: FinishType };
+
+/**
+ * "Suggest this bout" in the booker's one voice (final review): on the main event, an empty slot takes his called pair
+ * while it can be booked, and his called pair takes his called winner and finish where the owner hasn't chosen them.
+ * `ask` is the fresh suggestion for a slot as it stands; every other case is left to it.
+ */
+export function bookersSuggestion<T extends Suggestable>(active: number, cur: T | null,
+  proposalMain: Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish'> | undefined,
+  usable: (a: string, b: string) => boolean, ask: (slot: T | null) => T | null): T | null {
+  const empty = !cur?.wrestlers && !cur?.one;
+  const pair = empty ? bookersPair(active, proposalMain, usable, undefined) : cur?.wrestlers ?? null;
+  if (active !== 0 || !pair || !proposalMain || !samePair(proposalMain.wrestlers, pair)) return ask(cur);
+  const sg = ask({ ...(cur ?? {}), wrestlers: pair } as T);
+  if (!sg) return null;
+  const m = bookersMarks(active, pair, proposalMain, null);
+  return { ...sg, plannedWinner: cur?.plannedWinner ?? m.winner, finish: cur?.finish ?? m.finish };
+}

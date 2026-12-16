@@ -2728,6 +2728,11 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .lineup .bout .extra { margin-top: 0; }
 .card-warnings { display: grid; gap: 4px; margin: 0 0 6px; }
 .card-warnings .warn-on .link { font-size: inherit; padding: 0 2px; min-height: 24px; }
+/* On a phone every tap on the running order is at least 44px (final review of audit pass 3). */
+@media (max-width: 640px) {
+  .bout-acts button, .promo-add.top .link, .promo-editor > .promo-acts button { min-height: 44px; min-width: 44px; }
+  .card-warnings .warn-on .link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; }
+}
 .promo-row > .promo-words { flex: 1 1 100%; min-height: 44px; padding: 6px 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .promo-row > .promo-words:hover { color: var(--ink); }
 .promo-row > .promo-words:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

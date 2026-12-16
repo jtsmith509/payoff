@@ -7025,9 +7025,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       // starts the desk as the owner's pick beside the booker's.
       await page.click('#book-main');
       await page.waitForSelector('#loop-card.builder');
-      // the matchups say which pairs Channel 6 aired lately, and how
+      // the matchups say which pairs Channel 6 aired lately, and how: on a quick pick, and in the full table. On the main
+      // event the booker's pairing is the one he called (audit pass 3), which need not be a pair Channel 6 aired.
       const tags = await page.$$eval('#quick-picks .quick-pick', (els) => els.filter((e) => e.querySelector('.mu-tv')).map((e) => [e.querySelector('b')?.textContent ?? '', e.querySelector('.mu-tv').textContent]));
-      await page.click('#loop-card button[id^="quick-book-"]');
+      await page.click('#choose-another');
+      await page.waitForSelector('#loop-card .matchups');
+      tags.push(...await page.$$eval('#loop-card .matchups .mu-names', (els) => els.filter((e) => e.querySelector('.mu-tv')).map((e) => [e.querySelector('b')?.textContent ?? '', e.querySelector('.mu-tv').textContent.replace(/^ · /, ' ')])));
+      await page.click('#loop-card .matchups button[id^="match-"]');
       await page.waitForSelector('#tv-consider');
       await page.click('#tv-consider');
       const flag = await page.evaluate(() => ({ pressed: document.querySelector('#tv-consider')?.getAttribute('aria-pressed'), effect: document.querySelector('#tv-consider-effect')?.textContent ?? '', pair: document.querySelector('#bout-details .bout-head')?.textContent ?? '' }));
@@ -16290,10 +16294,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(400);
       out.e = { semi: await page.evaluate((s) => document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded'), semiId) };
+      // Every new tap on the order is at least 44 px on a phone (final review): an open bout's actions, the add point,
+      // the warnings' links, and an open promo's Up, Down and Drop.
+      const taps = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.textContent.trim().slice(0, 16), Math.round(r.height), Math.round(r.width)]; }), sel);
+      out.e.taps = await taps('#loop-card .bout.open .bout-acts button, #loop-add-promo, #loop-card .card-warnings .link');
+      if (out.c.top) { await page.raw.click(`#${out.c.top}`); await page.waitForTimeout(300); out.e.taps.push(...await taps('#loop-card .promo-editor > .promo-acts button')); }
+      out.e.small = out.e.taps.filter(([, hh, ww]) => hh < 44 || ww < 44);
       await page.setViewportSize({ width: 360, height: 800 });
       await page.waitForTimeout(400);
       out.e.fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-      const ok5 = out.e.semi === 'true' && out.e.fits;
+      const ok5 = out.e.semi === 'true' && out.e.fits && out.e.taps.length >= 4 && out.e.small.length === 0;
       out.errors = errors;
       await ctx.close();
       out.oks = [ok1, ok2, ok3, ok5];

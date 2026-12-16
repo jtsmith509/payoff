@@ -63,6 +63,19 @@ describe('groupWarnings', () => {
       { text: 'Two faces', rows: ['middle', 'opener'] },
     ]);
   });
+  it('the engine\'s same-side warnings, which name their bout, are said once naming every bout (final review)', () => {
+    const tail = 'with nobody to boo, the crowd holds back (×0.85). Put a face against a heel to give them a side.';
+    const byRow = new Map([
+      ['main', [w(`Two faces in the main event: ${tail}`)]],
+      ['semi', [w('Two heels in the semi-main: with nobody to cheer, the crowd holds back (×0.85). Put a face against a heel to give them a side.')]],
+      ['third', [w(`Two faces in the third bout: ${tail}`)]],
+      ['opener', [w(`Two faces in the opener: ${tail}`)]],
+    ]);
+    expect(groupWarnings(byRow)).toEqual([
+      { text: `Two faces in the main event, the third bout and the opener: ${tail}`, rows: ['main', 'third', 'opener'] },
+      { text: 'Two heels in the semi-main: with nobody to cheer, the crowd holds back (×0.85). Put a face against a heel to give them a side.', rows: ['semi'] },
+    ]);
+  });
 });
 
 describe('promoAnchorMissing', () => {
