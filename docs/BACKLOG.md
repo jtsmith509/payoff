@@ -1206,3 +1206,9 @@ The owner's art pack (`packages/web/art/regulars/README.md`, "What to paint next
 **The Regulars' seven deferred minors** (I356's final review) are fixed (I357, Version 224).
 
 **Before any of these ships:** the packed scene data is 1,117 bytes under its budget after the Regulars, so a new painted scene needs a budget decision first; and a night with a painted finish already runs past the show's 55 s (56.7 s before the Regulars, up to 1.65 s more with a cover), which wants its own look.
+
+## 97. The Polish Audit: a refinement cycle before the next feature (raised 2026-12-16)
+
+The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of refinement before another major feature. **Release 1, states that mislead, is done** (I359, Version 226): roster actions follow the visible selection, each view has its own visible sort, the Bids goal shows its 45% mark, the guide follows the card, no −0.00, and no quotes inside Stan's.
+
+**Open, for the refinement cycle:** phone layouts (the screens the audit measured at 320–390 px); a type scale; purpose-built tables (ledgers, broadcasts, active feuds) with the sorts and filters the audit lists; Contracts' Deal column split and its renames; near-equal forecasts behind a disclosure, with the plain sentence only where the forecasts support it; label proofreads; a jump list in the Books; the Night-by-night Back button's position; 44 px touch targets.

@@ -16783,7 +16783,6 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     out.freeAll = await order('free-agents');
     out.errors = errors;
     await ctx.close();
-    const same = (a, b) => a.length > 1 && JSON.stringify(a) === JSON.stringify(b);
     // Version 226: a view shows its own sort (Scouting by Potential, free agents' Booking by Star Power), never another's.
     const ok1 = out.scouting.length > 1 && out.scoutingArrow === null && out.scoutingSort === 'pot:descending';
     const ok2 = out.freeBooking.length > 1 && out.freeArrow === null && out.freeSort === 'star:descending';
