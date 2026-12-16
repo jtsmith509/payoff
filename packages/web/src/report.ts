@@ -12,6 +12,7 @@ import { bidsEventLine } from './bids';
 import { dateFull, dateShort, morningAfter, nightDate, weekSpan } from './civil';
 import { venueOf } from './bill';
 import { promoResultLine } from './promos';
+import { airSlot } from './broadcast-copy';
 import type { Difficulty } from './save';
 
 export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string; /** The stipulation (D207; absent on a plain bout and in older reports). */ stip?: StipulationKind; /** A falls match's score as it went (D207). */ falls?: FallScore; /** Who took the first fall of a falls match, by billed name (D207). */ firstFall?: string }
@@ -141,6 +142,8 @@ export interface WeekTv {
   station: string;
   /** Aired on a network deal (D197): no station's bar to meet. */
   network?: boolean;
+  /** The Saturday slot the week's broadcast aired in (the TV audit): a network's, or in the Television Bids the home station's; filmed on the loop card's night. */
+  slot?: string;
   episode?: {
     day: string; town: string; pickedBy: 'owner' | 'booker';
     bout: { a: string; b: string; winner: string | null; finish: string; stars: number | null; decisive: boolean } | null;
@@ -457,7 +460,9 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
     date: dateFull(nightDate(week, 'Mon')), subject, paragraphs, taken: dir.taken,
   }));
   const letters: MailItem[] = [];
-  const week: WeekTv = { station, ...(network ? { network: true } : {}) };
+  // The slot it aired in: a network's; in the Television Bids the home station's Saturday half-hour (the bug release's review).
+  const slot = airSlot(network ? after.tv!.network!.slot.label : null, !!after.bids);
+  const week: WeekTv = { station, ...(network ? { network: true } : {}), ...(slot ? { slot } : {}) };
   if (offer) {
     const p = offer.payload as { reach: Record<string, number>; offered?: number; from: number; review: number; decide: number; until: number; production: number; pilotFee: number; fee: number };
     const towns = Object.entries(p.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => townIn(after, id));
