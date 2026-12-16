@@ -248,9 +248,26 @@ function shimResults(page) {
   const ROW_EXTRA = /^#(loop|big)-(?!promo-)(.+)-(swap[01]|swap[01]-division|up|down|extra|job)$/;
   const ROW_MAIN = /^#(loop|big)-card \.bout\.main (select|input)/;
   const ROW_PROMO = /^#(loop|big)-promo-(.+)-(flip|up|down|drop)$/;
+  // A wrestler's name in the running order sits in the bout's open row: open the rows in turn until it shows.
+  const ROW_WHO = /^(?:#(loop|big)-card )?\[data-wrestler="([^"]+)"\]$/;
   const openRowFor = async (sel, wait = 0) => {
     if (typeof sel !== 'string') return;
     for (const part of sel.split(',').map((x) => x.trim())) {
+      const who = ROW_WHO.exec(part);
+      if (who) {
+        if (await $(part).catch(() => null)) return;
+        if (wait) await wfs(`${part}, .bout-row`, { timeout: wait }).catch(() => {});
+        for (const w of who[1] ? [who[1]] : ['loop', 'big']) {
+          const ids = await page.evaluate((x) => [...document.querySelectorAll(`#${x}-card .bout-row`)].map((b) => b.id), w).catch(() => []);
+          for (const id of ids) {
+            if (await $(part).catch(() => null)) return;
+            const b = await $(`#${id}`);
+            if (b && (await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await page.waitForTimeout(150); }
+          }
+          if (await $(part).catch(() => null)) return;
+        }
+        continue;
+      }
       const main = ROW_MAIN.exec(part), promo = ROW_PROMO.exec(part);
       const m = ROW_BODY.exec(part) ?? ROW_EXTRA.exec(part);
       if (!m && !main && !promo) continue;
