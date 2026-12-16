@@ -90,6 +90,7 @@ import { airedCell, episodeParts as partsOf, outlookRange } from './episode-part
 import { audienceText, recapNotes } from './recap-notes';
 import { signedFixed } from './signed';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
+import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct } from './face-goal';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -9136,7 +9137,7 @@ function satIntro(): HTMLElement {
       a?.deal ? [h('dt', {}, 'The terms'), h('dd', { id: 'intro-terms' }, `${termsText(a.deal)}. The manager's counter is open until Sat. ${saturdayWords(d1)}.`)] : null),
     h('p', { class: 'intro-endings-head' }, h('b', {}, 'Any one of these wins')),
     h('ul', { class: 'plain', id: 'intro-endings' }, satEndingList().map((e) => h('li', {}, h('b', {}, `${e.title}: `), e.text))),
-    booker ? h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, `“${booker}”`), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)) : null,
+    booker ? h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, `“${plainName(booker)}”`), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)) : null,
     h('button', { class: 'secondary', id: 'intro-see-terms', onclick: toVisitorTerms }, 'See the terms'));
 }
 /** Three Saturdays' goals (D192), each with where it stands. */
@@ -10820,7 +10821,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       h('p', { class: 'slip-head' }, h('span', { class: 'slip-kind', id: 'promo-slip-kind' }, slipKind(p)),
         spot ? h('span', { class: 'slip-spot', id: 'promo-slip-spot' }, spot === 'opens' ? 'Opens the show' : 'Closes the show') : null),
       h('div', { class: 'slip-faces' }, frame(p.wrestlerId, false), frame(p.targetId, true)),
-      quote ? h('blockquote', { id: 'promo-slip-quote' }, `“${quote}”`) : h('blockquote', { id: 'promo-slip-quote', class: 'blank', 'aria-label': 'The line comes once focus and tone are set' }),
+      quote ? h('blockquote', { id: 'promo-slip-quote' }, `“${plainName(quote)}”`) : h('blockquote', { id: 'promo-slip-quote', class: 'blank', 'aria-label': 'The line comes once focus and tone are set' }),
       h('p', { class: 'note slip-effect', id: 'promo-slip-effect' }, slipEffect(p, boutWords(which), C)));
     return h('div', { class: 'promo-editor', id: 'promo-editor' },
       slip,
@@ -13565,7 +13566,7 @@ function renewalSlip(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
       h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
       h('tr', {}, h('td', {}, h('b', {}, `${x.His} ask, for ${t.TERM} weeks`)), h('td', { class: 'r num' }, h('b', {}, dollars(s.ask.guarantee))), h('td', { class: 'r num' }, h('b', {}, pointsText(s.ask.points))))),
     h('p', { class: 'ledger-line', id: 'deal-change' }, payrollLine(change, s.committed ?? 0, dollars)),
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' },
       h('button', { id: 'renewal-accept', class: `choice${p0.kind === 'accept' ? ' suggested' : ''}`, onclick: choose({ kind: 'accept' }) },
         h('b', {}, `Sign ${x.him} at ${x.his} ask`), p0.kind === 'accept' ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, `${dollars(s.ask.guarantee)} a week and ${pointsText(s.ask.points)} points, for a year.`)),
@@ -13881,7 +13882,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       h('p', {}, `The station reaches ${reached.join(', ')}. A good broadcast draws a bigger audience and makes the wrestlers on it known there, which sells tickets.`),
       easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know the wrestler, the more an interview sells and the more an appearance does for the pairing. The office reads it from the wrestler\'s look and a little talk until the first time on the air, and better each time after.') : null,
       easy ? h('p', {}, 'But what airs free is seen for free. A clean win on television settles a pairing in those towns, so they pay less to see it again for about two weeks; a dirty finish costs about half that. A DQ or a draw keeps them wanting the rematch, and an interview only builds. The booker airs the semi-main to keep the main event for the house.') : null),
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
       // One line of why: the pick itself is badged where it's listed (the Office's plans, said once).
       h('p', {}, h('b', {}, `${PLAN_NAMES[plan.id]}: `), plan.why),
@@ -13970,7 +13971,7 @@ function refusalSlip(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   return h('div', { class: 'stack', id: 'refusal' },
     h('p', { class: 'note', id: 'refusal-where' }, where, blowoff ? ' · a feud\'s blowoff' : ''),
     affected,
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice.reason)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answerOnLetter(d.key, (a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
       h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, consequence)))),
     h('details', { class: 'files' }, h('summary', {}, 'Your files on both wrestlers'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)));
@@ -14006,7 +14007,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
       Object.entries(inc.findings).map(([id, v]) => row([h('b', {}, 'Your booker found'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, `As for his judgment, ${bookerTrustLabel(inc.bookerAccuracy)}.`))),
       items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], paperEl(it.paper!, { channel: it.channel, photo: clipPhoto({ ...it, subjects: [...it.subjects] }) }), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
       inc.victim ? row([h('b', {}, 'Who it cost'), ` · ${nameOf(inc.victim)}`], fileOn(d.view, inc.victim)) : null),
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker · he'd ${describe(advice.plan)}`),
+    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice.reason)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker · he'd ${describe(advice.plan)}`),
       h('button', { class: 'ghost', id: 'take-advice', onclick: () => setDraft(d.key, { ...plan, ...advice.plan, verify: advice.plan.verify === true }) }, 'Fill in his plan')),
     legal.verify ? h('div', { class: 'tabs modes' },
       h('button', { id: 'mode-decide', class: 'tab', 'aria-pressed': String(!plan.verify), onclick: () => set({ verify: false }) }, 'Decide now'),

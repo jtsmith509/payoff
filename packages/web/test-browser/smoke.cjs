@@ -17419,6 +17419,50 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(ok1 && ok1b && ok2 && ok3 && errors.length === 0,
       `the guide follows the card: the pair on it, a draw without a winner, the booker's pair again (${JSON.stringify({ first, set, changed, drawn, back, restored, errors }).slice(0, 1600)})`);
   }
+  // 281. December's reason, said once (Polish Audit release 1, Version 226): through the Classic's week of a genuine
+  // Television Bids save, no screen says the same sentence twice (Stan's reason, then the reason again after his quote),
+  // and no nickname's straight quotes sit inside Stan's curly ones.
+  {
+    const screens = [];
+    const errs = [];
+    for (const difficulty of ['standard', 'easy']) {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8')), difficulty });
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    await openOffice(page);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const look = async (where) => screens.push(await page.evaluate((w) => {
+      const root = document.querySelector('dialog.panel[open]') ?? document.querySelector('main') ?? document.body;
+      const text = (root.innerText ?? '').replace(/\s+/g, ' ');
+      const sents = text.split(/(?<=[.!?”])\s+/).map((s) => s.replace(/^[“"]|[”"]$/g, '').trim()).filter((s) => s.length >= 30);
+      const seen = new Set(), twice = [];
+      for (const s of sents) { if (seen.has(s) && !twice.includes(s)) twice.push(s); seen.add(s); }
+      const nested = (text.match(/“[^”]*"[^”]*”/g) ?? []).filter((q) => q.length < 600);
+      const quotes = [...root.querySelectorAll('blockquote.advice')].map((b) => b.innerText.replace(/\s+/g, ' ').slice(0, 300));
+      return { where: w, twice, nested, quotes };
+    }, `${difficulty} ${where}`));
+    await look('office');
+    await page.click('#confirm-owner');
+    for (let j = 0; j < 14; j++) {
+      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+      await look(await page.evaluate(() => ['#refusal-card', '#broadcast-air', '#call-lock', '#run-booker', '#approve-run', '#run-week', '#results-continue', '#end-goals'].find((s) => document.querySelector(s)) ?? '?'));
+      if (await page.$('#results-continue, #end-goals')) break;
+      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+      if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+      await runCards(page);
+    }
+    await ctx.close();
+    errs.push(...errors);
+    }
+    const errors = errs;
+    const bad = screens.filter((s) => s.twice.length || s.nested.length);
+    check(screens.length >= 4 && bad.length === 0 && errors.length === 0,
+      `December's reason is said once and no quotes sit inside Stan's (${JSON.stringify({ bad, screens: screens.map((s) => [s.where, s.quotes]), errors }).slice(0, 3000)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
