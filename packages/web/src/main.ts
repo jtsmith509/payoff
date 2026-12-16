@@ -54,7 +54,7 @@ import { slipStory } from './belt';
 import { moveName } from './moves';
 import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from './plan-draft';
 import { REVEALS_KEPT, revealMemory } from './reveal';
-import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
+import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satGoalPick, satGoalsLine, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
@@ -6293,9 +6293,19 @@ function weekFeudPanels(noHeadliner = false): HTMLElement | null {
 function goalLine(): string | null {
   const panel = goalsPanel();
   // Three Saturdays: the ending still in play (the 0.66.0 playtest: Home led with the money ending after it was out of
-  // reach, while the local star needed one more headline): the advice's pick while it's open, else the first open one.
-  const sa = satAdvice(), plans = sa?.adv.plans;
-  const live = plans ? (plans[sa!.adv.recommended].open ? sa!.adv.recommended : SATURDAYS_PLANS.find((p) => plans[p].open)) : undefined;
+  // reach). The pinned route at any level; outside Easy, with nothing pinned, every open ending (BACKLOG 95: Normal named
+  // the star plan and Hard the money while the owner played for the town).
+  let live: string | undefined;
+  if (satRun()) {
+    const sa = satAdvice(), plans = sa?.adv.plans;
+    const pick = satGoalPick({ easy: level() === 'easy', chosen: satChosen(), recommended: sa?.adv.recommended ?? null,
+      open: plans ? { money: plans.money.open, star: plans.star.open, town: plans.town.open } : null });
+    if ('all' in pick) {
+      const titles = satEndingList().filter((e) => pick.all.includes(e.id)).map((e) => e.title);
+      return satGoalsLine(titles);
+    }
+    live = pick.one;
+  }
   // A goal met is behind the player (the 0.67.0 review: the call still said "Crown the first champion" after the crowning).
   const el = (live ? panel.querySelector(`#sat-goal-${live} > span`) : null) ?? panel.querySelector('.goal:not(.done) span') ?? panel.querySelector('.goal span');
   return el?.textContent ?? null;

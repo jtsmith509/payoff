@@ -76,7 +76,9 @@ describe('Three Saturdays at the Office', () => {
     expect(thin.find((r) => r.key === 'loss')).toEqual({ key: 'loss', label: 'Her manager\'s fee for the finish', cents: -50_000 });
   });
   it('gives the Courier a line on his dates and on the first house without him', () => {
-    expect(courierVisitorLine('Jack Vane', 1, 3, 'Harbor City', 4000)).toBe('Jack Vane drew 4,000 to Harbor City, the second of three Saturdays here.');
+    expect(courierVisitorLine('Jack Vane', 1, 3, 'Harbor City', 4000)).toBe('Jack Vane drew 4,000 to Harbor City, the second of three Saturdays on the tour.');
+    // The playtest (BACKLOG 95): his third date was his first in Millbrook, not the third of three there.
+    expect(courierVisitorLine('Jack Vane', 2, 3, 'Millbrook', 2900)).toBe('Jack Vane drew 2,900 to Millbrook, the third of three Saturdays on the tour.');
     expect(courierAfterLine('Jack Vane', 'Millbrook', 2310, 3900)).toBe('The first house without Jack Vane: 2,310 in Millbrook, against 3,900 a Saturday during the tour.');
   });
 });

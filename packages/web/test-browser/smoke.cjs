@@ -8762,7 +8762,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday during the tour\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
       `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ champ, seen, end })})`);
     const pp = seen.paper ?? {};
-    check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of three Saturdays here\./.test(pp.courier)
+    check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of three Saturdays on the tour\./.test(pp.courier)
       && pp.guests === 1 && /a guest card for /.test(pp.lede),
       `his first date's Show File has the accountant's settlement, the Courier's line and his guest card (${JSON.stringify(pp)})`);
     await ctx.close();
@@ -10224,12 +10224,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const satEst = await sat.page.evaluate(() => ({ expected: document.querySelector('#sat-expected')?.textContent ?? '', tip: document.querySelector('#sat-expected')?.getAttribute('title') ?? null,
       why: document.querySelector('#sat-why')?.textContent ?? '' }));
     const champ = await sat.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return !!s.scenario.champion && s.world.promotion.roster.includes(s.scenario.champion); });
-    let inPerson = '';
+    let inPerson = '', callGoal = null;
     for (let wk = 23; wk <= 28 && !inPerson; wk++) {
       await sat.page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await sat.page.$('#end-goals')) break;
       await sat.page.click('#confirm-owner');
       await sat.page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      // The call's goal line on Normal, with no route pinned, names every ending still open (BACKLOG 95).
+      if (callGoal === null) callGoal = (await sat.page.textContent('#call-goal').catch(() => '')) ?? '';
       const line = (await sat.page.textContent('.attraction-line').catch(() => '')) ?? '';
       if (/^In person: /.test(line)) { inPerson = line; break; }
       await sat.page.click((await sat.page.isVisible('#approve-run')) ? '#approve-run' : '#run-booker');
@@ -10294,13 +10296,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toPaper();
     const raised = { calls: await road.page.$$eval('#fp-calls li', (ls) => ls.map((l) => l.textContent.trim())), foot: ((await road.page.textContent('#results-screen .ab-next').catch(() => '')) ?? '').trim() };
     await road.ctx.close();
-    check(/open until Sat\. June 21/.test(open.terms) && open.samePanel && open.endings === 3 && history.length > 20 && !open.intro.includes(history.slice(0, 40))
+    check(/^Any one wins: The money · A local star · \S/.test(callGoal ?? '') && /open until Sat\. June 21/.test(open.terms) && open.samePanel && open.endings === 3 && history.length > 20 && !open.intro.includes(history.slice(0, 40))
       && /Counter closes Sat\. June 21/.test(slip) && champ
       && / paid/.test(satEst.expected) && satEst.tip === null && /^(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(satEst.why) && inPerson.includes('“He can have the Saturdays. He doesn\'t get near the belt.”')
       && !!desk && desk.target === 'This week\'s audience answers your counter: 22.5 or better.' && desk.outs.length > 0 && desk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
       && !booker.calls && raised.calls.length >= 1 && /^Road price \$\d\.\d\d → \$\d\.\d\d: [\d,]+ paid on the loop\.$/.test(raised.calls[0] ?? '') && raised.foot === 'Open a night for its card.'
       && sat.errors.length === 0 && bids.errors.length === 0 && road.errors.length === 0,
-      `the pilot's screens answer their questions: his terms and deadline with the way to them, three endings, the history behind the crest, the slip, the champion's word; the counter week's target; Your calls only for the owner's price (${JSON.stringify({ satEst, open: { ...open, intro: open.intro.slice(0, 80) }, history: history.slice(0, 60), slip, champ, inPerson, desk, booker, raised, errors: [...sat.errors, ...bids.errors, ...road.errors] })})`);
+      `the pilot's screens answer their questions: his terms and deadline with the way to them, three endings, the history behind the crest, the slip, the champion's word; the counter week's target; Your calls only for the owner's price (${JSON.stringify({ callGoal, satEst, open: { ...open, intro: open.intro.slice(0, 80) }, history: history.slice(0, 60), slip, champ, inPerson, desk, booker, raised, errors: [...sat.errors, ...bids.errors, ...road.errors] })})`);
   }
 
   // 151. The hiring allowance (Parking lot 70): a year from scratch on the booker's picks (they spend it all). Through week 8

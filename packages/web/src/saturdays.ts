@@ -136,9 +136,9 @@ export function settlementRows(show: { gate: number; concessions: number; payoff
 
 const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
-/** The Courier on one of his dates: "Jack Vane drew 4,000 to Harbor City, the second of his three Saturdays here." */
+/** The Courier on one of his dates: "Jack Vane drew 4,000 to Harbor City, the second of three Saturdays on the tour." */
 export const courierVisitorLine = (who: string, k: number, of: number, town: string, attendance: number): string =>
-  `${who} drew ${n(attendance)} to ${town}, the ${ORDINAL[k] ?? `${k + 1}th`} of ${COUNT[of] ?? of} Saturdays here.`;
+  `${who} drew ${n(attendance)} to ${town}, the ${ORDINAL[k] ?? `${k + 1}th`} of ${COUNT[of] ?? of} Saturdays on the tour.`;
 /** The Courier on the first Saturday after he left: the house without him, against his average. */
 export const courierAfterLine = (who: string, town: string, attendance: number, withHim: number): string =>
   `The first house without ${who}: ${n(attendance)} in ${town}, against ${n(withHim)} a Saturday during the tour.`;
@@ -172,3 +172,19 @@ export function satSlip(o: { now: number; dates: readonly [number, number, numbe
   if (o.dates.includes(o.now)) return { action: 'Review the dates', when: o.lossOpen ? 'The manager hears a loss ask this week' : `The star works Sat. ${o.words(o.now)}` };
   return null;
 }
+
+type SatEndingId = 'money' | 'star' | 'town';
+const SAT_ENDING_IDS: SatEndingId[] = ['money', 'star', 'town'];
+/**
+ * Which ending the call's goal line names (BACKLOG 95): the pinned route while it's open, at any level; on Easy the
+ * recommended route, then the first open one; else every ending still open (`open` null: not known, on Hard).
+ */
+export function satGoalPick(o: { easy: boolean; chosen: SatEndingId | null; recommended: SatEndingId | null; open: Record<SatEndingId, boolean> | null }): { one: SatEndingId } | { all: SatEndingId[] } {
+  const live = o.open ? SAT_ENDING_IDS.filter((id) => o.open![id]) : SAT_ENDING_IDS;
+  if (o.chosen && live.includes(o.chosen)) return { one: o.chosen };
+  if (live.length === 1) return { one: live[0]! };
+  if (o.easy && live.length) return { one: o.recommended && live.includes(o.recommended) ? o.recommended : live[0]! };
+  return { all: live.length ? live : SAT_ENDING_IDS };
+}
+/** The endings still open, in one line. */
+export const satGoalsLine = (titles: string[]): string => `Any one wins: ${titles.join(' · ')}`;
