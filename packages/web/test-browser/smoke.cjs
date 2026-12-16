@@ -16358,7 +16358,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         faces: box ? box.querySelectorAll('.slip-face svg').length : 0, frames: box ? box.querySelectorAll('.slip-face.empty').length : 0,
         mirrored: box ? getComputedStyle(box.querySelector('.slip-target svg') ?? box).transform : null,
         actsBeforeSteps: (() => { const ed = document.querySelector('#promo-editor'); const a = ed?.querySelector('.promo-acts'), s = ed?.querySelector('#promo-step-1');
-          return !!(a && s && (a.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)); })() };
+          return !!(a && s && (a.compareDocumentPosition(s) & 4 /* DOCUMENT_POSITION_FOLLOWING */)); })() };
     });
     const rowId = await page.evaluate(() => document.querySelector('#loop-card .lineup button.promo-words[aria-expanded="true"]')?.id ?? null);
     out.empty = await slip();
