@@ -6582,7 +6582,8 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
     const q = st.q.trim().toLowerCase();
     const rowsView = phone !== null && viewOf(st) === 'rows';
     const pool = rowsView ? rowsCols : cols;
-    const col = pool.find((c) => c.key === st.sort && c.sort) ?? pool.find((c) => c.sort);
+    // A view without the sorted column keeps the list's order (sorted by it, no arrow shown), not the name's.
+    const col = pool.find((c) => c.key === st.sort && c.sort) ?? allCols.find((c) => c.key === st.sort && c.sort) ?? pool.find((c) => c.sort);
     // Which layout the body holds, for styles around the board (Talent hides its column views over phone rows).
     body.dataset.view = rowsView ? 'rows' : 'table';
     if (phone) {
@@ -6962,9 +6963,14 @@ function talentScreen(): HTMLElement {
     const office = (word: string) => h('p', { class: 'note', id: 'talent-panel-closed' }, `${word} happen at the Office step at the start of each week.`);
     const acts: Child[] = free ? [d ? action('hire', id) : office('Signings')]
       : d ? [r.status === 'away' ? null : turnButton(r, week, o!), r.status === 'away' ? null : raiseButton(r, week, o!, 'row'), r.status === 'active' ? action('release', id) : null] : [office('Turns, raises and releases')];
-    const feudBtn = free || r.status === 'away' ? null : h('button', { class: 'ghost', id: 'talent-start-feud', onclick: () => {
-      // Book a Feud (Start a feud) with this wrestler chosen: its list narrowed to the pairs the wrestler is in.
-      dropPanel(); view = 'feuds'; feudStart = { form: null };
+    // Start a feud only for a wrestler in one of its pairs; otherwise the reason, beside where the button would be.
+    const canStart = !free && r.status !== 'away' && !!startPairs()?.some((p) => p.a === id || p.b === id);
+    const feudWhy = free || r.status === 'away' || canStart ? null
+      : h('p', { class: 'note', id: 'talent-feud-why' }, row?.feud ? 'Already in a feud: no new one until it ends.' : `No one is free to start a feud with ${name} this week.`);
+    const feudBtn = !canStart ? feudWhy : h('button', { class: 'ghost', id: 'talent-start-feud', onclick: () => {
+      // Book a Feud (Start a feud) with this wrestler chosen: its list narrowed to the pairs the wrestler is in. Talent
+      // keeps nothing picked, so coming back shows the list (on a phone, not the sheet).
+      dropPanel(); view = 'feuds'; feudStart = { form: null }; talentSelected = null;
       listStateOf('feud-start-table', blind() ? 'heat' : 'stars', -1).q = name;
       focusAfter = 'feud-start-title'; render();
     } }, `Start a feud with ${name}`);

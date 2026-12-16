@@ -4433,6 +4433,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#intro-close');
+    await page.click('#tab-roster');
+    await allColumns(page);
     const roster = await viewText(page, 'roster');
     const name = await page.$eval('#view-roster button.name', (b) => b.textContent);
     await page.click('#view-roster button.name');
@@ -5702,8 +5704,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#dialog-close');
     await page.waitForFunction(() => /^books-week-/.test(document.activeElement?.id ?? ''), null, { timeout: 3000 }).catch(() => {});
     const returned = await page.evaluate(() => document.activeElement?.id);
-    // The Roster's headers.
+    // The Roster's headers (all columns, audit pass 3).
     await page.click('#tab-roster');
+    await allColumns(page);
     const heads = await page.$$eval('#view-roster .th-word', (els) => els.filter((e) => e.offsetParent).map((e) => e.textContent));
     const named = await page.$$eval('#view-roster .th-sort[aria-label]', (els) => els.map((e) => e.getAttribute('aria-label')));
     // Run week 43 as the booker has it: the paper opens on the short strip (no title change, no record, not the Classic).
@@ -16564,7 +16567,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // 263. Talent's views and panel (audit pass 3): Talent opens on the Booking view (Style and Star Power, no Ring);
   // Scouting (Ring, Talk, Look, Potential) is remembered across a reload; Arrow, End and Home move along the views;
   // Underpaid switches to Contracts; no turn or release buttons in the table; a row opens the panel beside it with the
-  // name, side, Turn and Open file; Escape returns focus to the row; Open file opens the Talent File; and a free agent's
+  // name, side, Turn, Open file and Start a feud (or why not); Escape returns focus to the row; Open file opens the Talent File; and a free agent's
   // panel holds Sign.
   {
     const out = {};
@@ -16608,7 +16611,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       out.panel = await page.evaluate((x) => {
         const p = document.getElementById('talent-panel');
         const row = document.querySelector(`#roster-board-body tr[data-id="${x}"]`);
-        return p ? { text: p.textContent.replace(/\s+/g, ' ').slice(0, 300), side: p.querySelector('.side-mark')?.textContent.trim() ?? null, turn: p.querySelector(`#turn-${x}`)?.textContent.trim() ?? null, file: !!p.querySelector('#talent-open-file'), feud: !!p.querySelector('#talent-start-feud'), selected: row?.getAttribute('aria-selected') ?? null, inPanel: p.contains(document.activeElement) } : null;
+        return p ? { text: p.textContent.replace(/\s+/g, ' ').slice(0, 300), side: p.querySelector('.side-mark')?.textContent.trim() ?? null, turn: p.querySelector(`#turn-${x}`)?.textContent.trim() ?? null, file: !!p.querySelector('#talent-open-file'), feud: !!p.querySelector('#talent-start-feud') || !!p.querySelector('#talent-feud-why'), selected: row?.getAttribute('aria-selected') ?? null, inPanel: p.contains(document.activeElement) } : null;
       }, id);
       out.name = await page.evaluate((x) => document.querySelector(`#roster-board-body tr[data-id="${x}"] .tw-ring`)?.textContent.trim() ?? null, id);
       await page.keyboard.press('Escape');
@@ -16675,6 +16678,88 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     const ok = out.rows > 0 && out.menus === 0 && !!out.sheet && out.sheet.turn && out.sheet.close && !!out.closed && out.closed[0] && out.closed[1] === `roster-board-row-${id}` && out.sw[0] <= out.sw[1];
     check(ok && out.errors.length === 0, `Talent on a phone: no ⋯, a tap opens the sheet, Close returns to the row, no sideways scroll (${JSON.stringify(out)})`);
+  }
+  // 265. Talent's views keep the list's order (audit pass 3 review): a view without the sorted column still sorts by it
+  // (roster by Star Power in Scouting, free agents by Ring in Booking), in the same order the All view shows, with no
+  // arrow on Wrestler; and on territory 24 a wrestler already in a feud gets no Start a feud button, with the reason
+  // beside it, while a free one gets the button.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page, 24);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster');
+    await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+    const order = (b) => page.evaluate((x) => [...document.querySelectorAll(`#${x}-body tr[data-id]`)].map((r) => r.dataset.id), b);
+    const nameSort = (b) => page.evaluate((x) => document.getElementById(`${x}-sort-name`)?.closest('th')?.getAttribute('aria-sort') ?? null, b);
+    await page.raw.click('#talent-view-scouting');
+    out.scouting = await order('roster-board');
+    out.scoutingArrow = await nameSort('roster-board');
+    await page.raw.click('#talent-view-all');
+    out.rosterAll = await order('roster-board');
+    // Every roster row's panel: its Feud line, and whether Start a feud is offered (or why not).
+    out.feuds = [];
+    for (const id of out.rosterAll) {
+      await page.raw.click(`#roster-board-body tr[data-id="${id}"] td:nth-child(3)`);
+      await page.waitForTimeout(80);
+      out.feuds.push(await page.evaluate((x) => {
+        const p = document.getElementById('talent-panel');
+        const dt = [...p.querySelectorAll('.tp-facts dt')].find((e) => e.textContent === 'Feud');
+        return { id: x, feud: dt?.nextElementSibling?.textContent.trim() ?? null, btn: !!p.querySelector('#talent-start-feud'), why: p.querySelector('#talent-feud-why')?.textContent.trim() ?? null };
+      }, id));
+    }
+    await page.keyboard.press('Escape');
+    await page.raw.click('#talent-view-booking');
+    await page.raw.click('#talent-tab-free');
+    await page.raw.waitForSelector('#free-agents', { timeout: 10000 });
+    out.freeBooking = await order('free-agents');
+    out.freeArrow = await nameSort('free-agents');
+    await page.raw.click('#talent-view-all');
+    out.freeAll = await order('free-agents');
+    out.errors = errors;
+    await ctx.close();
+    const same = (a, b) => a.length > 1 && JSON.stringify(a) === JSON.stringify(b);
+    const ok1 = same(out.scouting, out.rosterAll) && out.scoutingArrow === null;
+    const ok2 = same(out.freeBooking, out.freeAll) && out.freeArrow === null;
+    const feuding = out.feuds.filter((f) => f.feud && f.feud !== 'None');
+    const ok3 = feuding.length > 0 && feuding.every((f) => !f.btn && !!f.why) && out.feuds.some((f) => f.btn);
+    check(ok1 && ok2 && ok3 && out.errors.length === 0,
+      `Talent's views keep the order: roster Scouting as All ${ok1}, free agents Booking as All ${ok2}; no Start a feud for a feuding wrestler, with why ${ok3} (${JSON.stringify(out)})`);
+  }
+  // 266. A phone's Start a feud leaves Talent with nothing picked (audit pass 3 review, territory 24): coming back to
+  // Talent shows the rows, not the sheet.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await newRun(page, 24);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    const toTalent = async () => { await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster'); await page.raw.waitForSelector('#roster-board', { timeout: 10000 }); };
+    await toTalent();
+    const ids = await page.evaluate(() => [...document.querySelectorAll('#roster-board .phone-rows > li')].map((li) => li.id.replace(/^roster-board-row-/, '')));
+    for (const id of ids) {
+      await page.raw.click(`#roster-board-row-${id} .pr-line`);
+      await page.waitForTimeout(150);
+      if (await page.raw.$('dialog#talent-sheet[open] #talent-start-feud')) { out.id = id; break; }
+      await page.raw.click('#talent-sheet-close');
+      await page.waitForTimeout(100);
+    }
+    if (out.id) {
+      await page.raw.click('#talent-start-feud');
+      await page.waitForTimeout(300);
+      out.feuds = await page.evaluate(() => !!document.getElementById('feud-start-title'));
+      await page.raw.click('#tab-roster');
+      await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+      await page.waitForTimeout(300);
+      out.back = await page.evaluate(() => ({ sheet: !!document.querySelector('dialog#talent-sheet[open]'), rows: document.querySelectorAll('#roster-board .phone-rows > li').length }));
+    }
+    out.errors = errors;
+    await ctx.close();
+    const ok = !!out.id && out.feuds === true && !!out.back && !out.back.sheet && out.back.rows > 0;
+    check(ok && out.errors.length === 0, `a phone's Start a feud leaves nothing picked: back on Talent, no sheet (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();
