@@ -11750,7 +11750,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         : main.blowoff && s.blowoffBy === 'owner' && !s.blowoff
         ? h('p', { class: 'call-blowoff', id: 'call-blowoff' }, 'The feud keeps going · ', h('button', { class: 'link', id: 'call-end', onclick: endIt }, 'End it tonight'))
         : null;
-      const idea = hisIdea(base, main, positionLabel(size - 1, size));
+      // The main event as it stands on screen (the playtest's Critical, BACKLOG 95): the reason and the crowd note follow the
+      // owner's pick, and say nothing of Stan's own call once it's changed.
+      // What the owner hasn't picked yet stays Stan's (the call opens with his pick unset on the steps).
+      const mainNow = { ...main, wrestlers: pair, plannedWinner: s.plannedWinner ?? main.plannedWinner, finish: s.finish ?? main.finish, ...(s.stip ? { stip: s.stip } : {}) } as MatchBooking;
+      const changed = mainNow.plannedWinner !== main.plannedWinner || mainNow.finish !== main.finish;
+      const idea = hisIdea(base, mainNow, positionLabel(size - 1, size));
       const est: string[] = [];
       // The crowd the call's night draws, saying what it covers (the 0.66.0 playtest (proposal A): the road's week total
       // stood under Saturday's and the Classic's halls). The loop: the road's week with its nights. A Saturday: its own
@@ -11818,7 +11823,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         ...warnNodes(cardWarnings(which).get(cardOf(which).matches.length - 1)),
         ((cr) => (cr ? h('div', { class: 'style-call crowd-call', id: 'crowd-call' },
           h('p', { class: 'bout-says', id: 'booker-crowds' }, h('b', {}, `${Cap(bookerName())}: `), `"${cr.at === main.id ? cr.say : cr.town}"`),
-          cr.figs.length ? detailsBox('crowd-details', 'Crowd forecast', cr.figs) : null) : null))(cardCrowds(which)),
+          cr.figs.length ? detailsBox('crowd-details', 'Crowd forecast', cr.figs) : null) : null))(cardCrowds(which, changed ? mainNow : undefined)),
         idea ? h('p', { class: 'note booker-why', id: 'call-why' }, h('b', {}, `${jobTitle(idea.job, name(idea.winner))}: `), ideaReason(idea.why, idea.finish, name, pro, level() as IdeaLevel)) : null,
         est.length ? h('p', { class: 'note num', id: 'call-estimate' }, est.join(' · ')) : null,
         h('button', { class: 'link', id: 'call-change', onclick: () => changePairing(which) }, 'Different pairing or format'));
@@ -12049,10 +12054,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
    * One card's crowds (D191): the booker's note on the towns its nights play, for the bout it's about (the highest DQ when
    * he names one, else the highest screwy finish), and the figures behind it for the card's Forecast details.
    */
-  const cardCrowds = (which: 'loop' | 'big'): { say: string; town: string; at: string | null; figs: HTMLElement[] } | null => {
+  /**
+   * The crowds' notes on a card; `mainNow` is the owner's main event as the call stands on screen, before it's locked, when
+   * it differs from his (BACKLOG 95). His reason for keeping a finish is then said of his own bouts only.
+   */
+  const cardCrowds = (which: 'loop' | 'big', mainNow?: MatchBooking): { say: string; town: string; at: string | null; figs: HTMLElement[] } | null => {
     const g = game!;
     if (!g.world.style) return null;
-    const card = cardOf(which), dc = g.world.promotion?.staff.announcer.grades.damageControl ?? 50, lv = level();
+    const card = ((c) => (mainNow ? { ...c, matches: [...c.matches.slice(0, -1), mainNow] } : c))(cardOf(which)), dc = g.world.promotion?.staff.announcer.grades.damageControl ?? 50, lv = level();
     const says = new Map<string, string>(), figs: HTMLElement[] = [];
     for (const n of weekNights(d.view.calendar)) {
       const t = townAtIndex(g.world, n.townIndex);
@@ -12069,7 +12078,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const top = [...card.matches].reverse();
     const at = (/DQ/.test(say) ? top.find((m) => m.finish === 'dq') : undefined) ?? top.find((m) => m.finish !== 'clean');
     // His own finish, which the town won't like (the 0.64.0 playtest): he says why he keeps it.
-    const idea = at ? hisIdea(card, at, positionLabel(card.matches.indexOf(at), card.matches.length)) : null;
+    const idea = at && at !== mainNow ? hisIdea(card, at, positionLabel(card.matches.indexOf(at), card.matches.length)) : null;
     const keep = idea ? ` I'm keeping it anyway: ${ideaReason(idea.why, idea.finish, nameOf, pro, level() as IdeaLevel)}` : '';
     return { say: say + keep, town: say, at: at?.id ?? null, figs };
   };

@@ -10925,11 +10925,22 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       warns: [...document.querySelectorAll('.booking-warn')].map((x) => x.textContent.trim()),
       say: document.querySelector('#booker-crowds')?.textContent ?? '',
     }));
+    // The playtest's Critical (BACKLOG 95): pick the other winner and a clean finish, and the reason and the crowd note
+    // follow the pick on screen, not Stan's call.
+    const opts = await page.$$eval('#step-winner .step-opt', (els) => els.map((e) => ({ id: e.id, text: e.querySelector('.so-top b')?.textContent.trim() ?? '', on: e.getAttribute('aria-pressed') === 'true' })));
+    const stanWins = /keeping it anyway: (.+?) wins/.exec(got.say)?.[1] ?? '';
+    const stans = opts.find((o) => o.text === stanWins), other = opts.find((o) => o.text !== stanWins);
+    if (other) await page.click(`#${other.id}`);
+    if (await page.$('#finish-clean')) await page.click('#finish-clean');
+    const mine = await page.evaluate(() => ({ why: document.querySelector('#call-why')?.textContent ?? '', say: document.querySelector('#booker-crowds')?.textContent ?? '',
+      est: document.querySelector('#call-estimate')?.textContent ?? '' }));
     await ctx.close();
     const sameSide = got.warns.filter((w) => /^Two faces in the main event/.test(w));
     check(sameSide.length === 1 && / books it anyway: it's a running feud, and he keeps feuds on the card\.$/.test(sameSide[0])
-      && /won't stand for a DQ\. I'm keeping it anyway: .+ wins, but not cleanly: .+"$/.test(got.say) && errors.length === 0,
-      `Stan's warning and crowd note give his reason for keeping his own call (${JSON.stringify({ ...got, errors })})`);
+      && /won't stand for a DQ\. I'm keeping it anyway: .+ wins, but not cleanly: .+"$/.test(got.say)
+      && !!other && !!stans && mine.est.includes(`star power to ${other.text}`) && !/keeping it anyway/.test(mine.say) && (mine.why === '' || mine.why.includes(other.text)) && !mine.why.includes(`${stans.text} wins`)
+      && errors.length === 0,
+      `Stan's warning and crowd note give his reason for keeping his own call; with the other winner and a clean finish picked, the reason and the note follow the pick (${JSON.stringify({ ...got, opts, mine, errors })})`);
   }
   // 163. Controls (the UI polish pass, spec §1): dragging across the running order selects no text; a button, a tab and
   // the price stepper can't be selected, a report paragraph can; the same 2px focus ring on a commit, a secondary, a
