@@ -17292,6 +17292,56 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(okRoster && okFree && okDraft && out.errors.length === 0,
       `each view keeps its own visible sort ${okRoster}; unscouted last ${okFree}; the draft's sort said as shown ${okDraft} (${JSON.stringify(out)})`);
   }
+  // 278. Roster actions follow the visible selection (Version 226, the Polish Audit: a search hid the selected row while
+  // its Release stayed live in the panel). Road to December, The Weasel picked: a search that hides the row closes the
+  // panel and leaves no button for that wrestler; "No wrestlers match" offers Clear filters, which brings the rows back and
+  // puts focus in the search; the side filter the Weasel isn't on closes it too; a sort keeps it; the legal name finds
+  // the row; and Free agents opens with nothing picked.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster');
+    await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+    const id = await page.evaluate(() => [...document.querySelectorAll('#roster-board tr[data-id]')].find((tr) => /The Weasel/.test(tr.textContent))?.dataset.id ?? null);
+    const side = await page.evaluate((x) => (document.querySelector(`#roster-board tr[data-id="${x}"] .side-mark`)?.classList.contains('side-heel') ? 'heel' : 'face'), id);
+    const panel = () => page.evaluate((x) => ({
+      title: document.getElementById('talent-panel-title')?.textContent.trim() ?? null,
+      live: [...document.querySelectorAll('#talent-panel button, #talent-sheet button')].filter((b) => b.id.endsWith(`-${x}`) && !b.disabled).map((b) => b.id),
+    }), id);
+    await talentRow(page, id);
+    out.picked = await panel();
+    await page.fill('#roster-board-search', 'zzzz');
+    out.hidden = await panel();
+    out.none = await page.evaluate(() => ({ note: document.getElementById('roster-board-body')?.textContent.trim() ?? '', clear: !!document.getElementById('roster-board-clear') }));
+    if (out.none.clear) await page.raw.click('#roster-board-clear'); else await page.fill('#roster-board-search', '');
+    out.cleared = await page.evaluate(() => ({ rows: document.querySelectorAll('#roster-board tr[data-id]').length, focus: document.activeElement?.id ?? null, q: document.getElementById('roster-board-search')?.value ?? null, title: document.getElementById('talent-panel-title')?.textContent.trim() ?? null }));
+    await talentRow(page, id);
+    await page.raw.click(`#roster-board-chip-${side === 'heel' ? 'face' : 'heel'}`);
+    out.filtered = await panel();
+    await page.raw.click(`#roster-board-chip-${side === 'heel' ? 'face' : 'heel'}`);
+    await talentRow(page, id);
+    await page.raw.click('#roster-board-sort-star');
+    out.sorted = await panel();
+    await page.fill('#roster-board-search', 'Lou Tolliver');
+    out.legal = await page.evaluate((x) => [...document.querySelectorAll('#roster-board tr[data-id]')].map((tr) => tr.dataset.id).includes(x), id);
+    await page.fill('#roster-board-search', '');
+    await talentRow(page, id);
+    await page.raw.click('#talent-tab-free');
+    await page.raw.waitForSelector('#free-agents', { timeout: 10000 });
+    out.free = await panel();
+    out.errors = errors;
+    await ctx.close();
+    const picked = out.picked.title === 'The Weasel' && out.picked.live.length > 0;
+    const hidden = out.hidden.title !== 'The Weasel' && out.hidden.live.length === 0 && /No wrestlers match/.test(out.none.note) && out.none.clear;
+    const cleared = out.cleared.rows > 1 && out.cleared.focus === 'roster-board-search' && out.cleared.q === '' && out.cleared.title === 'Pick a wrestler';
+    const rest = out.filtered.title !== 'The Weasel' && out.filtered.live.length === 0 && out.sorted.title === 'The Weasel' && out.legal && out.free.title !== 'The Weasel' && out.free.live.length === 0;
+    check(!!id && picked && hidden && cleared && rest && out.errors.length === 0,
+      `roster actions follow the visible selection: picked ${picked}, hidden by a search ${hidden}, Clear filters ${cleared}, filter, sort, legal name and Free agents ${rest} (${JSON.stringify({ id, side, ...out })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

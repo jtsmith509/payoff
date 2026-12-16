@@ -6574,7 +6574,7 @@ document.addEventListener('click', (e) => {
  * information: every item is a cell's own text. `skip` names the columns line 1 already shows.
  */
 /** A board whose rows select one at a time (audit pass 3, Talent): the row's key, the one selected, and what picking does. */
-interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void }
+interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void; /** The selected row left the shown rows (a search or filter hid it): drop the selection (Version 226). */ hidden?: () => void }
 /** A selecting row's click and keys: a click on the row (not on a control inside it), Enter or Space on the row itself. */
 const selectRow = (key: string, pick: (key: string) => void) => ({
   onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details')) pick(key); },
@@ -6585,7 +6585,7 @@ interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r
  * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
  * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
  */
-function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T>; /** Rows that select (audit pass 3): a click, Enter or Space picks the row. */ select?: SimSelect<T>; /** After a filter chip changes (Talent's Underpaid opens Contracts). */ onFilters?: (on: readonly string[]) => void; /** The columns the table shows (Talent's views); phone Rows, which the views don't cover, still sort by every column. */ view?: (key: string) => boolean; /** The column view shown, which keeps its own sort (Version 226), and each view's first sort. */ sortView?: string; sortDefaults?: Readonly<Record<string, ViewSort>>; /** Equal rows in this order (name, then ID). */ tie?: (r: T) => string }): HTMLElement {
+function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T>; /** Rows that select (audit pass 3): a click, Enter or Space picks the row. */ select?: SimSelect<T>; /** After a filter chip changes (Talent's Underpaid opens Contracts). */ onFilters?: (on: readonly string[]) => void; /** The columns the table shows (Talent's views); phone Rows, which the views don't cover, still sort by every column. */ view?: (key: string) => boolean; /** The column view shown, which keeps its own sort (Version 226), and each view's first sort. */ sortView?: string; sortDefaults?: Readonly<Record<string, ViewSort>>; /** Equal rows in this order (name, then ID). */ tie?: (r: T) => string; /** What an empty result says while a search or filter is on, beside Clear filters (Version 226). */ noMatch?: string }): HTMLElement {
   const st = listStateOf(id, opts.sort, opts.dir ?? -1, opts.defaultOn);
   const limit = () => st.shown ?? opts.page ?? Infinity;
   const phone = opts.phone && phoneNow() ? opts.phone : null;
@@ -6607,6 +6607,17 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
     const fallback: ViewSort = valid.includes(def.sort) ? def : { sort: valid.find((k) => k !== 'name') ?? valid[0] ?? def.sort, dir: -1 };
     return viewSort(vn ? st.sorts : { '': { sort: st.sort, dir: st.dir } }, vn, valid, fallback);
   };
+  // The selected row, until a search or filter hides it (Version 226): then the selection goes, not only the row.
+  let sel = opts.select?.selected ?? null;
+  const clearFilters = () => {
+    st.on = []; st.q = '';
+    const box = document.getElementById(`${id}-search`) as HTMLInputElement | null;
+    if (box) box.value = '';
+    for (const f of opts.filters ?? []) document.getElementById(`${id}-chip-${f.key}`)?.setAttribute('aria-pressed', 'false');
+    keepListState(id); draw();
+    opts.onFilters?.(st.on);
+    document.getElementById(`${id}-search`)?.focus();
+  };
   const setSort = (s: ViewSort) => { if (vn) st.sorts = { ...st.sorts, [vn]: s }; else { st.sort = s.sort; st.dir = s.dir; } keepListState(id); draw(); };
   const draw = () => {
     const on = (opts.filters ?? []).filter((f) => st.on.includes(f.key));
@@ -6626,6 +6637,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
       sortDir!.textContent = dir === 1 ? '↑' : '↓';
     }
     const shown = rows.filter((r) => (!opts.only || !opts.only.test(r) || st.on.includes(opts.only.key)) && [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
+    if (sel !== null && opts.select && !shown.some((r) => opts.select!.key(r) === sel)) { sel = null; opts.select.hidden?.(); }
     if (col?.sort) sortShown(shown, col.sort, dir, col.missing ?? (() => false), opts.tie ?? (() => ''));
     count.textContent = shown.length > limit() ? `${limit()} of ${shown.length} shown · ${rows.length} in all` : `${shown.length} of ${rows.length}`;
     const total = shown.length;
@@ -6664,8 +6676,10 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
       h('caption', { class: 'visually-hidden' }, opts.caption),
       h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.cls ?? '', scope: 'col', 'aria-sort': c.sort && c.key === col?.key ? (dir === 1 ? 'ascending' : 'descending') : undefined, title: c.title },
         c.sort ? h('button', { class: 'th-sort', id: `${id}-sort-${c.key}`, 'aria-label': c.name ? `Sort by ${c.name}` : undefined, onclick: () => setSort(c.key === col?.key ? { sort: c.key, dir: dir === 1 ? -1 : 1 } : { sort: c.key, dir: -1 }) }, c.label, c.key === col?.key ? (dir === 1 ? ' ▲' : ' ▼') : '') : c.label)))),
-      h('tbody', {}, shown.map((r) => [h('tr', { ...(opts.rowId ? { id: opts.rowId(r), tabindex: -1 } : {}), ...(opts.select ? ((k) => ({ 'data-id': k, 'aria-selected': String(k === opts.select!.selected), tabindex: 0, class: 'pickable', ...selectRow(k, opts.select!.pick) }))(opts.select.key(r)) : {}) }, cols.map((c) => h('td', { class: c.cls ?? '' }, c.cell(r)))),
-        ((f) => (f ? h('tr', { class: 'fold-row' }, h('td', { colspan: cols.length }, f)) : null))(opts.fold?.(r) ?? null)])))) : h('p', { class: 'note' }, opts.empty));
+      h('tbody', {}, shown.map((r) => [h('tr', { ...(opts.rowId ? { id: opts.rowId(r), tabindex: -1 } : {}), ...(opts.select ? ((k) => ({ 'data-id': k, 'aria-selected': String(k === sel), tabindex: 0, class: 'pickable', ...selectRow(k, opts.select!.pick) }))(opts.select.key(r)) : {}) }, cols.map((c) => h('td', { class: c.cls ?? '' }, c.cell(r)))),
+        ((f) => (f ? h('tr', { class: 'fold-row' }, h('td', { colspan: cols.length }, f)) : null))(opts.fold?.(r) ?? null)])))) : rows.length && (q || on.length)
+      ? h('div', { class: 'row sim-none' }, h('p', { class: 'note' }, opts.noMatch ?? opts.empty), h('button', { class: 'secondary', id: `${id}-clear`, onclick: clearFilters }, 'Clear filters'))
+      : h('p', { class: 'note' }, opts.empty));
   };
   draw();
   return h('div', { class: 'sim-list', id },
@@ -7051,7 +7065,7 @@ function talentScreen(): HTMLElement {
     ], { view: inView, sortView: shownView, sortDefaults: TALENT_SORT_DEFAULTS, tie: (x) => `${x.name}\u0000${x.r.id}`,
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       // A row opens the wrestler in the panel (audit pass 3); filtering Underpaid opens the Contracts view.
-      select: { key: (x) => x.r.id, selected: talentSelected, pick }, rowId: (x) => `roster-board-tr-${x.r.id}`,
+      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick }, rowId: (x) => `roster-board-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       onFilters: (on) => { const v = viewForFilters(on, talentViewNow()); if (v !== talentViewNow()) setTalentView(v); },
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
       filters: [
@@ -7094,7 +7108,7 @@ function talentScreen(): HTMLElement {
       ...(agents.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
     ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
-      select: { key: (x) => x.r.id, selected: talentSelected, pick }, rowId: (x) => `free-agents-tr-${x.r.id}`,
+      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
       phone: {
         key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name), skip: ['name'],
@@ -7124,13 +7138,32 @@ function talentScreen(): HTMLElement {
    * The table with its views, and the selected wrestler (audit pass 3): beside the table on a wide screen, as a full-width
    * sheet on a phone. Escape in the panel, or closing the sheet, puts focus back on the wrestler's row.
    */
+  /** The panel with nobody picked. */
+  function pickNote(): HTMLElement[] {
+    const summary = free ? `${pool.length} free agent${pool.length === 1 ? '' : 's'} this week.` : rows ? `${rows.length} on the roster: ${rows.filter((x) => x.r.alignment === 'face').length} faces, ${rows.filter((x) => x.r.alignment === 'heel').length} heels; ${rows.filter((x) => x.slot).length} on this week's cards.` : '';
+    return [h('h3', { id: 'talent-panel-title', tabindex: -1 }, 'Pick a wrestler'), h('p', { class: 'note', id: 'talent-panel-summary' }, summary),
+      h('p', { class: 'note' }, free ? 'Click a row to see the wrestler here, with Sign.' : 'Click a row to see the wrestler here, with what you can do this week.')];
+  }
+  /**
+   * A search or filter hid the picked wrestler (Version 226): the panel lets go, so no Raise, Release, Turn or Sign acts on
+   * a row that isn't shown. Only the panel changes, so focus stays in the search box.
+   */
+  function dropTalentPick(): void {
+    talentSelected = null;
+    document.getElementById('talent-panel')?.replaceChildren(...pickNote());
+    document.getElementById('talent-sheet')?.remove();
+  }
   function talentMain(table: HTMLElement): HTMLElement {
     if (talentTab === 'other') return table;
     const board = free ? 'free-agents' : 'roster-board';
     const hit = !talentSelected ? null : free ? ((r) => (r ? { r, name: r.name ?? nameOf(r.id) } : null))(pool.find((r) => r.id === talentSelected)) : rows?.find((x) => x.r.id === talentSelected) ?? null;
     const rowEl = (k: string) => document.getElementById(`${board}-row-${k}`) ?? document.getElementById(`${board}-tr-${k}`);
     // A panel button redraws the page: focus comes back to that button (Open file and Start a feud say where it goes).
-    const keepFocus = (e: Event) => { const b = (e.target as Element).closest('button[id]'); if (b) focusAfter = b.id; };
+    // Nothing in the panel acts for a wrestler whose row isn't shown (Version 226).
+    const keepFocus = (e: Event) => {
+      if (hit && (talentSelected !== hit.r.id || !rowEl(hit.r.id))) { e.preventDefault(); e.stopPropagation(); dropTalentPick(); return; }
+      const b = (e.target as Element).closest('button[id]'); if (b) focusAfter = b.id;
+    };
     const phone = phoneNow();
     if (phone) {
       if (!hit) return h('div', { class: 'talent-main' }, viewTabs, table);
@@ -7144,11 +7177,9 @@ function talentScreen(): HTMLElement {
       dlg.addEventListener('click', keepFocus, true);
       return h('div', { class: 'talent-main' }, viewTabs, table, dlg);
     }
-    const summary = free ? `${pool.length} free agent${pool.length === 1 ? '' : 's'} this week.` : rows ? `${rows.length} on the roster: ${rows.filter((x) => x.r.alignment === 'face').length} faces, ${rows.filter((x) => x.r.alignment === 'heel').length} heels; ${rows.filter((x) => x.slot).length} on this week's cards.` : '';
     const aside = h('aside', { class: 'talent-side', id: 'talent-panel', 'aria-labelledby': 'talent-panel-title',
-      onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && hit) { e.preventDefault(); e.stopPropagation(); rowEl(hit.r.id)?.focus(); } } },
-      hit ? panelFor(hit.r, hit.name) : [h('h3', { id: 'talent-panel-title', tabindex: -1 }, 'Pick a wrestler'), h('p', { class: 'note', id: 'talent-panel-summary' }, summary),
-        h('p', { class: 'note' }, free ? 'Click a row to see the wrestler here, with Sign.' : 'Click a row to see the wrestler here, with what you can do this week.')]);
+      onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && hit && talentSelected === hit.r.id) { e.preventDefault(); e.stopPropagation(); rowEl(hit.r.id)?.focus(); } } },
+      hit ? panelFor(hit.r, hit.name) : pickNote());
     aside.addEventListener('click', keepFocus, true);
     return h('div', { class: 'talent-main talent-split' }, h('div', { class: 'talent-table' }, viewTabs, table), aside);
   }
