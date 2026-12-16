@@ -1104,6 +1104,8 @@ The reproduction showed otherwise. The booker's call on that date is two out of 
 
 ## 92. A taller title painting for tall screens (raised 2026-12-15, D226)
 
+**Status:** done (D235, I356): the owner's 4:3 painting on landscape screens from 4:3 to 16:9, 880 px and wider; narrower screens and phones keep the strip.
+
 The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to edge on its own dark, with the top and bottom faded. A 4:3 or 16:10 version, with more rafters above and more seats below, would fill an iPad without the dark bands. The layout's rule stays the same: the painting fills the width and the menu sits on its plain right side. Only the art changes. This waits on the owner's art.
 
 ## 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
@@ -1196,3 +1198,9 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 **Television presentation (design, for the owner):** TV looks underdeveloped beside the live shows. The audit proposes a Broadcast File: opening title cards, station identification slides (WHCV-TV, Keystone, Meridian), a sponsored ringside interview ("At Ringside", from a local bakery), one recurring announcer, a director's cue sheet in place of the broadcast picker, TV listings in the Courier, viewer postcards and fan mail, publicity photos, an affiliate map and clearance sheets, kinescope film cans for the archive, and an "As seen on Channel 6" rematch handbill. In four passes: identity, history, personalities, prestige. No new TV mechanics until the presentation is done. Overlaps 80 (two voices).
 
 **The game against its genre (design, for the owner):** the playtest puts Three Saturdays forward as the first campaign a new player meets. For a 9/10, in order: stories that react to what happened (a Courier lead such as "Forty bouts. One win.", a dressing-room callback); wrestler personalities; the promoter's own identity; an industry that moves without you; the first fifteen minutes; and an editorial pass. Smaller asks: a note pinned to the desk; "what the office did while I was away" after Play ahead (Port Adair's recognition went unexplained); on a phone, the Three Saturdays ledger puts the office's net first.
+
+## 96. What to paint next: the Regulars' later moments (raised 2026-12-16, D235)
+
+The owner's art pack (`packages/web/art/regulars/README.md`, "What to paint next") lists five later collections, in the owner's order: the heel cheats in full view (the woman in red points first; two house sizes; only for a witnessed offense); the agent sends a photograph (a publicity envelope with the portrait, its reversed impression and a grease-pencil crop, the crop back on the bill); the card changes after printing (a substitution slip across the altered bout on the program, the bill underneath unfolding); an urgent call from the road (the same pay phone on and off the hook, a folded map, a message pad, one mechanical click); the broadcaster goes off air (the same parlor with an end slide, then a bare ring under work lights, a fictional announcer). Also held: the `alternates/` pair (six people in the front row), kept out until it has a matching cheer.
+
+**Before any of these ships:** the packed scene data is 1,117 bytes under its budget after the Regulars, so a new painted scene needs a budget decision first; and a night with a painted finish already runs past the show's 55 s (56.7 s before the Regulars, up to 1.65 s more with a cover), which wants its own look.
