@@ -226,7 +226,7 @@ describe('homeLists', () => {
     expect(l.business).toEqual([]);
   });
   it('the call: the main event is the decision, the rest other business in order', () => {
-    expect(homeLists([callOwed, underpaid, headliner], 'call')).toEqual({ decision: callOwed, alsoOwed: [], business: [underpaid, headliner] });
+    expect(homeLists([callOwed, underpaid, headliner], 'call')).toEqual({ decision: callOwed, alsoOwed: [], business: [underpaid, headliner], owedLead: 'Also needs your answer' });
   });
   it('building: Card in progress is the decision', () => {
     expect(homeLists([callOwed], 'building').decision).toBe(callOwed);
@@ -242,6 +242,16 @@ describe('homeLists', () => {
   it('a fault while the call is open, and an owed plans call, are also owed', () => {
     expect(homeLists([fault, callOwed], 'call').alsoOwed).toEqual([fault]);
     expect(homeLists([callOwed, plans], 'building').alsoOwed).toEqual([plans]);
+  });
+  it('an answer owed under a panel that holds no decision (the card called, a broadcast or refusal week) is not "also"', () => {
+    const broadcast = mk('broadcast'), refusal = mk('refusal');
+    for (const state of ['locked', 'mine', 'booker'] as const) {
+      const l = homeLists([broadcast, refusal], state);
+      expect(l.decision).toBeNull();
+      expect(l.alsoOwed).toEqual([broadcast, refusal]);
+      expect(l.owedLead).toBe('Needs your answer');
+    }
+    expect(homeLists([fault, callOwed], 'call').owedLead).toBe('Also needs your answer');
   });
   it('no call appears twice', () => {
     for (const [calls, state] of fixtures) {

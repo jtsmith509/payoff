@@ -54,9 +54,16 @@ export function groupWarnings(byRow: ReadonlyMap<string, readonly BookingWarning
   return [...groups.values()].map((g) => ({ text: g.text(g.bouts), rows: g.rows }));
 }
 
-/** A promo tied to a bout that is no longer on the card. */
+/** A promo tied to a bout that is no longer on the card, or whose pairing left a rebuilt card (`left`) and has no place yet. */
 export function promoAnchorMissing(p: PromoDraft, rows: readonly OrderRow[]): boolean {
-  if (!p.at) return false;
+  if (!p.at) return !!p.left;
   const id = 'before' in p.at ? p.at.before : p.at.after;
   return !rows.some((r) => r.kind === 'bout' && r.id === id);
+}
+
+/** A promo row's Up and Down: a placed promo on top of the night has no Up, one at the bottom no Down; one without a place can always go up (it takes one). */
+export function promoMoves(p: PromoDraft, rows: readonly OrderRow[]): { up: boolean; down: boolean } {
+  const k = rows.findIndex((r) => r.kind === 'promo' && r.id === p.id);
+  const placed = !!p.at && !promoAnchorMissing(p, rows);
+  return { up: !(placed && k >= rows.length - 1), down: k > 0 };
 }

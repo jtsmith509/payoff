@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { flashBase } from '../src/flash-index';
-import { makeMixer, playDesk, setSound, soundBase, soundOn } from '../src/show-sound';
+import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn } from '../src/show-sound';
 
 describe('soundOn / setSound', () => {
   it('defaults to on, and reads off and on', () => {
@@ -148,5 +148,24 @@ describe('playDesk', () => {
       expect(started).toHaveLength(1);
       expect(gains[0]!.gain.value).toBe(1);
     } finally { vi.unstubAllGlobals(); }
+  });
+});
+
+describe('the Sound setting (Small fixes 224)', () => {
+  it('names the desk\'s own sounds as well as the match show\'s', () => {
+    expect(SOUND_SETTING_TEXT).toMatch(/match show/);
+    expect(SOUND_SETTING_TEXT).toMatch(/turnstile/);
+    expect(SOUND_SETTING_TEXT).toMatch(/wire desk/);
+  });
+});
+
+describe('firstForWeek (Small fixes 224)', () => {
+  it('is true once per game and week: a second game in the same page life gets its own weeks', () => {
+    const seen = new Set<string>();
+    expect(firstForWeek(seen, 'run-a', 3)).toBe(true);
+    expect(firstForWeek(seen, 'run-a', 3)).toBe(false);
+    expect(firstForWeek(seen, 'run-a', 4)).toBe(true);
+    expect(firstForWeek(seen, 'run-b', 3)).toBe(true);
+    expect(firstForWeek(seen, 'run-b', 3)).toBe(false);
   });
 });

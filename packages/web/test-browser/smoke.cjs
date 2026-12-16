@@ -11517,7 +11517,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return r.placed.p1speaker && /before the main event/.test(r.placed.p1) && / after /.test(` ${r.placed.p2}`) && r.placed.p1BelowMain && r.placed.p2AboveOpener
         && /before /.test(r.flip.flipped) && /after /.test(r.flip.back)
         && /another promo costs a match/.test(r.time)
-        && /needs a place/.test(r.drop.need) && /needs a place/.test(r.drop.status) && r.drop.held
+        && /Its bout left the card/.test(r.drop.need) && /needs a place/.test(r.drop.status) && r.drop.held
         && !/needs a place/.test(r.replaced.p2) && !r.replaced.held
         && lines(r.names[0]) && lines(r.names[1])
         && /Week \d+/.test(r.file.list) && /Face [A-F]/.test(r.file.grades)
@@ -17042,6 +17042,118 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && !!wire && !!other && opened.length === 0 && beforeWire.length === 0 && count(clicked, 'wire-desk') === 1 && clicked.length === 1 && offWire.length === 0
       && errors.length === 0 && t.errors.length === 0,
       `the box office clicks the turnstile once a week's file and the telegram sends the wire desk once a click opens it, neither with the sound off nor for the telegram on top (${JSON.stringify({ bills, off, first, again, rows, opened, beforeWire, clicked, offWire, errors, terrs: t.errors })})`);
+  }
+  // 272. The card's warnings refresh in place (Small fixes 224): an edit that changes the warnings keeps the box itself
+  // (one polite live region, not a new one) and the warning link that had focus.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page.raw);
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#confirm-owner');
+    await page.waitForTimeout(800);
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 60000 }).catch(() => {});
+    if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+    await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+    for (const st of ['winner', 'finish']) if (!(await page.raw.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#step-${st} .step-opt:not([disabled])`);
+    await page.raw.click('#call-lock');
+    await page.waitForTimeout(600);
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#loop-card .lineup', { timeout: 30000 });
+    const mainRow = await page.evaluate(() => [...document.querySelectorAll('#loop-card .lineup button[id$="-row"]')].map((b) => b.id).find((id) => !id.includes('-promo-')) ?? null);
+    const mainId = mainRow?.replace(/^loop-/, '').replace(/-row$/, '');
+    const out = { mainId };
+    if (mainId) {
+      await page.raw.click(`#${mainRow}`);
+      await page.waitForTimeout(300);
+      out.was = Number(await page.$eval(`#loop-${mainId}-minutes`, (e) => e.value));
+      const link = await page.raw.$(`#loop-warnings button[data-row="loop-${mainId}-row"]`);
+      out.link = link ? await link.getAttribute('id') : null;
+      if (link) {
+        await link.focus();
+        // An edit that lands while the link has focus (the field's input fires as the link takes it).
+        await page.evaluate(([m, v]) => {
+          document.getElementById('loop-warnings').dataset.mark = 'kept';
+          const f = document.getElementById(`loop-${m}-minutes`);
+          f.value = String(v);
+          f.dispatchEvent(new window.Event('input', { bubbles: true }));
+        }, [mainId, out.was < 60 ? out.was + 1 : out.was - 1]);
+        await page.waitForTimeout(400);
+        out.after = await page.evaluate((m) => {
+          const box = document.getElementById('loop-warnings'), a = document.activeElement;
+          return { kept: box?.dataset.mark === 'kept', live: box?.getAttribute('aria-live'), focus: a?.id ?? null, row: a?.dataset?.row ?? null, minutes: Number(document.getElementById(`loop-${m}-minutes`)?.value) };
+        }, mainId);
+      }
+    }
+    await ctx.close();
+    check(!!out.link && out.after?.kept === true && out.after.live === 'polite' && out.after.row === `loop-${mainId}-row` && out.after.minutes !== out.was && errors.length === 0,
+      `the warnings box refreshes in place and its focused link keeps focus (${JSON.stringify({ out, errors })})`);
+  }
+  // 273. A bout reopened by Go to it opens without its Change section (Small fixes 224): Change opened on the main
+  // event, then a promo added (its row opens), then Go to it on the main event's bad length.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page.raw);
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#confirm-owner');
+    await page.waitForTimeout(800);
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 60000 }).catch(() => {});
+    if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+    await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+    for (const st of ['winner', 'finish']) if (!(await page.raw.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#step-${st} .step-opt:not([disabled])`);
+    await page.raw.click('#call-lock');
+    await page.waitForTimeout(600);
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#loop-card .lineup', { timeout: 30000 });
+    const mainRow = await page.evaluate(() => [...document.querySelectorAll('#loop-card .lineup button[id$="-row"]')].map((b) => b.id).find((id) => !id.includes('-promo-')) ?? null);
+    const m = mainRow?.replace(/^loop-/, '').replace(/-row$/, '');
+    const out = { m };
+    if (m) {
+      await page.raw.click(`#${mainRow}`);
+      await page.waitForTimeout(300);
+      await page.fill(`#loop-${m}-minutes`, '99');
+      await page.raw.click(`#loop-${m}-change`);
+      await page.waitForTimeout(300);
+      out.changeOpen = !!(await page.raw.$(`#loop-${m}-extra`));
+      out.add = !!(await page.raw.$(`#loop-${m}-promo-after`));
+      if (out.add) { await page.raw.click(`#loop-${m}-promo-after`); await page.waitForTimeout(400); }
+      out.promoOpen = await page.evaluate(() => !!document.querySelector('#loop-card .promo-row.open'));
+      out.go = !!(await page.raw.$('#first-error'));
+      if (out.go) { await page.raw.click('#first-error'); await page.waitForTimeout(400); }
+      out.after = await page.evaluate((x) => ({ open: document.getElementById(`loop-${x}-row`)?.getAttribute('aria-expanded'), extra: !!document.getElementById(`loop-${x}-extra`), focus: document.activeElement?.id ?? null }), m);
+    }
+    await ctx.close();
+    check(out.changeOpen && out.add && out.promoOpen && out.go && out.after?.open === 'true' && out.after.extra === false && out.after.focus === `loop-${m}-minutes` && errors.length === 0,
+      `a bout reopened by Go to it opens with Change closed (${JSON.stringify({ out, errors })})`);
+  }
+  // 274. The falls slip beside a full-size picture (Small fixes 224, Regulars minors 2 and 6): on a landscape screen from
+  // 1000 px wide the slip stands beside the 720 px picture, never over it (1250 px used to cover its right edge) and never
+  // taking its height (1024 x 768 used to shrink it to 597 px); everything stays in view with nothing to scroll.
+  for (const viewport of [{ width: 1250, height: 800 }, { width: 1024, height: 768 }, { width: 1100, height: 700 }]) {
+    const { ctx, page, errors } = await toFallsShow(browser, { viewport });
+    await toLastBout(page);
+    await page.waitForSelector('#ms-slip', { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(200);
+    const box = await page.evaluate(() => {
+      const r = (q) => document.querySelector(q)?.getBoundingClientRect(), s = r('#ms-slip'), c = r('#ms-canvas'), d = document.querySelector('#match-show');
+      const inView = (b) => !!b && b.top >= 0 && b.bottom <= window.innerHeight && b.left >= 0 && b.right <= window.innerWidth;
+      return s && c ? { picture: Math.round(c.width), overlap: !(s.right <= c.left || s.left >= c.right || s.bottom <= c.top || s.top >= c.bottom), inView: inView(s) && inView(c) && ['#ms-next', '#ms-result'].every((q) => inView(r(q))), scroll: d.scrollHeight > d.clientHeight || d.scrollWidth > d.clientWidth } : null;
+    });
+    await page.locator('#match-show').screenshot({ path: path.join(require('os').tmpdir(), `ms-slip-${viewport.width}x${viewport.height}.png`) }).catch(() => {});
+    await ctx.close();
+    check(box && box.picture >= 719 && !box.overlap && box.inView && !box.scroll && errors.length === 0,
+      `at ${viewport.width} x ${viewport.height} the falls slip stands beside the full 720 px picture, clear of it, all in view (${JSON.stringify({ box, errors })})`);
   }
   await browser.close();
   server.close();

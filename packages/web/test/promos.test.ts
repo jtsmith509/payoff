@@ -227,10 +227,11 @@ describe('the drafts and the card (Task 7)', () => {
       { id: 'p2', wrestlerId: 'g', focus: 'self', tone: 'heat' },
     ]);
   });
-  it('a rebuilt card carries each promo to its pairing\'s new bout; a pairing gone leaves it unplaced', () => {
-    const to = [{ id: 'n1', wrestlers: ['c', 'd'] }, { id: 'n2', wrestlers: ['a', 'g'] }];
+  it('a rebuilt card carries each promo to its pairing\'s new bout; a pairing gone leaves it unplaced, marked as its bout having left', () => {
+    const to = [{ id: 'n1', wrestlers: ['c', 'd'] }, { id: 'm1', wrestlers: ['a', 'g'] }];
     const out = remapPromos([{ id: 'p1', wrestlerId: 'c', at: { before: 'm2' } }, { id: 'p2', wrestlerId: 'a', at: { after: 'm1' } }], bouts, to);
-    expect(out).toEqual([{ id: 'p1', wrestlerId: 'c', at: { before: 'n1' } }, { id: 'p2', wrestlerId: 'a' }]);
+    expect(out).toEqual([{ id: 'p1', wrestlerId: 'c', at: { before: 'n1' } }, { id: 'p2', wrestlerId: 'a', left: true }]);
+    expect(remapPromos([{ id: 'p3', wrestlerId: 'c', left: true, at: { after: 'm2' } }], bouts, to)).toEqual([{ id: 'p3', wrestlerId: 'c', at: { after: 'n1' } }]);
   });
   it('a target who left the card is dropped, and named', () => {
     const r = fitTargets([{ id: 'p1', wrestlerId: 'a', targetId: 'g' }, { id: 'p2', wrestlerId: 'g', targetId: 'c' }, { id: 'p3', wrestlerId: 'e', targetId: 'g' }], new Set(['a', 'b', 'c', 'd']));

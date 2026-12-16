@@ -35,7 +35,7 @@ import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flas
 import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
-import { makeMixer, playDesk, setSound, soundBase, soundOn, type Mixer } from './show-sound';
+import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn, type Mixer } from './show-sound';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
@@ -72,7 +72,7 @@ import { admission, billChanges, billFromReport, billOf, type BillBout, type Bil
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
-import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing } from './running-order';
+import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
@@ -2909,7 +2909,7 @@ function settingsScreen(): HTMLElement[] {
     h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': `${id}-note`, onclick: () => { flip(); focusAfter = id; render(); } },
       h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
   const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
-    sw('sound-toggle', 'Sound', soundOn(), 'The bell, the crowd and the cues in the match show.', () => setSound(!soundOn())),
+    sw('sound-toggle', 'Sound', soundOn(), SOUND_SETTING_TEXT, () => setSound(!soundOn())),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
     h('p', { class: 'note' }, 'Kept in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
@@ -6011,8 +6011,8 @@ function uiSound(id: 'turnstile' | 'wire-desk'): void {
     void playDesk(showMixer(), id);
   } catch { /* silent */ }
 }
-/** The weeks whose box office has clicked the turnstile in this page life: once a week's file. */
-const turnstiled = new Set<number>();
+/** The weeks whose box office has clicked the turnstile in this page life, by game and week: once a week's file. */
+const turnstiled = new Set<string>();
 /** A bout's result line on the show, in the results table's words: who beat whom, the finish, the minutes. */
 function showResultLine(m: MatchLine): string {
   const who = m.winner ? `${m.winner} beat ${m.winner === m.a ? m.b : m.a}` : `${m.a} and ${m.b}`;
@@ -10640,14 +10640,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const placed = insertPromo(without, Math.max(0, Math.min(index, rows.length)), rows, p.id);
     return placed.map((x) => {
       if (x.id !== p.id) return x;
-      const q: PromoDraft = { ...p, ...(x.at ? { at: x.at } : {}) };
+      const { left: _left, ...base } = p;
+      const q: PromoDraft = { ...base, ...(x.at ? { at: x.at } : {}) };
       return { ...q, ...(((at) => (at ? { at } : {}))(defaultPlace(q, refs))) };
     });
   };
   const addPromo = (which: 'loop' | 'big', index: number) => {
     const drafts = draftsOf(which), rows = orderRows(refsOf(cardOf(which).matches), drafts);
     const id = newPromoId(cardOf(which).id, drafts);
-    openRow = { which, key: `promo:${id}` }; focusAfter = 'promo-step-1';
+    openRow = { which, key: `promo:${id}` }; rowChange = null; focusAfter = 'promo-step-1';
     setPromos(which, insertPromo(drafts, index, rows, id));
   };
   /** Move a promo one row later in the night (`by` 1, up the card as shown) or earlier (-1, down it). */
@@ -10782,8 +10783,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
    */
   const promoRow = (which: 'loop' | 'big', id: string, rows: ReturnType<typeof orderRows>): HTMLElement => {
     const drafts = draftsOf(which), p = drafts.find((x) => x.id === id)!, refs = refsOf(cardOf(which).matches);
-    const k = rows.findIndex((r) => r.kind === 'promo' && r.id === id), open = openRow?.which === which && openRow.key === `promo:${id}`;
-    const need = promoReady(p, refs), flipped = flipPlace(p, rows), at = flipped.at, lost = promoAnchorMissing(p, rows);
+    const open = openRow?.which === which && openRow.key === `promo:${id}`;
+    const need = promoReady(p, refs), flipped = flipPlace(p, rows), at = flipped.at, lost = promoAnchorMissing(p, rows), moves = promoMoves(p, rows);
     const pid = (x: string) => `${which}-promo-${id}-${x}`;
     const where = at ? ('before' in at ? `before ${boutWords(which)(at.before)}` : `after ${boutWords(which)(at.after)}`) : '';
     return h('div', { class: `promo-row${open ? ' open' : ''}${need ? ' unready' : ''}`, id: `${which}-promo-${id}` },
@@ -10793,8 +10794,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         : need ? h('p', { class: 'warn-line', id: pid('need') }, ic('alert', 12), ` This promo ${need}.`) : null,
       open ? promoEditor(which, p, h('div', { class: 'row promo-acts' },
         flipped !== p ? h('button', { class: 'ghost', id: pid('flip'), onclick: () => { focusAfter = pid('flip'); setPromos(which, drafts.map((x) => (x.id === id ? flipped : x))); } }, `Switch to ${where}`) : null,
-        h('button', { class: 'ghost', id: pid('up'), disabled: k >= rows.length - 1 && !!p.at, 'aria-label': `Promo: move up the card`, onclick: () => movePromo(which, id, 1) }, '↑ Up'),
-        h('button', { class: 'ghost', id: pid('down'), disabled: k <= 0, 'aria-label': `Promo: move down the card`, onclick: () => movePromo(which, id, -1) }, '↓ Down'),
+        h('button', { class: 'ghost', id: pid('up'), disabled: !moves.up, 'aria-label': `Promo: move up the card`, onclick: () => movePromo(which, id, 1) }, '↑ Up'),
+        h('button', { class: 'ghost', id: pid('down'), disabled: !moves.down, 'aria-label': `Promo: move down the card`, onclick: () => movePromo(which, id, -1) }, '↓ Down'),
         h('button', { class: 'ghost', id: pid('drop'), onclick: () => dropPromo(which, id) }, 'Drop'))) : null);
   };
   /**
@@ -10922,7 +10923,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       document.getElementById(`${which}-${m.id}-warnmark`)?.toggleAttribute('hidden', !(warns.get(i)?.length));
       const res = document.getElementById(`${which}-${m.id}-result`); if (res) res.textContent = boutResult(m, shortName);
     });
-    document.getElementById(`${which}-warnings`)?.replaceWith(warnBox(which, warns));
+    // In place (Small fixes 224): one polite live region, and the warning link that had focus keeps it (by the row it opens).
+    const box = document.getElementById(`${which}-warnings`);
+    if (box) {
+      const had = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.row ?? null : null;
+      const next = warnBox(which, warns);
+      box.replaceChildren(...next.childNodes);
+      box.hidden = next.hidden;
+      if (had) (box.querySelector<HTMLElement>(`button[data-row="${had}"]`) ?? document.getElementById(`${which}-card-title`))?.focus({ preventScroll: true });
+    }
     const el = document.getElementById(`${which}-forecast`);
     if (el) el.textContent = cardForecast(which);
     const att = document.getElementById(`${which}-attraction`);
@@ -10987,7 +10996,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const m = p ? undefined : cardOf(which).matches.find((x) => elId.startsWith(`${which}-${x.id}-`));
     const key = p ? `promo:${p.id}` : m && !elId.endsWith('-row') ? m.id : null;
     const opening = !!key && !(openRow?.which === which && openRow.key === key);
-    if (opening) openRow = { which, key: key! };
+    // A row opened here opens without a Change section left from another bout (Small fixes 224).
+    if (opening) { openRow = { which, key: key! }; rowChange = null; }
     if (cardTab !== which || opening) { cardTab = which; render(); }
     const el = document.getElementById(elId);
     el?.scrollIntoView({ block: 'center' });
@@ -13243,7 +13253,7 @@ function nightRent(week: number, night: Night): number {
  * the last show in the same hall and its best house before tonight.
  */
 function boxOffice(r: WeekReport, night: Night, b: ShowBill): HTMLElement {
-  if (!turnstiled.has(r.week)) { turnstiled.add(r.week); uiSound('turnstile'); }
+  if (firstForWeek(turnstiled, game!.run?.id ?? String(game!.scenario.seed), r.week)) uiSound('turnstile');
   const here = (n: Night) => (night.townId && n.townId ? n.townId === night.townId : n.town === night.town);
   const earlier = game!.reports.filter((x) => x.week < r.week).flatMap((x) => x.nights.filter(here).map((n) => ({ week: x.week, n })));
   const last = earlier.at(-1);
@@ -13795,7 +13805,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     h('details', { class: easy ? 'bc-stakes' : 'note', id: 'broadcast-stakes', open: !tv.episodes.length && !game!.reports.some((r) => r.tv?.episode) },
       h('summary', {}, 'How TV affects the gate'),
       h('p', {}, `The station reaches ${reached.join(', ')}. A good broadcast draws a bigger audience and makes the wrestlers on it known there, which sells tickets.`),
-      easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know him, the more his interview sells and the more an appearance does for the pairing. The office reads it from his look and a little of his talk until he\'s been on, and better each time he is.') : null,
+      easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know the wrestler, the more an interview sells and the more an appearance does for the pairing. The office reads it from the wrestler\'s look and a little talk until the first time on the air, and better each time after.') : null,
       easy ? h('p', {}, 'But what airs free is seen for free. A clean win on television settles a pairing in those towns, so they pay less to see it again for about two weeks; a dirty finish costs about half that. A DQ or a draw keeps them wanting the rematch, and an interview only builds. The booker airs the semi-main to keep the main event for the house.') : null),
     h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
@@ -15161,8 +15171,8 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
   if (cp.metric === 'face') {
     const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', v = (cp.now ?? 0).toFixed(2);
     return {
-      text: cp.state === 'ahead' ? `${who} is known well enough in ${fig.bars.faceTowns} towns besides home (${v}): the face ending is there.` : `${who}: ${v} in his ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${cp.target.toFixed(2)} by ${by}${cp.target < fig.bars.faceRecognition ? `, and ${fig.bars.faceRecognition.toFixed(2)} by the Classic` : ''}.`,
-      fix: cp.state === 'behind' ? `Keep ${who} on the air every week: his bout and his interview (the plan's pick on the broadcast).` : null,
+      text: cp.state === 'ahead' ? `${who} is known well enough in ${fig.bars.faceTowns} towns besides home (${v}): the face ending is there.` : `${who}: ${v} in ${p.face ? pro(p.face).his : 'the wrestler\'s'} ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${cp.target.toFixed(2)} by ${by}${cp.target < fig.bars.faceRecognition ? `, and ${fig.bars.faceRecognition.toFixed(2)} by the Classic` : ''}.`,
+      fix: cp.state === 'behind' ? `Keep ${who} on the air every week: a bout and an interview (the plan's pick on the broadcast).` : null,
     };
   }
   if (cp.metric === 'market') {
@@ -15224,7 +15234,7 @@ function bidsPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: b
         h('ul', { class: 'plain' },
           h('li', {}, h('span', { class: 'label' }, 'Deal '), `${Cap(offerName(p.offer))}${p.counter ? `, countered for ${termName(p.counter.offer, p.counter.term)}` : ''}`),
           h('li', {}, h('span', { class: 'label' }, 'Money '), p.counter ? `${dollars(p.money.letter)} on the letter's terms, ${dollars(p.money.countered)} if the counter is agreed` : dollars(p.money.letter)),
-          h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}, his bout and his interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
+          h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}: a bout and an interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
           ck ? h('li', { id: `bids-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
         // The plan's answer is its Deal line above; only the new market's booking, which no line above says, keeps its note.
         dec ? h('div', { class: 'row' }, p.decision!.market !== undefined ? h('span', { class: 'note' }, dec) : null, h('button', { class: 'secondary', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => setPlan(id, bidsPlanMoves(p.decision!), o, set) }, game!.world.bids?.chosen ? 'Set this week as this plan does' : 'Use this plan\'s answer this week')) : null);
