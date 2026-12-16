@@ -1,12 +1,12 @@
 /**
- * The home screen (hub step 1, spec §2): the big panel (the week's night and its main event), this week's calls, and
- * the tiles beneath. The calls are every decision the week holds, most urgent first (`callsFor`), each a card with a
- * portrait or an icon, a title, one line, a stamp and one Open. What today's pages still build (the week turn, the
+ * The home screen (hub step 1, spec §2; audit pass 3): Your decision (the big panel: the week's night, its main event
+ * and the button for the step holding up the week), Other business beside it, and the tiles beneath. Each row of
+ * Other business is one button that names what it does (`callAction`); there are no stamps and no Open. What today's pages still build (the week turn, the
  * Ready desk, the faces, last week's line) comes in from main.ts as nodes, hosted through `Legacy`.
  */
 import { iconSvg } from '../art';
 import type { Call, CallKind } from '../hub/facts';
-import { homeCalls } from '../hub/model';
+import { callAction, homeLists } from '../hub/model';
 import type { BigState, HubModel, Tile } from '../hub/model';
 import { Legacy } from './legacy';
 
@@ -16,42 +16,53 @@ const ICON: Record<CallKind, string> = {
   underpaid: 'cash', prices: 'ticket', headliner: 'trophy', plans: 'flag', fault: 'alert',
 };
 
-/** The Open button's id: `call-open-<kind>`, and one underpaid wrestler's own call `call-open-underpaid-<id>` (the group's is `call-open-underpaid`). */
+/** A row's id (its button's): `call-open-<kind>`, and one underpaid wrestler's own call `call-open-underpaid-<id>` (the group's is `call-open-underpaid`). */
 export const callOpenId = (c: Call): string => (c.key.startsWith('underpaid:') ? `call-open-underpaid-${c.key.slice('underpaid:'.length)}` : `call-open-${c.kind}`);
 
-/** The stamp's words: the main event's own call is the player's ("Your call"), not an answer owed (A4). */
-function stampOf(c: Call): { text: string; icon: string | null } {
-  if (c.stamp === 'owed') return c.kind === 'call' ? { text: 'Your call', icon: null } : { text: 'Needs an answer', icon: 'bell' };
-  return c.stamp === 'waiting' ? { text: 'Waiting', icon: 'clock' } : { text: 'Optional', icon: null };
-}
-
-/** A waiting call's line names the call it waits on; the line is a link to that call's Open (audit pass 2). */
+/** A waiting call's line names the call it waits on; the line is a link to that call's button (audit pass 2). The call
+ * owed now is the big panel's own button (audit pass 3), so the panel's button stands in when no row carries it. */
 const BLOCKER: Record<string, string> = {
   'After the office': 'call-open-office', 'After the deals': 'call-open-renewal', 'After the broken finish': 'call-open-recovery',
   'After the refusal': 'call-open-refusal', 'After the card': 'call-open-call',
 };
 function toBlocker(line: string): void {
-  const el = (document.getElementById(BLOCKER[line] ?? '') ?? document.querySelector('[data-week-button]')) as HTMLElement | null;
-  el?.focus();
+  const el = [BLOCKER[line] ?? '', 'home-first', 'home-call', 'home-continue'].map((id) => document.getElementById(id)).find(Boolean)
+    ?? document.querySelector('[data-week-button]');
+  (el as HTMLElement | null)?.focus();
 }
 
-function CallCard({ call, face, onCall }: { call: Call; face: Node | null; onCall: (c: Call) => void }) {
-  const stamp = stampOf(call), waiting = call.stamp === 'waiting';
-  const tid = `call-title-${callOpenId(call).slice('call-open-'.length)}`;
+/** The picture at a row's start: the wrestler's portrait, or the kind's icon. */
+function Pic({ call, face }: { call: Call; face: Node | null }) {
+  return <span class="call-pic" aria-hidden="true">{face ? <Legacy nodes={[face]} /> : <span class="icw" dangerouslySetInnerHTML={{ __html: iconSvg(ICON[call.kind], 22) }} />}</span>;
+}
+
+/**
+ * One row of Other business (audit pass 3): the whole row is the button, and it names what it does ("Review pay ›").
+ * A waiting row is no button: its line links to the call it waits on, and it has nothing to do yet.
+ */
+function BusinessRow({ call, face, onCall }: { call: Call; face: Node | null; onCall: (c: Call) => void }) {
+  const tail = callOpenId(call).slice('call-open-'.length), tid = `call-title-${tail}`, act = callAction(call);
+  if (!act) {
+    return (
+      <li class="business-row waiting" data-kind={call.kind} data-key={call.key} data-waiting="true">
+        <Pic call={call} face={face} />
+        <span class="business-text">
+          <b class="business-title" id={tid}>{call.title}</b>
+          <span class="business-line why" id={`why-call-${tail}`}><button type="button" class="link" onClick={() => toBlocker(call.line)}>{call.line}</button></span>
+        </span>
+      </li>
+    );
+  }
   return (
-    <li class={`call-card stamp-${call.stamp}`} data-kind={call.kind} data-key={call.key} data-waiting={waiting ? 'true' : undefined}>
-      <span class="call-pic" aria-hidden="true">{face ? <Legacy nodes={[face]} /> : <span class="icw" dangerouslySetInnerHTML={{ __html: iconSvg(ICON[call.kind], 22) }} />}</span>
-      <span class="call-text">
-        <b class="call-name" id={tid}>{call.title}</b>
-        {waiting
-          ? <span class="call-line why" id={`why-call-${tid.slice('call-title-'.length)}`}><button type="button" class="link" onClick={() => toBlocker(call.line)}>{call.line}</button></span>
-          : <span class="call-line">{call.line}</span>}
-      </span>
-      <span class={`call-stamp stamp-${call.stamp}${call.kind === 'call' ? ' stamp-yours' : ''}`}>
-        {stamp.icon ? <span class="icw" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconSvg(stamp.icon, 13) }} /> : null}
-        {stamp.text}
-      </span>
-      {waiting ? null : <button type="button" class="call-open" id={callOpenId(call)} aria-describedby={tid} onClick={() => onCall(call)}>Open</button>}
+    <li>
+      <button type="button" class="business-row" id={callOpenId(call)} data-kind={call.kind} data-key={call.key} onClick={() => onCall(call)}>
+        <Pic call={call} face={face} />
+        <span class="business-text">
+          <b class="business-title" id={tid}>{call.title}</b>
+          <span class="business-line">{call.line}</span>
+        </span>
+        <span class="business-act">{act} ›</span>
+      </button>
     </li>
   );
 }
@@ -65,18 +76,32 @@ export interface CallListProps {
   promotion: string;
 }
 
-/** This week's calls (spec §2), less the main event's own row where the big panel carries Call the finish (`homeCalls`). */
-function CallBox({ calls, face, onCall, phone }: Omit<CallListProps, 'promotion'> & { phone: boolean }) {
-  const { shown, empty } = homeCalls(calls, { panelCalls: !phone });
+/** Other business (audit pass 3): every call that isn't owed now, a row each; not drawn when there is none. */
+function Business({ calls, face, onCall }: Omit<CallListProps, 'promotion' | 'calls'> & { calls: readonly Call[] }) {
+  if (!calls.length) return null;
   return (
-    <div class="calls-box">
-      <h3 class="calls-head" id="calls-title">This week's calls</h3>
-      {shown.length ? (
-        <ul class="call-list" aria-labelledby="calls-title">
-          {shown.map((c) => <CallCard key={c.key} call={c} face={face(c)} onCall={onCall} />)}
-        </ul>
-      ) : <p class="note calls-empty" id="calls-empty">{empty}</p>}
-    </div>
+    <section class="business" id="business" aria-labelledby="business-title">
+      <h3 class="home-head" id="business-title">Other business</h3>
+      <ul class="business-rows">
+        {calls.map((c) => <BusinessRow key={c.key} call={c} face={face(c)} onCall={onCall} />)}
+      </ul>
+    </section>
+  );
+}
+
+/** Another answer owed this week, under the big panel: a row each, after the one the panel carries. */
+function AlsoOwed({ calls, onCall }: { calls: readonly Call[]; onCall: (c: Call) => void }) {
+  if (!calls.length) return null;
+  return (
+    <ul class="also-owed" id="also-owed">
+      {calls.map((c) => (
+        <li key={c.key}>
+          <button type="button" class="also-row" id={callOpenId(c)} data-kind={c.kind} data-key={c.key} onClick={() => onCall(c)}>
+            Also needs your answer · <b>{c.title}</b> ›
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -140,11 +165,11 @@ function OtherWays({ phone, nodes, onBig }: { phone: boolean; nodes: HomeNodes; 
   );
 }
 
-function BigActions({ state, phone, nodes, canChange, onBig }: { state: BigState; phone: boolean; nodes: HomeNodes; canChange: boolean; onBig: (a: BigAct) => void }) {
+function BigActions({ state, phone, nodes, canChange, decision, onBig }: { state: BigState; phone: boolean; nodes: HomeNodes; canChange: boolean; decision: Call | null; onBig: (a: BigAct) => void }) {
   switch (state) {
-    // The owed call's own row and the week button both open it (the home layout): the panel only says it comes first.
-    case 'office-first': return null;
-    case 'call': return <>{phone ? null : <Act id="home-call" act="call" onBig={onBig}>Call the finish</Act>}<OtherWays phone={phone} nodes={nodes} onBig={onBig} /></>;
+    // The panel carries the step holding up the week (audit pass 3): the answer owed first, named by what it does.
+    case 'office-first': { const act = decision ? callAction(decision) : null; return act ? <Act id="home-first" act="first" onBig={onBig}>{`${act} ›`}</Act> : null; }
+    case 'call': return <><Act id="home-call" act="call" onBig={onBig}>{phone ? 'Call the main event ›' : 'Call the finish'}</Act><OtherWays phone={phone} nodes={nodes} onBig={onBig} /></>;
     case 'building': return <><Act id="home-continue" act="continue" onBig={onBig}>Continue</Act>{nodes.delegate ? <span class="big-delegate"><Legacy nodes={[nodes.delegate]} /></span> : null}</>;
     case 'locked': case 'mine': return canChange ? <Act id="home-change-card" act="change-card" onBig={onBig}>Change the card</Act> : null;
     case 'booker': return canChange ? <Act id="home-take-back" act="take-back" onBig={onBig}>Take it back</Act> : null;
@@ -152,7 +177,7 @@ function BigActions({ state, phone, nodes, canChange, onBig }: { state: BigState
 }
 
 /** The big panel (spec §2): the night over the arena, the face-off, the chips, the state's line and its buttons. */
-function BigPanel({ model, nodes, phone, canChange, onBig }: { model: HubModel['big']; nodes: HomeNodes; phone: boolean; canChange: boolean; onBig: (a: BigAct) => void }) {
+function BigPanel({ model, nodes, phone, canChange, decision, onBig }: { model: HubModel['big']; nodes: HomeNodes; phone: boolean; canChange: boolean; decision: Call | null; onBig: (a: BigAct) => void }) {
   const [a, b] = model.pair ?? [null, null];
   return (
     <section class={`big-panel big-${model.state}`} aria-labelledby="big-night" style={nodes.art ? { '--big-art': `url("${nodes.art}")` } : undefined}>
@@ -179,7 +204,7 @@ function BigPanel({ model, nodes, phone, canChange, onBig }: { model: HubModel['
         {model.line ? <p class="big-line" id="big-line">{model.line}</p> : null}
         {/* A feud's planned end (spec §2), as the call says it: Keep it going keeps it going in the call. */}
         {model.end ? <p class="big-end" id="big-end">{model.end} · <button type="button" class="link" id="home-keep" onClick={() => onBig('keep')}>Keep it going</button></p> : null}
-        <div class="big-acts"><BigActions state={model.state} phone={phone} nodes={nodes} canChange={canChange} onBig={onBig} /></div>
+        <div class="big-acts"><BigActions state={model.state} phone={phone} nodes={nodes} canChange={canChange} decision={decision} onBig={onBig} /></div>
       </div>
       {nodes.planAsk ? <div class="big-plan"><Legacy nodes={[nodes.planAsk]} /></div> : null}
       {nodes.receipt ? <div class="big-receipt"><Legacy nodes={[nodes.receipt]} /></div> : null}
@@ -250,20 +275,25 @@ function Tiles({ tiles, nodes, onTile }: { tiles: readonly Tile[]; nodes: HomeNo
 }
 
 /**
- * Home (spec §2): the visually hidden heading, the strips (the week turn, the takeover, the recap, the guide's review),
- * then the big panel with this week's calls beside it, and the tiles beneath.
+ * Home (spec §2, audit pass 3): the visually hidden heading, the strips (the week turn, the takeover, the recap, the
+ * guide's review), then Your decision (the big panel, and any other answer owed under it) with Other business beside
+ * it, and the tiles beneath.
  */
 export function Home({ home, calls, face, onCall, promotion, phone }: CallListProps & { home: HomeProps; phone: boolean }) {
-  const n = home.nodes;
+  const n = home.nodes, lists = homeLists(calls, home.big.state);
   return (
     <section class="home layout" id="home" aria-labelledby="home-title">
       <h2 id="home-title" class="visually-hidden" tabindex={-1}>This week at {promotion}</h2>
       {n.turn || n.strips.length ? <div class="home-strips"><Legacy nodes={[...(n.turn ? [n.turn] : []), ...n.strips]} /></div> : null}
       <div class="home-grid">
-        <BigPanel model={home.big} nodes={n} phone={phone} canChange={home.canChange} onBig={home.onBig} />
-        {/* The side column (the home layout): the calls, then the tiles beneath them, beside the night. */}
+        <div class="home-main" data-kind={lists.decision?.kind} data-key={lists.decision?.key}>
+          <h3 class="home-head" id="decision-title">Your decision</h3>
+          <BigPanel model={home.big} nodes={n} phone={phone} canChange={home.canChange} decision={lists.decision} onBig={home.onBig} />
+          <AlsoOwed calls={lists.alsoOwed} onCall={onCall} />
+        </div>
+        {/* The side column (the home layout): Other business, then the tiles beneath, beside the night. */}
         <div class="home-side">
-          <div class="home-calls"><CallBox calls={calls} face={face} onCall={onCall} phone={phone} /></div>
+          {lists.business.length ? <div class="home-calls"><Business calls={lists.business} face={face} onCall={onCall} /></div> : null}
           <div class="home-tiles"><Tiles tiles={home.tiles} nodes={n} onTile={home.onTile} /></div>
         </div>
       </div>

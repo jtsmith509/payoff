@@ -241,6 +241,47 @@ function shimResults(page) {
     }
     if (await $('#call-lock')) await takeCall(page);
   };
+  // The running order (audit pass 3): each bout is a row that opens in place, one at a time. A check using a control
+  // inside a bout (its winner, finish, minutes, blowoff, title box, Change, promo before/after) opens that row first, as
+  // a player would; a swap or a move up or down opens the row's Change too. `.bout.main` controls open the main event.
+  const ROW_BODY = /^#(loop|big)-(?!promo-)(.+)-(winner|finish|minutes|blowoff|title|change|promo-before|promo-after|body)$/;
+  const ROW_EXTRA = /^#(loop|big)-(?!promo-)(.+)-(swap[01]|swap[01]-division|up|down|extra|job)$/;
+  const ROW_MAIN = /^#(loop|big)-card \.bout\.main (select|input)/;
+  const ROW_PROMO = /^#(loop|big)-promo-(.+)-(flip|up|down|drop)$/;
+  // A wrestler's name in the running order sits in the bout's open row: open the rows in turn until it shows.
+  const ROW_WHO = /^(?:#(loop|big)-card )?\[data-wrestler="([^"]+)"\]$/;
+  const openRowFor = async (sel, wait = 0) => {
+    if (typeof sel !== 'string') return;
+    for (const part of sel.split(',').map((x) => x.trim())) {
+      const who = ROW_WHO.exec(part);
+      if (who) {
+        if (await $(part).catch(() => null)) return;
+        if (wait) await wfs(`${part}, .bout-row`, { timeout: wait }).catch(() => {});
+        for (const w of who[1] ? [who[1]] : ['loop', 'big']) {
+          const ids = await page.evaluate((x) => [...document.querySelectorAll(`#${x}-card .bout-row`)].map((b) => b.id), w).catch(() => []);
+          for (const id of ids) {
+            if (await $(part).catch(() => null)) return;
+            const b = await $(`#${id}`);
+            if (b && (await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await page.waitForTimeout(150); }
+          }
+          if (await $(part).catch(() => null)) return;
+        }
+        continue;
+      }
+      const main = ROW_MAIN.exec(part), promo = ROW_PROMO.exec(part);
+      const m = ROW_BODY.exec(part) ?? ROW_EXTRA.exec(part);
+      if (!m && !main && !promo) continue;
+      if (await $(part).catch(() => null)) return;
+      const row = main ? `#${main[1]}-card .bout.main > .bout-row` : promo ? `#${promo[1]}-promo-${promo[2]}-row` : `#${m[1]}-${m[2]}-row`;
+      if (wait && !(await $(row))) await wfs(`${part}, ${row}`, { timeout: wait }).catch(() => {});
+      const btn = await $(row);
+      if (!btn) continue;
+      if ((await btn.getAttribute('aria-expanded')) !== 'true') { await btn.click(); await page.waitForTimeout(150); }
+      if (m && ROW_EXTRA.test(part) && !(await $(`#${m[1]}-${m[2]}-extra`)) && (await $(`#${m[1]}-${m[2]}-change`))) { await click(`#${m[1]}-${m[2]}-change`); await page.waitForTimeout(150); }
+      return;
+    }
+  };
+  page.openRowFor = (sel) => openRowFor(sel);
   page.waitForSelector = async (sel, opts = {}) => {
     if (opts.state !== 'detached' && opts.state !== 'hidden') sel = widen(sel);
     if (opts.state !== 'detached' && opts.state !== 'hidden' && typeof sel === 'string') await toStep(sel);
@@ -253,6 +294,7 @@ function shimResults(page) {
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await renewalsFirst(sel, opts);
     if (typeof sel === 'string' && sel.split(',').some((x) => IN_MENU.test(x.trim()) || IN_MORE.test(x.trim()) || IN_SHEET.test(x.trim())) && !opts.state) opts = { ...opts, state: 'attached' };
+    await openRowFor(sel, opts.timeout ?? 30000);
     await wfs(`${sel}, #results-continue`, opts);
     if (await past(sel)) {
       await cont();
@@ -281,7 +323,7 @@ function shimResults(page) {
       return click('#approve-run', opts);
     }
     if (sel === '#intro-close' && opened && (await $('dialog.panel[open]'))) { const was = opened; await shut(); await click(sel, opts); await toStep(was); return; }
-    await panelLast(sel); await openMenu(sel); return click(sel, opts);
+    await panelLast(sel); await openMenu(sel); await openRowFor(sel); return click(sel, opts);
   };
   // A tap on a panel's control waits out the panel's first 600 ms, when it ignores taps (A3c), however it came to be open.
   const tap = page.tap.bind(page);
@@ -298,7 +340,7 @@ function shimResults(page) {
   }
   for (const m of ['$', '$eval', 'textContent', 'isVisible', 'fill', 'selectOption', 'getAttribute', 'inputValue']) {
     const orig = page[m].bind(page);
-    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') { await pastFile(sel); await openMenu(sel); } if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); if (m !== 'isVisible') await toStep(sel, m !== '$'); if (m !== '$' && m !== 'isVisible') { await onCall(sel); await toStep(sel); } if (m === 'fill' || m === 'selectOption') await panelLast(sel); return orig(sel, ...rest); };
+    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') { await pastFile(sel); await openMenu(sel); } if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); if (m !== 'isVisible') await toStep(sel, m !== '$'); if (m !== '$' && m !== 'isVisible') { await onCall(sel); await toStep(sel); } if (m === 'fill' || m === 'selectOption') await panelLast(sel); await openRowFor(sel); return orig(sel, ...rest); };
   }
   return page;
 }
@@ -414,13 +456,34 @@ async function pressWeek(page) {
   });
 }
 /**
- * Home's calls (hub T5, spec §2): each card's kind, stamp, title, line, stamp text and Open button; the Home tab's due
- * count; the ids on the page twice; and, with a panel open, its body's overflow at the right edge (A2), descendants in
- * a scrolling box of their own aside.
+ * Home's calls (hub T5, spec §2; audit pass 3): Your decision (the big panel's button, its title from "First: …"), any
+ * other answer owed under it, and the rows of Other business, each with its kind, stamp (owed, waiting or optional, now
+ * read from where it sits), title, line, what its button says and its button's id; the Home tab's due count; the ids on
+ * the page twice; and, with a panel open, its body's overflow at the right edge (A2), descendants in a scrolling box of
+ * their own aside.
  */
-const callCards = (page) => page.$$eval('.call-card', (cs) => cs.map((c) => ({ kind: c.dataset.kind, stamp: (c.className.match(/stamp-(\w+)/) ?? [])[1] ?? null,
-  title: c.querySelector('.call-name')?.textContent.trim() ?? null, line: c.querySelector('.call-line')?.textContent.trim() ?? null,
-  says: c.querySelector('.call-stamp')?.textContent.replace(/\s+/g, ' ').trim() ?? null, disabled: c.getAttribute('data-waiting'), open: c.querySelector('button.call-open')?.id ?? null })));
+const callCards = (page) => page.evaluate(() => {
+  const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null), out = [];
+  const main = document.querySelector('#home .home-main[data-kind]');
+  if (main) {
+    const b = main.querySelector('.big-acts > .big-act');
+    out.push({ kind: main.dataset.kind, key: main.dataset.key, stamp: 'owed', where: 'decision', title: (t(document.getElementById('big-line')) ?? '').replace(/^First: /, '') || null, line: null, says: t(b), disabled: null, open: b?.id ?? null });
+  }
+  for (const r of document.querySelectorAll('#also-owed .also-row')) out.push({ kind: r.dataset.kind, key: r.dataset.key, stamp: 'owed', where: 'also', title: t(r.querySelector('b')), line: null, says: t(r), disabled: null, open: r.id });
+  for (const r of document.querySelectorAll('#business .business-row')) {
+    const w = r.dataset.waiting === 'true';
+    out.push({ kind: r.dataset.kind, key: r.dataset.key, stamp: w ? 'waiting' : 'optional', where: 'business', title: t(r.querySelector('.business-title')), line: t(r.querySelector('.business-line')), says: t(r.querySelector('.business-act')), disabled: r.dataset.waiting ?? null, open: w ? null : r.id });
+  }
+  return out;
+});
+/** Home's call of a kind (audit pass 3): its row, or Your decision's column when the big panel carries it. */
+const callSel = (kind) => `#home [data-kind="${kind}"]`;
+/** Open a call from Home: its row's button, or the big panel's own when the call is Your decision. Returns the id clicked. */
+async function openCall(page, kind) {
+  const id = await page.evaluate((k) => { const e = document.querySelector(`#home [data-kind="${k}"]`); return !e ? null : e.matches('.home-main') ? e.querySelector('.big-acts > .big-act')?.id ?? null : e.id || null; }, kind);
+  if (id) await page.raw.click('#' + id);
+  return id;
+}
 const homeBadge = (page) => page.evaluate(() => document.querySelector('#tab-home .mark-due .mark-word')?.textContent.trim() ?? null);
 const dupIds = (page) => page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))]; });
 const panelFit = (page) => page.evaluate(() => {
@@ -542,7 +605,7 @@ async function takeCall(page) {
   await page.waitForSelector('#approve-run:not([hidden])');
 }
 async function lineup(page) {
-  await page.waitForSelector('#use-proposal, [id^="loop-"][id$="-minutes"], #call-lock', { timeout: 60000 });
+  await page.waitForSelector('#use-proposal, #loop-card .bout-row, #call-lock', { timeout: 60000 });
   if (await page.$('#call-lock')) await takeCall(page);
   if (await page.$('#loop-card.builder #use-proposal')) await page.click('#use-proposal');
 }
@@ -744,7 +807,23 @@ async function plainBouts(page) {
   }
   return out;
 }
-const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))).reverse().map((id) => id.replace(/^loop-/, '').replace(/-minutes$/, ''));
+// The bouts by their rows (audit pass 3: a closed row shows no fields), main event first on the page.
+const boutIds = (page, which) => page.$$eval(`#${which}-card .bout-row`, (els) => els.map((e) => e.id.replace(/^(loop|big)-/, '').replace(/-row$/, '')));
+/**
+ * One field from each bout, main event first (audit pass 3): each row is opened in turn, as a player would, since a
+ * closed row shows no fields; `limit` stops after that many bouts. A bout without the field (no blowoff box) is skipped.
+ */
+async function fieldsOf(page, which, field, fn, limit = Infinity) {
+  const out = [];
+  for (const id of (await boutIds(page, which)).slice(0, limit)) {
+    const sel = `#${which}-${id}-${field}`;
+    await page.openRowFor(sel);
+    const el = await page.raw.$(sel);
+    if (el) out.push(await el.evaluate(fn));
+  }
+  return out;
+}
+const loopBouts = async (page) => (await lineup(page), await boutIds(page, 'loop')).reverse();
 
 /** The focused element's paper (its article's id), else its own id or tag. */
 const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest('article.paper')?.id ?? a?.id ?? a?.tagName ?? null; };
@@ -849,7 +928,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await lineup(page);
-    await page.waitForSelector('[id$="-minutes"]');
+    await page.waitForSelector('#loop-card .bout-row');
     // A plain bout: a falls bout or a draw runs at least 20, and 11 would be refused (D207).
     const minutesId = `loop-${(await plainBouts(page))[0]}-minutes`;
     await page.fill(`#${minutesId}`, '11');
@@ -901,7 +980,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const before = (await saved(page)).draft.value.loop.matches;
     const o0 = before.find((m) => m.id === opener), s0 = before.find((m) => m.id === second);
     const openerWinnerTraded = o0.plannedWinner === o0.wrestlers[0];
-    await page.click(`#loop-${opener}-more`); // the compact lineup opens one bout at a time (D119)
+    await page.click(`#loop-${opener}-change`); // the compact lineup opens one bout at a time (D119)
     await page.selectOption(`#loop-${opener}-swap0`, target);
     await page.click(`#loop-${opener}-up`);
     const after = (await saved(page)).draft.value.loop.matches;
@@ -1072,7 +1151,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    const ids = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    const ids = await fieldsOf(page, 'loop', 'minutes', (e) => e.id);
     await page.fill(`#${ids[0]}`, '45');
     const text = await page.textContent('#loop-time');
     const disabled = await page.$eval('#approve-cards', (b) => b.disabled);
@@ -1249,9 +1328,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#new-game');
     const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await continueDetail(page), newGame: await page.getAttribute('#new-game', 'class') };
     await continueRun(page);
-    // Continue lands on Home (hub T6): on a phone the call waits behind its card's Open (kept there, D231), a build behind the big panel's Continue.
-    await page.raw.waitForSelector('#call-open-call, #home-continue', { timeout: 60000 });
-    await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#call-open-call');
+    // Continue lands on Home (hub T6): the call waits on Your decision's Call the main event (audit pass 3), a build behind the big panel's Continue.
+    await page.raw.waitForSelector('#home-call, #home-continue', { timeout: 60000 });
+    await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#home-call');
     await page.waitForSelector('#run-booker, #approve-run');
     const resumedFocus = await page.evaluate(() => document.activeElement?.id);
     check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Harbor City Wrestling · Road to December · Normal · Week 40, 1952 · (At the Office|Office done|Cards approved|Calling the main event) · Territory 2$/.test(cont.detail) && ['desk-title', 'bout-title', 'call-title'].includes(resumedFocus),
@@ -1360,10 +1439,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#big-card .bout');
     const rows = await page.$$eval('#big-card .bout .versus', (els) => els.map((e) => e.textContent));
     const after = await page.textContent('#big-time');
-    const mins = await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.value));
+    const mins = await fieldsOf(page, 'big', 'minutes', (e) => e.value);
     check(PAIR.test(rows[0]) && mins[0] === '16' && /\d+ (?:\/|of) \d+ min/.test(after) && !/Cut/.test(after) && !(await runHeld(page)),
       `the booker completes the card around the locked bouts, within the time, ready to approve (${after.trim()})`);
-    const mainField = (await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[0];
+    const mainField = (await fieldsOf(page, 'big', 'minutes', (e) => e.id))[0];
     await page.fill('#' + mainField, '9');
     const warned = await page.$$eval('.booking-warn', (els) => els.map((e) => e.textContent));
     await page.fill('#' + mainField, '16');
@@ -1526,7 +1605,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#revise-cards');
     await page.waitForSelector('#card-tab-big');
     await page.click('#card-tab-big');
-    const back = await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.value));
+    const back = await fieldsOf(page, 'big', 'minutes', (e) => e.value);
     const notice = await page.textContent('body');
     check(back[0] === '24' && /back as you submitted them/.test(notice), `Change the cards reopens the submitted cards, not the stock proposal (${back.join(',')})`);
     await ctx.close();
@@ -2558,7 +2637,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await lineup(page);
     // two wrestlers the booker has losing on the loop card, each protected from his file
-    const losers = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((s) => [...s.options].map((o) => o.value).find((v) => v !== s.value)));
+    const losers = await fieldsOf(page, 'loop', 'winner', (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
     for (const id of losers.slice(0, 2)) {
       await page.click(`[data-wrestler="${id}"]`);
       await page.waitForSelector(`#pin-${id}`);
@@ -2680,7 +2759,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    const sels = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((s) => ({ id: s.id, loser: [...s.options].map((o) => o.value).find((v) => v !== s.value) })));
+    const sels = await fieldsOf(page, 'loop', 'winner', (s) => ({ id: s.id, loser: [...s.options].map((o) => o.value).find((v) => v !== s.value) }));
     const target = sels[0];
     await page.click(`[data-wrestler="${target.loser}"]`);
     await page.click(`#pin-${target.loser}`);
@@ -2735,7 +2814,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const before = await page.textContent('#approve-run .week-label');
     // A valid edit (hub T4a): a minute off the first bout that stays above its stipulation's floor. A length below the
     // floor is refused, and the week button then truthfully reads Fix the card rather than a disabled Run the week.
-    for (const id of await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))) {
+    for (const id of await fieldsOf(page, 'loop', 'minutes', (e) => e.id)) {
       const v = Number(await page.inputValue('#' + id));
       await page.fill('#' + id, String(v - 1));
       if (!(await page.$(`#${id}-error:not([hidden])`))) break;
@@ -2944,7 +3023,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#pin-C0012');
     await page.waitForSelector('#plan-kind-protect');
     await page.click('#plan-pin');
-    const semiMin = (await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[1];
+    const semiMin = (await fieldsOf(page, 'loop', 'minutes', (e) => e.id))[1];
     const semiId = semiMin.replace(/^loop-/, '').replace(/-minutes$/, '');
     const was = Number(await page.inputValue('#' + semiMin));
     await page.fill('#' + semiMin, String(was - 1));
@@ -3204,7 +3283,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
+    const win = await fieldsOf(page, 'loop', 'winner', (s) => s.id, 1).then((x) => x[0]);
     const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
     await page.selectOption('#' + win, other);
     await runCards(page);
@@ -3274,12 +3353,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await lineup(page);
     const stock = await page.textContent('#loop-crowd');
-    const mm = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    const mm = await fieldsOf(page, 'loop', 'minutes', (e) => e.id);
     // The length changed on a bout with no floor (a falls bout or a draw runs at least 20, D207).
     const plain = (await plainBouts(page)).map((b) => `loop-${b}-minutes`).find((x) => mm.includes(x)) ?? mm[0];
     await page.fill('#' + plain, String(Number(await page.inputValue('#' + plain)) - 3));
     const lengthOnly = await page.textContent('#loop-crowd');
-    await page.click('#' + mm[0].replace(/-minutes$/, '-more'));
+    await page.click('#' + mm[0].replace(/-minutes$/, '-change'));
     await page.click('#' + mm[0].replace(/-minutes$/, '-down'));
     const moved = await page.textContent('#loop-crowd');
     await page.click('#tab-books');
@@ -3316,8 +3395,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await t.page.click('#confirm-owner');
     await lineup(t.page);
-    const hm = await t.page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
-    await t.page.click('#' + hm[0].replace(/-minutes$/, '-more'));
+    const hm = await fieldsOf(t.page, 'loop', 'minutes', (e) => e.id);
+    await t.page.click('#' + hm[0].replace(/-minutes$/, '-change'));
     await t.page.click('#' + hm[0].replace(/-minutes$/, '-down'));
     const hard = await t.page.textContent('#loop-crowd');
     check(/^The office reads this loop card as (a bigger|a smaller|about the same) draw/.test(hard.trim()) && !/\d/.test(hard) && t.errors.length === 0, `on Hard the crowd comparison is in words (${hard.trim()})`);
@@ -3508,7 +3587,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    const mm = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    const mm = await fieldsOf(page, 'loop', 'minutes', (e) => e.id);
     const main = mm[0];
     const was = Number(await page.inputValue('#' + main));
     // A minute off, unless that takes it under its floor (a falls main event's 20, D207): then a minute on, taken from
@@ -3634,8 +3713,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await lineup(page);
     const strip = await page.textContent('#plans-strip');
     const row = await page.$$eval('#loop-card .bout', (els, ab) => els.findIndex((e) => e.textContent.includes(ab[0]) && e.textContent.includes(ab[1])), [na, nb]);
-    const finishSel = await page.$$eval('#loop-card [id$="-finish"]', (els) => els.map((e) => e.id));
-    const id = finishSel[row];
+    const id = `loop-${(await boutIds(page, 'loop'))[row]}-finish`;
     await page.selectOption('#' + id, (await page.inputValue('#' + id)) === 'clean' ? 'dq' : 'clean');
     await page.waitForSelector('#plans-strip button[id^="plan-fix-"]');
     const stray = await page.textContent('#plans-strip');
@@ -4299,6 +4377,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toCards(page);
     const hasBig = !!(await page.$('#card-tab-big'));
     if (hasBig) await page.click('#card-tab-big');
+    if (hasBig) await page.openRowFor('#big-card .bout.main input[id$="-title"]');
     const toggle = await page.$('input[id$="-title"]');
     check(!toggle && !(await page.$('.title-badge')) && errors.length === 0, `Road to December has no championship: no Title toggle or badge${hasBig ? ' on its big card' : ''}`);
     await ctx.close();
@@ -4372,18 +4451,21 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#card-tab-big');
     await page.waitForSelector('#big-card .bout.main');
     const bigText = await page.textContent('#big-card');
-    const enabled = await page.$$eval('#big-card input[id$="-title"]', (xs) => xs.filter((x) => !x.disabled).length);
-    const titled = await page.$('#big-card input[id$="-title"]:checked');
-    let bout = await titled.evaluate((x) => x.closest('.bout').querySelector('select[id$="-finish"]').id);
+    // Each bout's title box and whether its finish can be a DQ, one open row at a time (audit pass 3).
+    const boxes = await fieldsOf(page, 'big', 'title', (x) => ({ t: x.id, on: x.checked, off: x.disabled,
+      f: x.id.replace(/-title$/, '-finish'), dq: !!document.querySelector(`#${x.id.replace(/-title$/, '-finish')} option[value="dq"]:not([disabled])`) }));
+    const enabled = boxes.filter((x) => !x.off).length;
+    const titled = boxes.find((x) => x.on);
+    let bout = titled.f;
     // A steel cage or no-DQ main event (D207) can't end in a DQ: the owner puts the title on another eligible bout that can.
-    if (await page.$(`#${bout} option[value="dq"][disabled]`)) {
-      const other = await page.$$eval('#big-card input[id$="-title"]:not(:disabled):not(:checked)', (xs) => xs.map((x) => ({ t: x.id, f: x.closest('.bout').querySelector('select[id$="-finish"]')?.id }))
-        .filter((o) => o.f && document.querySelector(`#${o.f} option[value="dq"]:not([disabled])`)));
+    if (!titled.dq) {
+      const other = boxes.filter((x) => !x.off && !x.on && x.dq);
+      await page.openRowFor(`#${other[0].t}`);
       await page.check(`#${other[0].t}`);
       bout = other[0].f;
     }
     await page.selectOption(`#${bout}`, 'dq');
-    const stillTitled = !!(await page.$('#big-card input[id$="-title"]:checked'));
+    const stillTitled = (await fieldsOf(page, 'big', 'title', (x) => x.checked)).some(Boolean);
     const dqNote = await page.textContent('#big-card [id$="-title-dq"]');
     check(Object.keys(seen).length >= 8 && Object.keys(seen).every((k) => /^C\d+$/.test(k)) && !bigText.includes(`${champName} defends`) && /For the vacant Heavyweight Championship/.test(bigText)
       && enabled > 1 && stillTitled && /A DQ leaves the title vacant/.test(dqNote) && errors.length === 0,
@@ -4605,7 +4687,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await lineup(page);
-    const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
+    const win = await fieldsOf(page, 'loop', 'winner', (s) => s.id, 1).then((x) => x[0]);
     const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
     await page.selectOption('#' + win, other);
     await more(page); await page.click('#approve-cards');
@@ -5093,7 +5175,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const before = { ...(await bar()), both: await big() };
     await takeCall(page);
     await page.click('#card-tab-big');
-    const field = (await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[0];
+    const field = (await fieldsOf(page, 'big', 'minutes', (e) => e.id))[0];
     const was = await page.inputValue('#' + field);
     await page.fill('#' + field, String(Number(was) - 1));
     const edited = await bar();
@@ -5481,7 +5563,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
+    const win = await fieldsOf(page, 'loop', 'winner', (s) => s.id, 1).then((x) => x[0]);
     const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
     await page.selectOption('#' + win, other);
     await runCards(page);
@@ -6030,7 +6112,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const idle = await page.textContent('#loop-attraction');
     const badges0 = await page.$$eval('.attraction-badge', (bs) => bs.length);
     const [opener] = await loopBouts(page);
-    await page.click(`#loop-${opener}-more`);
+    await page.click(`#loop-${opener}-change`);
     await page.selectOption(`#loop-${opener}-swap0`, g);
     const on = await page.textContent('#loop-attraction');
     const warned = await page.$eval('#loop-attraction', (x) => x.classList.contains('warn-line'));
@@ -6063,7 +6145,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await lineup(page);
     await page.waitForSelector('#approve-cards');
     const [opener] = await loopBouts(page);
-    await page.click(`#loop-${opener}-more`);
+    await page.click(`#loop-${opener}-change`);
     await page.selectOption(`#loop-${opener}-swap0`, g);
     const on = await page.textContent('#loop-attraction');
     check(/^Special attraction: .+ He's on the poster, so the house should come up where there's room\./.test(on) && !/%/.test(on) && errors.length === 0,
@@ -6262,6 +6344,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#file-dialog.show-file[open]');
     const full = await page.textContent('#sf-main .sf-names');
     await page.click('#dialog-close');
+    // The main event's names sit in its row, which opens on a click (audit pass 3).
+    await page.openRowFor(`#big-card [data-wrestler="${newMain[0]}"]`);
     const names = await page.evaluate((ids) => ids.map((id) => document.querySelector(`[data-wrestler="${id}"]`)?.textContent ?? id), newMain);
     check((partial.bouts > 0 || partial.tba === 'Supporting bouts to be announced') && partial.main.replace(/vs/, ' vs ') !== '' && names.every((n) => full.includes(n)) && (!bookerMain || bookerMain.join() !== newMain.join()),
       `a headliner changed late is the proof's main event; with only the main event set it says the supporting bouts are to be announced (${JSON.stringify({ partial, full, names })})`);
@@ -6943,9 +7027,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       // starts the desk as the owner's pick beside the booker's.
       await page.click('#book-main');
       await page.waitForSelector('#loop-card.builder');
-      // the matchups say which pairs Channel 6 aired lately, and how
+      // the matchups say which pairs Channel 6 aired lately, and how: on a quick pick, and in the full table. On the main
+      // event the booker's pairing is the one he called (audit pass 3), which need not be a pair Channel 6 aired.
       const tags = await page.$$eval('#quick-picks .quick-pick', (els) => els.filter((e) => e.querySelector('.mu-tv')).map((e) => [e.querySelector('b')?.textContent ?? '', e.querySelector('.mu-tv').textContent]));
-      await page.click('#loop-card button[id^="quick-book-"]');
+      await page.click('#choose-another');
+      await page.waitForSelector('#loop-card .matchups');
+      tags.push(...await page.$$eval('#loop-card .matchups .mu-names', (els) => els.filter((e) => e.querySelector('.mu-tv')).map((e) => [e.querySelector('b')?.textContent ?? '', e.querySelector('.mu-tv').textContent.replace(/^ · /, ' ')])));
+      await page.click('#loop-card .matchups button[id^="match-"]');
       await page.waitForSelector('#tv-consider');
       await page.click('#tv-consider');
       const flag = await page.evaluate(() => ({ pressed: document.querySelector('#tv-consider')?.getAttribute('aria-pressed'), effect: document.querySelector('#tv-consider-effect')?.textContent ?? '', pair: document.querySelector('#bout-details .bout-head')?.textContent ?? '' }));
@@ -11154,16 +11242,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
       await page.click('#confirm-owner');
       await lineup(page);
-      await page.waitForSelector('#loop-card .promo-add button');
+      await page.waitForSelector('#loop-add-promo');
       // A four-bout card leaves wrestlers free to speak without a bout.
       await buildLoop(page);
       await page.selectOption('#bout-count', '4');
       await page.click('#complete-card');
-      await page.waitForSelector('#loop-card .promo-add button');
-      const order = () => page.$$eval('#loop-card .lineup > .bout, #loop-card .lineup > .promo-row, #loop-card .lineup > .promo-add button', (els) => els.map((e) => (e.classList.contains('bout')
-        ? { kind: 'bout', id: e.querySelector('select[id$="-winner"]').id.replace(/^loop-/, '').replace(/-winner$/, ''), main: e.classList.contains('main'), who: [...e.querySelectorAll('select[id$="-winner"] option')].map((o) => o.value) }
-        : e.classList.contains('promo-row') ? { kind: 'promo', id: e.id.replace(/^loop-promo-/, ''), text: e.querySelector('.promo-words').textContent }
-          : { kind: 'add', id: e.id })));
+      await page.waitForSelector('#loop-add-promo');
+      // The running order's rows, main event first (audit pass 3: rows closed, a bout's pair read from its open row).
+      const order = () => page.$$eval('#loop-card .lineup > .bout, #loop-card .lineup > .promo-row', (els) => els.map((e) => (e.classList.contains('bout')
+        ? { kind: 'bout', id: e.querySelector('.bout-row').id.replace(/^loop-/, '').replace(/-row$/, ''), main: e.classList.contains('main') }
+        : { kind: 'promo', id: e.id.replace(/^loop-promo-/, ''), text: e.querySelector('.promo-words').textContent })));
+      const whoOf = async (id) => (await fieldsOf(page, 'loop', 'winner', (s) => [...s.options].map((o) => o.value))).at((await boutIds(page, 'loop')).indexOf(id));
       const rowText = (id) => page.textContent(`#loop-promo-${id} .promo-words`);
       const openId = () => page.$eval('#loop-card .promo-row.open', (e) => e.id.replace(/^loop-promo-/, ''));
       const tone = async () => { const b = (await page.$('#promo-step-4 .step-opt:has(.booker-call)')) ?? (await page.$('#promo-tone-over')); await b.click(); };
@@ -11171,7 +11260,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       // 1. A promo-only speaker on a main-eventer, added just below the main event: before it.
       let o = await order();
       const mainAt = o.findIndex((x) => x.kind === 'bout' && x.main), main = o[mainAt];
-      await page.click('#' + o.slice(mainAt + 1).find((x) => x.kind === 'add').id);
+      main.who = await whoOf(main.id);
+      await page.click(`#loop-${main.id}-promo-before`);
       await page.waitForSelector('#promo-editor');
       const onlies = await page.$$eval('#promo-step-1 .step-opt', (bs) => bs.filter((b) => /promo only/.test(b.querySelector('.so-detail').textContent)).map((b) => b.id));
       let p1speaker = null;
@@ -11188,11 +11278,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         why: document.getElementById('promo-why')?.textContent ?? null,
       }));
       const p1 = await openId();
-      await page.click(`#loop-promo-${p1}-edit`);
+      await page.click(`#loop-promo-${p1}-row`);
       // 2. A wrestler in the opener sells himself, added just above the opener: after it.
       o = await order();
       const openerAt = o.map((x) => x.kind === 'bout').lastIndexOf(true), opener = o[openerAt];
-      await page.click('#' + o.slice(0, openerAt).reverse().find((x) => x.kind === 'add').id);
+      opener.who = await whoOf(opener.id);
+      await page.click(`#loop-${opener.id}-promo-after`);
       await page.waitForSelector('#promo-editor');
       const p2speaker = (await page.$$eval('#promo-step-1 .step-opt', (bs) => bs.find((b) => /in the opener/.test(b.querySelector('.so-detail').textContent))?.id)).replace(/^promo-speaker-/, '');
       await page.click(`#promo-speaker-${p2speaker}`);
@@ -11200,10 +11291,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#promo-focus-self');
       await tone();
       const p2 = await openId();
-      await page.click(`#loop-promo-${p2}-edit`);
+      await page.click(`#loop-promo-${p2}-row`);
       o = await order();
       const at = (id) => o.findIndex((x) => x.id === id);
-      const rows = o.filter((x) => x.kind !== 'add');
+      const rows = o;
       out.placed = { p1speaker, p2speaker, p1: await rowText(p1), p2: await rowText(p2),
         p1BelowMain: at(p1) > at(main.id) && rows[rows.findIndex((x) => x.id === main.id) + 1]?.id === p1,
         p2AboveOpener: at(p2) < at(opener.id) && rows[rows.findIndex((x) => x.id === opener.id) - 1]?.id === p2 };
@@ -11290,7 +11381,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await lineup(page);
     await page.waitForSelector('#loop-card .bout');
-    const old = { line: await page.textContent('#loop-promos').catch(() => ''), adds: (await page.$$('[id*="-add-promo-"]')).length, rows: (await page.$$('.promo-row')).length, errors };
+    const old = { line: await page.textContent('#loop-promos').catch(() => ''), adds: (await page.$$('[id*="add-promo"], [id$="-promo-before"]')).length, rows: (await page.$$('.promo-row')).length, errors };
     await ctx.close();
     check(ok(normal) && ok(hard) && /^On the microphone: /.test(old.line) && old.adds === 0 && old.rows === 0 && old.errors.length === 0,
       `the promo editor on Normal and Hard: booked before the main event and after the opener, in reading order; flipped and back; needs a place when its bout leaves; costs a match; run, in the results and the Talent file; Hard without numbers; a 0.63.0 save keeps the old line (${JSON.stringify({ normal, hard, old })})`);
@@ -11877,13 +11968,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#call', { timeout: 60000 });
     await page.click('#card-tab-loop');
-    await page.waitForSelector('[id^="loop-"][id$="-minutes"]');
+    await page.waitForSelector('#loop-card .bout-row');
     const loopTab = await page.evaluate(() => { const b = document.querySelector('#approve-run'); return { run: b ? { disabled: b.disabled, hidden: b.hidden } : null, back: !!document.querySelector('#back-to-call') }; });
-    // A loop bout's length edited while Saturday's call is open, then the Office changed.
-    const edit = await page.evaluate(() => {
-      const el = [...document.querySelectorAll('[id^="loop-"][id$="-minutes"]')].find((e) => document.getElementById(e.id.replace(/-minutes$/, '-finish'))?.value !== 'draw' && !/falls|cage|disqualification|leaves town/i.test(e.closest('li, tr, .bout')?.textContent ?? ''));
-      return el ? { id: el.id, to: String(Math.max(5, Number(el.value) - 1)) } : null;
-    });
+    // A loop bout's length edited while Saturday's call is open, then the Office changed (its row opened first, audit pass 3).
+    let edit = null;
+    for (const id of (await boutIds(page, 'loop')).reverse()) {
+      const row = await page.$eval(`#loop-${id}-minutes`, (e) => ({ id: e.id, to: String(Math.max(5, Number(e.value) - 1)), fin: document.getElementById(e.id.replace(/-minutes$/, '-finish'))?.value ?? '', text: e.closest('li, tr, .bout')?.textContent ?? '' })).catch(() => null);
+      if (row && row.fin !== 'draw' && !/falls|cage|disqualification|leaves town/i.test(row.text)) { edit = { id: row.id, to: row.to }; break; }
+    }
     if (edit) await page.fill(`#${edit.id}`, edit.to);
     const boutId = edit?.id.replace(/^loop-/, '').replace(/-minutes$/, '');
     await page.click('#office-change, #change-office');
@@ -11972,7 +12064,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#call', { timeout: 60000 });
     await page.click('#card-tab-loop');
-    await page.waitForSelector('[id^="loop-"][id$="-minutes"]');
+    await page.waitForSelector('#loop-card .bout-row');
     const go = await page.$('#priority-go');
     const goText = go ? (await go.textContent()) : '';
     if (go) await go.click();
@@ -12681,7 +12773,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#confirm-owner');
       await page.waitForSelector('#call-lock', { timeout: 60000 });
       await takeCall(page);
-      const mm = await page.$eval('[id^="loop-"][id$="-minutes"]', (e) => e.id);
+      const mm = await fieldsOf(page, 'loop', 'minutes', (e) => e.id, 1).then((x) => x[0]);
       const [used, limit] = (await page.textContent('#loop-time')).match(/\d+/g).map(Number);
       await page.fill('#' + mm, String(Math.min(60, Number(await page.inputValue('#' + mm)) + limit - used + 3)));
       await page.waitForTimeout(100);
@@ -12738,17 +12830,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errs.length === 0,
       `the week button tells the truth: broadcast ${ok1}, plans ${ok2}, fix ${ok3}, verdict and fold ${ok4}, refused ${ok5} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
-  // 193. An owed call in a panel (hub T5, spec §2, §3): a new game's week 1 lists the Office's Opening prices on Home,
-  // stamped Needs an answer, and the Home tab's count is 1. The week button opens it in a panel over Home, the desk's
+  // 193. An owed call in a panel (hub T5, spec §2, §3): a new game's week 1 has the Office's Opening prices as Your
+  // decision, the big panel's Open the Office › (audit pass 3), and the Home tab's count is 1. The week button opens it in a panel over Home, the desk's
   // head and Confirm inside, the focus on the panel's title, no id on the page twice. Escape closes the panel onto its
-  // call's Open; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
+  // call's button; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
   // from a panel (the call's) stacks above it and closes back into it. On a phone, a double tap on the week button opens the panel
   // once: the second tap, 120 ms on, lands on nothing in it (the 600 ms guard, A3c), and the draft is untouched.
   {
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
     await newRun(page);
-    await R.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+    await R.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
     if (await R.$('#intro-close')) await R.click('#intro-close');
     const cards = await callCards(page), badge = await homeBadge(page), wb0 = await weekButton(page);
     const office = cards.find((c) => c.kind === 'office');
@@ -12760,7 +12852,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
     const escaped = await page.evaluate(() => ({ panel: !!document.querySelector('dialog.panel[open]'), focus: document.activeElement?.id ?? null }));
-    await R.click('#call-open-office').catch(() => {});
+    await R.click('#home-first').catch(() => {});
     await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 }).catch(() => {});
     await R.click('dialog.panel[open] #confirm-owner').catch(() => {});
     await page.waitForTimeout(400);
@@ -12787,7 +12879,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const t = await fresh(browser, null, { touch: true });
       const tp = t.page;
       await newRun(tp);
-      await tp.raw.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+      await tp.raw.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
       if (await tp.raw.$('#intro-close')) await tp.raw.click('#intro-close');
       const d0 = JSON.stringify((await saved(tp)).draft ?? null);
       const box = await (await tp.raw.$('[data-week-button]')).boundingBox();
@@ -12800,10 +12892,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await t.ctx.close();
       return t.errors;
     })()));
-    const ok1 = office?.stamp === 'owed' && office.title === 'Opening prices' && /Needs an answer/.test(office.says ?? '') && office.open === 'call-open-office' && badge === '1' && wb0?.label === 'Answer: Opening prices';
+    const ok1 = office?.stamp === 'owed' && office.title === 'Opening prices' && office.says === 'Open the Office ›' && office.open === 'home-first' && badge === '1' && wb0?.label === 'Answer: Opening prices';
     const ok2 = opened.title && opened.confirm && opened.focus === 'panel-title' && opened.dup.length === 0;
     const ok3 = file.name && file.shown && file.panel && file.inside;
-    const ok4 = !escaped.panel && escaped.focus === 'call-open-office';
+    const ok4 = !escaped.panel && escaped.focus === 'home-first';
     const ok5 = !answered.panel && answered.home && answered.said.length > 0 && answered.line.includes(answered.said.trim()) && answered.wb?.label === 'Call the main event' && answered.focus === 'home-title';
     const ok6 = file.tap?.panel && file.tap.same && file.tap.sheet?.width === 390 && file.tap.sheet.bottom === 844;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && errors.length === 0,
@@ -12828,9 +12920,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await newRun(page);
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       await playAheadTo(page, 'Week 45', '#recap');
-      await page.raw.waitForSelector('.call-card[data-kind="renewal"]', { timeout: 60000 });
+      await page.raw.waitForSelector(callSel('renewal'), { timeout: 60000 });
       const cs = await callCards(page), badge = await homeBadge(page);
-      await page.raw.click('#call-open-renewal');
+      await openCall(page, 'renewal');
       await page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
       return { card: cs.find((c) => c.kind === 'renewal'), counts: badge === counted(cs), accept: !!(await page.raw.$('#reply-renewal #renewal-accept')), dup: await dupIds(page) };
     });
@@ -12871,7 +12963,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await ahead();
       await ahead();
       await page.click('#confirm-owner');
-      await page.raw.waitForSelector('.call-card[data-kind="broadcast"]', { timeout: 60000 });
+      await page.raw.waitForSelector(callSel('broadcast'), { timeout: 60000 });
       const cs = await callCards(page);
       // The main event's call is the big panel's (D231): still yours to make, its Call the finish stands there.
       const open = !!(await page.raw.$('#home .big-panel #home-call'));
@@ -12879,7 +12971,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     await part('headliner', async (page) => {
       await newRun(page);
-      await page.raw.waitForSelector('.call-card[data-kind="headliner"]', { timeout: 60000 });
+      await page.raw.waitForSelector(callSel('headliner'), { timeout: 60000 });
       if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
       const before = await callCards(page);
       await page.raw.click('#call-open-headliner');
@@ -12893,7 +12985,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return { card: before.find((c) => c.kind === 'headliner'), counts: (await homeBadge(page)) === counted(before), dup, closed: !(await page.raw.$('dialog.panel[open]')), gone: !after.some((c) => c.kind === 'headliner'), plan: ((await saved(page)).plans ?? []).length };
     });
     const { renewal: r, station: st, broadcast: b, headliner: hl } = out;
-    const ok1 = r?.card?.stamp === 'owed' && /Needs an answer/.test(r.card.says ?? '') && r.accept && r.counts && r.dup?.length === 0;
+    const ok1 = r?.card?.stamp === 'owed' && /^Answer .+ ›$/.test(r.card.says ?? '') && r.accept && r.counts && r.dup?.length === 0;
     const ok2 = st?.card?.stamp === 'owed' && st.card.title === 'Channel 6\'s offer' && st.counts;
     const ok3 = b?.card?.stamp === 'waiting' && b.card.line === 'After the card' && b.card.disabled === 'true' && b.card.open === null && b.call?.open === true && b.counts;
     const ok4 = hl?.card?.stamp === 'optional' && hl.card.open === 'call-open-headliner' && hl.counts && hl.dup?.length === 0 && hl.closed && hl.gone && hl.plan > 0;
@@ -12910,7 +13002,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
     await newRun(page);
-    await R.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+    await R.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
     if (await R.$('#intro-close')) await R.click('#intro-close');
     const fits = [];
     await R.click('[data-week-button]');
@@ -12927,7 +13019,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await R.click('#panel-close').catch(() => {});
     await page.waitForTimeout(250);
     const closed = { open: !!(await R.$('dialog.panel[open]')), card: (await callCards(page)).find((c) => c.kind === 'office') };
-    await R.click('#call-open-office').catch(() => {});
+    await R.click('#home-first').catch(() => {});
     await R.waitForSelector('dialog.panel[open] #price', { timeout: 10000 }).catch(() => {});
     closed.again = await page.evaluate(() => document.getElementById('price')?.getAttribute('aria-valuenow') ?? null);
     // Past the Office: the Office tab, read-only, and its Change.
@@ -12954,7 +13046,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await R.click('#tab-home');
     tab.card = (await callCards(page)).find((c) => c.kind === 'office');
     // Slot 3's finish step on the Card tab.
-    await R.click('#call-open-office').catch(() => {});
+    await R.click('#home-first').catch(() => {});
     await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 }).catch(() => {});
     await R.click('dialog.panel[open] #confirm-owner').catch(() => {});
     await page.waitForTimeout(400);
@@ -13006,7 +13098,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     };
     const R0 = async (page) => {
       await newRun(page);
-      await page.raw.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+      await page.raw.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
       if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
       await page.raw.click('[data-week-button]');
       await page.raw.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
@@ -13062,14 +13154,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `changing the Office keeps the call ${ok1} and the card ${ok2} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
   // 196. The big panel's states (hub T6, spec §2, B4, B5): week 1 before the Office shows the night line, "First: Opening
-  // prices", no face-off and no crowd chip, and no button of its own (D231: the week button opens the Office's panel). After
+  // prices", no face-off and no crowd chip, and its one button Open the Office › (audit pass 3), as the week button. After
   // the Office: the face-off (two busts, names, side and style, VS), the chips, Call the finish (the call's panel), Book
   // every bout myself (the Card tab, the builder open), Different pairing or format and Delegate… under Other ways (D231), with the week button the page's
   // one primary. Locked: "Your call: <winner> over <loser> <finish words>"; reviewed to Ready, the receipt, its Change
   // links and Start the week over on Home, and the week button runs the week from there. A drawn call reads "<a> and <b>
   // to a draw". Bouts of the player's own, reviewed: "Your card", the receipt's cards row yours. Delegate, then review:
   // "<booker>'s card", and the receipt's Change the cards takes it back. A build left for Home: "Card in progress" and
-  // Continue back to its slot. On a phone the big panel drops Call the finish and folds the rest into Other ways. A call
+  // Continue back to its slot. On a phone the big panel's call reads Call the main event › and the rest fold into Other ways. A call
   // that ends a feud says so on the big panel as the call does, "<booker> ends the feud tonight", and its Keep it going
   // keeps the feud going in the call's panel.
   {
@@ -13139,8 +13231,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await part('opening', async (page) => {
       await start(page);
       const before = await bigOf(page);
-      // The panel names the owed call and has no Open of its own (D231): the week button opens the Office.
-      if (before.buttons.length === 0) await page.raw.click('[data-week-button]');
+      // The panel names the owed call, and its own button opens it (audit pass 3: Open the Office ›).
+      await page.raw.click(before.buttons.length ? '#home-first' : '[data-week-button]');
       await page.waitForTimeout(300);
       before.opens = await page.evaluate(() => !!document.querySelector('dialog.panel[open] #confirm-owner'));
       if (await page.raw.$('dialog.panel[open] #confirm-owner')) { await page.raw.click('dialog.panel[open] #confirm-owner'); await page.waitForTimeout(400); }
@@ -13254,7 +13346,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { opening: o, locked: l, draw: dr, mine: m, booker: bk, end: en } = out;
     const NIGHT = /^(Saturday night|.+) · .+ · .+/;
     const ok1 = NIGHT.test(o?.before?.night ?? '') && o.before.line === 'First: Opening prices' && !o.before.faceOff && !o.before.chips.includes('crowd')
-      && o.before.buttons.length === 0 && o.before.opens;
+      && o.before.buttons.length === 1 && o.before.buttons[0].id === 'home-first' && o.before.buttons[0].text === 'Open the Office ›' && o.before.opens;
     const a = o?.after;
     const ok2 = !!a && a.sides.length === 2 && a.sides.every((s) => s.name && /^(Face|Heel) · .+/.test(s.meta ?? '') && s.pic) && a.vs === 'VS'
       && ['price', 'crowd'].every((k) => a.chips.includes(k))
@@ -13266,7 +13358,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && l.ready.line === l.locked.line && l.ready.receipt && l.ready.revise.includes('revise-cards') && l.ready.revise.includes('revise-owner') && l.ready.restart
       && l.ready.wb?.id === 'run-week' && l.ready.ran && l.ready.dup.length === 0;
     const ok4 = !!dr?.big && /^Your call: .+ and .+ to a draw$/.test(dr.big.line ?? '') && dr.call.pair.every((n) => dr.big.line.includes(n))
-      && !dr.phone.buttons.some((b) => b.id === 'home-call') && dr.phone.other?.tag === 'DETAILS' && ['call-book-all-home', 'call-change-home', 'delegate-menu'].every((x) => dr.phone.other.ids.includes(x));
+      && dr.phone.buttons.some((b) => b.id === 'home-call' && b.text === 'Call the main event ›') && dr.phone.other?.tag === 'DETAILS' && ['call-book-all-home', 'call-change-home', 'delegate-menu'].every((x) => dr.phone.other.ids.includes(x));
     const ok5 = !!m?.building && m.building.line === 'Card in progress' && m.building.buttons.some((b) => b.id === 'home-continue') && m.back.tab && m.left.slot === 'slot-2' && m.back.slot === m.left.slot && m.back.inStep && m.back.same
       && m.ready.line === 'Your card' && m.ready.rows.some((r) => /card/i.test(r.what ?? '') && r.whose === 'yours');
     const ok6 = !!bk && /^.+'s card$/.test(bk.line ?? '') && bk.line !== 'Your card' && bk.receipt && bk.back?.cards;
@@ -13457,7 +13549,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       results: !!document.querySelector('#results-screen'), home: !!document.querySelector('#home'), tabs: document.querySelectorAll('[id^="tab-"]').length,
       homeTab: !!document.querySelector('#tab-home[aria-pressed="true"]'), focus: document.activeElement?.id ?? null,
       wb: document.querySelector('[data-week-button] .week-label')?.textContent.trim() ?? null, wbId: document.querySelector('[data-week-button]')?.id ?? null,
-      calls: document.querySelectorAll('.call-card').length, commit: document.getElementById('home-commit')?.textContent.trim() ?? null, announcer: document.getElementById('announcer')?.textContent.trim() ?? null,
+      calls: document.querySelectorAll('#home [data-kind]').length, commit: document.getElementById('home-commit')?.textContent.trim() ?? null, announcer: document.getElementById('announcer')?.textContent.trim() ?? null,
       dialog: !!document.querySelector('dialog[open]') }));
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -13591,14 +13683,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       home: !!document.querySelector('#home'), homeTab: !!document.querySelector('#tab-home[aria-pressed="true"]'), results: !!document.querySelector('#results-screen'),
       tabs: document.querySelectorAll('[id^="tab-"]').length, panel: !!document.querySelector('dialog[open]'), focus: document.activeElement?.id ?? null,
       wb: document.querySelector('[data-week-button] .week-label')?.textContent.trim() ?? null,
-      calls: [...document.querySelectorAll('.call-card')].map((c) => `${c.dataset.kind}:${(c.className.match(/stamp-(\w+)/) ?? [])[1] ?? ''}`),
+      calls: [...document.querySelectorAll('#home [data-kind]')].map((c) => `${c.dataset.kind}:${c.matches('.home-main, .also-row') ? 'owed' : c.dataset.waiting ? 'waiting' : 'optional'}`),
       big: document.querySelector('#home .big-panel')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) ?? null, cont: !!document.querySelector('#home-continue') }));
     const reopen = async (page) => { await page.reload(); await continueRun(page); await page.raw.waitForSelector('#home, #results-screen', { timeout: 60000 }); await page.waitForTimeout(300); };
     await part('renewal', async (page) => {
       await newRun(page);
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       await playAheadTo(page, 'Week 45', '#recap');
-      await page.raw.waitForSelector('.call-card[data-kind="renewal"]', { timeout: 60000 });
+      await page.raw.waitForSelector(callSel('renewal'), { timeout: 60000 });
       await reopen(page);
       return landed(page);
     });
@@ -13640,16 +13732,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `old saves land on Home: a renewal owed ${ok1}, the results unread ${ok2}, a bout being built ${ok3} (${JSON.stringify({ out, errs })})`);
   }
   // 201. The hub on a 360 × 800 phone (hub T8, spec Goals, §1, §3, §9): on an ordinary week after the Office, with
-  // touch, the big panel's night line, both face-off portraits and the first call's title sit wholly on screen above
-  // the week button, which sits above the bottom bar; nothing scrolls sideways; every button and tab of the frame, the
-  // call cards and the panel's header is at least 44 × 44; the call's panel opens as a bottom sheet, full width and no
+  // touch, the big panel's night line, both face-off portraits and Your decision's button (audit pass 3: the first
+  // call is the panel's own, Call the main event ›) sit wholly on screen above the week button, which sits above the
+  // bottom bar; nothing scrolls sideways; every button and tab of the frame, Home's rows and the panel's header is at
+  // least 44 × 44; the call's panel opens as a bottom sheet, full width and no
   // taller than 92% of the screen, its header whole (the sheet itself never scrolls when its body brings a step into view).
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
     const R = page.raw;
     await page.setViewportSize({ width: 360, height: 800 });
     await newRun(page);
-    await R.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+    await R.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
     if (await R.$('#intro-close')) await R.click('#intro-close');
     await R.click('[data-week-button]');
     await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
@@ -13667,8 +13760,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const q = (s) => document.querySelector(s), page = document.documentElement.scrollWidth;
       if (w === 'sheet') { const d = q('dialog.panel[open]'); return d ? { kind: d.dataset.kind, at: box(d), head: box(d.querySelector('.panel-head')), scroll: d.scrollTop, small: small('dialog.panel[open] .panel-head button'), page } : null; }
       return { wb: box(q('[data-week-button]')), nav: box(q('nav.bottombar')), night: box(q('#home #big-night')), busts: [...document.querySelectorAll('#home .face-off .fo-bust')].map(box),
-        first: box(q('#home .call-card .call-name')), firstTitle: q('#home .call-card .call-name')?.textContent ?? null, label: q('[data-week-button] .week-label')?.textContent ?? null,
-        page, small: small('header.topbar button, header.topbar summary, .week-dock button, .week-dock summary, #home .call-card button') };
+        first: box(q('#home .home-main .big-acts > .big-act')), firstTitle: q('#home .home-main .big-acts > .big-act')?.textContent ?? null, label: q('[data-week-button] .week-label')?.textContent ?? null,
+        page, small: small('header.topbar button, header.topbar summary, .week-dock button, .week-dock summary, #home button.business-row, #home .also-row, #home .home-main .big-acts button') };
     }, where);
     const hub = await measure('hub');
     await R.click('[data-week-button]');
@@ -13685,11 +13778,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 202. The keyboard and motion (hub T8, spec §8, §9): from the top of Home, Tab reaches the crest, then the week button
   // (the first stop after the brand), then the tabs, then the big panel's buttons, the calls and the tiles, in that
-  // order, each of them. A panel opened by the keyboard from its call's Open puts the focus on the panel's title, Tab
+  // order, each of them. A panel opened by the keyboard from its call's row puts the focus on the panel's title, Tab
   // stays inside it (or passes to the browser's own controls, never the page behind), and Escape gives the focus back
-  // to that Open. The panel slides in over 0.18s, and not at all with
+  // to that row. The panel slides in over 0.18s, and not at all with
   // Motion off or with the system's reduced motion (Motion on). The heat changes, where the frame shows them (the
-  // Feuds), carry ▲ or ▼, and every call's stamp is in words.
+  // Feuds), carry ▲ or ▼, and every row of Other business names what it does ("Review pay ›", audit pass 3).
   {
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
@@ -13714,7 +13807,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const e = document.activeElement;
         if (!e || e === document.body) return { id: null, kind: 'none' };
         const kind = e.id === 'mast-crest' ? 'crest' : e.hasAttribute('data-week-button') ? 'week' : e.closest('nav.frame-tabs') ? 'tab' : e.closest('#home .big-panel') ? 'big'
-          : e.closest('#home .call-card') ? 'call' : e.closest('#home .tile') ? 'tile' : e.closest('header.topbar .tb-brand, header.topbar .tb-next') ? 'brand' : 'other';
+          : e.closest('#home #business, #home #also-owed') ? 'call' : e.closest('#home .tile') ? 'tile' : e.closest('header.topbar .tb-brand, header.topbar .tb-next') ? 'brand' : 'other';
         return { id: e.id || e.className || e.tagName, kind };
       });
       stops.push(s);
@@ -13722,9 +13815,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     const want = await page.evaluate(() => ({
       tabs: [...document.querySelectorAll('nav.frame-tabs .tab')].map((e) => e.id),
-      calls: [...document.querySelectorAll('#home .call-card button')].filter((e) => e.checkVisibility()).map((e) => e.id),
+      calls: [...document.querySelectorAll('#home #business button, #home #also-owed button')].filter((e) => e.checkVisibility()).map((e) => e.id),
       tiles: [...document.querySelectorAll('#home button.tile')].map((e) => e.id),
-      stamps: [...document.querySelectorAll('#home .call-stamp')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+      acts: [...document.querySelectorAll('#home #business .business-act')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
     }));
     const kinds = stops.map((s) => s.kind).filter((k) => k !== 'other' && k !== 'none').filter((k, i, a) => k !== a[i - 1]);
     const i0 = stops.findIndex((s) => s.kind === 'crest'), i1 = stops.findIndex((s) => s.kind === 'week');
@@ -13778,9 +13871,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok2 = !!order.between && order.between.every((k) => k === 'brand') && order.tabs && order.calls && order.tiles;
     const ok3 = panel.opened === 'panel-title' && panel.inside.length === 40 && panel.inside.every((x, i, a) => x === 'in' || (x === 'browser' && a[i - 1] !== 'browser')) && panel.inside.includes('in') && panel.closed && panel.back === open;
     const ok4 = motion.on?.setting === 'on' && motion.on.name !== 'none' && motion.on.anim === '0.18s' && motion.off?.setting === 'off' && still(motion.off) && motion.reduced?.setting === 'on' && still(motion.reduced);
-    const ok5 = marks.length > 0 && marks.every((t) => /[▲▼]/.test(t)) && want.stamps.length > 0 && want.stamps.every((t) => /^(Needs an answer|Your call|Waiting|Optional)$/.test(t));
+    const ok5 = marks.length > 0 && marks.every((t) => /[▲▼]/.test(t)) && want.acts.length > 0 && want.acts.every((t) => /^[A-Z].* ›$/.test(t));
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errors.length === 0,
-      `the keyboard and motion: Tab from the top in order ${ok1}, the week button first after the brand and every tab, call and tile reached ${ok2}, a panel holds the focus and gives it back ${ok3}, the slide only with motion ${ok4}, changes and stamps in words ${ok5} (${JSON.stringify({ order, stops: stops.map((s) => `${s.kind}:${s.id}`), panel, motion, marks, stamps: want.stamps, errors }).slice(0, 2400)})`);
+      `the keyboard and motion: Tab from the top in order ${ok1}, the week button first after the brand and every tab, call and tile reached ${ok2}, a panel holds the focus and gives it back ${ok3}, the slide only with motion ${ok4}, changes in words and rows that name what they do ${ok5} (${JSON.stringify({ order, stops: stops.map((s) => `${s.kind}:${s.id}`), panel, motion, marks, acts: want.acts, errors }).slice(0, 2400)})`);
   }
   // 209. Links into the big date's panels, and the Card tab's answers, lead Home (hub final review; spec §2, §5): at
   // week 1 (December's headliner season) the priority "Choose a headliner" (#plan-december), from the call's panel and
@@ -13798,7 +13891,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // A new game's Office answered in its panel; the call's panel open.
     const R0 = async (page) => {
       await newRun(page);
-      await page.raw.waitForSelector('.call-card[data-kind="office"]', { timeout: 60000 }).catch(() => {});
+      await page.raw.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
       if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
       await page.raw.click('[data-week-button]');
       await page.raw.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
@@ -13921,19 +14014,20 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // "+0.01★" (the owner's ruling: noticeable). On Hard the editor has words only.
   {
     const ends = async (page) => {
-      await page.waitForSelector('#loop-card .promo-add button');
-      // The booker's own promos off the card first, so two more fit the show's minutes.
+      await page.waitForSelector('#loop-add-promo');
+      // The booker's own promos off the card first, so two more fit the show's minutes (each opened, then dropped).
       for (let k = 0; k < 8; k++) {
-        const drop = await page.$('#loop-card .promo-row button[id$="-drop"]');
-        if (!drop) break;
-        await drop.click();
+        const row = await page.$('#loop-card .promo-row .promo-words');
+        if (!row) break;
+        await page.click(`#${(await row.getAttribute('id')).replace(/-row$/, '-drop')}`);
       }
       // Each end's speaker works that end's bout (its place counts then, D211): the opener's for the opener, the main event's for the closer.
-      const who = (main) => page.$$eval('#loop-card .lineup > .bout', (els, main) => { const e = main ? els.find((x) => x.classList.contains('main')) : els[els.length - 1]; return [...e.querySelectorAll('select[id$="-winner"] option')].map((o) => o.value).filter(Boolean); }, main);
+      const who = async (main) => { const ids = await boutIds(page, 'loop'), id = main ? ids[0] : ids.at(-1);
+        await page.openRowFor(`#loop-${id}-winner`);
+        return page.$$eval(`#loop-${id}-winner option`, (os) => os.map((o) => o.value).filter(Boolean)); };
       const book = async (pickAdd, main) => {
         const ws = await who(main);
-        const adds = await page.$$eval('#loop-card .lineup > .promo-add button', (bs) => bs.map((b) => b.id));
-        await page.click('#' + pickAdd(adds));
+        await page.click(await pickAdd());
         await page.waitForSelector('#promo-editor');
         const id = await page.$eval('#loop-card .promo-row.open', (e) => e.id.replace(/^loop-promo-/, ''));
         const before = await page.textContent('#promo-end').catch(() => '');
@@ -13945,12 +14039,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         await b.click();
         const line = await page.textContent('#promo-end').catch(() => '');
         const words = await page.textContent(`#loop-promo-${id} .promo-words`);
-        await page.click(`#loop-promo-${id}-edit`);
+        await page.click(`#loop-promo-${id}-row`);
         return { id, before, line, words };
       };
-      // The last add point is below the opener (the card reads from the main event down); the first, above the main event.
-      const opens = await book((adds) => adds[adds.length - 1], false);
-      const closes = await book((adds) => adds[0], true);
+      // The opener's Promo before puts one below the opener (the card reads from the main event down); the add point at
+      // the top, above the main event (audit pass 3).
+      const opens = await book(async () => `#loop-${(await boutIds(page, 'loop')).at(-1)}-promo-before`, false);
+      const closes = await book(async () => '#loop-add-promo', true);
       return { opens, closes };
     };
     const start = async (level, opts) => {
@@ -14977,13 +15072,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       window.scrollTo(0, 0);
       const r = (s) => document.querySelector(s)?.getBoundingClientRect() ?? null;
       const vis = (s) => !!document.querySelector(s)?.checkVisibility();
-      const big = r('.big-panel'), side = r('.home-side'), H = window.innerHeight;
+      const big = r('.home-main'), side = r('.home-side'), H = window.innerHeight;
       return {
         beside: !!big && !!side && side.left >= big.right - 1 && Math.abs(side.top - big.top) <= 2,
         intro: Math.round(r('#intro')?.height ?? -1), noteShut: !vis('#intro-booker'), exp: document.querySelector('#intro-note')?.getAttribute('aria-expanded') ?? null,
-        below: [...document.querySelectorAll('#home .call-card, #home .tile')].filter((e) => e.getBoundingClientRect().bottom > H).map((e) => e.dataset.kind ?? e.dataset.tile),
-        tiles: document.querySelectorAll('#home .tile').length, cards: document.querySelectorAll('#home .call-card').length,
-        callRow: !!document.querySelector('#home .call-card[data-kind="call"]'), empty: document.querySelector('#calls-empty')?.textContent ?? null,
+        below: [...document.querySelectorAll('#home .business-row, #home .tile')].filter((e) => e.getBoundingClientRect().bottom > H).map((e) => e.dataset.kind ?? e.dataset.tile),
+        tiles: document.querySelectorAll('#home .tile').length, cards: document.querySelectorAll('#home .business-row').length,
+        callRow: !!document.querySelector('#home #business [data-kind="call"]'), empty: !document.querySelector('#business'),
         acts: { call: vis('#home-call'), all: vis('#call-book-all-home'), pair: !!document.querySelector('#home-other #call-change-home'), del: !!document.querySelector('#home-other #delegate-menu') },
         whereShown: vis('#tile-date .tile-where'), whereThere: !!document.querySelector('#tile-date .tile-where'),
         wide: document.documentElement.scrollWidth <= window.innerWidth,
@@ -15000,17 +15095,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // Between 761 and 1000 px the column stacks as before, but the panel still carries Call the finish, so the row stays out.
     await page.setViewportSize({ width: 900, height: 800 });
     await page.waitForTimeout(150);
-    const at900 = await page.evaluate(() => ({ callRow: !!document.querySelector('#home .call-card[data-kind="call"]'), call: !!document.querySelector('#home-call')?.checkVisibility(), wide: document.documentElement.scrollWidth <= window.innerWidth }));
+    const at900 = await page.evaluate(() => ({ callRow: !!document.querySelector('#home #business [data-kind="call"]'), call: !!document.querySelector('#home-call')?.checkVisibility(), wide: document.documentElement.scrollWidth <= window.innerWidth }));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(150);
     const phoneWhere = await page.evaluate(() => !!document.querySelector('#tile-date .tile-where')?.checkVisibility());
-    // A phone's big panel has no Call the finish, so there the main event keeps its row in the calls.
-    const phoneRow = await page.evaluate(() => !!document.querySelector('#home .call-card[data-kind="call"]')?.checkVisibility());
+    // A phone's big panel carries the call too (audit pass 3: Call the main event ›), so it has no row there either.
+    const phoneRow = await page.evaluate(() => !!document.querySelector('#home-call')?.checkVisibility() && !document.querySelector('#home #business [data-kind="call"]'));
     await ctx.close();
     const good = (m) => m.beside && m.intro > 0 && m.intro <= 110 && m.noteShut && m.exp === 'false' && m.below.length === 0 && m.tiles >= 2 && !m.callRow
-      && (m.cards > 0 || m.empty === 'Nothing else needs you this week.') && m.acts.call && m.acts.all && m.acts.pair && m.acts.del && m.whereThere && !m.whereShown && m.wide;
+      && (m.cards > 0 || m.empty) && m.acts.call && m.acts.all && m.acts.pair && m.acts.del && m.whereThere && !m.whereShown && m.wide;
     check(good(at1440) && good(at1280) && opened.shown && opened.exp === 'true' && !at900.callRow && at900.call && at900.wide && phoneWhere && phoneRow && errors.length === 0,
-      `the home screen on a laptop: calls and tiles beside the night, all on the first screen; the takeover one strip; the main event's call only on the big panel (at 900 px too), its row kept on a phone (${JSON.stringify({ at1440, opened, at1280, at900, phoneWhere, phoneRow, errors })})`);
+      `the home screen on a laptop: calls and tiles beside the night, all on the first screen; the takeover one strip; the main event's call only on the big panel (at 900 px and on a phone too) (${JSON.stringify({ at1440, opened, at1280, at900, phoneWhere, phoneRow, errors })})`);
   }
   // 226. New Game opens on the sandbox (D225, kept by BACKLOG 94 pass 1): A year from scratch is chosen, its Start reading
   // "Go to the draft"; every press of New Game opens on it again; the booking style follows the scenario; and on a phone
@@ -15090,7 +15185,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       // The Office's call is read before the Office is answered; the week's chips after, on the week's card.
       await toWeek(page);
       await page.waitForSelector('#home .big-panel', { timeout: 10000 }).catch(() => {});
-      const office = await page.$$eval('#home .call-card', (cs) => cs.filter((c) => c.dataset.key === 'office').map((c) => c.querySelector('.call-name')?.textContent ?? ''));
+      const office = await page.evaluate(() => [...document.querySelectorAll('#home [data-key="office"]')].map((c) => (c.matches('.home-main') ? (document.getElementById('big-line')?.textContent ?? '').replace(/^First: /, '') : c.querySelector('.business-title, b')?.textContent) ?? ''));
       await page.click('#confirm-owner');
       await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
       await toWeek(page);
@@ -15099,7 +15194,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       seen.push(await page.evaluate((x) => ({ ...x,
         week: Number(document.querySelector('#mast-week')?.textContent ?? 0),
         chips: Object.fromEntries([...document.querySelectorAll('#home .big-chip')].map((c) => [c.dataset.chip, [c.querySelector('dt')?.textContent ?? '', c.querySelector('dd')?.textContent ?? '']])),
-        calls: [...document.querySelectorAll('#home .call-card')].map((c) => ({ key: c.dataset.key, name: c.querySelector('.call-name')?.textContent ?? '', open: c.querySelector('.call-open')?.id ?? null })),
+        calls: [...document.querySelectorAll('#home #business .business-row, #home #also-owed .also-row')].map((c) => ({ key: c.dataset.key, name: c.querySelector('.business-title, b')?.textContent ?? '', open: c.matches('button') ? c.id : null })),
       }), { office, ww: sv.world.week, sats: (sv.world.saturdays ?? []).map((x) => x.week) }));
       // Midway, the Feuds tab and the Books: a run that ends in July says nothing of December or of a cash goal it hasn't got.
       if (k === 3) {
@@ -15341,7 +15436,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
       await lineup(page);
-      const sels = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((x) => ({ id: x.id, loser: [...x.options].map((o) => o.value).find((v) => v !== x.value) })));
+      const sels = await fieldsOf(page, 'loop', 'winner', (x) => ({ id: x.id, loser: [...x.options].map((o) => o.value).find((v) => v !== x.value) }));
       const loser = sels[0].loser;
       await page.click(`[data-wrestler="${loser}"]`);
       await page.click(`#pin-${loser}`);
@@ -15352,16 +15447,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click((await page.$('#play-keep')) ? '#play-keep' : '#play-go');
       await page.waitForSelector('#plan-ask', { timeout: 60000 });
       await toWeek(page);
-      await page.raw.waitForSelector('#home .call-card', { timeout: 10000 });
-      const calls = await page.evaluate(() => [...document.querySelectorAll('#home .call-card')].map((c) => ({ key: c.dataset.key, cls: c.className,
-        stamp: c.querySelector('.call-stamp')?.textContent?.trim() ?? '', line: c.textContent.replace(/\s+/g, ' ').trim() })));
+      await page.raw.waitForSelector('#home [data-key="plans"]', { timeout: 10000 });
+      // Owed now (audit pass 3): Your decision's column, or a row under the big panel; the week button says what it asks.
+      const calls = await page.evaluate(() => [...document.querySelectorAll('#home [data-key]')].map((c) => ({ key: c.dataset.key, owed: c.matches('.home-main, .also-row'),
+        line: c.textContent.replace(/\s+/g, ' ').trim() })));
       return { calls, button: await weekButton(page) };
     });
     const { locked: l, plan: p } = out;
     const ok1 = !!l && l.locked && key(l.slot ?? []) === key(l.picked ?? []) && key(l.picked ?? []) !== key(l.booker ?? []) && l.booker.length === 2
       && l.shown.length === 2 && key(l.shown) === key(l.want) && !l.delegated;
     const plans = p?.calls?.find((c) => c.key === 'plans');
-    const ok2 = !!plans && /\bstamp-owed\b/.test(plans.cls) && plans.stamp === 'Needs an answer' && /Play ahead stopped: answer your plans/.test(plans.line)
+    const ok2 = !!plans && plans.owed
       && p.button?.label === 'Answer: Your plans' && p.button?.sub === 'A plan needs your answer before the week runs';
     check(ok1 && ok2 && errs.length === 0,
       `Home tells the truth about this week: the main event locked by hand is the pair pictured ${ok1}, a plan stop is owed in the list as on the button ${ok2} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
@@ -15720,7 +15816,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await playAheadTo(page, 'Week 45', '#recap');
-    await page.raw.waitForSelector('.call-card[data-kind="renewal"]', { timeout: 60000 });
+    await page.raw.waitForSelector(callSel('renewal'), { timeout: 60000 });
     if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
     await page.raw.click('[data-week-button]');
     await page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
@@ -15916,7 +16012,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.setViewportSize({ width: 390, height: 844 });
     await page.raw.click('#tab-home');
     await page.waitForTimeout(300);
-    const home = await page.evaluate(() => { const w = document.querySelector('.call-card[data-kind="call"][data-waiting="true"] .why'); return { id: w?.id ?? null, text: w?.textContent?.trim() ?? '', link: !!w?.querySelector('button') }; });
+    const home = await page.evaluate(() => { const w = document.querySelector('#business [data-kind="call"][data-waiting="true"] .why'); return { id: w?.id ?? null, text: w?.textContent?.trim() ?? '', link: !!w?.querySelector('button') }; });
     if (home.link) { await page.raw.click(`#${home.id} button`); await page.waitForTimeout(300); }
     home.focus = await page.evaluate(() => document.activeElement?.id ?? null);
     bad.push(...await sweep('home-phone'));
@@ -15952,7 +16048,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForTimeout(300);
     lock.focus = await page.evaluate(() => { const a = document.activeElement; return a?.closest('[id^="step-"]')?.id ?? a?.id ?? null; });
     await ctx.close();
-    check(/^why-call/.test(home.id ?? '') && /office/i.test(home.text) && home.link && home.focus === 'call-open-office'
+    check(/^why-call/.test(home.id ?? '') && /office/i.test(home.text) && home.link && home.focus === 'home-first'
       && !!feud.id && feud.why && feud.seen && feud.link && !feud.title
       && lock.disabled && lock.text && lock.seen && lock.described && lock.link && /^step-/.test(lock.focus ?? '')
       && bad.length === 0 && errors.length === 0,
@@ -16041,6 +16137,317 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && hold.row && /hold/i.test(hold.chip) && !hold.book && /suspended/i.test(hold.act)
       && a.errors.length === 0 && b.errors.length === 0 && c.errors.length === 0,
       `the final review's fixes: a feud started from only ended ones is listed; the report's date is the masthead's; every mail row has its kind; an on-hold feud says why instead of Book this feud (${JSON.stringify({ ended, before, pair, listed, report, mast, kinds, held, hold, errors: [a.errors, b.errors, c.errors] })})`);
+  }
+  // 259. Your decision and Other business (audit pass 3): the big panel is Your decision; every other call is a row that
+  // names its action ("Review pay ›"), with no stamps and no Open; the main event's call is never also a row, on a phone
+  // too, where the panel carries "Call the main event ›"; a week that opens on the Office gets the panel's own button.
+  {
+    const seen = {};
+    for (const [tag, vp] of [['wide', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize(vp);
+      await newRun(page.raw);
+      await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.raw.click('#confirm-owner');
+      await page.waitForTimeout(800);
+      if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+      await page.raw.click('#tab-home');
+      seen[tag] = await page.evaluate(() => ({
+        decision: document.querySelector('#decision-title')?.textContent?.trim() ?? null,
+        business: document.querySelector('#business-title')?.textContent?.trim() ?? null,
+        open: [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Open'),
+        stamps: document.querySelectorAll('.call-stamp').length,
+        rows: [...document.querySelectorAll('#business button.business-row')].map((b) => ({ id: b.id, kind: b.dataset.kind, text: b.textContent.replace(/\s+/g, ' ').trim() })),
+        callRow: !!document.querySelector('#business [data-kind="call"]'),
+        homeCall: document.querySelector('#home-call')?.textContent?.trim() ?? null,
+        wide: document.documentElement.scrollWidth <= window.innerWidth,
+      }));
+      if (tag === 'phone') { await page.setViewportSize({ width: 360, height: 800 }); await page.waitForTimeout(400); seen.narrow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth); }
+      seen[`${tag}Errors`] = errors;
+      await ctx.close();
+    }
+    // A year from scratch, week 1: the Office comes first, and the panel opens it.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.raw.click('#new-game');
+      await page.raw.click('#scenario-sandbox-year');
+      await page.raw.click('#start-scenario');
+      await page.raw.waitForSelector('#draft-start', { timeout: 60000 });
+      await page.raw.click('#draft-start');
+      await page.raw.waitForSelector('#tab-home', { timeout: 60000 });
+      await page.waitForTimeout(600);
+      if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+      await page.raw.click('#tab-home');
+      await page.waitForTimeout(400);
+      seen.first = await page.evaluate(() => ({ text: document.querySelector('#home-first')?.textContent?.trim() ?? null, office: !!document.querySelector('#business [data-kind="office"]'), before: !!document.querySelector('#confirm-owner') }));
+      if (seen.first.text) { await page.raw.click('#home-first'); await page.waitForTimeout(600); }
+      seen.firstOpens = !!(await page.raw.$('#confirm-owner'));
+      seen.firstErrors = errors;
+      await ctx.close();
+    }
+    const w = seen.wide, p = seen.phone;
+    const under = w.rows.find((r) => r.kind === 'underpaid'), head = w.rows.find((r) => r.kind === 'headliner');
+    check(w.decision === 'Your decision' && w.business === 'Other business' && !w.open && w.stamps === 0 && !w.callRow
+      && !!under && /Review pay ›$/.test(under.text) && !!head && /Choose a headliner ›$/.test(head.text)
+      && w.rows.every((r) => / ›$/.test(r.text))
+      && p.homeCall === 'Call the main event ›' && !p.callRow && p.decision === 'Your decision' && seen.narrow
+      && seen.first.text === 'Open the Office ›' && !seen.first.office && !seen.first.before && seen.firstOpens
+      && !seen.wideErrors.length && !seen.phoneErrors.length && !seen.firstErrors.length,
+      `Your decision and Other business: rows name their action, no stamps, no Open; the call is the panel's on a phone too; the Office week's panel opens it (${JSON.stringify(seen)})`);
+  }
+  // 260. The running order (audit pass 3): each bout prints as a row (pair and result, no fields) and opens in place,
+  // one at a time; Escape closes it back to its row. A promo is added once at the top or before/after an open bout; the
+  // card's warnings are listed once above the order with links to their rows. Old saves without the promo rules get no
+  // add points; an open row stays open across a resize, and the order fits at 360 px.
+  {
+    const out = {};
+    const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll('#loop-card .lineup button[id$="-row"]')].map((b) => ({ id: b.id, open: b.getAttribute('aria-expanded'), text: b.textContent.replace(/\s+/g, ' ').trim() })));
+    const toCards = async (page) => {
+      await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 60000 }).catch(() => {});
+      if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+      await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+      for (const st of ['winner', 'finish']) if (!(await page.raw.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#step-${st} .step-opt:not([disabled])`);
+      await page.raw.click('#call-lock');
+      await page.waitForTimeout(600);
+      await page.raw.click('#tab-card');
+      await page.raw.waitForSelector('#loop-card .lineup', { timeout: 30000 });
+    };
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await newRun(page.raw);
+      await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.raw.click('#confirm-owner');
+      await page.waitForTimeout(800);
+      if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+      await page.raw.click('#tab-home');
+      await toCards(page);
+      // (a) Rows print: no fields until a row opens; the main event names its winner, the whole finish word and minutes.
+      const rows0 = await rowsOf(page);
+      const bouts = rows0.filter((r) => !r.id.includes('-promo-'));
+      const mainId = bouts[0]?.id.replace(/^loop-/, '').replace(/-row$/, ''), semiId = bouts[1]?.id.replace(/^loop-/, '').replace(/-row$/, '');
+      out.a = await page.evaluate(() => ({
+        fields: [...document.querySelectorAll('#loop-card .lineup select, #loop-card .lineup input')].filter((x) => x.offsetParent).length,
+        truncated: /Time-Li(?!mit)/.test(document.querySelector('#loop-card .lineup')?.textContent ?? ''),
+      }));
+      out.a.main = bouts[0]?.text ?? null;
+      const ok1 = out.a.fields === 0 && !out.a.truncated && / · (Clean|Dirty|DQ) · \d+ min|Time-limit draw · \d+ min/.test(out.a.main ?? '') && bouts.every((b) => b.open === 'false');
+      // (b) One row opens at a time; Escape closes it back to its row.
+      await page.raw.click(`#loop-${mainId}-row`);
+      await page.waitForTimeout(300);
+      out.b = { mainOpen: await page.evaluate((id) => document.getElementById(`loop-${id}-row`)?.getAttribute('aria-expanded'), mainId),
+        winner: await page.evaluate((id) => !!document.getElementById(`loop-${id}-winner`)?.offsetParent, mainId) };
+      await page.raw.click(`#loop-${semiId}-row`);
+      await page.waitForTimeout(300);
+      Object.assign(out.b, await page.evaluate(([m, s]) => ({ mainAfter: document.getElementById(`loop-${m}-row`)?.getAttribute('aria-expanded'), semiOpen: document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded') }), [mainId, semiId]));
+      // Focus, not a click: a click opens the browser's own picker, which Escape closes first.
+      await page.focus(`#loop-${semiId}-winner`).catch(() => {});
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+      Object.assign(out.b, await page.evaluate((s) => ({ semiShut: document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded'), focus: document.activeElement?.id ?? null }), semiId));
+      const ok2 = out.b.mainOpen === 'true' && out.b.winner && out.b.mainAfter === 'false' && out.b.semiOpen === 'true' && out.b.semiShut === 'false' && out.b.focus === `loop-${semiId}-row`;
+      // (c) Promos: one add point at the top; a new promo lands above the main event, open; Promo before lands below it.
+      out.c = { add: !!(await page.raw.$('#loop-add-promo')), old: !!(await page.raw.$('[id*="-add-promo-"]')) };
+      // Stan's card can already open on a promo: the new one goes above whatever is on top.
+      const before0 = await rowsOf(page);
+      out.c.was = before0[0]?.id ?? null;
+      await page.raw.click('#loop-add-promo');
+      await page.waitForTimeout(500);
+      let rows1 = await rowsOf(page);
+      out.c.top = rows1[0]?.id ?? null; out.c.topOpen = rows1[0]?.open ?? null; out.c.next = rows1[1]?.id ?? null;
+      out.c.topNew = !before0.some((r) => r.id === out.c.top);
+      out.c.editor = !!(await page.raw.$('#promo-editor'));
+      await page.raw.click(`#loop-${mainId}-row`);
+      await page.waitForTimeout(300);
+      out.c.before = !!(await page.raw.$(`#loop-${mainId}-promo-before`));
+      const before1 = await rowsOf(page);
+      if (out.c.before) { await page.raw.click(`#loop-${mainId}-promo-before`); await page.waitForTimeout(500); }
+      rows1 = await rowsOf(page);
+      const at = rows1.findIndex((r) => r.id === `loop-${mainId}-row`);
+      out.c.below = rows1[at + 1]?.id ?? null;
+      out.c.belowNew = !before1.some((r) => r.id === out.c.below);
+      // The card's warnings once, above the order, each with links that open its rows.
+      out.c.warn = await page.evaluate(() => {
+        const box = document.querySelector('#loop-warnings');
+        const items = box ? [...box.querySelectorAll('li')].map((li) => ({ text: li.textContent.replace(/\s+/g, ' ').trim(), links: [...li.querySelectorAll('button')].map((b) => b.dataset.row ?? b.id) })) : [];
+        const order = document.querySelector('#loop-card .lineup')?.textContent ?? '';
+        return { box: !!box, items, dup: items.some((it) => { const head = it.text.split(' — ')[0].slice(0, 30); return head.length > 8 && order.split(head).length > 1; }) };
+      });
+      let warnOpens = true;
+      const first = await page.raw.$('#loop-warnings li button');
+      if (first) {
+        const target = await first.getAttribute('data-row');
+        await first.click(); await page.waitForTimeout(300);
+        warnOpens = await page.evaluate((t) => document.getElementById(t)?.getAttribute('aria-expanded') === 'true', target);
+      }
+      const ok3 = out.c.add && !out.c.old && /^loop-promo-.+-row$/.test(out.c.top ?? '') && out.c.topNew && out.c.topOpen === 'true' && out.c.next === out.c.was && out.c.editor
+        && out.c.before && /^loop-promo-.+-row$/.test(out.c.below ?? '') && out.c.belowNew && !out.c.warn.dup && warnOpens;
+      // (e) Phone width: the open semi stays open through a resize; the order fits at 360 px.
+      await page.keyboard.press('Escape').catch(() => {});
+      await page.raw.click(`#loop-${semiId}-row`);
+      await page.waitForTimeout(300);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(400);
+      out.e = { semi: await page.evaluate((s) => document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded'), semiId) };
+      // Every new tap on the order is at least 44 px on a phone (final review): an open bout's actions, the add point,
+      // the warnings' links, and an open promo's Up, Down and Drop.
+      const taps = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.textContent.trim().slice(0, 16), Math.round(r.height), Math.round(r.width)]; }), sel);
+      out.e.taps = await taps('#loop-card .bout.open .bout-acts button, #loop-add-promo, #loop-card .card-warnings .link');
+      if (out.c.top) { await page.raw.click(`#${out.c.top}`); await page.waitForTimeout(300); out.e.taps.push(...await taps('#loop-card .promo-editor > .promo-acts button')); }
+      out.e.small = out.e.taps.filter(([, hh, ww]) => hh < 44 || ww < 44);
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.waitForTimeout(400);
+      out.e.fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      const ok5 = out.e.semi === 'true' && out.e.fits && out.e.taps.length >= 4 && out.e.small.length === 0;
+      out.errors = errors;
+      await ctx.close();
+      out.oks = [ok1, ok2, ok3, ok5];
+    }
+    // (d) A save from before the promo rules: rows open, no add points.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.52.0.json'), 'utf8');
+      await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForTimeout(800);
+      if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+      await page.raw.click('#tab-home');
+      await toCards(page);
+      const first = (await rowsOf(page))[0]?.id ?? null;
+      if (first) { await page.raw.click(`#${first}`); await page.waitForTimeout(300); }
+      out.d = await page.evaluate((f) => ({ first: f, open: f ? document.getElementById(f)?.getAttribute('aria-expanded') : null,
+        before: !!document.querySelector('[id$="-promo-before"]'), add: !!document.querySelector('#loop-add-promo') }), first);
+      out.dErrors = errors;
+      await ctx.close();
+      out.oks.push(out.d.open === 'true' && !out.d.before && !out.d.add);
+    }
+    const [o1, o2, o3, o5, o4] = out.oks;
+    check(o1 && o2 && o3 && o4 && o5 && out.errors.length === 0 && out.dErrors.length === 0,
+      `the running order: rows print ${o1}, one row open at a time and Escape ${o2}, promos added once at the top or beside a bout with warnings listed once ${o3}, an old save without promos ${o4}, a resize and 360 px ${o5} (${JSON.stringify(out)})`);
+  }
+  // 261. The promo slip (audit pass 3): an open promo is typed up as a slip above its four steps — an in-ring address
+  // until it has a target, then a ringside interview with both faces; the speaker's line once focus and tone are set, the
+  // same line when the row is opened again; what it does on the card; and where it sits at the show's ends.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page.raw);
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#confirm-owner');
+    await page.waitForTimeout(800);
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 60000 }).catch(() => {});
+    if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+    await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+    for (const st of ['winner', 'finish']) if (!(await page.raw.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#step-${st} .step-opt:not([disabled])`);
+    await page.raw.click('#call-lock');
+    await page.waitForTimeout(600);
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#loop-add-promo', { timeout: 30000 });
+    await page.raw.click('#loop-add-promo');
+    await page.waitForTimeout(500);
+    const slip = () => page.evaluate(() => {
+      const t = (sel) => document.querySelector(sel)?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+      const box = document.querySelector('#promo-slip');
+      return { box: !!box, first: box ? box === document.querySelector('#promo-editor')?.firstElementChild : false,
+        kind: t('#promo-slip-kind'), spot: t('#promo-slip-spot'), quote: t('#promo-slip-quote'), effect: t('#promo-slip-effect'),
+        faces: box ? box.querySelectorAll('.slip-face svg').length : 0, frames: box ? box.querySelectorAll('.slip-face.empty').length : 0,
+        mirrored: box ? getComputedStyle(box.querySelector('.slip-target svg') ?? box).transform : null,
+        actsBeforeSteps: (() => { const ed = document.querySelector('#promo-editor'); const a = ed?.querySelector('.promo-acts'), s = ed?.querySelector('#promo-step-1');
+          return !!(a && s && (a.compareDocumentPosition(s) & 4 /* DOCUMENT_POSITION_FOLLOWING */)); })() };
+    });
+    const rowId = await page.evaluate(() => document.querySelector('#loop-card .lineup button.promo-words[aria-expanded="true"]')?.id ?? null);
+    out.empty = await slip();
+    await page.raw.click('#promo-step-1 [id^="promo-speaker-"]');
+    await page.waitForTimeout(300);
+    out.alone = await slip();
+    await page.raw.click('#promo-step-2 [id^="promo-target-"]:not(#promo-target-none)');
+    await page.waitForTimeout(300);
+    out.at = await slip();
+    await page.raw.click('#promo-focus-self');
+    await page.waitForTimeout(300);
+    await page.raw.click('#promo-tone-over');
+    await page.waitForTimeout(300);
+    out.said = await slip();
+    // Close the row and open it again: the same line.
+    if (rowId) {
+      if (await page.evaluate((id) => document.getElementById(id)?.getAttribute('aria-expanded') === 'true', rowId)) { await page.raw.click(`#${rowId}`); await page.waitForTimeout(300); }
+      out.shut = !(await page.raw.$('#promo-slip'));
+      await page.raw.click(`#${rowId}`);
+      await page.waitForTimeout(300);
+    }
+    out.again = await slip();
+    out.rowText = rowId ? await page.evaluate((id) => document.getElementById(id)?.textContent.replace(/\s+/g, ' ').trim(), rowId) : null;
+    out.errors = errors;
+    await ctx.close();
+    const ok1 = out.empty.box && out.empty.first && out.empty.kind === 'IN-RING ADDRESS' && out.empty.frames === 2 && out.empty.actsBeforeSteps;
+    const ok2 = out.alone.kind === 'IN-RING ADDRESS' && out.alone.faces === 1 && out.at.kind === 'RINGSIDE INTERVIEW' && out.at.faces === 2 && out.at.frames === 0
+      && /matrix\(-1/.test(out.at.mirrored ?? '');
+    const ok3 = !!out.said.quote && out.said.quote.length > 4 && !/[{}]/.test(out.said.quote) && /3 min/.test(out.said.effect ?? '') && /a self-promo/.test(out.said.effect ?? '');
+    const ok4 = !!rowId && out.shut && out.again.quote === out.said.quote && /a self-promo/.test(out.rowText ?? '') && !/himself/.test(out.rowText ?? '');
+    const ok5 = out.said.spot === 'Closes the show';
+    check(ok1 && ok2 && ok3 && ok4 && ok5 && out.errors.length === 0,
+      `the promo slip: an empty slip on top of the editor ${ok1}, address then interview with both faces ${ok2}, the line and its effect ${ok3}, the same line on reopening ${ok4}, closes the show ${ok5} (${JSON.stringify(out)})`);
+  }
+  // 262. The booker's main event is his call (audit pass 3): booking every bout yourself, the main event's "The booker's
+  // pairing" is the pair the call panel showed, and its winner is marked as his call's winner.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page.raw);
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#confirm-owner');
+    await page.waitForTimeout(800);
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#home-call', { timeout: 60000 });
+    await page.raw.click('#home-call');
+    await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+    out.call = await page.evaluate(() => ({
+      pair: [...document.querySelectorAll('#call .face-off .fo-side [data-wrestler]')].map((b) => b.dataset.wrestler),
+      winner: [...document.querySelectorAll('#call [id^="winner-"]')].find((o) => o.querySelector('.booker-call'))?.id.replace(/^winner-/, '') ?? null,
+    }));
+    await page.raw.click('#panel-close');
+    await page.waitForTimeout(200);
+    await page.raw.click('#call-book-all-home');
+    await page.raw.waitForSelector('#quick-picks', { timeout: 30000 });
+    const [a, b] = out.call.pair;
+    out.picks = await page.evaluate(() => [...document.querySelectorAll('#quick-picks .quick-pick')].map((q) => ({ id: q.id, label: q.querySelector('.label')?.textContent ?? '' })));
+    const his = out.picks.find((q) => q.id === `quick-${a}-${b}` || q.id === `quick-${b}-${a}`);
+    out.his = his ?? null;
+    out.others = out.picks.filter((q) => q !== his && /The booker's pairing/.test(q.label)).length;
+    if (his) {
+      await page.raw.click(`#${his.id.replace(/^quick-/, 'quick-book-')}`);
+      await page.raw.waitForSelector('#step-winner', { timeout: 30000 });
+      await page.waitForTimeout(300);
+      out.marked = await page.evaluate(() => [...document.querySelectorAll('#step-winner [id^="winner-"]')].find((o) => o.querySelector('.booker-call'))?.id.replace(/^winner-/, '') ?? null);
+    }
+    out.errors = errors;
+    await ctx.close();
+    const ok1 = out.call.pair.length === 2 && !!his && /The booker's pairing/.test(his.label) && out.others === 0;
+    const ok2 = !!out.call.winner && out.marked === out.call.winner;
+    check(ok1 && ok2 && out.errors.length === 0,
+      `the booker's main event is his call: his called pair is the booker's pairing ${ok1}, his winner marked on it ${ok2} (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();

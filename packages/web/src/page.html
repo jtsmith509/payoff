@@ -2684,15 +2684,67 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .promo-row .promo-editor { flex-basis: 100%; display: grid; gap: 10px; margin-top: 6px; padding: 10px 12px; background: var(--sunken); border-radius: 4px; }
 /* The speaker and target lists are long: as many boxes a row as fit, each wide enough for a billed name. */
 .promo-editor :is(#promo-step-1, #promo-step-2) .step-options { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
-/* An add point sits on the line between two rows, in the slot column, and takes no line of its own (check 125). */
-.promo-add { position: relative; z-index: 1; height: 0; }
-.promo-add .link { position: absolute; left: 0; top: -12px; font-size: 12px; line-height: 16px; min-height: 24px; padding: 4px 6px 4px 0; background: var(--bg); background-clip: content-box; color: var(--muted); }
-.promo-add .link:focus-visible, .promo-add .link:hover { color: var(--ink); text-decoration: underline; }
+/* The promo slip (audit pass 3): the segment typed up like a producer's slip, above the four steps. */
+.promo-slip { display: grid; gap: 8px; padding: 10px 12px; background: var(--paper, #f6f1e4); border: 1px solid var(--rule, #c9bfa8); border-radius: 3px; }
+.promo-slip .slip-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0; font-family: var(--type, ui-monospace, monospace); font-size: 12px; letter-spacing: .08em; }
+.promo-slip .slip-kind { font-weight: 700; }
+.promo-slip .slip-spot { color: var(--muted); }
+.promo-slip .slip-faces { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.promo-slip .slip-face { display: grid; justify-items: center; gap: 2px; min-width: 64px; font-size: 12px; }
+.promo-slip .slip-face.empty::before { content: ''; display: block; width: 56px; height: 56px; border: 1px dashed var(--rule, #c9bfa8); border-radius: 3px; }
+.promo-slip .slip-face.empty .slip-name { color: var(--muted); }
+.promo-slip .slip-target svg { transform: scaleX(-1); }
+.promo-slip blockquote { margin: 0; font-style: italic; font-size: 15px; line-height: 1.4; }
+.promo-slip blockquote.blank { min-height: 1.4em; border-bottom: 1px solid var(--rule, #c9bfa8); }
+.promo-slip .slip-effect { margin: 0; }
+.promo-editor > .promo-acts { gap: 6px; flex-wrap: wrap; }
+.promo-editor > .promo-acts button { min-height: 32px; padding: 4px 10px; font-size: 12.5px; }
+/* The one add point (audit pass 3): above the main event, on a line of its own. */
+.promo-add.top { display: flex; padding: 2px 0 4px; border-bottom: 1px solid var(--line); }
+.promo-add.top .link { min-height: 36px; padding: 4px 6px 4px 0; font-size: 13px; color: var(--muted); }
+.promo-add.top .link:focus-visible, .promo-add.top .link:hover { color: var(--ink); text-decoration: underline; }
+/* The running order as rows (audit pass 3): a bout prints its pair and its result as one button; opened, its controls
+ * sit under it. The old grid of fields is gone. */
+.lineup .bout, .lineup.loop .bout { display: block; padding: 0; }
+.lineup .bout.main { padding: 0; }
+.lineup .bout.open { box-shadow: inset 3px 0 0 var(--accent); margin-left: 0; padding-left: 0; }
+.bout-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; width: 100%; min-height: 48px; margin: 0; padding: 8px 8px 8px 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bout-row:hover { background: var(--sunken); }
+.bout-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.bout.open > .bout-row { padding-left: 10px; }
+.bout-row .c-match { display: grid; gap: 2px; min-width: 0; }
+.bout-row .meta { display: block; }
+.bout-row .c-result { font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.bout .warn-mark { color: var(--bad); }
+.bout .warns:empty { display: none; }
+.lineup .bout .err, .lineup .bout .bout-says { padding: 0 12px 6px 96px; margin: 0; }
+.bout-body { display: grid; gap: 10px; padding: 2px 12px 12px 96px; }
+.bout-body .bout-files { margin: 0; }
+.bout-fields { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 150px) 90px auto; gap: 8px 14px; align-items: end; }
+.bout-fields > * { grid-area: auto; }
+.bout-body .cell-label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 2px; }
+.bout-acts { gap: 6px; flex-wrap: wrap; }
+.bout-acts button { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+.lineup .bout .extra { margin-top: 0; }
+.card-warnings { display: grid; gap: 4px; margin: 0 0 6px; }
+.card-warnings .warn-on .link { font-size: inherit; padding: 0 2px; min-height: 24px; }
+/* On a phone every tap on the running order is at least 44px (final review of audit pass 3). */
+@media (max-width: 640px) {
+  .bout-acts button, .promo-add.top .link, .promo-editor > .promo-acts button { min-height: 44px; min-width: 44px; }
+  .card-warnings .warn-on .link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; }
+}
+.promo-row > .promo-words { flex: 1 1 100%; min-height: 44px; padding: 6px 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.promo-row > .promo-words:hover { color: var(--ink); }
+.promo-row > .promo-words:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 @container lineup (max-width: 840px) {
   .promo-row { padding-left: 0; }
   .promo-row .promo-acts { flex-basis: 100%; }
-  .promo-add { display: flex; justify-content: flex-end; height: auto; }
-  .promo-add .link { position: static; min-height: 32px; padding: 0 4px; background: none; }
+  /* On a phone the pair takes its line and the result the next; the open controls stack under them. */
+  .bout-row { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-right: 4px; }
+  .bout-row .c-result { white-space: normal; }
+  .bout-body, .lineup .bout .err, .lineup .bout .bout-says { padding-left: 10px; padding-right: 8px; }
+  .bout-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 72px; }
+  .bout-fields > .c-blow { grid-column: 1 / -1; }
 }
 .bout-says { margin: 5px 0 0; font-size: 13.5px; color: var(--ink-2); }
 .bout-says b { color: var(--ink); }

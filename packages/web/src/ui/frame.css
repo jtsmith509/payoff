@@ -132,29 +132,28 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); 
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .sheet-body { animation: none !important; } }
 
-/* ---- Home's calls (spec §2, §7): a handbill of the week's decisions, each a card with its stamp and one Open ---- */
+/* ---- Home's two lists (audit pass 3): Your decision over the big panel; Other business as one box of rows, each row
+   one button that names what it does, divided by a rule, no stamps and no nested borders ---- */
+.home-head { margin: 0 0 8px; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .05em; text-transform: uppercase; }
 .home-calls { margin-bottom: 16px; }
-.calls-box { display: grid; gap: 10px; padding: 14px 16px 16px; background: var(--p-card); border: 2px solid var(--p-ink); outline: 1px solid var(--p-ink); outline-offset: -6px; box-shadow: var(--p-shadow); }
-.calls-head { margin: 0; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .05em; text-transform: uppercase; }
-.call-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.call-card { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 10px; border: 1px solid var(--line-2); background: var(--p-paper); }
-.call-card.stamp-owed { border-left: 4px solid var(--p-red); }
-.call-card.stamp-waiting { opacity: .62; border-style: dashed; }
-.call-pic { display: grid; place-items: center; width: 48px; height: 48px; border: 2px solid var(--p-paper); outline: 1px solid var(--line-2); background: var(--p-tab); overflow: hidden; }
-.call-pic svg { display: block; width: 48px; height: 48px; filter: sepia(.15); }
-.call-pic .icw svg { width: 22px; height: 22px; }
-.call-text { display: grid; gap: 1px; min-width: 0; }
-.call-name { font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
-.call-line { font-size: 13px; color: var(--p-muted); }
-.call-stamp { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1.5px solid currentColor; font-family: var(--display); font-weight: 700; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
-.call-stamp.stamp-owed { color: var(--p-red); }
-.call-stamp.stamp-yours { color: var(--p-ink); }
-.call-stamp.stamp-waiting, .call-stamp.stamp-optional { color: var(--p-muted); border-style: dashed; }
-.call-open { min-height: 44px; min-width: 64px; }
+.business { padding: 14px 16px 8px; background: var(--p-card); border: 2px solid var(--p-ink); box-shadow: var(--p-shadow); }
+.business-rows { list-style: none; margin: 0; padding: 0; }
+.business-rows > li + li { border-top: 1px solid var(--line-2); }
+.business-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; min-height: 56px; padding: 8px 2px; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.business-row:hover .business-act, button.business-row:focus-visible .business-act { text-decoration: underline; }
+.business-row.waiting { opacity: .62; cursor: default; }
+.call-pic { display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--p-paper); outline: 1px solid var(--line-2); background: var(--p-tab); overflow: hidden; }
+.call-pic svg { display: block; width: 40px; height: 40px; filter: sepia(.15); }
+.call-pic .icw svg { width: 20px; height: 20px; }
+.business-text { display: grid; gap: 1px; min-width: 0; }
+.business-title { font-family: var(--display); font-weight: 800; font-size: 16px; letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
+.business-line { font-size: 13px; color: var(--p-muted); }
+.business-act { font-weight: 700; font-size: 14px; color: var(--p-red); white-space: nowrap; }
+.also-owed { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.also-row { width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; border: 0; border-left: 4px solid var(--p-red); background: var(--p-card); box-shadow: var(--p-shadow); color: inherit; font: inherit; cursor: pointer; }
 @media (max-width: 760px) {
-  .call-card { grid-template-columns: 48px minmax(0, 1fr) auto; }
-  .call-stamp { grid-column: 2; justify-self: start; }
-  .call-open { grid-column: 3; grid-row: 1 / span 2; }
+  .business-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .business-act { grid-column: 2; }
 }
 
 /* ---- the home screen (spec §2, the approved poster mock): the big panel and the calls side by side, five tiles beneath ---- */
@@ -162,7 +161,7 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); 
 .home-strips { display: grid; gap: 10px; margin: 0 0 14px; }
 .home-strips > div { display: contents; }
 .home-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.home-grid > .big-panel { grid-column: 1 / 4; }
+.home-grid > .home-main { grid-column: 1 / 4; min-width: 0; }
 /* The side column (the home layout, 2026-12-15): this week's calls, then the tiles two across beneath them (the
    Courier across both), beside the night, so all three are on the first screen. A tile is there only with something
    to show. At 1000 px and narrower the column dissolves (display: contents) and the grid places each piece as before. */
@@ -234,14 +233,14 @@ button.tile:hover { background: var(--p-paper); }
 @media (max-width: 1000px) { .home-side, .home-tiles { display: contents; } .home-tiles > .tile { min-height: 190px; } }
 @media (max-width: 1000px) and (min-width: 761px) {
   .home-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .home-grid > .big-panel, .home-side > .home-calls { grid-column: 1 / -1; }
+  .home-grid > .home-main, .home-side > .home-calls { grid-column: 1 / -1; }
   .home-tiles > .tile { grid-column: span 2; }
   .home-tiles > .tile:nth-last-child(-n+2) { grid-column: span 3; }
 }
 /* A phone (B5): the big panel, the calls, then the tiles two across with the Courier full width. */
 @media (max-width: 760px) {
   .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .home-grid > .big-panel, .home-side > .home-calls, .home-tiles > .tile-courier { grid-column: 1 / -1; }
+  .home-grid > .home-main, .home-side > .home-calls, .home-tiles > .tile-courier { grid-column: 1 / -1; }
   /* Spec Goals: at 360 × 800 the night line, the face-off and the first call's title clear the week button. The
      caption overlaps the foot of its portrait, as on the approved phone mock, and the chips run on one line. */
   .big-panel { min-height: 0; }
@@ -259,8 +258,8 @@ button.tile:hover { background: var(--p-paper); }
   .big-acts { margin-left: 0; width: 100%; }
   .home-strips { gap: 6px; margin-bottom: 10px; }
   .home-calls { margin-bottom: 12px; }
-  .calls-box { gap: 8px; padding: 8px 12px 12px; }
-  .calls-head { font-size: 18px; }
+  .business { padding: 8px 12px 4px; }
+  .home-head { font-size: 18px; }
   .tile, .home-tiles > .tile { min-height: 170px; padding: 12px; }
   .tile-figure { font-size: 30px; }
 }
