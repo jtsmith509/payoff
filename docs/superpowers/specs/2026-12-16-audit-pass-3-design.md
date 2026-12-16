@@ -46,6 +46,13 @@ What the recon found (Version 219, 1440 × 900 and 390 × 844; Road to December 
 6. **Talent's selected wrestler:** a panel beside the table; the Talent File stays, opened from the panel.
 7. **Talent's first view:** Booking, then whichever view was last used (kept in this browser); the Underpaid filter goes
    straight to Contracts.
+8. **The running order's direction** (after the builder check): main event on top, as today, like a poster's bill.
+   "After the main event" is therefore above it, and "Add a promo" sits at the top of the list.
+
+Calls I made after the builder check (marked *my call* where they appear below): Change keeps today's swap and move
+section; the big card's Blowoff and Title boxes move into the open row; the large panel always carries the action for
+whatever holds up the week, phones included; the booker's main event follows Stan's whole call (pairing, winner,
+finish) as he made it; Talent rows on a phone lose the ⋯ menu and the on-row Raise.
 
 ## Goals
 
@@ -99,9 +106,14 @@ What the recon found (Version 219, 1440 × 900 and 390 × 844; Road to December 
 ### Home: Your decision and Other business
 
 - The large panel gets the heading **Your decision**. It holds the step that holds up the week, as today.
-- Any other call stamped as needing an answer this week ("owed": a renewal, a refusal, a fault, a recovery) is listed
-  under the large panel, inside Your decision, as a row: "Also needs your answer · Renewal — Rocky Oakes ›". A call is
-  never also under Other business.
+- *My call:* the panel always carries the action for that step, on a phone too. Where it is passive today ("First:
+  Opening prices", a renewal, a recovery, the Office first), it gains one button that opens that call ("Open the Office
+  ›", "Answer Rocky Oakes ›"); on a phone the main event call's button is "Call the main event ›". So the step is never
+  also a row in a list, at any width.
+- Any other call stamped as needing an answer this week ("owed": a renewal, a refusal, a fault, a recovery) that is not
+  the panel's step is listed under the panel, inside Your decision, as a row: "Also needs your answer · Renewal — Rocky
+  Oakes ›". A call is never also under Other business. (Today's call order puts owed answers before the cards step, so
+  this list is usually empty; it exists for weeks with two owed answers.)
 - Everything else (optional and waiting calls) is listed under **Other business**: one box, rows divided by rules, no
   card inside the box, no "OPTIONAL" tag (the heading says it).
 - Each row is one button: icon or portrait, the title, the line, and the action in words at the right ("Review pay ›",
@@ -115,24 +127,36 @@ YOUR DECISION                                   OTHER BUSINESS
 [ Lefty Logan  VS  Otto Rourke ]                (o) Underpaid — The Weasel       Review pay ›
   Feud heat · Tickets · Road crowd               (T) December headliner           Choose a headliner ›
   Call the finish · Book every bout myself           No headliner plan yet
-Also needs your answer · Renewal — Rocky Oakes ›
+
+YOUR DECISION  (a renewal week)
+[ (o) Rocky Oakes wants a new deal ]
+  Answer Rocky Oakes ›
+Also needs your answer · Recovery — Sid Tully ›
 ```
 
 ### The running order
 
 Applies to every set card (the loop card and a big night's card), wherever it shows as the running order.
 
+- **Direction.** Main event on top, opener at the foot, as today (the owner's answer 8). "After" a bout is the row
+  above it; "before" is the row below. Up and Down move a promo up or down the list as shown.
 - **Rows read as print.** A bout row: slot label (MAIN EVENT, SEMI, THIRD … OPENER), the pair (the main event in display
   type as today), then winner · finish · minutes as plain text at the right. Finishes are spelled in full and may wrap
   ("Time-limit draw"). The row's quiet line keeps today's marks (your call, feud weeks, stipulation, special attraction).
 - **One row opens at a time.** The whole row is a button (`aria-expanded`). Opening shows, under the row: the winner,
-  finish and minutes controls (today's), Change (into the builder on that bout, as today), Promo before and Promo after.
-  Opening another row closes this one; Escape or clicking the row again closes it, focus back on the row.
+  finish and minutes controls (today's), Change, Promo before and Promo after. Opening another row closes this one;
+  Escape or clicking the row again closes it, focus back on the row.
+- *My call:* Change keeps today's behaviour on a set card: it shows the bout's job, the Replace/trade choices for each
+  wrestler and Move up/Move down, now inside the open row. No new route into the builder.
+- *My call:* on a big card, the Blowoff and Title boxes and their reason notes move into the open row; the closed row
+  shows them as print marks in its quiet line ("blowoff", "title"). The Easy level's centre line stays on the row's
+  quiet line.
 - **Promo rows** read as print too: "PROMO  Otto Rourke on Lefty Logan · sells the match · 3 min · after the main
   event". Opening one shows the promo editor (below) with Up, Down, Drop and the switch of place (before/after the
   neighbouring bout) inside it.
-- **Adding a promo.** Promo before / Promo after on an open bout insert a promo there and open it. One "Add a promo" at
-  the foot of the running order inserts one after the main event and opens it. No "+ Promo here" links remain.
+- **Adding a promo.** Promo before / Promo after on an open bout insert a promo there (below / above the bout) and
+  open it. One "Add a promo" at the top of the running order, above the main event, inserts one after the main event
+  and opens it. No "+ Promo here" links remain.
 - **Warnings once.** A warning that applies to several rows is said once, above the order, naming the rows as links that
   open them ("Two faces in the main event and the opener: with nobody to boo, the crowd holds back (×0.85). …"). A row
   carries a short mark (⚠) and nothing more.
@@ -141,8 +165,9 @@ Applies to every set card (the loop card and a big night's card), wherever it sh
 - **Phone:** the pair on one line, winner · finish · minutes on the next; the open row's controls stack below it.
 
 ```
+Add a promo
+  PROMO     Otto Rourke on Lefty Logan · sells the match · 3 min · closes the show ›
 MAIN EVENT  LEFTY LOGAN vs OTTO ROURKE        Lefty Logan · DQ · 20 min      ›
-  PROMO     Otto Rourke on Lefty Logan · sells the match · 3 min             ›
 SEMI        "Sunny" Sam Hale vs "Red" Gil Boyle   Hale · Dirty · 7 min ⚠     ›
             [Winner ▾] [Finish ▾] [7 min]  Change · Promo before · Promo after
 ```
@@ -175,6 +200,11 @@ SEMI        "Sunny" Sam Hale vs "Red" Gil Boyle   Hale · Dirty · 7 min ⚠    
 - When the week's call has named a pairing, the builder's main event offers that pairing as "The booker's pairing"
   (Stan's call), not the per-slot suggestion. Other slots keep today's suggestion. If the called pair can't be booked
   (a wrestler now out), today's suggestion stands.
+- *My call:* the booker follows his whole call. Once that pairing is booked, the winner and finish steps mark Stan's
+  called winner and finish as the booker's choice, not the per-pair suggestion.
+- *My call:* "the booker's pairing" is Stan's call as he made it. If the player changed the pairing, winner or finish
+  before choosing "Book every bout myself", the builder still marks Stan's original as the booker's; the player's own
+  choices are theirs to make again.
 
 ## Release 2: Talent
 
@@ -208,7 +238,9 @@ marker), search and filters, and sorting by any column.
 - Nothing selected: the panel shows the roster's summary line (this week's roster changes, as today) and "Pick a
   wrestler".
 - Phone: no panel beside the table; selecting opens it as a full-width sheet with a close button; the rows keep the
-  Management-at-360 layout.
+  Management-at-360 layout. *My call:* the rows lose the ⋯ menu (Turn, Raise, Release) and the on-row Raise shown with
+  Underpaid on; those actions live in the sheet, as on a laptop. The phone checks that use the ⋯ menu are rewritten to
+  select the row and act in the sheet.
 
 ```
 TALENT  [Booking] Scouting  Contracts  Performance  All
