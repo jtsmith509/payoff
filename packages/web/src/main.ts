@@ -35,7 +35,7 @@ import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flas
 import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
-import { makeMixer, setSound, soundBase, soundOn, type Mixer } from './show-sound';
+import { makeMixer, playDesk, setSound, soundBase, soundOn, type Mixer } from './show-sound';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
@@ -102,7 +102,8 @@ import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { parlorFor, parlorSvg } from './parlor';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, paintedBust, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
@@ -2863,7 +2864,7 @@ function titleScreen(): HTMLElement[] {
   const beta = [SITE_MODE === 'demo' ? null : playtestsMenu(), repliesPanel()].filter((x): x is HTMLElement => x !== null);
   return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
     h('div', { class: sceneOf('title') ? 'title-hero painted' : 'title-hero' },
-      raw(titleArtSvg(), 'title-art-wrap'),
+      raw(titleArtSvg(tallTitle() ? 'tall' : 'strip'), 'title-art-wrap'),
       h('div', { class: 'cover-col' },
         h('div', { class: 'cover' },
           h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
@@ -5997,6 +5998,21 @@ function showMixer(): Mixer {
   try { if (showAudio.ctx?.state === 'suspended') void showAudio.ctx.resume().catch(() => {}); } catch { /* silent */ }
   return showAudio.mixer;
 }
+/** Whether the player has clicked or pressed a key in this page life: a browser lets a page sound only after one. */
+let uiClicked = false;
+try { for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, () => { uiClicked = true; }, { capture: true }); } catch { /* no document */ }
+/**
+ * One of the desk's own sounds (the Regulars): the turnstile on a week's box office, the wire desk on a telegram. Only
+ * under the Sound switch and after a click; over the show's mixer, so the sounds decode once. Never in the way.
+ */
+function uiSound(id: 'turnstile' | 'wire-desk'): void {
+  try {
+    if (!soundOn() || !uiClicked) return;
+    void playDesk(showMixer(), id);
+  } catch { /* silent */ }
+}
+/** The weeks whose box office has clicked the turnstile in this page life: once a week's file. */
+const turnstiled = new Set<number>();
 /** A bout's result line on the show, in the results table's words: who beat whom, the finish, the minutes. */
 function showResultLine(m: MatchLine): string {
   const who = m.winner ? `${m.winner} beat ${m.winner === m.a ? m.b : m.a}` : `${m.a} and ${m.b}`;
@@ -6035,6 +6051,8 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     canDraw: (id, a, b) => flash(id, a, b, false).ok,
     finishBout: finishAt >= 0 ? finishAt : null,
     sellout: state === 'sellout',
+    thin: state === 'light',
+    hits: Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.hit])) as Partial<Record<FlashId, number>>,
   }, sounds, showResultLine);
   if (!plan.bouts.length) return null;
   const frameAt = (bout: number, frame: number): FlashPlan => {
@@ -6069,6 +6087,9 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     },
     mixer: showMixer(), bed: `house-${state}`, soundOn: soundOn(), onSound: (on) => setSound(on),
     name: (id) => nameOf(id),
+    // The falls slip's heading: the promotion, then the night's weekday and year in the calendar's words.
+    slipHead: { promotion: world.promotion?.name ?? profile().shortName, edition: `${dayName(nightDate(r.week, big.day as Weekday)).toUpperCase()} • ${yearName(calendarWeek(r.week).year)}` },
+    matches: big.matches,
     onEnd: ({ finishShown }) => matchShowEnded(g, r.week, finishShown ? ringKey : null),
   };
 }
@@ -6514,6 +6535,9 @@ function listStateOf(id: string, sort: string, dir: 1 | -1, on: readonly string[
 function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '', shown: undefined })); } catch { /* not kept */ } }
 /** A phone's width (D227): the boards draw two-line rows there. */
 function phoneNow(): boolean { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } }
+/** The title's tall painting (BACKLOG 92) is chosen at render, and again when the screen's shape crosses the line. */
+function tallTitle(): boolean { try { return matchMedia(TALL_TITLE_QUERY).matches; } catch { return false; } }
+try { matchMedia(TALL_TITLE_QUERY).addEventListener('change', () => { if (screen === 'title') render(); }); } catch { /* no media queries */ }
 // Turning a phone (or narrowing a window) past the line redraws the open game, so a board swaps rows for its table.
 try { matchMedia(PHONE_QUERY).addEventListener('change', () => { if (game) render(); }); } catch { /* no media queries */ }
 /** The text a cell shows, for a phone row's line 2. */
@@ -7292,6 +7316,7 @@ function inboxFile(): HTMLElement {
   // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to that file (D181).
   const dealOf = (it: MailItem | undefined) => (it ? ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1)) : null);
   const pick = (key: string) => {
+    if (key !== inboxOpen && all.find((m) => m.key === key)?.paper.kind === 'wire') uiSound('wire-desk');
     inboxOpen = key;
     for (const m of all) {
       const on = m.key === key;
@@ -7342,6 +7367,8 @@ function showInboxItem(itemId: string): void {
   try { openFile('inbox'); } finally { keepInboxOpen = false; }
   const el = document.querySelector<HTMLElement>('#inbox-desk > article.paper:not([hidden])');
   if (!el) return;
+  // A click that jumps to a telegram opens it on the wire desk (the Regulars).
+  if (el.classList.contains('paper-wire') && el.id === `inbox-${domId(itemId)}`) uiSound('wire-desk');
   el.scrollIntoView({ block: 'start' });
   el.focus({ preventScroll: true });
 }
@@ -8631,6 +8658,25 @@ function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
   return h('p', { class: 'tv-line', id }, ic('tv', 14), ' ', h('b', {}, `${t.station} aired ${aired}. `),
     h('span', { class: 'num' }, `Audience ${e.audience.toFixed(1)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `,
     h('span', { class: 'note' }, `${airNote(t.slot ?? airSlot(t.network ? game?.world.tv?.network?.slot.label : null, !!game?.world.bids), e.day, e.town)}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
+}
+/**
+ * The week's station line, with the couple at home before it on a first broadcast or a slot's first interview (the
+ * Regulars, spec §2): beside it on a wide screen, above it on a phone. The guest is found by exact billed name; no match,
+ * more than one, or no painted portrait, and the tube shows the station's card.
+ */
+function tvWithParlor(r: WeekReport, prefix: string): HTMLElement | null {
+  const line = tvRundown(r.tv, `${prefix}-tv-line`);
+  const p = line && game ? parlorFor(game.reports, r.week) : null;
+  const scene = p ? sceneOf('tv-parlor') : null;
+  if (!line || !p || !scene) return line;
+  const ids = p.guest ? Object.keys(game!.world.wrestlers).filter((id) => nameIn(game!.world, id) === p.guest) : [];
+  const portrait = ids.length === 1 ? paintedBust(ids[0]!) : null;
+  const shown = portrait ? p.guest : null;
+  return h('div', { class: 'tv-parlor-row' },
+    h('figure', { class: 'tv-parlor-fig', id: `${prefix}-parlor`, 'aria-label': `At home, a couple watch ${p.station} on the set: ${shown ? `${shown}.` : 'the station\'s card.'}` },
+      raw(parlorSvg({ scene, station: p.station, portrait }), 'tv-parlor-art'),
+      h('figcaption', { 'aria-hidden': 'true' }, shown ? `${shown} on ${p.station}` : p.station)),
+    line);
 }
 /** The one reason an episode drew what it did (the Channel 6 review), from the station's own sum (D166). */
 function tvReason(e: NonNullable<WeekTv['episode']>): string {
@@ -13197,6 +13243,7 @@ function nightRent(week: number, night: Night): number {
  * the last show in the same hall and its best house before tonight.
  */
 function boxOffice(r: WeekReport, night: Night, b: ShowBill): HTMLElement {
+  if (!turnstiled.has(r.week)) { turnstiled.add(r.week); uiSound('turnstile'); }
   const here = (n: Night) => (night.townId && n.townId ? n.townId === night.townId : n.town === night.town);
   const earlier = game!.reports.filter((x) => x.week < r.week).flatMap((x) => x.nights.filter(here).map((n) => ({ week: x.week, n })));
   const last = earlier.at(-1);
@@ -14413,7 +14460,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     paperAbove ? null : visitorLines(r, `${prefix}-visitor-lines`),
     paperAbove ? null : bidsLines(r, `${prefix}-bids-lines`),
     paperAbove ? null : townLines(r, `${prefix}-town-lines`),
-    tvRundown(r.tv, `${prefix}-tv-line`),
+    tvWithParlor(r, prefix),
     r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
     h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
       const broken = n.matches.some((m) => m.broken);

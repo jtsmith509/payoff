@@ -6,9 +6,11 @@
  * frame whose images are not loaded is skipped, the mixer's `ready` is only listened to, and a first bout with nothing
  * drawable by `FIRST_WAIT_MS` ends the show. Elements are built through `root.ownerDocument`, so a minimal fake works.
  */
+import { slipStanding } from './fall-slip';
 import type { FlashPlan } from './flash-plan';
 import { drawPainting } from './finish-draw';
-import { FINISH_MS, FIRST_WAIT_MS, GAP_MS, HIT_MS, OPEN_MS, RESULT_MS, showTimeline, type Beat, type ShowPlan } from './show-plan';
+import type { MatchLine } from './report';
+import { FINISH_MS, FIRST_WAIT_MS, GAP_MS, HIT_MS, OPEN_MS, RESULT_MS, THIN_GAIN, showTimeline, type Beat, type ShowBout, type ShowPlan, type SlipMark } from './show-plan';
 import type { Mixer } from './show-sound';
 
 export interface PlayOpts {
@@ -20,6 +22,10 @@ export interface PlayOpts {
   onEnd: (r: { skipped: boolean; finishShown: boolean }) => void;
   /** The fighter's display name for an id; the id itself when absent. */
   name?: (id: string) => string;
+  /** The falls slip's heading: the promotion's name and the night's edition line (The Regulars). */
+  slipHead?: { promotion: string; edition: string };
+  /** The night's bouts, by `ShowBout.index`: the slip reads its names and its standing from them. No slip without them. */
+  matches?: readonly MatchLine[];
   now?: () => number; schedule?: (fn: () => void, ms: number) => unknown; cancel?: (h: unknown) => void;
 }
 
@@ -66,6 +72,56 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   const openedAt = now();
 
   const later = (fn: () => void, ms: number): void => { timers.push(schedule(fn, ms)); };
+
+  // The falls slip (The Regulars): game paper over the picture's corner, from the bout's `bell` to the next bout's.
+  let slip: { el: HTMLElement; bout: ShowBout; m: MatchLine; marked: Set<number>; cells: Map<string, HTMLElement>; standing: HTMLElement; say: HTMLElement } | null = null;
+  const dropSlip = (): void => { if (slip) { slip.el.remove(); slip = null; } };
+  const FALL_WORD = ['', 'First fall', 'Second fall', 'Deciding fall'];
+  const openSlip = (bt: ShowBout): void => {
+    dropSlip();
+    const m = o.matches?.[bt.index];
+    if (!bt.slip || !m) return;
+    const wrap = el('div', { id: 'ms-slip', class: 'ms-slip', role: 'group', 'aria-label': `Falls: ${m.a} and ${m.b}` });
+    const head = el('p', { class: 'ms-slip-head' });
+    if (o.slipHead) head.append(el('span', { class: 'ms-slip-promo' }, o.slipHead.promotion), el('span', { class: 'ms-slip-ed' }, o.slipHead.edition));
+    const label = el('p', { class: 'ms-slip-label' }, 'Best two falls in three');
+    const table = el('table', { class: 'ms-slip-table' });
+    const hrow = el('tr');
+    hrow.append(el('th', { scope: 'col' }, ''), el('th', { scope: 'col' }, '1st'), el('th', { scope: 'col' }, '2nd'), el('th', { scope: 'col' }, '3rd'));
+    const thead = el('thead'); thead.append(hrow);
+    const tbody = el('tbody');
+    const cells = new Map<string, HTMLElement>();
+    bt.ids.forEach((who, k) => {
+      const row = el('tr', { 'data-who': who });
+      row.append(el('th', { scope: 'row' }, k === 0 ? m.a : m.b));
+      for (const fall of ['1', '2', '3']) { const td = el('td', { 'data-fall': fall }, ''); cells.set(`${who}:${fall}`, td); row.append(td); }
+      tbody.append(row);
+    });
+    table.append(thead, tbody);
+    const standing = el('p', { id: 'ms-slip-standing', class: 'ms-slip-standing' }, bt.slip.order ? slipStanding(bt.slip.order, m, 0) : 'No falls yet');
+    const say = el('p', { id: 'ms-slip-live', class: 'ms-slip-live', 'aria-live': 'polite' });
+    wrap.append(head, label, table, standing, say);
+    dlg.append(wrap);
+    slip = { el: wrap, bout: bt, m, marked: new Set(), cells, standing, say };
+  };
+  const cellOf = (who: string, fall: number): HTMLElement | null => slip?.cells.get(`${who}:${fall}`) ?? null;
+  const markFall = (mark: SlipMark, announce: boolean): void => {
+    if (!slip || slip.marked.has(mark.fall)) return;
+    const order = slip.bout.slip?.order;
+    const cell = cellOf(mark.id, mark.fall);
+    if (cell) { cell.textContent = '✓'; cell.setAttribute('data-mark', ''); }
+    slip.marked.add(mark.fall);
+    if (order) slip.standing.textContent = slipStanding(order, slip.m, slip.marked.size);
+    if (announce) slip.say.textContent = `${FALL_WORD[mark.fall]}: ${mark.id === slip.bout.ids[1] ? slip.m.b : slip.m.a}.`;
+  };
+  /** At the result (or Next bout): every fall the slip hasn't marked yet, "Time" on a draw, and the final line. Quiet. */
+  const settleSlip = (bout: number): void => {
+    if (!slip || slip.bout !== o.plan.bouts[bout]) return;
+    const s = slip.bout.slip!, order = s.order;
+    if (order) order.forEach((id, k) => markFall({ fall: (k + 1) as 1 | 2 | 3, id, at: 0 }, false));
+    if (s.time) { for (const who of slip.bout.ids) { const c = cellOf(who, 3); if (c) c.textContent = who === slip.bout.ids[0] ? 'Time' : ''; } }
+    slip.standing.textContent = slipStanding(order, slip.m, order ? order.length : 0);
+  };
   const clearTimers = (): void => { timers.forEach((t) => cancel(t)); timers = []; };
 
   const end = (skipped: boolean): void => {
@@ -75,6 +131,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     canvas.removeAttribute('data-hit');
     o.mixer.bed(null);
     if (skipped) o.mixer.stop();
+    dropSlip();
     try { dlg.close(); } catch { /* already closed */ }
     dlg.remove();
     o.onEnd({ skipped, finishShown });
@@ -97,7 +154,12 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     const d = ctx ? drawable(bout, frame) : null;
     if (!d || !ctx) return 0;
     try { paper(); drawPainting(ctx, d.fp.plan, d.images, { react: 1 }); } catch { return 0; }
+    canvas.setAttribute('data-frame', f.frame);
     const at = Math.max(0, Math.min(1, d.fp.hit ?? DEFAULT_HIT)) * f.ms;
+    if (f.words) live.textContent = f.words;
+    // the plan's timed sounds; each fires once, never after Next bout, skip or the end (cleared), never with Sound off
+    for (const c of f.cues ?? []) later(() => { if (!ended && sound) o.mixer.play(c.sound, c.quiet ? THIN_GAIN : 1); }, c.at);
+    if (f.mark) { const mk = f.mark; later(() => markFall(mk, true), mk.at); }
     later(() => {
       const burst = d.fp.burst;
       if (burst) { try { drawPainting(ctx, { id: d.fp.plan.id, steps: [{ op: 'layer', layer: burst }] }, d.images, { react: 1 }); } catch { /* the flash is only a flourish */ } }
@@ -125,6 +187,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         const [x, y] = [nameOf(bt.ids[0]), nameOf(bt.ids[1])];
         boutLine.textContent = `${bt.title} · ${x} vs. ${y}`;
         result.textContent = '';
+        openSlip(bt);
         live.textContent = `Bout ${b.bout + 1} of ${total}, ${x} against ${y}`;
         canvas.removeAttribute('data-hit');
         paper();
@@ -161,6 +224,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         const bt = o.plan.bouts[b.bout]!;
         result.textContent = bt.result;
         live.textContent = bt.result;
+        settleSlip(b.bout);
         go(RESULT_MS);
         return;
       }
@@ -229,7 +293,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   // the bed loads on its own, so a one-shot that hangs never keeps the house silent
   if (o.bed) void o.mixer.ready([o.bed]).then(() => { if (!ended && o.bed) o.mixer.bed(o.bed); }, () => {});
   const ids = new Set<string>(['bell-finish', 'pop']);
-  o.plan.bouts.forEach((bt) => bt.frames.forEach((f) => { if (f.sound) ids.add(f.sound); }));
+  o.plan.bouts.forEach((bt) => bt.frames.forEach((f) => { if (f.sound) ids.add(f.sound); for (const c of f.cues ?? []) ids.add(c.sound); }));
   void o.mixer.ready([...ids]).catch(() => {});
 
   run(0);

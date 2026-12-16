@@ -134,6 +134,8 @@ export function portraitParts(id: string, o: PortraitOptions = {}) {
 /** A flat head-and-shoulders portrait (viewBox 64×64). */
 let paintedSource: ((id: string) => PaintedRef | null) | null = null;
 /** Where painted portraits come from (BACKLOG 76): the page sets it once a game is open; null draws every face. */
+/** A wrestler's painted bust as the page's own picture (a data URI), or null without one: for pictures set inside a scene (the Regulars' set). */
+export function paintedBust(id: string): string | null { return paintedSource?.(id)?.bust ?? null; }
 export function setPaintedSource(fn: ((id: string) => PaintedRef | null) | null): void {
   paintedSource = fn;
 }
@@ -292,8 +294,25 @@ export function mapSvg(key: string, towns: readonly MapTown[]): string {
 
 // ---- title, scenario, venue and clipping art -----------------------------------------------
 
-/** The title's backdrop: a lit ring under the lights, flat and quiet behind the wordmark. */
-export function titleArtSvg(): string {
+/**
+ * Where the title draws its tall painting (the Regulars, spec §3, BACKLOG 92): landscape screens from 4:3 through 16:9
+ * (width ÷ height ≤ 1.8), and only where the menu sits on the painting (880px and wider, D222), so a small landscape
+ * screen keeps the strip with its menu in view.
+ */
+export const TALL_TITLE_QUERY = '(orientation: landscape) and (max-aspect-ratio: 9/5) and (min-width: 880px)';
+
+/**
+ * The title's backdrop: a lit ring under the lights, flat and quiet behind the wordmark. `'tall'` is the 4:3 painting for
+ * screens nearer square (BACKLOG 92), its own 680 × 510 units covered and left-aligned, so the steps and the lights stay
+ * and its right 42% is the menu's; without that painting it is the strip.
+ */
+export function titleArtSvg(variant: 'strip' | 'tall' = 'strip'): string {
+  const tall = variant === 'tall' ? sceneOf('title-tall') : null;
+  if (tall) {
+    // The slice is centred (YMid is 50%); cutting the top 8 units centres it near 53% on 4:3 to 16:9 boxes, the steps kept.
+    return `<svg class="title-art painted tall" viewBox="0 8 680 502" preserveAspectRatio="xMinYMid slice" aria-hidden="true" focusable="false">`
+      + `<image href="${tall.base}" x="0" y="0" width="680" height="510" preserveAspectRatio="none"/></svg>`;
+  }
   const sc = sceneOf('title');
   if (sc) {
     // The whole painting, its right 42% left quiet for the wordmark the title screen lays over it (SCENE-BRIEF; the

@@ -1,0 +1,58 @@
+{
+  "rate": 48000,
+  "bits": 16,
+  "channels": 1,
+  "loop": false,
+  "files": [
+    {
+      "id": "count-1",
+      "file": "count-1.wav",
+      "source": "PAYOFF B/count.wav, kept prefix with 108 ms raised cosine fade. See ../provenance/payoff-existing-sounds.json.",
+      "seconds": 0.975,
+      "contacts": [
+        0.22
+      ],
+      "peak_dbfs": -3.15,
+      "sha256": "2d59034a530ac6f8cda50e7fe6d33f86c0885bbc806bcc63a35349dc1cbe1be0"
+    },
+    {
+      "id": "count-2",
+      "file": "count-2.wav",
+      "source": "PAYOFF B/count.wav, kept prefix with 108 ms raised cosine fade. See ../provenance/payoff-existing-sounds.json.",
+      "seconds": 1.775,
+      "contacts": [
+        0.22,
+        1.02
+      ],
+      "peak_dbfs": -3.15,
+      "sha256": "b5ca7254dc7ef5ae075462b79940898e123fcfce17a0abbf7f8dd4517cdb8357"
+    },
+    {
+      "id": "pencil-tick",
+      "file": "pencil-tick.wav",
+      "source": "Original synthesis, seed 5201. Score slip check mark.",
+      "seconds": 0.61,
+      "contacts": null,
+      "peak_dbfs": -10.0,
+      "sha256": "d56000b58c01cc7533b1d8df372ce3ad88fd5fb8672f7be7229d978420153491"
+    },
+    {
+      "id": "turnstile",
+      "file": "turnstile.wav",
+      "source": "Original synthesis, seed 5202. One admission.",
+      "seconds": 1.08,
+      "contacts": null,
+      "peak_dbfs": -5.0,
+      "sha256": "94395b53e9050df2d92afdc760e08627207fd16ec4393fca7f336e411bcc40a9"
+    },
+    {
+      "id": "wire-desk",
+      "file": "wire-desk.wav",
+      "source": "Original synthesis, seed 5203. Machine keys, bell, paper feed.",
+      "seconds": 2.1,
+      "contacts": null,
+      "peak_dbfs": -6.5,
+      "sha256": "ac008a836ae81bfe151618c80fe7c3d0460f6d0bf8e307f35552ff450d2a994d"
+    }
+  ]
+}

@@ -1,0 +1,265 @@
+{
+  "reference": "https://github.com/jtsmith509/payoff/tree/f568d49c47f73dac443721f56596fbc6d451ea09/packages/web/art/sounds",
+  "sounds": [
+    {
+      "id": "bell-finish",
+      "version": "B",
+      "file": "b/bell-finish.mp3",
+      "master": "b/bell-finish.wav",
+      "seconds": 3,
+      "loop": false,
+      "channels": 1,
+      "made": "make_sounds.py, seed 4103",
+      "sources": [
+        {
+          "title": "Hand Bells, Nepalese • HB_3",
+          "author": "Versilian Studios",
+          "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Hand%20Bells%2C%20Nepalese/HB_3.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "edits": "Slow to about 0.568×, shorten decay, layer with hammer and bell contact.",
+          "input": "HB_3.wav",
+          "blob": "298fb36d32c2b230cd75fb442c5392effd65b218"
+        },
+        {
+          "title": "Impact Sounds • impactBell_heavy_003",
+          "author": "Kenney Vleugels (Kenney)",
+          "url": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/bell-ding.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/LICENSE-kenney-impact-sounds.txt",
+          "edits": "Use onset at 1.09× for the body of each strike.",
+          "input": "bell-ding.wav",
+          "blob": "3810822d20a5fc6bad216ec9f1f33aa11a33c9a7"
+        },
+        {
+          "title": "Impact Sounds • impactMetal_light_003",
+          "author": "Kenney Vleugels (Kenney)",
+          "url": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/metal-clang.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/LICENSE-kenney-impact-sounds.txt",
+          "edits": "Trim at 1.18× and blend under the initial strike.",
+          "input": "metal-clang.wav",
+          "blob": "58ebae541db270c2c155c4af1a74dc51278ade0d"
+        }
+      ]
+    },
+    {
+      "id": "pop",
+      "version": "B",
+      "file": "b/pop.mp3",
+      "master": "b/pop.wav",
+      "seconds": 4,
+      "loop": false,
+      "channels": 2,
+      "made": "make_sounds.py, seed 4301",
+      "sources": [
+        {
+          "title": "HandClap01 • Freesound 493707",
+          "author": "bastianpusch",
+          "url": "https://github.com/stargatedaw/stargate-sample-pack/blob/dbfd6ec52d4ed53b60bdbea5fc6adf295127c027/stargate-sample-pack/freesound/drums/clap/493707__bastianpusch__handclap01.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/stargatedaw/stargate-sample-pack/blob/dbfd6ec52d4ed53b60bdbea5fc6adf295127c027/LICENSE",
+          "edits": "Trim leading 19 ms and repeat at varied speeds and positions for applause.",
+          "input": "clap.wav",
+          "blob": "2c75267c5195dafc3c8d04d24f9fde57c33c5730"
+        },
+        {
+          "title": "RPG Audio • cloth1",
+          "author": "Kenney Vleugels (Kenney)",
+          "url": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/cloth-1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/LICENSE-kenney-rpg-audio.txt",
+          "edits": "Overlap short cuts at varied speeds, high-pass and filter for diffuse air and coat rustle.",
+          "input": "cloth-1.wav",
+          "blob": "d8f71f04aaca202ed4e4943fc609b61966942366"
+        },
+        {
+          "title": "Flute • LDFlute_susvib_C6_v1_1",
+          "author": "Versilian Studios",
+          "url": "https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C6_v1_1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE",
+          "edits": "Cut short fragments, sweep playback speed, fade and pan as whistles.",
+          "input": "flute.wav",
+          "blob": "f98e1ff1bc4d3dd23cb689de548e13bbfd48ebbb"
+        },
+        {
+          "title": "Tenor saxophone • BrettTenor_NV_Main_A#1_vl2_rr1",
+          "author": "Versilian Studios",
+          "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Non-Vibrato/BrettTenor_NV_Main_A%231_vl2_rr1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "edits": "Variable-speed fragments with changing vowel filters, layered and spread for the low register.",
+          "input": "reed1.wav",
+          "blob": "f8d89266ff4ba94711e537db7a517795e5c01da6"
+        },
+        {
+          "title": "Tenor saxophone • BrettTenor_NV_Main_A#2_vl2_rr1",
+          "author": "Versilian Studios",
+          "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Non-Vibrato/BrettTenor_NV_Main_A%232_vl2_rr1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "edits": "Pitch-bend isolated grains, filter and scatter across the upper register of the stands.",
+          "input": "reed2.wav",
+          "blob": "10a0ef18b56032d496e96cad2173bac8c8ecb605"
+        }
+      ]
+    },
+    {
+      "id": "groan",
+      "version": "B",
+      "file": "b/groan.mp3",
+      "master": "b/groan.wav",
+      "seconds": 3,
+      "loop": false,
+      "channels": 2,
+      "made": "make_sounds.py, seed 4303",
+      "sources": [
+        {
+          "title": "RPG Audio • cloth1",
+          "author": "Kenney Vleugels (Kenney)",
+          "url": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/cloth-1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/LICENSE-kenney-rpg-audio.txt",
+          "edits": "Overlap short cuts at varied speeds, high-pass and filter for diffuse air and coat rustle.",
+          "input": "cloth-1.wav",
+          "blob": "d8f71f04aaca202ed4e4943fc609b61966942366"
+        },
+        {
+          "title": "Tenor saxophone • BrettTenor_NV_Main_A#1_vl2_rr1",
+          "author": "Versilian Studios",
+          "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Non-Vibrato/BrettTenor_NV_Main_A%231_vl2_rr1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "edits": "Variable-speed fragments with changing vowel filters, layered and spread for the low register.",
+          "input": "reed1.wav",
+          "blob": "f8d89266ff4ba94711e537db7a517795e5c01da6"
+        },
+        {
+          "title": "Tenor saxophone • BrettTenor_NV_Main_A#2_vl2_rr1",
+          "author": "Versilian Studios",
+          "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Non-Vibrato/BrettTenor_NV_Main_A%232_vl2_rr1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "edits": "Pitch-bend isolated grains, filter and scatter across the upper register of the stands.",
+          "input": "reed2.wav",
+          "blob": "10a0ef18b56032d496e96cad2173bac8c8ecb605"
+        }
+      ]
+    },
+    {
+      "id": "hush",
+      "version": "B",
+      "file": "b/hush.mp3",
+      "master": "b/hush.wav",
+      "seconds": 3,
+      "loop": false,
+      "channels": 2,
+      "made": "make_sounds.py, seed 4304",
+      "sources": [
+        {
+          "title": "RPG Audio • cloth1",
+          "author": "Kenney Vleugels (Kenney)",
+          "url": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/cloth-1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/LICENSE-kenney-rpg-audio.txt",
+          "edits": "Overlap short cuts at varied speeds, high-pass and filter for diffuse air and coat rustle.",
+          "input": "cloth-1.wav",
+          "blob": "d8f71f04aaca202ed4e4943fc609b61966942366"
+        },
+        {
+          "title": "RPG Audio • cloth2",
+          "author": "Kenney Vleugels (Kenney)",
+          "url": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/cloth-2.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/LICENSE-kenney-rpg-audio.txt",
+          "edits": "Cut, high-pass and vary speed for close shuffling.",
+          "input": "cloth-2.wav",
+          "blob": "5bd42fb22a746307936bfdf79e157287f0ead936"
+        },
+        {
+          "title": "Impact Sounds • footstep_wood_001",
+          "author": "Kenney Vleugels (Kenney)",
+          "url": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/footstep-wood-1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/LICENSE-kenney-impact-sounds.txt",
+          "edits": "Vary speed and pan for movement on the benches.",
+          "input": "footstep-wood-1.wav",
+          "blob": "a2503a02aeed438019603ab0dea4a39e4a31408c"
+        },
+        {
+          "title": "Tenor saxophone • BrettTenor_NV_Main_A#1_vl2_rr1",
+          "author": "Versilian Studios",
+          "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Non-Vibrato/BrettTenor_NV_Main_A%231_vl2_rr1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "edits": "Variable-speed fragments with changing vowel filters, layered and spread for the low register.",
+          "input": "reed1.wav",
+          "blob": "f8d89266ff4ba94711e537db7a517795e5c01da6"
+        },
+        {
+          "title": "Tenor saxophone • BrettTenor_NV_Main_A#2_vl2_rr1",
+          "author": "Versilian Studios",
+          "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Non-Vibrato/BrettTenor_NV_Main_A%232_vl2_rr1.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "edits": "Pitch-bend isolated grains, filter and scatter across the upper register of the stands.",
+          "input": "reed2.wav",
+          "blob": "10a0ef18b56032d496e96cad2173bac8c8ecb605"
+        }
+      ]
+    },
+    {
+      "id": "count",
+      "version": "B",
+      "file": "b/count.mp3",
+      "master": "b/count.wav",
+      "seconds": 3,
+      "loop": false,
+      "channels": 1,
+      "made": "make_sounds.py, seed 4401",
+      "sources": [
+        {
+          "title": "Conga • Conga_HitFM_v2_rr1_Sum",
+          "author": "Versilian Studios",
+          "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Conga/Conga_HitFM_v2_rr1_Sum.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "edits": "Trim and damp the skin resonance. Play near 1.46× for 120 ms.",
+          "input": "Conga_HitFM_v2_rr1_Sum.wav",
+          "blob": "5ec13d7fb47bdaf66a908c5d896ce4f7bf96604b"
+        },
+        {
+          "title": "RPG Audio • bookPlace1",
+          "author": "Kenney Vleugels (Kenney)",
+          "url": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/book-place.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/receptron/jinglescript/blob/f296287d2d420f4b5b3a049ee8abad5f8dbb27d1/samples/sfx/LICENSE-kenney-rpg-audio.txt",
+          "edits": "Trim to the cover tap and reposition under the slap.",
+          "input": "book-place.wav",
+          "blob": "e630253be816f389dffa7baeba917dec8f5cc190"
+        },
+        {
+          "title": "HandClap01 • Freesound 493707",
+          "author": "bastianpusch",
+          "url": "https://github.com/stargatedaw/stargate-sample-pack/blob/dbfd6ec52d4ed53b60bdbea5fc6adf295127c027/stargate-sample-pack/freesound/drums/clap/493707__bastianpusch__handclap01.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/stargatedaw/stargate-sample-pack/blob/dbfd6ec52d4ed53b60bdbea5fc6adf295127c027/LICENSE",
+          "edits": "Cut at 19 ms, vary speed about 0.88× and repeat on three contacts.",
+          "input": "clap.wav",
+          "blob": "2c75267c5195dafc3c8d04d24f9fde57c33c5730"
+        },
+        {
+          "title": "Slap the Melon 1",
+          "author": "Benjamin Burnes (Abstraction)",
+          "url": "https://github.com/Robj1925/free-sfx-library/blob/813cc8a0956de622a273504a2d173e1462894e3b/sounds/lavender-cc0-sounds/Micro%20Pack%20-%20CaptSubtle%20-%20Melon/Slap%20the%20Melon%201.wav",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://github.com/Robj1925/free-sfx-library/blob/813cc8a0956de622a273504a2d173e1462894e3b/licenses/lavender-cc0-sounds/Micro%20Pack%20-%20CaptSubtle%20-%20Melon/_README.txt",
+          "edits": "High-pass, isolate the first hit and layer with the palm contact.",
+          "input": "slap1.wav",
+          "blob": "c6096ac43ecf46b32b25a0adc27e5b78241659db"
+        }
+      ]
+    }
+  ]
+}

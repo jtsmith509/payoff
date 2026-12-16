@@ -410,6 +410,65 @@ async function toShowRun(browser, { motionOff = false, ordinary = false, viewpor
   await runCards(page);
   return x;
 }
+/**
+ * The Regulars' checks (267, 268): a new Road run (territory 1) to its first big Saturday with the show on, its main event
+ * the first pairing with a feud to call, booked as a blowoff in best two falls of three, a clean win by `score`. A falls
+ * bout always holds a near fall in the show's plan, and a feud's pairing is a face against a heel, so the crowd's cover
+ * lands on it. Before Run the page keeps a log of the
+ * show's sounds (`__soundLog`) and of the frames its canvas names (`__frames`). Resolves once the show is open.
+ */
+async function toFallsShow(browser, { viewport = null, score = '2-1' } = {}) {
+  const x = await fresh(browser, undefined, { show: true });
+  const { page } = x;
+  if (viewport) await page.setViewportSize(viewport);
+  await newRun(page, 1);
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+  await page.click('#play-ahead summary');
+  await page.click('#play-go');
+  await page.waitForSelector('#recap', { timeout: 120000 });
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  await openBig(page);
+  x.pair = await feudMain(page);
+  await callFeud(page, true);
+  if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+  await page.click('#stip-falls');
+  if (await page.$('#change-finish')) await page.click('#change-finish');
+  await page.click('#finish-clean');
+  await page.click(`#falls-${score}`);
+  await lengthAtLeast(page, 20);
+  await page.click('#lock-bout');
+  await page.click('#complete-card');
+  await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+  await page.evaluate(() => {
+    window.__soundLog = []; window.__frames = [];
+    new window.MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'ms-canvas') window.__frames.push(m.target.getAttribute('data-frame')); })
+      .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-frame'] });
+  });
+  for (let k = 0; k < 14 && !(await page.$('#match-show')); k++) {
+    await page.waitForSelector('#match-show, #refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week', { timeout: 120000 });
+    if (await page.$('#match-show')) break;
+    if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+    if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+    if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+    await runCards(page);
+    await page.waitForTimeout(300);
+  }
+  await showUp(page);
+  return x;
+}
+/** Through the show's earlier bouts with Next bout, to the last (the main event); resolves with the bout count. */
+async function toLastBout(page) {
+  await page.waitForFunction(() => /^Bout 1 of \d+/.test(document.querySelector('#ms-live')?.textContent ?? ''), null, { timeout: 15000 });
+  const total = Number(/of (\d+)/.exec(await page.textContent('#ms-live'))?.[1] ?? 0);
+  for (let n = 1; n < total; n++) {
+    await page.raw.click('#ms-next');
+    await page.raw.click('#ms-next');
+    await page.waitForFunction((n) => new RegExp(`^Bout ${n + 1} of`).test(document.querySelector('#ms-live')?.textContent ?? ''), n, { timeout: 15000 });
+  }
+  return total;
+}
 /** The show's canvas has paint on it (a sample of its alpha channel). */
 const showPainted = (page) => page.evaluate(() => {
   const c = document.querySelector('#ms-canvas'); if (!c) return false;
@@ -8298,6 +8357,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#play-go');
     await page.waitForSelector('#recap', { timeout: 120000 });
     await page.click('#tab-roster');
+    await allColumns(page); // audit pass 3: Pay/wk is in All attributes (and Contracts), not the Booking view the Roster opens on
     const top = await page.$$eval('button.pay-open', (bs) => bs.map((b) => ({ id: b.id, v: Number(b.textContent.replace(/[$,]/g, '')) })).sort((a, b) => b.v - a.v)[0] ?? null);
     let paper = null, back = null, file = null, week = null;
     if (top) {
@@ -11233,6 +11293,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // Week 42's Office: Road's authored renewal (week 45) is inside four weeks on the roster; in week 45 it asks first.
     await page.click('#tab-roster');
     await page.waitForSelector('#roster-board', { timeout: 60000 });
+    await allColumns(page); // audit pass 3: the deal column, where the mark sits, is in All attributes (and Contracts)
     t.contract = await page.$$eval('#roster-board .mark-contract', (ms) => (ms[0] ? [ms[0].querySelector('.mark-word')?.textContent ?? '', ms[0].getAttribute('title') ?? ''] : null));
     await page.click('#tab-home');
     await playTo(page, 45);
@@ -16760,6 +16821,227 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     const ok = !!out.id && out.feuds === true && !!out.back && !out.back.sheet && out.back.rows > 0;
     check(ok && out.errors.length === 0, `a phone's Start a feud leaves nothing picked: back on Talent, no sheet (${JSON.stringify(out)})`);
+  }
+  // 267. The crowd's cover (the Regulars, spec §1): a falls main event between a face and a heel. Its first fall is the
+  // cover: the canvas shows the hush insert and then a reaction (crowd or crowd-two); the sounds go count (the fall's pin)
+  // then pop or groan, at the level the house calls for (the thin level under two thirds full, as the night line shows).
+  // A fresh game's first big Saturday sells out even at the top price, so the thin level itself is pinned by the unit tests.
+  {
+    const { ctx, page, errors, pair } = await toFallsShow(browser);
+    const night = (await page.textContent('#ms-night').catch(() => '')) ?? '';
+    await toLastBout(page);
+    await page.waitForFunction(() => { const f = window.__frames ?? []; const i = f.indexOf('crowd-hush'); return i >= 0 && f.slice(i + 1).some((x) => x === 'crowd' || x === 'crowd-two'); }, null, { timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const seen = await page.evaluate(() => ({ frames: window.__frames.filter((f, i, a) => f !== a[i - 1]), log: window.__soundLog.slice() }));
+    await ctx.close();
+    const nums = /([\d,]+) \/ ([\d,]+)/.exec(night);
+    const fill = nums ? Number(nums[1].replace(/,/g, '')) / Number(nums[2].replace(/,/g, '')) : null;
+    const hush = seen.frames.indexOf('crowd-hush'), react = seen.frames.findIndex((f, i) => i > hush && (f === 'crowd' || f === 'crowd-two'));
+    const ids = seen.log.map((x) => x.id), pin = ids.findIndex((x) => x === 'count' || x === 'count-2'), cheer = ids.findIndex((x, i) => i > pin && (x === 'pop' || x === 'groan'));
+    const level = fill !== null && fill < 2 / 3 ? 0.5 : 1, cue = seen.log.filter((x) => x.id === 'hush').at(-1);
+    check(!!pair && fill !== null && hush >= 0 && react > hush && pin >= 0 && cheer > pin && cue?.gain === level && seen.log[cheer].gain === level && errors.length === 0,
+      `the crowd's cover: the hush insert then the reaction on the canvas, the pin's count then pop or groan in the sound log, at the house's level (${JSON.stringify({ pair, night, fill, ...seen, errors }).slice(0, 2400)})`);
+  }
+  // 268. The falls slip (the Regulars, spec §4): a falls main event, two falls to one, on a 390 px phone and a 1280 px
+  // screen. The slip comes with its bell, its three marks reach the score and its standing reads the win, it stays through
+  // the closing picture clear of the frame, and it goes with the show (the main event is the last bout; the unit tests
+  // take it away at a next bout's bell). A screenshot of each is kept for a look.
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    const { ctx, page, errors } = await toFallsShow(browser, { viewport });
+    const total = await toLastBout(page);
+    await page.waitForSelector('#ms-slip', { timeout: 5000 }).catch(() => {});
+    const opened = await page.evaluate(() => ({ slip: !!document.querySelector('#ms-slip'), head: document.querySelector('.ms-slip-head')?.textContent ?? '', label: document.querySelector('.ms-slip-label')?.textContent ?? '', marks: document.querySelectorAll('#ms-slip [data-mark]').length }));
+    await page.waitForFunction(() => (document.querySelector('#ms-result')?.textContent ?? '').trim().length > 0, null, { timeout: 60000 }).catch(() => {});
+    const closing = await page.evaluate(() => ({
+      slip: !!document.querySelector('#ms-slip'), marks: [...document.querySelectorAll('#ms-slip [data-mark]')].map((c) => `${c.parentElement.getAttribute('data-who')}:${c.getAttribute('data-fall')}`),
+      standing: document.querySelector('#ms-slip-standing')?.textContent ?? '', said: document.querySelector('#ms-slip-live')?.textContent ?? '', result: document.querySelector('#ms-result')?.textContent ?? '',
+      box: (() => {
+        const r = (q) => document.querySelector(q)?.getBoundingClientRect(), s = r('#ms-slip'), c = r('#ms-canvas'), d = document.querySelector('#match-show');
+        return s && c ? { overlap: !(s.right <= c.left || s.left >= c.right || s.bottom <= c.top || s.top >= c.bottom), inView: s.top >= 0 && s.bottom <= window.innerHeight && s.left >= 0 && s.right <= window.innerWidth, scroll: d.scrollHeight > d.clientHeight || d.scrollWidth > d.clientWidth } : null;
+      })(),
+    }));
+    await page.locator('#match-show').screenshot({ path: path.join(require('os').tmpdir(), `ms-slip-${viewport.width}.png`) }).catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('#match-show'), null, { timeout: 60000 }).catch(() => {});
+    const after = await page.evaluate(() => ({ show: !!document.querySelector('#match-show'), slip: !!document.querySelector('#ms-slip') }));
+    await ctx.close();
+    check(total >= 2 && opened.slip && /•/.test(opened.head) && /Best two falls in three/i.test(opened.label) && opened.marks === 0
+      && closing.slip && closing.marks.length === 3 && closing.marks.filter((m) => m.endsWith(':3')).length === 1 && /wins, two falls to one/.test(closing.standing)
+      && closing.box && !closing.box.overlap && closing.box.inView && !closing.box.scroll && !after.show && !after.slip && errors.length === 0,
+      `at ${viewport.width} px the falls slip comes with the main event's bell, its three marks reach the score and the standing reads the win, it stays to the closing picture clear of the frame and in view, and it goes with the show (${JSON.stringify({ total, opened, closing, after, errors })})`);
+  }
+  // 269. The tall title painting (the Regulars, spec §3, BACKLOG 92): on landscape screens from 4:3 through 16:9 the
+  // title draws the 4:3 painting, not the strip; wider screens keep the strip and a portrait phone its stacked look. Only
+  // one painting is ever drawn, and a resize swaps it. At 1024×768 the menu's first button sits fully on the painting's
+  // plain right 42%.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.waitForSelector('.title-hero.painted svg.painted');
+    const look = () => page.evaluate(() => {
+      const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+      const art = document.querySelector('.title-art-wrap svg');
+      return { tall: document.querySelectorAll('.title-art.tall').length, strip: document.querySelectorAll('.title-art:not(.tall)').length,
+        all: document.querySelectorAll('.title-art').length, art: r(art), first: r(document.querySelector('.menu button')), ih: window.innerHeight, iw: window.innerWidth };
+    });
+    const bad = [];
+    const at = async (width, height, reload = true) => {
+      await page.setViewportSize({ width, height });
+      if (reload) { await page.reload(); await page.waitForSelector('.title-hero.painted svg.painted'); } else await page.waitForTimeout(250);
+      return look();
+    };
+    for (const [width, height] of [[1024, 768], [1280, 720]]) {
+      const m = await at(width, height);
+      if (m.tall !== 1 || m.strip !== 0) bad.push({ where: `${width}×${height}`, m });
+      if (width === 1024) {
+        const plain = m.art && m.art.l + 0.58 * (m.art.r - m.art.l) - 1;
+        if (!m.first || !m.art || m.first.l < plain || m.first.r > m.art.r + 1 || m.first.t < Math.max(0, m.art.t) - 1 || m.first.b > Math.min(m.ih, m.art.b) + 1) bad.push({ where: 'menu on the painting', m });
+      }
+    }
+    const wide = await at(1600, 600);
+    if (wide.tall !== 0 || wide.strip !== 1) bad.push({ where: '1600×600', wide });
+    const phone = await at(390, 844);
+    if (phone.tall !== 0 || phone.strip !== 1) bad.push({ where: '390×844', phone });
+    await at(1600, 600);
+    const swapped = await at(1024, 768, false);
+    if (swapped.tall !== 1 || swapped.all !== 1) bad.push({ where: 'resized to 1024×768', swapped });
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0,
+      `the title draws the tall painting from 4:3 through 16:9 and the strip wider and on a phone, one at a time, swapped on a resize, with the menu on its plain right side (${JSON.stringify({ bad, errors }).slice(0, 1600)})`);
+  }
+  // 270. The couple at home (the Regulars, spec §2): on Channel 6's first broadcast, with an interview, the week's results
+  // show the parlor just before the station line, captioned with the station (and the guest, when the guest has a
+  // portrait), named for a screen reader, and on a 390×844 phone the picture and the line fit one screen together. The
+  // next broadcast, without an interview, has no parlor.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const ahead = async () => {
+      await page.click('#tab-home');
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 180000 });
+    };
+    const broadcastWeek = async (voice) => {
+      await deskOpen(page);
+      await page.click('#confirm-owner');
+      await runCards(page);
+      await page.waitForSelector('#broadcast', { timeout: 60000 });
+      await page.click('#broadcast-more summary').catch(() => {});
+      await page.selectOption('#bc-voice', voice === 'first' ? await page.$$eval('#bc-voice option', (os) => os[0].value) : '');
+      await page.click('#broadcast-air');
+      await page.waitForSelector('#run-week', { timeout: 60000 });
+      await page.click('#run-week');
+      await page.waitForSelector('#see-results, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      if (await page.$('#see-results')) await page.click('#see-results');
+      await page.waitForSelector('[id$="tv-line"]', { timeout: 60000 });
+    };
+    await ahead();
+    await toWeek(page);
+    await ahead();
+    await broadcastWeek('first');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    const first = await page.evaluate(() => {
+      const fig = document.querySelector('figure[id$="-parlor"]'), line = document.querySelector('[id$="tv-line"]');
+      const r = (e) => e?.getBoundingClientRect();
+      const f = r(fig), l = r(line);
+      return { fig: !!fig, id: fig?.id ?? '', before: !!fig && !!line && !!(fig.compareDocumentPosition(line) & window.Node.DOCUMENT_POSITION_FOLLOWING),
+        caption: fig?.querySelector('figcaption')?.textContent ?? '', label: fig?.getAttribute('aria-label') ?? '', guest: !!fig?.querySelector('image.tv-guest'),
+        tall: f && l ? Math.max(f.bottom, l.bottom) - Math.min(f.top, l.top) : null, wide: f ? f.width : 0, sw: document.scrollingElement.scrollWidth, iw: window.innerWidth,
+        station: line?.textContent.match(/^\s*(.+?) aired /)?.[1] ?? '', talk: line?.textContent.match(/, and (.+?) talking/)?.[1] ?? '' };
+    });
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await toWeek(page);
+    await broadcastWeek('none');
+    const second = await page.evaluate(() => ({ fig: !!document.querySelector('figure[id$="-parlor"]'), line: !!document.querySelector('[id$="tv-line"]') }));
+    await ctx.close();
+    const caption = first.guest ? `${first.talk} on ${first.station}` : first.station;
+    const label = `At home, a couple watch ${first.station} on the set: ${first.guest ? `${first.talk}.` : 'the station\'s card.'}`;
+    check(first.fig && first.before && first.station && first.talk && first.caption === caption && first.label === label && first.tall !== null && first.tall <= 844 && first.sw <= first.iw
+      && second.line && !second.fig && errors.length === 0,
+      `the couple at home watch the first broadcast just before its station line, captioned and named, fitting one phone screen with the line, and not the next broadcast without an interview (${JSON.stringify({ first, second, errors })})`);
+  }
+  // 271. The turnstile and the wire desk (the Regulars, spec §5): under the Sound switch, after a click, a week's Show
+  // File clicks the turnstile the first time its box office shows in this page life and not again; a telegram opened by
+  // a click in the Inbox sends the wire desk once, the telegram lying on top when the Inbox opens sends nothing; with
+  // the sound off neither plays. The 0.54.0 Television Bids save (several big nights run) and check 154's telegram.
+  {
+    const ids = (page) => page.evaluate(() => window.__soundLog.map((x) => x.id));
+    const settle = (page) => page.waitForTimeout(900);
+    const { ctx, page, errors } = await fresh(browser);
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8'));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-books');
+    const bills = await page.$$eval('[id^="books-bill-"]', (bs) => bs.map((b) => b.id));
+    await page.evaluate(() => { window.__soundLog = []; localStorage.setItem('payoff-sound', 'off'); });
+    await page.click(`#${bills[0]}`);
+    await page.waitForSelector('#sf-tally');
+    await settle(page);
+    const off = await ids(page);
+    await page.click('#dialog-close');
+    await page.waitForSelector('#sf-tally', { state: 'hidden' });
+    await page.evaluate(() => localStorage.removeItem('payoff-sound'));
+    await page.click(`#${bills.at(-1)}`);
+    await page.waitForSelector('#sf-tally');
+    await page.waitForFunction(() => window.__soundLog.length > 0, null, { timeout: 5000 }).catch(() => {});
+    await settle(page);
+    const first = await ids(page);
+    await page.click('#dialog-close');
+    await page.waitForSelector('#sf-tally', { state: 'hidden' });
+    await page.click(`#${bills.at(-1)}`);
+    await page.waitForSelector('#sf-tally');
+    await settle(page);
+    const again = await ids(page);
+    await ctx.close();
+    // The telegram: check 154's jumping man, wired by the office he goes to.
+    const t = await fresh(browser);
+    await newRun(t.page, 1);
+    await t.page.waitForSelector('#desk-title', { timeout: 60000 });
+    const s = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'inbox-0.61.0.json'), 'utf8'));
+    const w = s.world, office = w.contacts[0];
+    const man = w.promotion.roster.find((id) => w.promotion.title?.holder !== id && w.wrestlers[id].status === 'active');
+    Object.assign(w.wrestlers[man], { pendingDeparture: true, leaving: 'jumped', jumpedTo: office.id });
+    await t.page.evaluate((x) => localStorage.setItem('payoff-road-to-december', x), JSON.stringify(s));
+    await t.page.reload();
+    await continueRun(t.page);
+    await t.page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await t.page.$('#intro-close')) await t.page.$eval('#intro-close', (b) => b.click());
+    await toWeek(t.page);
+    await playOfficeWeek(t.page);
+    await t.page.evaluate(() => { window.__soundLog = []; });
+    await t.page.click('#tab-inbox');
+    await t.page.waitForSelector('#inbox-desk article.paper-wire', { state: 'attached' });
+    await settle(t.page);
+    const rows = await t.page.evaluate(() => [...document.querySelectorAll('#inbox-rows button.mail-row')].map((b) => ({ id: b.id, wire: !!document.getElementById(b.getAttribute('aria-controls'))?.classList.contains('paper-wire'), on: b.getAttribute('aria-current') === 'true' })));
+    const opened = await ids(t.page);
+    const wire = rows.find((r) => r.wire), other = rows.find((r) => !r.wire);
+    // The telegram on top when the Inbox opened sent nothing: step off it, then back to it by a click.
+    if (wire?.on && other) { await t.page.click(`#${other.id}`); await settle(t.page); }
+    const beforeWire = await ids(t.page);
+    if (wire) await t.page.click(`#${wire.id}`);
+    await t.page.waitForFunction(() => window.__soundLog.some((x) => x.id === 'wire-desk'), null, { timeout: 5000 }).catch(() => {});
+    await settle(t.page);
+    if (wire) await t.page.click(`#${wire.id}`);
+    await settle(t.page);
+    const clicked = await ids(t.page);
+    await t.page.evaluate(() => { localStorage.setItem('payoff-sound', 'off'); window.__soundLog = []; });
+    if (other) { await t.page.click(`#${other.id}`); await t.page.click(`#${wire.id}`); }
+    await settle(t.page);
+    const offWire = await ids(t.page);
+    await t.ctx.close();
+    const count = (xs, id) => xs.filter((x) => x === id).length;
+    check(bills.length >= 2 && off.length === 0 && count(first, 'turnstile') === 1 && first.length === 1 && again.length === 1
+      && !!wire && !!other && opened.length === 0 && beforeWire.length === 0 && count(clicked, 'wire-desk') === 1 && clicked.length === 1 && offWire.length === 0
+      && errors.length === 0 && t.errors.length === 0,
+      `the box office clicks the turnstile once a week's file and the telegram sends the wire desk once a click opens it, neither with the sound off nor for the telegram on top (${JSON.stringify({ bills, off, first, again, rows, opened, beforeWire, clicked, offWire, errors, terrs: t.errors })})`);
   }
   await browser.close();
   server.close();

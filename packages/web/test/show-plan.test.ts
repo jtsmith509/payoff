@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlashId } from '../src/flash-index';
 import type { MatchLine, NightLine } from '../src/report';
-import { FINISH_MS, GAP_MS, HELD_MS, INSERT_MS, OPEN_MS, RESULT_MS, WIDE_MS, planShow, showTimeline, type ShowInput } from '../src/show-plan';
+import { COVER, FINISH_MS, GAP_MS, HELD_MS, INSERT_MS, OPEN_MS, RESULT_MS, WIDE_MS, planShow, showTimeline, type ShowFrame, type ShowInput } from '../src/show-plan';
 
 const WIDE: FlashId[] = ['lockup', 'strike', 'hold', 'nearfall', 'comeback', 'cheat'];
 const ALL: FlashId[] = [...WIDE, 'bell', 'chop', 'mat', 'count', 'crowd'];
@@ -13,7 +13,7 @@ const night = (extra: Partial<MatchLine>[] = []): NightLine => ({
   day: 'Sat', town: 'T', kind: 'big', attendance: 10, capacity: 10, gate: 1,
   matches: [bout(0), bout(1, { finish: 'dirty' }), bout(2, { finish: 'dq' }), bout(3, { winner: null, finish: 'draw' }), bout(4, { upset: true, critic: 3, blowoff: true, minutes: 15 }), ...extra.map((e, i) => bout(5 + i, e))],
 });
-const input = (o: Partial<ShowInput> = {}): ShowInput => ({ night: night(), nightIndex: 0, week: 40, sides: () => 'face', canDraw: () => true, finishBout: null, sellout: false, ...o });
+const input = (o: Partial<ShowInput> = {}): ShowInput => ({ night: night(), nightIndex: 0, week: 40, sides: () => 'face', canDraw: () => true, finishBout: null, sellout: false, thin: false, ...o });
 const plan = (o: Partial<ShowInput> = {}) => planShow(input(o), sounds, (m) => `result ${m.id}`);
 const lastWide = (b: { frames: { frame: FlashId; a: string }[] }) => [...b.frames].reverse().find((f) => WIDE.includes(f.frame));
 
@@ -200,5 +200,172 @@ describe('showTimeline', () => {
     });
     expect(t.at(-1)!.at).toBe(at);
     expect(at).toBeLessThan(55000); // the brief said 40 000; its own counts (bell plus 2-3, 6-8) run a five-bout card to about 47 s
+  });
+});
+
+describe('the cover\'s second ending (The Regulars)', () => {
+  const REG: FlashId[] = ['crowd-hush', 'crowd-two'];
+  const aFace = (id: string) => (id.startsWith('a') ? 'face' : 'heel') as 'face' | 'heel';
+  const bFace = (id: string) => (id.startsWith('b') ? 'face' : 'heel') as 'face' | 'heel';
+  const withMain = (o: Partial<MatchLine>) => { const n = night(); n.matches[4] = bout(4, o); return n; };
+  const hotMain = withMain({ critic: 3, official: 3, minutes: 15 }); // close: a near fall by the loser (b4)
+  const plainMain = withMain({ critic: 2, official: 2, minutes: 8 }); // no near fall: the winner's pin (a4)
+  const main = (o: Partial<ShowInput>) => plan(o).bouts.at(-1)!;
+  const ids = (b: { frames: ShowFrame[] }) => b.frames.map((f) => f.frame);
+  const cueIds = (f: ShowFrame) => (f.cues ?? []).map((c) => c.sound);
+
+  it('a face\'s near fall on a heel: nearfall (silent), crowd-hush, crowd-two', () => {
+    for (let week = 1; week <= 20; week++) {
+      const b = main({ night: hotMain, week, sides: bFace });
+      const i = ids(b).indexOf('nearfall');
+      expect(ids(b).slice(i, i + 3)).toEqual(['nearfall', 'crowd-hush', 'crowd-two']);
+      expect(b.frames[i]!.sound).toBeNull();
+      expect(cueIds(b.frames[i + 1]!)).toContain('count-2');
+      expect(cueIds(b.frames[i + 1]!)).not.toContain('count');
+      expect(cueIds(b.frames[i + 2]!)).toEqual(['groan']);
+      expect(b.frames[i + 1]!.ms).toBe(COVER.hushNear);
+      expect(b.frames[i + 2]!.ms).toBe(COVER.reactNear);
+    }
+  });
+  it('a heel\'s near fall on a face ends in the cheer', () => {
+    const b = main({ night: hotMain, sides: aFace });
+    const i = ids(b).indexOf('nearfall');
+    expect(b.frames[i + 2]!.frame).toBe('crowd');
+    expect(b.frames[i + 2]!.cues).toEqual([{ at: COVER.react, sound: 'pop' }]);
+  });
+  it('a face\'s winning pin in a bout without a near fall', () => {
+    for (let week = 1; week <= 20; week++) {
+      const b = main({ night: plainMain, week, sides: aFace });
+      expect(ids(b)).not.toContain('nearfall');
+      expect(ids(b).slice(-2)).toEqual(['crowd-hush', 'crowd']);
+      expect(ids(b)).not.toContain('count');
+      expect(cueIds(b.frames.at(-2)!)).toEqual(['hush', 'count']);
+      expect(b.frames.at(-2)!.ms).toBe(COVER.hushPin);
+      expect(b.frames.at(-1)!.cues).toEqual([{ at: 60, sound: 'pop' }, { at: 200, sound: 'bell-finish' }]);
+      expect(b.frames.at(-1)!.ms).toBe(COVER.reactPin);
+    }
+  });
+  it('a heel\'s winning pin on a face ends on crowd-two', () => {
+    const b = main({ night: plainMain, sides: bFace });
+    expect(b.frames.at(-1)!.frame).toBe('crowd-two');
+    expect(cueIds(b.frames.at(-1)!)).toEqual(['groan', 'bell-finish']);
+  });
+  it('near fall if one: the sequence once, on the near fall, and the ending is today\'s count', () => {
+    for (let week = 1; week <= 20; week++) {
+      const b = main({ night: hotMain, week, sides: bFace });
+      expect(ids(b).filter((f) => f === 'crowd-hush')).toHaveLength(1);
+      expect(ids(b).at(-1)).toBe('count');
+      expect(b.frames.at(-1)!.sound).toBe('snd-count');
+    }
+  });
+  it('face against face is today\'s plan', () => {
+    for (let week = 1; week <= 10; week++) {
+      expect(plan({ night: hotMain, week })).toEqual(plan({ night: hotMain, week, canDraw: (f) => !REG.includes(f) }));
+    }
+  });
+  it('an index without the Regulars plays as today', () => {
+    for (let week = 1; week <= 10; week++) {
+      const today = plan({ night: hotMain, week });
+      const old = plan({ night: hotMain, week, sides: bFace, canDraw: (f) => f !== 'crowd-hush' });
+      expect(old).toEqual(today);
+      expect(old.bouts.at(-1)!.frames.find((f) => f.frame === 'nearfall')!.sound).toBe('snd-nearfall');
+    }
+  });
+  it('a semi that isn\'t a qualifying blowoff is unchanged', () => {
+    const n = night(); n.matches[3] = bout(3, { critic: 3, official: 3, minutes: 15 });
+    for (let week = 1; week <= 10; week++) {
+      expect(plan({ night: n, week, sides: bFace, sellout: true }).bouts.slice(0, 4)).toEqual(plan({ night: n, week, sellout: true }).bouts.slice(0, 4));
+    }
+  });
+  it('a thin house\'s main event gets the sequence with quiet crowd cues', () => {
+    const b = main({ night: plainMain, sellout: false, thin: true, sides: aFace });
+    const cues = b.frames.flatMap((f) => f.cues ?? []);
+    for (const c of cues) expect([c.sound, c.quiet === true]).toEqual([c.sound, ['hush', 'groan', 'pop'].includes(c.sound)]);
+    expect(b.frames.at(-2)!.words).toBe('In a thin house, the two regulars lean in over the count.');
+    expect(b.frames.at(-1)!.words).toBe('In a thin house, the two regulars are on their feet.');
+    const full = main({ night: plainMain, sellout: true, sides: aFace });
+    expect(full.frames.at(-2)!.words).toBe('In the stands, the crowd leans in over the count.');
+    expect(full.frames.at(-1)!.words).toBe('In the stands, the crowd is on its feet.');
+    expect(full.frames.flatMap((f) => f.cues ?? []).some((c) => c.quiet)).toBe(false);
+  });
+  it('the words for the groans', () => {
+    const near = main({ night: hotMain, sides: bFace });
+    expect(near.frames.find((f) => f.frame === 'crowd-two')!.words).toBe('In the stands, the crowd groans: two, not three.');
+    const nearThin = main({ night: hotMain, sides: bFace, thin: true });
+    expect(nearThin.frames.find((f) => f.frame === 'crowd-two')!.words).toBe('In a thin house, the two regulars groan: two, not three.');
+    const pin = main({ night: plainMain, sides: bFace });
+    expect(pin.frames.at(-1)!.words).toBe('In the stands, the crowd groans: three.');
+    expect(main({ night: plainMain, sides: bFace, thin: true }).frames.at(-1)!.words).toBe('In a thin house, the two regulars groan: three.');
+  });
+  it('the two endings share their first two seconds', () => {
+    const hush = (n: NightLine) => main({ night: n, sides: aFace }).frames.find((f) => f.frame === 'crowd-hush')!;
+    const near = hush(hotMain), pin = hush(plainMain);
+    const early = (f: ShowFrame) => (f.cues ?? []).filter((c) => c.at < COVER.hushNear).map((c) => ({ ...c, sound: c.sound.replace(/^count(-2)?$/, 'COUNT') }));
+    expect(early(near)).toEqual(early(pin));
+    expect(Math.min(near.ms, pin.ms)).toBe(COVER.hushNear);
+    for (const t of COVER.contact) expect(t).toBeLessThan(COVER.hushNear);
+  });
+  it('a five-bout sellout card stays under 55 s', () => {
+    for (let week = 1; week <= 50; week++) {
+      for (const sides of [aFace, bFace]) {
+        const p = plan({ night: hotMain, week, sides, sellout: true });
+        expect(showTimeline(p, FINISH_MS).at(-1)!.at).toBeLessThan(55000);
+        // a painted-finish night already runs to about 57 s today; the sequence adds at most what one insert can't absorb
+        const q = plan({ week, sides, sellout: true, finishBout: 4 });
+        const today = showTimeline(plan({ week, sellout: true, finishBout: 4 }), FINISH_MS).at(-1)!.at;
+        expect(showTimeline(q, FINISH_MS).at(-1)!.at).toBeLessThanOrEqual(today + COVER.hushNear + COVER.reactNear - INSERT_MS);
+      }
+    }
+  });
+  it('a bout with the sequence has no mid-bout cheer and is no longer than before, where a filler can give way', () => {
+    for (let week = 1; week <= 30; week++) {
+      const before = main({ night: hotMain, week, sellout: true });
+      const b = main({ night: hotMain, week, sellout: true, sides: bFace });
+      expect(b.frames.slice(1, -1).some((f) => f.frame === 'crowd')).toBe(false);
+      const ms = (x: { frames: ShowFrame[] }) => x.frames.reduce((t, f) => t + f.ms, 0);
+      const fillers = before.frames.filter((f, i) => i > 0 && i < before.frames.length - 1 && (f.frame === 'chop' || f.frame === 'mat')).length;
+      if (fillers >= 3) expect(ms(b)).toBeLessThanOrEqual(ms(before));
+      expect(b.frames.length).toBeLessThanOrEqual(before.frames.length + 2);
+    }
+  });
+  it('the falls slip: 2-1 with the first fall to the loser', () => {
+    const n = withMain({ stip: 'falls', falls: '2-1', firstFall: 'B4', critic: 3, official: 3, minutes: 15 });
+    for (const sides of [() => 'face' as const, bFace, aFace]) {
+      for (let week = 1; week <= 20; week++) {
+        const b = main({ night: n, week, sides });
+        expect(b.slip).toEqual({ order: ['b4', 'a4', 'a4'], time: false });
+        const marks = b.frames.flatMap((f, i) => (f.mark ? [{ ...f.mark, i, frame: f.frame, a: f.a }] : []));
+        expect(marks.map((m) => [m.fall, m.id])).toEqual([[1, 'b4'], [2, 'a4'], [3, 'a4']]);
+        expect(['nearfall', 'crowd', 'crowd-two']).toContain(marks[0]!.frame);
+        expect(marks[1]!.a).toBe('a4');
+        expect(['count', 'crowd', 'crowd-two']).toContain(marks[2]!.frame);
+        expect(marks[2]!.i).toBe(b.frames.length - 1);
+        for (const m of marks) expect(b.frames[m.i]!.cues?.some((c) => c.sound === 'pencil-tick' && c.at === m.at)).toBe(true);
+        expect(b.frames[marks[1]!.i]!.cues?.some((c) => c.sound === 'bell-fall')).toBe(true);
+        expect(b.frames.flatMap((f) => f.cues ?? []).filter((c) => c.sound === 'bell-finish')).toHaveLength(0);
+      }
+    }
+  });
+  it('the falls slip: 2-0 has two marks and no third', () => {
+    const n = withMain({ stip: 'falls', falls: '2-0', firstFall: 'A4', critic: 3, official: 3, minutes: 15 });
+    const b = main({ night: n, sides: aFace });
+    const marks = b.frames.flatMap((f) => (f.mark ? [f.mark] : []));
+    expect(marks.map((m) => m.fall)).toEqual([1, 2]);
+    expect(b.frames.flatMap((f) => f.cues ?? []).some((c) => c.sound === 'bell-fall')).toBe(false);
+  });
+  it('the falls slip: no first fall, no marks', () => {
+    const n = withMain({ stip: 'falls', falls: '2-1', critic: 3, official: 3, minutes: 15 });
+    const b = main({ night: n, sides: aFace });
+    expect(b.slip).toEqual({ order: null, time: false });
+    expect(b.frames.some((f) => f.mark)).toBe(false);
+    expect(main({ night: hotMain }).slip).toBeNull();
+  });
+  it('no new string uses his or her', () => {
+    const words: string[] = [];
+    for (const thin of [false, true]) for (const sides of [aFace, bFace]) for (const n of [hotMain, plainMain]) {
+      for (const f of main({ night: n, sides, thin }).frames) if (f.words) words.push(f.words);
+    }
+    expect(words.length).toBeGreaterThan(8);
+    for (const w of words) expect(w).not.toMatch(/\b(his|her|him|himself|herself)\b/i);
   });
 });

@@ -172,6 +172,13 @@ details#broadcast-stakes.note { padding: 0; }
 .bc-more[open] > summary { margin-bottom: 8px; }
 .tv-line { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; margin: 6px 0; }
 .tv-line svg { flex: none; color: var(--accent-text); align-self: center; }
+/* The couple at home (the Regulars, spec §2): above the station line on a phone, beside it on a wide screen. */
+.tv-parlor-row { display: grid; gap: 4px 16px; align-items: center; margin: 6px 0; }
+.tv-parlor-fig { margin: 0; display: grid; gap: 4px; justify-items: start; }
+.tv-parlor-art { display: block; width: 100%; max-width: 420px; line-height: 0; }
+.tv-parlor-art svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+.tv-parlor-fig figcaption { font-size: 13px; color: var(--ink-2); }
+@media (min-width: 761px) { .tv-parlor-row { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); } }
 .title-line { display: flex; gap: 6px; align-items: baseline; margin: 6px 0; font-weight: 600; } .title-line svg { flex: none; color: var(--accent-text); align-self: center; }
 .move-lines { list-style: none; margin: 6px 0; padding: 0; } .move-lines .title-line { font-weight: 500; }
 .move-call { display: grid; gap: 6px; margin: 4px 0 10px; } .move-call .move-who { margin: 0; } .tf-move { margin: 0 0 6px; }
@@ -1639,6 +1646,13 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
   .title-hero.painted .cover-col { position: relative; z-index: 1; }
   .title-hero.painted ~ .title-rare > *, .title-hero.painted ~ .title-beta { position: relative; background: var(--surface); color: var(--ink); border-radius: 6px; padding: 10px 14px; box-sizing: border-box; }
 }
+/* The tall title (BACKLOG 92): from 4:3 through 16:9 (TALL_TITLE_QUERY) the 4:3 painting fills the width and takes the
+   screen's height less what follows it (the beta's panels, a rare note), so the title stays on one screen (D222); it is
+   cut by its slice, never stretched, and no taller than 4:3. If what follows outgrows the screen, the page scrolls. */
+.title-screen:has(svg.tall) { height: 100svh; overflow: visible; grid-template-rows: minmax(min(60svh, 75vw), 1fr); align-content: stretch; }
+.title-hero:has(svg.tall) { grid-template-rows: minmax(0, 1fr); }
+.title-hero.painted .title-art-wrap:has(svg.tall) { display: flex; align-items: center; }
+.title-hero.painted .title-art-wrap svg.tall { aspect-ratio: auto; height: 100%; max-height: 75cqw; }
 /* Settings (BACKLOG 94 pass 1): the system's own screen in the title's navy, tabs down the side (a row on a phone),
    Sound and Motion as switches. The same navy in either theme. */
 body:has(.settings) { background: #142337; }
@@ -2393,7 +2407,36 @@ button:disabled .kbd-hint { opacity: .5; }
   .match-show .ms-canvas { grid-area: pic; align-self: center; width: min(100%, calc((100dvh - 24px) * 5 / 3)); }
   .match-show .ms-night { grid-area: night; } .match-show .ms-bout { grid-area: bout; font-size: 17px; } .match-show .ms-result { grid-area: result; font-size: 14px; } .match-show .ms-bar { grid-area: bar; }
 }
-.match-show .ms-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The falls slip (the Regulars, spec §4): the owner's fall-slip design as game paper (cream stock, navy rules, the red label
+   and edition, the names in Georgia, a pencil-grey check). It sits in the top right corner when the screen has room beside
+   the 720px frame; narrower, it takes its own row below the buttons and the frame gives it the height, so it covers no face. */
+.match-show .ms-slip { box-sizing: border-box; width: min(100%, 300px); padding: 8px 12px 6px; background: linear-gradient(90deg, #f6ecd3, #eee1c4 48%, #fcf4e3 50%, #e9ddc2); color: #182839; border-radius: 2px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); text-align: left; font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
+.match-show .ms-slip-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 4px; border-bottom: 2px solid #182839; font-weight: 700; }
+.match-show .ms-slip-promo { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+.match-show .ms-slip-ed { font-family: "Courier New", monospace; font-size: 10px; letter-spacing: .08em; color: #8b302b; white-space: nowrap; }
+.match-show .ms-slip-label { margin: 4px 0 0; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8b302b; }
+.match-show .ms-slip-table { width: 100%; border-collapse: collapse; margin-top: 2px; }
+.match-show .ms-slip-table th, .match-show .ms-slip-table td { border: 1px solid #182839; padding: 2px 4px; height: 22px; }
+.match-show .ms-slip-table tr > :first-child { border-left: 0; }
+.match-show .ms-slip-table tr > :last-child { border-right: 0; }
+.match-show .ms-slip-table thead th { font-size: 10.5px; font-weight: 700; color: #8b302b; text-align: center; width: 15%; }
+.match-show .ms-slip-table thead th:first-child { width: auto; }
+.match-show .ms-slip-table tbody th { font-family: Georgia, serif; font-weight: 400; font-size: 14px; text-align: left; overflow-wrap: anywhere; }
+.match-show .ms-slip-table td { text-align: center; font-family: Georgia, serif; font-size: 17px; line-height: 1; color: #394854; }
+.match-show .ms-slip-table td[data-fall="3"]:not([data-mark]):not(:empty) { font-size: 11px; font-style: italic; } /* "Time" on a draw */
+.match-show .ms-slip-standing { margin: 4px 0 0; padding-top: 3px; border-top: 2px solid #182839; font-family: Georgia, serif; font-style: italic; font-size: 13px; text-align: center; }
+.match-show:has(.ms-slip) .ms-canvas { width: min(100%, 720px, calc((100dvh - 410px) * 5 / 3)); }
+@media (min-width: 1250px) and (min-height: 521px) {
+  .match-show .ms-slip { position: absolute; top: 16px; right: 16px; width: 260px; }
+  .match-show:has(.ms-slip) .ms-canvas { width: min(100%, 720px, calc((100dvh - 250px) * 5 / 3)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .match-show[open]:has(.ms-slip) { grid-template-rows: 1fr auto auto auto auto auto 1fr; grid-template-areas: "pic ." "pic night" "pic bout" "pic result" "pic bar" "pic slip" "pic ."; }
+  .match-show .ms-slip { grid-area: slip; width: 100%; padding: 4px 8px; }
+  .match-show .ms-slip-table th, .match-show .ms-slip-table td { height: 16px; padding: 1px 3px; }
+  .match-show:has(.ms-slip) .ms-canvas { width: min(100%, calc((100dvh - 24px) * 5 / 3)); }
+}
+.match-show .ms-live, .match-show .ms-slip-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ring-shot .rs-pose { opacity: 0; }
 .ring-shot .rs-pose.rs-final { opacity: 1; }
 .pv-wait, .pv-wait * { animation-play-state: paused !important; }
