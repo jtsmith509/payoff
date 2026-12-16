@@ -247,6 +247,19 @@ describe('playShow', () => {
     expect(m.play).toHaveBeenCalledWith('pop');
     expect(ends).toEqual([{ skipped: false, finishShown: true }]);
   });
+  it('a thin house plays every crowd sound quietly: a plain frame\'s and the finish\'s pop (Small fixes 224)', async () => {
+    const { root } = setup();
+    const finish = vi.fn((_c: unknown, _w: string) => true);
+    const b = bout(0, 1, { finish: true });
+    const thin: ShowPlan = { bouts: [{ ...b, frames: [{ ...b.frames[0]!, sound: 'groan', quiet: true }] }], thin: true };
+    const { o, m } = opts({ plan: thin, finish });
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS + WIDE_MS + FINISH_MS + RESULT_MS + 10);
+    expect(m.play).toHaveBeenCalledWith('groan', THIN_GAIN);
+    expect(m.play).toHaveBeenCalledWith('pop', THIN_GAIN);
+    expect(m.play).toHaveBeenCalledWith('bell-finish');
+    expect(m.play).not.toHaveBeenCalledWith('pop');
+  });
 
   it('a finish that cannot draw leaves finishShown false and costs no time', async () => {
     const { root } = setup();
@@ -434,6 +447,52 @@ describe('the Regulars in the player', () => {
     expect(id(doc, 'ms-slip-standing').text).toBe('Earl Radford wins, two falls to one');
     expect(m.play.mock.calls.map((c) => c[0])).not.toContain('pencil-tick');
     expect(id(doc, 'ms-slip').removed).toBe(false);
+  });
+  // the deciding fall by DQ or a painted finish: the planner leaves its last frame unmarked, so the result marks it
+  const dq: ShowPlan = { bouts: [{ ...covered, frames: [...covered.frames.slice(0, 4), { frame: 'count' as const, a: idA, b: idB, ms: 1200, sound: null }] }, two.bouts[1]!] };
+  const resultAt = t0 + HELD_MS + COVER.hushPin + COVER.reactPin + WIDE_MS + 1200;
+  it('a deciding fall the frames left unmarked ticks at the result (Small fixes 224)', async () => {
+    const { doc, root } = setup();
+    const { o, m } = slipOpts({ plan: dq });
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(resultAt - 20);
+    expect(cell(doc, idA, '3').text).toBe('');
+    m.play.mockClear();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(cell(doc, idA, '3').text).toBe('✓');
+    expect(m.play.mock.calls.map((c) => c[0])).toEqual(['pencil-tick']);
+  });
+  it('the result ticks nothing when the frames marked every fall, and nothing with Sound off (Small fixes 224)', async () => {
+    const a = setup();
+    const one = slipOpts();
+    playShow(a.root as unknown as HTMLElement, one.o);
+    await vi.advanceTimersByTimeAsync(resultAt - 20);
+    one.m.play.mockClear();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(one.m.play.mock.calls.map((c) => c[0])).not.toContain('pencil-tick');
+    const b = setup();
+    const off = slipOpts({ plan: dq, soundOn: false });
+    playShow(b.root as unknown as HTMLElement, off.o);
+    await vi.advanceTimersByTimeAsync(resultAt + 20);
+    expect(off.m.play.mock.calls.map((c) => c[0])).not.toContain('pencil-tick');
+  });
+  it('Next bout on that bout marks the deciding fall quietly (Small fixes 224)', async () => {
+    const { doc, root } = setup();
+    const { o, m } = slipOpts({ plan: dq });
+    const show = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(resultAt - 600);
+    m.play.mockClear();
+    show.next();
+    await vi.advanceTimersByTimeAsync(5);
+    expect(cell(doc, idA, '3').text).toBe('✓');
+    expect(m.play.mock.calls.map((c) => c[0])).not.toContain('pencil-tick');
+  });
+  it('loads the pencil for a falls bout with an order even when no frame carries a mark (Small fixes 224)', () => {
+    const { root } = setup();
+    const bare: ShowPlan = { bouts: [{ ...covered, frames: covered.frames.map(({ mark: _m, cues: _c, ...f }) => f) }] };
+    const { o, m } = slipOpts({ plan: bare });
+    playShow(root as unknown as HTMLElement, o);
+    expect(m.ready.mock.calls.flatMap((c) => [...c[0]])).toContain('pencil-tick');
   });
   it('the slip leaves at the next bout\'s bell', async () => {
     const { doc, root } = setup();

@@ -43,13 +43,15 @@ export interface Cue { at: number; sound: string; quiet?: boolean }
 /** A pencil check on the falls slip: the fall, its taker, and `at` ms from the frame's start. */
 export interface SlipMark { fall: 1 | 2 | 3; id: string; at: number }
 /** When a frame carries `cues`, its own `sound` is null: the timeline plays them. */
-export interface ShowFrame { frame: FlashId; a: string; b: string; ms: number; sound: string | null; cues?: Cue[]; words?: string; mark?: SlipMark }
+export interface ShowFrame { frame: FlashId; a: string; b: string; ms: number; sound: string | null; quiet?: true; cues?: Cue[]; words?: string; mark?: SlipMark }
+/** The crowd's own sounds: a thin house plays every one of them at THIN_GAIN, not only the cover's. */
+export const CROWD_SOUNDS: ReadonlySet<string> = new Set(['pop', 'hush', 'groan', 'boos']);
 export interface ShowBout {
   index: number; ids: [string, string]; title: string; frames: ShowFrame[]; finish: boolean; result: string;
   /** A falls bout's slip: the takers in fall order (null when the report can't say) and whether it went to time. */
   slip: { order: string[] | null; time: boolean } | null;
 }
-export interface ShowPlan { bouts: ShowBout[] }
+export interface ShowPlan { bouts: ShowBout[]; /** A light house: the player's own crowd pop plays at THIN_GAIN too. */ thin?: boolean }
 export type Beat = { at: number; kind: 'open' } | { at: number; kind: 'bout'; bout: number } | { at: number; kind: 'frame'; bout: number; frame: number } | { at: number; kind: 'finish'; bout: number } | { at: number; kind: 'result'; bout: number } | { at: number; kind: 'end' };
 
 const WIDE = new Set<FlashId>(['lockup', 'strike', 'hold', 'nearfall', 'comeback', 'cheat']);
@@ -207,14 +209,16 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
       };
       const coverFrame = frames[cover.i]!;
       if (cover.replace) frames.splice(cover.i, 1, hush, react);
-      else { coverFrame.sound = null; frames.splice(cover.i + 1, 0, hush, react); }
+      else { coverFrame.sound = null; delete coverFrame.quiet; frames.splice(cover.i + 1, 0, hush, react); }
       // one crowd moment per bout: the mid-bout cheer goes
       frames = frames.filter((f, i) => !(f.frame === 'crowd' && f !== react && i < frames.length - 1));
       hushAt = frames.indexOf(hush); reactAt = frames.indexOf(react);
       // fit: gap inserts (a chop or a mat inside the bout, not beside its ending) give way until the bout is no longer than before
       while (msOfAll(frames) > before) {
         let cut = -1;
-        for (let i = frames.length - 3; i > 0; i--) {
+        // the beat beside the closing ending stays: on a replaced count that is the pin's own mat, before the hush
+        const start = cover.replace ? frames.indexOf(hush) - 2 : frames.length - 3;
+        for (let i = start; i > 0; i--) {
           const f = frames[i]!;
           if ((f.frame === 'chop' || f.frame === 'mat') && f !== hush && f !== react) { cut = i; break; }
         }
@@ -233,7 +237,7 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
       f.mark = { fall, id: order[fall - 1]!, at };
       const extra: Cue[] = [{ at, sound: 'pencil-tick' }, ...(bell ? [{ at, sound: 'bell-fall' }] : [])];
       if (f.cues) f.cues = [...f.cues, ...extra].sort((x, y) => x.at - y.at);
-      else { f.cues = [...(f.sound ? [{ at: hitAt(f), sound: f.sound }] : []), ...extra].sort((x, y) => x.at - y.at); f.sound = null; }
+      else { f.cues = [...(f.sound ? [{ at: hitAt(f), sound: f.sound, ...(f.quiet ? { quiet: true } : {}) }] : []), ...extra].sort((x, y) => x.at - y.at); f.sound = null; delete f.quiet; }
     };
     const onCover = (i: number) => (cover && reactAt >= 0 && (i === hushAt - 1 || i === hushAt || i === reactAt) ? reactAt : -1);
     // fall 1: the first fall's beat (the falls bout's nearfall)
@@ -290,7 +294,10 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
         kept = kept.filter((_, j) => j !== i);
       }
     }
-    const plain = kept.map((f): ShowFrame => ({ frame: f.frame, a: f.a, b: f.b, ms: msOf(f.frame), sound: sounds[f.frame] ?? null }));
+    const plain = kept.map((f): ShowFrame => {
+      const sound = sounds[f.frame] ?? null;
+      return { frame: f.frame, a: f.a, b: f.b, ms: msOf(f.frame), sound, ...(input.thin && sound && CROWD_SOUNDS.has(sound) ? { quiet: true as const } : {}) };
+    });
     bouts.push({
       index, ids,
       title: index === last ? 'Main event' : `Bout ${index + 1} of ${night.matches.length}`,
@@ -299,7 +306,7 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
       slip: isFallsBout(m) ? { order: fallOrder(m), time: m.falls === '1-1' } : null,
     });
   });
-  return { bouts };
+  return { bouts, thin: input.thin };
 }
 
 export function showTimeline(plan: ShowPlan, finishMs: number): Beat[] {

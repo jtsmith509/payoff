@@ -288,6 +288,34 @@ describe('the cover\'s second ending (The Regulars)', () => {
     expect(full.frames.at(-1)!.words).toBe('In the stands, the crowd is on its feet.');
     expect(full.frames.flatMap((f) => f.cues ?? []).some((c) => c.quiet)).toBe(false);
   });
+  it('a thin house quiets every crowd sound, not only the cover\'s (Small fixes 224)', () => {
+    const real = { ...sounds, crowd: 'pop', comeback: 'pop', hold: 'hush', cheat: 'boos', 'crowd-hush': 'hush', 'crowd-two': 'groan' } as Record<FlashId, string>;
+    const CROWD = ['pop', 'hush', 'groan', 'boos'];
+    let seen = 0;
+    for (let week = 1; week <= 20; week++) {
+      const thin = planShow(input({ week, thin: true, sides: aFace }), real, () => '');
+      expect(thin.thin).toBe(true);
+      for (const f of thin.bouts.flatMap((b) => b.frames)) {
+        if (f.sound) { expect(!!f.quiet).toBe(CROWD.includes(f.sound)); if (f.quiet) seen++; }
+        for (const c of f.cues ?? []) expect(!!c.quiet).toBe(CROWD.includes(c.sound));
+      }
+      const full = planShow(input({ week, sellout: true, sides: aFace }), real, () => '');
+      expect(full.thin).toBe(false);
+      expect(full.bouts.flatMap((b) => b.frames).some((f) => f.quiet || (f.cues ?? []).some((c) => c.quiet))).toBe(false);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+  it('the fit never trims the pin\'s own beat beside the covered ending (Small fixes 224)', () => {
+    let pins = 0;
+    for (let week = 1; week <= 40; week++) {
+      const today = main({ night: plainMain, week, sides: aFace, canDraw: (f) => f !== 'crowd-hush' });
+      const covered = main({ night: plainMain, week, sides: aFace });
+      if (ids(today).slice(-2).join() !== 'mat,count') continue;
+      pins++;
+      expect(ids(covered).slice(-3)).toEqual(['mat', 'crowd-hush', 'crowd']);
+    }
+    expect(pins).toBeGreaterThan(0);
+  });
   it('the words for the groans', () => {
     const near = main({ night: hotMain, sides: bFace });
     expect(near.frames.find((f) => f.frame === 'crowd-two')!.words).toBe('In the stands, the crowd groans: two, not three.');

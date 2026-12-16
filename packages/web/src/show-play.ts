@@ -114,14 +114,21 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (order) slip.standing.textContent = slipStanding(order, slip.m, slip.marked.size);
     if (announce) slip.say.textContent = `${FALL_WORD[mark.fall]}: ${mark.id === slip.bout.ids[1] ? slip.m.b : slip.m.a}.`;
   };
-  /** At the result (or Next bout): every fall the slip hasn't marked yet, "Time" on a draw, and the final line. Quiet. */
-  const settleSlip = (bout: number): void => {
-    if (!slip || slip.bout !== o.plan.bouts[bout]) return;
+  /**
+   * At the result (or Next bout): every fall the slip hasn't marked yet, "Time" on a draw, and the final line. Quiet
+   * itself; returns how many falls it newly marked, so the result can tick for a fall no frame carried (a DQ, a finish).
+   */
+  const settleSlip = (bout: number): number => {
+    if (!slip || slip.bout !== o.plan.bouts[bout]) return 0;
     const s = slip.bout.slip!, order = s.order;
+    const had = slip.marked.size;
     if (order) order.forEach((id, k) => markFall({ fall: (k + 1) as 1 | 2 | 3, id, at: 0 }, false));
     if (s.time) { for (const who of slip.bout.ids) { const c = cellOf(who, 3); if (c) c.textContent = who === slip.bout.ids[0] ? 'Time' : ''; } }
     slip.standing.textContent = slipStanding(order, slip.m, order ? order.length : 0);
+    return slip.marked.size - had;
   };
+  /** A thin house plays the crowd's own sounds at THIN_GAIN; everything else at its level. */
+  const playQuiet = (id: string, quiet: boolean | undefined): void => { if (quiet) o.mixer.play(id, THIN_GAIN); else o.mixer.play(id); };
   const clearTimers = (): void => { timers.forEach((t) => cancel(t)); timers = []; };
 
   const end = (skipped: boolean): void => {
@@ -163,7 +170,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     later(() => {
       const burst = d.fp.burst;
       if (burst) { try { drawPainting(ctx, { id: d.fp.plan.id, steps: [{ op: 'layer', layer: burst }] }, d.images, { react: 1 }); } catch { /* the flash is only a flourish */ } }
-      if (f.sound) o.mixer.play(f.sound);
+      if (f.sound) playQuiet(f.sound, f.quiet);
       canvas.setAttribute('data-hit', '');
       later(() => canvas.removeAttribute('data-hit'), HIT_MS);
     }, at);
@@ -215,7 +222,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         later(() => {
           if (ended) return;
           const shown = tryFinish(fin, ctx, 'result');
-          if (shown) { finishShown = true; o.mixer.play('bell-finish'); o.mixer.play('pop'); }
+          if (shown) { finishShown = true; o.mixer.play('bell-finish'); playQuiet('pop', o.plan.thin); }
         }, FINISH_MS / 2);
         go(FINISH_MS);
         return;
@@ -224,7 +231,8 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         const bt = o.plan.bouts[b.bout]!;
         result.textContent = bt.result;
         live.textContent = bt.result;
-        settleSlip(b.bout);
+        // a deciding fall no frame marked (a DQ, a painted finish) gets its pencil here; Next bout settled quietly first
+        if (settleSlip(b.bout) > 0 && sound) o.mixer.play('pencil-tick');
         go(RESULT_MS);
         return;
       }
@@ -259,7 +267,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (target < 0) return;
     clearTimers();
     canvas.removeAttribute('data-hit');
-    if (cur.kind === 'bout' || cur.kind === 'frame' || cur.kind === 'finish') closing(cur.bout);
+    if (cur.kind === 'bout' || cur.kind === 'frame' || cur.kind === 'finish') { closing(cur.bout); settleSlip(cur.bout); }
     run(target);
   };
 
@@ -294,6 +302,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   if (o.bed) void o.mixer.ready([o.bed]).then(() => { if (!ended && o.bed) o.mixer.bed(o.bed); }, () => {});
   const ids = new Set<string>(['bell-finish', 'pop']);
   o.plan.bouts.forEach((bt) => bt.frames.forEach((f) => { if (f.sound) ids.add(f.sound); for (const c of f.cues ?? []) ids.add(c.sound); }));
+  if (o.plan.bouts.some((bt) => bt.slip?.order)) ids.add('pencil-tick');
   void o.mixer.ready([...ids]).catch(() => {});
 
   run(0);
