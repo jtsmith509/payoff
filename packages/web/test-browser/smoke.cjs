@@ -241,6 +241,30 @@ function shimResults(page) {
     }
     if (await $('#call-lock')) await takeCall(page);
   };
+  // The running order (audit pass 3): each bout is a row that opens in place, one at a time. A check using a control
+  // inside a bout (its winner, finish, minutes, blowoff, title box, Change, promo before/after) opens that row first, as
+  // a player would; a swap or a move up or down opens the row's Change too. `.bout.main` controls open the main event.
+  const ROW_BODY = /^#(loop|big)-(?!promo-)(.+)-(winner|finish|minutes|blowoff|title|change|promo-before|promo-after|body)$/;
+  const ROW_EXTRA = /^#(loop|big)-(?!promo-)(.+)-(swap[01]|swap[01]-division|up|down|extra|job)$/;
+  const ROW_MAIN = /^#(loop|big)-card \.bout\.main (select|input)/;
+  const ROW_PROMO = /^#(loop|big)-promo-(.+)-(flip|up|down|drop)$/;
+  const openRowFor = async (sel, wait = 0) => {
+    if (typeof sel !== 'string') return;
+    for (const part of sel.split(',').map((x) => x.trim())) {
+      const main = ROW_MAIN.exec(part), promo = ROW_PROMO.exec(part);
+      const m = ROW_BODY.exec(part) ?? ROW_EXTRA.exec(part);
+      if (!m && !main && !promo) continue;
+      if (await $(part).catch(() => null)) return;
+      const row = main ? `#${main[1]}-card .bout.main > .bout-row` : promo ? `#${promo[1]}-promo-${promo[2]}-row` : `#${m[1]}-${m[2]}-row`;
+      if (wait && !(await $(row))) await wfs(`${part}, ${row}`, { timeout: wait }).catch(() => {});
+      const btn = await $(row);
+      if (!btn) continue;
+      if ((await btn.getAttribute('aria-expanded')) !== 'true') { await btn.click(); await page.waitForTimeout(150); }
+      if (m && ROW_EXTRA.test(part) && !(await $(`#${m[1]}-${m[2]}-extra`)) && (await $(`#${m[1]}-${m[2]}-change`))) { await click(`#${m[1]}-${m[2]}-change`); await page.waitForTimeout(150); }
+      return;
+    }
+  };
+  page.openRowFor = (sel) => openRowFor(sel);
   page.waitForSelector = async (sel, opts = {}) => {
     if (opts.state !== 'detached' && opts.state !== 'hidden') sel = widen(sel);
     if (opts.state !== 'detached' && opts.state !== 'hidden' && typeof sel === 'string') await toStep(sel);
@@ -253,6 +277,7 @@ function shimResults(page) {
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await renewalsFirst(sel, opts);
     if (typeof sel === 'string' && sel.split(',').some((x) => IN_MENU.test(x.trim()) || IN_MORE.test(x.trim()) || IN_SHEET.test(x.trim())) && !opts.state) opts = { ...opts, state: 'attached' };
+    await openRowFor(sel, opts.timeout ?? 30000);
     await wfs(`${sel}, #results-continue`, opts);
     if (await past(sel)) {
       await cont();
@@ -281,7 +306,7 @@ function shimResults(page) {
       return click('#approve-run', opts);
     }
     if (sel === '#intro-close' && opened && (await $('dialog.panel[open]'))) { const was = opened; await shut(); await click(sel, opts); await toStep(was); return; }
-    await panelLast(sel); await openMenu(sel); return click(sel, opts);
+    await panelLast(sel); await openMenu(sel); await openRowFor(sel); return click(sel, opts);
   };
   // A tap on a panel's control waits out the panel's first 600 ms, when it ignores taps (A3c), however it came to be open.
   const tap = page.tap.bind(page);
@@ -298,7 +323,7 @@ function shimResults(page) {
   }
   for (const m of ['$', '$eval', 'textContent', 'isVisible', 'fill', 'selectOption', 'getAttribute', 'inputValue']) {
     const orig = page[m].bind(page);
-    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') { await pastFile(sel); await openMenu(sel); } if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); if (m !== 'isVisible') await toStep(sel, m !== '$'); if (m !== '$' && m !== 'isVisible') { await onCall(sel); await toStep(sel); } if (m === 'fill' || m === 'selectOption') await panelLast(sel); return orig(sel, ...rest); };
+    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') { await pastFile(sel); await openMenu(sel); } if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); if (m !== 'isVisible') await toStep(sel, m !== '$'); if (m !== '$' && m !== 'isVisible') { await onCall(sel); await toStep(sel); } if (m === 'fill' || m === 'selectOption') await panelLast(sel); await openRowFor(sel); return orig(sel, ...rest); };
   }
   return page;
 }
@@ -563,7 +588,7 @@ async function takeCall(page) {
   await page.waitForSelector('#approve-run:not([hidden])');
 }
 async function lineup(page) {
-  await page.waitForSelector('#use-proposal, [id^="loop-"][id$="-minutes"], #call-lock', { timeout: 60000 });
+  await page.waitForSelector('#use-proposal, #loop-card .bout-row, #call-lock', { timeout: 60000 });
   if (await page.$('#call-lock')) await takeCall(page);
   if (await page.$('#loop-card.builder #use-proposal')) await page.click('#use-proposal');
 }
@@ -765,7 +790,23 @@ async function plainBouts(page) {
   }
   return out;
 }
-const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))).reverse().map((id) => id.replace(/^loop-/, '').replace(/-minutes$/, ''));
+// The bouts by their rows (audit pass 3: a closed row shows no fields), main event first on the page.
+const boutIds = (page, which) => page.$$eval(`#${which}-card .bout-row`, (els) => els.map((e) => e.id.replace(/^(loop|big)-/, '').replace(/-row$/, '')));
+/**
+ * One field from each bout, main event first (audit pass 3): each row is opened in turn, as a player would, since a
+ * closed row shows no fields; `limit` stops after that many bouts. A bout without the field (no blowoff box) is skipped.
+ */
+async function fieldsOf(page, which, field, fn, limit = Infinity) {
+  const out = [];
+  for (const id of (await boutIds(page, which)).slice(0, limit)) {
+    const sel = `#${which}-${id}-${field}`;
+    await page.openRowFor(sel);
+    const el = await page.raw.$(sel);
+    if (el) out.push(await el.evaluate(fn));
+  }
+  return out;
+}
+const loopBouts = async (page) => (await lineup(page), await boutIds(page, 'loop')).reverse();
 
 /** The focused element's paper (its article's id), else its own id or tag. */
 const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest('article.paper')?.id ?? a?.id ?? a?.tagName ?? null; };
@@ -870,7 +911,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await lineup(page);
-    await page.waitForSelector('[id$="-minutes"]');
+    await page.waitForSelector('#loop-card .bout-row');
     // A plain bout: a falls bout or a draw runs at least 20, and 11 would be refused (D207).
     const minutesId = `loop-${(await plainBouts(page))[0]}-minutes`;
     await page.fill(`#${minutesId}`, '11');
@@ -922,7 +963,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const before = (await saved(page)).draft.value.loop.matches;
     const o0 = before.find((m) => m.id === opener), s0 = before.find((m) => m.id === second);
     const openerWinnerTraded = o0.plannedWinner === o0.wrestlers[0];
-    await page.click(`#loop-${opener}-more`); // the compact lineup opens one bout at a time (D119)
+    await page.click(`#loop-${opener}-change`); // the compact lineup opens one bout at a time (D119)
     await page.selectOption(`#loop-${opener}-swap0`, target);
     await page.click(`#loop-${opener}-up`);
     const after = (await saved(page)).draft.value.loop.matches;
@@ -1093,7 +1134,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    const ids = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    const ids = await fieldsOf(page, 'loop', 'minutes', (e) => e.id);
     await page.fill(`#${ids[0]}`, '45');
     const text = await page.textContent('#loop-time');
     const disabled = await page.$eval('#approve-cards', (b) => b.disabled);
@@ -1381,10 +1422,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#big-card .bout');
     const rows = await page.$$eval('#big-card .bout .versus', (els) => els.map((e) => e.textContent));
     const after = await page.textContent('#big-time');
-    const mins = await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.value));
+    const mins = await fieldsOf(page, 'big', 'minutes', (e) => e.value);
     check(PAIR.test(rows[0]) && mins[0] === '16' && /\d+ (?:\/|of) \d+ min/.test(after) && !/Cut/.test(after) && !(await runHeld(page)),
       `the booker completes the card around the locked bouts, within the time, ready to approve (${after.trim()})`);
-    const mainField = (await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[0];
+    const mainField = (await fieldsOf(page, 'big', 'minutes', (e) => e.id))[0];
     await page.fill('#' + mainField, '9');
     const warned = await page.$$eval('.booking-warn', (els) => els.map((e) => e.textContent));
     await page.fill('#' + mainField, '16');
@@ -1547,7 +1588,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#revise-cards');
     await page.waitForSelector('#card-tab-big');
     await page.click('#card-tab-big');
-    const back = await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.value));
+    const back = await fieldsOf(page, 'big', 'minutes', (e) => e.value);
     const notice = await page.textContent('body');
     check(back[0] === '24' && /back as you submitted them/.test(notice), `Change the cards reopens the submitted cards, not the stock proposal (${back.join(',')})`);
     await ctx.close();
@@ -2579,7 +2620,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await lineup(page);
     // two wrestlers the booker has losing on the loop card, each protected from his file
-    const losers = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((s) => [...s.options].map((o) => o.value).find((v) => v !== s.value)));
+    const losers = await fieldsOf(page, 'loop', 'winner', (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
     for (const id of losers.slice(0, 2)) {
       await page.click(`[data-wrestler="${id}"]`);
       await page.waitForSelector(`#pin-${id}`);
@@ -2701,7 +2742,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    const sels = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((s) => ({ id: s.id, loser: [...s.options].map((o) => o.value).find((v) => v !== s.value) })));
+    const sels = await fieldsOf(page, 'loop', 'winner', (s) => ({ id: s.id, loser: [...s.options].map((o) => o.value).find((v) => v !== s.value) }));
     const target = sels[0];
     await page.click(`[data-wrestler="${target.loser}"]`);
     await page.click(`#pin-${target.loser}`);
@@ -2756,7 +2797,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const before = await page.textContent('#approve-run .week-label');
     // A valid edit (hub T4a): a minute off the first bout that stays above its stipulation's floor. A length below the
     // floor is refused, and the week button then truthfully reads Fix the card rather than a disabled Run the week.
-    for (const id of await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))) {
+    for (const id of await fieldsOf(page, 'loop', 'minutes', (e) => e.id)) {
       const v = Number(await page.inputValue('#' + id));
       await page.fill('#' + id, String(v - 1));
       if (!(await page.$(`#${id}-error:not([hidden])`))) break;
@@ -2965,7 +3006,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#pin-C0012');
     await page.waitForSelector('#plan-kind-protect');
     await page.click('#plan-pin');
-    const semiMin = (await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[1];
+    const semiMin = (await fieldsOf(page, 'loop', 'minutes', (e) => e.id))[1];
     const semiId = semiMin.replace(/^loop-/, '').replace(/-minutes$/, '');
     const was = Number(await page.inputValue('#' + semiMin));
     await page.fill('#' + semiMin, String(was - 1));
@@ -3225,7 +3266,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
+    const win = await fieldsOf(page, 'loop', 'winner', (s) => s.id, 1).then((x) => x[0]);
     const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
     await page.selectOption('#' + win, other);
     await runCards(page);
@@ -3295,12 +3336,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await lineup(page);
     const stock = await page.textContent('#loop-crowd');
-    const mm = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    const mm = await fieldsOf(page, 'loop', 'minutes', (e) => e.id);
     // The length changed on a bout with no floor (a falls bout or a draw runs at least 20, D207).
     const plain = (await plainBouts(page)).map((b) => `loop-${b}-minutes`).find((x) => mm.includes(x)) ?? mm[0];
     await page.fill('#' + plain, String(Number(await page.inputValue('#' + plain)) - 3));
     const lengthOnly = await page.textContent('#loop-crowd');
-    await page.click('#' + mm[0].replace(/-minutes$/, '-more'));
+    await page.click('#' + mm[0].replace(/-minutes$/, '-change'));
     await page.click('#' + mm[0].replace(/-minutes$/, '-down'));
     const moved = await page.textContent('#loop-crowd');
     await page.click('#tab-books');
@@ -3337,8 +3378,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await t.page.click('#confirm-owner');
     await lineup(t.page);
-    const hm = await t.page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
-    await t.page.click('#' + hm[0].replace(/-minutes$/, '-more'));
+    const hm = await fieldsOf(t.page, 'loop', 'minutes', (e) => e.id);
+    await t.page.click('#' + hm[0].replace(/-minutes$/, '-change'));
     await t.page.click('#' + hm[0].replace(/-minutes$/, '-down'));
     const hard = await t.page.textContent('#loop-crowd');
     check(/^The office reads this loop card as (a bigger|a smaller|about the same) draw/.test(hard.trim()) && !/\d/.test(hard) && t.errors.length === 0, `on Hard the crowd comparison is in words (${hard.trim()})`);
@@ -3529,7 +3570,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    const mm = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    const mm = await fieldsOf(page, 'loop', 'minutes', (e) => e.id);
     const main = mm[0];
     const was = Number(await page.inputValue('#' + main));
     // A minute off, unless that takes it under its floor (a falls main event's 20, D207): then a minute on, taken from
@@ -3655,8 +3696,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await lineup(page);
     const strip = await page.textContent('#plans-strip');
     const row = await page.$$eval('#loop-card .bout', (els, ab) => els.findIndex((e) => e.textContent.includes(ab[0]) && e.textContent.includes(ab[1])), [na, nb]);
-    const finishSel = await page.$$eval('#loop-card [id$="-finish"]', (els) => els.map((e) => e.id));
-    const id = finishSel[row];
+    const id = `loop-${(await boutIds(page, 'loop'))[row]}-finish`;
     await page.selectOption('#' + id, (await page.inputValue('#' + id)) === 'clean' ? 'dq' : 'clean');
     await page.waitForSelector('#plans-strip button[id^="plan-fix-"]');
     const stray = await page.textContent('#plans-strip');
@@ -4320,6 +4360,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toCards(page);
     const hasBig = !!(await page.$('#card-tab-big'));
     if (hasBig) await page.click('#card-tab-big');
+    if (hasBig) await page.openRowFor('#big-card .bout.main input[id$="-title"]');
     const toggle = await page.$('input[id$="-title"]');
     check(!toggle && !(await page.$('.title-badge')) && errors.length === 0, `Road to December has no championship: no Title toggle or badge${hasBig ? ' on its big card' : ''}`);
     await ctx.close();
@@ -4393,18 +4434,21 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#card-tab-big');
     await page.waitForSelector('#big-card .bout.main');
     const bigText = await page.textContent('#big-card');
-    const enabled = await page.$$eval('#big-card input[id$="-title"]', (xs) => xs.filter((x) => !x.disabled).length);
-    const titled = await page.$('#big-card input[id$="-title"]:checked');
-    let bout = await titled.evaluate((x) => x.closest('.bout').querySelector('select[id$="-finish"]').id);
+    // Each bout's title box and whether its finish can be a DQ, one open row at a time (audit pass 3).
+    const boxes = await fieldsOf(page, 'big', 'title', (x) => ({ t: x.id, on: x.checked, off: x.disabled,
+      f: x.id.replace(/-title$/, '-finish'), dq: !!document.querySelector(`#${x.id.replace(/-title$/, '-finish')} option[value="dq"]:not([disabled])`) }));
+    const enabled = boxes.filter((x) => !x.off).length;
+    const titled = boxes.find((x) => x.on);
+    let bout = titled.f;
     // A steel cage or no-DQ main event (D207) can't end in a DQ: the owner puts the title on another eligible bout that can.
-    if (await page.$(`#${bout} option[value="dq"][disabled]`)) {
-      const other = await page.$$eval('#big-card input[id$="-title"]:not(:disabled):not(:checked)', (xs) => xs.map((x) => ({ t: x.id, f: x.closest('.bout').querySelector('select[id$="-finish"]')?.id }))
-        .filter((o) => o.f && document.querySelector(`#${o.f} option[value="dq"]:not([disabled])`)));
+    if (!titled.dq) {
+      const other = boxes.filter((x) => !x.off && !x.on && x.dq);
+      await page.openRowFor(`#${other[0].t}`);
       await page.check(`#${other[0].t}`);
       bout = other[0].f;
     }
     await page.selectOption(`#${bout}`, 'dq');
-    const stillTitled = !!(await page.$('#big-card input[id$="-title"]:checked'));
+    const stillTitled = (await fieldsOf(page, 'big', 'title', (x) => x.checked)).some(Boolean);
     const dqNote = await page.textContent('#big-card [id$="-title-dq"]');
     check(Object.keys(seen).length >= 8 && Object.keys(seen).every((k) => /^C\d+$/.test(k)) && !bigText.includes(`${champName} defends`) && /For the vacant Heavyweight Championship/.test(bigText)
       && enabled > 1 && stillTitled && /A DQ leaves the title vacant/.test(dqNote) && errors.length === 0,
@@ -4626,7 +4670,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await lineup(page);
-    const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
+    const win = await fieldsOf(page, 'loop', 'winner', (s) => s.id, 1).then((x) => x[0]);
     const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
     await page.selectOption('#' + win, other);
     await more(page); await page.click('#approve-cards');
@@ -5114,7 +5158,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const before = { ...(await bar()), both: await big() };
     await takeCall(page);
     await page.click('#card-tab-big');
-    const field = (await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[0];
+    const field = (await fieldsOf(page, 'big', 'minutes', (e) => e.id))[0];
     const was = await page.inputValue('#' + field);
     await page.fill('#' + field, String(Number(was) - 1));
     const edited = await bar();
@@ -5502,7 +5546,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
+    const win = await fieldsOf(page, 'loop', 'winner', (s) => s.id, 1).then((x) => x[0]);
     const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
     await page.selectOption('#' + win, other);
     await runCards(page);
@@ -6051,7 +6095,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const idle = await page.textContent('#loop-attraction');
     const badges0 = await page.$$eval('.attraction-badge', (bs) => bs.length);
     const [opener] = await loopBouts(page);
-    await page.click(`#loop-${opener}-more`);
+    await page.click(`#loop-${opener}-change`);
     await page.selectOption(`#loop-${opener}-swap0`, g);
     const on = await page.textContent('#loop-attraction');
     const warned = await page.$eval('#loop-attraction', (x) => x.classList.contains('warn-line'));
@@ -6084,7 +6128,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await lineup(page);
     await page.waitForSelector('#approve-cards');
     const [opener] = await loopBouts(page);
-    await page.click(`#loop-${opener}-more`);
+    await page.click(`#loop-${opener}-change`);
     await page.selectOption(`#loop-${opener}-swap0`, g);
     const on = await page.textContent('#loop-attraction');
     check(/^Special attraction: .+ He's on the poster, so the house should come up where there's room\./.test(on) && !/%/.test(on) && errors.length === 0,
@@ -11175,16 +11219,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
       await page.click('#confirm-owner');
       await lineup(page);
-      await page.waitForSelector('#loop-card .promo-add button');
+      await page.waitForSelector('#loop-add-promo');
       // A four-bout card leaves wrestlers free to speak without a bout.
       await buildLoop(page);
       await page.selectOption('#bout-count', '4');
       await page.click('#complete-card');
-      await page.waitForSelector('#loop-card .promo-add button');
-      const order = () => page.$$eval('#loop-card .lineup > .bout, #loop-card .lineup > .promo-row, #loop-card .lineup > .promo-add button', (els) => els.map((e) => (e.classList.contains('bout')
-        ? { kind: 'bout', id: e.querySelector('select[id$="-winner"]').id.replace(/^loop-/, '').replace(/-winner$/, ''), main: e.classList.contains('main'), who: [...e.querySelectorAll('select[id$="-winner"] option')].map((o) => o.value) }
-        : e.classList.contains('promo-row') ? { kind: 'promo', id: e.id.replace(/^loop-promo-/, ''), text: e.querySelector('.promo-words').textContent }
-          : { kind: 'add', id: e.id })));
+      await page.waitForSelector('#loop-add-promo');
+      // The running order's rows, main event first (audit pass 3: rows closed, a bout's pair read from its open row).
+      const order = () => page.$$eval('#loop-card .lineup > .bout, #loop-card .lineup > .promo-row', (els) => els.map((e) => (e.classList.contains('bout')
+        ? { kind: 'bout', id: e.querySelector('.bout-row').id.replace(/^loop-/, '').replace(/-row$/, ''), main: e.classList.contains('main') }
+        : { kind: 'promo', id: e.id.replace(/^loop-promo-/, ''), text: e.querySelector('.promo-words').textContent })));
+      const whoOf = async (id) => (await fieldsOf(page, 'loop', 'winner', (s) => [...s.options].map((o) => o.value))).at((await boutIds(page, 'loop')).indexOf(id));
       const rowText = (id) => page.textContent(`#loop-promo-${id} .promo-words`);
       const openId = () => page.$eval('#loop-card .promo-row.open', (e) => e.id.replace(/^loop-promo-/, ''));
       const tone = async () => { const b = (await page.$('#promo-step-4 .step-opt:has(.booker-call)')) ?? (await page.$('#promo-tone-over')); await b.click(); };
@@ -11192,7 +11237,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       // 1. A promo-only speaker on a main-eventer, added just below the main event: before it.
       let o = await order();
       const mainAt = o.findIndex((x) => x.kind === 'bout' && x.main), main = o[mainAt];
-      await page.click('#' + o.slice(mainAt + 1).find((x) => x.kind === 'add').id);
+      main.who = await whoOf(main.id);
+      await page.click(`#loop-${main.id}-promo-before`);
       await page.waitForSelector('#promo-editor');
       const onlies = await page.$$eval('#promo-step-1 .step-opt', (bs) => bs.filter((b) => /promo only/.test(b.querySelector('.so-detail').textContent)).map((b) => b.id));
       let p1speaker = null;
@@ -11209,11 +11255,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         why: document.getElementById('promo-why')?.textContent ?? null,
       }));
       const p1 = await openId();
-      await page.click(`#loop-promo-${p1}-edit`);
+      await page.click(`#loop-promo-${p1}-row`);
       // 2. A wrestler in the opener sells himself, added just above the opener: after it.
       o = await order();
       const openerAt = o.map((x) => x.kind === 'bout').lastIndexOf(true), opener = o[openerAt];
-      await page.click('#' + o.slice(0, openerAt).reverse().find((x) => x.kind === 'add').id);
+      opener.who = await whoOf(opener.id);
+      await page.click(`#loop-${opener.id}-promo-after`);
       await page.waitForSelector('#promo-editor');
       const p2speaker = (await page.$$eval('#promo-step-1 .step-opt', (bs) => bs.find((b) => /in the opener/.test(b.querySelector('.so-detail').textContent))?.id)).replace(/^promo-speaker-/, '');
       await page.click(`#promo-speaker-${p2speaker}`);
@@ -11221,10 +11268,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#promo-focus-self');
       await tone();
       const p2 = await openId();
-      await page.click(`#loop-promo-${p2}-edit`);
+      await page.click(`#loop-promo-${p2}-row`);
       o = await order();
       const at = (id) => o.findIndex((x) => x.id === id);
-      const rows = o.filter((x) => x.kind !== 'add');
+      const rows = o;
       out.placed = { p1speaker, p2speaker, p1: await rowText(p1), p2: await rowText(p2),
         p1BelowMain: at(p1) > at(main.id) && rows[rows.findIndex((x) => x.id === main.id) + 1]?.id === p1,
         p2AboveOpener: at(p2) < at(opener.id) && rows[rows.findIndex((x) => x.id === opener.id) - 1]?.id === p2 };
@@ -11311,7 +11358,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await lineup(page);
     await page.waitForSelector('#loop-card .bout');
-    const old = { line: await page.textContent('#loop-promos').catch(() => ''), adds: (await page.$$('[id*="-add-promo-"]')).length, rows: (await page.$$('.promo-row')).length, errors };
+    const old = { line: await page.textContent('#loop-promos').catch(() => ''), adds: (await page.$$('[id*="add-promo"], [id$="-promo-before"]')).length, rows: (await page.$$('.promo-row')).length, errors };
     await ctx.close();
     check(ok(normal) && ok(hard) && /^On the microphone: /.test(old.line) && old.adds === 0 && old.rows === 0 && old.errors.length === 0,
       `the promo editor on Normal and Hard: booked before the main event and after the opener, in reading order; flipped and back; needs a place when its bout leaves; costs a match; run, in the results and the Talent file; Hard without numbers; a 0.63.0 save keeps the old line (${JSON.stringify({ normal, hard, old })})`);
@@ -12702,7 +12749,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#confirm-owner');
       await page.waitForSelector('#call-lock', { timeout: 60000 });
       await takeCall(page);
-      const mm = await page.$eval('[id^="loop-"][id$="-minutes"]', (e) => e.id);
+      const mm = await fieldsOf(page, 'loop', 'minutes', (e) => e.id, 1).then((x) => x[0]);
       const [used, limit] = (await page.textContent('#loop-time')).match(/\d+/g).map(Number);
       await page.fill('#' + mm, String(Math.min(60, Number(await page.inputValue('#' + mm)) + limit - used + 3)));
       await page.waitForTimeout(100);
@@ -13943,19 +13990,20 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // "+0.01★" (the owner's ruling: noticeable). On Hard the editor has words only.
   {
     const ends = async (page) => {
-      await page.waitForSelector('#loop-card .promo-add button');
-      // The booker's own promos off the card first, so two more fit the show's minutes.
+      await page.waitForSelector('#loop-add-promo');
+      // The booker's own promos off the card first, so two more fit the show's minutes (each opened, then dropped).
       for (let k = 0; k < 8; k++) {
-        const drop = await page.$('#loop-card .promo-row button[id$="-drop"]');
-        if (!drop) break;
-        await drop.click();
+        const row = await page.$('#loop-card .promo-row .promo-words');
+        if (!row) break;
+        await page.click(`#${(await row.getAttribute('id')).replace(/-row$/, '-drop')}`);
       }
       // Each end's speaker works that end's bout (its place counts then, D211): the opener's for the opener, the main event's for the closer.
-      const who = (main) => page.$$eval('#loop-card .lineup > .bout', (els, main) => { const e = main ? els.find((x) => x.classList.contains('main')) : els[els.length - 1]; return [...e.querySelectorAll('select[id$="-winner"] option')].map((o) => o.value).filter(Boolean); }, main);
+      const who = async (main) => { const ids = await boutIds(page, 'loop'), id = main ? ids[0] : ids.at(-1);
+        await page.openRowFor(`#loop-${id}-winner`);
+        return page.$$eval(`#loop-${id}-winner option`, (os) => os.map((o) => o.value).filter(Boolean)); };
       const book = async (pickAdd, main) => {
         const ws = await who(main);
-        const adds = await page.$$eval('#loop-card .lineup > .promo-add button', (bs) => bs.map((b) => b.id));
-        await page.click('#' + pickAdd(adds));
+        await page.click(await pickAdd());
         await page.waitForSelector('#promo-editor');
         const id = await page.$eval('#loop-card .promo-row.open', (e) => e.id.replace(/^loop-promo-/, ''));
         const before = await page.textContent('#promo-end').catch(() => '');
@@ -13967,12 +14015,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         await b.click();
         const line = await page.textContent('#promo-end').catch(() => '');
         const words = await page.textContent(`#loop-promo-${id} .promo-words`);
-        await page.click(`#loop-promo-${id}-edit`);
+        await page.click(`#loop-promo-${id}-row`);
         return { id, before, line, words };
       };
-      // The last add point is below the opener (the card reads from the main event down); the first, above the main event.
-      const opens = await book((adds) => adds[adds.length - 1], false);
-      const closes = await book((adds) => adds[0], true);
+      // The opener's Promo before puts one below the opener (the card reads from the main event down); the add point at
+      // the top, above the main event (audit pass 3).
+      const opens = await book(async () => `#loop-${(await boutIds(page, 'loop')).at(-1)}-promo-before`, false);
+      const closes = await book(async () => '#loop-add-promo', true);
       return { opens, closes };
     };
     const start = async (level, opts) => {
@@ -15363,7 +15412,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
       await lineup(page);
-      const sels = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((x) => ({ id: x.id, loser: [...x.options].map((o) => o.value).find((v) => v !== x.value) })));
+      const sels = await fieldsOf(page, 'loop', 'winner', (x) => ({ id: x.id, loser: [...x.options].map((o) => o.value).find((v) => v !== x.value) }));
       const loser = sels[0].loser;
       await page.click(`[data-wrestler="${loser}"]`);
       await page.click(`#pin-${loser}`);
@@ -16125,6 +16174,137 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && seen.first.text === 'Open the Office ›' && !seen.first.office && !seen.first.before && seen.firstOpens
       && !seen.wideErrors.length && !seen.phoneErrors.length && !seen.firstErrors.length,
       `Your decision and Other business: rows name their action, no stamps, no Open; the call is the panel's on a phone too; the Office week's panel opens it (${JSON.stringify(seen)})`);
+  }
+  // 260. The running order (audit pass 3): each bout prints as a row (pair and result, no fields) and opens in place,
+  // one at a time; Escape closes it back to its row. A promo is added once at the top or before/after an open bout; the
+  // card's warnings are listed once above the order with links to their rows. Old saves without the promo rules get no
+  // add points; an open row stays open across a resize, and the order fits at 360 px.
+  {
+    const out = {};
+    const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll('#loop-card .lineup button[id$="-row"]')].map((b) => ({ id: b.id, open: b.getAttribute('aria-expanded'), text: b.textContent.replace(/\s+/g, ' ').trim() })));
+    const toCards = async (page) => {
+      await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 60000 }).catch(() => {});
+      if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+      await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+      for (const st of ['winner', 'finish']) if (!(await page.raw.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#step-${st} .step-opt:not([disabled])`);
+      await page.raw.click('#call-lock');
+      await page.waitForTimeout(600);
+      await page.raw.click('#tab-card');
+      await page.raw.waitForSelector('#loop-card .lineup', { timeout: 30000 });
+    };
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await newRun(page.raw);
+      await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.raw.click('#confirm-owner');
+      await page.waitForTimeout(800);
+      if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+      await page.raw.click('#tab-home');
+      await toCards(page);
+      // (a) Rows print: no fields until a row opens; the main event names its winner, the whole finish word and minutes.
+      const rows0 = await rowsOf(page);
+      const bouts = rows0.filter((r) => !r.id.includes('-promo-'));
+      const mainId = bouts[0]?.id.replace(/^loop-/, '').replace(/-row$/, ''), semiId = bouts[1]?.id.replace(/^loop-/, '').replace(/-row$/, '');
+      out.a = await page.evaluate(() => ({
+        fields: [...document.querySelectorAll('#loop-card .lineup select, #loop-card .lineup input')].filter((x) => x.offsetParent).length,
+        truncated: /Time-Li(?!mit)/.test(document.querySelector('#loop-card .lineup')?.textContent ?? ''),
+      }));
+      out.a.main = bouts[0]?.text ?? null;
+      const ok1 = out.a.fields === 0 && !out.a.truncated && / · (Clean|Dirty|DQ) · \d+ min|Time-limit draw · \d+ min/.test(out.a.main ?? '') && bouts.every((b) => b.open === 'false');
+      // (b) One row opens at a time; Escape closes it back to its row.
+      await page.raw.click(`#loop-${mainId}-row`);
+      await page.waitForTimeout(300);
+      out.b = { mainOpen: await page.evaluate((id) => document.getElementById(`loop-${id}-row`)?.getAttribute('aria-expanded'), mainId),
+        winner: await page.evaluate((id) => !!document.getElementById(`loop-${id}-winner`)?.offsetParent, mainId) };
+      await page.raw.click(`#loop-${semiId}-row`);
+      await page.waitForTimeout(300);
+      Object.assign(out.b, await page.evaluate(([m, s]) => ({ mainAfter: document.getElementById(`loop-${m}-row`)?.getAttribute('aria-expanded'), semiOpen: document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded') }), [mainId, semiId]));
+      // Focus, not a click: a click opens the browser's own picker, which Escape closes first.
+      await page.focus(`#loop-${semiId}-winner`).catch(() => {});
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+      Object.assign(out.b, await page.evaluate((s) => ({ semiShut: document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded'), focus: document.activeElement?.id ?? null }), semiId));
+      const ok2 = out.b.mainOpen === 'true' && out.b.winner && out.b.mainAfter === 'false' && out.b.semiOpen === 'true' && out.b.semiShut === 'false' && out.b.focus === `loop-${semiId}-row`;
+      // (c) Promos: one add point at the top; a new promo lands above the main event, open; Promo before lands below it.
+      out.c = { add: !!(await page.raw.$('#loop-add-promo')), old: !!(await page.raw.$('[id*="-add-promo-"]')) };
+      // Stan's card can already open on a promo: the new one goes above whatever is on top.
+      const before0 = await rowsOf(page);
+      out.c.was = before0[0]?.id ?? null;
+      await page.raw.click('#loop-add-promo');
+      await page.waitForTimeout(500);
+      let rows1 = await rowsOf(page);
+      out.c.top = rows1[0]?.id ?? null; out.c.topOpen = rows1[0]?.open ?? null; out.c.next = rows1[1]?.id ?? null;
+      out.c.topNew = !before0.some((r) => r.id === out.c.top);
+      out.c.editor = !!(await page.raw.$('#promo-editor'));
+      await page.raw.click(`#loop-${mainId}-row`);
+      await page.waitForTimeout(300);
+      out.c.before = !!(await page.raw.$(`#loop-${mainId}-promo-before`));
+      const before1 = await rowsOf(page);
+      if (out.c.before) { await page.raw.click(`#loop-${mainId}-promo-before`); await page.waitForTimeout(500); }
+      rows1 = await rowsOf(page);
+      const at = rows1.findIndex((r) => r.id === `loop-${mainId}-row`);
+      out.c.below = rows1[at + 1]?.id ?? null;
+      out.c.belowNew = !before1.some((r) => r.id === out.c.below);
+      // The card's warnings once, above the order, each with links that open its rows.
+      out.c.warn = await page.evaluate(() => {
+        const box = document.querySelector('#loop-warnings');
+        const items = box ? [...box.querySelectorAll('li')].map((li) => ({ text: li.textContent.replace(/\s+/g, ' ').trim(), links: [...li.querySelectorAll('button')].map((b) => b.dataset.row ?? b.id) })) : [];
+        const order = document.querySelector('#loop-card .lineup')?.textContent ?? '';
+        return { box: !!box, items, dup: items.some((it) => { const head = it.text.split(' — ')[0].slice(0, 30); return head.length > 8 && order.split(head).length > 1; }) };
+      });
+      let warnOpens = true;
+      const first = await page.raw.$('#loop-warnings li button');
+      if (first) {
+        const target = await first.getAttribute('data-row');
+        await first.click(); await page.waitForTimeout(300);
+        warnOpens = await page.evaluate((t) => document.getElementById(t)?.getAttribute('aria-expanded') === 'true', target);
+      }
+      const ok3 = out.c.add && !out.c.old && /^loop-promo-.+-row$/.test(out.c.top ?? '') && out.c.topNew && out.c.topOpen === 'true' && out.c.next === out.c.was && out.c.editor
+        && out.c.before && /^loop-promo-.+-row$/.test(out.c.below ?? '') && out.c.belowNew && !out.c.warn.dup && warnOpens;
+      // (e) Phone width: the open semi stays open through a resize; the order fits at 360 px.
+      await page.keyboard.press('Escape').catch(() => {});
+      await page.raw.click(`#loop-${semiId}-row`);
+      await page.waitForTimeout(300);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(400);
+      out.e = { semi: await page.evaluate((s) => document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded'), semiId) };
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.waitForTimeout(400);
+      out.e.fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      const ok5 = out.e.semi === 'true' && out.e.fits;
+      out.errors = errors;
+      await ctx.close();
+      out.oks = [ok1, ok2, ok3, ok5];
+    }
+    // (d) A save from before the promo rules: rows open, no add points.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.52.0.json'), 'utf8');
+      await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForTimeout(800);
+      if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+      await page.raw.click('#tab-home');
+      await toCards(page);
+      const first = (await rowsOf(page))[0]?.id ?? null;
+      if (first) { await page.raw.click(`#${first}`); await page.waitForTimeout(300); }
+      out.d = await page.evaluate((f) => ({ first: f, open: f ? document.getElementById(f)?.getAttribute('aria-expanded') : null,
+        before: !!document.querySelector('[id$="-promo-before"]'), add: !!document.querySelector('#loop-add-promo') }), first);
+      out.dErrors = errors;
+      await ctx.close();
+      out.oks.push(out.d.open === 'true' && !out.d.before && !out.d.add);
+    }
+    const [o1, o2, o3, o5, o4] = out.oks;
+    check(o1 && o2 && o3 && o4 && o5 && out.errors.length === 0 && out.dErrors.length === 0,
+      `the running order: rows print ${o1}, one row open at a time and Escape ${o2}, promos added once at the top or beside a bout with warnings listed once ${o3}, an old save without promos ${o4}, a resize and 360 px ${o5} (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();

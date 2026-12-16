@@ -72,6 +72,7 @@ import { admission, billChanges, billFromReport, billOf, type BillBout, type Bil
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
+import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing } from './running-order';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { callLead, nextCall, type CallRecord } from './call-lead';
@@ -309,9 +310,14 @@ let panelWeek = -1;
 let landing: 'desk' | 'office' | null = null;
 /** The card editor's open card and open bout (D119 item 6). */
 let cardTab: 'loop' | 'big' = 'loop';
-let openBout: string | null = null;
-/** The promo open in the promo editor (D211), by card and id. */
-let openPromo: { which: 'loop' | 'big'; id: string } | null = null;
+/**
+ * The running order's one open row (audit pass 3): a bout by its id, or a promo as `promo:<id>`. A bout's Change section
+ * (swaps and moves) is open when `rowChange` names its id prefix.
+ */
+let openRow: { which: 'loop' | 'big'; key: string } | null = null;
+let rowChange: string | null = null;
+/** A running-order row's button: the bout's or the promo's. */
+const rowButtonId = (which: 'loop' | 'big', key: string) => (key.startsWith('promo:') ? `${which}-promo-${key.slice(6)}-row` : `${which}-${key}-row`);
 /**
  * A card being built bout by bout (D122): slots top-down (0 is the main event), the slot being booked, how the owner is
  * picking, and what the booker said when he couldn't complete it. Kept for the session, per card, for one week.
@@ -1840,7 +1846,7 @@ function resetViews(): void {
   receiptCache = null;
   view = 'home';
   cardTab = 'loop';
-  openBout = null;
+  openRow = null;
   dialogFor = null;
   builds = { week: -1 };
   planAsk = null;
@@ -2038,7 +2044,7 @@ function afterChange(): void {
   cardsNotice = '';
   callNote = '';
   cardsAlert = '';
-  if (step.kind !== 'decision' || step.decision.kind !== 'cards') { badMinutes.clear(); cardTab = 'loop'; openBout = null; }
+  if (step.kind !== 'decision' || step.decision.kind !== 'cards') { badMinutes.clear(); cardTab = 'loop'; openRow = null; }
   delegateOpen = false;
   if (builds.week !== game.world.week + 1) builds = { week: game.world.week + 1 };
   if (heldCards && (heldCards.week !== game.world.week + 1 || step.kind === 'invalid' || (step.kind === 'decision' && step.decision.kind !== 'cards' && step.decision.kind !== 'owner'))) heldCards = null;
@@ -10391,7 +10397,7 @@ function cardsRules(d: CardsDecision, fallback: WeekCards = d.proposal as WeekCa
     const pb = promoBlock();
     if (badMinutes.size) return { reason: `${badMinutes.size} length${badMinutes.size === 1 ? '' : 's'} to fix`, focus: [...badMinutes.keys()][0]! };
     if (over.length) return { reason: over.map((x) => `${minutesOver(cardOf(x))} min over on the ${cardName(x).toLowerCase()} card`).join(' · '), focus: `${over[0]}-time` };
-    if (pb) return { reason: pb.text, focus: `${pb.which}-promo-${pb.id}` };
+    if (pb) return { reason: pb.text, focus: `${pb.which}-promo-${pb.id}-row` };
     const mb = managerBlock();
     return mb ? { reason: mb.text, focus: `${mb.which}-order` } : null;
   };
@@ -10469,7 +10475,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   const addPromo = (which: 'loop' | 'big', index: number) => {
     const drafts = draftsOf(which), rows = orderRows(refsOf(cardOf(which).matches), drafts);
     const id = newPromoId(cardOf(which).id, drafts);
-    openPromo = { which, id }; openBout = null; focusAfter = 'promo-step-1';
+    openRow = { which, key: `promo:${id}` }; focusAfter = 'promo-step-1';
     setPromos(which, insertPromo(drafts, index, rows, id));
   };
   /** Move a promo one row later in the night (`by` 1, up the card as shown) or earlier (-1, down it). */
@@ -10479,7 +10485,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     setPromos(which, placeAt(which, drafts.find((x) => x.id === id)!, k + by));
   };
   const dropPromo = (which: 'loop' | 'big', id: string) => {
-    if (openPromo?.id === id) openPromo = null;
+    if (openRow?.which === which && openRow.key === `promo:${id}`) openRow = null;
     focusAfter = `${which}-card-title`;
     commitNote('Promo dropped.', 'cards');
     setPromos(which, draftsOf(which).filter((x) => x.id !== id));
@@ -10555,8 +10561,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     // 3. Focus and 4. Tone: each option with its effects by difficulty; the booker's call marked.
     const toneNow = p.tone ?? call?.tone ?? 'over', focusNow = p.focus ?? call?.focus ?? 'match';
     const s3 = (['self', 'match'] as const).map((f) => opt(`promo-focus-${f}`, p.focus === f, call?.focus === f, f === 'self' ? 'Sell himself' : 'Sell the match', focusDetail(promoCast(which, p, f, toneNow), p), pick({ focus: f }, 'promo-step-4')));
-    const s4 = (['over', 'heat'] as const).map((t) => opt(`promo-tone-${t}`, p.tone === t, call?.tone === t, t === 'over' ? 'Get over' : 'Get heat', p.wrestlerId ? toneDetail(promoCast(which, p, focusNow, t), t, p.wrestlerId) : null, pick({ tone: t }, `${which}-promo-${p.id}-edit`)));
-    const need = promoReady(p, refsOf(card.matches));
+    const s4 = (['over', 'heat'] as const).map((t) => opt(`promo-tone-${t}`, p.tone === t, call?.tone === t, t === 'over' ? 'Get over' : 'Get heat', p.wrestlerId ? toneDetail(promoCast(which, p, focusNow, t), t, p.wrestlerId) : null, pick({ tone: t }, `${which}-promo-${p.id}-row`)));
     const end = endLine(which, p);
     return h('div', { class: 'promo-editor', id: 'promo-editor' },
       step(1, 'Speaker', true, '', s1),
@@ -10564,7 +10569,6 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       step(3, 'Focus', !!p.wrestlerId, 'Pick the speaker first.', s3),
       step(4, 'Tone', !!p.wrestlerId, 'Pick the speaker first.', s4),
       blind() && call ? h('p', { class: 'note booker-why', id: 'promo-why' }, call.why) : null,
-      need === 'needs a place' ? h('p', { class: 'note warn-line', id: 'promo-place-note' }, 'Its bout left the card: move it up or down to place it.') : null,
       end ? h('p', { class: 'note promo-end', id: 'promo-end' }, end) : null);
   };
   /**
@@ -10586,34 +10590,35 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const counts = !!p.wrestlerId && (bout.wrestlers.includes(p.wrestlerId) || (spot === 'opens' && !!p.targetId && bout.wrestlers.includes(p.targetId)));
     return spotLine(spot, level(), { opener, closer: lifts.closer, towns, counts });
   };
-  /** A promo row: its words, the before/after switch between two bouts, and Move, Drop and Edit. */
+  /**
+   * A promo row (audit pass 3): its words as the row's button; opened, the promo editor with its place, Up, Down and Drop
+   * on one line under it. A promo whose bout left the card says so on its line.
+   */
   const promoRow = (which: 'loop' | 'big', id: string, rows: ReturnType<typeof orderRows>): HTMLElement => {
     const drafts = draftsOf(which), p = drafts.find((x) => x.id === id)!, refs = refsOf(cardOf(which).matches);
-    const k = rows.findIndex((r) => r.kind === 'promo' && r.id === id), open = openPromo?.which === which && openPromo.id === id;
-    const need = promoReady(p, refs), flipped = flipPlace(p, rows), at = flipped.at;
+    const k = rows.findIndex((r) => r.kind === 'promo' && r.id === id), open = openRow?.which === which && openRow.key === `promo:${id}`;
+    const need = promoReady(p, refs), flipped = flipPlace(p, rows), at = flipped.at, lost = promoAnchorMissing(p, rows);
     const pid = (x: string) => `${which}-promo-${id}-${x}`;
     const where = at ? ('before' in at ? `before ${boutWords(which)(at.before)}` : `after ${boutWords(which)(at.after)}`) : '';
     return h('div', { class: `promo-row${open ? ' open' : ''}${need ? ' unready' : ''}`, id: `${which}-promo-${id}` },
-      h('p', { class: 'promo-words' }, h('span', { class: 'c-slot slot' }, 'Promo'), ' ', promoRowWords(p, nameOf, boutWords(which), C).replace(/^Promo · /, '')),
-      need ? h('p', { class: 'warn-line', id: pid('need') }, ic('alert', 12), ` This promo ${need}.`) : null,
-      h('div', { class: 'row promo-acts' },
+      h('button', { type: 'button', class: 'promo-words', id: pid('row'), 'aria-expanded': String(open), onclick: () => { openRow = open ? null : { which, key: `promo:${id}` }; rowChange = null; focusAfter = open ? pid('row') : 'promo-step-1'; render(); } },
+        h('span', { class: 'c-slot slot' }, 'Promo'), ' ', promoRowWords(p, nameOf, boutWords(which), C).replace(/^Promo · /, '')),
+      lost ? h('p', { class: 'warn-line', id: pid('need') }, ic('alert', 12), ' Its bout left the card: move it up or down to place it.')
+        : need ? h('p', { class: 'warn-line', id: pid('need') }, ic('alert', 12), ` This promo ${need}.`) : null,
+      open ? promoEditor(which, p) : null,
+      open ? h('div', { class: 'row promo-acts' },
         flipped !== p ? h('button', { class: 'ghost', id: pid('flip'), onclick: () => { focusAfter = pid('flip'); setPromos(which, drafts.map((x) => (x.id === id ? flipped : x))); } }, `Switch to ${where}`) : null,
         h('button', { class: 'ghost', id: pid('up'), disabled: k >= rows.length - 1 && !!p.at, 'aria-label': `Promo: move up the card`, onclick: () => movePromo(which, id, 1) }, '↑ Up'),
         h('button', { class: 'ghost', id: pid('down'), disabled: k <= 0, 'aria-label': `Promo: move down the card`, onclick: () => movePromo(which, id, -1) }, '↓ Down'),
-        h('button', { class: 'ghost', id: pid('drop'), onclick: () => dropPromo(which, id) }, 'Drop'),
-        h('button', { class: open ? 'ghost' : 'secondary', id: pid('edit'), 'aria-expanded': String(open), onclick: () => { openPromo = open ? null : { which, id }; openBout = null; focusAfter = open ? pid('edit') : 'promo-step-1'; render(); } }, open ? 'Close' : 'Edit')),
-      open ? promoEditor(which, p) : null);
+        h('button', { class: 'ghost', id: pid('drop'), onclick: () => dropPromo(which, id) }, 'Drop')) : null);
   };
   /**
-   * The running order under the promo rules: bouts and promo rows, with a way to add a promo between any two rows. The
-   * rows are in the night's order; the card shows them from the main event down, so a promo after a bout sits above it.
-   * An add point's index is the number of rows before it in the night.
+   * The running order under the promo rules: bouts and promo rows, main event first (displayRows). A promo is added at
+   * the top of the order or before or after an open bout, not between every two rows.
    */
   const promoLineup = (which: 'loop' | 'big', row: (m: MatchBooking, i: number) => HTMLElement): HTMLElement[] => {
     const ms = cardOf(which).matches, rows = orderRows(refsOf(ms), draftsOf(which));
-    const add = (index: number) => h('div', { class: 'promo-add' }, h('button', { class: 'link', id: `${which}-add-promo-${index}`, onclick: () => addPromo(which, index) }, '+ Promo here'));
-    const shown = rows.map((r, k) => ({ r, k })).reverse();
-    return [add(rows.length), ...shown.flatMap(({ r, k }) => [r.kind === 'bout' ? row(ms.find((m) => m.id === r.id)!, ms.findIndex((m) => m.id === r.id)) : promoRow(which, r.id, rows), add(k)])];
+    return displayRows(rows).map(({ row: r }) => (r.kind === 'bout' ? row(ms.find((m) => m.id === r.id)!, ms.findIndex((m) => m.id === r.id)) : promoRow(which, r.id, rows)));
   };
   /**
    * Who's on the microphone (D164): each promo with its speaker's Talk by the booker's read. A better talker builds the
@@ -10710,14 +10715,28 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     return { ...w, text: `${w.text} ${Cap(bookerName())} books it anyway: it's a running feud, and he keeps feuds on the card.` };
   };
   const warnNodes = (ws: readonly BookingWarning[] | undefined) => (ws ?? []).map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`));
+  /** The card's warnings once each, above the running order (audit pass 3), each naming the rows it's about as links that open them. */
+  const warnBox = (which: 'loop' | 'big', warns = cardWarnings(which)): HTMLElement => {
+    const ms = cardOf(which).matches;
+    const byRow = new Map(ms.map((m, i) => [m.id, warns.get(i) ?? []] as const).filter(([, w]) => w.length).reverse());
+    const groups = groupWarnings(byRow);
+    const name = (key: string) => { const i = ms.findIndex((m) => m.id === key); return i < 0 ? 'a bout' : (SLOT_NAMES[positionLabel(i, ms.length)] ?? positionLabel(i, ms.length)).toLowerCase(); };
+    return h('ul', { class: 'plain card-warnings', id: `${which}-warnings`, 'aria-live': 'polite', hidden: !groups.length },
+      groups.map((g, gi) => h('li', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${g.text} `,
+        h('span', { class: 'warn-on' }, '(', g.rows.map((key, j) => [j ? ', ' : null,
+          h('button', { type: 'button', class: 'link', id: `${which}-warn-${gi}-${j}`, 'data-row': `${which}-${key}-row`,
+            onclick: () => { openRow = { which, key }; rowChange = null; focusAfter = `${which}-${key}-row`; render(); } }, name(key))]), ')'))));
+  };
   const refreshForecasts = (which: 'loop' | 'big') => {
     const warns = cardWarnings(which);
     cardOf(which).matches.forEach((m, i) => {
       const el = document.getElementById(`${which}-${m.id}-fc`); if (el) el.textContent = boutMeta(which, i);
       const story = document.getElementById(`${which}-${m.id}-story`); if (story) story.textContent = boutStory(which, i);
       const centre = document.getElementById(`${which}-${m.id}-centre`); if (centre) centre.textContent = centreLine(which, i);
-      document.getElementById(`${which}-${m.id}-warn`)?.replaceChildren(...warnNodes(warns.get(i)));
+      document.getElementById(`${which}-${m.id}-warnmark`)?.toggleAttribute('hidden', !(warns.get(i)?.length));
+      const res = document.getElementById(`${which}-${m.id}-result`); if (res) res.textContent = boutResult(m, shortName);
     });
+    document.getElementById(`${which}-warnings`)?.replaceWith(warnBox(which, warns));
     const el = document.getElementById(`${which}-forecast`);
     if (el) el.textContent = cardForecast(which);
     const att = document.getElementById(`${which}-attraction`);
@@ -10777,7 +10796,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   /** Show the card holding an element (switching tabs if needed) and focus it. */
   const goTo = (elId: string) => {
     const which = elId.startsWith('big') ? 'big' : 'loop';
-    if (cardTab !== which) { cardTab = which; render(); }
+    // A control inside a closed row (audit pass 3): open its row first.
+    const p = draftsOf(which).find((x) => elId.startsWith(`${which}-promo-${x.id}-`));
+    const m = p ? undefined : cardOf(which).matches.find((x) => elId.startsWith(`${which}-${x.id}-`));
+    const key = p ? `promo:${p.id}` : m && !elId.endsWith('-row') ? m.id : null;
+    const opening = !!key && !(openRow?.which === which && openRow.key === key);
+    if (opening) openRow = { which, key: key! };
+    if (cardTab !== which || opening) { cardTab = which; render(); }
     const el = document.getElementById(elId);
     el?.scrollIntoView({ block: 'center' });
     (el as HTMLElement | null)?.focus?.({ preventScroll: true });
@@ -10857,6 +10882,97 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const beltNote = !belt ? null : ms.some((m) => carriesTitle(m, belt)) ? null
       : belt.holder !== null && !ms.some((m) => m.wrestlers.includes(belt.holder!)) ? `${nameOf(belt.holder)}, the champion, isn't on this card: no title defense tonight.`
       : `No title match on this card. Tick Title on ${belt.holder === null ? 'a bout to put the vacant championship on the line' : 'the champion\'s bout to put it on the line'}.`;
+    // The running order as rows (audit pass 3): a bout prints its pair and its result; opened, its controls sit under it.
+    const rowsNow = orderRows(refsOf(ms), draftsOf(which));
+    const boutRow = (m: MatchBooking, i: number): HTMLElement => {
+          const slot = positionLabel(i, ms.length);
+          const [a, b] = m.wrestlers;
+          const prog = programOf(a, b);
+          const canBlow = prog !== null && prog.weeks >= C.BLOWOFF_MIN_WEEKS;
+          const id = (x: string) => `${which}-${m.id}-${x}`;
+          const open = openRow?.which === which && openRow.key === m.id;
+          const changing = open && rowChange === id('');
+          const night = rowsNow.findIndex((r) => r.kind === 'bout' && r.id === m.id);
+          const label = `${which === 'loop' ? 'Loop card' : card.kind === 'tentpole' ? Cap(classicShort().replace(/^the /, '')) : 'Big show'}, ${slot} bout`;
+          const option = (r: (typeof roster)[number], k: 0 | 1) => {
+            const from = boutOf.get(r.id);
+            return h('option', { value: r.id, selected: r.id === m.wrestlers[k] }, from && from !== m ? `${r.name} (from ${nameOf(from.wrestlers[0])} vs ${nameOf(from.wrestlers[1])})` : r.name);
+          };
+          const name = (x: string) => h('span', { class: 'name' }, nameOf(x));
+          return h('div', { class: `bout${slot === 'main' ? ' main' : ''}${open ? ' open' : ''}`, id: id('bout') },
+            h('button', { type: 'button', class: 'bout-row', id: id('row'), 'aria-expanded': String(open), ...(open ? { 'aria-controls': id('body') } : {}),
+              onclick: () => { openRow = open ? null : { which, key: m.id }; rowChange = null; focusAfter = id('row'); render(); } },
+              h('span', { class: 'c-slot slot' }, SLOT_NAMES[slot] ?? slot),
+              h('span', { class: 'c-match' },
+                h('span', { class: 'versus' }, name(a), m.plannedWinner === a ? mark('winner', {}, true) : null, h('em', {}, 'vs'), name(b), m.plannedWinner === b ? mark('winner', {}, true) : null),
+                // The quiet line: today's badges, the feud, a blowoff in words, and a mark when the warnings above name it.
+                h('span', { class: 'meta' },
+                  game!.called?.week === game!.world.week + 1 && game!.called.which === which && game!.called.id === m.id ? h('span', { class: 'badge mine', id: 'call-mark' }, 'your call') : null,
+                  ((sa, sb) => (sa && sa === sb ? mark('sides', { side: sa }) : null))(game!.world.wrestlers[a]?.alignment, game!.world.wrestlers[b]?.alignment),
+                  belt && carriesTitle(m, belt) ? h('span', { class: 'badge title-badge', id: id('title-badge') }, ic('trophy', 12), belt.holder === null ? `For the vacant ${belt.name}` : `${nameOf(belt.holder)} defends the ${belt.name}`) : null,
+                  belt && carriesTitle(m, belt) && m.finish === 'dq' ? h('span', { class: 'note', id: id('title-dq') }, belt.holder === null ? 'A DQ leaves the title vacant.' : 'A DQ keeps the title with the champion.') : null,
+                  m.stip ? h('span', { class: 'badge stip-badge', id: id('stip') }, STIPULATION_RULES[m.stip].name, m.falls ? ` · ${m.falls === '1-1' ? 'a fall apiece' : m.falls === '2-0' ? 'straight falls' : 'two falls to one'}` : '') : null,
+                  boutAttraction(m, game!.world.week + 1) ? h('span', { class: 'badge attraction-badge', id: id('attraction'), title: attractionOf(boutAttraction(m, game!.world.week + 1)!)!.hook }, ic('star', 12), 'Special attraction') : null,
+                  h('span', { id: id('story') }, boutStory(which, i)),
+                  promoRules ? null : (segAt.get(m.id) ?? []).map((sg) => h('span', { class: 'bout-promo', id: id(`promo-${sg.id}`) }, promoWords(sg))),
+                  m.blowoff ? h('span', { class: 'blowoff-word' }, 'blowoff') : null,
+                  level() === 'easy' && !blind() ? h('span', { class: 'num', id: id('centre') }, centreLine(which, i)) : null,
+                  h('span', { class: 'warn-mark', id: id('warnmark'), hidden: !(warns.get(i)?.length), title: 'See the warnings above the running order' }, '⚠'))),
+              h('span', { class: 'c-result num', id: id('result') }, boutResult(m, shortName))),
+            crowds && crowds.at === m.id ? h('p', { class: 'bout-says', id: 'booker-crowds' }, h('b', {}, `${Cap(bookerName())}: `), `"${crowds.say}"`) : null,
+            h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, minutesWords(m)),
+            // Kept empty for focus and announcements; the warnings themselves are listed once above the order.
+            h('div', { class: 'warns', id: id('warn'), 'aria-live': 'polite' }),
+            open ? h('div', { class: 'bout-body', id: id('body') },
+              h('p', { class: 'note bout-files' }, 'Files: ', who(a), ' · ', who(b)),
+              h('div', { class: 'bout-fields' },
+                h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
+                  h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
+                    [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
+                h('div', { class: 'c-fin' }, h('label', { class: 'cell-label', for: id('finish') }, 'Finish'),
+              h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => editFinish(x, (e.target as HTMLSelectElement).value as FinishType)) },
+                // Under the finishes rules (D207) a time-limit draw too, never on a blowoff; a stipulation keeps its finishes.
+                (game!.world.finishes && !m.blowoff ? ['clean', 'dirty', 'dq', 'draw'] as const : ['clean', 'dirty', 'dq'] as const)
+                  .map((f) => ((off) => h('option', { value: f, selected: m.finish === f, disabled: off }, `${f === 'draw' ? 'time-limit draw' : FINISH_WORDS[f]}${off ? ` (not in a ${STIPULATION_RULES[m.stip!].name.toLowerCase()})` : ''}`))(!!m.stip && !STIPULATION_RULES[m.stip].finishes.includes(f))))),
+                h('div', { class: 'c-min' }, h('label', { class: 'cell-label', for: id('minutes') }, 'Minutes'),
+              h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: minutesFloor(m), max: 60, step: 1, inputmode: 'numeric',
+                value: badMinutes.get(id('minutes')) ?? m.minutes, 'aria-invalid': String(badMinutes.has(id('minutes'))), 'aria-describedby': id('minutes-error'), oninput: onMinutes(which, m.id, id('minutes')) }),
+              h('span', { class: 'unit', 'aria-hidden': 'true' }, 'min')),
+                big ? h('div', { class: 'c-blow' },
+              h('label', { title: canBlow ? 'End this feud tonight' : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
+                // No feud ready to end tonight (audit pass 2): the note beside says where it stands, no greyed box.
+                !canBlow && m.blowoff !== true ? null : h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
+                !canBlow && m.blowoff !== true ? null : h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Blowoff')),
+              canBlow ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Eligible') : h('span', { class: 'note' }, prog ? `${prog.weeks} of ${C.BLOWOFF_MIN_WEEKS} wk` : 'No feud'),
+              // A title bout it can't be (audit pass 2): the reason beside the box, linked to the swap that makes it one.
+              belt ? ((off, noChamp) => [h('label', off ? {} : { title: belt.holder === null ? 'Put the vacant championship on the line: a clean or dirty win takes it' : 'Put the championship on the line: it changes hands only on a clean or dirty win' },
+                h('input', { type: 'checkbox', id: id('title'), 'aria-label': `${label}: title match`, disabled: off, ...(off ? { 'aria-describedby': `why-${id('title')}` } : {}), checked: carriesTitle(m, belt), onchange: (e: Event) => edit(which, (list) => setTitleBout(list, m.id, (e.target as HTMLInputElement).checked, belt)) }),
+                h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Title')),
+                off ? whyNote(id('title'), noChamp ? 'Champion isn\'t in this bout' : `Only eligible wrestlers compete for the ${belt.name}`, noChamp ? () => { openRow = { which, key: m.id }; rowChange = id(''); focusAfter = id('swap0'); render(); } : undefined) : null])(
+                !canBeTitleBout(belt, card.kind, m) && !carriesTitle(m, belt), !(belt.eligible && !m.wrestlers.every((x) => belt.eligible!.includes(x)))) : null) : null),
+              h('div', { class: 'row bout-acts' },
+                h('button', { class: 'ghost', id: id('change'), 'aria-expanded': String(changing), 'aria-controls': id('extra'), 'aria-label': `${label}: ${changing ? 'close' : 'swap or move'}`,
+                  onclick: () => { rowChange = changing ? null : id(''); focusAfter = id('change'); render(); } }, ic(changing ? 'back' : 'edit', 13), changing ? 'Close' : 'Change'),
+                promoRules ? h('button', { class: 'ghost', id: id('promo-before'), onclick: () => addPromo(which, addIndex('before', night, rowsNow.length)) }, 'Promo before') : null,
+                promoRules ? h('button', { class: 'ghost', id: id('promo-after'), onclick: () => addPromo(which, addIndex('after', night, rowsNow.length)) }, 'Promo after') : null),
+              changing ? h('div', { class: 'extra', id: id('extra') },
+                boutJob(card, m, slot),
+              h('div', { class: 'swaps' }, ([0, 1] as const).map((k) => {
+                // Only the replaced wrestler's division can come in, from the bench or by trade (D144): a trade then
+                // keeps both bouts within their divisions.
+                const opts = roster.filter((r) => r.id !== m.wrestlers[1 - k] && canMeet(r.id, m.wrestlers[k]));
+                const free = opts.filter((r) => !boutOf.has(r.id) || r.id === m.wrestlers[k]), trade = opts.filter((r) => boutOf.has(r.id) && r.id !== m.wrestlers[k]);
+                return h('label', { class: 'field' }, h('span', { class: 'label' }, `Replace ${nameOf(m.wrestlers[k])}`),
+                  h('select', { id: id(`swap${k}`), 'aria-label': `${label}: replace ${nameOf(m.wrestlers[k])}`, onchange: (e: Event) => swapIn(which, m.id, k, (e.target as HTMLSelectElement).value) },
+                    h('optgroup', { label: 'Available' }, free.map((r) => option(r, k))),
+                    trade.length ? h('optgroup', { label: 'Trade with another bout' }, trade.map((r) => option(r, k))) : null),
+                  mixedGame() ? h('span', { class: 'note', id: id(`swap${k}-division`) }, `From the ${DIVISION_WORDS[divOfId(m.wrestlers[k])]} only`) : null);
+              })),
+              h('div', { class: 'row' },
+                h('button', { id: id('up'), disabled: i === ms.length - 1, 'aria-label': `${label}: move up the card`, onclick: () => edit(which, (list) => swap(list, i, i + 1)) }, '↑ Move up'),
+                h('button', { id: id('down'), disabled: i === 0, 'aria-label': `${label}: move down the card`, onclick: () => edit(which, (list) => swap(list, i, i - 1)) }, '↓ Move down'),
+                h('span', { class: 'note' }, 'A trade swaps the two wrestlers between bouts; a swap calls off any blowoff in both.'))) : null) : null);
+    };
     return h('div', { class: 'stack', id: `${which}-card`, hidden: which !== active },
       builds.loop || builds.big ? ((main) => showArt(card.kind, main ? main.wrestlers : null))(ms[ms.length - 1]) : null,
       h('div', { class: 'card-head' },
@@ -10885,81 +11001,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             crowds && crowds.figs.length ? h('div', { class: 'crowd-call', id: 'crowd-call' }, crowds.figs,
               level() === 'easy' ? h('p', { class: 'note' }, 'Effects on each town\'s demand, before the card\'s draw, the town\'s popularity and a sellout: not changes to the final attendance.') : null) : null,
             promosLine(which)]))),
-      h('div', { class: `lineup${big ? '' : ' loop'}` },
-        h('div', { class: 'lineup-head', 'aria-hidden': 'true' }, ['Slot', 'Matchup', 'Winner', 'Finish', 'Min', big ? 'Blowoff' : null, ''].filter((x) => x !== null).map((x) => h('span', {}, x))),
-        // Under the promo rules (D211) the promos are rows between the bouts; without them, a line under their bout.
-        ((row: (m: MatchBooking, i: number) => HTMLElement) => (promoRules ? promoLineup(which, row) : ms.map(row).reverse()))((m, i) => {
-          const slot = positionLabel(i, ms.length);
-          const [a, b] = m.wrestlers;
-          const prog = programOf(a, b);
-          const canBlow = prog !== null && prog.weeks >= C.BLOWOFF_MIN_WEEKS;
-          const id = (x: string) => `${which}-${m.id}-${x}`;
-          const open = openBout === id('');
-          const label = `${which === 'loop' ? 'Loop card' : card.kind === 'tentpole' ? Cap(classicShort().replace(/^the /, '')) : 'Big show'}, ${slot} bout`;
-          const option = (r: (typeof roster)[number], k: 0 | 1) => {
-            const from = boutOf.get(r.id);
-            return h('option', { value: r.id, selected: r.id === m.wrestlers[k] }, from && from !== m ? `${r.name} (from ${nameOf(from.wrestlers[0])} vs ${nameOf(from.wrestlers[1])})` : r.name);
-          };
-          return h('div', { class: `bout${slot === 'main' ? ' main' : ''}${open ? ' open' : ''}` },
-            h('div', { class: 'c-slot slot' }, SLOT_NAMES[slot] ?? slot),
-            h('div', { class: 'c-match' }, h('div', { class: 'versus' }, who(a), m.plannedWinner === a ? mark('winner', {}, true) : null, h('em', {}, 'vs'), who(b), m.plannedWinner === b ? mark('winner', {}, true) : null),
-              game!.called?.week === game!.world.week + 1 && game!.called.which === which && game!.called.id === m.id ? h('span', { class: 'badge mine', id: 'call-mark' }, 'your call') : null,
-              ((sa, sb) => (sa && sa === sb ? mark('sides', { side: sa }) : null))(game!.world.wrestlers[a]?.alignment, game!.world.wrestlers[b]?.alignment),
-              belt && carriesTitle(m, belt) ? h('span', { class: 'badge title-badge', id: id('title-badge') }, ic('trophy', 12), belt.holder === null ? `For the vacant ${belt.name}` : `${nameOf(belt.holder)} defends the ${belt.name}`) : null,
-              belt && carriesTitle(m, belt) && m.finish === 'dq' ? h('span', { class: 'note', id: id('title-dq') }, belt.holder === null ? ' A DQ leaves the title vacant.' : ' A DQ keeps the title with the champion.') : null,
-              // The stipulation on the row, so a card the owner edits here shows what it's booked as (final review).
-              m.stip ? h('span', { class: 'badge stip-badge', id: id('stip') }, STIPULATION_RULES[m.stip].name, m.falls ? ` · ${m.falls === '1-1' ? 'a fall apiece' : m.falls === '2-0' ? 'straight falls' : 'two falls to one'}` : '') : null,
-              boutAttraction(m, game!.world.week + 1) ? h('span', { class: 'badge attraction-badge', id: id('attraction'), title: attractionOf(boutAttraction(m, game!.world.week + 1)!)!.hook }, ic('star', 12), 'Special attraction') : null,
-              // The feud and the promos on one line under the pairing (D191).
-              h('div', { class: 'meta' }, h('span', { id: id('story') }, boutStory(which, i)),
-                promoRules ? null : (segAt.get(m.id) ?? []).map((sg) => h('span', { class: 'bout-promo', id: id(`promo-${sg.id}`) }, promoWords(sg)))),
-              crowds && crowds.at === m.id ? h('p', { class: 'bout-says', id: 'booker-crowds' }, h('b', {}, `${Cap(bookerName())}: `), `"${crowds.say}"`) : null),
-            h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
-              h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
-                [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
-            h('div', { class: 'c-fin' }, h('label', { class: 'cell-label', for: id('finish') }, 'Finish'),
-              h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => editFinish(x, (e.target as HTMLSelectElement).value as FinishType)) },
-                // Under the finishes rules (D207) a time-limit draw too, never on a blowoff; a stipulation keeps its finishes.
-                (game!.world.finishes && !m.blowoff ? ['clean', 'dirty', 'dq', 'draw'] as const : ['clean', 'dirty', 'dq'] as const)
-                  .map((f) => ((off) => h('option', { value: f, selected: m.finish === f, disabled: off }, `${f === 'draw' ? 'time-limit draw' : FINISH_WORDS[f]}${off ? ` (not in a ${STIPULATION_RULES[m.stip!].name.toLowerCase()})` : ''}`))(!!m.stip && !STIPULATION_RULES[m.stip].finishes.includes(f))))),
-            h('div', { class: 'c-min' }, h('label', { class: 'cell-label', for: id('minutes') }, 'Minutes'),
-              h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: minutesFloor(m), max: 60, step: 1, inputmode: 'numeric',
-                value: badMinutes.get(id('minutes')) ?? m.minutes, 'aria-invalid': String(badMinutes.has(id('minutes'))), 'aria-describedby': id('minutes-error'), oninput: onMinutes(which, m.id, id('minutes')) }),
-              h('span', { class: 'unit', 'aria-hidden': 'true' }, 'min')),
-            big ? h('div', { class: 'c-blow' },
-              h('label', { title: canBlow ? 'End this feud tonight' : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
-                // No feud ready to end tonight (audit pass 2): the note beside says where it stands, no greyed box.
-                !canBlow && m.blowoff !== true ? null : h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
-                !canBlow && m.blowoff !== true ? null : h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Blowoff')),
-              canBlow ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Eligible') : h('span', { class: 'note' }, prog ? `${prog.weeks} of ${C.BLOWOFF_MIN_WEEKS} wk` : 'No feud'),
-              // A title bout it can't be (audit pass 2): the reason beside the box, linked to the swap that makes it one.
-              belt ? ((off, noChamp) => [h('label', off ? {} : { title: belt.holder === null ? 'Put the vacant championship on the line: a clean or dirty win takes it' : 'Put the championship on the line: it changes hands only on a clean or dirty win' },
-                h('input', { type: 'checkbox', id: id('title'), 'aria-label': `${label}: title match`, disabled: off, ...(off ? { 'aria-describedby': `why-${id('title')}` } : {}), checked: carriesTitle(m, belt), onchange: (e: Event) => edit(which, (list) => setTitleBout(list, m.id, (e.target as HTMLInputElement).checked, belt)) }),
-                h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Title')),
-                off ? whyNote(id('title'), noChamp ? 'Champion isn\'t in this bout' : `Only eligible wrestlers compete for the ${belt.name}`, noChamp ? () => { openBout = id(''); focusAfter = id('swap0'); render(); } : undefined) : null])(
-                !canBeTitleBout(belt, card.kind, m) && !carriesTitle(m, belt), !(belt.eligible && !m.wrestlers.every((x) => belt.eligible!.includes(x)))) : null) : null,
-            h('div', { class: 'c-edit' }, h('button', { class: 'ghost more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), 'aria-label': `${label}: ${open ? 'close' : 'swap or move'}`, onclick: () => { openBout = open ? null : id(''); render(); } }, ic(open ? 'back' : 'edit', 13), open ? 'Close' : 'Change')),
-            h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, minutesWords(m)),
-            h('div', { class: 'warns', id: id('warn'), 'aria-live': 'polite' }, warnNodes(warns.get(i))),
-            h('div', { class: 'extra', id: id('extra'), hidden: !open },
-              boutJob(card, m, slot),
-              level() === 'easy' && !blind() ? h('p', { class: 'note num', id: id('centre') }, centreLine(which, i)) : null,
-              h('div', { class: 'swaps' }, ([0, 1] as const).map((k) => {
-                // Only the replaced wrestler's division can come in, from the bench or by trade (D144): a trade then
-                // keeps both bouts within their divisions.
-                const opts = roster.filter((r) => r.id !== m.wrestlers[1 - k] && canMeet(r.id, m.wrestlers[k]));
-                const free = opts.filter((r) => !boutOf.has(r.id) || r.id === m.wrestlers[k]), trade = opts.filter((r) => boutOf.has(r.id) && r.id !== m.wrestlers[k]);
-                return h('label', { class: 'field' }, h('span', { class: 'label' }, `Replace ${nameOf(m.wrestlers[k])}`),
-                  h('select', { id: id(`swap${k}`), 'aria-label': `${label}: replace ${nameOf(m.wrestlers[k])}`, onchange: (e: Event) => swapIn(which, m.id, k, (e.target as HTMLSelectElement).value) },
-                    h('optgroup', { label: 'Available' }, free.map((r) => option(r, k))),
-                    trade.length ? h('optgroup', { label: 'Trade with another bout' }, trade.map((r) => option(r, k))) : null),
-                  mixedGame() ? h('span', { class: 'note', id: id(`swap${k}-division`) }, `From the ${DIVISION_WORDS[divOfId(m.wrestlers[k])]} only`) : null);
-              })),
-              h('div', { class: 'row' },
-                h('button', { id: id('up'), disabled: i === ms.length - 1, 'aria-label': `${label}: move up the card`, onclick: () => edit(which, (list) => swap(list, i, i + 1)) }, '↑ Move up'),
-                h('button', { id: id('down'), disabled: i === 0, 'aria-label': `${label}: move down the card`, onclick: () => edit(which, (list) => swap(list, i, i - 1)) }, '↓ Move down'),
-                h('span', { class: 'note' }, 'A trade swaps the two wrestlers between bouts; a swap calls off any blowoff in both.'))));
-        }),
+      warnBox(which, warns),
+      h('div', { class: `lineup${big ? '' : ' loop'}`, onkeydown: (e: KeyboardEvent) => {
+          // Escape closes the open row back to its button; it goes no further only when a row was open.
+          if (e.key !== 'Escape' || openRow?.which !== which) return;
+          e.stopPropagation();
+          focusAfter = rowButtonId(which, openRow.key); openRow = null; rowChange = null; render();
+        } },
+        promoRules ? h('div', { class: 'promo-add top' }, h('button', { class: 'link', id: `${which}-add-promo`, onclick: () => addPromo(which, addIndex('top', 0, rowsNow.length)) }, '+ Add a promo')) : null,
+        ...(promoRules ? promoLineup(which, boutRow) : ms.map(boutRow).reverse()),
         !promoRules && loose.length ? h('p', { class: 'bout-promo loose', id: `${which}-promos-loose` }, loose.map(promoWords).join(' · ')) : null));
   };
   // ---- building a card bout by bout (D122, I120) ----
@@ -12031,7 +12081,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   /** The call is on screen (BACKLOG 78): it stands alone, without the builder's notes around it. */
   const callShown = !!builds[active]?.call, callOpen = calling();
   // Nothing to restore while the cards are his (audit pass 2): not drawn greyed, hidden until they differ.
-  const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', hidden: unchanged, onclick: () => { game!.draft = null; delete game!.called; delete builds.promos; openPromo = null; badMinutes.clear(); cardsNotice = ''; openCall(d); commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, `Restore ${bookerName()}'s card${latest().big ? 's' : ''}`);
+  const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', hidden: unchanged, onclick: () => { game!.draft = null; delete game!.called; delete builds.promos; openRow = null; badMinutes.clear(); cardsNotice = ''; openCall(d); commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, `Restore ${bookerName()}'s card${latest().big ? 's' : ''}`);
   /** Review changes, and while it's held, why, beside it in the menu with a link to what frees it (audit pass 2). */
   const approveButton = (inBuild: boolean): HTMLElement => {
     const p = inBuild ? null : rules.problem(), off = inBuild || approvalBlocked();
