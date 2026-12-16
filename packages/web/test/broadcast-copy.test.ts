@@ -1,6 +1,6 @@
 /** The broadcast desk's words (the text pilot, TEXT-PLAN §4): choices named by what they do, audiences against a target. */
 import { describe, expect, it } from 'vitest';
-import { choiceTitle, reachText } from '../src/broadcast-copy';
+import { airNote, airWhen, choiceTitle, reachText } from '../src/broadcast-copy';
 
 describe('the broadcast desk', () => {
   it('names each choice by what it does', () => {
@@ -16,5 +16,12 @@ describe('the broadcast desk', () => {
     expect(reachText({ low: 21.1, high: 23.4 }, 22.5)).toBe('21.1–23.4, can reach 22.5');
     expect(reachText({ low: 22.6, high: 24 }, 22.5)).toBe('22.6–24.0, clears 22.5');
     expect(reachText({ low: 19, high: 19 }, null)).toBe('19.0');
+  });
+  it('a station goes out live on the loop night; a network airs in its slot, taped on the loop night (the TV audit)', () => {
+    expect(airWhen(null, 'Monday', 'Harbor City')).toBe('goes out live Monday from Harbor City');
+    expect(airWhen('Saturday 7:00–8:00 p.m.', 'Monday', 'Harbor City')).toBe('goes out Saturday 7:00–8:00 p.m., taped Monday in Harbor City');
+    expect(airWhen('Saturday 11:00–11:30 p.m.', 'Tuesday', null)).toBe('goes out Saturday 11:00–11:30 p.m., taped Tuesday');
+    expect(airNote(null, 'Mon', 'Harbor City')).toBe('Live Mon from Harbor City');
+    expect(airNote('Saturday 7:00–8:00 p.m.', 'Mon', 'Harbor City')).toBe('Taped Mon in Harbor City for Saturday 7:00–8:00 p.m.');
   });
 });

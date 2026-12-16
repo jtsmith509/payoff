@@ -85,7 +85,7 @@ import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
 import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
-import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
+import { airNote, airWhen, choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -8496,7 +8496,7 @@ function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
   // The Channel 6 review: what aired, how it drew against the station's bar, and one reason, before the money.
   return h('p', { class: 'tv-line', id }, ic('tv', 14), ' ', h('b', {}, `${t.station} aired ${aired}. `),
     h('span', { class: 'num' }, `Audience ${e.audience.toFixed(1)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `,
-    h('span', { class: 'note' }, `Live ${e.day} from ${e.town}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
+    h('span', { class: 'note' }, `${airNote(t.slot ?? (t.network ? game?.world.tv?.network?.slot.label ?? null : null), e.day, e.town)}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
 }
 /** The one reason an episode drew what it did (the Channel 6 review), from the station's own sum (D166). */
 function tvReason(e: NonNullable<WeekTv['episode']>): string {
@@ -13596,7 +13596,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   };
   const line = (p: BroadcastPick) => [boutLine(p), p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
   return h('div', { class: 'stack', id: 'broadcast' },
-    h('p', { class: 'lead' }, `${tv.network ? Cap(tv.network.name) : tv.station.name} goes out live ${night ? dayName(nightDate(wk, night.day)) : 'on the loop card\'s first night'}${town ? ` from ${town}` : ''} for ${what}: ${hour ? `${tv.network!.slot.label}, two bouts and one interview` : 'one bout and one interview'} from the loop card.`),
+    h('p', { class: 'lead' }, `${tv.network ? Cap(tv.network.name) : tv.station.name} ${airWhen(tv.network?.slot.label ?? null, night ? dayName(nightDate(wk, night.day)) : 'on the loop card\'s first night', town ?? null)} for ${what}: ${hour ? 'two bouts and one interview' : 'one bout and one interview'} from the loop card.`),
     h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { class: 'label', id: 'broadcast-phase' }, phase.label), ` · broadcast ${ep}`, status.filter(Boolean).map((x) => ` · ${x}`)),
       phase.note && !phase.judged ? h('p', { class: 'note' }, phase.note) : null,
       needs ? h('p', { id: 'broadcast-need' }, needs) : null,

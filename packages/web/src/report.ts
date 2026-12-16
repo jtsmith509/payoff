@@ -141,6 +141,8 @@ export interface WeekTv {
   station: string;
   /** Aired on a network deal (D197): no station's bar to meet. */
   network?: boolean;
+  /** The network's Saturday slot the week's broadcast aired in (the TV audit): it was taped on the loop card's night. */
+  slot?: string;
   episode?: {
     day: string; town: string; pickedBy: 'owner' | 'booker';
     bout: { a: string; b: string; winner: string | null; finish: string; stars: number | null; decisive: boolean } | null;
@@ -457,7 +459,7 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
     date: dateFull(nightDate(week, 'Mon')), subject, paragraphs, taken: dir.taken,
   }));
   const letters: MailItem[] = [];
-  const week: WeekTv = { station, ...(network ? { network: true } : {}) };
+  const week: WeekTv = { station, ...(network ? { network: true, slot: after.tv!.network!.slot.label } : {}) };
   if (offer) {
     const p = offer.payload as { reach: Record<string, number>; offered?: number; from: number; review: number; decide: number; until: number; production: number; pilotFee: number; fee: number };
     const towns = Object.entries(p.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => townIn(after, id));

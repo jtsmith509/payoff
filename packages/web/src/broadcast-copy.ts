@@ -12,3 +12,13 @@ export function reachText(range: { low: number; high: number }, target: number |
   const t = String(target);
   return range.high < target ? `${r}, short of ${t}` : range.low >= target ? `${r}, clears ${t}` : `${r}, can reach ${t}`;
 }
+
+/**
+ * When the broadcast goes out (the TV audit): a station's goes out live on the loop card's night; a network's airs in its
+ * Saturday slot, taped on that night. `slot` is the network slot's label, null for a station's deal.
+ */
+export const airWhen = (slot: string | null, day: string, town: string | null): string =>
+  slot ? `goes out ${slot}, taped ${day}${town ? ` in ${town}` : ''}` : `goes out live ${day}${town ? ` from ${town}` : ''}`;
+/** The same in a week's results: "Live Mon from Harbor City", or "Taped Mon in Harbor City for Saturday 7:00–8:00 p.m.". */
+export const airNote = (slot: string | null, day: string, town: string): string =>
+  slot ? `Taped ${day} in ${town} for ${slot}` : `Live ${day} from ${town}`;
