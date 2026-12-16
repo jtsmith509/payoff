@@ -106,14 +106,14 @@ describe('the words', () => {
     starPower: 2.2, targetStarPower: -1.1, feud: 'cooled', face: 0, heel: 0.3, ...x,
   });
   it('a result line says what it did to the speaker, the feud and the target', () => {
-    expect(promoResultLine(effect({}), nameOf, 'standard')).toBe('The Weasel\'s promo: his Star Power +2; the feud cooled; Sunny Sam Hale −1 Star Power');
-    expect(promoResultLine(effect({ focus: 'match', starPower: 0.4, targetStarPower: 0, feud: 'built' }), nameOf, 'easy')).toBe('The Weasel\'s promo: his Star Power +0.4; the feud built');
-    expect(promoResultLine(effect({ targetId: null, targetStarPower: 0, feud: 'none' }), nameOf, 'standard')).toBe('The Weasel\'s promo: his Star Power +2');
+    expect(promoResultLine(effect({}), nameOf, 'standard')).toBe('The Weasel\'s promo: Star Power +2; the feud cooled; Sunny Sam Hale −1 Star Power');
+    expect(promoResultLine(effect({ focus: 'match', starPower: 0.4, targetStarPower: 0, feud: 'built' }), nameOf, 'easy')).toBe('The Weasel\'s promo: Star Power +0.4; the feud built');
+    expect(promoResultLine(effect({ targetId: null, targetStarPower: 0, feud: 'none' }), nameOf, 'standard')).toBe('The Weasel\'s promo: Star Power +2');
   });
   it('on Hard the numbers become words', () => {
-    expect(promoResultLine(effect({}), nameOf, 'hard')).toBe('The Weasel\'s promo: his Star Power up a little; the feud cooled; Sunny Sam Hale down a little');
-    expect(promoResultLine(effect({ starPower: 6, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: his Star Power up a lot');
-    expect(promoResultLine(effect({ starPower: 0.01, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: his Star Power unchanged');
+    expect(promoResultLine(effect({}), nameOf, 'hard')).toBe('The Weasel\'s promo: Star Power up a little; the feud cooled; Sunny Sam Hale down a little');
+    expect(promoResultLine(effect({ starPower: 6, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: Star Power up a lot');
+    expect(promoResultLine(effect({ starPower: 0.01, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: Star Power unchanged');
     expect(starPowerText(0.26)).toBe('+0.3');
     expect(starPowerText(-1.6)).toBe('−2');
     expect(starPowerText(0.02)).toBe('+0');
@@ -161,13 +161,13 @@ describe('the promo ends on the page (D218)', () => {
   });
   it('the result line names the lift where it landed', () => {
     expect(promoResultLine(effect({ at: 'before', anchorId: 'm1', opened: 0.0214 }), nameOf, 'standard', townOf))
-      .toBe('The Weasel\'s promo: his Star Power +0.4; the feud built; opened the show, first bout +0.02★');
+      .toBe('The Weasel\'s promo: Star Power +0.4; the feud built; opened the show, first bout +0.02★');
     expect(promoResultLine(effect({ closed: { lift: 0.02, towns: ['t1', 't2'] } }), nameOf, 'easy', townOf))
-      .toBe('The Weasel\'s promo: his Star Power +0.4; the feud built; closed the show, next crowd +2% in Millbrook and Eastport');
+      .toBe('The Weasel\'s promo: Star Power +0.4; the feud built; closed the show, next crowd +2% in Millbrook and Eastport');
     expect(promoResultLine(effect({ at: 'before', anchorId: 'm1', opened: 0.0214 }), nameOf, 'hard', townOf))
-      .toBe('The Weasel\'s promo: his Star Power up a little; the feud built; opened the show, warmed the house for the first bout');
+      .toBe('The Weasel\'s promo: Star Power up a little; the feud built; opened the show, warmed the house for the first bout');
     expect(promoResultLine(effect({ closed: { lift: 0.02, towns: ['t3'] } }), nameOf, 'hard', townOf))
-      .toBe('The Weasel\'s promo: his Star Power up a little; the feud built; closed the show, sent the crowd home wanting the next show');
+      .toBe('The Weasel\'s promo: Star Power up a little; the feud built; closed the show, sent the crowd home wanting the next show');
     // Without a town namer the IDs stand; a promo that didn't go on lifted nothing.
     expect(promoResultLine(effect({ closed: { lift: 0.02, towns: ['t3'] } }), nameOf, 'standard')).toMatch(/next crowd \+2% in t3$/);
     expect(promoResultLine(effect({ ran: false, nights: 0, starPower: 0, feud: 'none', opened: 0 }), nameOf, 'standard')).toBe('The Weasel\'s promo didn\'t go on: The Weasel wasn\'t there');

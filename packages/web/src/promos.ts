@@ -145,14 +145,14 @@ const signed = starPowerText;
 const muchly = (x: number): string => (Math.abs(x) < 0.05 ? 'unchanged' : `${x < 0 ? 'down' : 'up'} ${Math.abs(x) >= 3 ? 'a lot' : 'a little'}`);
 
 /**
- * What a promo did, for the results: "The Weasel's promo: his Star Power +2; the feud cooled; Sunny Sam Hale −1 Star
+ * What a promo did, for the results: "The Weasel's promo: Star Power +2; the feud cooled; Sunny Sam Hale −1 Star
  * Power". On Hard the numbers are words ("up a little", "down a lot").
  */
 export function promoResultLine(e: PromoEffect, nameOf: (id: string) => string, level: Difficulty, townOf: (id: string) => string = (id) => id): string {
   const who = nameOf(e.wrestlerId);
   if (!e.ran) return `${who}'s promo didn't go on: ${who} wasn't there`;
   const hard = level === 'hard';
-  const parts = [`his Star Power ${hard ? muchly(e.starPower) : signed(e.starPower)}`];
+  const parts = [`Star Power ${hard ? muchly(e.starPower) : signed(e.starPower)}`];
   if (e.feud !== 'none') parts.push(`the feud ${e.feud}`);
   if (e.targetId && e.targetStarPower !== 0) parts.push(`${nameOf(e.targetId)} ${hard ? muchly(e.targetStarPower) : `${signed(e.targetStarPower)} Star Power`}`);
   // The promo ends (D218): the lift where it landed.
