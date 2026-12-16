@@ -26,10 +26,10 @@ const index = existsSync(join(DERIVED, 'index.json'))
 const entry = (id: string) => index?.scenes.find((s) => s.id === id);
 
 describe('the scene copies', () => {
-  it('packs the eighteen scenes of batches 1–4, sorted', () => {
+  it('packs the twenty scenes of batches 1–4 and the Regulars, sorted', () => {
     expect([...SCENE_IDS].sort()).toEqual(['arena-inside', 'bld-cedar-falls-legion', 'bld-fairview-arena', 'bld-lone-pine-grange',
       'bld-millbrook-armory', 'card-stock', 'champion-frame', 'classic-sheet', 'classic-skyline', 'clipping-apron', 'courier-ring',
-      'harbor-venue', 'marquee-close', 'road', 'small-hall', 'title', 'wall-bare', 'wallpaper']);
+      'harbor-venue', 'marquee-close', 'road', 'small-hall', 'title', 'title-tall', 'tv-parlor', 'wall-bare', 'wallpaper']);
     expect(index?.version).toBe(1);
     expect(index?.scenes.map((s) => s.id)).toEqual([...SCENE_IDS].sort());
   });
@@ -95,14 +95,14 @@ describe('the packed scenes (the page carries them)', () => {
   it('is the empty set when nothing has been derived', () => {
     expect(packScenes(mkdtempSync(join(tmpdir(), 'scenes-')))).toBe('{"version":1,"scenes":[]}');
   });
-  it('holds the eighteen scenes as WebP data URLs, inside the scene budget', () => {
+  it('holds the twenty scenes as WebP data URLs, inside the scene budget', () => {
     expect(SCENE_BUDGET).toBe(1_310_720);
     const json = packScenes(DERIVED);
     expect(json.length).toBeLessThanOrEqual(SCENE_BUDGET);
     expect(json).not.toContain('</');
     const d = JSON.parse(json) as { version: number; scenes: { id: string; base: string; variants: Record<string, string>; layers: Record<string, { href: string; bounds: Box }>; text: Record<string, unknown> }[] };
     expect(d.version).toBe(1);
-    expect(d.scenes).toHaveLength(18);
+    expect(d.scenes).toHaveLength(20);
     const webp = /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/;
     for (const s of d.scenes) {
       expect(s.base).toMatch(webp);
@@ -110,5 +110,17 @@ describe('the packed scenes (the page carries them)', () => {
       for (const l of Object.values(s.layers)) { expect(l.href).toMatch(webp); expect(l.bounds).toHaveLength(4); }
     }
     expect(d.scenes.find((s) => s.id === 'road')!.text).toEqual(entry('road')!.text);
+  });
+});
+
+describe('the Regulars\' scenes', () => {
+  it('packs title-tall and tv-parlor within the budget', () => {
+    expect(SCENE_SCALE('title-tall')).toBe(0.5);
+    expect(SCENE_SCALE('tv-parlor')).toBe(0.75);
+    const d = JSON.parse(packScenes(DERIVED)) as { scenes: { id: string; window?: Box }[] };
+    expect(d.scenes.map((s) => s.id)).toEqual(expect.arrayContaining(['title-tall', 'tv-parlor']));
+    expect((entry('tv-parlor') as Indexed & { window?: Box }).window).toEqual([681 / 4, 207 / 4, 549 / 4, 422 / 4]);
+    expect(entry('title-tall')!.units).toEqual([680, 510]);
+    expect(packScenes(DERIVED).length).toBeLessThanOrEqual(SCENE_BUDGET);
   });
 });

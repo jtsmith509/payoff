@@ -499,6 +499,34 @@
    "text": {}
   },
   {
+   "id": "title-tall",
+   "units": [
+    680,
+    510
+   ],
+   "base": "title-tall.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "tv-parlor",
+   "units": [
+    480,
+    288
+   ],
+   "base": "tv-parlor.webp",
+   "variants": {},
+   "layers": {},
+   "text": {},
+   "window": [
+    170.25,
+    51.75,
+    137.25,
+    105.5
+   ]
+  },
+  {
    "id": "wall-bare",
    "units": [
     100,

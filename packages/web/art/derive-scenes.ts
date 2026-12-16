@@ -11,17 +11,18 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The scenes the page draws: batches 1–3 and batch 4 (the wall and the paper). The references (`harbor-venue-a`, `-b`)
+ * The scenes the page draws: batches 1–3, batch 4 (the wall and the paper) and the Regulars (the tall title, the parlor). The references (`harbor-venue-a`, `-b`)
  * and the belt master aren't packed.
  */
 export const SCENE_IDS = [
   'title', 'harbor-venue', 'arena-inside', 'marquee-close', 'road', 'small-hall',
   'bld-millbrook-armory', 'bld-fairview-arena', 'bld-cedar-falls-legion', 'bld-lone-pine-grange', 'courier-ring',
   'wall-bare', 'wallpaper', 'champion-frame', 'clipping-apron', 'classic-skyline', 'classic-sheet', 'card-stock',
+  'title-tall', 'tv-parlor',
 ] as const;
 
-/** The copy's size as a share of the master's: the title is shown large but never past 680 units. */
-export const SCENE_SCALE = (id: string): number => (id === 'title' ? 0.5 : 0.75);
+/** The copy's size as a share of the master's: the two titles are shown large but never past 680 units. */
+export const SCENE_SCALE = (id: string): number => (id === 'title' || id === 'title-tall' ? 0.5 : 0.75);
 
 const QUALITY = 80;
 const UNIT = 4;

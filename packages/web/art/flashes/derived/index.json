@@ -5038,6 +5038,70 @@
      }
     }
    }
+  },
+  "crowd-hush": {
+   "id": "crowd-hush",
+   "kind": "insert",
+   "hit": 0,
+   "sound": "hush",
+   "base": {
+    "file": "crowd-hush.3ecc5fce.webp",
+    "src": {
+     "x": 0,
+     "y": 0,
+     "w": 720,
+     "h": 432
+    },
+    "at": [
+     0,
+     0
+    ]
+   },
+   "thin": {
+    "file": "crowd-hush.3ecc5fce.webp",
+    "src": {
+     "x": 722,
+     "y": 0,
+     "w": 720,
+     "h": 432
+    },
+    "at": [
+     0,
+     0
+    ]
+   }
+  },
+  "crowd-two": {
+   "id": "crowd-two",
+   "kind": "insert",
+   "hit": 0.06,
+   "sound": "groan",
+   "base": {
+    "file": "crowd-two.36cf3523.webp",
+    "src": {
+     "x": 0,
+     "y": 0,
+     "w": 720,
+     "h": 432
+    },
+    "at": [
+     0,
+     0
+    ]
+   },
+   "thin": {
+    "file": "crowd-two.36cf3523.webp",
+    "src": {
+     "x": 722,
+     "y": 0,
+     "w": 720,
+     "h": 432
+    },
+    "at": [
+     0,
+     0
+    ]
+   }
   }
  }
 }

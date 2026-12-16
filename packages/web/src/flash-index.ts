@@ -5,7 +5,7 @@
  */
 import type { Build, FigureBuild, Layer } from './finish-plan';
 
-export type FlashId = 'lockup' | 'strike' | 'hold' | 'nearfall' | 'comeback' | 'cheat' | 'bell' | 'chop' | 'mat' | 'count' | 'crowd';
+export type FlashId = 'lockup' | 'strike' | 'hold' | 'nearfall' | 'comeback' | 'cheat' | 'bell' | 'chop' | 'mat' | 'count' | 'crowd' | 'crowd-hush' | 'crowd-two';
 /** One fighter's cut-in: ink with its skin and trunks tints, and the women's version. */
 export interface InsertPart { ink: Layer; skin?: Layer; trunks?: Layer; w?: { ink: Layer; skin?: Layer; trunks?: Layer } }
 export interface FlashFrame {

@@ -836,6 +836,56 @@
           "blob": "ff8459af71ae27d1d789e6d017528fff5e27d2dc"
         }
       ]
+    },
+    {
+      "id": "count-1",
+      "version": "B",
+      "file": "b/count-1.mp3",
+      "master": "b/count-1.wav",
+      "seconds": 0.975,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
+    },
+    {
+      "id": "count-2",
+      "version": "B",
+      "file": "b/count-2.mp3",
+      "master": "b/count-2.wav",
+      "seconds": 1.775,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
+    },
+    {
+      "id": "pencil-tick",
+      "version": "B",
+      "file": "b/pencil-tick.mp3",
+      "master": "b/pencil-tick.wav",
+      "seconds": 0.61,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
+    },
+    {
+      "id": "turnstile",
+      "version": "B",
+      "file": "b/turnstile.mp3",
+      "master": "b/turnstile.wav",
+      "seconds": 1.08,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
+    },
+    {
+      "id": "wire-desk",
+      "version": "B",
+      "file": "b/wire-desk.mp3",
+      "master": "b/wire-desk.wav",
+      "seconds": 2.1,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
     }
   ],
   "sequences": [
