@@ -14,6 +14,17 @@ export function setSound(on: boolean, store: Pick<Storage, 'setItem'> | null = t
   try { store?.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* this session only */ }
 }
 
+/** What the Sound switch in Settings covers (Small fixes 224): the match show's sounds and the desk's own. */
+export const SOUND_SETTING_TEXT = 'The bell, the crowd and the cues in the match show; the turnstile at the box office and the wire desk on a telegram.';
+
+/** A desk sound once a week's file, per game (Small fixes 224): true the first time this run and week are seen. */
+export function firstForWeek(seen: Set<string>, run: string, week: number): boolean {
+  const key = `${run}\u0000${week}`;
+  if (seen.has(key)) return false;
+  seen.add(key);
+  return true;
+}
+
 /** The folder, by the flashes' rule: the site root on payoffwrestling.com and for a pinned `/b/<build>/` page, beside the page elsewhere. */
 export function soundBase(loc: { hostname: string; pathname?: string }): string {
   return flashBase(loc).replace(/flashes\/$/, 'sounds/');

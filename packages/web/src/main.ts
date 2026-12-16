@@ -35,7 +35,7 @@ import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flas
 import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
-import { makeMixer, playDesk, setSound, soundBase, soundOn, type Mixer } from './show-sound';
+import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn, type Mixer } from './show-sound';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
@@ -2909,7 +2909,7 @@ function settingsScreen(): HTMLElement[] {
     h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': `${id}-note`, onclick: () => { flip(); focusAfter = id; render(); } },
       h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
   const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
-    sw('sound-toggle', 'Sound', soundOn(), 'The bell, the crowd and the cues in the match show.', () => setSound(!soundOn())),
+    sw('sound-toggle', 'Sound', soundOn(), SOUND_SETTING_TEXT, () => setSound(!soundOn())),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
     h('p', { class: 'note' }, 'Kept in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
@@ -6011,8 +6011,8 @@ function uiSound(id: 'turnstile' | 'wire-desk'): void {
     void playDesk(showMixer(), id);
   } catch { /* silent */ }
 }
-/** The weeks whose box office has clicked the turnstile in this page life: once a week's file. */
-const turnstiled = new Set<number>();
+/** The weeks whose box office has clicked the turnstile in this page life, by game and week: once a week's file. */
+const turnstiled = new Set<string>();
 /** A bout's result line on the show, in the results table's words: who beat whom, the finish, the minutes. */
 function showResultLine(m: MatchLine): string {
   const who = m.winner ? `${m.winner} beat ${m.winner === m.a ? m.b : m.a}` : `${m.a} and ${m.b}`;
@@ -13253,7 +13253,7 @@ function nightRent(week: number, night: Night): number {
  * the last show in the same hall and its best house before tonight.
  */
 function boxOffice(r: WeekReport, night: Night, b: ShowBill): HTMLElement {
-  if (!turnstiled.has(r.week)) { turnstiled.add(r.week); uiSound('turnstile'); }
+  if (firstForWeek(turnstiled, game!.run?.id ?? String(game!.scenario.seed), r.week)) uiSound('turnstile');
   const here = (n: Night) => (night.townId && n.townId ? n.townId === night.townId : n.town === night.town);
   const earlier = game!.reports.filter((x) => x.week < r.week).flatMap((x) => x.nights.filter(here).map((n) => ({ week: x.week, n })));
   const last = earlier.at(-1);
