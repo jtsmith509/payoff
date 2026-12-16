@@ -443,7 +443,7 @@ async function toFallsShow(browser, { viewport = null, score = '2-1' } = {}) {
   await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
   await page.evaluate(() => {
     window.__soundLog = []; window.__frames = [];
-    new MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'ms-canvas') window.__frames.push(m.target.getAttribute('data-frame')); })
+    new window.MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'ms-canvas') window.__frames.push(m.target.getAttribute('data-frame')); })
       .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-frame'] });
   });
   for (let k = 0; k < 14 && !(await page.$('#match-show')); k++) {
@@ -16948,7 +16948,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const fig = document.querySelector('figure[id$="-parlor"]'), line = document.querySelector('[id$="tv-line"]');
       const r = (e) => e?.getBoundingClientRect();
       const f = r(fig), l = r(line);
-      return { fig: !!fig, id: fig?.id ?? '', before: !!fig && !!line && !!(fig.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING),
+      return { fig: !!fig, id: fig?.id ?? '', before: !!fig && !!line && !!(fig.compareDocumentPosition(line) & window.Node.DOCUMENT_POSITION_FOLLOWING),
         caption: fig?.querySelector('figcaption')?.textContent ?? '', label: fig?.getAttribute('aria-label') ?? '', guest: !!fig?.querySelector('image.tv-guest'),
         tall: f && l ? Math.max(f.bottom, l.bottom) - Math.min(f.top, l.top) : null, wide: f ? f.width : 0, sw: document.scrollingElement.scrollWidth, iw: window.innerWidth,
         station: line?.textContent.match(/^\s*(.+?) aired /)?.[1] ?? '', talk: line?.textContent.match(/, and (.+?) talking/)?.[1] ?? '' };
