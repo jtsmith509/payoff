@@ -14523,7 +14523,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 237. Free agents at 360 px (Management at 360, D227): two-line rows, no table, nothing wider than the phone; the
   // controls at least 44 px tall; line 2 the grades; Sign works on the row; Sort bolds the sorted figure (appended when
-  // line 2 lacks it); Compare shows today's table, survives a reload, and Rows comes back; turning the phone to 900 px
+  // line 2 lacks it); Compare shows today's table with its view's own sort (Version 226), survives a reload, and Rows comes back; turning the phone to 900 px
   // keeps the search and its count; and at 1100 px nothing changes: no toggle, no Sort, the table.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -14557,7 +14557,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const age = await page.$$eval('#free-agents .phone-rows > li .pr-line', (ls) => ls.map((l) => { const b = l.querySelectorAll('b'); const last = l.lastElementChild; return b.length === 1 && last === b[0] ? b[0].textContent : null; }));
     await page.click('#free-agents-view-compare');
     await allColumns(page); // audit pass 3: Compare shows the view's columns; Age is in Scouting and All attributes
-    const cmp = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), rows: !!document.querySelector('#free-agents .phone-rows'), sort: document.querySelector('#free-agents th:has(#free-agents-sort-age)')?.getAttribute('aria-sort') ?? null, sel: !!document.getElementById('free-agents-sort')?.offsetParent }));
+    const cmp = await page.evaluate(() => ({ table: !!document.querySelector('#free-agents table'), rows: !!document.querySelector('#free-agents .phone-rows'), sort: document.querySelector('#free-agents th[aria-sort]')?.getAttribute('aria-sort') ?? null, sel: !!document.getElementById('free-agents-sort')?.offsetParent }));
     await page.reload();
     await continueRun(page);
     await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
@@ -16740,9 +16740,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok = out.rows > 0 && out.menus === 0 && !!out.sheet && out.sheet.turn && out.sheet.close && !!out.closed && out.closed[0] && out.closed[1] === `roster-board-row-${id}` && out.sw[0] <= out.sw[1];
     check(ok && out.errors.length === 0, `Talent on a phone: no ⋯, a tap opens the sheet, Close returns to the row, no sideways scroll (${JSON.stringify(out)})`);
   }
-  // 265. Talent's views keep the list's order (audit pass 3 review): a view without the sorted column still sorts by it
-  // (roster by Star Power in Scouting, free agents by Ring in Booking), in the same order the All view shows, with no
-  // arrow on Wrestler; and on territory 24 a wrestler already in a feud gets no Start a feud button, with the reason
+  // 265. Talent's views show their own sort (Version 226 replaced audit pass 3's carried order): Scouting by Potential,
+  // free agents' Booking by Star Power, each with its arrow, none on Wrestler; and on territory 24 a wrestler already in a feud gets no Start a feud button, with the reason
   // beside it, while a free one gets the button.
   {
     const out = {};
@@ -16758,6 +16757,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.click('#talent-view-scouting');
     out.scouting = await order('roster-board');
     out.scoutingArrow = await nameSort('roster-board');
+    const sorted = (b) => page.evaluate((x) => { const th = document.querySelector(`#${x} th[aria-sort]`); return th ? `${th.querySelector('button')?.id.replace(`${x}-sort-`, '')}:${th.getAttribute('aria-sort')}` : null; }, b);
+    out.scoutingSort = await sorted('roster-board');
     await page.raw.click('#talent-view-all');
     out.rosterAll = await order('roster-board');
     // Every roster row's panel: its Feud line, and whether Start a feud is offered (or why not).
@@ -16777,17 +16778,19 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.waitForSelector('#free-agents', { timeout: 10000 });
     out.freeBooking = await order('free-agents');
     out.freeArrow = await nameSort('free-agents');
+    out.freeSort = await sorted('free-agents');
     await page.raw.click('#talent-view-all');
     out.freeAll = await order('free-agents');
     out.errors = errors;
     await ctx.close();
     const same = (a, b) => a.length > 1 && JSON.stringify(a) === JSON.stringify(b);
-    const ok1 = same(out.scouting, out.rosterAll) && out.scoutingArrow === null;
-    const ok2 = same(out.freeBooking, out.freeAll) && out.freeArrow === null;
+    // Version 226: a view shows its own sort (Scouting by Potential, free agents' Booking by Star Power), never another's.
+    const ok1 = out.scouting.length > 1 && out.scoutingArrow === null && out.scoutingSort === 'pot:descending';
+    const ok2 = out.freeBooking.length > 1 && out.freeArrow === null && out.freeSort === 'star:descending';
     const feuding = out.feuds.filter((f) => f.feud && f.feud !== 'None');
     const ok3 = feuding.length > 0 && feuding.every((f) => !f.btn && !!f.why) && out.feuds.some((f) => f.btn);
     check(ok1 && ok2 && ok3 && out.errors.length === 0,
-      `Talent's views keep the order: roster Scouting as All ${ok1}, free agents Booking as All ${ok2}; no Start a feud for a feuding wrestler, with why ${ok3} (${JSON.stringify(out)})`);
+      `Talent's views show their own sort: roster Scouting by Potential ${ok1}, free agents Booking by Star Power ${ok2}; no Start a feud for a feuding wrestler, with why ${ok3} (${JSON.stringify(out)})`);
   }
   // 266. A phone's Start a feud leaves Talent with nothing picked (audit pass 3 review, territory 24): coming back to
   // Talent shows the rows, not the sheet.
@@ -17233,6 +17236,62 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `Play Ahead's recap says what aired each week it played, and the audience (${JSON.stringify({ seen, errors })})`);
   }
 
+  // 277. Every view keeps its own visible sort (Version 226, the Polish Audit: Contracts' Pay/wk order carried into
+  // Scouting with no arrow). Contracts sorted by Pay/wk low to high; Scouting shows its own sort, Potential
+  // high to low, with the arrow; back on Contracts, Pay/wk low to high again. Typing in the search leaves the sort alone.
+  // Free agents in Scouting, Potential low to high: an unscouted "?" comes after every graded row. The draft's Star Power
+  // header says what it shows: descending when the first row is the larger.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster');
+    await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+    const active = (b) => page.evaluate((x) => [...document.querySelectorAll(`#${x} th[aria-sort]`)].map((th) => `${th.querySelector('button')?.id.replace(`${x}-sort-`, '')}:${th.getAttribute('aria-sort')}:${/[▲▼]/.exec(th.textContent)?.[0] ?? ''}`), b);
+    await page.raw.click('#talent-view-contracts');
+    await page.raw.click('#roster-board-sort-pay');
+    out.contracts = await active('roster-board');
+    await page.raw.click('#talent-view-scouting');
+    out.scouting = await active('roster-board');
+    await page.fill('#roster-board-search', 'a');
+    out.searched = await active('roster-board');
+    await page.fill('#roster-board-search', '');
+    await page.raw.click('#talent-view-contracts');
+    out.back = await active('roster-board');
+    await page.raw.click('#talent-tab-free');
+    await page.raw.waitForSelector('#free-agents', { timeout: 10000 });
+    await page.raw.click('#talent-view-scouting');
+    await page.raw.click('#free-agents-sort-pot');
+    out.free = await active('free-agents');
+    out.freePot = await page.evaluate(() => {
+      const th = document.getElementById('free-agents-sort-pot').closest('th'), i = [...th.parentElement.children].indexOf(th);
+      return [...document.querySelectorAll('#free-agents-body tr[data-id]')].map((tr) => tr.children[i]?.textContent.trim());
+    });
+    await ctx.close();
+    const d = await fresh(browser);
+    await d.page.click('#new-game');
+    await d.page.click('#scenario-sandbox-year');
+    await d.page.click('#start-scenario');
+    await d.page.waitForSelector('#draft-table', { timeout: 60000 });
+    await d.page.click('#draft-sort-sp');
+    out.draft = await d.page.evaluate(() => {
+      const th = document.getElementById('draft-sort-sp').closest('th'), i = [...th.parentElement.children].indexOf(th);
+      const vals = [...document.querySelectorAll('#draft-table tr')].filter((tr) => tr.querySelector('td')).slice(0, 2).map((tr) => Number(tr.children[i]?.textContent.replace(/[^\d.]/g, '')));
+      return { sort: th.getAttribute('aria-sort'), mark: /[▲▼]/.exec(th.textContent)?.[0] ?? '', vals };
+    });
+    await d.ctx.close();
+    out.errors = [...errors, ...d.errors];
+    const one = (a, want) => a.length === 1 && a[0] === want;
+    const lastGraded = out.freePot.reduce((m, t, i) => (t !== '?' ? i : m), -1), firstUnknown = out.freePot.indexOf('?');
+    const okRoster = one(out.contracts, 'pay:ascending:▲') && one(out.scouting, 'pot:descending:▼') && one(out.searched, 'pot:descending:▼') && one(out.back, 'pay:ascending:▲');
+    const okFree = one(out.free, 'pot:ascending:▲') && out.freePot.length > 1 && firstUnknown > lastGraded;
+    const okDraft = out.draft.vals.length === 2 && out.draft.vals[0] !== out.draft.vals[1] ? (out.draft.vals[0] > out.draft.vals[1]) === (out.draft.sort === 'descending') && out.draft.mark === (out.draft.sort === 'descending' ? '▼' : '▲') : out.draft.vals.length === 2;
+    check(okRoster && okFree && okDraft && out.errors.length === 0,
+      `each view keeps its own visible sort ${okRoster}; unscouted last ${okFree}; the draft's sort said as shown ${okDraft} (${JSON.stringify(out)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
