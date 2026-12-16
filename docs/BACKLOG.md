@@ -1175,7 +1175,7 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 
 ## 95. Two outside audits of 0.67.x: television, and the game against its genre (raised 2026-12-16)
 
-**Status:** raised. The bug claims were checked against the code on 2026-12-16 (audit-pass-3 branch): nine are real, one partly. The owner chose (2026-12-16) to fix them in a bug release of their own right after Version 220, before audit pass 3's Talent release. From two audits the owner passed on: a television presentation audit, and a cross-genre playtest (8.3/10) with a PDF. The audits' Broadcast File prototype and 5,300-word brief were links the session could not open; they are not in the repo.
+**Status:** the confirmed bugs are fixed (I354, Version 221, 2026-12-16): the five television bugs and the five from the playtest, each test-first. Open: the two medium claims not yet checked, the television presentation and the genre audit's design asks (for the owner). The bug claims were checked against the code on 2026-12-16 (audit-pass-3 branch): nine are real, one partly. The owner chose (2026-12-16) to fix them in a bug release of their own right after Version 220, before audit pass 3's Talent release (now Version 222). From two audits the owner passed on: a television presentation audit, and a cross-genre playtest (8.3/10) with a PDF. The audits' Broadcast File prototype and 5,300-word brief were links the session could not open; they are not in the repo.
 
 **Television bugs (confirmed):**
 - The Keystone desk says the hour "goes out live Monday" (the taping night) while the network slot is Saturday 7:00–8:00 p.m. The results line has the same "Live Mon". Say the slot, and that it was taped on the night.
