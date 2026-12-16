@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BookingWarning } from '@payoff/engine';
 import { insertPromo, orderRows, type OrderRow, type PromoDraft } from '../src/promos';
-import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing } from '../src/running-order';
+import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from '../src/running-order';
 
 const bout = (slot: number, id: string): OrderRow => ({ kind: 'bout', slot, id });
 const promo = (id: string): OrderRow => ({ kind: 'promo', id });
@@ -86,4 +86,23 @@ describe('promoAnchorMissing', () => {
     expect(displayRows(rows).some((d) => d.row.kind === 'promo' && d.row.id === 'p1')).toBe(true);
   });
   it('a promo tied to a bout on the card', () => expect(promoAnchorMissing({ id: 'p1', at: { before: 'm2' } }, rows)).toBe(false));
+  it('a promo whose pairing left a rebuilt card, until it has a place again', () => {
+    expect(promoAnchorMissing({ id: 'p1', left: true }, rows)).toBe(true);
+    expect(promoAnchorMissing({ id: 'p1', left: true, at: { after: 'm1' } }, rows)).toBe(false);
+    expect(promoAnchorMissing({ id: 'p1' }, rows)).toBe(false);
+  });
+});
+
+describe('promoMoves', () => {
+  it('a placed promo on top of the night has no Up; one at the bottom has no Down', () => {
+    const rows = [promo('p0'), bout(0, 'm1'), promo('p1')];
+    expect(promoMoves({ id: 'p1', at: { after: 'm1' } }, rows)).toEqual({ up: false, down: true });
+    expect(promoMoves({ id: 'p0', at: { before: 'm1' } }, rows)).toEqual({ up: true, down: false });
+  });
+  it('a promo whose bout left the card can move both ways, as its line says', () => {
+    const rows = [bout(0, 'm1'), bout(1, 'm2'), promo('p1')];
+    expect(promoMoves({ id: 'p1', at: { after: 'gone' } }, rows)).toEqual({ up: true, down: true });
+    expect(promoMoves({ id: 'p1', left: true }, rows)).toEqual({ up: true, down: true });
+    expect(promoMoves({ id: 'p1' }, rows)).toEqual({ up: true, down: true });
+  });
 });

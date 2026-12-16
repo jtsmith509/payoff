@@ -72,7 +72,7 @@ import { admission, billChanges, billFromReport, billOf, type BillBout, type Bil
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
-import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing } from './running-order';
+import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
@@ -10640,7 +10640,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const placed = insertPromo(without, Math.max(0, Math.min(index, rows.length)), rows, p.id);
     return placed.map((x) => {
       if (x.id !== p.id) return x;
-      const q: PromoDraft = { ...p, ...(x.at ? { at: x.at } : {}) };
+      const { left: _left, ...base } = p;
+      const q: PromoDraft = { ...base, ...(x.at ? { at: x.at } : {}) };
       return { ...q, ...(((at) => (at ? { at } : {}))(defaultPlace(q, refs))) };
     });
   };
@@ -10782,8 +10783,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
    */
   const promoRow = (which: 'loop' | 'big', id: string, rows: ReturnType<typeof orderRows>): HTMLElement => {
     const drafts = draftsOf(which), p = drafts.find((x) => x.id === id)!, refs = refsOf(cardOf(which).matches);
-    const k = rows.findIndex((r) => r.kind === 'promo' && r.id === id), open = openRow?.which === which && openRow.key === `promo:${id}`;
-    const need = promoReady(p, refs), flipped = flipPlace(p, rows), at = flipped.at, lost = promoAnchorMissing(p, rows);
+    const open = openRow?.which === which && openRow.key === `promo:${id}`;
+    const need = promoReady(p, refs), flipped = flipPlace(p, rows), at = flipped.at, lost = promoAnchorMissing(p, rows), moves = promoMoves(p, rows);
     const pid = (x: string) => `${which}-promo-${id}-${x}`;
     const where = at ? ('before' in at ? `before ${boutWords(which)(at.before)}` : `after ${boutWords(which)(at.after)}`) : '';
     return h('div', { class: `promo-row${open ? ' open' : ''}${need ? ' unready' : ''}`, id: `${which}-promo-${id}` },
@@ -10793,8 +10794,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         : need ? h('p', { class: 'warn-line', id: pid('need') }, ic('alert', 12), ` This promo ${need}.`) : null,
       open ? promoEditor(which, p, h('div', { class: 'row promo-acts' },
         flipped !== p ? h('button', { class: 'ghost', id: pid('flip'), onclick: () => { focusAfter = pid('flip'); setPromos(which, drafts.map((x) => (x.id === id ? flipped : x))); } }, `Switch to ${where}`) : null,
-        h('button', { class: 'ghost', id: pid('up'), disabled: k >= rows.length - 1 && !!p.at, 'aria-label': `Promo: move up the card`, onclick: () => movePromo(which, id, 1) }, '↑ Up'),
-        h('button', { class: 'ghost', id: pid('down'), disabled: k <= 0, 'aria-label': `Promo: move down the card`, onclick: () => movePromo(which, id, -1) }, '↓ Down'),
+        h('button', { class: 'ghost', id: pid('up'), disabled: !moves.up, 'aria-label': `Promo: move up the card`, onclick: () => movePromo(which, id, 1) }, '↑ Up'),
+        h('button', { class: 'ghost', id: pid('down'), disabled: !moves.down, 'aria-label': `Promo: move down the card`, onclick: () => movePromo(which, id, -1) }, '↓ Down'),
         h('button', { class: 'ghost', id: pid('drop'), onclick: () => dropPromo(which, id) }, 'Drop'))) : null);
   };
   /**

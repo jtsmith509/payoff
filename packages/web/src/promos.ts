@@ -15,6 +15,8 @@ export interface PromoDraft {
   focus?: 'self' | 'match';
   tone?: 'over' | 'heat';
   at?: { before: string } | { after: string };
+  /** Its pairing left a rebuilt card, so it lost its place (the row says so until it has one again). */
+  left?: true;
 }
 
 /** A row of the running order: a bout by its slot, or a promo by its id. */
@@ -254,15 +256,18 @@ export function segmentsOf(drafts: readonly PromoDraft[], bouts: readonly BoutRe
 
 const pairOf = (b: BoutRef | undefined) => (b?.wrestlers ? [...b.wrestlers].sort().join('|') : null);
 
-/** A card rebuilt with new bout ids: each promo goes to its pairing's new bout, the same side of it; a pairing gone leaves it unplaced. */
+/**
+ * A card rebuilt with new bout ids: each promo goes to its pairing's new bout, the same side of it; a pairing gone leaves
+ * it unplaced and marked `left` (not anchored to the old id, which the new card may give another bout).
+ */
 export function remapPromos(drafts: readonly PromoDraft[], from: readonly BoutRef[], to: readonly BoutRef[]): PromoDraft[] {
   return drafts.map((p) => {
     const a = anchorOf(p.at);
     if (!a) return p;
     const key = pairOf(from.find((b) => b.id === a.id));
     const next = key ? to.find((b) => pairOf(b) === key) : undefined;
-    const { at: _at, ...rest } = p;
-    return next ? { ...rest, at: a.when === 'after' ? { after: next.id } : { before: next.id } } : rest;
+    const { at: _at, left: _left, ...rest } = p;
+    return next ? { ...rest, at: a.when === 'after' ? { after: next.id } : { before: next.id } } : { ...rest, left: true };
   });
 }
 
