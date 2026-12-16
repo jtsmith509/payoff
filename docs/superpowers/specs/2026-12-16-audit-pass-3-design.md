@@ -1,6 +1,7 @@
 # Audit pass 3: daily play (Home's calls, the running order, promos, Talent)
 
-Owner's answers of 2026-12-16 (one question at a time). BACKLOG 94, pass 3: "Daily play: Talent, home, booking, promos".
+Approved by the owner on 2026-12-16 ("Approve the design"), after answers given one question at a time. BACKLOG 94,
+pass 3: "Daily play: Talent, home, booking, promos".
 Page only: no engine, rule or save-format change. Two releases from this one spec.
 
 ## Intent
