@@ -1,0 +1,4 @@
+[
+  {"id":"crowd-hush","kind":"insert","size":[1920,1152],"base":"crowd-hush.webp","thin":"crowd-hush-thin.webp","hit":0,"sound":"hush","parts":{}},
+  {"id":"crowd-two","kind":"insert","size":[1920,1152],"base":"crowd-two.webp","thin":"crowd-two-thin.webp","hit":0.06,"sound":"groan","parts":{}}
+]
