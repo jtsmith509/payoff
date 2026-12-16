@@ -340,8 +340,8 @@ describe('the promo ends in the week report (D218)', () => {
     expect(n.closerLift).toBe(0.02);
     const p1 = n.promos!.find((p) => p.segmentId === 'P1')!, p2 = n.promos!.find((p) => p.segmentId === 'P2')!;
     expect(p1.closedTowns).toEqual([townIn(r.world, town)]);
-    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: his Star Power +1; closed the show, next crowd +2% in ${townIn(r.world, town)}`);
-    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, y)}'s promo: his Star Power +1; opened the show, first bout +0.03★`);
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Star Power +1; closed the show, next crowd +2% in ${townIn(r.world, town)}`);
+    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, y)}'s promo: Star Power +1; opened the show, first bout +0.03★`);
     // A week without the ends has neither.
     const plain = weekReport(start, r).nights.find((m) => m.day === n0.day)!;
     expect(plain.closerLift).toBeUndefined();
@@ -371,7 +371,7 @@ describe('promos in the week report (D211)', () => {
     expect(rows[k2 - 1]).toEqual({ kind: 'bout', m: n.matches[0] });
     expect(rows.filter((row) => row.kind === 'bout').length).toBe(n.matches.length);
     const p1 = (rows[k1] as { p: Parameters<typeof promoNightLine>[0] }).p, p2 = (rows[k2] as { p: Parameters<typeof promoNightLine>[0] }).p;
-    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: his Star Power +1; the feud built`);
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Star Power +1; the feud built`);
     expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, z)}'s promo didn't go on: ${nameIn(r.world, z)} wasn't there`);
     // The week's biggest promo is one that went on.
     expect(biggestPromo(weekReport(start, r2))?.segmentId).toBe('P1');

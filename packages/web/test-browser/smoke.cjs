@@ -17155,6 +17155,84 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(box && box.picture >= 719 && !box.overlap && box.inView && !box.scroll && errors.length === 0,
       `at ${viewport.width} x ${viewport.height} the falls slip stands beside the full 720 px picture, clear of it, all in view (${JSON.stringify({ box, errors })})`);
   }
+  // 275. The week's review remembers (Version 225, BACKLOG 95: the weekly reports repeated the same lines). A genuine
+  // 0.53.0 Television Bids save played eight weeks as the office books them: Harbor City sells out most weeks at one
+  // price. A sell-out after one on the visit before says "again" in the headline and the takeaway; the takeaway never
+  // reads word for word as the week before, and a repeat at an unchanged price isn't the week's lead while another takeaway
+  // stands. The broadcast line keeps its audience and the reason after it together (the colon sat apart).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.53.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    await openOffice(page);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const weeks = [];
+    for (let k = 0; k < 8; k++) {
+      await page.click('#confirm-owner');
+      for (let j = 0; j < 14; j++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#results-continue, #end-goals')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+      if (!(await page.raw.$('#results-continue'))) break;
+      weeks.push(await page.evaluate(() => {
+        const t = (e) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+        const takes = [...document.querySelectorAll('#week-review li, #week-review p')].map(t).filter((x) => /sold out/.test(x) && !/^Try this week/.test(x));
+        const lead = t(document.querySelector('#lead-take'));
+        const m = /(?:^|\. )([^.:]*?) sold out( again)?(?: on the loop)?\./.exec(t(document.querySelector('#week-headline')));
+        const full = m ? m[1].split(/, | and /) : [];
+        const aud = [...document.querySelectorAll('.tv-line')].map((l) => { const a = [...l.querySelectorAll('*')].find((e) => /^Audience [\d.]+/.test(t(e))); return a ? t(a) : null; }).filter(Boolean);
+        return { headline: t(document.querySelector('#week-headline')), lead, sold: [lead, ...takes].find((x) => /sold out/.test(x ?? '')) ?? null, full, aud };
+      }));
+      await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      await takeRenewals(page);
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await toWeek(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    }
+    await ctx.close();
+    // Pairs of weeks where every town sold out this week had sold out the week before too.
+    const pairs = weeks.slice(1).map((w, i) => ({ a: weeks[i], b: w })).filter((p) => p.b.full.length > 0 && p.b.full.every((x) => p.a.full.includes(x)));
+    const sameSentence = weeks.slice(1).some((w, i) => w.sold && w.sold.replace(/^Try this week: /, '') === (weeks[i].sold ?? '').replace(/^Try this week: /, ''));
+    const againOk = pairs.length > 0 && pairs.every((p) => /sold out again/.test(p.b.headline) && /sold out again at \$/.test(p.b.sold ?? ''));
+    const auds = weeks.flatMap((w) => w.aud);
+    const sameLead = weeks.slice(1).some((w, i) => !!w.lead && w.lead === weeks[i].lead);
+    check(weeks.length >= 6 && pairs.length >= 2 && againOk && !sameSentence && !sameLead && weeks.some((w) => /sold out/.test(w.lead)) && auds.length > 0 && auds.every((a) => /^Audience [\d.]+[:,] \S/.test(a)) && errors.length === 0,
+      `the week's review remembers a sell-out ("again", never the same sentence twice running) and the broadcast line keeps its reason with the audience (${JSON.stringify({ n: weeks.length, pairs: pairs.length, againOk, sameSentence, sameLead, weeks, errors })})`);
+  }
+
+  // 276. Play Ahead tells the television (Version 225, BACKLOG 95: it said nothing of the TV market when it skipped
+  // weeks). A genuine 0.53.0 Television Bids save, on the air every Saturday, played ahead from the Office: each played
+  // week's row in the recap says what aired and its audience, as the week's own results would.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.53.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playAheadTo(page, '', '#recap');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const seen = await page.evaluate(() => ({
+      recap: (document.querySelector('#recap')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      rows: [...document.querySelectorAll('#recap tr')].slice(1).map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.replace(/\s+/g, ' ').trim())),
+    }));
+    await ctx.close();
+    const notes = seen.rows.map((r) => r[3] ?? '');
+    check(seen.rows.length >= 1 && notes.every((x) => /aired .+: audience \d+\.\d/.test(x)) && !/episode|taped/i.test(notes.join(' ')) && errors.length === 0,
+      `Play Ahead's recap says what aired each week it played, and the audience (${JSON.stringify({ seen, errors })})`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
