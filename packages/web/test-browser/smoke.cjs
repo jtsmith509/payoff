@@ -1328,9 +1328,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#new-game');
     const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await continueDetail(page), newGame: await page.getAttribute('#new-game', 'class') };
     await continueRun(page);
-    // Continue lands on Home (hub T6): on a phone the call waits behind its card's Open (kept there, D231), a build behind the big panel's Continue.
-    await page.raw.waitForSelector('#call-open-call, #home-continue', { timeout: 60000 });
-    await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#call-open-call');
+    // Continue lands on Home (hub T6): the call waits on Your decision's Call the main event (audit pass 3), a build behind the big panel's Continue.
+    await page.raw.waitForSelector('#home-call, #home-continue', { timeout: 60000 });
+    await page.raw.click((await page.raw.$('#home-continue')) ? '#home-continue' : '#home-call');
     await page.waitForSelector('#run-booker, #approve-run');
     const resumedFocus = await page.evaluate(() => document.activeElement?.id);
     check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Harbor City Wrestling · Road to December · Normal · Week 40, 1952 · (At the Office|Office done|Cards approved|Calling the main event) · Territory 2$/.test(cont.detail) && ['desk-title', 'bout-title', 'call-title'].includes(resumedFocus),
@@ -6344,6 +6344,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#file-dialog.show-file[open]');
     const full = await page.textContent('#sf-main .sf-names');
     await page.click('#dialog-close');
+    // The main event's names sit in its row, which opens on a click (audit pass 3).
+    await page.openRowFor(`#big-card [data-wrestler="${newMain[0]}"]`);
     const names = await page.evaluate((ids) => ids.map((id) => document.querySelector(`[data-wrestler="${id}"]`)?.textContent ?? id), newMain);
     check((partial.bouts > 0 || partial.tba === 'Supporting bouts to be announced') && partial.main.replace(/vs/, ' vs ') !== '' && names.every((n) => full.includes(n)) && (!bookerMain || bookerMain.join() !== newMain.join()),
       `a headliner changed late is the proof's main event; with only the main event set it says the supporting bouts are to be announced (${JSON.stringify({ partial, full, names })})`);
