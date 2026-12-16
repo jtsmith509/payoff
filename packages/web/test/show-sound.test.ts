@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { flashBase } from '../src/flash-index';
-import { makeMixer, setSound, soundBase, soundOn } from '../src/show-sound';
+import { makeMixer, playDesk, setSound, soundBase, soundOn } from '../src/show-sound';
 
 describe('soundOn / setSound', () => {
   it('defaults to on, and reads off and on', () => {
@@ -129,3 +129,24 @@ describe('the mixer\'s level and the test log', () => {
   });
 });
 
+
+describe('playDesk', () => {
+  it('plays a desk sound on a mixer a muted show left muted (the Regulars, final review)', async () => {
+    const gains: { gain: { value: number } }[] = [];
+    const started: unknown[] = [];
+    const ctx = {
+      currentTime: 0, destination: {}, state: 'running', resume: async () => {},
+      createGain: () => { const g = { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} }, connect() {}, disconnect() {} }; gains.push(g); return g; },
+      createBufferSource: () => ({ buffer: null, loop: false, connect() {}, start() { started.push(this.buffer); }, stop() {} }),
+      decodeAudioData: async () => ({ duration: 1 }),
+    } as unknown as AudioContext;
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) }));
+    try {
+      const m = makeMixer('sounds/', ctx);
+      m.mute(true);
+      await playDesk(m, 'turnstile');
+      expect(started).toHaveLength(1);
+      expect(gains[0]!.gain.value).toBe(1);
+    } finally { vi.unstubAllGlobals(); }
+  });
+});

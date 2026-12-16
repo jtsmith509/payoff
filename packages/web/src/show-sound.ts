@@ -122,3 +122,11 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
     },
   };
 }
+
+/**
+ * One of the desk's own sounds on the show's mixer (the Regulars): loads it, then plays it. The caller has checked the
+ * Sound switch, so a mixer a muted show left muted is unmuted first. Never throws.
+ */
+export async function playDesk(m: Mixer, id: string): Promise<void> {
+  try { m.mute(false); await m.ready([id]); m.play(id); } catch { /* silent */ }
+}

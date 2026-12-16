@@ -35,7 +35,7 @@ import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flas
 import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
-import { makeMixer, setSound, soundBase, soundOn, type Mixer } from './show-sound';
+import { makeMixer, playDesk, setSound, soundBase, soundOn, type Mixer } from './show-sound';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
@@ -6008,8 +6008,7 @@ try { for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, (
 function uiSound(id: 'turnstile' | 'wire-desk'): void {
   try {
     if (!soundOn() || !uiClicked) return;
-    const m = showMixer();
-    void m.ready([id]).then(() => m.play(id)).catch(() => {});
+    void playDesk(showMixer(), id);
   } catch { /* silent */ }
 }
 /** The weeks whose box office has clicked the turnstile in this page life: once a week's file. */
