@@ -17081,7 +17081,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           document.getElementById('loop-warnings').dataset.mark = 'kept';
           const f = document.getElementById(`loop-${m}-minutes`);
           f.value = String(v);
-          f.dispatchEvent(new Event('input', { bubbles: true }));
+          f.dispatchEvent(new window.Event('input', { bubbles: true }));
         }, [mainId, out.was < 60 ? out.was + 1 : out.was - 1]);
         await page.waitForTimeout(400);
         out.after = await page.evaluate((m) => {
