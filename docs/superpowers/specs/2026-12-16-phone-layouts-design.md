@@ -22,7 +22,7 @@ This release makes those decision screens usable from 320 px up to desktop witho
 ## Non-goals
 
 - The Books screens and their purpose-built tables (the next release).
-- Any change to desktop layouts at 1000 px and above. The one exception is All attributes, below.
+- Any change to desktop layouts at 1000 px and above. The exceptions are All attributes' drawer (section 4) and taller targets on a touch screen (section 5).
 - New sorting or filtering features. Phones get the same filters, behind a button.
 - Engine, save or copy changes beyond the labels named here.
 
@@ -90,7 +90,8 @@ Both lists pass `phone` to `simTable`, like the roster.
   - Hard: "Heat warm"; no first match.
 - **Line 3 (new):** the style note, full width, muted. This is an optional `note` on `SimPhone`. It is shown only when styles are on.
 - A cooling pair keeps "Cooling down: only you can start it" under the names.
-- The count reads "25 of 91 pairs".
+- The count keeps today's wording ("25 of 91 shown · 91 in all" while paged).
+- Start a feud has no filter chips today and gets none. It has search and Sort, but no Filters button.
 
 **Matchups (`matchups`)**
 - **Line 1:** faces, then "A vs B", then Book on the right (or "Booked ✓", pressed).
@@ -127,36 +128,49 @@ On a phone (`PHONE_QUERY`, ≤760 px), the list's control row is:
 - A filter change redraws the rows below, not the panel.
 - Escape closes the panel and returns focus to the button.
 
-**Scope:** this applies to the roster, Free agents, Feuds, Start a feud and matchups. Desktop keeps the chips in view as today.
+**Scope:** this applies to every list with phone rows and filters: the roster, Free agents, Feuds and matchups. Start a feud has no filters. Desktop keeps the chips in view as today.
 
 ### 4. Talent: one width rule for the panel
 
 **The rule**
-- A new `SHEET_QUERY = '(max-width: 999px)'` decides where the wrestler opens: below 1000 px, every view opens the wrestler in the sheet (`dialog#talent-sheet`).
+- A new `SHEET_QUERY = '(max-width: 999px)'` decides where the wrestler opens: below 1000 px, every view opens the wrestler away from the table.
 - At 1000 px and above, the panel stays beside the table, except in All attributes.
-- **All attributes** uses the table's full width at every width, and its wrestler opens in the sheet.
+- **All attributes** uses the table's full width at every width.
+
+**How it opens (owner: side drawer)**
+- **On a phone (≤760 px):** today's full-screen sheet (`dialog#talent-sheet`).
+- **Above 760 px:** the same dialog as a side drawer.
+  - It is 360 px wide (never wider than the screen less 16 px), full height, over the right edge, with Close at the top. The table stays visible on the left.
+  - It is modal: focus stays in it, and Escape or Close shuts it.
+  - (My call: the drawer also serves 761–999 px, where a full-screen sheet would hide a tablet's table.)
+- The sheet or drawer opens only when the player taps a row or presses Enter or Space on it.
+- Switching view or crossing a width keeps the pick but never opens the sheet or drawer by itself.
+  - Where the panel shows, it shows the pick.
+  - Where the sheet or drawer is used, the row stays marked and the next tap opens it.
 
 **Unchanged**
 - Phone rows still start at ≤760 px (`PHONE_QUERY`).
-- At 761–999 px the table shows its columns at full width, and the sheet opens over it.
+- At 761–999 px the table shows its columns at full width.
 
 **Focus**
-- Closing the sheet returns focus to the wrestler's row, as on phones today (check 264).
-- When the width crosses 1000 px, or the view changes to or from All attributes, the page redraws (as it does for the phone query). The picked wrestler stays picked, shown in the panel or the sheet.
+- Closing the sheet or drawer returns focus to the wrestler's row, as on phones today (check 264).
+- When the width crosses 1000 px, or the view changes to or from All attributes, the page redraws (as it does for the phone query).
 
 ### 5. 44 px targets
 
-On a phone (≤760 px) and on any coarse pointer, these controls are at least 44 px high and wide (with padding where the glyph is small):
+On a phone (≤760 px), and on any coarse pointer (`(pointer: coarse)`) at any width, these controls are at least 44 px high and wide (with padding where the glyph is small):
 - filter chips;
 - search boxes;
 - Sort select and its direction button;
 - the Filters button;
 - Talent's view tabs (36 px today);
 - the row buttons Start, Book and Book this feud;
-- the sheet's Close;
-- finish cards and their Sort controls.
+- the sheet's and drawer's Close;
+- the finish cards and the falls-score chips (`#falls-score`).
 
 The roster's Rows/Compare chips are included.
+
+A coarse pointer changes sizes only. The Filters button and the phone rows follow the width.
 
 ### 6. Version 226's five deferred minors
 
@@ -181,10 +195,11 @@ Unit tests cover:
 
 Browser checks (new numbers from 283) run at 320, 360, 375, 390, 412, 430, 768, 1024 and 1440 px. At each width:
 - **Call the main event:** no finish card's text overlaps another's box; every figure is inside its card; the ✓ is only on the pressed card.
-- **Start a feud and matchups:** every row's name and action button are fully on screen; there is no sideways scroll; Sort changes the order; Filters opens and closes, its count updates, and Escape returns focus.
+- **Start a feud and matchups:** every row's name and action button are fully on screen; there is no sideways scroll; Sort changes the order. On matchups, Filters opens and closes, its count updates, and Escape returns focus.
 - **Talent:**
-  - At 768 px and 999 px a tap opens the sheet, and Close returns focus to the row.
-  - At 1024 px Booking shows the panel beside the table, and All attributes opens the sheet.
+  - At 390 px a tap opens the full-screen sheet.
+  - At 768 px and 999 px a tap opens the drawer: 360 px wide, with the table visible beside it. Close returns focus to the row.
+  - At 1024 px and 1440 px Booking shows the panel beside the table. All attributes opens the drawer on a tap, and does not open it when the view is switched with a wrestler picked.
 - **Targets:** every listed control measures at least 44 px at 390 px.
 - **Desktop:** at 1440 px the finish table, Start a feud and matchups are laid out exactly as before (a column count and header presence check).
 
