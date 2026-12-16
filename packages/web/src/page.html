@@ -172,6 +172,13 @@ details#broadcast-stakes.note { padding: 0; }
 .bc-more[open] > summary { margin-bottom: 8px; }
 .tv-line { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; margin: 6px 0; }
 .tv-line svg { flex: none; color: var(--accent-text); align-self: center; }
+/* The couple at home (the Regulars, spec §2): above the station line on a phone, beside it on a wide screen. */
+.tv-parlor-row { display: grid; gap: 4px 16px; align-items: center; margin: 6px 0; }
+.tv-parlor-fig { margin: 0; display: grid; gap: 4px; justify-items: start; }
+.tv-parlor-art { display: block; width: 100%; max-width: 420px; line-height: 0; }
+.tv-parlor-art svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+.tv-parlor-fig figcaption { font-size: 13px; color: var(--ink-2); }
+@media (min-width: 761px) { .tv-parlor-row { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); } }
 .title-line { display: flex; gap: 6px; align-items: baseline; margin: 6px 0; font-weight: 600; } .title-line svg { flex: none; color: var(--accent-text); align-self: center; }
 .move-lines { list-style: none; margin: 6px 0; padding: 0; } .move-lines .title-line { font-weight: 500; }
 .move-call { display: grid; gap: 6px; margin: 4px 0 10px; } .move-call .move-who { margin: 0; } .tf-move { margin: 0 0 6px; }

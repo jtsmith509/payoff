@@ -102,7 +102,8 @@ import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { parlorFor, parlorSvg } from './parlor';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, paintedBust, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
@@ -8640,6 +8641,25 @@ function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
     h('span', { class: 'num' }, `Audience ${e.audience.toFixed(1)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `,
     h('span', { class: 'note' }, `${airNote(t.slot ?? airSlot(t.network ? game?.world.tv?.network?.slot.label : null, !!game?.world.bids), e.day, e.town)}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
 }
+/**
+ * The week's station line, with the couple at home before it on a first broadcast or a slot's first interview (the
+ * Regulars, spec §2): beside it on a wide screen, above it on a phone. The guest is found by exact billed name; no match,
+ * more than one, or no painted portrait, and the tube shows the station's card.
+ */
+function tvWithParlor(r: WeekReport, prefix: string): HTMLElement | null {
+  const line = tvRundown(r.tv, `${prefix}-tv-line`);
+  const p = line && game ? parlorFor(game.reports, r.week) : null;
+  const scene = p ? sceneOf('tv-parlor') : null;
+  if (!line || !p || !scene) return line;
+  const ids = p.guest ? Object.keys(game!.world.wrestlers).filter((id) => nameIn(game!.world, id) === p.guest) : [];
+  const portrait = ids.length === 1 ? paintedBust(ids[0]!) : null;
+  const shown = portrait ? p.guest : null;
+  return h('div', { class: 'tv-parlor-row' },
+    h('figure', { class: 'tv-parlor-fig', id: `${prefix}-parlor`, 'aria-label': `At home, a couple watch ${p.station} on the set: ${shown ? `${shown}.` : 'the station\'s card.'}` },
+      raw(parlorSvg({ scene, station: p.station, portrait }), 'tv-parlor-art'),
+      h('figcaption', { 'aria-hidden': 'true' }, shown ? `${shown} on ${p.station}` : p.station)),
+    line);
+}
 /** The one reason an episode drew what it did (the Channel 6 review), from the station's own sum (D166). */
 function tvReason(e: NonNullable<WeekTv['episode']>): string {
   const b = e.bout, star = b ? AUDIENCE.perStar * Math.max(0, b.stars ?? 0) : 0, talk = e.interview ? AUDIENCE.talk * e.interview.talk : 0;
@@ -14421,7 +14441,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     paperAbove ? null : visitorLines(r, `${prefix}-visitor-lines`),
     paperAbove ? null : bidsLines(r, `${prefix}-bids-lines`),
     paperAbove ? null : townLines(r, `${prefix}-town-lines`),
-    tvRundown(r.tv, `${prefix}-tv-line`),
+    tvWithParlor(r, prefix),
     r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
     h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
       const broken = n.matches.some((m) => m.broken);

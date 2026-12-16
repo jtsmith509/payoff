@@ -16905,6 +16905,65 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(bad.length === 0 && errors.length === 0,
       `the title draws the tall painting from 4:3 through 16:9 and the strip wider and on a phone, one at a time, swapped on a resize, with the menu on its plain right side (${JSON.stringify({ bad, errors }).slice(0, 1600)})`);
   }
+  // 270. The couple at home (the Regulars, spec §2): on Channel 6's first broadcast, with an interview, the week's results
+  // show the parlor just before the station line, captioned with the station (and the guest, when the guest has a
+  // portrait), named for a screen reader, and on a 390×844 phone the picture and the line fit one screen together. The
+  // next broadcast, without an interview, has no parlor.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const ahead = async () => {
+      await page.click('#tab-home');
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 180000 });
+    };
+    const broadcastWeek = async (voice) => {
+      await deskOpen(page);
+      await page.click('#confirm-owner');
+      await runCards(page);
+      await page.waitForSelector('#broadcast', { timeout: 60000 });
+      await page.click('#broadcast-more summary').catch(() => {});
+      await page.selectOption('#bc-voice', voice === 'first' ? await page.$$eval('#bc-voice option', (os) => os[0].value) : '');
+      await page.click('#broadcast-air');
+      await page.waitForSelector('#run-week', { timeout: 60000 });
+      await page.click('#run-week');
+      await page.waitForSelector('#see-results, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      if (await page.$('#see-results')) await page.click('#see-results');
+      await page.waitForSelector('[id$="tv-line"]', { timeout: 60000 });
+    };
+    await ahead();
+    await toWeek(page);
+    await ahead();
+    await broadcastWeek('first');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    const first = await page.evaluate(() => {
+      const fig = document.querySelector('figure[id$="-parlor"]'), line = document.querySelector('[id$="tv-line"]');
+      const r = (e) => e?.getBoundingClientRect();
+      const f = r(fig), l = r(line);
+      return { fig: !!fig, id: fig?.id ?? '', before: !!fig && !!line && !!(fig.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING),
+        caption: fig?.querySelector('figcaption')?.textContent ?? '', label: fig?.getAttribute('aria-label') ?? '', guest: !!fig?.querySelector('image.tv-guest'),
+        tall: f && l ? Math.max(f.bottom, l.bottom) - Math.min(f.top, l.top) : null, wide: f ? f.width : 0, sw: document.scrollingElement.scrollWidth, iw: window.innerWidth,
+        station: line?.textContent.match(/^\s*(.+?) aired /)?.[1] ?? '', talk: line?.textContent.match(/, and (.+?) talking/)?.[1] ?? '' };
+    });
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await toWeek(page);
+    await broadcastWeek('none');
+    const second = await page.evaluate(() => ({ fig: !!document.querySelector('figure[id$="-parlor"]'), line: !!document.querySelector('[id$="tv-line"]') }));
+    await ctx.close();
+    const caption = first.guest ? `${first.talk} on ${first.station}` : first.station;
+    const label = `At home, a couple watch ${first.station} on the set: ${first.guest ? `${first.talk}.` : 'the station\'s card.'}`;
+    check(first.fig && first.before && first.station && first.talk && first.caption === caption && first.label === label && first.tall !== null && first.tall <= 844 && first.sw <= first.iw
+      && second.line && !second.fig && errors.length === 0,
+      `the couple at home watch the first broadcast just before its station line, captioned and named, fitting one phone screen with the line, and not the next broadcast without an interview (${JSON.stringify({ first, second, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -134,6 +134,8 @@ export function portraitParts(id: string, o: PortraitOptions = {}) {
 /** A flat head-and-shoulders portrait (viewBox 64×64). */
 let paintedSource: ((id: string) => PaintedRef | null) | null = null;
 /** Where painted portraits come from (BACKLOG 76): the page sets it once a game is open; null draws every face. */
+/** A wrestler's painted bust as the page's own picture (a data URI), or null without one: for pictures set inside a scene (the Regulars' set). */
+export function paintedBust(id: string): string | null { return paintedSource?.(id)?.bust ?? null; }
 export function setPaintedSource(fn: ((id: string) => PaintedRef | null) | null): void {
   paintedSource = fn;
 }
