@@ -16867,6 +16867,44 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && closing.box && !closing.box.overlap && closing.box.inView && !closing.box.scroll && !after.show && !after.slip && errors.length === 0,
       `at ${viewport.width} px the falls slip comes with the main event's bell, its three marks reach the score and the standing reads the win, it stays to the closing picture clear of the frame and in view, and it goes with the show (${JSON.stringify({ total, opened, closing, after, errors })})`);
   }
+  // 269. The tall title painting (the Regulars, spec §3, BACKLOG 92): on landscape screens from 4:3 through 16:9 the
+  // title draws the 4:3 painting, not the strip; wider screens keep the strip and a portrait phone its stacked look. Only
+  // one painting is ever drawn, and a resize swaps it. At 1024×768 the menu's first button sits fully on the painting's
+  // plain right 42%.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.waitForSelector('.title-hero.painted svg.painted');
+    const look = () => page.evaluate(() => {
+      const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+      const art = document.querySelector('.title-art-wrap svg');
+      return { tall: document.querySelectorAll('.title-art.tall').length, strip: document.querySelectorAll('.title-art:not(.tall)').length,
+        all: document.querySelectorAll('.title-art').length, art: r(art), first: r(document.querySelector('.menu button')), ih: window.innerHeight, iw: window.innerWidth };
+    });
+    const bad = [];
+    const at = async (width, height, reload = true) => {
+      await page.setViewportSize({ width, height });
+      if (reload) { await page.reload(); await page.waitForSelector('.title-hero.painted svg.painted'); } else await page.waitForTimeout(250);
+      return look();
+    };
+    for (const [width, height] of [[1024, 768], [1280, 720]]) {
+      const m = await at(width, height);
+      if (m.tall !== 1 || m.strip !== 0) bad.push({ where: `${width}×${height}`, m });
+      if (width === 1024) {
+        const plain = m.art && m.art.l + 0.58 * (m.art.r - m.art.l) - 1;
+        if (!m.first || !m.art || m.first.l < plain || m.first.r > m.art.r + 1 || m.first.t < Math.max(0, m.art.t) - 1 || m.first.b > Math.min(m.ih, m.art.b) + 1) bad.push({ where: 'menu on the painting', m });
+      }
+    }
+    const wide = await at(1600, 600);
+    if (wide.tall !== 0 || wide.strip !== 1) bad.push({ where: '1600×600', wide });
+    const phone = await at(390, 844);
+    if (phone.tall !== 0 || phone.strip !== 1) bad.push({ where: '390×844', phone });
+    await at(1600, 600);
+    const swapped = await at(1024, 768, false);
+    if (swapped.tall !== 1 || swapped.all !== 1) bad.push({ where: 'resized to 1024×768', swapped });
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0,
+      `the title draws the tall painting from 4:3 through 16:9 and the strip wider and on a phone, one at a time, swapped on a resize, with the menu on its plain right side (${JSON.stringify({ bad, errors }).slice(0, 1600)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

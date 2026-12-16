@@ -102,7 +102,7 @@ import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
@@ -2863,7 +2863,7 @@ function titleScreen(): HTMLElement[] {
   const beta = [SITE_MODE === 'demo' ? null : playtestsMenu(), repliesPanel()].filter((x): x is HTMLElement => x !== null);
   return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
     h('div', { class: sceneOf('title') ? 'title-hero painted' : 'title-hero' },
-      raw(titleArtSvg(), 'title-art-wrap'),
+      raw(titleArtSvg(tallTitle() ? 'tall' : 'strip'), 'title-art-wrap'),
       h('div', { class: 'cover-col' },
         h('div', { class: 'cover' },
           h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
@@ -6519,6 +6519,9 @@ function listStateOf(id: string, sort: string, dir: 1 | -1, on: readonly string[
 function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '', shown: undefined })); } catch { /* not kept */ } }
 /** A phone's width (D227): the boards draw two-line rows there. */
 function phoneNow(): boolean { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } }
+/** The title's tall painting (BACKLOG 92) is chosen at render, and again when the screen's shape crosses the line. */
+function tallTitle(): boolean { try { return matchMedia(TALL_TITLE_QUERY).matches; } catch { return false; } }
+try { matchMedia(TALL_TITLE_QUERY).addEventListener('change', () => { if (screen === 'title') render(); }); } catch { /* no media queries */ }
 // Turning a phone (or narrowing a window) past the line redraws the open game, so a board swaps rows for its table.
 try { matchMedia(PHONE_QUERY).addEventListener('change', () => { if (game) render(); }); } catch { /* no media queries */ }
 /** The text a cell shows, for a phone row's line 2. */

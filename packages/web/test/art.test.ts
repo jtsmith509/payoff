@@ -188,6 +188,25 @@ describe('the Saturday night, painted (BACKLOG 76, scenes)', () => {
     for (const svg of before) expect(svg).not.toContain('painted');
   });
 
+  it('titleArtSvg(\'tall\') draws the title-tall scene in a 680 × 510 box, titleArtSvg() is the strip unchanged', () => {
+    setSceneSource((id) => { const s = fakeSource(id); return s && { ...s, base: `data:${id}` }; });
+    const tall = titleArtSvg('tall');
+    expect(tall).toContain('class="title-art painted tall"');
+    // 680 × 510 units, the top 8 cut so the slice centres near the painting's 53% (BACKLOG 92).
+    expect(tall).toContain('viewBox="0 8 680 502"');
+    expect(tall).toContain('preserveAspectRatio="xMinYMid slice"');
+    expect(tall).toContain('<image href="data:title-tall" x="0" y="0" width="680" height="510"');
+    expect(tall.match(/<image/g)).toHaveLength(1);
+    const strip = titleArtSvg();
+    expect(strip).toBe(titleArtSvg('strip'));
+    expect(strip).toContain('class="title-art painted"');
+    expect(strip).toContain('viewBox="60 200 680 180"');
+    expect(strip).toContain('<image href="data:title"');
+    // No tall painting: the strip.
+    setSceneSource((id) => (id === 'title-tall' ? null : fakeSource(id)));
+    expect(titleArtSvg('tall')).toBe(titleArtSvg());
+  });
+
   it('paints the title as the whole painting, sliced from the left so a narrow box keeps the ring', () => {
     setSceneSource(fakeSource);
     const svg = titleArtSvg();

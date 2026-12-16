@@ -1639,6 +1639,13 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
   .title-hero.painted .cover-col { position: relative; z-index: 1; }
   .title-hero.painted ~ .title-rare > *, .title-hero.painted ~ .title-beta { position: relative; background: var(--surface); color: var(--ink); border-radius: 6px; padding: 10px 14px; box-sizing: border-box; }
 }
+/* The tall title (BACKLOG 92): from 4:3 through 16:9 (TALL_TITLE_QUERY) the 4:3 painting fills the width and takes the
+   screen's height less what follows it (the beta's panels, a rare note), so the title stays on one screen (D222); it is
+   cut by its slice, never stretched, and no taller than 4:3. If what follows outgrows the screen, the page scrolls. */
+.title-screen:has(svg.tall) { height: 100svh; overflow: visible; grid-template-rows: minmax(min(60svh, 75vw), 1fr); align-content: stretch; }
+.title-hero:has(svg.tall) { grid-template-rows: minmax(0, 1fr); }
+.title-hero.painted .title-art-wrap:has(svg.tall) { display: flex; align-items: center; }
+.title-hero.painted .title-art-wrap svg.tall { aspect-ratio: auto; height: 100%; max-height: 75cqw; }
 /* Settings (BACKLOG 94 pass 1): the system's own screen in the title's navy, tabs down the side (a row on a phone),
    Sound and Motion as switches. The same navy in either theme. */
 body:has(.settings) { background: #142337; }
