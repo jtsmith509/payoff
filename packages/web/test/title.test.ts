@@ -153,7 +153,7 @@ describe('the preview names what a title bout does to the belt', () => {
   it("says only 'title match' when the champion keeps it or the finish settles nothing", () => {
     expect(titleNote(m('A', 'clean'), 'A')).toBe(' · title match');
     expect(titleNote(m('B', 'dq'), 'A')).toBe(' · title match');
-    expect(titleNote(m('B', 'no_contest'), null)).toBe(' · title match');
+    expect(titleNote(m('B', 'draw'), null)).toBe(' · title match');
   });
   it('says nothing for a bout without the title', () => {
     expect(titleNote(m('B', 'clean', false), 'A')).toBe('');

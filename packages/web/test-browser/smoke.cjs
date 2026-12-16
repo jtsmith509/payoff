@@ -9076,7 +9076,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const narrow = await page.evaluate(() => ({ page: document.scrollingElement.scrollWidth, report: Math.round(document.querySelector('#end-accountant')?.getBoundingClientRect().right ?? 9999),
         amounts: [...document.querySelectorAll('#end-accountant td.num')].every((td) => td.getClientRects().length === 1) }));
       check(/Keystone/.test(commit) && /took the Keystone Television Network's offer/.test(w40.lines) && gone
-        && w41.desk && /^The Keystone Television Network goes out Saturday 7:00–8:00 p\.m\., taped \w+day.* for broadcast 1 of the network deal: two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
+        && w41.desk && /^The Keystone Television Network goes out Saturday 7:00–8:00 p\.m\., filmed \w+day.* for broadcast 1 of the network deal: two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
         && /Keystone/.test(panel.status) && /\$[\d,]+/.test(panel.classic) && panel.given.length > 0 && panel.face.length > 0
         && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)

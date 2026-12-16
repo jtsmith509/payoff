@@ -141,7 +141,7 @@ export interface WeekTv {
   station: string;
   /** Aired on a network deal (D197): no station's bar to meet. */
   network?: boolean;
-  /** The network's Saturday slot the week's broadcast aired in (the TV audit): it was taped on the loop card's night. */
+  /** The network's Saturday slot the week's broadcast aired in (the TV audit): it was filmed on the loop card's night. */
   slot?: string;
   episode?: {
     day: string; town: string; pickedBy: 'owner' | 'booker';
