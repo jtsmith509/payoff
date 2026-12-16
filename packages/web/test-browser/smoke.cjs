@@ -9052,7 +9052,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#tab-books');
       const books = (await page.textContent('#tv-network').catch(() => '')) ?? '';
       // The TV audit: each of the hour's broadcasts lists both its bouts in the Books.
-      const tvRows = await page.$$eval('#tv-table tr', (rs) => rs.slice(1).map((r) => r.children[1]?.textContent ?? ''));
+      const tvRows = await page.$$eval('#tv-table tr', (rs) => rs.map((r) => r.children[1]?.textContent ?? ''));
       await toWeek(page);
       await playAheadTo(page, '', '#end-goals');
       for (let k = 0; k < 12 && !(await page.$('#end-goals')); k++) {
@@ -9078,7 +9078,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
-        && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 1 && tvRows.every((r) => (r.match(/ vs /g) ?? []).length === 2)
+        && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 2 && tvRows[0] === 'Aired' && tvRows.slice(1).every((r) => (r.match(/ vs /g) ?? []).length === 2)
         && narrow.page <= 390 && narrow.report <= 390 && narrow.amounts
         && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line and both of each hour's bouts; the finale with the accountant's report (fitting a phone) and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, tvRows, end, narrow, errors })})`);
