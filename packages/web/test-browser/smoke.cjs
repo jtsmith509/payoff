@@ -17137,6 +17137,24 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(out.changeOpen && out.add && out.promoOpen && out.go && out.after?.open === 'true' && out.after.extra === false && out.after.focus === `loop-${m}-minutes` && errors.length === 0,
       `a bout reopened by Go to it opens with Change closed (${JSON.stringify({ out, errors })})`);
   }
+  // 274. The falls slip beside a full-size picture (Small fixes 224, Regulars minors 2 and 6): on a landscape screen from
+  // 1000 px wide the slip stands beside the 720 px picture, never over it (1250 px used to cover its right edge) and never
+  // taking its height (1024 x 768 used to shrink it to 597 px); everything stays in view with nothing to scroll.
+  for (const viewport of [{ width: 1250, height: 800 }, { width: 1024, height: 768 }, { width: 1100, height: 700 }]) {
+    const { ctx, page, errors } = await toFallsShow(browser, { viewport });
+    await toLastBout(page);
+    await page.waitForSelector('#ms-slip', { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(200);
+    const box = await page.evaluate(() => {
+      const r = (q) => document.querySelector(q)?.getBoundingClientRect(), s = r('#ms-slip'), c = r('#ms-canvas'), d = document.querySelector('#match-show');
+      const inView = (b) => !!b && b.top >= 0 && b.bottom <= window.innerHeight && b.left >= 0 && b.right <= window.innerWidth;
+      return s && c ? { picture: Math.round(c.width), overlap: !(s.right <= c.left || s.left >= c.right || s.bottom <= c.top || s.top >= c.bottom), inView: inView(s) && inView(c) && ['#ms-next', '#ms-result'].every((q) => inView(r(q))), scroll: d.scrollHeight > d.clientHeight || d.scrollWidth > d.clientWidth } : null;
+    });
+    await page.locator('#match-show').screenshot({ path: path.join(require('os').tmpdir(), `ms-slip-${viewport.width}x${viewport.height}.png`) }).catch(() => {});
+    await ctx.close();
+    check(box && box.picture >= 719 && !box.overlap && box.inView && !box.scroll && errors.length === 0,
+      `at ${viewport.width} x ${viewport.height} the falls slip stands beside the full 720 px picture, clear of it, all in view (${JSON.stringify({ box, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

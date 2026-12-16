@@ -2426,8 +2426,16 @@ button:disabled .kbd-hint { opacity: .5; }
 .match-show .ms-slip-table td[data-fall="3"]:not([data-mark]):not(:empty) { font-size: 11px; font-style: italic; } /* "Time" on a draw */
 .match-show .ms-slip-standing { margin: 4px 0 0; padding-top: 3px; border-top: 2px solid #182839; font-family: Georgia, serif; font-style: italic; font-size: 13px; text-align: center; }
 .match-show:has(.ms-slip) .ms-canvas { width: min(100%, 720px, calc((100dvh - 410px) * 5 / 3)); }
-@media (min-width: 1250px) and (min-height: 521px) {
+/* From 1280px the slip clears the centred 720px frame in the corner (16 + 260 + 16 <= (1280 - 720) / 2); from 1000px it takes
+   a column of its own beside the frame, which keeps its full size (Small fixes 224). */
+@media (min-width: 1280px) and (min-height: 521px) {
   .match-show .ms-slip { position: absolute; top: 16px; right: 16px; width: 260px; }
+  .match-show:has(.ms-slip) .ms-canvas { width: min(100%, 720px, calc((100dvh - 250px) * 5 / 3)); }
+}
+@media (min-width: 1000px) and (max-width: 1279.98px) and (min-height: 521px) {
+  .match-show[open]:has(.ms-slip) { grid-template-columns: minmax(0, 1fr) 220px; column-gap: 16px; }
+  .match-show:has(.ms-slip) > :not(.ms-slip) { grid-column: 1; }
+  .match-show .ms-slip { grid-column: 2; grid-row: 1 / -1; align-self: center; width: 100%; }
   .match-show:has(.ms-slip) .ms-canvas { width: min(100%, 720px, calc((100dvh - 250px) * 5 / 3)); }
 }
 @media (orientation: landscape) and (max-height: 520px) {
