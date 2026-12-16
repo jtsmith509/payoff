@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { feudGrade } from '@payoff/engine';
-import { HARD_HEAT_WIDTHS, changeMark, frameModel, heatShown, homeCalls, hubModel, prestigeText } from '../src/hub/model';
+import { HARD_HEAT_WIDTHS, changeMark, callAction, frameModel, heatShown, homeLists, hubModel, prestigeText } from '../src/hub/model';
+import type { BigState } from '../src/hub/model';
 import type { FrameFacts, HubFacts } from '../src/hub/facts';
 import type { Call } from '../src/hub/facts';
 
@@ -210,23 +211,65 @@ describe('hubModel', () => {
   });
 });
 
-describe('homeCalls', () => {
-  const mk = (kind: Call['kind'], key: string = kind): Call => ({ key, kind, stamp: 'owed', title: kind, line: '', panel: 'office' as Call['panel'] });
-  const call = mk('call'), office = mk('office'), underpaid = mk('underpaid', 'underpaid:w1');
-  it('leaves out the main event\'s own row: the big panel is the call', () => {
-    expect(homeCalls([call, office])).toEqual({ shown: [office], empty: null });
+describe('homeLists', () => {
+  const mk = (kind: Call['kind'], stamp: Call['stamp'] = 'owed', key: string = kind, extra: Partial<Call> = {}): Call => ({ key, kind, stamp, title: kind, line: '', panel: 'office' as Call['panel'], ...extra });
+  const renewal = mk('renewal'), recovery = mk('recovery'), callOwed = mk('call'), callWaiting = mk('call', 'waiting');
+  const underpaid = mk('underpaid', 'optional', 'underpaid:w1'), headliner = mk('headliner', 'optional'), fault = mk('fault'), plans = mk('plans');
+  const fixtures: Array<[Call[], BigState]> = [
+    [[renewal, recovery, callWaiting], 'office-first'], [[callOwed, underpaid, headliner], 'call'], [[fault, callOwed, underpaid], 'call'],
+    [[callOwed, plans], 'building'], [[underpaid], 'locked'], [[], 'mine'],
+  ];
+  it('office-first: the first owed answer is the decision, the next owed one beneath it', () => {
+    const l = homeLists([renewal, recovery], 'office-first');
+    expect(l.decision).toBe(renewal);
+    expect(l.alsoOwed).toEqual([recovery]);
+    expect(l.business).toEqual([]);
   });
-  it('the main event alone: nothing else needs you', () => {
-    expect(homeCalls([call])).toEqual({ shown: [], empty: 'Nothing else needs you this week.' });
+  it('the call: the main event is the decision, the rest other business in order', () => {
+    expect(homeLists([callOwed, underpaid, headliner], 'call')).toEqual({ decision: callOwed, alsoOwed: [], business: [underpaid, headliner] });
   });
-  it('nothing at all: the office has it in hand', () => {
-    expect(homeCalls([])).toEqual({ shown: [], empty: 'Nothing needs you this week. The office has it in hand.' });
+  it('building: Card in progress is the decision', () => {
+    expect(homeLists([callOwed], 'building').decision).toBe(callOwed);
   });
-  it('keeps the order of the rest', () => {
-    expect(homeCalls([office, underpaid]).shown).toEqual([office, underpaid]);
+  it('locked with nothing owed: no decision', () => {
+    expect(homeLists([underpaid], 'locked').decision).toBeNull();
   });
-  it('on a phone, where the big panel has no Call the finish, the main event keeps its row', () => {
-    expect(homeCalls([call, office], { panelCalls: false })).toEqual({ shown: [call, office], empty: null });
-    expect(homeCalls([], { panelCalls: false }).empty).toBe('Nothing needs you this week. The office has it in hand.');
+  it('a waiting main event call is other business while the office comes first', () => {
+    const l = homeLists([renewal, callWaiting], 'office-first');
+    expect(l.business).toEqual([callWaiting]);
+    expect(l.alsoOwed).toEqual([]);
+  });
+  it('a fault while the call is open, and an owed plans call, are also owed', () => {
+    expect(homeLists([fault, callOwed], 'call').alsoOwed).toEqual([fault]);
+    expect(homeLists([callOwed, plans], 'building').alsoOwed).toEqual([plans]);
+  });
+  it('no call appears twice', () => {
+    for (const [calls, state] of fixtures) {
+      const l = homeLists(calls, state);
+      const keys = [...(l.decision ? [l.decision.key] : []), ...l.alsoOwed.map((c) => c.key), ...l.business.map((c) => c.key)];
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+  });
+});
+
+describe('callAction', () => {
+  const mk = (kind: Call['kind'], extra: Partial<Call> = {}): Call => ({ key: kind, kind, stamp: 'owed', title: kind, line: '', panel: 'office' as Call['panel'], ...extra });
+  it('names each call\'s action as a verb and its object', () => {
+    expect(callAction(mk('renewal', { who: 'Rocky Oakes' }))).toBe('Answer Rocky Oakes');
+    expect(callAction(mk('renewal'))).toBe('Answer the renewals');
+    expect(callAction(mk('refusal', { who: 'Sid Tully' }))).toBe('Answer Sid Tully');
+    expect(callAction(mk('recovery'))).toBe('Settle the broken finish');
+    expect(callAction(mk('office'))).toBe('Open the Office');
+    expect(callAction(mk('call'))).toBe('Call the main event');
+    expect(callAction(mk('broadcast'))).toBe('Pick the broadcast');
+    expect(callAction(mk('underpaid', { key: 'underpaid:w1', stamp: 'optional' }))).toBe('Review pay');
+    expect(callAction(mk('underpaid', { key: 'underpaid', stamp: 'optional' }))).toBe('Review pay');
+    expect(callAction(mk('prices', { stamp: 'optional' }))).toBe('Compare prices');
+    expect(callAction(mk('headliner', { stamp: 'optional' }))).toBe('Choose a headliner');
+    expect(callAction(mk('plans'))).toBe('Check your plans');
+    expect(callAction(mk('fault'))).toBe('Fix it');
+  });
+  it('a waiting call has no action', () => {
+    expect(callAction(mk('call', { stamp: 'waiting' }))).toBeNull();
   });
 });

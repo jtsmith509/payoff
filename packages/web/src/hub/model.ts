@@ -125,14 +125,34 @@ function dateLine(d: NonNullable<HubFacts['date']>): string | null {
 }
 
 /**
- * The calls Home lists (the home layout, 2026-12-15): the main event's own row is left out, since the big panel beside
- * the calls is that call; when nothing else is left, the empty line says "else". On a phone the panel has no Call the
- * finish (`panelCalls: false`), so the row stays: phones keep their layout.
+ * Home's two lists (audit pass 3): the step that holds up the week is the big panel's (Your decision), any other answer
+ * owed sits under it, and everything else is Other business. No call is in two places.
  */
-export function homeCalls(calls: readonly Call[], { panelCalls = true }: { panelCalls?: boolean } = {}): { shown: Call[]; empty: string | null } {
-  const shown = panelCalls ? calls.filter((c) => c.kind !== 'call') : [...calls];
-  if (shown.length) return { shown, empty: null };
-  return { shown, empty: calls.length ? 'Nothing else needs you this week.' : 'Nothing needs you this week. The office has it in hand.' };
+export function homeLists(calls: readonly Call[], state: BigState): { decision: Call | null; alsoOwed: Call[]; business: Call[] } {
+  const decision = state === 'office-first' ? calls.find((c) => c.stamp === 'owed' && c.kind !== 'call') ?? null
+    : state === 'call' || state === 'building' ? calls.find((c) => c.stamp === 'owed' && c.kind === 'call') ?? null
+    : null;
+  const alsoOwed = calls.filter((c) => c !== decision && c.stamp === 'owed' && c.kind !== 'call');
+  const business = calls.filter((c) => c !== decision && c.stamp !== 'owed');
+  return { decision, alsoOwed, business };
+}
+
+/** What a call's row does, as a verb and its object (audit pass 3); a waiting call has none. */
+export function callAction(c: Call): string | null {
+  if (c.stamp === 'waiting') return null;
+  switch (c.kind) {
+    case 'renewal': return c.who ? `Answer ${c.who}` : 'Answer the renewals';
+    case 'refusal': return c.who ? `Answer ${c.who}` : 'Answer the refusal';
+    case 'recovery': return 'Settle the broken finish';
+    case 'office': return 'Open the Office';
+    case 'call': return 'Call the main event';
+    case 'broadcast': return 'Pick the broadcast';
+    case 'underpaid': return 'Review pay';
+    case 'prices': return 'Compare prices';
+    case 'headliner': return 'Choose a headliner';
+    case 'plans': return 'Check your plans';
+    case 'fault': return 'Fix it';
+  }
 }
 
 export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
