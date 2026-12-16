@@ -46,4 +46,8 @@ describe('faceProgress and faceLine', () => {
     expect(faceLine(p, 3, 0.45, name, town, false)).toBe('Sid Tully · 2 of 3 towns.');
     expect(faceLine(faceProgress({ x: { a: 0.3 } }, away, 0.45), 3, 0.45, name, town, false)).toBe('No wrestler reached 45% in an away town.');
   });
+  it('with no one at the mark, closest names the single highest away town of any wrestler', () => {
+    const p = faceProgress({ x: { a: 0.31, b: 0.3, c: 0.3 }, y: { d: 0.44 } }, away, 0.45);
+    expect(faceLine(p, 3, 0.45, name, town)).toBe('No wrestler reached 45% in an away town. Bob Zane comes closest at 44%, in D.');
+  });
 });

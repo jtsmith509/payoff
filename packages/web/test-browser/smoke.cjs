@@ -9209,9 +9209,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // under the promo ends every new game has (D218; $26,000 under the feud rules alone, D209; $28,000 before).
   {
     const ROUTES = [
-      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,500 or more/, not: [/known in 3 towns/, /A Saturday in Port Adair/] },
-      { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /known in 3 towns/, not: [/A Saturday in Port Adair/] },
-      { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,300/, not: [/known in 3 towns/] },
+      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,500 or more/, not: [/45% recognition in 3 towns/, /A Saturday in Port Adair/] },
+      { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /45% recognition in 3 towns/, not: [/A Saturday in Port Adair/] },
+      { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,300/, not: [/45% recognition in 3 towns/] },
     ];
     for (const r of ROUTES) {
       const { ctx, page, errors } = await fresh(browser);
@@ -17461,6 +17461,43 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const bad = screens.filter((s) => s.twice.length || s.nested.length);
     check(screens.length >= 4 && bad.length === 0 && errors.length === 0,
       `December's reason is said once and no quotes sit inside Stan's (${JSON.stringify({ bad, screens: screens.map((s) => [s.where, s.quotes]), errors }).slice(0, 3000)})`);
+  }
+  // 282. The Bids face goal says its mark where it is first read and where it is judged (Version 226, the final review):
+  // the scenario's intro letter, and the finale's goal line, give 45% recognition in 3 towns, never "known in" (the
+  // 25% word), and the finale's line says who and how many towns; the intro's booker says no "young man".
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#intro-endings', { timeout: 60000 });
+    const intro = await page.evaluate(() => document.getElementById('intro-bids')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    for (let wk = 0; wk < 4 && !(await page.$('#end-goals')); wk++) {
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      for (let j = 0; j < 14; j++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#results-continue, #end-goals')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+    }
+    await page.waitForSelector('#end-goals', { timeout: 120000 });
+    const goals = await page.evaluate(() => [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent.replace(/\s+/g, ' ').trim()));
+    await ctx.close();
+    const face = goals.find((g) => /recognition in 3 towns|known in 3 towns/.test(g)) ?? '';
+    const ok = /A face across the towns\. One wrestler at 45% recognition in 3 towns besides /.test(intro) && !/known in 3 towns/.test(intro) && !/young man/.test(intro)
+      && /One wrestler at 45% recognition in 3 towns besides /.test(face) && /· \d of 3 towns|No wrestler reached 45%/.test(face) && !goals.some((g) => /known in 3 towns/.test(g)) && errors.length === 0;
+    check(ok, `the Bids face goal says 45% in the intro and at the finale (${JSON.stringify({ intro: intro.slice(0, 1500), goals, errors })})`);
   }
   await browser.close();
   server.close();

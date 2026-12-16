@@ -8683,6 +8683,11 @@ function knownWhere(k: ReturnType<typeof knownOnAir>[number]): Child {
 /** The face ending's mark, said once beside the list (Version 226). */
 const knownMark = () => (bidsRun() ? h('p', { class: 'note', id: 'tv-known-mark' }, `The face ending counts ${Math.round(TV_BIDS.faceRecognition * 100)}% or more in a town besides ${bidsHall()?.name ?? 'home'}.`) : null);
 /** The face goal in one line: who, how many of the towns, the closest short of the mark (Version 226). */
+/** The face goal's name with its mark (Version 226): one wrestler at 45% recognition in 3 towns besides home. */
+function faceGoalName(): string {
+  return `One wrestler at ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}`;
+}
+
 function faceGoalLine(): string {
   const w = game!.world, bar = TV_BIDS.faceRecognition;
   const p = faceProgress(w.tv?.recognition ?? {}, w.towns.slice(1).map((t) => t.id), bar);
@@ -14655,7 +14660,7 @@ function endScreen(): HTMLElement[] {
     seasonPlans.length ? h('div', { class: 'season-plans', id: 'season-plans' }, h('span', { class: 'label' }, 'Your plans this season'),
       h('ul', { class: 'plain' }, seasonPlans.map((p) => h('li', { class: p.result?.met ? 'met' : p.result ? 'miss' : '' },
         h('i', {}, p.result ? (p.result.met ? '✓' : '✗') : '·'), ' ', planText(p, { name: nameOf }, showName), p.result ? h('span', { class: 'note' }, ` · ${p.result.why}`) : h('span', { class: 'note' }, ' · not settled'))))) : null,
-    h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.id === 'face' && bidsRun() ? `One wrestler at ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}` : tentpoleWords(x.label)}: ${folded && x.id !== 'cash' ? 'never reached' : x.id === 'face' && bidsRun() ? faceGoalLine() : x.detail}`)))),
+    h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${tentpoleWords(x.label)}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
     // Leaving tries the save again; if it still can't be kept, the campaign stays up with Export or an explicit leave (Codex R8).
     unsavedPanel(),
     h('div', { class: 'row' },
@@ -15197,10 +15202,10 @@ function bidsIntro(): HTMLElement {
     h('p', {}, 'Any one of three endings wins, judged at the Classic:'),
     h('ul', { class: 'plain', id: 'intro-endings' },
       h('li', {}, h('b', {}, 'Money. '), `The office nets ${dollars(barsOf(TV_BIDS, game!.world).money)} over the run, counting the deal's guaranteed weeks after it.`),
-      h('li', {}, h('b', {}, 'A face across the towns. '), `One wrestler known in ${TV_BIDS.faceTowns} towns besides ${hall?.name ?? 'home'}.`),
+      h('li', {}, h('b', {}, 'A face across the towns. '), `${faceGoalName()}.`),
       h('li', {}, h('b', {}, 'A new market. '), `A Saturday in ${mk?.name ?? 'a new city'} draws ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')}.`)),
     h('p', { id: 'intro-classic' }, `And every ending needs the Classic to gross ${dollars(classicLine())}: a full ${hall?.name ?? 'home'} house at today's ${price(at)}. Each clean result the air shows of a pairing takes ${Math.round(GIVEN_CLEAN * 100)}% off what it draws at the Classic, a dirty one ${Math.round(GIVEN_DIRTY * 1000) / 10}%, up to ${Math.round(GIVEN_CAP * 100)}%.`),
-    h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, '“The hour has room to bring a young man along. The late show has the city. Whichever you take, don\'t give them December\'s main event for nothing.”'), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)));
+    h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, '“The hour has room to bring a new face along. The late show has the city. Whichever you take, don\'t give them December\'s main event for nothing.”'), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)));
 }
 
 /** The bids' goals (D197), each with where it stands. */
@@ -15428,7 +15433,7 @@ function bidsEnd(): HTMLElement[] {
         h('div', { id: 'end-classic' }, h('span', { class: 'label' }, 'The Classic'), classicNight ? [h('b', { class: `num ${met('house') ? 'good' : 'bad'}` }, dollars(classicNight.gate)), h('span', { class: 'note num' }, `${classicNight.attendance.toLocaleString('en-US')} of ${classicNight.capacity.toLocaleString('en-US')}; the line ${dollars(classicFloorGate(sc))}`)] : h('span', { class: 'note' }, 'not run')),
         h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'The money'), h('b', { class: `num ${met('money') ? 'good' : ''}` }, signed(net)), h('span', { class: 'note num' }, `${signed(run)} over the run${after.weeks ? `, ${signed(after.net)} from ${after.weeks} guaranteed weeks` : ''}; ${dollars(x.money)} wanted`)),
         h('div', { id: 'end-deal' }, h('span', { class: 'label' }, 'The deal'), h('b', {}, Cap(deal)), h('span', { class: 'note' }, b?.counter ? `countered for ${termName(b.counter.offer, b.counter.term)}: ${b.counter.agreed ? 'agreed' : 'refused'}` : 'no counter'))) : null,
-      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}` }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, `${y.label}: ${folded ? 'never reached' : y.detail}`)))),
+      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}` }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, y.id === 'face' ? `${faceGoalName()}: ${folded ? 'never reached' : faceGoalLine()}` : `${y.label}: ${folded ? 'never reached' : y.detail}`)))),
       !folded ? h('div', { class: 'bids-paper' }, accountantReport(), listingsClip('end-listings', x.endWeek)) : null,
       unsavedPanel(),
       h('div', { class: 'row' },

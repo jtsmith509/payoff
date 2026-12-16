@@ -12,7 +12,8 @@ export function markPct(v: number, bar: number): string {
 type Rec = Readonly<Record<string, Readonly<Record<string, number>>>>;
 export type FaceProgress = { id: string | null; towns: string[]; closest: { town: string; v: number } | null };
 
-/** The wrestler nearest the goal, as the engine's bestKnown picks: most away towns at the mark, then the higher away sum, then ID order. */
+/** The wrestler nearest the goal, as the engine's bestKnown picks: most away towns at the mark, then the higher away sum, then ID order;
+ * with no town at the mark, the wrestler with the single highest away town. */
 export function faceProgress(rec: Rec, away: readonly string[], bar: number): FaceProgress {
   let best: { id: string; towns: string[]; sum: number } | null = null;
   for (const id of Object.keys(rec).sort()) {
@@ -22,6 +23,12 @@ export function faceProgress(rec: Rec, away: readonly string[], bar: number): Fa
     if (!best || towns.length > best.towns.length || (towns.length === best.towns.length && sum > best.sum)) best = { id, towns, sum };
   }
   if (!best) return { id: null, towns: [], closest: null };
+  if (!best.towns.length) {
+    // No one at the mark: the closest is the single highest away town of any wrestler, not the away-sum leader's best.
+    let top: { id: string; town: string; v: number } | null = null;
+    for (const id of Object.keys(rec).sort()) for (const t of away) { const v = rec[id]![t] ?? 0; if (v > 0 && (!top || v > top.v)) top = { id, town: t, v }; }
+    return top ? { id: top.id, towns: [], closest: { town: top.town, v: top.v } } : { id: best.id, towns: [], closest: null };
+  }
   const r = rec[best.id]!;
   const under = away.filter((t) => (r[t] ?? 0) < bar && (r[t] ?? 0) > 0).sort((a, b) => (r[b] ?? 0) - (r[a] ?? 0));
   return { id: best.id, towns: best.towns, closest: under.length ? { town: under[0]!, v: r[under[0]!]! } : null };
