@@ -10923,7 +10923,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       document.getElementById(`${which}-${m.id}-warnmark`)?.toggleAttribute('hidden', !(warns.get(i)?.length));
       const res = document.getElementById(`${which}-${m.id}-result`); if (res) res.textContent = boutResult(m, shortName);
     });
-    document.getElementById(`${which}-warnings`)?.replaceWith(warnBox(which, warns));
+    // In place (Small fixes 224): one polite live region, and the warning link that had focus keeps it (by the row it opens).
+    const box = document.getElementById(`${which}-warnings`);
+    if (box) {
+      const had = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.row ?? null : null;
+      const next = warnBox(which, warns);
+      box.replaceChildren(...next.childNodes);
+      box.hidden = next.hidden;
+      if (had) (box.querySelector<HTMLElement>(`button[data-row="${had}"]`) ?? document.getElementById(`${which}-card-title`))?.focus({ preventScroll: true });
+    }
     const el = document.getElementById(`${which}-forecast`);
     if (el) el.textContent = cardForecast(which);
     const att = document.getElementById(`${which}-attraction`);

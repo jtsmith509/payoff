@@ -17043,6 +17043,57 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && errors.length === 0 && t.errors.length === 0,
       `the box office clicks the turnstile once a week's file and the telegram sends the wire desk once a click opens it, neither with the sound off nor for the telegram on top (${JSON.stringify({ bills, off, first, again, rows, opened, beforeWire, clicked, offWire, errors, terrs: t.errors })})`);
   }
+  // 272. The card's warnings refresh in place (Small fixes 224): an edit that changes the warnings keeps the box itself
+  // (one polite live region, not a new one) and the warning link that had focus.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page.raw);
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#confirm-owner');
+    await page.waitForTimeout(800);
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 60000 }).catch(() => {});
+    if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
+    await page.raw.waitForSelector('#call-lock', { timeout: 30000 });
+    for (const st of ['winner', 'finish']) if (!(await page.raw.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#step-${st} .step-opt:not([disabled])`);
+    await page.raw.click('#call-lock');
+    await page.waitForTimeout(600);
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#loop-card .lineup', { timeout: 30000 });
+    const mainRow = await page.evaluate(() => [...document.querySelectorAll('#loop-card .lineup button[id$="-row"]')].map((b) => b.id).find((id) => !id.includes('-promo-')) ?? null);
+    const mainId = mainRow?.replace(/^loop-/, '').replace(/-row$/, '');
+    const out = { mainId };
+    if (mainId) {
+      await page.raw.click(`#${mainRow}`);
+      await page.waitForTimeout(300);
+      out.was = Number(await page.$eval(`#loop-${mainId}-minutes`, (e) => e.value));
+      const link = await page.raw.$(`#loop-warnings button[data-row="loop-${mainId}-row"]`);
+      out.link = link ? await link.getAttribute('id') : null;
+      if (link) {
+        await link.focus();
+        // An edit that lands while the link has focus (the field's input fires as the link takes it).
+        await page.evaluate(([m, v]) => {
+          document.getElementById('loop-warnings').dataset.mark = 'kept';
+          const f = document.getElementById(`loop-${m}-minutes`);
+          f.value = String(v);
+          f.dispatchEvent(new Event('input', { bubbles: true }));
+        }, [mainId, out.was < 60 ? out.was + 1 : out.was - 1]);
+        await page.waitForTimeout(400);
+        out.after = await page.evaluate((m) => {
+          const box = document.getElementById('loop-warnings'), a = document.activeElement;
+          return { kept: box?.dataset.mark === 'kept', live: box?.getAttribute('aria-live'), focus: a?.id ?? null, row: a?.dataset?.row ?? null, minutes: Number(document.getElementById(`loop-${m}-minutes`)?.value) };
+        }, mainId);
+      }
+    }
+    await ctx.close();
+    check(!!out.link && out.after?.kept === true && out.after.live === 'polite' && out.after.row === `loop-${mainId}-row` && out.after.minutes !== out.was && errors.length === 0,
+      `the warnings box refreshes in place and its focused link keeps focus (${JSON.stringify({ out, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
