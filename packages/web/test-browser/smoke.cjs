@@ -11517,7 +11517,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return r.placed.p1speaker && /before the main event/.test(r.placed.p1) && / after /.test(` ${r.placed.p2}`) && r.placed.p1BelowMain && r.placed.p2AboveOpener
         && /before /.test(r.flip.flipped) && /after /.test(r.flip.back)
         && /another promo costs a match/.test(r.time)
-        && /needs a place/.test(r.drop.need) && /needs a place/.test(r.drop.status) && r.drop.held
+        && /Its bout left the card/.test(r.drop.need) && /needs a place/.test(r.drop.status) && r.drop.held
         && !/needs a place/.test(r.replaced.p2) && !r.replaced.held
         && lines(r.names[0]) && lines(r.names[1])
         && /Week \d+/.test(r.file.list) && /Face [A-F]/.test(r.file.grades)
