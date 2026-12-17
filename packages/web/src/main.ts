@@ -108,7 +108,7 @@ import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, 
 import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
-import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, migrateSandboxAutosave, newPromotionId, newSlotId, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
+import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, migrateSandboxAutosave, newPromotionId, newSlotId, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
@@ -119,7 +119,8 @@ import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
 import { callsFor, underpaidGroups } from './hub/calls';
-import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
+import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
+import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
 import { countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
 import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
@@ -740,7 +741,7 @@ function backToCall(): void {
   if (builds.loop?.call || builds.big?.call) focusAfter = 'call-title';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; back?: string } | WorldCard | null = null;
+let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'detour' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; back?: string } | WorldCard | null = null;
 /** The world cards (D161 second slice): the promotion's letterhead, the circuit's itinerary, a building's booking sheet. */
 type WorldCard = { kind: 'promotion'; back?: string } | { kind: 'circuit'; back?: string } | { kind: 'venue'; townId: string; back?: string };
 /** The Show File's printed piece on view (I202): the wall poster or the handbill. */
@@ -1852,6 +1853,8 @@ function resume(saved: Save & { dropped?: Dropped }): void {
       if (open) cardTab = open;
       save();
     }
+    // The way back is used up once its promotion is open again (Promotion Mode §8: cleared when the player returns).
+    try { const rp = readReturn(); if (rp && saved.promo?.id === rp.id && testId === null) clearReturn(); } catch { /* the return point is a convenience */ }
     focusDesk = false;
     // Every Continue lands on Home (hub T6, spec §5): an unread paper's banner, the year's review, else Home's heading.
     // A build in progress waits there behind the big panel's Continue, which goes back to its bout (buildFocus).
@@ -2841,6 +2844,8 @@ function renderScreen(): void {
     const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null, world = isWorldCard(dialogFor) ? dialogFor : null, pay = dialogFor.kind === 'pay' ? dialogFor : null;
     const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : show ? 'file-dialog show-file' : pay ? 'file-dialog show-file pay-file' : world ? `file-dialog talent-file world-card wc-${world.kind}` : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
+      // A detour or its Save As closed without finishing goes no further: the return point it wrote is dropped (§5.4).
+      if (saveAsFor || detourAsk) { saveAsFor = null; detourAsk = null; if (detourSet) { detourSet = false; clearReturn(); } }
       // The Show File that opened after a big show closes onto the results, drawn now so their pictures reveal (I225).
       if (showFileFirst) { showFileFirst = false; render(); }
       // Back to the same week in the Books (D159): its row, else the occupancy chart it was opened from.
@@ -2855,9 +2860,9 @@ function renderScreen(): void {
     } },
       file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
         h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 13), 'Close')) :
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
-      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id) : null) as HTMLDialogElement;
+      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id) : null) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
@@ -2967,6 +2972,8 @@ function titleScreen(): HTMLElement[] {
           saved ? h('div', { class: 'menu-item lead' },
             // Continue resumes at once (BACKLOG 94); only a save to rebuild on this version opens its card first.
             h('button', { class: 'primary', id: 'continue', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue')) : null,
+          // The promotion a detour left (Promotion Mode §5.4), while Continue resumes something else.
+          ((rp) => (rp && autosaveKey() !== PROMO_PREFIX + rp.id ? h('div', { class: 'menu-item lead' }, h('button', { id: 'return-promotion', onclick: () => backToPromotion(rp) }, ic('back', 16), `Back to ${rp.name} · Week ${rp.week}`)) : null))(returnPoint()),
           // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
           draft ? h('div', { class: 'menu-item lead' },
             h('button', { class: saved ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draft.left >= 0 ? `${dollars(draft.left)} left` : `${dollars(-draft.left)} over`} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
@@ -3360,12 +3367,26 @@ function openSaveAs(): void {
  * own slots, newest first) to save over, asking first; and Export as a quiet link, its ratings note shown once pressed.
  */
 function saveAsDialog(): HTMLElement {
-  const raw = saveText(game!), parsed = JSON.parse(raw) as unknown;
-  const i = infoOf(parsed), p = infoParts(i), prof = profile(), now = Date.now();
-  const def = `${prof.shortName} · ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'} · ${whenText(i) ?? ''}`;
+  // The detour's Save As offer saves the story autosave it would put aside, not the promotion open on the desk.
+  const src = saveAsFor;
+  const text = (): string => src ? src.text : saveText(game!);
+  const flush = (): void => { if (!src) save(); };
+  const raw = text(), parsed = src ? src.parsed : JSON.parse(raw) as unknown;
+  const i = infoOf(parsed), p = infoParts(i), now = Date.now();
+  const prof = src ? promotionProfile((parsed as { world?: { promotion?: Parameters<typeof promotionProfile>[0] } }).world?.promotion) : profile();
+  const lvl = src ? ((parsed as { difficulty?: string }).difficulty ?? 'standard') : level();
+  const def = `${prof.shortName} · ${DIFFICULTIES.find((x) => x.id === lvl)?.title.split(' · ')[0] ?? 'Normal'} · ${whenText(i) ?? ''}`;
   const typed = () => saveTyped ?? def;
   const noRoom = 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
-  const done = (notice: string) => { startNotice = notice; (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render(); };
+  const done = (notice: string, saved = false) => {
+    startNotice = notice;
+    // The detour carries on once the story it would put aside is kept under its name.
+    const then = saved && src ? src.then : null;
+    if (then) saveAsFor = null;
+    (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close();
+    dialogFor = null;
+    if (then) { detourSet = false; then(); } else render();
+  };
   // This career's saves: the named slots whose run is this game's. Backups and the autosave are never listed.
   const metas = listSlots().filter((m) => m.kind === 'slot');
   const byId = new Map(metas.map((m) => [m.id, m]));
@@ -3375,9 +3396,10 @@ function saveAsDialog(): HTMLElement {
   const replace = (id: string) => {
     const meta = byId.get(id);
     if (!meta) return;
-    save();
+    flush();
     const nm = keptName(meta.name, typed(), def);
-    done(writeSlot({ id, kind: 'slot', name: nm, savedAt: Date.now() }, saveText(game!), heldBackups) ? `Saved over “${nm}”.` : noRoom);
+    const ok = writeSlot({ id, kind: 'slot', name: nm, savedAt: Date.now() }, text(), heldBackups);
+    done(ok ? `Saved over “${nm}”.` : noRoom, ok);
   };
   return h('div', { class: 'stack save-as save-sheet' }, h('h2', { id: 'dialog-title' }, 'Save As'),
     h('div', { class: 'save-poster-mini', id: 'save-poster-mini' },
@@ -3390,9 +3412,10 @@ function saveAsDialog(): HTMLElement {
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name'), h('input', { type: 'text', id: 'save-name', value: typed(), maxlength: 60, oninput: (e: Event) => { saveTyped = (e.target as HTMLInputElement).value; } })),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'save-confirm', onclick: () => {
-          save();
+          flush();
           const nm = typed().trim() || def;
-          done(writeSlot({ id: newSlotId('slot'), kind: 'slot', name: nm, savedAt: Date.now() }, saveText(game!), heldBackups) ? `Saved as “${nm}”. Load it any time from Load Game on the title screen.` : noRoom);
+          const ok = writeSlot({ id: newSlotId('slot'), kind: 'slot', name: nm, savedAt: Date.now() }, text(), heldBackups);
+          done(ok ? `Saved as “${nm}”. Load it any time from Load Game on the title screen.` : noRoom, ok);
         } }, 'Save'))),
     ids.length ? h('section', { class: 'career-saves', id: 'career-saves', 'aria-labelledby': 'career-saves-title' },
       h('h3', { id: 'career-saves-title' }, 'This career\'s saves'),
@@ -3413,8 +3436,8 @@ function saveAsDialog(): HTMLElement {
       h('button', { class: 'link', id: 'export-current', onclick: (e: Event) => {
         const btn = e.currentTarget as HTMLButtonElement, nm = typed().trim();
         saveExported = true;
-        save();
-        runExport(btn, withName(saveText(game!), nm || def), safeFileName(`payoff-${nm ? `${nm}-` : ''}${prof.shortName}-${level()}-${whenFile(i)}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; });
+        flush();
+        runExport(btn, withName(text(), nm || def), safeFileName(`payoff-${nm ? `${nm}-` : ''}${prof.shortName}-${lvl}-${whenFile(i)}${(src ? i.finished : game!.verdict) ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; });
         render();
       } }, 'Export to a file…'),
       h('p', { class: 'note', id: 'export-status', role: 'status' }),
@@ -3446,7 +3469,7 @@ function noRoomPanel(): HTMLElement {
     h('p', { class: 'error' }, NO_ROOM),
     h('div', { class: 'row' },
       text && info ? h('button', { id: 'room-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, text, fileName(info!), (m) => { const el = document.getElementById('room-status'); if (el) el.textContent = m; }) }, 'Export your current game') : null,
-      h('button', { id: 'room-load', onclick: () => { roomShort = false; goLoad(); } }, 'Load Game')),
+      h('button', { id: 'room-load', onclick: () => { roomShort = false; dialogFor = null; detourAsk = null; goLoad(); } }, 'Load Game')),
     h('p', { class: 'note', id: 'room-status', role: 'status' }, 'Nothing has been deleted. Export your game, or delete a save you no longer need from Load Game.'));
 }
 
@@ -3455,6 +3478,8 @@ function startScenario(): void {
   const n = chosenTerritory();
   if (n === null) { setupError = 'Enter a whole number from 1 to 99,999.'; focusAfter = 'seed'; render(); return; }
   roomShort = false;
+  // The First Champion chosen while a promotion is open is the detour (Promotion Mode §5.4): the promotion is saved and checked first.
+  if (setup.scenarioId === FIRST_CHAMPION.id && promotionOpen()) { beginDetour(); return; }
   // A promotion is a new game of its own beside the others: nothing is replaced, so nothing is asked. A storyline
   // replaces the story autosave (kept as a backup first), whichever game was played last.
   if (setup.scenarioId === PROMOTION.id) {
@@ -3860,7 +3885,9 @@ function frameBrand(): FrameBrand {
     crest,
     dates: h('div', { class: 'tb-title' }, h('span', { class: 'promo' }, p?.name ?? 'Out of business'),
       h('span', { class: 'tb-when' }, h('span', { class: 'tb-week' }, 'Week ', h('b', { id: 'mast-week' }, `${c.weekOfYear}`)), ' ',
-        h('span', { id: 'mast-dates' }, `${spanOf(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`))),
+        h('span', { id: 'mast-dates' }, `${spanOf(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
+      // A standalone story opened from a promotion carries the way back (Promotion Mode §5.4).
+      ((rp) => (rp && !inPromotion() ? h('button', { class: 'link quiet', id: 'back-to-promotion', onclick: () => backToPromotion(rp) }, `Back to ${rp.name} · Week ${rp.week}`) : null))(returnPoint())),
     nextShow: screen === 'play' ? nextShowLink(shown) : null,
     menu: [
       h('p', { class: 'menu-facts' }, h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`),
@@ -7720,8 +7747,158 @@ function deskLettersNow(): DeskLetter[] {
   const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
     : pa?.changed ? { key: 'prices' as const, was: price(pa.changed.was), now: price(pa.changed.now), kept: false, changed: true } : null;
   const monday = openDate(wk);
-  return deskLetters({ date: dateFull(monday), stampDate: dateShort(monday), booker: bookerName(), promoter: 'The Boss', office: promo?.name ?? '',
-    renewals, refusals, underpaid, prices }, dollars);
+  const belt = beltNow();
+  return [...deskLetters({ date: dateFull(monday), stampDate: dateShort(monday), booker: bookerName(), promoter: 'The Boss', office: promo?.name ?? '',
+    renewals, refusals, underpaid, prices }, dollars), ...(belt ? [belt] : [])];
+}
+/**
+ * Stan's belt letter (Promotion Mode §5.3), for a promotion open without championships: from the story's introduction week,
+ * waiting until it is filed, then reading earned once the record holds the win. Made here; only its filing is saved.
+ */
+function beltNow(): DeskLetter | null {
+  const g = game;
+  if (!g?.promo || g.verdict || testId !== null || !g.world.career || g.world.career.features.includes('championships') || screen !== 'play') return null;
+  const monday = openDate(g.world.week + 1);
+  return beltLetter({ week: g.world.week + 1, window: g.world.career.window, earned: !!winsNow().wins['first-champion'], filed: g.promo.letter === 'filed',
+    town: townNameOf(profile().homeTownId), date: dateFull(monday), booker: bookerName(), promoter: 'The Boss', office: g.world.promotion?.name ?? '' });
+}
+/** A promotion is open on the desk (or behind the menu) and can take a detour. */
+function promotionOpen(): boolean {
+  const g = game;
+  return !!g?.promo && !g.verdict && !!g.world.career && testId === null && inPromotion();
+}
+/** Where the player stands in the promotion's year, as Load Game says it: "Week 2". */
+const promotionWeek = (g: Save): number => calendarWeek(g.verdict ? Math.max(1, g.world.week) : g.world.week + 1).weekOfYear;
+/** The detour's open question, if any (Promotion Mode §5.4). */
+let detourAsk: { kind: 'confirm'; week: number } | { kind: 'story'; name: string; week: number } | { kind: 'no-room' } | null = null;
+/** The return point was written by a detour that hasn't started its story: closing the question takes it back. */
+let detourSet = false;
+/** The story autosave the detour's Save As is keeping, and what follows once it is kept. */
+let saveAsFor: { text: string; parsed: unknown; then: () => void } | null = null;
+/**
+ * Play The First Champion from a promotion (§5.4). The promotion is saved and read back; only if the two match is the
+ * return point written and the question asked. A full browser or a refused write leaves the player at the desk with the
+ * room message, nothing else done.
+ */
+function beginDetour(): void {
+  const g = game;
+  if (!g || !promotionOpen()) return;
+  screen = 'play';
+  startGate = '';
+  const week = promotionWeek(g);
+  const fail = () => { detourAsk = { kind: 'no-room' }; dialogFor = { kind: 'detour' }; dialogFocus = 'detour-title'; render(); };
+  if (detourStep({ room: roomFor(PROMO_ROOM), storyAuto: null }).kind === 'no-room') { fail(); return; }
+  const id = g.promo!.id;
+  const ok = save();
+  const back = readPromotion(id);
+  if (!ok || back === null || back !== lastWritten) { fail(); return; }
+  setReturn({ id, name: g.world.promotion?.name ?? 'Promotion', week });
+  detourSet = true;
+  detourAsk = { kind: 'confirm', week };
+  dialogFor = { kind: 'detour' };
+  dialogFocus = 'detour-go';
+  render();
+}
+/** The story autosave's name and week when it holds a storyline not yet finished. */
+function storyInProgress(): { text: string; parsed: unknown; scenarioId: string; finished: boolean; name: string; week: number } | null {
+  const text = readStory();
+  if (!text) return null;
+  try {
+    const parsed = JSON.parse(text) as { scenario?: { id?: string } };
+    const info = infoOf(parsed);
+    const id = parsed.scenario?.id ?? '';
+    return { text, parsed, scenarioId: id, finished: info.finished, name: scenarioDef(id)?.title ?? 'Your storyline', week: info.week ?? 0 };
+  } catch { return null; }
+}
+function closeDetourDialog(): void {
+  detourAsk = null;
+  (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close();
+  dialogFor = null;
+}
+/** The question's yes: ask about a storyline in progress, else start The First Champion. */
+function detourGo(): void {
+  const s = storyInProgress();
+  const step = detourStep({ room: true, storyAuto: s && { scenarioId: s.scenarioId, finished: s.finished, name: s.name, week: s.week } });
+  if (step.kind === 'story-in-progress') { detourAsk = { kind: 'story', name: step.name, week: step.week }; dialogFocus = 'detour-resume'; render(); return; }
+  startStory();
+}
+/** The story starts in its own autosave, from the promotion's saved state; the return point stays for the way back. */
+function startStory(): void {
+  detourSet = false;
+  closeDetourDialog();
+  chooseScenario(scenarioDef(FIRST_CHAMPION.id) ?? ROAD);
+  game = null;
+  useStory();
+  newGame(chosenTerritory() ?? CHALLENGE_TERRITORY);
+}
+/** Resume the storyline in progress instead; the promotion stays saved, and the way back stays. */
+function detourResume(): void {
+  detourSet = false;
+  closeDetourDialog();
+  loadAutoRow(AUTO_KEY);
+}
+/** Keep the storyline under a name first (Save As), then start. */
+function detourSaveIt(): void {
+  const s = storyInProgress();
+  if (!s) { startStory(); return; }
+  detourAsk = null;
+  saveAsFor = { text: s.text, parsed: s.parsed, then: startStory };
+  savePick = null; saveOverAsk = false; saveTyped = null; saveExported = false;
+  dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render();
+}
+function detourCancel(): void {
+  if (detourSet) { detourSet = false; clearReturn(); }
+  closeDetourDialog();
+  render();
+}
+/** The detour's dialog: the confirm line, the question about a storyline in progress, or the room message. */
+function detourDialog(): HTMLElement {
+  const a = detourAsk;
+  if (!a || a.kind === 'no-room') return h('div', { class: 'stack', id: 'detour' }, h('h2', { id: 'dialog-title', tabindex: -1 }, 'Play The First Champion'), noRoomPanel());
+  if (a.kind === 'story') {
+    return h('div', { class: 'stack', id: 'detour' }, h('h2', { id: 'dialog-title', tabindex: -1 }, 'A storyline is in progress'),
+      h('p', { id: 'detour-story' }, `${a.name} is in progress at Week ${a.week}. Resume it, or keep it under a name before The First Champion starts.`),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', id: 'detour-resume', onclick: detourResume }, 'Resume it'),
+        h('button', { id: 'detour-save-as', onclick: detourSaveIt }, 'Save it as…'),
+        h('button', { class: 'ghost', id: 'detour-cancel', onclick: detourCancel }, 'Not now')));
+  }
+  return h('div', { class: 'stack', id: 'detour' }, h('h2', { id: 'dialog-title', tabindex: -1 }, 'Play The First Champion'),
+    h('p', { id: 'detour-confirm' }, detourConfirm(a.week)),
+    h('div', { class: 'row' },
+      h('button', { class: 'primary', id: 'detour-go', onclick: detourGo }, 'Play The First Champion · 12 weeks'),
+      h('button', { class: 'ghost', id: 'detour-cancel', onclick: detourCancel }, 'Not now')));
+}
+/** Carry on: the letter is filed, and costs nothing (page state only). */
+function fileBelt(): void {
+  const g = game;
+  if (!g?.promo) return;
+  g.promo = { ...g.promo, letter: 'filed' };
+  save();
+  render();
+}
+/** The belt letter's buttons. */
+function beltSlip(l: DeskLetter): HTMLElement {
+  const go: Record<string, () => void> = { play: beginDetour, again: beginDetour, carry: fileBelt, 'new-promotion': () => leaveFinale(() => toSetup(PROMOTION.id)) };
+  return h('div', { class: 'row', id: 'belt-actions', style: 'gap: 8px; flex-wrap: wrap' }, (l.actions ?? []).map((a) => h('button', { class: a.id === 'play' || a.id === 'again' ? 'primary' : '', id: `belt-${a.id}`, onclick: go[a.id] }, a.label)));
+}
+/** Play ahead's summary names the filed letter, with a link that opens it. */
+function beltRecapLine(): HTMLElement | null {
+  const l = beltNow();
+  if (!l || l.stamp !== 'FILED') return null;
+  return h('p', { class: 'note', id: 'recap-belt' }, 'Stan\'s belt letter: filed ', h('button', { class: 'link', id: 'recap-belt-open', onclick: () => openLetter('belt') }, 'Open it'));
+}
+/** The way back to a promotion, while a return point names one that is still stored. */
+function returnPoint(): { id: string; name: string; week: number } | null {
+  if (testId !== null) return null;
+  const rp = readReturn();
+  if (!rp) return null;
+  try { if (localStorage.getItem(PROMO_PREFIX + rp.id) === null) return null; } catch { return null; }
+  return rp;
+}
+/** Back to the promotion from a story: the story is kept as it is, the promotion loads as it was saved, the return point is used up. */
+function backToPromotion(rp: { id: string }): void {
+  leaveFinale(() => loadAutoRow(PROMO_PREFIX + rp.id));
 }
 /** A letter's reply slip (audit pass 2): the answer's own controls while it's open, its stamp once it's answered. */
 function replySlip(l: DeskLetter): HTMLElement {
@@ -7731,6 +7908,7 @@ function replySlip(l: DeskLetter): HTMLElement {
     : l.kind === 'refusal' && d?.kind === 'refusal' && d.key === l.key && !l.stamp ? refusalSlip(d)
     : l.kind === 'underpaid' ? underpaidSlip(l)
     : l.kind === 'prices' && !l.stamp ? pricesSlip()
+    : l.kind === 'belt' ? beltSlip(l)
     : null;
   // The week's own step answered on its letter keeps the week's Delegate… beside the reply (the desk isn't drawn for it),
   // so handing the week to the office and playing ahead stay a tap away.
@@ -10268,7 +10446,7 @@ function recapPanel(r: Recap): HTMLElement {
       h('button', { class: 'ghost', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss')),
     r.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
       r.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
-    h('p', { class: 'note' }, r.stop), recapOffer(r));
+    h('p', { class: 'note' }, r.stop), beltRecapLine(), recapOffer(r));
 }
 /**
  * The station's offer in Play ahead's stop (D174, Codex): accept or decline it here and Play ahead carries on toward the
@@ -14621,7 +14799,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     takeaways[0] ? h('div', { class: 'note lead-take', id: 'lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].line ?? takeaways[0].text, takeLinks(takeaways[0].links, 'lead'),
       takeaways[0].detail ? h('details', { class: 'note', id: 'lead-take-why' }, h('summary', {}, 'What that means'), h('p', {}, takeaways[0].detail)) : null) : null,
     recapNow ? h('div', { class: 'recap-line', id: 'recap' }, h('span', {}, `Played ${recapNow.rows.length} week${recapNow.rows.length === 1 ? '' : 's'} ahead. `, h('span', { class: 'note' }, recapNow.stop)), ' ',
-      h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss'), recapOffer(recapNow)) : null,
+      h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss'), beltRecapLine(), recapOffer(recapNow)) : null,
     h('details', { class: 'week-details', id: 'week-details' }, h('summary', {}, 'The week\'s numbers'),
     recapNow && recapNow.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
       recapNow.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
@@ -15112,7 +15290,7 @@ function awardBand(): HTMLElement | null {
   const earnedNow = !!first && g.stamp?.release === 'pm1' && first.at >= g.stamp.at;
   const band = verdictBand({ won: v.won, ...(first ? { first } : {}), earnedNow, ...(returnTo ? { returnTo } : {}), storyLabel: FIRST_CHAMPION.title });
   const go: Record<string, () => void> = {
-    'return': () => leaveFinale(() => { clearReturn(); loadAutoRow(PROMO_PREFIX + returnTo!.id); }),
+    'return': () => backToPromotion(returnTo!),
     'new-promotion': () => leaveFinale(() => toSetup(PROMOTION.id)),
     'vacant': () => leaveFinale(() => toSetup(VACANT.id)),
     'retry': () => leaveFinale(() => toSetup(g.scenario.id, level())),

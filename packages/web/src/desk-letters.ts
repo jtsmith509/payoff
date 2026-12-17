@@ -3,9 +3,9 @@
  * the reply goes on that paper. Made here from the owed call, like the station bids; nothing is saved. Pure.
  */
 import type { Paper } from '@payoff/media';
-import type { RefusalResponse, RenewalAnswer } from '@payoff/engine';
+import type { RefusalResponse, RenewalAnswer, StoryWindow } from '@payoff/engine';
 
-export type LetterKind = 'renewal' | 'refusal' | 'underpaid' | 'prices';
+export type LetterKind = 'renewal' | 'refusal' | 'underpaid' | 'prices' | 'belt';
 
 export interface DeskLetter {
   key: string;
@@ -17,6 +17,10 @@ export interface DeskLetter {
   owed: boolean;
   /** The answered stamp, or null while open (or when there is nothing to answer). */
   stamp: string | null;
+  /** The belt letter's own words and buttons (Promotion Mode). */
+  heading?: string;
+  body?: string;
+  actions?: ReadonlyArray<{ id: string; label: string }>;
 }
 
 export interface DeskInput {
@@ -117,4 +121,18 @@ export function inboxGroups<T extends { key: string }>(mail: readonly T[], lette
 /** The empty desk's line. */
 export function emptyDeskLine(lastSaturday: string | null): string {
   return lastSaturday ? `No new mail. You're caught up through ${lastSaturday}.` : 'No mail yet.';
+}
+
+/** Stan's belt letter (Promotion Mode §5.3): null before the story's introduction week. `town` is the promotion's home town. */
+export function beltLetter(o: { week: number; window: StoryWindow; earned: boolean; filed: boolean; town?: string; date?: string; booker?: string; promoter?: string; office?: string }): DeskLetter | null {
+  if (o.week < o.window.introduction) return null;
+  const heading = `A belt for ${o.town ?? 'Harbor City'}?`;
+  const body = o.earned ? 'Earned for your next promotion'
+    : 'Stan has sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.';
+  const actions = o.earned ? [{ id: 'again', label: 'Play it again' }, { id: 'new-promotion', label: 'Start a new promotion' }]
+    : [{ id: 'play', label: 'Play The First Champion · 12 weeks' }, { id: 'carry', label: 'Carry on' }];
+  const booker = o.booker ?? 'Stan Colter';
+  const paper: Paper = { kind: 'memo', date: o.date ?? '', subject: heading, from: booker, office: o.office ?? '', to: o.promoter ?? 'The Boss', fromName: booker, re: heading, paragraphs: [body], initial: 'S.' };
+  const open = !o.earned && !o.filed;
+  return { key: 'belt', kind: 'belt', paper, waiting: open, owed: false, stamp: o.filed && !o.earned ? 'FILED' : null, heading, body, actions };
 }

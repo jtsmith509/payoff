@@ -738,8 +738,20 @@ async function championRun(page, seed) {
   await page.click('#scenario-first-champion');
   if (seed !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(seed)); }
   await page.click('#start-scenario, #start-promotion');
+  await championPlay(page);
+}
+/** The First Champion from its first desk to its finale (the page started it: New Game, or a detour from a promotion). */
+async function championPlay(page) {
+  await championPlay1(page);
+  await championFinish(page);
+}
+/** The First Champion's first desk, ready to play. */
+async function championPlay1(page) {
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
   if (await page.$('#intro-close')) await page.click('#intro-close');
+}
+/** The First Champion from its first desk to its finale. */
+async function championFinish(page) {
   const ahead = async () => {
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
@@ -18905,6 +18917,244 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await taker.ctx.close();
     await fresh2.ctx.close();
     fs.rmSync(dl302, { recursive: true, force: true });
+  }
+  // 303. Stan's belt letter (Promotion Mode release 1, Task 7). On a zero-win promotion Week 1 has no letter; Week 2's Inbox
+  // holds it, waiting, with both buttons and its heading from the promotion's own town. Carry on files it and costs nothing
+  // (the world, the answers and the draft are as they were); the filed letter keeps both buttons, across a reload. Play ahead
+  // six weeks never stops for it and its summary says "Stan's belt letter: filed" with a link that opens it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#tab-inbox');
+    const wk1 = await page.evaluate(() => ({ letter: !!document.getElementById('belt-actions') }));
+    await page.click('#tab-home');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-inbox');
+    const letter = () => page.evaluate(() => {
+      const art = document.getElementById('belt-actions')?.closest('article.paper');
+      return { text: art?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`), waiting: !!document.querySelector('#inbox-waiting #inbox-row-belt, #inbox-waiting [id^="inbox-row-belt"]'), stamp: art?.querySelector('.reply-stamp')?.textContent ?? null };
+    });
+    const week2 = await letter();
+    const before = await saved(page);
+    await page.click('#belt-carry');
+    const after = await saved(page);
+    const filed = await letter();
+    // The week's card proposal is written on any save (the draft); the letter changes none of the world, the answers or the Office's own draft.
+    const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
+    check(!wk1.letter && week2.buttons.join('|') === 'belt-play:Play The First Champion · 12 weeks|belt-carry:Carry on' && /A belt for Harbor City\?/.test(week2.text ?? '')
+      && /Stan has sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.waiting
+      && after.promo.letter === 'filed' && !before.promo.letter && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && !filed.waiting && errors.length === 0,
+      `Week 1 has no belt letter; Week 2's Inbox holds it with both buttons, and Carry on files it at no cost (${JSON.stringify({ wk1, week2, filed, same: strip(before) === strip(after), errors })})`);
+    // The filed letter survives a reload.
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-inbox');
+    const reloaded = await letter();
+    check(reloaded.buttons.length === 2 && !reloaded.waiting && reloaded.stamp === 'FILED' && errors.length === 0, `the filed letter is still filed after a reload, with both buttons (${JSON.stringify(reloaded)})`);
+    // Play ahead six weeks.
+    await page.click('#tab-home');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[Math.min(5, os.length - 1)].value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 180000 });
+    const recapText = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    const open = await page.$('#recap-belt-open');
+    if (open) await page.click('#recap-belt-open');
+    await page.waitForSelector('#belt-actions', { timeout: 15000 }).catch(() => null);
+    const opened = await letter();
+    const weeks = Number((recapText.match(/Played (\d+) weeks?/) ?? [])[1] ?? 0);
+    check(weeks === 6 && !/belt|letter/i.test(recapText.replace(/Stan's belt letter: filed Open it/, '')) && /Stan's belt letter: filed/.test(recapText) && !!open && opened.buttons.length === 2 && errors.length === 0,
+      `Play ahead six weeks never stops for the letter, its summary says it is filed, and the link opens it (${JSON.stringify({ weeks, recapText: recapText.slice(0, 300), opened })})`);
+    await ctx.close();
+  }
+  // 304. The detour and the protected return (Promotion Mode release 1, Task 7; acceptance 1). On a zero-win promotion at
+  // Week 2, with half the loop card booked (one finish picked by hand), Play The First Champion saves the promotion and says
+  // so in the exact confirm line; a reload there still offers Continue on the promotion. The story is lost on a losing
+  // territory, then won on a winning one (Try again): one first-champion win. Return puts the promotion back at the same
+  // week, with the same half-card, cash and answers, its letter now reading "Earned for your next promotion"; committing the
+  // same choices there and in an import of a control copy exported before the detour gives the same world and the same week.
+  {
+    const WIN_SEED = 3, LOSS_SEED = 2;
+    const CONFIRM = 'Your promotion is saved at Week 2. A win earns championships for your next promotion; this one stays as it is.';
+    const dl304 = fs.mkdtempSync(path.join(require('os').tmpdir(), 'payoff-304-'));
+    const { ctx, page, errors } = await fresh(browser);
+    const wins = () => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('payoff-wins')); } catch { return null; } });
+    const ret = () => page.evaluate(() => localStorage.getItem('payoff-return'));
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    // 1. Half the loop card: two bouts locked, the third's finish picked by hand and locked.
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#suggest-bout'); await page.click('#lock-bout');
+    await page.click('#suggest-bout');
+    const handFinish = await page.evaluate(() => {
+      const opts = [...document.querySelectorAll('#step-finish .step-opt')].filter((b) => !b.querySelector('.booker-call') && b.getAttribute('aria-pressed') !== 'true');
+      const pick = opts[0]; if (!pick) return null; pick.click(); return pick.id || pick.textContent.trim();
+    });
+    await page.click('#lock-bout');
+    const half = await saved(page);
+    const halfLocked = half.build?.loop?.slots?.filter((x) => x && x.locked !== undefined ? x.locked : false).length ?? 0;
+    // 2. A control copy, exported before the detour.
+    await page.click('#save-as');
+    const [dlControl] = await Promise.all([page.waitForEvent('download'), page.click('#export-current')]);
+    const controlPath = path.join(dl304, 'control.json');
+    await dlControl.saveAs(controlPath);
+    await page.keyboard.press('Escape');
+    const control = JSON.parse(fs.readFileSync(controlPath, 'utf8'));
+    // 3. Play The First Champion from the letter: the confirm line, exact, and the return point written.
+    await page.click('#tab-inbox');
+    await page.click('#belt-play');
+    await page.waitForSelector('#detour-confirm');
+    const confirmText = (await page.textContent('#detour-confirm')).trim();
+    const retMid = JSON.parse((await ret()) ?? 'null');
+    check(half.build?.loop && !!handFinish && confirmText === CONFIRM && retMid?.name === 'Harbor City Wrestling' && retMid.week === 2 && retMid.id === half.promo.id && errors.length === 0,
+      `Play The First Champion saves the promotion and says so in the exact confirm line, and writes the return point (${JSON.stringify({ handFinish, halfLocked, confirmText, retMid })})`);
+    // 4. Reload mid-detour: Continue offers the promotion, and it opens at Week 2 with the return point used up.
+    await page.reload();
+    await page.waitForSelector('#continue', { timeout: 30000 });
+    const what = await page.textContent('#continue-what');
+    const retReload = await ret();
+    await continueRun(page);
+    await page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const back4 = await saved(page);
+    check(/Harbor City Wrestling/.test(what) && retReload !== null && back4.promo.id === half.promo.id && back4.world.week === half.world.week && JSON.stringify(back4.build) === JSON.stringify(half.build) && (await ret()) === null && errors.length === 0,
+      `a reload between the detour's save and the story's start leaves Continue on the promotion, which opens as it was (${JSON.stringify({ what, same: JSON.stringify(back4.build) === JSON.stringify(half.build), retAfter: await ret() })})`);
+    // 5. The story from New Game on the losing territory: the detour's question first, then the story, with the way back in its header.
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    await page.click('#scenario-first-champion');
+    await page.click('#advanced summary'); await page.fill('#seed', String(LOSS_SEED));
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#detour-confirm');
+    const confirm2 = (await page.textContent('#detour-confirm')).trim();
+    await page.click('#detour-go');
+    await championPlay1(page);
+    const header = (await page.textContent('#back-to-promotion')).trim();
+    const storyKey = await page.evaluate(() => ({ last: localStorage.getItem('payoff-last'), story: JSON.parse(localStorage.getItem('payoff-road-to-december')).scenario.id }));
+    check(confirm2 === CONFIRM && header === 'Back to Harbor City Wrestling · Week 2' && storyKey.story === 'first-champion' && storyKey.last === 'payoff-road-to-december' && errors.length === 0,
+      `the storyline chosen from New Game asks first, then starts in its own autosave with Back to Harbor City Wrestling · Week 2 in its header (${JSON.stringify({ confirm2, header, storyKey })})`);
+    await championFinish(page);
+    const lostBand = await page.evaluate(() => [...document.querySelectorAll('#award-band p')].map((p) => p.textContent).join(' '));
+    const lostActions = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
+    const winsLost = await wins();
+    // Try again, on the winning territory.
+    await page.click('#band-retry');
+    await page.waitForSelector('#start-scenario, #start-promotion');
+    if (!(await page.isVisible('#seed').catch(() => false))) await page.click('#advanced summary');
+    await page.fill('#seed', String(WIN_SEED));
+    await page.click('#start-scenario, #start-promotion');
+    await championPlay1(page);
+    const header2 = await page.textContent('#back-to-promotion').catch(() => null);
+    await championFinish(page);
+    const wonBand = await page.evaluate(() => [...document.querySelectorAll('#award-band p')].map((p) => p.textContent).join(' '));
+    const wonActions = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
+    const winsWon = await wins();
+    check(/^Championships still need a win\./.test(lostBand) && lostActions.join() === 'band-retry,band-return' && !winsLost?.wins?.['first-champion'] && header2?.trim() === 'Back to Harbor City Wrestling · Week 2'
+      && /^Championships earned for new promotions\./.test(wonBand) && wonActions.join() === 'band-return,band-new-promotion,band-vacant' && Object.keys(winsWon?.wins ?? {}).join() === 'first-champion' && errors.length === 0,
+      `the story is lost, then won on Try again: one first-champion win, and Return to Harbor City Wrestling is offered on both bands (${JSON.stringify({ lostBand, lostActions, wonBand, wonActions, wins: Object.keys(winsWon?.wins ?? {}) })})`);
+    // 6. Return: the same week, half-card, cash and answers; the letter reads earned.
+    await page.click('#band-return');
+    await page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const back = await saved(page);
+    const retDone = await ret();
+    await page.click('#tab-inbox');
+    const earnedLetter = await page.evaluate(() => ({ text: document.getElementById('belt-actions')?.closest('article.paper')?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`) }));
+    const sameSave = (a, b) => ['week', 'cash'].every(() => true) && JSON.stringify(a.world) === JSON.stringify(b.world) && JSON.stringify(a.build) === JSON.stringify(b.build) && JSON.stringify(a.answers) === JSON.stringify(b.answers) && JSON.stringify(a.reports) === JSON.stringify(b.reports);
+    check(sameSave(back, control) && back.world.promotion.cash === half.world.promotion.cash && back.world.week === half.world.week && back.promo.id === half.promo.id && retDone === null
+      && /Earned for your next promotion/.test(earnedLetter.text ?? '') && earnedLetter.buttons.join('|') === 'belt-again:Play it again|belt-new-promotion:Start a new promotion' && errors.length === 0,
+      `Return puts the promotion back at the same week with the same half-card, cash and answers, its letter reading earned (${JSON.stringify({ same: sameSave(back, control), week: back.world.week, earnedLetter, retDone })})`);
+    // 7. The same choices committed in the returned save and in an import of the control copy: the same world.
+    const commit = async (pg) => {
+      await pg.waitForSelector('.slots', { timeout: 60000 });
+      await pg.click('#complete-delegate');
+      await pg.waitForSelector('#run-week', { timeout: 60000 });
+      await pg.click('#run-week');
+      await pg.waitForSelector('#results-continue', { timeout: 120000 });
+      return saved(pg);
+    };
+    const afterReturned = await commit(page);
+    const twin = await fresh(browser);
+    await twin.page.click('#load-game');
+    await twin.page.waitForSelector('#import-file', { state: 'attached' });
+    await twin.page.setInputFiles('#import-file', controlPath);
+    await twin.page.waitForSelector('#load-notice');
+    await twin.page.click('[id^="load-slot"]');
+    await twin.page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const afterImported = await commit(twin.page);
+    const lastWeek = (g) => g.reports.at(-1);
+    check(afterReturned.world.week === half.world.week + 1 && JSON.stringify(afterReturned.world) === JSON.stringify(afterImported.world) && JSON.stringify(lastWeek(afterReturned)) === JSON.stringify(lastWeek(afterImported)) && errors.length === 0 && twin.errors.length === 0,
+      `the same choices committed in the returned promotion and in an import of the control copy give the same world and the same week's events (${JSON.stringify({ week: afterReturned.world.week, world: JSON.stringify(afterReturned.world) === JSON.stringify(afterImported.world), report: JSON.stringify(lastWeek(afterReturned)) === JSON.stringify(lastWeek(afterImported)), errors, twin: twin.errors })})`);
+    await twin.ctx.close();
+    await ctx.close();
+    // 8. A full browser at the detour: the player stays at the desk with the room message, nothing is written, no story starts.
+    const week2 = async (pg) => {
+      await scratchRun(pg);
+      await pg.click('#delegate-run');
+      await pg.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await pg.$('#intro-close')) await pg.click('#intro-close');
+    };
+    const full = await fresh(browser);
+    await week2(full.page);
+    await full.page.evaluate(() => {
+      for (const size of [200000, 20000, 2000, 200, 20, 1]) for (let i = 0; i < 400; i++) { try { localStorage.setItem(`zz-fill-${size}-${i}`, 'x'.repeat(size)); } catch { break; } }
+    });
+    const fullBefore = await full.page.evaluate(() => Object.keys(localStorage).sort().join());
+    await full.page.click('#tab-inbox');
+    await full.page.click('#belt-play');
+    await full.page.waitForSelector('#no-room', { timeout: 15000 });
+    const fullState = await full.page.evaluate(() => ({ keys: Object.keys(localStorage).sort().join(), ret: localStorage.getItem('payoff-return'), exportBtn: !!document.getElementById('room-export'), week: document.getElementById('mast-week')?.textContent, confirm: !!document.getElementById('detour-confirm') }));
+    await full.ctx.close();
+    check(fullState.keys === fullBefore && fullState.ret === null && fullState.exportBtn && fullState.week === '2' && !fullState.confirm && full.errors.length === 0,
+      `with the browser full, the detour stays at the desk with the room message and Export, and writes nothing (${JSON.stringify({ ...fullState, keys: fullState.keys === fullBefore })})`);
+    // 9. A storyline in progress is never replaced silently: Save it as… keeps it under a name, then the story starts; Resume it opens it instead.
+    const road = await fresh(browser);
+    await newRun(road.page);
+    await road.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await road.page.click('#to-menu');
+    await week2(road.page);
+    const STORY = 'payoff-road-' + 'to-december';
+    const roadText = await road.page.evaluate((k) => localStorage.getItem(k), STORY);
+    await road.page.click('#tab-inbox');
+    await road.page.click('#belt-play');
+    await road.page.click('#detour-go');
+    await road.page.waitForSelector('#detour-story');
+    const asked = (await road.page.textContent('#detour-story')).trim();
+    const stillRoad = await road.page.evaluate((k) => localStorage.getItem(k), STORY);
+    await road.page.click('#detour-save-as');
+    await road.page.fill('#save-name', 'Road, put aside');
+    await road.page.click('#save-confirm');
+    await road.page.waitForSelector('#back-to-promotion', { timeout: 60000 });
+    const kept = await road.page.evaluate(([k]) => ({ story: JSON.parse(localStorage.getItem(k)).scenario.id, slots: Object.keys(localStorage).filter((x) => x.startsWith('payoff-save-slot')).map((x) => ({ head: JSON.parse(localStorage.getItem(x).split('\n')[0]), scenario: JSON.parse(localStorage.getItem(x).split('\n').slice(1).join('\n')).scenario.id })) }), [STORY]);
+    await road.page.reload();
+    const titleBack = await road.page.textContent('#return-promotion').catch(() => null);
+    await road.ctx.close();
+    check(/Road to December is in progress at Week \d+\./.test(asked) && stillRoad === roadText && kept.story === 'first-champion' && kept.slots.length === 1 && kept.slots[0].head.name === 'Road, put aside' && kept.slots[0].scenario === 'road-to-december'
+      && titleBack?.trim() === 'Back to Harbor City Wrestling · Week 2' && road.errors.length === 0,
+      `a storyline in progress is asked about, kept under the player's name by Save it as…, and only then replaced; the title offers the way back (${JSON.stringify({ asked, same: stillRoad === roadText, kept, titleBack })})`);
+    const res = await fresh(browser);
+    await newRun(res.page);
+    await res.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await res.page.click('#to-menu');
+    await week2(res.page);
+    await res.page.click('#tab-inbox');
+    await res.page.click('#belt-play');
+    await res.page.click('#detour-go');
+    await res.page.click('#detour-resume');
+    await res.page.waitForSelector('#back-to-promotion', { timeout: 60000 });
+    const resumed = await res.page.evaluate((k) => ({ story: JSON.parse(localStorage.getItem(k)).scenario.id, ret: !!localStorage.getItem('payoff-return'), slots: Object.keys(localStorage).filter((x) => x.startsWith('payoff-save-slot')).length }), STORY);
+    await res.page.click('#back-to-promotion');
+    await res.page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const home = await res.page.evaluate(() => ({ week: document.getElementById('mast-week')?.textContent, ret: localStorage.getItem('payoff-return') }));
+    await res.ctx.close();
+    check(resumed.story === 'road-to-december' && resumed.ret && resumed.slots === 0 && home.week === '2' && home.ret === null && res.errors.length === 0,
+      `Resume it opens the storyline in progress instead, with the way back, and Back returns to Week 2 (${JSON.stringify({ resumed, home })})`);
+    fs.rmSync(dl304, { recursive: true, force: true });
   }
   await browser.close();
   server.close();
