@@ -1,6 +1,6 @@
 # Promotion Mode, release 1: the championship path
 
-**Status:** design, approved in conversation piece by piece (2026-12-17); written up for the owner's approval.
+**Status:** design, decided in conversation piece by piece (2026-12-17) and checked by a fresh reviewer; for the owner's approval.
 **Sources:** the owner's Promotion Mode build brief and audit (2026-12-16, uploads `PAYOFF-Promotion-Mode-Build-Brief.md`,
 `PAYOFF-Promotion-Mode-Audit.pdf`), BACKLOG 98, D225 (the sandbox as the default New Game), D168 (the commissioned title),
 D138 (the local championship), K1/R7/R8 (save slots and their integrity rules).
@@ -48,6 +48,8 @@ In this conversation (2026-12-17):
 11. **Everyone starts at zero.** Wins from before this release, even ones still sitting in saves, earn nothing.
 12. **The feature locks live in the engine**, so the booker, the office, delegation, Play ahead and the simulation obey
     them, not just the buttons.
+13. **The Television Bids gate waits for the Channel 6 release.** Release 1 gates only The Vacant Belt; the Bids stays
+    open on the Storylines menu until a Channel 6 win earns local TV for careers too.
 
 ## 3. Goals, non-goals, anti-goals
 
@@ -288,9 +290,7 @@ The Storylines menu refuses The Vacant Belt without `first-champion` in the reco
 Champion"), on New Game, Replay, Start again with these settings and the beta playtest launcher. A Vacant Belt save
 already in progress still loads and plays (the owner's rule is about launching; it doesn't take a game away). The
 Bids' gate (needs Channel 6) is written the same way but **switched on in the Channel 6 release**, since Channel 6
-itself isn't earned-only in release 1. *(This is my call: gating the Bids now would lock a story behind a win the
-player can make but which earns nothing in a career yet. The owner's rule 6 says both gates; I propose the Bids gate
-waits one conversion. Flag for the owner.)*
+itself isn't earned-only in release 1 (decision 13).
 
 ## 8. Saves: the protected return
 
