@@ -42,6 +42,14 @@ describe('which nights raise a belt', () => {
     expect(m.title!.from).toBeNull();
     expect(m.loser).toBe('b');
     expect(m.house).toBe('sellout');
+    expect(m.title!.first).toBe(true);
+  });
+  // The Promotion Mode audit: the Vacant Belt's April winner was "A first champion" beside a lineage of reigns.
+  it('a vacant title with a past is a new champion, not the first', () => {
+    const r = week([night([bout()], { attendance: 4000 })], { titleChanges: [{ ...change, from: null }] });
+    expect(ringMoment(r, [{ holder: 'x', won: 3, day: 'Sat', from: null }])!.title!.first).toBe(false);
+    expect(ringMoment(r, [{ holder: 'a', won: 9, day: 'Sat', from: null }])!.title!.first).toBe(true);
+    expect(ringMoment(r, [])!.title!.first).toBe(true);
   });
   it('a substitute who wins it is the one raised: by the IDs of the men who wrestled', () => {
     const m = ringMoment(week([night([bout({ a: 'Sub', ids: ['s', 'b'], winner: 'Sub' })])], { titleChanges: [{ ...change, to: 's' }] }))!;

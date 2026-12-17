@@ -8216,6 +8216,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
     }
     await runCards(page);
+    // The belt has a past (the jumped champion's reign), so its April winner is a new champion, not the first (the
+    // Promotion Mode audit, Version 229).
+    await page.waitForSelector('#ring-moment', { timeout: 120000, state: 'attached' }).catch(() => {});
+    const ring = await page.evaluate(() => ({ kind: document.querySelector('#ring-moment')?.dataset.kind ?? null, label: document.querySelector('#ring-moment .label')?.textContent ?? '' }));
     let holder = '';
     for (let k = 0; k < 40 && !(await page.$('.verdict')); k++) {
       if (await page.isVisible('dialog[open], [role="dialog"]').catch(() => false)) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); continue; }
@@ -8246,12 +8250,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && panel.vet.includes(vetName) && /the veteran, Star Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Star Power \d+ · a newcomer, \d+ short of the 500 May needs/.test(panel.pro)
       && panel.cands >= 3
       && april.week === '17' && /^To April's Saturday/.test(april.mast) && booked !== null && picked.startsWith(proName)
-      && holder === `${proName} holds the Heavyweight Championship`
+      && holder === `${proName} holds the Heavyweight Championship` && ring.kind === 'belt' && ring.label === 'A new champion'
       && /^(A champion the crowd paid to see|The belt is still vacant|A champion, but the slide went on|The slide went on|A champion, not yet a star|The gate recovered to \$[\d,]+, \$[\d,]+ short)$/.test(end.heading)
       && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Star Power 500 or more: /.test(end.goals[2])
       && /^May's Saturday\$[\d,]+[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Star Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
       && errors.length === 0,
-      `the Vacant Belt: New Game on Harbor City's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, holder, end, errors })})`);
+      `the Vacant Belt: New Game on Harbor City's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, ring, holder, end, errors })})`);
   }
   // 116. Feud premises on the page (D178, the leverage plan's slice 1b), in a sandbox (territory 3) on Normal. At the
   // Cards, Premises this week lists the booker's picks. Start a feud (D209) offers a pair's three premises with their fits;

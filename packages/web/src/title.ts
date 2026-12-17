@@ -115,10 +115,10 @@ export function legacyDqLine(r: WeekReport, line: string): string {
  * What a title bout does to the belt, for a card's preview (BACKLOG 95): a decisive win (clean or dirty) by anyone but
  * the champion changes hands, or crowns a first champion while it's vacant; anything else is only a title match.
  */
-export function titleNote(m: Pick<MatchBooking, 'title' | 'finish'> & { plannedWinner?: string }, holder: string | null | undefined): string {
+export function titleNote(m: Pick<MatchBooking, 'title' | 'finish'> & { plannedWinner?: string }, holder: string | null | undefined, hadChampion = false): string {
   if (!m.title) return '';
   const decisive = (m.finish === 'clean' || m.finish === 'dirty') && !!m.plannedWinner;
-  if (decisive && holder === null) return ' · title match: a first champion';
+  if (decisive && holder === null) return hadChampion ? ' · title match: a new champion' : ' · title match: a first champion';
   if (decisive && holder !== undefined && m.plannedWinner !== holder) return ' · title match: the title changes hands';
   return ' · title match';
 }

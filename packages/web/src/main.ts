@@ -5875,7 +5875,7 @@ function ringScene(r: WeekReport): HTMLElement | null {
   let label: string, head: string, line: string, act: string, end: string, tie = ', then ';
   if (m.kind === 'belt') {
     const who = nameOf(m.winner!), loser = m.loser ? nameOf(m.loser) : null;
-    label = m.title!.from ? 'The title changes hands' : 'A first champion';
+    label = m.title!.from ? 'The title changes hands' : m.title!.first ? 'A first champion' : 'A new champion';
     head = `${who}, ${m.title!.name}`;
     line = `${m.title!.from ? `Beat ${loser ?? nameOf(m.title!.from)} for it` : `Won the vacant title${loser ? ` against ${loser}` : ''}`}, ${b.finish === 'dirty' ? 'with a dirty finish' : 'clean'}, ${min}`;
     act = `${who} holds the ${m.title!.name} overhead`; end = "the referee raises the winner's hand"; tie = ' while ';
@@ -10006,7 +10006,7 @@ function handoffPreview(d: CardsDecision): HTMLElement {
           const own = ownerSlot(b, k);
           const whose = sl?.locked === true || (details && own) ? 'yours' : pairing && own ? 'your pairing · booker\'s details' : 'booker';
           return h('li', {}, h('span', { class: 'note' }, `${slotTitle(k, bouts.length)} · `), `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`,
-            h('span', { class: 'note num' }, ` · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins, ${FINISH_WORDS[m.finish] ?? m.finish}`} · ${m.minutes} min${m.blowoff ? ' · ends the feud' : ''}${titleNote(m, titleOf(game!.world)?.holder)} · `), h('span', { class: `whose${whose === 'booker' ? '' : ' mine'}` }, whose));
+            h('span', { class: 'note num' }, ` · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins, ${FINISH_WORDS[m.finish] ?? m.finish}`} · ${m.minutes} min${m.blowoff ? ' · ends the feud' : ''}${titleNote(m, titleOf(game!.world)?.holder, !!titleOf(game!.world)?.lineage.length)} · `), h('span', { class: `whose${whose === 'booker' ? '' : ' mine'}` }, whose));
         })),
         card.matches.some((m) => m.title) ? h('p', { class: 'note', id: `handoff-title-${which}` }, 'The title match is the booker\'s choice for a card he completes: the champion\'s bout, or the highest eligible bout while it\'s vacant. Change it on the lineup after.') : null,
         dropped.length ? h('p', { class: 'note' }, `Promo${dropped.length === 1 ? '' : 's'} dropped: ${dropped.map((x) => (x.targetId ? `${nameOf(x.wrestlerId)} on ${nameOf(x.targetId)}` : nameOf(x.wrestlerId))).join('; ')} (not on the card).`) : null);
