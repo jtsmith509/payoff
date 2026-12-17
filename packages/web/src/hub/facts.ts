@@ -94,6 +94,9 @@ export interface HubFacts {
   night: NightFacts | null;
   /** The main event's pair, from the cards step on. */
   pair: readonly [Fighter, Fighter] | null;
+  /** Where the pair comes from (copy audit §1, Version 231): the booker's proposed bout, the player's draft in the editor,
+   * or a bout the player locked in a build. Null once the card is called or the player's own. */
+  pairBy?: 'booker' | 'editing' | 'locked' | null;
   /** The chips under the face-off: the pair's feud heat, the ticket price, the road's crowd at the player's level. */
   heat: HeatShown | null;
   price: string | null;

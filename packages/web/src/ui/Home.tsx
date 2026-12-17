@@ -182,6 +182,7 @@ function BigPanel({ model, nodes, phone, canChange, decision, onBig }: { model: 
   return (
     <section class={`big-panel big-${model.state}`} aria-labelledby="big-night" style={nodes.art ? { '--big-art': `url("${nodes.art}")` } : undefined}>
       <p class="big-night" id="big-night">{model.night}</p>
+      {a && b && nodes.busts && model.pairLabel ? <p class="fo-label" id="fo-label">{model.pairLabel}</p> : null}
       {a && b && nodes.busts ? (
         <div class="face-off" role="group" aria-label={`${a.name} against ${b.name}`} data-a={a.id} data-b={b.id}>
           <figure class="fo-side">

@@ -15758,7 +15758,37 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await toWeek(page);
       await page.raw.waitForSelector('#home .fo-name', { timeout: 10000 });
       const shown = await page.evaluate(() => [...document.querySelectorAll('#home .fo-name')].map((e) => e.textContent.trim()));
-      return { booker, picked: [a, b], locked: slot?.locked ?? false, slot: slot?.wrestlers ?? null, want: slot?.wrestlers ? slot.wrestlers.map(name) : [], shown, delegated: !s1.build?.loop?.slots };
+      const label = await page.evaluate(() => document.querySelector('#home #fo-label')?.textContent.trim() ?? null);
+      return { booker, picked: [a, b], locked: slot?.locked ?? false, slot: slot?.wrestlers ?? null, want: slot?.wrestlers ? slot.wrestlers.map(name) : [], shown, label, delegated: !s1.build?.loop?.slots };
+    });
+    // Copy audit §1 (Version 231): Home pictured the booker's pair while the editor held the player's unlocked draft. The
+    // booker's proposed bout is labelled his pick; a draft in the editor, nothing locked, is the pair pictured, labelled Editing.
+    await part('draft', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      const s0 = await saved(page), cb = s0.build?.big?.call ? s0.build.big : s0.build?.loop;
+      const booker = [...(cb?.slots?.[0]?.wrestlers ?? [])];
+      const name0 = (id) => s0.world.wrestlers[id]?.ringName ?? s0.world.wrestlers[id]?.name ?? id;
+      await toWeek(page);
+      await page.raw.waitForSelector('#home .fo-name', { timeout: 10000 });
+      const callShown = await page.evaluate(() => ({ names: [...document.querySelectorAll('#home .fo-name')].map((e) => e.textContent.trim()), label: document.querySelector('#home #fo-label')?.textContent.trim() ?? null }));
+      await page.click('#home-call');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      await buildLoop(page);
+      await page.click('#pick-wrestlers');
+      const a = await page.$$eval('#bout-a option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, booker);
+      await page.selectOption('#bout-a', a);
+      const b = await page.$$eval('#bout-b option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, [...booker, a]);
+      await page.selectOption('#bout-b', b);
+      await page.waitForTimeout(300);
+      const s1 = await saved(page), slot = s1.build?.loop?.slots?.[0] ?? null;
+      await toWeek(page);
+      await page.raw.waitForSelector('#home .fo-name', { timeout: 10000 });
+      const draftShown = await page.evaluate(() => ({ names: [...document.querySelectorAll('#home .fo-name')].map((e) => e.textContent.trim()), label: document.querySelector('#home #fo-label')?.textContent.trim() ?? null }));
+      return { booker, bookerNames: booker.map(name0), callShown, picked: [a, b], pickedNames: [a, b].map(name0), slotLocked: slot?.locked ?? false, draftShown };
     });
     await part('plan', async (page) => {
       await newRun(page);
@@ -15783,14 +15813,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         line: c.textContent.replace(/\s+/g, ' ').trim() })));
       return { calls, button: await weekButton(page) };
     });
-    const { locked: l, plan: p } = out;
+    const { locked: l, plan: p, draft: dr } = out;
     const ok1 = !!l && l.locked && key(l.slot ?? []) === key(l.picked ?? []) && key(l.picked ?? []) !== key(l.booker ?? []) && l.booker.length === 2
-      && l.shown.length === 2 && key(l.shown) === key(l.want) && !l.delegated;
+      && l.shown.length === 2 && key(l.shown) === key(l.want) && !l.delegated && l.label === 'Locked';
+    const ok3 = !!dr && dr.booker.length === 2 && key(dr.callShown?.names ?? []) === key(dr.bookerNames) && /'s pick$/.test(dr.callShown?.label ?? '')
+      && !dr.slotLocked && key(dr.draftShown?.names ?? []) === key(dr.pickedNames) && dr.draftShown?.label === 'Editing';
     const plans = p?.calls?.find((c) => c.key === 'plans');
     const ok2 = !!plans && plans.owed
       && p.button?.label === 'Answer: Your plans' && p.button?.sub === 'A plan needs your answer before the week runs';
-    check(ok1 && ok2 && errs.length === 0,
-      `Home tells the truth about this week: the main event locked by hand is the pair pictured ${ok1}, a plan stop is owed in the list as on the button ${ok2} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+    check(ok1 && ok2 && ok3 && errs.length === 0,
+      `Home tells the truth about this week: the main event locked by hand is the pair pictured ${ok1}, a plan stop is owed in the list as on the button ${ok2}, the booker's pick and an unlocked draft are labelled and pictured as the editor holds them ${ok3} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
   }
   // 223. Notices belong to their career, and small false screens (the 0.66.0 playtest (proposal A)): a New Game in the same
   // tab opens with no green line from the old career; "Lay it out" with a pair chosen doesn't say no pair is free; the Circuit

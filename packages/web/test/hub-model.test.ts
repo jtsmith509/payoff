@@ -110,6 +110,13 @@ describe('heatShown (B2)', () => {
 
 describe('hubModel', () => {
   const big = (o: Partial<HubFacts>) => hubModel({ ...hf, ...o }, []).big;
+  it('labels the face-off by where its pair comes from (copy audit §1, Version 231)', () => {
+    expect(big({ pairBy: 'booker' }).pairLabel).toBe("Stan's pick");
+    expect(big({ pairBy: 'editing', call: 'building' }).pairLabel).toBe('Editing');
+    expect(big({ pairBy: 'locked', call: 'building' }).pairLabel).toBe('Locked');
+    expect(big({ pairBy: null, call: 'called' }).pairLabel).toBeNull();
+    expect(big({ pairBy: 'booker', step: 'owner' }).pairLabel).toBeNull();
+  });
   it('big panel state follows the step and the call', () => {
     const st = (o: Partial<HubFacts>) => big(o).state;
     expect(st({ step: 'owner' })).toBe('office-first');

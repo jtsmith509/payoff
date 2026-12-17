@@ -4536,10 +4536,16 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   // The 0.66.0 playtest (proposal A): Home pictured the booker's pair over the main event the player had locked.
   const callB = calling ? builds[calling] : undefined, callSlotNow = callB?.slots[callB.active];
   const main = cards ? (which === 'big' ? cards.big : cards.loop)?.matches.at(-1) : undefined;
+  // Copy audit §1 (Version 231): Home pictured the booker's pair while the editor held the player's unlocked draft, so
+  // the main event's slot in the build is the pair whenever it has one, locked or not, and the label says whose it is.
   const mine = !calling && rules && builds.week === wk ? builds[which]?.slots[0] : undefined;
-  const ids = callB?.slots[0]?.wrestlers ?? (mine?.locked ? mine.wrestlers : undefined) ?? main?.wrestlers ?? null;
+  const ids = callB?.slots[0]?.wrestlers ?? mine?.wrestlers ?? main?.wrestlers ?? null;
   const base = calling && d ? baseCardOf(d, calling).matches.at(-1) : undefined;
   const started = !!callB?.slots[0] && !!base && JSON.stringify(callB.slots[0]) !== JSON.stringify(callSlot(base, planOf(base)));
+  const mineB = !calling && builds.week === wk ? builds[which] : undefined;
+  const pairBy: HubFacts['pairBy'] = callB?.slots[0]?.wrestlers ? (started ? 'editing' : 'booker')
+    : mine?.wrestlers ? (mine.locked ? 'locked' : mineB?.suggested?.includes(0) ? 'booker' : 'editing')
+    : main && d && wf.call !== 'called' && wf.call !== 'mine' ? 'booker' : null;
   // One reading of heat (B2): the chip is the pair's Feuds row, as the Feuds bar and the Hottest feud tile read it.
   const pk = ids ? pairKeyOf(ids[0], ids[1]) : null, fr = feudRows().rows, prow = pk ? fr.find((r) => pairKeyOf(r.a, r.b) === pk) : undefined;
   const o = g.answers.owner, promo = w.promotion;
@@ -4577,6 +4583,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
     owedTitle: firstOwed(calls)?.title ?? null,
     night,
     pair: ids ? [fighterOf(ids[0]), fighterOf(ids[1])] : null,
+    pairBy: ids ? pairBy : null,
     heat: prow && prow.heat !== null ? heatShown(prow.heat, prow.prev, hard) : null,
     price: o || promo ? price(which === 'big' ? satPriceOf(o, promo) : o?.ticketPrice ?? promo?.ticketPrice ?? 0) : null,
     house: sh?.house ?? null, take: sh?.take ?? null,
