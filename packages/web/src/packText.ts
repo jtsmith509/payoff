@@ -16,6 +16,8 @@ let last: { packed: string; text: string } | null = null;
 export const isPacked = (s: string): boolean => s.startsWith(MARK);
 
 export function packText(text: string): string {
+  // The same text again (a save with nothing new, a backup of what was just written) is the same packed text: no deflate.
+  if (last && last.text === text) return last.packed;
   const bytes = deflateSync(strToU8(text), { level: 6 });
   const out: string[] = [];
   let acc = 0, bits = 0;

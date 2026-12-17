@@ -9,9 +9,11 @@
  * Storage is small and synchronous: a save is ~150–300 KB. When a write doesn't fit, the oldest backups go first and the
  * write is tried again; a slot the player named is never dropped to make room.
  */
+import { calendarWeek } from '@payoff/engine';
 import { civilYear } from './civil';
-import { packText, unpackText } from './packText';
-import { SANDBOX, yearOf } from './scenarios';
+import { gameKey } from './load-list';
+import { isPacked, packText, unpackText } from './packText';
+import { PROMOTION, SANDBOX } from './scenarios';
 
 /** The autosave: the run Continue resumes (the key every earlier version used). */
 export const AUTO_KEY = 'payoff-road-to-december';
@@ -72,8 +74,13 @@ export interface SlotMeta {
   name: string;
   /** When it was written (ms since the epoch). */
   savedAt: number;
-  /** A backup of a promotion's autosave names the promotion (its ID): a promotion's backups are counted apart from the story's (BACKUPS_PROMO). */
+  /**
+   * A backup of a promotion's autosave names the promotion (its ID): a promotion's backups are counted apart from the
+   * story's (BACKUPS_PROMO). A named save made in a promotion's key names it too, so a sandbox loaded from it goes back there.
+   */
   promo?: string;
+  /** The game it belongs to (`gameKey`), on a named slot written since the final fix wave: listing this career's saves reads it here, not from the save. */
+  game?: string;
 }
 
 function store(): Storage | null {
@@ -88,17 +95,20 @@ function legacyMeta(id: string): SlotMeta | null {
   } catch { return null; }
 }
 
-/** A stored slot's description and save text; a slot from D132 K1 (the save alone) is described from the old index. */
-function decode(id: string, value: string): { meta: SlotMeta; data: string } {
+/**
+ * A stored slot's description and save text; a slot from D132 K1 (the save alone) is described from the old index. The
+ * text is opened only when `data()` is called, so listing slots or choosing a backup to drop never inflates a packed one.
+ */
+function decode(id: string, value: string): { meta: SlotMeta; data: () => string } {
   const nl = value.indexOf('\n');
   if (nl > 0) {
     try {
       const m = JSON.parse(value.slice(0, nl)) as SlotMeta;
-      if (m && m.id === id && (m.kind === 'slot' || m.kind === 'backup') && typeof m.name === 'string' && typeof m.savedAt === 'number') return { meta: typeof m.promo === 'string' ? m : (({ promo: _p, ...rest }) => rest)(m), data: safeUnpack(value.slice(nl + 1)) };
+      if (m && m.id === id && (m.kind === 'slot' || m.kind === 'backup') && typeof m.name === 'string' && typeof m.savedAt === 'number') return { meta: typeof m.promo === 'string' ? m : (({ promo: _p, ...rest }) => rest)(m), data: () => safeUnpack(value.slice(nl + 1)) };
     } catch { /* not a description line: read as a K1 slot */ }
   }
   const backup = id.startsWith('backup-');
-  return { meta: legacyMeta(id) ?? { id, kind: backup ? 'backup' : 'slot', name: backup ? 'Backup' : 'Saved game', savedAt: 0 }, data: value };
+  return { meta: legacyMeta(id) ?? { id, kind: backup ? 'backup' : 'slot', name: backup ? 'Backup' : 'Saved game', savedAt: 0 }, data: () => value };
 }
 
 /** Every stored slot and backup, newest first. */
@@ -118,7 +128,7 @@ export function listSlots(): SlotMeta[] {
 /** The save text of a slot, or null. */
 export function readSlot(id: string): string | null {
   const v = store()?.getItem(PREFIX + id);
-  return v == null ? null : decode(id, v).data;
+  return v == null ? null : decode(id, v).data();
 }
 /** The raw text of the autosave (a promotion's without its description line), or null. */
 export function readAuto(): string | null {
@@ -152,9 +162,26 @@ function writeKey(key: string, value: string, keep: ReadonlySet<string>): boolea
   }
 }
 
-/** Write a slot, its description with it. `keep` names backups that mustn't be dropped to make room. */
-export function writeSlot(meta: SlotMeta, data: string, keep: ReadonlySet<string> = new Set()): boolean {
-  return writeKey(PREFIX + meta.id, `${JSON.stringify(meta)}\n${data}`, new Set([...keep, meta.id]));
+/**
+ * Write a slot, its description with it. `keep` names backups that mustn't be dropped to make room. `pack`: store the
+ * save packed (a promotion's, `packsSlot`), as its autosave is; every reader gives plain text back, and Export stays JSON.
+ */
+export function writeSlot(meta: SlotMeta, data: string, keep: ReadonlySet<string> = new Set(), pack = false): boolean {
+  return writeKey(PREFIX + meta.id, `${JSON.stringify(meta)}\n${pack ? packText(data) : data}`, new Set([...keep, meta.id]));
+}
+/**
+ * Whether a named slot of this save is stored packed: a promotion's (its record, or the scenario) or a sandbox's, which plays
+ * in a promotion's key. Late in a career the plain text is ~2.5M characters, half a browser's quota (Promotion Mode, F4).
+ */
+export const packsSlot = (s: { promo?: unknown; scenario?: { id?: unknown } } | null | undefined): boolean =>
+  !!s && (!!s.promo || s.scenario?.id === PROMOTION.id || s.scenario?.id === SANDBOX.id);
+/**
+ * What a save does with the text it would write (Codex R8; Promotion Mode F3): stop when the autosave no longer holds what
+ * this tab last wrote (another tab saved), skip when the text is what it last wrote, else write.
+ */
+export function saveStep(stored: string | null, lastWritten: string | null, data: string): 'other-tab' | 'unchanged' | 'write' {
+  if (stored !== lastWritten) return 'other-tab';
+  return data === lastWritten ? 'unchanged' : 'write';
 }
 /**
  * Write the autosave, dropping the oldest backups not in `keep` if it doesn't fit. A promotion's key holds its
@@ -257,18 +284,35 @@ export function migrateSandboxAutosave(now: number): string | null {
     const st = store();
     const raw = st?.getItem(AUTO_KEY);
     if (!st || !raw) return null;
-    const g = JSON.parse(raw) as { scenario?: { id?: unknown }; world?: { week?: unknown; promotion?: { name?: unknown } } } | null;
+    const g = JSON.parse(raw) as { scenario?: { id?: unknown }; verdict?: unknown; world?: { week?: unknown; promotion?: { name?: unknown } } } | null;
     if (!g || typeof g !== 'object' || g.scenario?.id !== SANDBOX.id) return null;
     const id = newPromotionId();
     const week = Number.isInteger(g.world?.week) ? g.world!.week as number : 0;
     const name = typeof g.world?.promotion?.name === 'string' && g.world.promotion.name ? g.world.promotion.name : 'Sandbox promotion';
+    // Described as its own key's next save describes it (main.ts `promoMeta`): the calendar year and the week of that year.
+    const c = calendarWeek(g.verdict ? Math.max(1, week) : week + 1);
     // Written straight, with no backups dropped to make room: a migration that doesn't fit changes nothing, at any boot.
-    const meta: PromoMeta = { id, name, year: civilYear(yearOf(week + 1)), week: week + 1, savedAt: now, scenarioId: SANDBOX.id };
+    const meta: PromoMeta = { id, name, year: civilYear(c.year), week: c.weekOfYear, savedAt: now, scenarioId: SANDBOX.id };
     try { st.setItem(PROMO_PREFIX + id, `${JSON.stringify(meta)}\n${packText(raw)}`); } catch { return null; }
     st.removeItem(AUTO_KEY);
     setLast(PROMO_PREFIX + id);
     return id;
   } catch { return null; }
+}
+
+/**
+ * The autosave key a save loaded from a slot, a backup or a file plays under: a promotion's own; a sandbox's (it lives beside
+ * the promotions since Promotion Mode) the promotion its backup or named save came from (`from`), else the promotion open
+ * now when it is the same game, else a new promotion, so a sandbox is never played in the story's key and moved again as a
+ * duplicate at the next boot (F9); anything else the story's.
+ */
+export function loadKeyFor(s: { promo?: { id: string }; scenario: { id: string }; world: { career?: unknown }; run?: unknown }, o: { from?: string; current?: { key: string; game: string | null }; newId: () => string }): string {
+  if (s.promo) return PROMO_PREFIX + s.promo.id;
+  if (s.scenario.id !== SANDBOX.id || s.world.career !== undefined) return AUTO_KEY;
+  if (o.from && /^[A-Za-z0-9_-]+$/.test(o.from)) return PROMO_PREFIX + o.from;
+  const game = gameKey(s);
+  if (o.current && o.current.key.startsWith(PROMO_PREFIX) && game !== null && o.current.game === game) return o.current.key;
+  return PROMO_PREFIX + o.newId();
 }
 
 export function deleteSlot(id: string): void {
@@ -289,9 +333,20 @@ export function backUp(raw: string, keep: ReadonlySet<string> = new Set()): stri
   const id = newSlotId('backup');
   // A promotion's backups are its own, and only the newest BACKUPS_PROMO are kept.
   const promo = inPromotion() ? autoKey.slice(PROMO_PREFIX.length) : undefined;
-  if (!writeSlot({ id, kind: 'backup', name: 'Backup', savedAt: Date.now(), ...(promo ? { promo } : {}) }, promo ? packText(raw) : raw, keep)) return null;
+  if (!writeKey(PREFIX + id, `${JSON.stringify({ id, kind: 'backup', name: 'Backup', savedAt: Date.now(), ...(promo ? { promo } : {}) } satisfies SlotMeta)}\n${promo ? storedPacked(raw) : raw}`, new Set([...keep, id]))) return null;
   for (const old of listSlots().filter((m) => m.kind === 'backup' && m.id !== id && !keep.has(m.id) && m.promo === promo).slice((promo ? BACKUPS_PROMO : BACKUPS) - 1)) deleteSlot(old.id);
   return id;
+}
+/**
+ * `raw` packed for a promotion's backup: the body its autosave already stores when that body holds `raw` (the read just
+ * before is the pack cache's, so this neither inflates nor deflates), else packed afresh (F3).
+ */
+function storedPacked(raw: string): string {
+  try {
+    const v = store()?.getItem(autoKey);
+    if (v != null) { const body = v.slice(v.indexOf('\n') + 1); if (isPacked(body) && unpackText(body) === raw) return body; }
+  } catch { /* packed afresh */ }
+  return packText(raw);
 }
 /** Remove the autosave, but only if it still holds `expected` (another tab may have saved since). */
 export function clearAuto(expected: string): boolean {

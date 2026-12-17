@@ -4160,8 +4160,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const importedId = await page.$$eval('#slot-list .save-row', (els) => els.filter((e) => /Imported|Year one done/.test(e.querySelector('.save-pick')?.textContent ?? '')).map((e) => e.id.replace(/^slot-/, '')).at(-1));
     await page.click(`#pick-${importedId}`);
     const loadId = `load-${importedId}`;
-    // the import kept the year's weeks packed, as the slot it came from (Codex R9)
-    const packedSlots = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-') && (localStorage.getItem(k).match(/"packed":1/g) ?? []).length === 44).length);
+    // the import kept the year's weeks packed, as the slot it came from (Codex R9); a promotion's named save is itself stored
+    // deflated (the final fix wave, F4), so its text is read through the page's unpacker
+    const packedSlots = await page.evaluate(() => Object.keys(localStorage).filter((k) => { const v = localStorage.getItem(k); return k.startsWith('payoff-save-') && (window.__payoffUnpack(v.slice(v.indexOf('\n') + 1)).match(/"packed":1/g) ?? []).length === 44; }).length);
     await page.click('#' + loadId);
     await page.waitForSelector('#year-review', { timeout: 60000 });
     // Continue from another tab (spec §4, §5): the top bar's next show opens the Feuds, the week button still reads On to
@@ -18707,6 +18708,25 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Harbor City Wrestling · 1952 · Week 1'
       && /Heavyweight Championship/.test(vacant) && /Vacant/.test(vacant) && sandboxSave.scenario.id === 'sandbox-year' && !sandboxSave.promo && errors.length === 0,
       `a sandbox autosave moves beside the promotions, is listed there, and Continue plays it on its own rules with its belt vacant (${JSON.stringify({ moved: { story: moved.story === null, keys: moved.keys.length, last: moved.last === sandboxId }, listed, vacant: vacant.replace(/\s+/g, ' ').slice(0, 80), errors })})`);
+    // 1b. The sandbox loaded from its backup (the final fix wave, F9) plays on under its own promotion key: the story's key
+    // stays empty, and the next boot moves nothing again, so there is no second copy of it beside the promotions.
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const backupId = await pickSave(page, /Backup/);
+    if (backupId) await page.click(`#load-${backupId}`);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const fromBackup = await page.evaluate((k) => ({ story: localStorage.getItem(k), last: localStorage.getItem('payoff-last'), keys: Object.keys(localStorage).filter((x) => x.startsWith('payoff-promo-')) }), STORY);
+    const backupWeek = (await saved(page)).world.week;
+    await page.reload();
+    await page.waitForSelector('#continue', { timeout: 30000 });
+    const rebooted = await page.evaluate((k) => ({ story: localStorage.getItem(k), keys: Object.keys(localStorage).filter((x) => x.startsWith('payoff-promo-')) }), STORY);
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    check(!!backupId && backupWeek === 0 && fromBackup.story === null && fromBackup.last === sandboxId && fromBackup.keys.length === 1 && rebooted.story === null && rebooted.keys.length === 1 && errors.length === 0,
+      `a sandbox loaded from its backup plays on in its own promotion key, and a reload makes no second copy (${JSON.stringify({ backupId, backupWeek, fromBackup: { story: fromBackup.story === null, last: fromBackup.last === sandboxId, keys: fromBackup.keys.length }, rebooted: { story: rebooted.story === null, keys: rebooted.keys.length }, errors })})`);
     // 2. Start a promotion: no other key changes, no backup is made, and Continue names the new one.
     await page.click('#to-menu');
     const beforeBackups = await backupKeys();
@@ -19228,7 +19248,22 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await runCards(page);
     await page.waitForSelector('#title-wall', { timeout: 120000 });
     const crowned = await saved(page);
+    // The week after the crowning (the final fix wave, F1): the Office and the champion panel name the real first defense,
+    // the next big show under the ordinary title rules (D138; Stan's Week 12, spec §5.7), never the standalone's Week 25.
+    await page.keyboard.press('Escape');
+    await toWeek(page);
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const wk9 = await saved(page);
+    const office9 = await page.evaluate(() => ({ kind: document.getElementById('office-priority')?.dataset.kind ?? null, text: document.getElementById('office-priority')?.textContent.replace(/\s+/g, ' ') ?? '',
+      all: (document.querySelector('dialog.panel[open]') ?? document.body).innerText.replace(/\s+/g, ' ') }));
+    await toWeek(page);
+    await page.waitForSelector('#champion-lead', { timeout: 30000 });
+    const panel9 = await page.evaluate(() => ({ lead: document.getElementById('champion-lead')?.textContent.replace(/\s+/g, ' ') ?? '', all: document.getElementById('champion')?.innerText.replace(/\s+/g, ' ') ?? '' }));
     await ctx.close();
+    check(wk9.world.week === 8 && !!wk9.world.promotion?.title?.holder && office9.kind === 'defense' && /first defense is at week 12's show, in 3 weeks/.test(office9.text) && !/week 25/i.test(office9.all)
+      && /first defense is at week 12's show: the challengers/.test(panel9.lead) && !/week 25/i.test(panel9.all) && errors.length === 0,
+      `after an earned crowning, Week 9's Office and champion panel name the first defense at Week 12's show, never Week 25 (${JSON.stringify({ week: wk9.world.week, office9: { kind: office9.kind, text: office9.text }, lead: panel9.lead, office25: /week 25/i.test(office9.all), panel25: /week 25/i.test(panel9.all), errors })})`);
     check(!wk1.commission && !wk1.wall && wk1.prio !== 'commission' && !wk1g.world.promotion?.title
       && office.panel && office.name === 'Heavyweight Championship' && office.on === true && office.when === '8' && !office.whens.includes('4') && office.whens.slice(0, 2).join() === '8,12' && office.later && office.prio === 'commission' && /Stan proposes a championship/.test(office.note),
       `Week 1 shows no belt; Week 2's Office proposes the Heavyweight Championship, crowned at Week 8, Week 4 not offered (${JSON.stringify({ wk1, office })})`);
@@ -19421,14 +19456,20 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 307. A zero-win promotion, delegated for a year, never mentions a title (Promotion Mode release 1, acceptance 3). On two
   // territories (numbers Random territory could give), Start with Booker's picks, Delegate, then Play ahead with the Office
-  // delegated to Week 52. At the desk, at each stop, on the year's review, in the Courier's week results and in every view
-  // (Card, Roster, Feuds, Circuit, Books, Inbox, Office), the visible text matches /champion|title match|the belt/i only inside
-  // the belt letter and the Play ahead summary's link to it. No title event is in the world; the letter is filed once.
+  // delegated to Week 52. What is scanned: the page's visible text (innerText) plus the text of every closed fold (<details>)
+  // on it, at the Week 1 and Week 2 desks, at each Play ahead stop, in the Courier's week results opened from each stop (See
+  // the results, the paper's front page and the week's review), on the year's review, and in every view of the 1953 desk
+  // (Card, Roster, Feuds, Circuit, Books with its folds, Inbox, Office). It matches /champion|title match|the belt/i only
+  // inside the belt letter and the Play ahead summary's line to it. No title event is in the world. On the first territory
+  // the letter is filed (Carry on) before playing ahead; on the second it is left waiting, and every stop's summary still
+  // links to it (spec §5.3); the letter is filed at most once and never by itself.
   {
     for (const seed of [4117, 70213]) {
+      const carry = seed === 4117;
       const { ctx, page, errors } = await fresh(browser);
       const leaks = [];
-      // The allowed places (the belt letter's paper, the summary's link) are hidden while the page's text is read, then shown again.
+      // The allowed places (the belt letter's paper, the summary's link) are hidden while the page's text is read, then shown
+      // again; a closed fold's text, which innerText leaves out, is read from a copy without them.
       const scan = async (where) => {
         const text = await page.evaluate(() => {
           const hide = [document.getElementById('belt-actions')?.closest('article.paper'), document.getElementById('recap-belt')].filter(Boolean);
@@ -19436,7 +19477,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           hide.forEach((e) => { e.style.display = 'none'; });
           const t = document.body.innerText;
           hide.forEach((e, i) => { e.style.display = was[i]; });
-          return t;
+          const folded = [...document.querySelectorAll('details:not([open])')].map((d) => {
+            const c = d.cloneNode(true);
+            c.querySelectorAll('#belt-actions, #recap-belt').forEach((x) => (x.closest('article.paper') ?? x).remove());
+            return c.textContent;
+          });
+          return [t, ...folded].join('\n');
         });
         for (const m of text.matchAll(/.{0,40}(?:champion|title match|the belt).{0,40}/gi)) leaks.push(`${where}: ${m[0].replace(/\s+/g, ' ')}`);
         return text;
@@ -19455,12 +19501,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await scan('week 2 desk');
-      // The letter waits in the Inbox; Carry on files it (the Play ahead summary lists it filed).
+      // The letter waits in the Inbox; on the first territory Carry on files it, on the second it is left waiting.
       await page.click('#tab-inbox');
-      await page.click('#belt-carry');
-      await scan('inbox, letter filed');
+      if (carry) await page.click('#belt-carry');
+      await scan(carry ? 'inbox, letter filed' : 'inbox, letter waiting');
       await page.click('#tab-home');
-      let stops = 0, recapBelt = 0, links = 0;
+      let stops = 0, recapBelt = 0, links = 0, couriers = 0;
       for (let k = 0; k < 24; k++) {
         if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
         const target = await page.$$eval('#play-target option', (os) => os.at(-1)?.value ?? null);
@@ -19472,6 +19518,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         stops++;
         await scan(`stop ${stops}`);
         if (await page.$('#recap-belt')) { recapBelt++; if (await page.$('#recap-belt-open')) links++; }
+        // The Courier's week results for the week the stop came after: See the results opens them, Continue comes back.
+        if (await page.raw.$('#see-results')) {
+          await page.raw.click('#see-results');
+          await page.waitForSelector('#results-screen', { timeout: 30000 });
+          await scan(`stop ${stops} courier`);
+          couriers++;
+          await page.click('#results-continue');
+          await page.waitForSelector('#results-screen', { state: 'detached', timeout: 30000 });
+        }
         // Channel 6's offer is open to every promotion for now (D174): decline it and play on, as a player would.
         if (await page.$('#recap-decline')) { await page.click('#recap-decline'); await page.waitForSelector('#year-review, #recap, #confirm-owner', { timeout: 180000 }); if (await page.$('#year-review')) { await scan('review'); break; } }
       }
@@ -19487,8 +19542,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const g = await saved(page);
       const titleEvents = (JSON.stringify(g.world).match(/title_(?:change|defense|vacated|commissioned)/g) ?? []).length;
       await ctx.close();
-      check(week === 52 && leaks.length === 0 && titleEvents === 0 && letter.rows === 1 && letter.buttons === 'belt-play,belt-carry' && letter.stamp === 'FILED' && g.promo.letter === 'filed' && recapBelt > 0 && links === recapBelt && errors.length === 0,
-        `territory ${seed}: a zero-win delegated year reaches Week ${week} with no title text outside the letter, no title event, and the letter filed once (${JSON.stringify({ week, stops, recapBelt, links, letter, titleEvents, leaks: leaks.slice(0, 6), errors })})`);
+      const filedOk = carry ? letter.stamp === 'FILED' && g.promo.letter === 'filed' : letter.stamp === null && g.promo.letter !== 'filed';
+      check(week === 52 && leaks.length === 0 && titleEvents === 0 && letter.rows === 1 && letter.buttons === 'belt-play,belt-carry' && filedOk && stops > 0 && recapBelt === stops && links === recapBelt && couriers === stops && errors.length === 0,
+        `territory ${seed}: a zero-win delegated year reaches Week ${week} with no title text outside the letter (the Courier read at ${couriers} of ${stops} stops), no title event, and the letter ${carry ? 'filed once' : 'left waiting'}, linked from every stop's summary (${JSON.stringify({ week, stops, recapBelt, links, couriers, letter, titleEvents, leaks: leaks.slice(0, 6), errors })})`);
     }
   }
   // 308. Phones and keyboard (Promotion Mode release 1, acceptance 11). At 320 × 640: the feature list, the letter's two

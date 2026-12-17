@@ -4,9 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Count inflates, to see which reads open a whole save (Task 5, fix round 2).
 vi.mock('fflate', async (orig) => {
   const m = await orig<typeof import('fflate')>();
-  return { ...m, inflateSync: (...a: Parameters<typeof m.inflateSync>) => { const g = globalThis as { __inflates?: number }; g.__inflates = (g.__inflates ?? 0) + 1; return m.inflateSync(...a); } };
+  return { ...m,
+    inflateSync: (...a: Parameters<typeof m.inflateSync>) => { const g = globalThis as { __inflates?: number }; g.__inflates = (g.__inflates ?? 0) + 1; return m.inflateSync(...a); },
+    deflateSync: (...a: Parameters<typeof m.deflateSync>) => { const g = globalThis as { __deflates?: number }; g.__deflates = (g.__deflates ?? 0) + 1; return m.deflateSync(...a); } };
 });
 const inflates = (): number => (globalThis as { __inflates?: number }).__inflates ?? 0;
+const deflates = (): number => (globalThis as { __deflates?: number }).__deflates ?? 0;
 
 function memoryStore(quota = Infinity, wide = false) {
   const m = new Map<string, string>();
@@ -347,5 +350,100 @@ describe('fix round 2', async () => {
     expect(S.listSlots().filter((m) => m.promo === 'p-a' && m.kind === 'backup')).toEqual([]);
     expect(S.listSlots().map((m) => m.id).sort()).toEqual([b, sb, 'slot-n'].sort());
     expect(S.readPromotion('p-b')).toBe('{"b":3}');
+  });
+});
+
+describe('the final fix wave: late-career saves do no avoidable work (F3, F4, F8, F9)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const fixture = readFileSync(new URL('../test-browser/fixtures/promo-w415.json', import.meta.url), 'utf8');
+  const variant = (k: number) => fixture.replace(/^\{/, `{"n":${k},`);
+
+  it('listing slots, and dropping a backup to make room, open no save body (F3a)', () => {
+    S.usePromotion('p-a');
+    for (const k of [1, 2, 3]) S.backUp(variant(k));
+    S.writeSlot({ id: 'slot-plain', kind: 'slot', name: 'Plain', savedAt: 9 }, '{"story":1}');
+    const n = inflates();
+    expect(S.listSlots().filter((m) => m.kind === 'backup' && m.promo === 'p-a')).toHaveLength(3);
+    expect(inflates()).toBe(n);
+    // A write that does not fit drops the oldest backup: listing them to choose opens none.
+    st.setQuota([...st.m].reduce((a, [k, v]) => a + k.length + v.length, 0) + 1000);
+    expect(S.writeSlot({ id: 'slot-new', kind: 'slot', name: 'New', savedAt: 10 }, 'x'.repeat(5000))).toBe(true);
+    expect(S.listSlots().filter((m) => m.kind === 'backup')).toHaveLength(2);
+    expect(inflates()).toBe(n);
+    // Reading one still gives its text back whole.
+    const b = S.listSlots().find((m) => m.kind === 'backup')!;
+    expect(JSON.parse(S.readSlot(b.id)!).n).toBeGreaterThan(0);
+    expect(S.readSlot('slot-plain')).toBe('{"story":1}');
+  });
+
+  it('a promotion\'s backup copies the packed body it already stores: no deflate, no inflate (F3b)', () => {
+    S.usePromotion('p-a');
+    S.writeAuto(fixture, new Set(), meta('p-a'));
+    const prev = S.readAuto()!;
+    const d = deflates(), n = inflates();
+    const b = S.backUp(prev)!;
+    expect(deflates()).toBe(d);
+    expect(inflates()).toBe(n);
+    const body = (v: string) => v.slice(v.indexOf('\n') + 1);
+    expect(body(st.getItem('payoff-save-' + b)!)).toBe(body(st.getItem(S.PROMO_PREFIX + 'p-a')!));
+    expect(S.readSlot(b)).toBe(fixture);
+    // A text the autosave doesn't hold is packed afresh, never swapped for the stored body.
+    const c = S.backUp('{"other":1}')!;
+    expect(S.readSlot(c)).toBe('{"other":1}');
+  });
+
+  it('an unchanged second save deflates nothing, and save() skips it once the other-tab check passes (F3c)', () => {
+    S.usePromotion('p-a');
+    S.writeAuto(fixture, new Set(), meta('p-a'));
+    const d = deflates();
+    expect(S.writeAuto(fixture, new Set(), meta('p-a', { savedAt: 2000 }))).toBe(true);
+    expect(deflates()).toBe(d);
+    expect(S.readAuto()).toBe(fixture);
+    // The page's own step: another tab's write stops it first; then the same text is not written again.
+    expect(S.saveStep('{"b":1}', '{"a":1}', '{"a":1}')).toBe('other-tab');
+    expect(S.saveStep('{"a":1}', '{"a":1}', '{"a":1}')).toBe('unchanged');
+    expect(S.saveStep('{"a":1}', '{"a":1}', '{"a":2}')).toBe('write');
+    expect(S.saveStep(null, null, '{"a":1}')).toBe('write');
+  });
+
+  it('a promotion\'s named save (Save As, an import) is stored packed, lists and reads back identically; a story\'s stays plain (F4)', () => {
+    expect(S.packsSlot({ promo: { id: 'p-a' }, scenario: { id: 'promotion-1952' } })).toBe(true);
+    expect(S.packsSlot({ scenario: { id: 'promotion-1952' } })).toBe(true);
+    expect(S.packsSlot({ scenario: { id: 'sandbox-year' } })).toBe(true);
+    expect(S.packsSlot({ scenario: { id: 'road-to-december' } })).toBe(false);
+    expect(S.writeSlot({ id: 'slot-late', kind: 'slot', name: 'Week 415', savedAt: 5 }, fixture, new Set(), true)).toBe(true);
+    const raw = st.getItem('payoff-save-slot-late')!;
+    expect(raw.length).toBeLessThan(250_000);
+    expect(JSON.parse(raw.slice(0, raw.indexOf('\n')))).toEqual({ id: 'slot-late', kind: 'slot', name: 'Week 415', savedAt: 5 });
+    expect(S.listSlots().map((m) => m.id)).toEqual(['slot-late']);
+    expect(S.readSlot('slot-late')).toBe(fixture);
+    S.writeSlot({ id: 'slot-road', kind: 'slot', name: 'Road', savedAt: 4 }, '{"story":1}');
+    expect(st.getItem('payoff-save-slot-road')!.endsWith('\n{"story":1}')).toBe(true);
+  });
+
+  it('a migrated sandbox is described at its week of the year, as a promotion\'s own save describes it (F8)', async () => {
+    const { calendarWeek } = await import('@payoff/engine');
+    const { civilYear } = await import('../src/civil');
+    st.setItem(S.AUTO_KEY, JSON.stringify({ v: 2, engine: '0.67.0', scenario: { id: 'sandbox-year' }, world: { week: 80, promotion: { name: 'Lakeside Wrestling' } }, reports: [] }));
+    const id = S.migrateSandboxAutosave(5000)!;
+    const c = calendarWeek(81);
+    expect(S.listPromotions()[0]).toMatchObject({ id, year: civilYear(c.year), week: c.weekOfYear });
+    expect(S.listPromotions()[0]!.week).toBeLessThan(53);
+  });
+
+  it('a sandbox loaded from a slot, a backup or a file plays under a promotion key, never the story\'s (F9)', () => {
+    const sandbox = { scenario: { id: 'sandbox-year' }, world: {}, run: { id: 'run-s' } };
+    const fresh = () => 'p-new';
+    // A promotion's own save names its key.
+    expect(S.loadKeyFor({ promo: { id: 'p-a' }, scenario: { id: 'promotion-1952' }, world: {} }, { newId: fresh })).toBe(S.PROMO_PREFIX + 'p-a');
+    // A story stays in the story's key.
+    expect(S.loadKeyFor({ scenario: { id: 'road-to-december' }, world: {} }, { newId: fresh })).toBe(S.AUTO_KEY);
+    // A sandbox: the promotion its backup or named save came from; else the promotion open now when it is the same game; else a new one.
+    expect(S.loadKeyFor(sandbox, { from: 'p-s', newId: fresh })).toBe(S.PROMO_PREFIX + 'p-s');
+    expect(S.loadKeyFor(sandbox, { current: { key: S.PROMO_PREFIX + 'p-s', game: 'run-s' }, newId: fresh })).toBe(S.PROMO_PREFIX + 'p-s');
+    expect(S.loadKeyFor(sandbox, { current: { key: S.PROMO_PREFIX + 'p-o', game: 'run-other' }, newId: fresh })).toBe(S.PROMO_PREFIX + 'p-new');
+    expect(S.loadKeyFor(sandbox, { current: { key: S.AUTO_KEY, game: 'run-s' }, newId: fresh })).toBe(S.PROMO_PREFIX + 'p-new');
+    // A career world is never a sandbox, whatever its scenario says.
+    expect(S.loadKeyFor({ scenario: { id: 'sandbox-year' }, world: { career: {} } }, { newId: fresh })).toBe(S.AUTO_KEY);
   });
 });
