@@ -342,6 +342,22 @@ function shimResults(page) {
     const orig = page[m].bind(page);
     page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') { await pastFile(sel); await openMenu(sel); } if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); if (m !== 'isVisible') await toStep(sel, m !== '$'); if (m !== '$' && m !== 'isVisible') { await onCall(sel); await toStep(sel); } if (m === 'fill' || m === 'selectOption') await panelLast(sel); await openRowFor(sel); return orig(sel, ...rest); };
   }
+  // Promotion Mode (Task 5): a promotion saves in its own key, `payoff-promo-<id>`, its description line first, and Load Game
+  // lists it as a promotion row. A check written for the one autosave key reads and writes the game last played instead
+  // (the story's key when that is a Road game, as before), and finds a promotion's row where it looked for the autosave's.
+  const AUTO_REF = /localStorage\.(get|set|remove)Item\(\s*'payoff-road-to-december'(,\s*)?/g;
+  const autoHelper = `(() => { const last = localStorage.getItem('payoff-last'); const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december'; const promo = key !== 'payoff-road-to-december'; return { get: () => { const r = localStorage.getItem(key); return r === null || !promo ? r : r.slice(r.indexOf('\\n') + 1); }, set: (t) => { if (!promo) return localStorage.setItem(key, t); const r = localStorage.getItem(key); localStorage.setItem(key, r.slice(0, r.indexOf('\\n') + 1) + t); }, remove: () => localStorage.removeItem(key) }; })()`;
+  const viaLast = (fn) => (typeof fn === 'function' && fn.toString().includes("'payoff-road-to-december'")
+    ? (0, eval)(`(${fn.toString().replace(AUTO_REF, (_m, op) => `${autoHelper}.${op}(`)})`) : fn);
+  for (const m of ['evaluate', 'waitForFunction']) {
+    const orig = page[m].bind(page);
+    page[m] = (fn, ...rest) => orig(viaLast(fn), ...rest);
+  }
+  const AUTO_ROW = /^#(slot|load|pick|export|restart|redraft)-auto$/;
+  for (const m of ['click', '$', '$eval', 'textContent', 'isVisible', 'getAttribute', 'waitForSelector']) {
+    const orig = page[m].bind(page);
+    page[m] = (sel, ...rest) => orig(typeof sel === 'string' && AUTO_ROW.test(sel) ? `${sel}, [id^="${sel.slice(1).replace(/-auto$/, '')}-promo-"]` : sel, ...rest);
+  }
   return page;
 }
 async function fresh(browser, init, opts = {}) {
@@ -725,7 +741,13 @@ async function settingsBack(page) {
 async function openOffice(page) {
   if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
 }
-const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')));
+/** The autosave of the game last played: a promotion's own key (its description line dropped), else the story's. */
+const saved = (page) => page.evaluate(() => {
+  const last = localStorage.getItem('payoff-last');
+  const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december';
+  const raw = localStorage.getItem(key);
+  return JSON.parse(key === 'payoff-road-to-december' ? raw : raw.slice(raw.indexOf('\n') + 1));
+});
 /** Tests of the lineup editor start from the booker's proposal (the week opens on it, D131 J1; a loop builder is left). */
 /** The week opens on the call of its main event (BACKLOG 78): take Stan's winner and finish and lock, leaving his card. */
 async function takeCall(page) {
@@ -4289,7 +4311,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
   }
   // 52. Codex R9, sandbox side: the draft reads the new game's difficulty (Easy: numbers) and shows Ring, Talk and Look;
-  // a start whose backup can't be kept returns to the draft with the picks kept and says why, and the intro credits the
+  // a start with no room for the promotion returns to the draft with the picks kept and says why, and the intro credits the
   // player's own draft; the log keeps the plans in force when they change, and a rebuild replays them week by week; a
   // save without its draft won't be rebuilt from a guess.
   {
@@ -4301,14 +4323,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#scenario-promotion-1952');
     await page.click('label[for="difficulty-easy"]');
     await page.click('#start-scenario, #start-promotion');
-    await page.waitForSelector('#confirm-replace');
-    await page.click('#confirm-replace');
+    // A promotion is a new game of its own beside the others (Promotion Mode): nothing is replaced, so nothing is asked.
     await page.waitForSelector('#draft-table', { timeout: 60000 });
     const heads = await page.$$eval('#draft-table th', (ths) => ths.map((t) => t.textContent.trim()));
     const ring = await page.$eval('#draft-table tr:nth-child(2) td:nth-child(6)', (td) => td.textContent.trim());
     const drop = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).at(-1).id);
     await page.click('#' + drop);
-    await page.evaluate(() => { window.__orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('payoff-save-')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return window.__orig.call(this, k, v); }; });
+    await page.evaluate(() => { window.__orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'payoff-room-probe') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return window.__orig.call(this, k, v); }; });
     await page.click('#draft-start');
     await page.waitForSelector('#draft-error', { timeout: 60000 });
     const kept = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).length);
@@ -4317,7 +4338,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const intro = await page.textContent('#intro');
     check(heads.includes('Look') && heads.includes('Talk') && !heads.includes('Story') && /^\d+$/.test(ring) && kept === 13 && /You drafted 13 wrestlers/.test(intro) && (await saved(page)).drafted.mine === true && errors.length === 0,
-      `the draft reads the new game's difficulty (Easy: ${ring}), shows Ring, Talk and Look, keeps its picks when the start can't back up, and credits the player's draft`);
+      `the draft reads the new game's difficulty (Easy: ${ring}), shows Ring, Talk and Look, keeps its picks when the start finds no room, and credits the player's draft`);
     // the log keeps the plans in force when they change; a rebuild replays them week by week, to the same plans and results
     const roster = (await saved(page)).world.promotion.roster;
     const pinAs = async (who) => {
@@ -15174,6 +15195,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#to-menu');
     await page.click('#new-game');
+    // A storyline replaces the story's autosave (a promotion is a new game of its own beside the others, and asks nothing).
+    await page.click('#scenario-road-to-december');
     await page.click('#start-scenario, #start-promotion');
     const replace = await page.isVisible('#confirm-replace');
     check(replace && errors.length === 0, 'with a game in progress, Start asks before replacing it');
@@ -18621,6 +18644,105 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     check(deskDate === 'Tuesday, January 1, 1952' && leaks.length === 0 && nights.join(',') === 'Tue,Wed,Thu,Fri' && text.forecast.trim().length > 20 && /Jan\. 1/.test(text.calendar) && /Jan\. 1/.test(text.results + text.books) && errors.length === 0,
       `Week 1 opens on Tuesday, January 1, 1952 with no Dec 31 or 1951 on the desk, calendar, forecast, results, Books or Inbox, and four loop nights Tuesday to Friday (${JSON.stringify({ deskDate, leaks, nights, forecast: text.forecast.slice(0, 80), errors })})`);
+  }
+  // 301. Each promotion keeps its own autosave (Promotion Mode release 1). A sandbox autosave in the story's key moves beside
+  // the promotions at boot and plays on its own rules; starting a promotion touches no other key; a second promotion is
+  // listed beside the first, and Continue opens the one last played; a second tab on a promotion gets the other-tab
+  // refusal; with storage full, Start promotion says there is no room and nothing is deleted.
+  {
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'sandbox-year-0.68.0.json'), 'utf8');
+    // The story's own key, passed in (a check's reads of it by name follow the game last played, see shimResults).
+    const STORY = 'payoff-road-' + 'to-december';
+    const { ctx, page, errors } = await fresh(browser);
+    const keysOf = () => page.evaluate(() => Object.keys(localStorage).sort());
+    const promoKeys = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-promo-')).sort());
+    const backupKeys = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-')).sort());
+    // 1. The migration: the sandbox autosave leaves the story's key, is described under promotions, and Continue opens it.
+    await page.evaluate(([k, text]) => localStorage.setItem(k, text), [STORY, fixture]);
+    await page.reload();
+    await page.waitForSelector('#continue', { timeout: 30000 });
+    const moved = await page.evaluate((k) => ({ story: localStorage.getItem(k), last: localStorage.getItem('payoff-last'), keys: Object.keys(localStorage).filter((x) => x.startsWith('payoff-promo-')) }), STORY);
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const listed = await page.evaluate(() => ({ heads: [...document.querySelectorAll('#slot-list .load-group h3')].map((h) => h.textContent), rows: [...document.querySelectorAll('#slot-list .save-row .save-top b')].map((b) => b.textContent) }));
+    await page.click('#load-back');
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const vacant = await page.textContent('#year-so-far');
+    const sandboxId = moved.keys[0];
+    const sandboxRaw = await page.evaluate((k) => localStorage.getItem(k), sandboxId);
+    const sandboxSave = JSON.parse(sandboxRaw.slice(sandboxRaw.indexOf('\n') + 1));
+    check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Harbor City Wrestling · 1952 · Week 1'
+      && /Heavyweight Championship/.test(vacant) && /Vacant/.test(vacant) && sandboxSave.scenario.id === 'sandbox-year' && !sandboxSave.promo && errors.length === 0,
+      `a sandbox autosave moves beside the promotions, is listed there, and Continue plays it on its own rules with its belt vacant (${JSON.stringify({ moved: { story: moved.story === null, keys: moved.keys.length, last: moved.last === sandboxId }, listed, vacant: vacant.replace(/\s+/g, ' ').slice(0, 80), errors })})`);
+    // 2. Start a promotion: no other key changes, no backup is made, and Continue names the new one.
+    await page.click('#to-menu');
+    const beforeBackups = await backupKeys();
+    const beforeSandbox = await page.evaluate((k) => localStorage.getItem(k), sandboxId);
+    await scratchRun(page);
+    const a = await saved(page);
+    const afterA = await page.evaluate(([k, story]) => ({ sandbox: localStorage.getItem(k), last: localStorage.getItem('payoff-last'), story: localStorage.getItem(story) }), [sandboxId, STORY]);
+    const keysA = await promoKeys();
+    const idA = a.promo.id;
+    check(afterA.sandbox === beforeSandbox && afterA.story === null && JSON.stringify(await backupKeys()) === JSON.stringify(beforeBackups) && keysA.length === 2 && afterA.last === `payoff-promo-${idA}`
+      && a.scenario.id === 'promotion-1952' && a.world.career && typeof a.promo.begun === 'number' && errors.length === 0,
+      `starting a promotion writes its own key and leaves the sandbox's key and the backups as they were (${JSON.stringify({ keys: keysA.length, backups: beforeBackups.length, last: afterA.last, promo: a.promo, errors })})`);
+    // 3. A second promotion: Load Game lists both, newest first, each with when it was begun; Continue opens the last played.
+    await page.click('#to-menu');
+    await scratchRun(page);
+    const b = await saved(page);
+    const idB = b.promo.id;
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const both = await page.evaluate(() => ({ head: document.querySelector('#slot-list .load-group h3')?.textContent, ids: [...document.querySelectorAll('#slot-list .save-row')].map((r) => r.id.replace(/^slot-/, '')).filter((id) => id.startsWith('promo-')), text: document.querySelector('#slot-list')?.innerText.replace(/\s+/g, ' ') ?? '' }));
+    await page.click(`#pick-promo-${idA}`);
+    const pickedBegun = await page.textContent('#save-poster .sp-facts');
+    await page.click(`#load-promo-${idA}`);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const nowA = (await saved(page)).promo.id;
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const resumed = (await saved(page)).promo.id;
+    check(both.head === 'Promotions' && both.ids.length === 3 && both.ids.includes(`promo-${idA}`) && both.ids.includes(`promo-${idB}`) && /Harbor City Wrestling · 1952 · Week 1/.test(both.text) && /begun [A-Z][a-z]{2} \d/.test(both.text) && /Begun/.test(pickedBegun)
+      && nowA === idA && resumed === idA && idA !== idB && errors.length === 0,
+      `Load Game lists each promotion with when it was begun, loading one makes it the last played, and Continue opens it after a reload (${JSON.stringify({ ids: both.ids.length, nowA: nowA === idA, resumed: resumed === idA, errors })})`);
+    // 4. A second tab on the same promotion: the tab left behind gets the other-tab refusal, and the newer week stands.
+    const other = shimResults(await ctx.newPage());
+    await other.goto(PAGE);
+    await continueRun(other);
+    await other.waitForSelector('#delegate-run', { timeout: 60000 });
+    await other.click('#delegate-run');
+    await other.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.waitForSelector('#reload-tab', { timeout: 10000 });
+    const weekNow = (await saved(page)).world.week;
+    const otherOk = !(await other.$('#reload-tab'));
+    check(weekNow > 0 && otherOk && errors.length === 0, `a second tab on one promotion stops the tab left behind with Reload, and the newer week stands (week index ${weekNow})`);
+    await other.close();
+    // 5. Storage full: Start promotion says there is no room, offers Export and Load Game, and no key is removed.
+    const full = await fresh(browser);
+    await full.page.evaluate(([k, text]) => localStorage.setItem(k, text), [STORY, fixture]);
+    await full.page.reload();
+    await full.page.waitForSelector('#continue', { timeout: 30000 });
+    await full.page.evaluate(() => {
+      for (const size of [200000, 20000, 2000, 200, 20, 1]) for (let i = 0; i < 400; i++) { try { localStorage.setItem(`zz-fill-${size}-${i}`, 'x'.repeat(size)); } catch { break; } }
+    });
+    const keysBefore = (await full.page.evaluate(() => Object.keys(localStorage).sort()));
+    await full.page.click('#new-game');
+    await full.page.click('#start-promotion');
+    await full.page.waitForSelector('#no-room', { timeout: 30000 });
+    const room = await full.page.evaluate(() => ({ text: document.getElementById('no-room').innerText.replace(/\s+/g, ' '), title: document.getElementById('setup-title')?.textContent, draft: !!document.getElementById('draft-start'), exportBtn: !!document.getElementById('room-export'), loadBtn: !!document.getElementById('room-load') }));
+    const keysAfter = (await full.page.evaluate(() => Object.keys(localStorage).sort()));
+    const [download] = await Promise.all([full.page.waitForEvent('download', { timeout: 15000 }).catch(() => null), full.page.click('#room-export')]);
+    await full.page.click('#room-load');
+    await full.page.waitForSelector('#slot-list');
+    const stillListed = await full.page.$$eval('#slot-list .save-row', (rows) => rows.length);
+    await full.ctx.close();
+    check(/There isn't room in this browser for a new promotion\./.test(room.text) && room.title === 'New game' && !room.draft && room.exportBtn && room.loadBtn && JSON.stringify(keysBefore) === JSON.stringify(keysAfter) && !!download && stillListed === 1 && full.errors.length === 0,
+      `with storage full, Start promotion stays on New Game with the room message, Export and Load Game, and removes no key (${JSON.stringify({ room, kept: keysBefore.length === keysAfter.length, download: !!download, stillListed, errors: full.errors })})`);
+    await ctx.close();
   }
   await browser.close();
   server.close();

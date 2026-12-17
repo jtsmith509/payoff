@@ -1,0 +1,204 @@
+/** Each promotion's own autosave (Promotion Mode, Task 5). Storage is a small in-memory stand-in with a quota. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+function memoryStore(quota = Infinity) {
+  const m = new Map<string, string>();
+  const used = () => [...m].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const st = {
+    m,
+    get length() { return m.size; },
+    key: (i: number) => [...m.keys()][i] ?? null,
+    getItem: (k: string) => m.get(k) ?? null,
+    removeItem: (k: string) => { m.delete(k); },
+    setItem: (k: string, v: string) => {
+      const was = m.get(k);
+      m.delete(k);
+      if (used() + k.length + v.length > quota) { if (was !== undefined) m.set(k, was); throw new Error('QuotaExceededError'); }
+      m.set(k, v);
+    },
+    setQuota: (q: number) => { quota = q; },
+  };
+  return st;
+}
+
+let st = memoryStore();
+type Slots = typeof import('../src/slots');
+let S: Slots;
+beforeEach(async () => {
+  st = memoryStore();
+  vi.stubGlobal('window', { localStorage: st });
+  vi.resetModules();
+  S = await import('../src/slots');
+});
+
+const meta = (id: string, o: Partial<import('../src/slots').PromoMeta> = {}) => ({ id, name: 'Harbor City Wrestling', year: 1952, week: 3, savedAt: 1000, scenarioId: 'promotion-1952', ...o });
+const sandboxSave = (id = 'sandbox-year') => JSON.stringify({ v: 2, engine: '0.67.0', scenario: { id }, world: { week: 12, promotion: { name: 'Lakeside Wrestling' } }, reports: [] });
+
+describe('a promotion\'s own key', () => {
+  it('writePromotion then listPromotions returns the meta; readPromotion returns the data without the description line', () => {
+    expect(S.writePromotion(meta('p-a'), '{"save":1}')).toBe(true);
+    expect(S.listPromotions()).toEqual([meta('p-a')]);
+    expect(S.readPromotion('p-a')).toBe('{"save":1}');
+    expect(st.getItem(S.PROMO_PREFIX + 'p-a')!.split('\n')[0]).toBe(JSON.stringify(meta('p-a')));
+    expect(S.readPromotion('nope')).toBeNull();
+  });
+  it('lists newest first and deletePromotion removes one', () => {
+    S.writePromotion(meta('p-old', { savedAt: 1 }), 'a');
+    S.writePromotion(meta('p-new', { savedAt: 9 }), 'b');
+    expect(S.listPromotions().map((m) => m.id)).toEqual(['p-new', 'p-old']);
+    S.deletePromotion('p-new');
+    expect(S.listPromotions().map((m) => m.id)).toEqual(['p-old']);
+  });
+  it('usePromotion points the autosave at the promotion\'s key; useStory restores AUTO_KEY', () => {
+    S.usePromotion('x');
+    expect(S.autosaveKey()).toBe(S.PROMO_PREFIX + 'x');
+    S.writeAuto('{"g":1}', new Set(), meta('x'));
+    expect(S.readAuto()).toBe('{"g":1}');
+    expect(S.readPromotion('x')).toBe('{"g":1}');
+    expect(S.clearAuto('{"g":1}')).toBe(true);
+    expect(S.readAuto()).toBeNull();
+    S.useStory();
+    expect(S.autosaveKey()).toBe(S.AUTO_KEY);
+  });
+  it('a test position is in test, a promotion is not', () => {
+    S.useAutosave('t1');
+    expect(S.backUp('{}')).toBe('test-no-backup');
+    S.usePromotion('x');
+    S.writeAuto('{"g":1}', new Set(), meta('x'));
+    expect(S.backUp('{"g":1}')).not.toBe('test-no-backup');
+  });
+  it('a full store drops backups to make room, never a promotion key or the wins record', () => {
+    S.writePromotion(meta('p-a'), 'x'.repeat(100));
+    st.setItem('payoff-wins', '{"schema":1,"wins":{}}');
+    st.setItem('payoff-last', S.PROMO_PREFIX + 'p-a');
+    const b1 = S.backUp('b'.repeat(1000));
+    expect(b1).not.toBeNull();
+    st.setQuota([...st.m].reduce((n, [k, v]) => n + k.length + v.length, 0) + 10);
+    const b2 = S.backUp('c'.repeat(500));
+    // The old backup went to make room; nothing else was droppable, and nothing else was touched.
+    expect(b2).not.toBeNull();
+    expect(b2).not.toBe(b1);
+    expect(st.getItem(S.PROMO_PREFIX + 'p-a')).not.toBeNull();
+    expect(st.getItem('payoff-wins')).not.toBeNull();
+    expect(st.getItem('payoff-last')).not.toBeNull();
+    expect(S.listSlots().filter((m) => m.kind === 'backup').map((m) => m.id)).toEqual([b2]);
+    // And when only a promotion is left to drop, the write fails rather than touch it.
+    st.setQuota([...st.m].reduce((n, [k, v]) => n + k.length + v.length, 0));
+    expect(S.backUp('d'.repeat(5000))).toBeNull();
+    expect(st.getItem(S.PROMO_PREFIX + 'p-a')).not.toBeNull();
+  });
+});
+
+describe('a promotion keeps one rolling backup', () => {
+  it('trims its own backups to BACKUPS_PROMO and leaves the story\'s three alone', () => {
+    expect(S.BACKUPS_PROMO).toBe(1);
+    let t = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => (t += 1000));
+    const story = [1, 2, 3, 4].map((n) => S.backUp(`story-${n}`));
+    expect(S.listSlots().filter((m) => m.kind === 'backup' && !m.promo)).toHaveLength(S.BACKUPS);
+    S.usePromotion('p-a');
+    const mine = [1, 2, 3].map((n) => S.backUp(`promo-${n}`));
+    const backups = S.listSlots().filter((m) => m.kind === 'backup');
+    expect(backups.filter((m) => m.promo === 'p-a').map((m) => m.id)).toEqual([mine[2]]);
+    expect(backups.filter((m) => !m.promo)).toHaveLength(S.BACKUPS);
+    expect(story.slice(1).every((id) => backups.some((m) => m.id === id))).toBe(true);
+    S.useStory();
+    S.backUp('story-5');
+    expect(S.listSlots().filter((m) => m.kind === 'backup' && m.promo === 'p-a')).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+});
+
+describe('last game and return point', () => {
+  it('setLast and lastKey round-trip', () => {
+    expect(S.lastKey()).toBeNull();
+    S.setLast(S.PROMO_PREFIX + 'p-a');
+    expect(S.lastKey()).toBe(S.PROMO_PREFIX + 'p-a');
+  });
+  it('the return point round-trips, and a damaged one reads as none', () => {
+    S.setReturn({ id: 'p-a', name: 'Harbor City Wrestling', week: 12 });
+    expect(S.readReturn()).toEqual({ id: 'p-a', name: 'Harbor City Wrestling', week: 12 });
+    S.clearReturn();
+    expect(S.readReturn()).toBeNull();
+    st.setItem(S.RETURN_KEY, '{"id":3}');
+    expect(S.readReturn()).toBeNull();
+    st.setItem(S.RETURN_KEY, 'nope');
+    expect(S.readReturn()).toBeNull();
+  });
+});
+
+describe('migrateSandboxAutosave', () => {
+  it('moves a sandbox-year autosave to a promotion key and names it last', () => {
+    st.setItem(S.AUTO_KEY, sandboxSave());
+    const id = S.migrateSandboxAutosave(5000);
+    expect(id).toMatch(/^p-/);
+    expect(st.getItem(S.AUTO_KEY)).toBeNull();
+    expect(S.lastKey()).toBe(S.PROMO_PREFIX + id);
+    expect(S.readPromotion(id!)).toBe(sandboxSave());
+    const [m] = S.listPromotions();
+    expect(m).toMatchObject({ id, name: 'Lakeside Wrestling', scenarioId: 'sandbox-year', savedAt: 5000 });
+  });
+  it('leaves a Road save alone', () => {
+    st.setItem(S.AUTO_KEY, sandboxSave('road-to-december'));
+    expect(S.migrateSandboxAutosave(5000)).toBeNull();
+    expect(st.getItem(S.AUTO_KEY)).toBe(sandboxSave('road-to-december'));
+    expect(S.listPromotions()).toEqual([]);
+  });
+  it('leaves an empty or unreadable autosave alone', () => {
+    expect(S.migrateSandboxAutosave(1)).toBeNull();
+    st.setItem(S.AUTO_KEY, 'not json');
+    expect(S.migrateSandboxAutosave(1)).toBeNull();
+    expect(st.getItem(S.AUTO_KEY)).toBe('not json');
+  });
+  it('a failed write leaves the autosave untouched', () => {
+    const text = sandboxSave();
+    st.setItem(S.AUTO_KEY, text);
+    st.setQuota(S.AUTO_KEY.length + text.length + 20);
+    expect(S.migrateSandboxAutosave(5000)).toBeNull();
+    expect(st.getItem(S.AUTO_KEY)).toBe(text);
+    expect(S.listPromotions()).toEqual([]);
+    expect(S.lastKey()).toBeNull();
+  });
+  it('runs once: a second call finds nothing to move', () => {
+    st.setItem(S.AUTO_KEY, sandboxSave());
+    expect(S.migrateSandboxAutosave(1)).not.toBeNull();
+    expect(S.migrateSandboxAutosave(2)).toBeNull();
+  });
+});
+
+describe('roomFor', () => {
+  it('is true on an empty store and leaves no probe behind', () => {
+    expect(S.roomFor(10)).toBe(true);
+    expect(st.getItem('payoff-room-probe')).toBeNull();
+  });
+  it('is false once storage is full, and leaves no probe behind', () => {
+    st.setQuota(1000);
+    st.setItem('filler', 'x'.repeat(900));
+    expect(S.roomFor(500)).toBe(false);
+    expect(st.getItem('payoff-room-probe')).toBeNull();
+    expect(st.getItem('filler')).not.toBeNull();
+  });
+  it('is false when storage is blocked', () => {
+    vi.stubGlobal('window', { get localStorage(): never { throw new Error('blocked'); } });
+    expect(S.roomFor(10)).toBe(false);
+  });
+});
+
+describe('newPromotionId', () => {
+  it('is distinct and shaped p-…', () => {
+    const a = S.newPromotionId(), b = S.newPromotionId();
+    expect(a).toMatch(/^p-[0-9a-z]+-[0-9a-z]+$/);
+    expect(a).not.toBe(b);
+  });
+});
+
+describe('the career fields a save carries', () => {
+  it('keeps a well-formed promotion record, stamp and award, and drops malformed ones', async () => {
+    const { careerFields } = await import('../src/save');
+    expect(careerFields({ promo: { id: 'p-a1', begun: 5, letter: 'filed', proposal: 'later', junk: 1 }, stamp: { release: 'pm1', at: 7, x: 1 }, award: 'pending' }))
+      .toEqual({ promo: { id: 'p-a1', begun: 5, letter: 'filed', proposal: 'later' }, stamp: { release: 'pm1', at: 7 }, award: 'pending' });
+    expect(careerFields({ promo: { id: 'p a', begun: 5 }, stamp: { release: 'pm2', at: 7 }, award: 'won' })).toEqual({});
+    expect(careerFields({ promo: { id: 'p-a', begun: 'x' } })).toEqual({});
+    expect(careerFields({ promo: { id: 'p-a', begun: 5, letter: 'odd', proposal: 'now' } })).toEqual({ promo: { id: 'p-a', begun: 5 } });
+  });
+});

@@ -88,7 +88,7 @@ import { gateLead } from './gate-lead';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
-import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airNote, airSlot, airWhen, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
@@ -107,7 +107,7 @@ import { PROMOTION, ROAD, SANDBOX, SCENARIOS, menuListed, nextTentpole, runIdent
 import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
-import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
+import { AUTO_KEY, LAST_KEY as LAST_GAME_KEY, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, migrateSandboxAutosave, newPromotionId, newSlotId, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
@@ -1523,14 +1523,21 @@ let lastWritten: string | null = null;
 let heldBackups = new Set<string>();
 try {
   window.addEventListener('storage', (e) => {
+    // The title and Load Game describe the saves as they are now, never as they were when they were drawn (Codex R8):
+    // the story autosave, any promotion, and the key that names the game last played.
+    if (!game && (screen === 'title' || screen === 'load') && (e.key === null || e.key === AUTO_KEY || e.key === LAST_GAME_KEY || e.key.startsWith(PROMO_PREFIX))) { render(); return; }
     if (e.key !== autosaveKey()) return;
-    // The title and Load Game describe the autosave as it is now, never as it was when they were drawn (Codex R8).
-    if (!game && (screen === 'title' || screen === 'load')) { render(); return; }
-    if (!game || otherTab || e.newValue === lastWritten) return;
+    if (!game || otherTab || autoData(e.key, e.newValue) === lastWritten) return;
     otherTab = true;
     render();
   });
 } catch { /* no storage events */ }
+
+/** A promotion's description line for its key (Load Game's list): its name, the calendar year and week it stands at, and what it is. */
+function promoMeta(g: Save): PromoMeta {
+  const c = calendarWeek(g.verdict ? Math.max(1, g.world.week) : g.world.week + 1);
+  return { id: autosaveKey().slice(PROMO_PREFIX.length), name: g.world.promotion?.name ?? 'Promotion', year: civilYear(c.year), week: c.weekOfYear, savedAt: Date.now(), scenarioId: g.scenario.id };
+}
 
 /** Write the game to the autosave. `keep` names backups that mustn't be dropped to make room. False if it wasn't saved. */
 function save(keep: ReadonlySet<string> = new Set()): boolean {
@@ -1548,7 +1555,7 @@ function save(keep: ReadonlySet<string> = new Set()): boolean {
   // so a failed write is backed up and tried again next time (Codex, I141).
   const extra = new Set([...keep, ...heldBackups]);
   if (savedWeek !== null && savedWeek !== game.world.week && prev && prev !== data) { const b = backUp(prev, extra); if (b) extra.add(b); }
-  if (writeAuto(data, extra)) { savedWeek = game.world.week; lastWritten = data; storageWarning = ''; return true; }
+  if (writeAuto(data, extra, inPromotion() ? promoMeta(game) : undefined)) { savedWeek = game.world.week; lastWritten = data; storageWarning = ''; if (testId === null) setLast(autosaveKey()); return true; }
   storageWarning = 'This browser isn\'t keeping a save (its storage is full or blocked), so refreshing or closing the page will lose your progress since the last save. Export the game, or delete old saves from Load Game.';
   return false;
 }
@@ -1686,7 +1693,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
-    game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(drafted ? { drafted } : {}), ...(plans.length ? { plans } : {}), ...(scripts.length ? { scripts } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+    game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(drafted ? { drafted } : {}), ...careerFields(raw), ...(plans.length ? { plans } : {}), ...(scripts.length ? { scripts } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
     // The record book's facts come from the rebuilt history (D162): the run keeps its ID and is marked rebuilt, and
     // its weeks and Star Power peaks are recorded again as the replay commits each week.
     const oldRun = validRunRecord(raw.run) ? raw.run : null;
@@ -1933,10 +1940,22 @@ const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'pre
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
+/** Said on New Game when storage has no room for a promotion's autosave. */
+const NO_ROOM = 'There isn\'t room in this browser for a new promotion.';
+/** New Game's room message is showing. */
+let roomShort = false;
 function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: () => void): void {
   // The sequel gate (Promotion Mode §7.4): a run is started only where it's open; a save in progress loads as it was.
   const gate = storyGate(winsNow(), setup.scenarioId);
   if (gate) { chooseScenario(PROMOTION); startGate = gate; screen = 'setup'; focusAfter = 'setup-title'; render(); return; }
+  // A new promotion needs room for its own autosave and a backup (Promotion Mode): without it, nothing is started and
+  // nothing is deleted; the player exports, or clears something in Load Game.
+  if (setup.scenarioId === PROMOTION.id && testId === null && !roomFor(PROMO_ROOM)) {
+    if (drafting) { setupError = NO_ROOM; screen = 'draft'; focusAfter = 'draft-error'; } else { roomShort = true; screen = 'setup'; focusAfter = 'no-room'; }
+    render();
+    return;
+  }
+  roomShort = false;
   const economy = inherit === undefined ? NEW_GAME_ECONOMY : inherit.economy;
   screen = 'busy';
   startNotice = '';
@@ -1944,9 +1963,14 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
   confirmReplace = false;
   render();
   const drafted0 = drafted;
+  // A promotion keeps its own autosave key, beside every other game's (Promotion Mode): a new one never backs up or
+  // overwrites another key. A storyline uses the story autosave. A test position keeps its own.
+  const prevKey = autosaveKey();
   setTimeout(() => {
+    let promoId: string | null = null;
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
+      if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
       const style = inherit === undefined ? newGameStyle(def) : inherit.style;
       // The premise rules (D178) come with the style rules on a new game; a run started from another keeps its own.
       const premises = inherit === undefined ? STYLE_ON : inherit.premises;
@@ -1973,10 +1997,11 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       const promoEnds = inherit === undefined ? STYLE_ON : inherit.promoEnds;
       const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
-      const old = readAuto();
+      const old = promoId ? null : readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
       if (old && !kept) {
         // Back where the player was: the draft keeps its picks (Codex R9).
+        useKey(prevKey);
         screen = drafting ? 'draft' : 'setup';
         setupError = 'There\'s no room in this browser to keep your current game as a backup, so it hasn\'t been replaced. Export it or delete old saves from Load Game, then try again.';
         focusAfter = drafting ? 'draft-error' : startId();
@@ -1988,6 +2013,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       // The record book's facts (D162): a new run, and the opening roster's Star Power at the takeover or the draft's end.
       game.run = runRecordOf(game, 'new');
+      if (promoId) game.promo = { id: promoId, begun: Date.now() };
       game.stars = sampleStars(undefined, world, world.week);
       savedWeek = null;
       otherTab = false;
@@ -2006,6 +2032,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       focusAfter = 'intro';
     } catch (e) {
       game = null;
+      if (testId === null) useKey(prevKey);
       screen = 'setup';
       const folded = e instanceof Error && /folded/.test(e.message);
       // Keep the number and say why beside the field (D120).
@@ -2844,8 +2871,8 @@ function renderScreen(): void {
  * unless its final paper is still unread (Codex R13). `inPlay`: only a run still in play (replacing one asks first).
  * Nothing is rebuilt to show the title; Continue does that (Codex, I141).
  */
-function resumableSave(inPlay = false): { text: string; info: SaveInfo } | null {
-  const text = readAuto();
+function resumableSave(inPlay = false, from: () => string | null = readAuto): { text: string; info: SaveInfo } | null {
+  const text = from();
   if (!text) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return null; }
@@ -2861,7 +2888,7 @@ function autosaveProblem(): string | null {
   const i = infoOf(parsed);
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
-function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+function goTitle(focus: string): void { leaveTest(); if (!game) selectLast(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
 /** Settings (BACKLOG 94 pass 1): its own screen, opening on Options each visit, focus on that tab. */
 type SettingsTab = 'options' | 'about' | 'credits' | 'feedback';
 let settingsTab: SettingsTab = 'options';
@@ -2876,7 +2903,7 @@ const startsAs = (id: string): string => (id === SANDBOX.id ? PROMOTION.id : id)
 /** A launch refused by the sequel gate (Needs a win in The First Champion), said on New Game. */
 let startGate = '';
 /** New Game opens on Promotion Mode each time (D225): a storyline chosen earlier, or the demo's Road, doesn't carry over. */
-function goSetup(): void { startGate = ''; chooseScenario(PROMOTION); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
+function goSetup(): void { startGate = ''; roomShort = false; chooseScenario(PROMOTION); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
 /**
  * The title (D120, D217, D222): the painting with the cover on its plain right side, and the menu under PAYOFF in that
@@ -3073,11 +3100,15 @@ function infoParts(i: SaveInfo): { promotion: string; scenario: string; difficul
  * If that backup can't be stored, nothing is loaded. `fromAuto`: the text is the autosave (Continue, or its row).
  */
 function loadRaw(text: string, fromAuto = false): void {
-  const fail = (why: string) => { if (fromAuto && screen === 'title') rejectedSave = why; else loadNotice = why; render(); };
+  const prevKey = autosaveKey();
+  const fail = (why: string) => { if (testId === null) useKey(prevKey); if (fromAuto && screen === 'title') rejectedSave = why; else loadNotice = why; render(); };
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { fail('That save could not be read.'); return; }
   const s = loadParsed(parsed);
   if (typeof s === 'string') { fail(fromAuto && screen === 'title' ? s : `That save can't be loaded: ${s}.`); return; }
+  // A save from a slot, a backup or a file plays under its own game's key: a promotion's, else the story's. The
+  // autosave being resumed is already under its own (a sandbox save moved beside the promotions has no promotion record).
+  if (testId === null && !fromAuto) { if (s.promo) usePromotion(s.promo.id); else useStory(); }
   const cur = readAuto();
   const keep = new Set<string>();
   // Rebuilt by this load (not a save that was rebuilt once and kept: `rebuilt` is where it came from, Codex R8).
@@ -3100,11 +3131,39 @@ function loadRaw(text: string, fromAuto = false): void {
   resume(s);
   save();
 }
-/** Load Game's autosave row: the autosave as it is when pressed (another tab may have saved since the list was drawn). */
-function loadAutoRow(): void {
+/**
+ * Load Game's autosave rows: the story autosave or a promotion, as it is when pressed (another tab may have saved since
+ * the list was drawn). It is played under its own key; if it can't be loaded, the key in use stays as it was.
+ */
+function loadAutoRow(key: string): void {
+  const prevKey = autosaveKey(), before = game;
+  if (testId === null) useKey(key);
   const now = readAuto();
-  if (!now) { loadNotice = 'The autosave changed in another tab and is gone.'; focusAfter = 'load-notice'; render(); return; }
+  if (!now) { if (testId === null) useKey(prevKey); loadNotice = 'The autosave changed in another tab and is gone.'; focusAfter = 'load-notice'; render(); return; }
   loadRaw(now, true);
+  if (game === before && testId === null) useKey(prevKey);
+}
+/** Which autosave Continue resumes: the game last played, else the story autosave, else the newest promotion (Promotion Mode). */
+function selectLast(): void {
+  if (testId !== null) return;
+  const has = (k: string): boolean => { try { return localStorage.getItem(k) !== null; } catch { return false; } };
+  const last = lastKey();
+  if (last && (last === AUTO_KEY || last.startsWith(PROMO_PREFIX)) && has(last)) { useKey(last); return; }
+  if (has(AUTO_KEY)) { useStory(); return; }
+  const newest = listPromotions()[0];
+  if (newest) usePromotion(newest.id); else useStory();
+}
+/** When a promotion began, in the player's own calendar (not the game's): its record's `begun`, or null for a save without one. */
+function begunOf(parsed: unknown): string | null {
+  const b = (parsed as { promo?: { begun?: unknown } } | null)?.promo?.begun;
+  return typeof b === 'number' && Number.isFinite(b) ? new Date(b).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : null;
+}
+/** Delete a Load Game row: a promotion's key, or a slot. A promotion open on this page is closed with it (its key would be written again). */
+function deleteRow(id: string): void {
+  if (!id.startsWith('promo-')) { deleteSlot(id); return; }
+  const pid = id.slice(6);
+  deletePromotion(pid);
+  if (autosaveKey() === PROMO_PREFIX + pid) { game = null; savedWeek = null; lastWritten = null; selectLast(); }
 }
 /** A save's text with the name it's exported under, so an import comes back under the same name (D133). */
 function withName(text: string, name: string | null): string {
@@ -3113,8 +3172,10 @@ function withName(text: string, name: string | null): string {
 }
 /** Load Game (D132 K1): the autosave, named slots and backups, each with what it is; load, export, delete, import. */
 function loadScreen(): HTMLElement[] {
-  const auto = readAuto();
-  const rows: Array<{ id: string; label: string; savedAt: number | null; text: string; kind: 'auto' | SlotMeta['kind'] }> = [];
+  const auto = readStory();
+  const rows: Array<{ id: string; label: string; savedAt: number | null; text: string; kind: 'auto' | 'promo' | SlotMeta['kind']; meta?: PromoMeta }> = [];
+  // Promotions first, each in its own key (Promotion Mode), then the story autosave, named slots and backups.
+  for (const m of listPromotions()) { const text = readPromotion(m.id); if (text) rows.push({ id: `promo-${m.id}`, label: `${m.name} · ${m.year} · Week ${m.week}`, savedAt: m.savedAt, text, kind: 'promo', meta: m }); }
   if (auto) rows.push({ id: 'auto', label: 'Autosave', savedAt: null, text: auto, kind: 'auto' });
   for (const m of listSlots()) { const text = readSlot(m.id); if (text) rows.push({ id: m.id, label: m.kind === 'backup' ? (heldBackups.has(m.id) ? 'Kept backup' : 'Backup') : m.name, savedAt: m.savedAt, text, kind: m.kind }); }
   // File names carry the promotion and week, never the slot's own name (Codex, I141).
@@ -3149,8 +3210,8 @@ function loadScreen(): HTMLElement[] {
   // The rows with their saves read once (D229): what each is, the game it belongs to, and the one set out as a poster.
   const now = Date.now();
   const full = rows.map((r) => { let parsed: unknown = null; try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ } return { ...r, parsed, info: infoOf(parsed) }; });
-  const groups = groupSaves(full.map((r) => { const p = infoParts(r.info); return { id: r.id, kind: r.kind, savedAt: r.savedAt, game: gameKey(r.parsed), gameName: `${p.scenario}, ${p.promotion}` }; }));
-  const picked = full.find((r) => r.id === loadPick) ?? full.find((r) => r.kind === 'auto') ?? full[0];
+  const groups = groupSaves(full.flatMap((r) => (r.kind === 'promo' ? [] : [{ ...r, kind: r.kind }])).map((r) => { const p = infoParts(r.info); return { id: r.id, kind: r.kind, savedAt: r.savedAt, game: gameKey(r.parsed), gameName: `${p.scenario}, ${p.promotion}` }; }));
+  const picked = full.find((r) => r.id === loadPick) ?? full.find((r) => r.id === `promo-${autosaveKey().slice(PROMO_PREFIX.length)}`) ?? full.find((r) => r.kind === 'auto') ?? full[0];
   // Backups newest first: past the newest BACKUPS, one is dropped at the next new week unless this session holds it.
   const backups = full.filter((r) => r.kind === 'backup').map((r) => r.id);
   const statusText = (i: SaveInfo, parsed: unknown): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? oldSaveText(i) : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
@@ -3159,7 +3220,7 @@ function loadScreen(): HTMLElement[] {
     const i = r.info, p = infoParts(i), prof = promotionProfile((r.parsed as { world?: World } | null)?.world?.promotion);
     const what = `${r.label}, ${[p.promotion, p.scenario, whenText(i)].filter(Boolean).join(', ')}`;
     const wk = i.week !== null ? ` Week ${i.week}` : '';
-    const loadText = i.status === 'rebuild' ? 'Rebuild and load' : r.kind === 'auto' ? (i.finished ? 'Read the final paper' : `Resume${wk}`) : `Load${wk}`;
+    const loadText = i.status === 'rebuild' ? 'Rebuild and load' : r.kind === 'auto' || r.kind === 'promo' ? (i.finished ? 'Read the final paper' : `Resume${wk}`) : `Load${wk}`;
     const status = statusText(i, r.parsed);
     const bix = backups.indexOf(r.id);
     const backupNote = r.kind !== 'backup' ? null : heldBackups.has(r.id) ? 'Kept when you switched games, so it isn\'t dropped while this page is open.'
@@ -3176,11 +3237,12 @@ function loadScreen(): HTMLElement[] {
           h('dt', {}, 'Difficulty'), h('dd', {}, p.difficulty),
           i.territory !== null ? [h('dt', {}, 'Territory'), h('dd', { class: 'num' }, String(i.territory))] : null,
           i.stage ? [h('dt', {}, 'Where you left it'), h('dd', {}, i.stage)] : null,
+          begunOf(r.parsed) ? [h('dt', {}, 'Begun'), h('dd', {}, begunOf(r.parsed)!)] : null,
           h('dt', {}, 'Last played'), h('dd', {}, playedWhen(r.savedAt, now))),
         status ? h('p', { class: 'note sp-status' }, status) : null,
         backupNote ? h('p', { class: 'note' }, backupNote) : null,
         h('div', { class: 'sp-actions' },
-          i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: 'primary', id: `load-${r.id}`, 'aria-label': `${loadText}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, loadText, ic('forward', 16)) : null,
+          i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: 'primary', id: `load-${r.id}`, 'aria-label': `${loadText}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow(AUTO_KEY) : r.kind === 'promo' ? loadAutoRow(PROMO_PREFIX + r.id.slice(6)) : loadRaw(r.text)) }, loadText, ic('forward', 16)) : null,
           i.status === 'old' && i.territory !== null ? h('button', { class: 'primary', id: `restart-${r.id}`, 'aria-label': `${startOverLabel(i)}: ${what}`, onclick: () => startOver(i, r.parsed) }, startOverLabel(i)) : null,
           i.status === 'redraft' && i.territory !== null && draftedOf(r.parsed) ? h('button', { class: 'primary', id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(r.parsed)!, rulesOf((r.parsed as { world?: World }).world)); } }, 'Restart from the same draft') : null),
         // The save's own business (BACKLOG 94): its file, and Delete, which asks first.
@@ -3190,7 +3252,7 @@ function loadScreen(): HTMLElement[] {
         loadDeleting === r.id ? h('div', { class: 'sp-confirm', role: 'alert' },
           h('p', {}, `Delete “${r.label}”? It can't be brought back.`),
           h('div', { class: 'row' },
-            h('button', { class: 'primary danger', id: `delete-confirm-${r.id}`, onclick: () => { deleteSlot(r.id); loadDeleting = null; loadPick = null; focusAfter = 'load-title'; render(); } }, 'Delete it'),
+            h('button', { class: 'primary danger', id: `delete-confirm-${r.id}`, onclick: () => { deleteRow(r.id); loadDeleting = null; loadPick = null; focusAfter = 'load-title'; render(); } }, 'Delete it'),
             h('button', { class: 'ghost', id: `delete-cancel-${r.id}`, onclick: () => { loadDeleting = null; focusAfter = `delete-${r.id}`; render(); } }, 'Keep it'))) : null,
         // A save is the whole game, so it holds what the office can't see (I142): said where it's exported.
         h('p', { class: 'note', id: 'save-contents' }, 'The file holds the whole game, including wrestlers\' true ratings your office can\'t see.')));
@@ -3201,14 +3263,16 @@ function loadScreen(): HTMLElement[] {
       h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
         h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
         h('span', { class: 'save-week' }, whenText(i) ?? 'Week unknown'),
-        h('span', { class: 'save-step' }, shortStatus(i) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
+        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
       on ? poster(r) : null);
   };
   const byId = new Map(full.map((r) => [r.id, r]));
   const items: HTMLElement[] = [];
+  const promoRows = full.filter((r) => r.kind === 'promo');
+  if (promoRows.length) { items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, 'Promotions'))); for (const r of promoRows) items.push(row(r)); }
   let others = false;
   for (const g of groups) {
-    if (g.kind === 'other' && !others) { others = true; items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, full.some((r) => r.kind === 'auto') ? 'Other games' : 'Saved games'))); }
+    if (g.kind === 'other' && !others) { others = true; items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, full.some((r) => r.kind === 'auto' || r.kind === 'promo') ? 'Other games' : 'Saved games'))); }
     items.push(h('li', { class: `load-group${g.kind === 'other' ? ' load-sub' : ''}`, role: 'presentation' }, h('h3', {}, g.title)));
     for (const id of g.ids) { const r = byId.get(id); if (r) items.push(row(r)); }
   }
@@ -3224,7 +3288,7 @@ function loadScreen(): HTMLElement[] {
       h('div', { class: 'load-local' },
         h('p', { class: 'note', id: 'load-local' }, 'Saves are stored in this browser. Export one to keep it safe or to move it to another browser.'),
         h('details', { id: 'backup-help' }, h('summary', {}, 'How backups work'),
-          h('p', { class: 'note' }, `The first time each new week is saved, the game as it stood is kept as a backup. The last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump. Loading or starting another game keeps one more of the game you leave, until your next new week.`)))))];
+          h('p', { class: 'note' }, `The first time each new week is saved, the game as it stood is kept as a backup. The last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump. Loading or starting another game keeps one more of the game you leave, until your next new week. A promotion is saved on its own and keeps just its last backup, because an eight-season save is large.`)))))];
 }
 
 /**
@@ -3331,11 +3395,35 @@ const territoryLine = () => {
   return !setup.seedText.trim() ? `Territory ${CHALLENGE_TERRITORY} · ${scenarioDef(setup.scenarioId)?.goals === 'scorecard' ? 'the standard territory' : 'the guided challenge'}` : n ? `Territory ${n} · ${setup.rolled === setup.seedText.trim() ? 'picked at random' : 'your choice'}` : 'Enter a whole number from 1 to 99,999 under Advanced setup';
 };
 
+/**
+ * New Game's room message (Promotion Mode): a new promotion needs room for its own autosave and a backup. Nothing is
+ * deleted for it; the player exports what they have, or clears something in Load Game (each delete asked twice).
+ */
+function noRoomPanel(): HTMLElement {
+  const text = readAuto() ?? readStory();
+  let info: SaveInfo | null = null;
+  try { if (text) info = infoOf(JSON.parse(text)); } catch { /* nothing to export by name */ }
+  return h('div', { class: 'stack', id: 'no-room', role: 'alert', tabindex: -1 },
+    h('p', { class: 'error' }, NO_ROOM),
+    h('div', { class: 'row' },
+      text && info ? h('button', { id: 'room-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, text, fileName(info!), (m) => { const el = document.getElementById('room-status'); if (el) el.textContent = m; }) }, 'Export your current game') : null,
+      h('button', { id: 'room-load', onclick: () => { roomShort = false; goLoad(); } }, 'Load Game')),
+    h('p', { class: 'note', id: 'room-status', role: 'status' }, 'Nothing has been deleted. Export your game, or delete a save you no longer need from Load Game.'));
+}
+
 /** Start scenario: check the territory, ask before replacing a game in progress, then take it over. */
 function startScenario(): void {
   const n = chosenTerritory();
   if (n === null) { setupError = 'Enter a whole number from 1 to 99,999.'; focusAfter = 'seed'; render(); return; }
-  if (resumableSave(true)) { confirmReplace = true; render(); return; }
+  roomShort = false;
+  // A promotion is a new game of its own beside the others: nothing is replaced, so nothing is asked. A storyline
+  // replaces the story autosave (kept as a backup first), whichever game was played last.
+  if (setup.scenarioId === PROMOTION.id) {
+    if (testId === null && !roomFor(PROMO_ROOM)) { roomShort = true; focusAfter = 'no-room'; render(); return; }
+    begin(n);
+    return;
+  }
+  if (resumableSave(true, testId === null ? readStory : readAuto)) { confirmReplace = true; render(); return; }
   begin(n);
 }
 /** Start the chosen scenario: the draft first if it drafts (D135 S4), else straight into the run. */
@@ -3353,7 +3441,7 @@ function begin(seed: number, inherit?: RunRules): void {
 }
 
 function replaceDialog(): HTMLElement {
-  const saved = resumableSave(true);
+  const saved = resumableSave(true, testId === null ? readStory : readAuto);
   const keep = () => { confirmReplace = false; focusAfter = startId(); render(); };
   return h('dialog', { class: 'file-dialog replace', id: 'replace-dialog', 'aria-labelledby': 'replace-title', 'aria-describedby': 'replace-detail', oncancel: (e: Event) => { e.preventDefault(); keep(); } },
     h('h3', { id: 'replace-title' }, 'Replace your game in progress?'),
@@ -3582,6 +3670,7 @@ function styleSetting(sc: ScenarioDef): HTMLElement {
 function chooseScenario(x: ScenarioDef): void {
   setup.scenarioId = x.id;
   startGate = '';
+  roomShort = false;
   if (!x.style) setup.style = x.defaultStyle ?? { featureStyle: 'balanced', rosterStyle: 'mixed' };
 }
 /**
@@ -3687,6 +3776,7 @@ function setupScreen(): HTMLElement[] {
     // One primary, kept in reach: held at the foot of the window on a desktop, in the bottom bar on a phone.
     h('div', { class: 'setup-actions' },
       startGate ? h('p', { class: 'error', id: 'start-gate', role: 'alert' }, startGate) : null,
+      roomShort && sc.id === PROMOTION.id ? noRoomPanel() : null,
       sc.id === PROMOTION.id ? h('button', { id: 'play-storyline', onclick: playStorylineFirst }, 'Play a storyline first') : null,
       h('button', { class: 'primary', id: startId(sc.id), onclick: startScenario }, sc.startLabel, ic('forward'))));
   return [h('section', { class: 'setup newgame', 'aria-labelledby': 'setup-title' },
@@ -4572,6 +4662,7 @@ function leaveTest(): void {
   testId = null;
   useAutosave(null);
   game = null;
+  selectLast();
 }
 /** Open a position: resume its autosave, or prepare it from the start when there is none (or `fresh`). */
 function openPosition(p: Position, fresh: boolean): void {
@@ -15264,6 +15355,9 @@ try {
 // ---- boot -----------------------------------------------------------------------------------
 
 
+// A sandbox autosave in the story's key moves beside the promotions, then Continue is pointed at the game last played.
+migrateSandboxAutosave(Date.now());
+selectLast();
 render();
 void loadMe();
 

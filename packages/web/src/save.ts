@@ -20,6 +20,7 @@ import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import type { Drafted } from './scenarios';
+import type { LaunchStamp } from './wins';
 import type { CallRecord } from './call-lead';
 import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './records';
 import { fitHeldPromos } from './held-cards';
@@ -72,6 +73,12 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   stars?: StarBook;
   /** The run record (D162): its ID, what it started from, its rules and the weeks it covers. */
   run?: RunRecord;
+  /** A promotion's own record (Promotion Mode): its ID (the key it is saved under), when it began, the belt letter's state and Stan's proposal. */
+  promo?: PromoRecord;
+  /** The launch stamp (Promotion Mode): set at a standalone story's start from a promotion, read when it is won. */
+  stamp?: LaunchStamp;
+  /** A win this save has earned: `pending` until the wins record has it, then `granted`. */
+  award?: 'pending' | 'granted';
   /** Each big night's bill as it was advertised (I202), kept as its week commits, oldest first. */
   bills?: ShowBill[];
   /** The picture cards issued so far (D194), by number: each kept exactly as it was printed. */
@@ -80,6 +87,22 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   revealed?: string[];
   /** The week turns shown (D167 slice 2), the latest twelve: the program's rotation reads it. */
   turns?: Array<{ week: number; kind: 'road' | 'program'; who?: string }> }
+
+/** A promotion's own record on its save. */
+export interface PromoRecord { id: string; begun: number; letter?: 'new' | 'filed'; proposal?: 'later' }
+const validPromo = (x: unknown): x is PromoRecord => isObj(x) && isStr(x.id) && x.id.length > 0 && x.id.length <= 64 && /^[A-Za-z0-9_-]+$/.test(x.id) && isNum(x.begun);
+const validStamp = (x: unknown): x is LaunchStamp => isObj(x) && x.release === 'pm1' && isNum(x.at);
+/** The promotion record a save carries, its optional fields kept only when well-formed. */
+const promoOf = (x: PromoRecord): PromoRecord => ({ id: x.id, begun: x.begun, ...(x.letter === 'new' || x.letter === 'filed' ? { letter: x.letter } : {}), ...(x.proposal === 'later' ? { proposal: 'later' as const } : {}) });
+
+/** The promotion record, launch stamp and award a save carries, each kept only when well-formed (a rebuild carries them too). */
+export function careerFields(raw: Record<string, unknown>): Pick<Save, 'promo' | 'stamp' | 'award'> {
+  return {
+    ...(validPromo(raw.promo) ? { promo: promoOf(raw.promo) } : {}),
+    ...(validStamp(raw.stamp) ? { stamp: { release: 'pm1' as const, at: raw.stamp.at } } : {}),
+    ...(raw.award === 'pending' || raw.award === 'granted' ? { award: raw.award } : {}),
+  };
+}
 
 /** A save as text, as it's stored and exported: a long run's archived weeks packed (D135 S3). */
 export const saveText = (g: Save): string => JSON.stringify(g.reports.some((r) => r.archived) ? { ...g, reports: packReports(g.reports) } : g);
@@ -400,6 +423,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(validDrafted(raw.drafted) ? { drafted: raw.drafted } : {}),
       ...(validStarBook(raw.stars) ? { stars: raw.stars } : {}),
       ...(validRunRecord(raw.run) ? { run: raw.run } : {}),
+      ...careerFields(raw),
       ...(Array.isArray(raw.bills) && raw.bills.some(validShowBill) ? { bills: (raw.bills as unknown[]).filter(validShowBill) } : {}),
       ...(Array.isArray(raw.cards) && raw.cards.some(validCard) ? { cards: (raw.cards as unknown[]).filter(validCard) } : {}),
       ...(isArr(raw.revealed) && raw.revealed.every(isStr) && raw.revealed.length ? { revealed: (raw.revealed as string[]).slice(-24) } : {}),
