@@ -1,6 +1,6 @@
 # Promotion Mode, release 1: the championship path
 
-**Status:** design, decided in conversation piece by piece (2026-12-17) and checked by a fresh reviewer; for the owner's approval.
+**Status:** approved by the owner (2026-12-17, "Approve design"), after a fresh reviewer's check.
 **Sources:** the owner's Promotion Mode build brief and audit (2026-12-16, uploads `PAYOFF-Promotion-Mode-Build-Brief.md`,
 `PAYOFF-Promotion-Mode-Audit.pdf`), BACKLOG 98, D225 (the sandbox as the default New Game), D168 (the commissioned title),
 D138 (the local championship), K1/R7/R8 (save slots and their integrity rules).
