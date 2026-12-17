@@ -91,7 +91,7 @@ import { audienceText, recapNotes } from './recap-notes';
 import { signedFixed } from './signed';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
 import { plainName } from './plain-name';
-import { faceLine, faceProgress, markPct } from './face-goal';
+import { faceLine, faceProgress, markPct, knownTier, pctUnder } from './face-goal';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -115,8 +115,8 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
-import { PHONE_QUERY, phoneLine, sortChoices, viewOf, type BoardView, type PhoneItem } from './phone-rows';
-import { FREE_VIEW_COLUMNS, rememberedView, TALENT_VIEW_KEY, TALENT_VIEWS, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
+import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
+import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
 
 const C = loadPinnedConstants();
@@ -320,6 +320,8 @@ let panelWeek = -1;
 let landing: 'desk' | 'office' | null = null;
 /** The card editor's open card and open bout (D119 item 6). */
 let cardTab: 'loop' | 'big' = 'loop';
+/** The Talent rows drawn (Version 227): the panel acts only for a wrestler whose row is shown. */
+let talentShown = new Set<string>();
 /**
  * The running order's one open row (audit pass 3): a bout by its id, or a promo as `promo:<id>`. A bout's Change section
  * (swaps and moves) is open when `rowChange` names its id prefix.
@@ -2798,8 +2800,12 @@ function renderScreen(): void {
     head?.scrollIntoView({ block: 'start' });
     head?.focus({ preventScroll: true });
   } else if (focusedId) {
-    // The same decision, re-rendered: keep the control and the scroll position.
-    document.getElementById(focusedId)?.focus({ preventScroll: true });
+    // The same decision, re-rendered: keep the control and the scroll position. A list control that a width change
+    // hid (a chip behind the phone's Filters button, the button on a wide screen) hands focus to its neighbour.
+    const el = document.getElementById(focusedId);
+    el?.focus({ preventScroll: true });
+    const alt = document.activeElement === el ? null : focusFallback(focusedId);
+    if (alt) document.getElementById(alt)?.focus({ preventScroll: true });
   }
 }
 
@@ -5520,6 +5526,8 @@ function feudStartPanel(): HTMLElement {
   interface StartRow { a: string; b: string; cooling?: true; p: FbPair; heat: number | null; fit: ReturnType<typeof pairFit> }
   const rows: StartRow[] = pairs.map((x) => { const p = fbPair(pv, x.a, x.b); return { ...x, p, heat: pv.pairs.get(pairKeyOf(x.a, x.b))?.estHeat ?? null, fit: pairFit(pv, [x.a, x.b]) }; });
   const f = st.form;
+  const pairCell = (r: StartRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null));
+  const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; focusAfter = 'feud-start-go'; render(); } }, 'Start');
   return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
     h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
     h('p', { class: 'note' }, feudRulesOn() ? 'Pairs that aren\'t feuding, in the same division and both able to work. Starting one declares it this week; the booker books it every week to the ending you choose.' : 'Pairs that aren\'t feuding, in the same division and both able to work. The booker books it every week to the ending you choose.'),
@@ -5528,13 +5536,18 @@ function feudStartPanel(): HTMLElement {
       h('div', { class: 'fp-head' }, pairFaces(f.a, f.b, 22), h('b', {}, `${nameOf(f.a)} vs ${nameOf(f.b)}`)),
       feudChoices(f, { id: 'feud-start-go', label: 'Start this feud', go: () => startFeud(f), cancel: () => { st.form = null; focusAfter = 'feud-start-title'; render(); }, cancelId: 'feud-start-cancel' })) : null,
     simTable<StartRow>('feud-start-table', rows, [
-      { key: 'pair', label: 'Pair', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: (r) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null)) },
+      { key: 'pair', label: 'Pair', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: pairCell },
       { key: 'heat', label: 'Heat', title: 'Their heat now, the booker\'s estimate', sort: (x, y) => (x.heat ?? 0) - (y.heat ?? 0), cell: (r) => h('span', { class: 'num' }, r.heat === null ? '—' : blind() ? feudGrade(r.heat) : r.heat.toFixed(2)) },
       // Hard shows no projections (D128 H3): no first-match column, and the list by heat.
       ...(blind() ? [] : [{ key: 'stars', label: 'First match', title: 'The booker\'s forecast for their first match, as this week\'s loop main event', sort: (x: StartRow, y: StartRow) => (x.p.f?.stars.mid ?? 0) - (y.p.f?.stars.mid ?? 0), cell: (r: StartRow) => (r.p.f ? h('span', { class: 'stars num' }, starRange(r.p.f)) : h('span', { class: 'note' }, '—')) }]),
       ...(pv.styleFit ? [{ key: 'fit', label: 'Styles', title: 'How their ring styles fit', cell: (r: StartRow) => (r.fit ? h('span', { class: 'note' }, fitWords(r.fit, nameOf)) : h('span', { class: 'note' }, '—')) }] : []),
-      { key: 'act', label: '', cls: 'pin-act', cell: (r) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; focusAfter = 'feud-start-go'; render(); } }, 'Start') },
-    ], { sort: blind() ? 'heat' : 'stars', caption: 'Pairs that could start a feud', empty: f ? 'No other pair is free to start a feud.' : 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25 }));
+      { key: 'act', label: '', cls: 'pin-act', cell: startBtn },
+    ], { sort: blind() ? 'heat' : 'stars',
+      // On a phone (Version 227): the pair and Start on line 1, heat and the first match on line 2, how their styles fit under.
+      phone: { key: (r) => `${r.a}-${r.b}`, name: (r) => `${nameOf(r.a)} vs ${nameOf(r.b)}`, title: pairCell, skip: ['pair', 'act', 'fit'], noCompare: true,
+        items: (r) => startItems({ heat: r.heat === null ? null : blind() ? feudGrade(r.heat) : r.heat.toFixed(2), first: blind() || !r.p.f ? null : starRange(r.p.f) }),
+        actions: (r) => ({ row: [startBtn(r)], menu: [] }),
+        note: (r) => (pv.styleFit && r.fit ? fitWords(r.fit, nameOf) : null) }, caption: 'Pairs that could start a feud', empty: f ? 'No other pair is free to start a feud.' : 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25, noMatch: 'No pair matches this search.' }));
 }
 
 /** A row of the Feuds table (D209): a running feud, one started this week, or (the Ended filter) one that ended. */
@@ -5642,7 +5655,7 @@ function feudsBoard(): HTMLElement {
       { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : ((sl) => (sl ? h('span', {}, sl) : h('span', { class: 'note' }, 'not booked')))(slotsThisWeek().get(x.key)?.join(', ') ?? null)) },
       { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : feudActCell(x)) },
     ], {
-      sort: 'heat', caption: 'Feuds', empty: 'No feuds match.',
+      sort: 'heat', caption: 'Feuds', empty: 'No feuds match.', noMatch: 'No feud matches this search or these filters.',
       search: (x) => `${nameOf(x.a)} ${nameOf(x.b)}`,
       rowId: (x) => `feud-row-${x.a}-${x.b}`,
       fold: (x) => (phone ? null : fold(x)),
@@ -6534,6 +6547,8 @@ function listStateOf(id: string, sort: string, dir: 1 | -1, on: readonly string[
   }
   return listState.get(id)!;
 }
+/** Which phone lists have their Filters open (Version 227): for the page's life, not kept. */
+const filtersOpen = new Map<string, boolean>();
 function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '', shown: undefined })); } catch { /* not kept */ } }
 /** A phone's width (D227): the boards draw two-line rows there. */
 function phoneNow(): boolean { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } }
@@ -6541,7 +6556,17 @@ function phoneNow(): boolean { try { return matchMedia(PHONE_QUERY).matches; } c
 function tallTitle(): boolean { try { return matchMedia(TALL_TITLE_QUERY).matches; } catch { return false; } }
 try { matchMedia(TALL_TITLE_QUERY).addEventListener('change', () => { if (screen === 'title') render(); }); } catch { /* no media queries */ }
 // Turning a phone (or narrowing a window) past the line redraws the open game, so a board swaps rows for its table.
-try { matchMedia(PHONE_QUERY).addEventListener('change', () => { if (game) render(); }); } catch { /* no media queries */ }
+// Crossing a width keeps Talent's pick but never opens its sheet or drawer by itself (Version 227): focus goes to the
+// picked row, or to the panel's title where the panel shows it.
+function widthCrossed(): void {
+  if (talentOpen || (talentSelected && document.querySelector('.talent-main'))) talentRefocus = !!talentSelected;
+  talentOpen = false;
+  if (game) render();
+}
+try { matchMedia(PHONE_QUERY).addEventListener('change', widthCrossed); } catch { /* no media queries */ }
+/** Between a phone and 1000 px a picked wrestler opens in a drawer (Version 227): crossing 1000 px redraws too. */
+function sheetNow(): boolean { try { return matchMedia(SHEET_QUERY).matches; } catch { return false; } }
+try { matchMedia(SHEET_QUERY).addEventListener('change', widthCrossed); } catch { /* no media queries */ }
 /** The text a cell shows, for a phone row's line 2. */
 function cellText(c: Child): string {
   if (c === null || c === undefined || c === false) return '';
@@ -6576,13 +6601,13 @@ document.addEventListener('click', (e) => {
  * information: every item is a cell's own text. `skip` names the columns line 1 already shows.
  */
 /** A board whose rows select one at a time (audit pass 3, Talent): the row's key, the one selected, and what picking does. */
-interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void; /** The selected row left the shown rows (a search or filter hid it): drop the selection (Version 226). */ hidden?: () => void }
+interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void; /** The selected row left the shown rows (a search or filter hid it): drop the selection (Version 226). */ hidden?: () => void; /** The keys of the rows drawn, after paging (Version 227): what a panel may act on. */ shown?: (keys: readonly string[]) => void }
 /** A selecting row's click and keys: a click on the row (not on a control inside it), Enter or Space on the row itself. */
 const selectRow = (key: string, pick: (key: string) => void) => ({
   onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details')) pick(key); },
   onkeydown: (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(key); } },
 });
-interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[] }
+interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[]; /** A line under the row's figures, across it (Version 227). */ note?: (r: T) => Child; /** Rows only, no Compare (Version 227: lists picked from, not compared). */ noCompare?: true }
 /**
  * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
  * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
@@ -6597,7 +6622,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
   const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { const a = activeSort(rowsCols); setSort({ sort: a.sort, dir: a.dir === 1 ? -1 : 1 }); } }) : null;
   const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
   const viewBtn = (v: BoardView, label: string) => h('button', { class: 'chip', id: `${id}-view-${v}`, onclick: () => { st.view = v; keepListState(id); draw(); } }, label);
-  const views = phone ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
+  const views = phone && !phone.noCompare ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
   const body = h('div', { id: `${id}-body` });
   const count = h('span', { class: 'note num', id: `${id}-count`, 'aria-live': 'polite', tabindex: -1 });
   const more = h('div', { class: 'sim-more' });
@@ -6620,13 +6645,15 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
     opts.onFilters?.(st.on);
     document.getElementById(`${id}-search`)?.focus();
   };
+  const searchBox = () => opts.search ? h('input', { type: 'search', id: `${id}-search`, placeholder: 'Search', 'aria-label': 'Search', value: st.q, autocomplete: 'off', oninput: (e: Event) => { st.q = (e.target as HTMLInputElement).value; draw(); } }) : null;
+  let filterParts: { btn: HTMLElement; clear: HTMLElement; keys: string[] } | null = null;
   const setSort = (s: ViewSort) => { if (vn) st.sorts = { ...st.sorts, [vn]: s }; else { st.sort = s.sort; st.dir = s.dir; } keepListState(id); draw(); };
   const draw = () => {
     const on = (opts.filters ?? []).filter((f) => st.on.includes(f.key));
     const groups = new Map<string, Array<SimFilter<T>>>();
     for (const f of on) groups.set(f.group ?? f.key, [...(groups.get(f.group ?? f.key) ?? []), f]);
     const q = st.q.trim().toLowerCase();
-    const rowsView = phone !== null && viewOf(st) === 'rows';
+    const rowsView = phone !== null && (phone.noCompare === true || viewOf(st) === 'rows');
     const pool = rowsView ? rowsCols : cols;
     const active = activeSort(pool), dir = active.dir;
     const col = pool.find((c) => c.key === active.sort && c.sort);
@@ -6638,12 +6665,14 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
       if (col) sortSel!.value = col.key;
       sortDir!.textContent = dir === 1 ? '↑' : '↓';
     }
+    if (filterParts) { filterParts.btn.textContent = filtersLabel(st.on, filterParts.keys); filterParts.clear.hidden = !st.on.some((k) => filterParts!.keys.includes(k)); }
     const shown = rows.filter((r) => (!opts.only || !opts.only.test(r) || st.on.includes(opts.only.key)) && [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
     if (sel !== null && opts.select && !shown.some((r) => opts.select!.key(r) === sel)) { sel = null; opts.select.hidden?.(); }
     if (col?.sort) sortShown(shown, col.sort, dir, col.missing ?? (() => false), opts.tie ?? (() => ''));
     count.textContent = shown.length > limit() ? `${limit()} of ${shown.length} shown · ${rows.length} in all` : `${shown.length} of ${rows.length}`;
     const total = shown.length;
     shown.splice(limit());
+    opts.select?.shown?.(shown.map(opts.select.key));
     more.replaceChildren(total > shown.length ? h('button', { class: 'ghost', id: `${id}-more`, onclick: () => { st.shown = limit() + (opts.page ?? total); draw(); document.getElementById(`${id}-more`)?.focus(); } }, `Show ${Math.min(opts.page ?? total, total - shown.length)} more`) : '');
     if (rowsView && phone && shown.length) {
       const sortName = col ? sortChoices([col])[0]?.name ?? col.key : '';
@@ -6670,6 +6699,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
           h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
           list,
           bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, b.text)])) : null,
+          ((n) => (n === null || n === undefined || n === '' ? null : h('div', { class: 'pr-note' }, n)))(phone.note?.(r)),
           opts.fold?.(r) ?? null);
       })));
       return;
@@ -6683,16 +6713,33 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
       ? h('div', { class: 'row sim-none' }, h('p', { class: 'note' }, opts.noMatch ?? opts.empty), h('button', { class: 'secondary', id: `${id}-clear`, onclick: clearFilters }, 'Clear filters'))
       : h('p', { class: 'note' }, opts.empty));
   };
+  const chips = (opts.filters ?? []).map((f) => h('button', { class: 'chip', id: `${id}-chip-${f.key}`, 'aria-pressed': String(st.on.includes(f.key)), onclick: (e: Event) => {
+    st.on = st.on.includes(f.key) ? st.on.filter((k) => k !== f.key) : [...st.on, f.key];
+    (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(st.on.includes(f.key)));
+    keepListState(id); draw();
+    opts.onFilters?.(st.on);
+  } }, f.label));
+  // On a phone the chips sit behind one Filters button (Version 227), which counts what's on; open or shut for the page's life.
+  if (phone && chips.length) {
+    const keys = (opts.filters ?? []).map((f) => f.key);
+    const shut = !filtersOpen.get(id);
+    const btn = h('button', { class: 'secondary sim-filters-btn', id: `${id}-filters`, 'aria-expanded': String(!shut), 'aria-controls': `${id}-filter-panel`, onclick: () => {
+      const open = panel.hasAttribute('hidden');
+      panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); filtersOpen.set(id, open);
+    } }, filtersLabel(st.on, keys));
+    const clear = h('button', { class: 'ghost', id: `${id}-filters-clear`, onclick: clearFilters, hidden: !st.on.some((k) => keys.includes(k)) }, 'Clear filters');
+    const panel: HTMLElement = h('div', { class: 'row sim-filter-panel', id: `${id}-filter-panel`, role: 'group', 'aria-label': 'Filters', hidden: shut }, chips, clear);
+    // Escape anywhere in the tools (the chips, Clear filters, the button itself) closes an open panel, and only the panel.
+    const escClose = (e: KeyboardEvent) => { if (e.key !== 'Escape' || panel.hidden) return; e.preventDefault(); e.stopPropagation(); panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); filtersOpen.set(id, false); btn.focus(); };
+    filterParts = { btn, clear, keys };
+    draw();
+    return h('div', { class: 'sim-list', id },
+      h('div', { class: 'row sim-tools sim-phone', onkeydown: escClose }, searchBox(), sortBox, btn, count, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null, panel),
+      body, more);
+  }
   draw();
   return h('div', { class: 'sim-list', id },
-    h('div', { class: 'row sim-tools' },
-      opts.search ? h('input', { type: 'search', id: `${id}-search`, placeholder: 'Search', 'aria-label': 'Search', value: st.q, autocomplete: 'off', oninput: (e: Event) => { st.q = (e.target as HTMLInputElement).value; draw(); } }) : null,
-      (opts.filters ?? []).map((f) => h('button', { class: 'chip', id: `${id}-chip-${f.key}`, 'aria-pressed': String(st.on.includes(f.key)), onclick: (e: Event) => {
-        st.on = st.on.includes(f.key) ? st.on.filter((k) => k !== f.key) : [...st.on, f.key];
-        (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(st.on.includes(f.key)));
-        keepListState(id); draw();
-        opts.onFilters?.(st.on);
-      } }, f.label)),
+    h('div', { class: 'row sim-tools' }, searchBox(), chips,
       count, sortBox, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null),
     body, more);
 }
@@ -6886,12 +6933,20 @@ let talentView: TalentView | null = null;
 const talentViewNow = (): TalentView => (talentView ??= rememberedView(() => localStorage.getItem(TALENT_VIEW_KEY)));
 function setTalentView(v: TalentView, focus = false): void {
   talentView = v;
+  talentOpen = false;
   try { localStorage.setItem(TALENT_VIEW_KEY, v); } catch { /* not kept */ }
   if (focus) focusAfter = `talent-view-${v}`;
   render();
 }
 /** The wrestler open in Talent's panel (audit pass 3): on the roster tab or the free agents'. */
 let talentSelected: string | null = null;
+/**
+ * Whether Talent's sheet or drawer is open (Version 227): only a tap on a row, or Enter or Space on it, opens it; closing
+ * it, switching view or crossing a width shuts it, the pick kept where the panel shows it.
+ */
+let talentOpen = false;
+/** A width was crossed with a wrestler picked (Version 227): the redraw puts focus back on the row or the panel. */
+let talentRefocus = false;
 /** A wrestler's side as a marker (audit pass 3): face or heel, nothing before the debut settles it. */
 const sideMark = (a: string | undefined) => (a === 'face' || a === 'heel' ? h('span', { class: `side-mark side-${a}` }, a) : null);
 /** The Office decision, while it's this week's step: signing and releasing happen only then. */
@@ -7003,7 +7058,7 @@ function talentScreen(): HTMLElement {
         setTalentView(to.id, true);
       } }, v.label)));
   // A row picks the wrestler for the panel (audit pass 3); focus goes to the panel's heading.
-  const pick = (key: string) => { talentSelected = key; focusAfter = 'talent-panel-title'; render(); };
+  const pick = (key: string) => { talentSelected = key; talentOpen = true; focusAfter = 'talent-panel-title'; render(); };
   /** The panel's insides for one wrestler: portrait, names, side and grade, the week, the deal, and what can be done. */
   const panelFor = (r: OwnerRosterEntry, name: string): Child[] => {
     const id = r.id, row = free ? null : rows?.find((x) => x.r.id === id) ?? null, week = d?.view.calendar.week ?? 0;
@@ -7067,7 +7122,7 @@ function talentScreen(): HTMLElement {
     ], { view: inView, sortView: shownView, sortDefaults: TALENT_SORT_DEFAULTS, tie: (x) => `${x.name}\u0000${x.r.id}`,
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       // A row opens the wrestler in the panel (audit pass 3); filtering Underpaid opens the Contracts view.
-      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick }, rowId: (x) => `roster-board-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
+      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick, shown: (k) => { talentShown = new Set(k); } }, rowId: (x) => `roster-board-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       onFilters: (on) => { const v = viewForFilters(on, talentViewNow()); if (v !== talentViewNow()) setTalentView(v); },
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
       filters: [
@@ -7110,7 +7165,7 @@ function talentScreen(): HTMLElement {
       ...(agents.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
     ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
-      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
+      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick, shown: (k) => { talentShown = new Set(k); } }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
       phone: {
         key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name), skip: ['name'],
@@ -7163,19 +7218,26 @@ function talentScreen(): HTMLElement {
     // A panel button redraws the page: focus comes back to that button (Open file and Start a feud say where it goes).
     // Nothing in the panel acts for a wrestler whose row isn't shown (Version 226).
     const keepFocus = (e: Event) => {
-      if (hit && (talentSelected !== hit.r.id || !rowEl(hit.r.id))) { e.preventDefault(); e.stopPropagation(); dropTalentPick(); return; }
+      if (hit && (talentSelected !== hit.r.id || !talentShown.has(hit.r.id))) { e.preventDefault(); e.stopPropagation(); dropTalentPick(); return; }
       const b = (e.target as Element).closest('button[id]'); if (b) focusAfter = b.id;
     };
     const phone = phoneNow();
-    if (phone) {
-      if (!hit) return h('div', { class: 'talent-main' }, viewTabs, table);
-      const dlg = h('dialog', { class: 'talent-sheet', id: 'talent-sheet', 'aria-labelledby': 'talent-panel-title', onclose: () => {
+    // Version 227: a phone's full sheet, a drawer below 1000 px or in All attributes, else the panel beside the table.
+    const place = talentPlace({ phone, narrow: sheetNow(), view: talentViewNow() });
+    if (talentRefocus) {
+      talentRefocus = false;
+      if (hit) focusAfter = place === 'panel' ? 'talent-panel-title' : `${board}-${phone ? 'row' : 'tr'}-${hit.r.id}`;
+    }
+    if (place !== 'panel') {
+      if (!hit || !talentOpen) return h('div', { class: 'talent-main' }, viewTabs, table);
+      const dlg = h('dialog', { class: place === 'drawer' ? 'talent-sheet drawer' : 'talent-sheet', id: 'talent-sheet', 'aria-labelledby': 'talent-panel-title', onclose: () => {
         if (!dlg.isConnected) return;
         const k = hit.r.id;
-        talentSelected = null; focusAfter = rowEl(k)?.id ?? null; render();
+        talentSelected = null; talentOpen = false; focusAfter = rowEl(k)?.id ?? null; render();
       } },
         h('div', { class: 'fs-head' }, h('div', { class: 'row', style: 'justify-content: flex-end' }, h('button', { class: 'ghost', id: 'talent-sheet-close', onclick: () => (dlg as HTMLDialogElement).close() }, 'Close'))),
-        h('div', { class: 'fs-body talent-side' }, panelFor(hit.r, hit.name)));
+        // The panel's contents, docked or not, under the panel's id.
+        h('div', { class: 'fs-body talent-side', id: 'talent-panel' }, panelFor(hit.r, hit.name)));
       dlg.addEventListener('click', keepFocus, true);
       return h('div', { class: 'talent-main' }, viewTabs, table, dlg);
     }
@@ -8661,7 +8723,7 @@ function knownOnAir(tv: Television): Array<{ id: string; v: number; where: strin
   for (const [id, rec] of Object.entries(tv.recognition)) for (const [townId, v] of Object.entries(rec)) if (v >= 0.05) {
     const list = by.get(id) ?? []; list.push({ townId, town: townById(townId)?.name ?? townId, v }); by.set(id, list);
   }
-  const word = (v: number) => v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face';
+  const word = knownTier;
   return [...by.entries()].filter(([id]) => g.world.promotion?.roster.includes(id))
     .map(([id, list]) => { list.sort((a, b) => b.v - a.v); return { id, v: list.reduce((a, x) => a + x.v, 0), where: list.map((x) => `${word(x.v)} in ${x.town}`).join(', '), towns: list }; })
     .sort((a, b) => b.v - a.v);
@@ -8674,7 +8736,7 @@ function knownOnAir(tv: Television): Array<{ id: string; v: number; where: strin
 function knownWhere(k: ReturnType<typeof knownOnAir>[number]): Child {
   if (!bidsRun()) return k.where;
   const bar = TV_BIDS.faceRecognition, home = bidsHall()?.id;
-  const word = (v: number) => (v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face');
+  const word = knownTier;
   return k.towns.map((x, i) => {
     const away = x.townId !== home, counts = away && x.v >= bar;
     return [i ? ', ' : '', h('span', { class: 'kt', 'data-away': away ? '1' : '0', 'data-counts': counts ? '1' : '0' }, `${word(x.v)} in ${x.town}`, blind() ? '' : ` (${markPct(x.v, bar)})`, counts ? h('b', { class: 'goal-mark' }, ' · counts for the goal') : '')];
@@ -9663,8 +9725,11 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
     why = scorecard() && !game!.reports.length ? 'A higher price earns more a seat but draws fewer people. After a month of crowds the office sets its price from them, balancing the house against the gate.' : 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
   } else if (g.step === 'details' && at === 'cards') {
     // The guide follows the card (Polish Audit release 1): the pair on the main event as it stands, and what it still needs.
-    const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
-    const slot = builds.loop?.slots[0] ?? null;
+    // The card being built (Version 227): the big Saturday's when its tab is open and it holds a main event, else the loop's.
+    const prop = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal : null;
+    const tab = cardTab === 'big' && builds.big?.slots[0] ? 'big' : 'loop';
+    const main = prop ? (tab === 'big' && prop.big ? prop.big : prop.loop).matches.at(-1)! : null;
+    const slot = builds[tab]?.slots[0] ?? null;
     const pair = slot?.wrestlers?.[0] && slot.wrestlers[1] ? slot.wrestlers : main?.wrestlers ?? null;
     const vs = (p: readonly string[]) => `${nameOf(p[0])} vs ${nameOf(p[1])}`;
     const his = !!main && !!pair && pair.every((id) => main.wrestlers.includes(id));
@@ -11540,23 +11605,29 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         top && hot && pairKeyOf(top.a, top.b) !== pairKeyOf(hot.a, hot.b) ? 'Stars win the rating; heat fills the house and is what a blowoff pays off.' : null) : null;
       // With no running feud among them (a fresh save), the Feud and Fresh columns and their filters would be all dashes.
       const anyFeud = all.some((m) => m.prog);
+      const bookBtn = (m: MatchupRow) => {
+        const on = chosenKey === pairKeyOf(m.a, m.b);
+        return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}`, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
+      };
+      const muPair = (m: MatchupRow) => h('span', { class: 'mu-who', title: `${name(m.a)} vs ${name(m.b)}` }, pairFaces(m.a, m.b, 22),
+        h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''),
+          ((tag) => tag ? h('span', { class: 'note mu-tv' }, ' · ', ic('tv', 12), tag) : null)(tvTag(m.a, m.b, d.view.calendar.week))));
       return h('div', { class: 'matchups' }, explain,
         simTable<MatchupRow>('matchups', shown, [
-          { key: 'act', label: '', cls: 'mu-act', cell: (m) => {
-            const on = chosenKey === pairKeyOf(m.a, m.b);
-            return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}`, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
-          } },
-          { key: 'pair', label: 'Matchup', cls: 'mu-pair', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: (m) => h('span', { class: 'mu-who', title: `${name(m.a)} vs ${name(m.b)}` }, pairFaces(m.a, m.b, 22),
-            h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''),
-              ((tag) => tag ? h('span', { class: 'note mu-tv' }, ' · ', ic('tv', 12), tag) : null)(tvTag(m.a, m.b, d.view.calendar.week)))) },
+          { key: 'act', label: '', cls: 'mu-act', cell: bookBtn },
+          { key: 'pair', label: 'Matchup', cls: 'mu-pair', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: muPair },
           ...(blind() ? [] : [{ key: 'stars', label: 'Proj. stars', title: level() === 'easy' ? 'The booker\'s projection at his length: a central planning range (about the middle half of his forecast) and its centre' : 'The booker\'s projection at his length: the middle 80% range', cls: 'r num mu-stars', sort: (p: MatchupRow, q: MatchupRow) => p.f.stars.mid - q.f.stars.mid, cell: (m: MatchupRow) => h('span', { title: level() === 'easy' ? `Centre ${m.f.stars.mid.toFixed(2)}★` : undefined }, starRangeShort(m.f)) }]),
           { key: 'heat', label: 'Heat', title: blind() ? 'The feud\'s heat now, by the booker\'s estimate' : 'The feud\'s heat now, and after this week if booked here with a clean finish (this card only), by the booker\'s estimate', cls: 'r mu-heat', sort: (p, q) => (blind() ? (p.prog ? p.hf?.now ?? 0 : 0) - (q.prog ? q.hf?.now ?? 0 : 0) : (p.hf?.after ?? 0) - (q.hf?.after ?? 0)), cell: heatCell },
           ...(!anyFeud ? [] : [{ key: 'feud', label: 'Feud', cls: 'mu-feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'mu-feudline' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok', title: 'Can end tonight' }, ic('bell', 12), 'Can end') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
           { key: 'fresh', label: 'Fresh', cls: 'wide-only mu-fresh', cell: (m) => (m.prog ? h('span', { class: `fresh ${freshness(m.prog.weeks, C)}` }, FRESHNESS_WORDS[freshness(m.prog.weeks, C)]) : h('span', { class: 'note' }, '—')) }] as Array<SimCol<MatchupRow>>),
           { key: 'mins', label: 'Min', title: 'The length the booker would book', cls: 'r num wide-only mu-mins', sort: (p, q) => p.minutes - q.minutes, cell: (m) => String(m.minutes) },
         ], {
-          sort: blind() ? (anyFeud ? 'feud' : 'pair') : 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.',
+          sort: blind() ? (anyFeud ? 'feud' : 'pair') : 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.', noMatch: 'No matchup matches this search or these filters.',
           search: (m) => `${name(m.a)} ${name(m.b)}`,
+          // On a phone (Version 227): the pair, their sides and Book on line 1; stars, heat, the feud and the length on line 2.
+          phone: { key: (m) => `${m.a}-${m.b}`, name: (m) => `${name(m.a)} vs ${name(m.b)}`, title: muPair, skip: ['pair', 'act'], noCompare: true,
+            items: (m) => matchupItems({ stars: blind() ? null : starRangeShort(m.f), heat: cellText(heatCell(m)), feud: m.prog ? `${m.prog.weeks} wk` : null, canEnd: m.prog?.canBlowoff === true, mins: String(m.minutes) }),
+            actions: (m) => ({ row: [bookBtn(m)], menu: [] }) },
           filters: [
             ...(!anyFeud ? [] : [{ key: 'feuds', label: 'Feuds', group: 'kind', test: (m: MatchupRow) => m.prog !== null },
               { key: 'new', label: 'New pairs', group: 'kind', test: (m: MatchupRow) => m.prog === null },
@@ -11723,6 +11794,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           } },
           h('span', { class: 'so-top ft-name' }, h('b', {}, label), falls ? h('span', { class: 'note ft-falls num' }, ` ${FALL_WORDS[falls]}`) : null,
             markFinish === f ? h('span', { class: 'badge booker-call' }, markText) : null, premMark(s.plannedWinner, f === 'draw' ? undefined : f),
+            s.finish === f ? h('span', { class: 'ft-picked', 'aria-hidden': 'true' }, '✓ Selected') : null,
             off ? h('span', { class: 'note ft-off', id: `finish-${f}-why` }, off) : null),
           rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `),
             k === 'Star Power' ? h('span', { class: 'sp-bar', 'aria-hidden': 'true', 'data-w': spW[fi]!.toFixed(3), style: `--w: ${spW[fi]!.toFixed(3)}` }) : null,
@@ -15012,7 +15084,7 @@ function marketKnown(n = 3): Array<{ id: string; v: number }> {
   const w = game!.world;
   return (w.promotion?.roster ?? []).map((id) => ({ id, v: knownInMarket(id) })).filter((x) => x.v >= 0.05).sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1)).slice(0, n);
 }
-const knownWords = (v: number) => (v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face');
+const knownWords = knownTier;
 
 /**
  * The letters at the Office (D197): the two networks' offers beside Channel 6's deal, a counter on one term of one of
@@ -15270,7 +15342,7 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
     fix: cp.state === 'behind' ? 'Air the plan\'s pick this week: the biggest stars\' bout and the best talker on the card.' : null,
   };
   if (cp.metric === 'face') {
-    const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', bar = fig.bars.faceRecognition, v = markPct(cp.now ?? 0, bar), pc = (x: number) => `${Math.round(x * 100)}%`;
+    const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', bar = fig.bars.faceRecognition, v = pctUnder(cp.now ?? 0, cp.target, bar), pc = (x: number) => `${Math.round(x * 100)}%`;
     return {
       text: cp.state === 'ahead' ? `${who} is at the ${pc(bar)} mark in ${fig.bars.faceTowns} towns besides home (${v} in the ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best): the face ending is there.` : `${who}: ${v} in ${p.face ? pro(p.face).his : 'the wrestler\'s'} ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${pc(cp.target)} by ${by}${cp.target < bar ? `, and ${pc(bar)} by the Classic` : ''}.`,
       fix: cp.state === 'behind' ? `Keep ${who} on the air every week: a bout and an interview (the plan's pick on the broadcast).` : null,

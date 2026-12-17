@@ -39,3 +39,34 @@ export type BoardView = 'rows' | 'compare';
 export function viewOf(st: { view?: unknown }): BoardView {
   return st.view === 'compare' ? 'compare' : 'rows';
 }
+
+/** The phone's Filters button (Version 227): "Filters", or how many of this list's own filters are on. */
+export function filtersLabel(on: readonly string[], keys: readonly string[]): string {
+  const n = on.filter((k) => keys.includes(k)).length;
+  return n ? `Filters (${n} on)` : 'Filters';
+}
+
+const kept = (items: PhoneItem[]): PhoneItem[] => items.filter((i) => i.text !== '');
+/** A pair on Start a feud (Version 227): its heat, and the booker's first-match forecast (none on Hard). */
+export function startItems(x: { heat: string | null; first: string | null }): PhoneItem[] {
+  return kept([{ key: 'heat', label: 'Heat', text: x.heat ?? '' }, { key: 'stars', label: 'First match', text: x.first ?? '' }]);
+}
+/** A matchup in the picker (Version 227): stars (none on Hard), heat, the feud's weeks, Can end, and the booker's length. */
+export function matchupItems(x: { stars: string | null; heat: string; feud: string | null; canEnd: boolean; mins: string }): PhoneItem[] {
+  return kept([
+    { key: 'stars', label: 'Stars', text: x.stars ?? '' },
+    { key: 'heat', label: 'Heat', text: x.heat },
+    { key: 'feud', label: 'Feud', text: x.feud ?? '' },
+    { key: 'end', label: '', text: x.canEnd ? 'Can end' : '' },
+    { key: 'mins', label: '', text: `${x.mins} min` },
+  ]);
+}
+
+/** Where focus goes when a width change hides the focused list control (the final review): a chip goes behind the phone's
+ *  Filters button, and the button (or its Clear filters) gives way to the search box and the chips on a wide screen. */
+export function focusFallback(id: string): string | null {
+  if (id.endsWith('-filters-clear')) return `${id.slice(0, -'-filters-clear'.length)}-filters`;
+  if (id.endsWith('-filters')) return `${id.slice(0, -'-filters'.length)}-search`;
+  const at = id.lastIndexOf('-chip-');
+  return at > 0 ? `${id.slice(0, at)}-filters` : null;
+}

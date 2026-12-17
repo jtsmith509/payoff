@@ -1399,6 +1399,12 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .phone-row:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pr-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pr-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* A row's title keeps a stacked cell's lines stacked (a cooling pair's note under the names), and the matchups' pair
+   cell drops the table's fixed rows, clamp and ellipsis so long names wrap in full (the final review). */
+.phone-rows .cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+#matchups .phone-rows .mu-names { display: block; }
+#matchups .phone-rows .mu-names > b { display: block; -webkit-line-clamp: unset; overflow: visible; }
+#matchups .phone-rows .mu-names > .note { white-space: normal; overflow: visible; }
 .pr-acts { flex: none; display: flex; gap: 4px; align-items: center; }
 .pr-acts button { min-height: 44px; min-width: 44px; }
 /* A row's unavailable action keeps its reason (D232) under the button, so the row still fits 360 px (check 240). */
@@ -1408,6 +1414,14 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .pr-line b { color: var(--ink); }
 .pr-bit { white-space: nowrap; }
 .pr-bit.pr-wrap { white-space: normal; } /* a sentence (a status, a reason) wraps; a figure stays whole */
+/* A phone list's tools (Version 227): search on its own line, then Sort and Filters; the chips open under them. */
+.sim-tools.sim-phone input[type="search"] { flex: 1 1 100%; max-width: none; height: 44px; min-height: 44px; }
+.sim-tools.sim-phone .sim-filters-btn { min-height: 44px; padding: 0 14px; }
+.sim-filter-panel { flex: 1 1 100%; gap: 6px; flex-wrap: wrap; padding: 8px 0 2px; }
+.sim-filter-panel[hidden] { display: none; }
+.sim-filter-panel .chip { min-height: 44px; padding: 0 14px; }
+.sim-filter-panel button.ghost[hidden] { display: none; }
+.pr-note { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .sim-sort { gap: 4px; align-items: center; flex-wrap: nowrap; }
 .sim-sort[hidden] { display: none; }
 .sim-sort select { min-height: 44px; max-width: 150px; }
@@ -1422,6 +1436,9 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 /* A feud's plan as a sheet on a phone (D227): the screen's width, its own scroll, Close at the top. */
 :is(dialog.feud-sheet, dialog.talent-sheet) { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--surface); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 :is(dialog.feud-sheet, dialog.talent-sheet)::backdrop { background: rgba(0, 0, 0, .45); }
+/* Talent's drawer (Version 227): between a phone and 1000 px, and in All attributes, a wrestler opens at the right with the table still in view. */
+dialog.talent-sheet.drawer { inset: 0 0 0 auto; width: min(360px, calc(100vw - 16px)); max-width: none; height: 100dvh; max-height: none; margin: 0; border-left: 1px solid var(--line-2); box-shadow: -8px 0 24px rgba(0, 0, 0, .18); }
+dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
 .fs-head { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 10px 16px 8px; border-bottom: 1px solid var(--line); }
 .fs-head h2 { margin: 0; font-size: 18px; min-width: 0; overflow-wrap: anywhere; }
 .fs-head p { margin: 4px 0 0; }
@@ -2135,6 +2152,15 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 #matchups .mu-names > .note { line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #matchups .mu-feudline { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .sim-tools input[type="search"] { height: 30px; min-height: 30px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+/* Touch targets (Version 227): on a phone, and on any touch screen at any width, the decision screens' controls are at
+   least 44 px high and wide. Sizes only: the Filters button and the phone rows still follow the width. */
+@media (max-width: 760px), (pointer: coarse) {
+  .sim-tools .chip, .sim-filter-panel .chip, .view-toggle .chip, .talent-views .view-tab, [id^="feud-start-pick-"], #matchups [id^="match-"],
+  [id^="feud-book-"], #falls-score .chip { min-height: 44px; min-width: 44px; padding-left: 14px; padding-right: 14px; }
+  .sim-tools input[type="search"], .sim-tools select, .sim-filters-btn { min-height: 44px; }
+  .sim-sort button.ghost, .fs-head :is(#feud-sheet-close, #talent-sheet-close) { min-height: 44px; min-width: 44px; }
+  #step-finish .ft-row { min-height: 44px; }
+}
 .form-row { grid-template-columns: 170px 250px minmax(0, 1fr); min-height: 76px; box-sizing: border-box; }
 .form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value { width: 100%; height: 36px; min-height: 36px; box-sizing: border-box; }
 .form-row > button, #talent-row #open-talent { justify-self: stretch; justify-content: center; }
@@ -2168,7 +2194,7 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
    opens the whole card in place; on a desktop the running order stays beside the bout and the summary is hidden ---- */
 .order-toggle { display: none; }
 @media (max-width: 640px) {
-  .order-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 10px; text-align: left; background: var(--surface); border: 1px solid var(--line-2); border-radius: 4px; font-size: 13.5px; }
+  .order-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; box-sizing: border-box; min-height: 40px; padding: 6px 10px; text-align: left; background: var(--surface); border: 1px solid var(--line-2); border-radius: 4px; font-size: 13.5px; }
   .order-toggle .ot-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
   .order-toggle .ot-act { flex: none; font-size: 12.5px; font-weight: 600; color: var(--accent-text); }
   @media (prefers-reduced-motion: no-preference) { .order-toggle.just-locked { animation: just-locked 1.2s ease-out; } }
@@ -2632,13 +2658,23 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .ft-row .ft-name b { flex: none; }
 .ft-row .ft-name .booker-call { margin-left: 0; }
 .ft-row .ft-cell { padding-left: 8px; font-size: 13px; color: var(--ink); }
-/* On a phone a cell can take two lines and the booker's tag its own; every row keeps room for that, so all are one height. */
-@media (max-width: 640px) {
-  .finish-table .ft-head, #step-finish .ft-row { grid-template-columns: minmax(0, 1fr) repeat(var(--ft-cols, 3), minmax(0, 1fr)); }
-  #step-finish .ft-row { min-height: 56px; padding: 6px 8px; }
-  .finish-table .ft-head { padding: 0 8px; }
-  .ft-row .ft-cell { font-size: 12px; padding-left: 6px; }
-  .ft-row .ft-name .booker-call { font-size: 10px; }
+/* Narrow (Version 227): each finish is a card. Its name, marks and "✓ Selected" on the first line, then each figure on
+   its own line with its label; the head goes. A container query, so the desk's narrow column gets the cards too. */
+.finish-table { container-type: inline-size; container-name: ft; }
+.ft-row .ft-picked { display: none; }
+@container ft (max-width: 540px) {
+  .finish-table .ft-head { display: none; }
+  #step-finish .ft-row { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding: 6px 10px; min-height: 0; line-height: 1.3; }
+  .ft-row .ft-name { padding-right: 0; }
+  .ft-row .ft-name .ft-picked { display: inline; margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--accent-text); white-space: nowrap; }
+  .ft-row .ft-name .booker-call { font-size: 12px; }
+  #step-finish .ft-row .ft-cell { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; text-align: right; padding-left: 0; font-size: 13px; }
+  #step-finish .ft-row .ft-cell .so-k.sr { position: static; flex: none; width: auto; height: auto; overflow: visible; clip: auto; white-space: nowrap; color: var(--muted); }
+  #step-finish .ft-row .ft-cell .so-v { margin-left: auto; min-width: 0; }
+  #step-finish .ft-row .ft-cell .sp-bar { margin-left: auto; align-self: center; }
+  #step-finish .ft-row .ft-cell .sp-bar + .so-v { margin-left: 0; }
+  #step-finish .ft-row .sp-side { display: inline; }
+  #step-finish .ft-row .sp-side + .sr + .sp-side::before { content: ', '; }
 }
 .ft-tie { margin: 2px 0 0; padding: 0 10px; font-style: italic; }
 #step-minutes .step-opt .so-detail { -webkit-line-clamp: 2; min-height: 2.6em; }

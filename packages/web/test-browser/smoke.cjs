@@ -345,8 +345,9 @@ function shimResults(page) {
   return page;
 }
 async function fresh(browser, init, opts = {}) {
-  // opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass).
-  const ctx = await browser.newContext(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : { viewport: { width: 1100, height: 900 } });
+  // opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass). opts.coarse: a 1024px touch screen
+  // that isn't a phone, so `(pointer: coarse)` holds at a desktop width (Version 227).
+  const ctx = await browser.newContext(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : opts.coarse ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: false } : { viewport: { width: 1100, height: 900 } });
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a newcomer.
   if (init) await ctx.addInitScript(init);
   // The match show is off in every check but its own ({ show: true }), as a player's Run would otherwise open it first.
@@ -565,6 +566,41 @@ async function takeRenewals(page) {
 }
 /** The underpaid letters' Raise buttons (audit pass 2): their wrestlers' ids, read in the Inbox. */
 /** Opens a wrestler in Talent's panel (audit pass 3): a click on the wrestler's row, in the table or the phone rows. */
+/** A phone list at each width (Version 227): rows, every row's title and button inside the screen, no sideways scroll, Sort reorders. */
+async function phoneListAt(page, list, btnSel) {
+  const out = {};
+  for (const w of [320, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    await page.waitForTimeout(350);
+    const r = await page.evaluate(([id, sel]) => {
+      const lis = [...document.querySelectorAll(`#${id}-body .phone-rows > li`)];
+      const W = window.innerWidth, inside = (el) => { if (!el) return false; const b = el.getBoundingClientRect(); return b.left >= -0.5 && b.right <= W + 0.5; };
+      const bad = lis.filter((li) => li.getClientRects().length && !(inside(li.querySelector('.pr-title')) && inside(li.querySelector(sel))));
+      return { rows: lis.length, bad: bad.map((li) => li.id).slice(0, 3), sw: document.documentElement.scrollWidth, W, ids: lis.map((li) => li.id) };
+    }, [list, btnSel]);
+    let sorted = null;
+    if (w === 390 && (await page.$(`#${list}-sort`))) {
+      const opts = await page.$$eval(`#${list}-sort option`, (o) => o.map((x) => x.value));
+      const cur = await page.$eval(`#${list}-sort`, (x) => x.value);
+      const other = opts.find((v) => v !== cur);
+      if (other) {
+        await page.selectOption(`#${list}-sort`, other);
+        await page.waitForTimeout(200);
+        const after = await page.$$eval(`#${list}-body .phone-rows > li`, (l) => l.map((x) => x.id));
+        sorted = after.join() !== r.ids.join();
+        await page.selectOption(`#${list}-sort`, cur);
+      }
+    }
+    out[w] = { rows: r.rows, bad: r.bad, sw: r.sw <= r.W, ...(sorted === null ? {} : { sorted }) };
+  }
+  out.ok = Object.values(out).every((x) => x.rows > 0 && !x.bad.length && x.sw) && out[390].sorted === true;
+  return out;
+}
+/** A list's filter chip, through the phone's Filters button when the list has one (Version 227). */
+async function phoneChip(page, listId, key) {
+  if (await page.raw.$(`#${listId}-filters[aria-expanded="false"]`)) await page.raw.click(`#${listId}-filters`);
+  await page.raw.click(`#${listId}-chip-${key}`);
+}
 async function talentRow(page, id) {
   const hit = await page.evaluate((x) => { const el = document.querySelector(`tr.pickable[data-id="${x}"]`) ?? document.querySelector(`li.phone-row.pickable[id$="-row-${x}"]`); el?.click(); return !!el; }, id);
   if (hit) await page.raw.waitForSelector('#talent-open-file', { timeout: 10000 });
@@ -572,6 +608,10 @@ async function talentRow(page, id) {
 }
 /** Talent's All attributes view (audit pass 3): every column, as the table showed before the views. Kept for the context. */
 async function allColumns(page) { if (await page.raw.$('#talent-view-all')) await page.raw.click('#talent-view-all'); }
+/** Talent's Contracts view: the deal columns, with the picked wrestler's panel beside the table on a wide screen (Version 227). */
+async function contractsView(page) { if (await page.raw.$('#talent-view-contracts')) await page.raw.click('#talent-view-contracts'); }
+/** Closes Talent's drawer or sheet when one is open (Version 227), as Escape does. */
+async function talentClose(page) { if (await page.raw.$('dialog#talent-sheet[open]')) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } }
 async function underpaidIds(page) {
   await page.click('#tab-inbox');
   return page.evaluate(() => [...document.querySelectorAll('[id^="underpaid-list"] [id^="raise-office-"]')].map((b) => b.id.replace(/^raise-office-/, '')));
@@ -623,6 +663,16 @@ async function pickSave(page, re) {
   return id;
 }
 /** The start flow (D120): New Game, then Start scenario; territory 2 by default, or a number under Customize. */
+/** A Year from Scratch after the draft (Version 227): the week's office open, with free pairs for Start a feud. */
+async function scratchRun(page) {
+  await page.click('#new-game');
+  await page.click('#scenario-sandbox-year');
+  await page.click('#start-scenario');
+  await page.waitForSelector('#draft-start', { timeout: 60000 });
+  await page.click('#draft-start');
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+}
 async function newRun(page, territory) {
   await page.click('#new-game');
   // New Game opens on A year from scratch (D225): these checks play Road to December, so they choose it from the menu.
@@ -806,7 +856,7 @@ async function toFirstBig(page) {
   await openBig(page);
 }
 async function feudMain(page) {
-  const ids = await page.$$eval('#matchups tbody tr button[id^="match-"]', (els) => els.map((e) => e.id));
+  const ids = await page.$$eval('#matchups button[id^="match-"]', (els) => els.map((e) => e.id));
   for (const id of ids) {
     if (!(await page.$('#matchups'))) { await page.click('#change-feud'); await openList(page); }
     await page.click('#' + id);
@@ -2124,7 +2174,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await buildLoop(page);
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
     await page.click('#matchups-chip-new');
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     // Under the finishes rules (D207) a new game's finish step also offers the time-limit draw, and an optional
     // Stipulation step sits between the winner and the finish.
     const steps = await page.$$eval('.bout-step', (els) => els.map((e) => e.id).join(','));
@@ -2374,7 +2424,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await openBig(page);
     await pickDetails(page).catch(() => null);
-    if (!(await page.$('#step-winner'))) { await page.click('#matchups tbody tr button[id^="match-"]'); await pickDetails(page); }
+    if (!(await page.$('#step-winner'))) { await page.click('#matchups button[id^="match-"]'); await pickDetails(page); }
     await callFeud(page);
     if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
     await page.click('#lock-bout');
@@ -2397,7 +2447,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await page.click('#book-main');
     await openList(page);
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     await page.waitForTimeout(300);
     const tray = await page.$eval('#action-bar', (e) => ({ h: Math.round(e.getBoundingClientRect().height), primaries: e.querySelectorAll('button.primary').length }));
     await page.click('#step-winner .step-opt');
@@ -2949,7 +2999,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#choose-another');
     await openList(page);
     await page.waitForSelector('#matchups');
-    const rows = await page.$$eval('#matchups tbody tr button[id^="match-"]', (bs) => bs.map((b) => b.id));
+    const rows = await page.$$eval('#matchups button[id^="match-"]', (bs) => bs.map((b) => b.id));
     await page.click('#' + rows[rows.length > 1 ? 1 : 0]);
     await pickDetails(page);
     if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt');
@@ -3348,15 +3398,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#choose-another');
     await page.waitForSelector('#matchups');
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
-    const rowGrid = await page.$eval('#matchups tbody tr', (r) => window.getComputedStyle(r).display);
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    const rowGrid = await page.evaluate(() => (document.querySelector('#matchups .phone-rows > li') ? 'rows' : window.getComputedStyle(document.querySelector('#matchups tbody tr')).display));
+    await page.click('#matchups button[id^="match-"]');
     const afterPick = { folded: !(await page.$('#matchups')), focus: await page.evaluate(() => (document.activeElement?.closest('#step-winner') ? 'winner' : document.activeElement?.id)) };
     const gotoNext = await page.textContent('#goto-next').catch(() => '');
     await page.click('#change-feud');
     await page.waitForSelector('#matchups');
     await page.click('#suggest-bout');
     const suggested = { folded: !(await page.$('#matchups')), focus: await page.evaluate(() => (document.activeElement?.closest('#feud-call') ? 'feud-call' : document.activeElement?.id)) };
-    check(/headliner/i.test(picks[0] ?? '') && picks.some((t) => /booker's pairing/.test(t)) && width <= 390 && rowGrid === 'grid' && afterPick.folded && afterPick.focus === 'winner' && /^Next: Choose the winner/.test(gotoNext.trim())
+    check(/headliner/i.test(picks[0] ?? '') && picks.some((t) => /booker's pairing/.test(t)) && width <= 390 && rowGrid === 'rows' && afterPick.folded && afterPick.focus === 'winner' && /^Next: Choose the winner/.test(gotoNext.trim())
       && suggested.folded && ['feud-call', 'lock-bout'].includes(suggested.focus) && errors.length === 0,
       `the featured bout opens on choices (${picks.join(' | ')}); the list is full-width rows at 390 px; a pick or the booker's suggestion folds it and focus goes to the next decision (${JSON.stringify({ width, rowGrid, afterPick, gotoNext: gotoNext.trim(), suggested })})`);
     await ctx.close();
@@ -4126,6 +4176,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       signs[0] += s.length;
       signs[1] += s.filter(([t, i, x]) => t !== 'BUTTON' && /^sign-over-/.test(i) && x === 'Over the allowance').length;
     }
+    await talentClose(page);
     await toWeek(page);
     check(allow === 'Hiring allowance: $0 left, for signings through week 8' && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
       `through week 8 the free agents show their charge against the allowance, and Sign is off when it can't pay (${signs[1]} of ${signs[0]} off)`);
@@ -5125,7 +5176,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         if (st === 'finish') {
           const cols = [0, 1, 2].map((i) => new Set(opts.map((e) => Math.round(r(e.querySelectorAll('.ft-cell')[i]).right))).size);
           const spill = opts.filter((e) => [...e.querySelectorAll('*')].some((c) => { const a = r(c), b = r(e); return a.width > 1 && (a.right > b.right + 1 || a.left < b.left - 1); })).length;
-          return { st, ok: opts.length >= 3 && new Set(opts.map((e) => Math.round(r(e).width))).size === 1 && new Set(opts.map((e) => Math.round(r(e).height))).size === 1 && cols.every((n) => n === 1), spill, rows: opts.length, dims: opts.map((e) => `${Math.round(r(e).width)}x${Math.round(r(e).height)}`).join(' '), cols };
+          // On a phone they're cards (Version 227, check 287): one width, columns in line, heights within a line's leading.
+          const hs = opts.map((e) => Math.round(r(e).height)), cards = !!document.querySelector('.finish-table .ft-head') && !document.querySelector('.finish-table .ft-head').getClientRects().length;
+          return { st, ok: opts.length >= 3 && new Set(opts.map((e) => Math.round(r(e).width))).size === 1 && (cards ? Math.max(...hs) - Math.min(...hs) <= 4 : new Set(hs).size === 1) && cols.every((n) => n === 1), spill, rows: opts.length, dims: opts.map((e) => `${Math.round(r(e).width)}x${Math.round(r(e).height)}`).join(' '), cols };
         }
         const rs = rows(opts).map((row) => ({
           widths: new Set(row.map((e) => Math.round(r(e).width))).size,
@@ -5177,16 +5230,19 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#book-main');
     await page.waitForSelector('#loop-card.builder');
     if (await page.$('#choose-another')) await page.click('#choose-another');
-    await page.waitForSelector('#matchups tbody tr');
+    // On a phone the matchups are phone rows (Version 227): each keeps its parts inside it, and its height follows its
+    // names (checks 285 and 286 hold the rows' layout); the table's one height and sides line apply at the desktop width.
+    await page.waitForSelector('#matchups tbody tr, #matchups .phone-rows > li');
     const mu = await page.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
-      const rows = [...document.querySelectorAll('#matchups tbody tr')];
+      const rows = [...document.querySelectorAll('#matchups tbody tr, #matchups .phone-rows > li')];
       const outside = rows.filter((tr) => [...tr.children].some((td) => { const a = r(td), b = r(tr); return a.width > 0 && (a.right > b.right + 1 || a.left < b.left - 1 || a.bottom > b.bottom + 1); })).length;
       return { rows: rows.length, heights: [...new Set(rows.map((e) => Math.round(r(e).height)))], outside,
-        sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth };
+        sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth,
+        phoneRows: rows.length > 0 && rows.every((e) => e.tagName === 'LI') };
     });
     const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length <= 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1 && office.priceRows.length >= 1 && office.priceRows.every((h) => h >= office.rows[0]))) && office.width <= vp.width;
-    const muOk = mu.rows > 5 && mu.heights.length === 1 && mu.outside === 0 && mu.sides <= 1 && mu.width <= vp.width;
+    const muOk = mu.rows > 5 && mu.outside === 0 && mu.width <= vp.width && (tag === 'phone' ? mu.phoneRows : mu.heights.length === 1 && mu.sides <= 1);
     check(officeOk && muOk && errors.length === 0,
       `${tag}: the Office's controls share one size and column with every row one height, and the Matchups rows are one height with every cell inside its row (${JSON.stringify({ office, mu })})`);
     await ctx.close();
@@ -5947,7 +6003,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const bar0 = await page.textContent('#owner-commit-line');
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
-    await allColumns(page);
+    await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
     // Audit pass 3: one Underpaid mark in the table, and Raise in the marked star's panel.
     const marked = await page.$$eval('#view-roster details.short-mark', (ds) => ds.map((d) => d.id.replace(/^short-/, '')));
     if (marked[0]) await talentRow(page, marked[0]);
@@ -5971,7 +6027,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const inbox = await viewText(page, 'inbox');
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
-    await allColumns(page);
+    await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
     if (who) await talentRow(page, who);
     const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), release: !!(await page.$(`#talent-panel #release-${who}`)), deal: await page.$eval(`tr[data-id="${who}"] .deal-cell .num`, (n) => n.textContent) } : null;
     const money = (t) => Number((/\$([\d,]+)/.exec(t ?? '') ?? [])[1]?.replace(/,/g, ''));
@@ -6434,7 +6490,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the desk's bill opens the Show File: a proof of the wall poster and the same card as a handbill; Escape goes back to the bill (${JSON.stringify({ mast, proof, hand: hand.items.length, back })})`);
     // The headliner changed late: another pairing booked as Saturday's main event, the booker finishing the card.
     await openBig(page);
-    const pick = await page.$$eval('#matchups tbody tr button[id^="match-"]', (bs, was) => bs.map((b) => b.id).find((id) => !was || !was.every((w) => id.includes(w))) ?? bs[0].id, bookerMain);
+    const pick = await page.$$eval('#matchups button[id^="match-"]', (bs, was) => bs.map((b) => b.id).find((id) => !was || !was.every((w) => id.includes(w))) ?? bs[0].id, bookerMain);
     await page.click('#' + pick);
     await pickDetails(page);
     await callFeud(page);
@@ -7264,8 +7320,18 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (let k = 0; k < 20 && (await page.$('#feud-start-table-more')); k++) await page.click('#feud-start-table-more');
     const restart = await page.$$eval('#feud-start-table tbody tr', (rs, pairs) => rs.map((r) => ({ pair: (r.querySelector('button[id^="feud-start-pick-"]')?.id ?? '').replace('feud-start-pick-', ''), text: r.textContent.replace(/\s+/g, ' ') }))
       .filter((x) => pairs.includes(x.pair)), justEnded.map((x) => x.pair));
+    // On a phone the same pair's row keeps its cooling note on a line under the names (Version 227, the final review).
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForTimeout(350);
+    for (let k = 0; k < 20 && (await page.$('#feud-start-table-more')); k++) await page.click('#feud-start-table-more');
+    const coolPhone = await page.evaluate((pairs) => pairs.map((p) => {
+      const kids = [...(document.getElementById(`feud-start-table-row-${p}`)?.querySelector(".pr-title .cell-stack")?.children ?? [])].map((e) => e.getBoundingClientRect());
+      return kids.length === 2 && kids[1].top >= kids[0].bottom - 1;
+    }), restart.map((x) => x.pair));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(350);
     await page.click('#feud-start-close');
-    const feuds = { lastWeek, justEnded: justEnded.map((x) => x.text.slice(0, 90)), restart: restart.map((x) => x.text.slice(0, 110)) };
+    const feuds = { lastWeek, justEnded: justEnded.map((x) => x.text.slice(0, 90)), restart: restart.map((x) => x.text.slice(0, 110)), coolPhone };
     await page.click('#tab-books');
     const bill = await page.$('[id^="books-bill-"]');
     const tabs = [];
@@ -7286,6 +7352,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /^.+ ((each )?(gained|lost) \d+ percentage points? on the visit before|drew the same house as the visit before|sold out)/.test(books.said) && /lightest house|sold out/.test(books.said)
       && (books.said.match(/\d+%/g) ?? []).length <= 1 && (books.said.match(/\. /g) ?? []).length <= 1
       && justEnded.length >= 1 && restart.length >= 1 && restart.every((x) => /Cooling down: only you can start it/.test(x.text) && /\d\.\d\d/.test(x.text))
+      && coolPhone.length === restart.length && coolPhone.every(Boolean)
       && tabs.length === 2 && tabs.every(ink) && errors.length === 0,
       `the Books are dated by their last closed week and lead the circuit with one observation; the Feuds table shows a feud blown off last week under Ended, and Start a feud lists that pair as cooling down, not new; the Show File's selected tab is dark ink on cream in both themes (${JSON.stringify({ books, feuds, tabs })})`);
   }
@@ -10715,7 +10782,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#confirm-owner');
     await buildLoop(page);
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     await page.click('#step-winner .step-opt');
     await callFeud(page);
     const stips = await page.$$eval('#step-stip .step-opt', (os) => os.map((o) => `${o.id}${o.disabled ? '-' : '+'}${/big shows only/.test(o.textContent) ? ' big shows only' : ''}`));
@@ -10839,7 +10906,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#card-tab-loop, #build-loop, #book-main', { timeout: 60000 });
     if (await page.$('#card-tab-loop')) await page.click('#card-tab-loop');
     await buildLoop(page);
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     await page.click('#step-winner .step-opt');
     if (await page.$('#change-finish')) await page.click('#change-finish');
     const got = await page.evaluate(() => ({ stip: !!document.querySelector('#step-stip'), draw: !!document.querySelector('#finish-draw'), finishes: [...document.querySelectorAll('#step-finish .step-opt')].map((b) => b.id).join() }));
@@ -10862,7 +10929,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (who) { await openLetterWith(page, `#raise-office-${who}`); await page.raw.click(`#raise-office-${who}`); }
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
-    await allColumns(page); // audit pass 3: the deal column, with the mark, and Raise in the star's panel
+    await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
     if (who) await talentRow(page, who);
     if (who && !(await page.$(`#short-${who}[open]`))) await page.click(`#short-${who} summary`);
     const raised = who ? await page.$eval(`#short-${who}`, (d) => d.textContent) : '';
@@ -11231,7 +11298,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#confirm-owner');
       await buildLoop(page);
       await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
-      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.click('#matchups button[id^="match-"]');
       await page.waitForSelector('#step-minutes', { timeout: 60000 });
       const t = await page.evaluate(() => ({
         plot: !!document.querySelector('#step-minutes .min-plot'),
@@ -11277,7 +11344,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await buildLoop(page);
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     await page.click('#suggest-bout');
     await callFeud(page);
     await page.click('#lock-bout');
@@ -11918,7 +11985,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The masthead's height is the later fit release's (the spec, §2a): the call itself, from its title, fits above the
     // phone's dock, whose week button is the way on (hub T4: Lock is in the page's row, after the call).
     await p.page.evaluate(() => { document.getElementById('call-title')?.scrollIntoView({ block: 'start' }); });
-    const fit = await p.page.evaluate(() => ['#step-winner', '#step-finish', '[data-week-button]'].map((s) => {
+    // Since Version 227 the finishes are cards on a phone, taller than the old rows: the finish step starts on screen with
+    // its first card whole, and the rest scrolls.
+    const fit = await p.page.evaluate(() => ['#step-winner', '#step-finish .ft-row', '[data-week-button]'].map((s) => {
       // The call's panel is a sheet over the dock on a phone (hub T5): it fits on the screen above the sheet's own edge.
       const r = document.querySelector(s)?.getBoundingClientRect(), dock = document.querySelector('dialog.panel[open]') ? window.innerHeight : document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight;
       return !!r && r.top >= 0 && r.bottom <= (s.startsWith('[') ? window.innerHeight : dock) && r.left >= 0 && r.right <= window.innerWidth;
@@ -12281,7 +12350,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#confirm-owner');
       await buildLoop(page);
       await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
-      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.click('#matchups button[id^="match-"]');
       await page.waitForSelector('#step-finish .ft-row', { timeout: 60000 });
       const read = () => page.evaluate(() => {
         const last = (el) => (el?.querySelector('b')?.textContent ?? '').replace(/["“”]/g, '').trim().split(/\s+/).at(-1) ?? '';
@@ -12384,8 +12453,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (let i = 0; i < 4; i++) {
       if (await page.$('#book-next')) await page.click('#book-next');
       await openList(page);
-      await page.waitForSelector('#loop-card.builder #matchups tbody tr button[id^="match-"]', { timeout: 60000 });
-      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.waitForSelector('#loop-card.builder #matchups button[id^="match-"]', { timeout: 60000 });
+      await page.click('#matchups button[id^="match-"]');
       await page.click('#suggest-bout');
       await callFeud(page);
       await page.click('#lock-bout');
@@ -14623,14 +14692,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // Underpaid on: the deal leads line 2; Raise is in the sheet.
     let under = null;
     if (who) {
-      await page.click('#roster-board-chip-short');
+      await phoneChip(page, 'roster-board', 'short');
       const line = await page.textContent(`#roster-board-row-${who} .pr-line`);
       await talentRow(page, who);
       const inSheet = await page.$$eval(`#talent-sheet #raise-${who}`, (b) => b.length);
       await page.click(`#raise-${who}`);
       under = { line, inSheet, pressed: await page.getAttribute(`#raise-${who}`, 'aria-pressed'), sw: await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('roster-board').scrollWidth]) };
       await page.click('#talent-sheet-close');
-      await page.click('#roster-board-chip-short');
+      await phoneChip(page, 'roster-board', 'short');
     }
     // Off the Office step: the sheet holds no Turn or Release, and says when they can be done.
     await toWeek(page);
@@ -16761,7 +16830,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     out.scoutingSort = await sorted('roster-board');
     await page.raw.click('#talent-view-all');
     out.rosterAll = await order('roster-board');
-    // Every roster row's panel: its Feud line, and whether Start a feud is offered (or why not).
+    // Every roster row's panel: its Feud line, and whether Start a feud is offered (or why not). In Booking, where the
+    // panel sits beside the table (Version 227: All attributes opens a wrestler in a drawer).
+    await page.raw.click('#talent-view-booking');
     out.feuds = [];
     for (const id of out.rosterAll) {
       await page.raw.click(`#roster-board-body tr[data-id="${id}"] td:nth-child(3)`);
@@ -17498,6 +17569,446 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok = /A face across the towns\. One wrestler at 45% recognition in 3 towns besides /.test(intro) && !/known in 3 towns/.test(intro) && !/young man/.test(intro)
       && /One wrestler at 45% recognition in 3 towns besides /.test(face) && /· \d of 3 towns|No wrestler reached 45%/.test(face) && !goals.some((g) => /known in 3 towns/.test(g)) && errors.length === 0;
     check(ok, `the Bids face goal says 45% in the intro and at the finale (${JSON.stringify({ intro: intro.slice(0, 1500), goals, errors })})`);
+  }
+  // 283. A search that empties a list says so (Version 227): Start a feud, the Feuds board and the matchups give a "matches"
+  // sentence beside Clear filters, never their empty-roster text ("No other pair is free to start a feud.").
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const noneText = async (id) => {
+      await page.fill(`#${id}-search`, 'zzqx');
+      await page.waitForTimeout(150);
+      return page.evaluate((x) => document.getElementById(`${x}-clear`)?.parentElement?.textContent.replace(/\s+/g, ' ').trim() ?? null, id);
+    };
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+    out.matchups = await noneText('matchups');
+    await page.click('#tab-feuds');
+    await page.waitForSelector('#feuds-board-search', { timeout: 10000 });
+    out.board = await noneText('feuds-board');
+    out.errors = errors;
+    await ctx.close();
+    // Start a feud has free pairs after A Year from Scratch's draft.
+    const s = await fresh(browser);
+    await scratchRun(s.page);
+    await s.page.click('#tab-feuds');
+    await s.page.click('#feud-start');
+    await s.page.waitForSelector('#feud-start-table', { timeout: 10000 });
+    await s.page.fill('#feud-start-table-search', 'zzqx');
+    await s.page.waitForTimeout(150);
+    out.start = await s.page.evaluate(() => document.getElementById('feud-start-table-clear')?.parentElement?.textContent.replace(/\s+/g, ' ').trim() ?? null);
+    out.errors2 = s.errors;
+    await s.ctx.close();
+    const ok = /^No feud matches this search or these filters\./.test(out.board ?? '') && /^No pair matches this search\./.test(out.start ?? '') && !/free to start/.test(out.start ?? '')
+      && /^No matchup matches this search or these filters\./.test(out.matchups ?? '') && errors.length === 0 && s.errors.length === 0;
+    check(ok, `a search that empties a list says so beside Clear filters (${JSON.stringify(out)})`);
+  }
+  // 284. Filters behind one button on a phone (Version 227): at 390 px the Roster's chips hide behind Filters, which opens
+  // them, counts what's on, stays open while a chip changes, closes on Escape with focus back on it and keeps its count
+  // over a reload; search, Sort and Filters are 44 px, search on its own line; at 1100 px the chips show inline.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const toRoster = async () => { await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster'); await page.raw.waitForSelector('#roster-board', { timeout: 10000 }); };
+    await toRoster();
+    const chips = () => page.evaluate(() => [...document.querySelectorAll('#roster-board [id^="roster-board-chip-"]')].map((c) => ({ id: c.id, vis: c.getClientRects().length > 0 })));
+    out.closed = { chips: (await chips()).some((c) => c.vis), btn: await page.isVisible('#roster-board-filters').catch(() => false), label: await page.textContent('#roster-board-filters').catch(() => null) };
+    if (out.closed.btn) {
+      await page.raw.click('#roster-board-filters');
+      const c = await chips();
+      out.open = { expanded: await page.getAttribute('#roster-board-filters', 'aria-expanded'), chips: c.length > 0 && c.every((x) => x.vis) };
+      await page.raw.click(`#${c[0].id}`);
+      await page.waitForTimeout(200);
+      out.picked = { label: await page.textContent('#roster-board-filters'), open: await page.isVisible('#roster-board-filter-panel') };
+      await page.focus(`#${c[0].id}`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(150);
+      out.esc = { open: await page.isVisible('#roster-board-filter-panel'), focus: await page.evaluate(() => document.activeElement?.id ?? null) };
+      // Escape on the Filters button itself closes the panel and stays on the Roster (the final review).
+      await page.raw.click('#roster-board-filters');
+      await page.focus('#roster-board-filters');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(150);
+      out.escBtn = { open: await page.isVisible('#roster-board-filter-panel'), focus: await page.evaluate(() => document.activeElement?.id ?? null), roster: !!(await page.raw.$('#roster-board')) };
+      out.sizes = await page.evaluate(() => {
+        const r = (id) => document.getElementById(id)?.getBoundingClientRect();
+        const s = r('roster-board-search'), o = r('roster-board-sort'), f = r('roster-board-filters');
+        return { h: [s, o, f].map((x) => (x ? Math.round(x.height) : 0)), searchAlone: !!s && !!o && o.top >= s.bottom - 1, sortFilters: !!o && !!f && Math.abs(o.top - f.top) < 8 };
+      });
+      await page.reload();
+      await continueRun(page);
+      await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+      await toRoster();
+      out.reloaded = await page.textContent('#roster-board-filters').catch(() => null);
+      await page.focus('#roster-board-filters');
+    }
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(300);
+    const focusNow = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || null);
+    out.wide = { btn: !!(await page.raw.$('#roster-board-filters')), chips: (await chips()).every((c) => c.vis), focus: await focusNow() };
+    // Crossing back with focus on a chip, which goes behind the button: focus moves to the button, not the page.
+    await page.focus(`#${(await chips())[0].id}`);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForTimeout(300);
+    out.narrowFocus = await focusNow();
+    out.errors = errors; await ctx.close();
+    const ok = !out.closed.chips && out.closed.btn && out.closed.label?.trim() === 'Filters'
+      && out.open?.expanded === 'true' && out.open.chips && out.picked?.label.trim() === 'Filters (1 on)' && out.picked.open
+      && out.esc?.open === false && out.esc.focus === 'roster-board-filters'
+      && out.sizes?.h.every((x) => x >= 44) && out.sizes.searchAlone && out.sizes.sortFilters
+      && out.escBtn?.open === false && out.escBtn.focus === 'roster-board-filters' && out.escBtn.roster
+      && out.reloaded?.trim() === 'Filters (1 on)' && !out.wide.btn && out.wide.chips && out.wide.focus === 'roster-board-search'
+      && out.narrowFocus === 'roster-board-filters' && errors.length === 0;
+    check(ok, `phone filters sit behind one Filters button (${JSON.stringify(out)})`);
+  }
+  // 285. Start a feud on a phone (Version 227): two-line rows at 320 to 430 px with Start in view and no sideways scroll,
+  // Sort reorders, no Filters; at 320 px the longest pair's Start is still on screen; at 1440 px the table as before.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#tab-feuds');
+    await page.click('#feud-start');
+    await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+    out.at = await phoneListAt(page, 'feud-start-table', '[id^="feud-start-pick-"]');
+    out.filters = !!(await page.$('#feud-start-table-filters'));
+    // The phone's tool rows hold here too, with no filters: search on its own line, 44 px high, at the widest phone (spec §3, the final review).
+    await page.setViewportSize({ width: 430, height: 800 });
+    await page.waitForTimeout(350);
+    out.tools = await page.evaluate(() => { const s = document.getElementById('feud-start-table-search')?.getBoundingClientRect(), o = document.getElementById('feud-start-table-sort')?.getBoundingClientRect();
+      return { searchAlone: !!s && !!o && o.top >= s.bottom - 1, h: s ? Math.round(s.height) : 0 }; });
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.waitForTimeout(350);
+    const longest = await page.evaluate(() => [...document.querySelectorAll('#feud-start-table-body .phone-rows > li')].map((li) => ({ id: li.id.replace('feud-start-table-row-', ''), t: li.querySelector('.pr-title')?.textContent ?? '' })).sort((a, b) => b.t.length - a.t.length)[0] ?? null);
+    if (longest) {
+      await page.fill('#feud-start-table-search', longest.t.split(' vs ')[0].replace(/^.*?(\S+)$/, '$1'));
+      await page.waitForTimeout(200);
+      out.longest = await page.evaluate((k) => { const b = document.getElementById(`feud-start-pick-${k}`)?.getBoundingClientRect(); return b ? { right: Math.round(b.right), W: window.innerWidth } : null; }, longest.id);
+      await page.fill('#feud-start-table-search', '');
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(350);
+    out.wide = await page.evaluate(() => ({ table: !!document.querySelector('#feud-start-table-body table.sim-table'), cols: document.querySelectorAll('#feud-start-table-body thead th').length }));
+    out.errors = errors; await ctx.close();
+    const ok = out.at.ok && !out.filters && out.tools.searchAlone && out.tools.h >= 44 && !!out.longest && out.longest.right <= out.longest.W && out.wide.table && out.wide.cols === 5 && errors.length === 0;
+    check(ok, `Start a feud has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
+  }
+  // 286. The matchup picker on a phone (Version 227): two-line rows at 320 to 430 px with Book in view, Sort reorders,
+  // Filters opens and counts, Escape closes it and leaves the bout open; at 1440 px the table as before.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+    out.at = await phoneListAt(page, 'matchups', '[id^="match-"]');
+    // At 320 px every pair's names wrap in full and the sides line isn't cut (the final review): checked on every row.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.waitForTimeout(350);
+    for (let k = 0; k < 20 && (await page.$('#matchups-more')); k++) await page.click('#matchups-more');
+    out.clip = await page.evaluate(() => {
+      const li = [...document.querySelectorAll('#matchups-body .phone-rows > li')];
+      const cut = li.flatMap((r) => [...r.querySelectorAll('.mu-names > b, .mu-names > .note')].filter((e) => e.getClientRects().length && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)).map((e) => `${r.id}:${e.textContent.trim().slice(0, 50)}`));
+      return { rows: li.length, longest: Math.max(0, ...li.map((r) => r.querySelector('.mu-names > b')?.textContent.length ?? 0)), cut };
+    });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForTimeout(350);
+    if (await page.$('#matchups-filters')) {
+      await page.click('#matchups-filters');
+      const first = await page.$eval('#matchups-filter-panel [id^="matchups-chip-"]', (c) => c.id);
+      await page.click(`#${first}`);
+      await page.waitForTimeout(200);
+      out.label = await page.textContent('#matchups-filters');
+      await page.focus(`#${first}`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      out.esc = await page.evaluate(() => ({ panel: document.getElementById('matchups-filter-panel')?.hidden ?? null, focus: document.activeElement?.id ?? null, bout: !!document.querySelector('#loop-card.builder #matchups') }));
+      await phoneChip(page, 'matchups', first.replace('matchups-chip-', ''));
+      // Escape with focus on the Filters button itself (where a tap leaves it) closes the panel too, and only the panel.
+      if (await page.evaluate(() => document.getElementById('matchups-filter-panel')?.hidden !== false)) await page.click('#matchups-filters');
+      await page.focus('#matchups-filters');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      out.escBtn = await page.evaluate(() => ({ panel: document.getElementById('matchups-filter-panel')?.hidden ?? null, focus: document.activeElement?.id ?? null, bout: !!document.querySelector('#loop-card.builder #matchups') }));
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(350);
+    out.wide = await page.evaluate(() => ({ table: !!document.querySelector('#matchups-body table.sim-table'), cols: document.querySelectorAll('#matchups-body thead th').length }));
+    out.errors = errors; await ctx.close();
+    const ok = out.at.ok && /^Filters \(1 on\)$/.test(out.label?.trim() ?? '') && out.esc?.panel === true && out.esc.focus === 'matchups-filters' && out.esc.bout
+      && out.escBtn?.panel === true && out.escBtn.focus === 'matchups-filters' && out.escBtn.bout
+      && out.clip.rows >= 3 && out.clip.cut.length === 0
+      && out.wide.table && out.wide.cols === 7 && errors.length === 0;
+    check(ok, `the matchup picker has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
+  }
+  // 287. Call the main event's finishes as cards on narrow screens (Version 227): at 320 to 430 px (and on Hard) every
+  // row's parts sit inside it without overlapping, the cells keep their labels, the chosen one says "✓ Selected" and the
+  // booker's mark is at least 12 px; at 1440 px the head shows and each row keeps its columns.
+  {
+    const out = {};
+    const finishAt = async (page, w) => {
+      await page.setViewportSize({ width: w, height: 820 });
+      await page.waitForTimeout(300);
+      return page.evaluate(() => {
+        const inside = (a, b) => a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
+        const meet = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        const rows = [...document.querySelectorAll('#step-finish .ft-row')];
+        const bad = [];
+        for (const r of rows) {
+          const rb = r.getBoundingClientRect();
+          if ([...r.children].some((c) => c.getClientRects().length && !inside(c.getBoundingClientRect(), rb))) bad.push(`${r.id}:outside`);
+          const parts = [...r.querySelectorAll('.ft-name b, .badge, .ft-cell')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+          for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (meet(parts[i], parts[j])) bad.push(`${r.id}:overlap`);
+        }
+        // No text runs past its card (the final review): a value that can't wrap overflows its cell without moving the cell's box.
+        const spill = rows.flatMap((r) => { const rb = r.getBoundingClientRect(); return [...r.querySelectorAll('.so-v')].filter((v) => v.getClientRects().length && (v.scrollWidth > v.clientWidth + 1 || v.getBoundingClientRect().right > rb.right + 0.5)).map((v) => `${r.id}:${v.textContent.trim().slice(0, 40)}`); });
+        const labels = [...document.querySelectorAll('#step-finish .ft-cell .so-k')].every((k) => k.getBoundingClientRect().width > 1);
+        const ticks = rows.filter((r) => r.innerText.includes('✓')).map((r) => r.id);
+        const pressed = rows.filter((r) => r.getAttribute('aria-pressed') === 'true').map((r) => r.id);
+        const call = document.querySelector('#step-finish .booker-call');
+        return { rows: rows.length, cells: rows[0]?.querySelectorAll('.ft-cell').length ?? 0, bad: [...new Set(bad)], spill, labels, ticks, pressed, callPx: call ? parseFloat(getComputedStyle(call).fontSize) : null,
+          head: (() => { const hd = document.querySelector('#step-finish .ft-head'); return !!hd && hd.getClientRects().length > 0; })(),
+          cols: rows[0] ? getComputedStyle(rows[0]).gridTemplateColumns.split(' ').length : 0, ftCols: Number(getComputedStyle(document.querySelector('.finish-table')).getPropertyValue('--ft-cols') || 0) };
+      });
+    };
+    const toFinish = async (page) => {
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#build-loop, #book-main, #loop-card.builder, #call-book-all, #step-finish', { timeout: 60000 });
+      if (!(await page.$('#step-finish'))) {
+        if (await page.$('#call-book-all')) await page.click('#call-book-all');
+        else if (await page.$('#build-loop')) await page.click('#build-loop');
+        else if (await page.$('#book-main')) await page.click('#book-main');
+      }
+      await page.raw.waitForSelector('#step-finish .ft-row', { timeout: 60000 });
+      if (!(await page.$('#step-finish .ft-row[aria-pressed="true"]'))) await page.click('#step-finish .ft-row:not([disabled])');
+      await page.waitForTimeout(200);
+    };
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await toFinish(page);
+    for (const w of [320, 360, 390, 430]) out[w] = await finishAt(page, w);
+    // The longest surnames the game makes (8 letters) with Easy's decimals still fit the Star Power line at 320 px (the
+    // final review): written into the cards' sides, then measured.
+    await page.setViewportSize({ width: 320, height: 820 });
+    await page.waitForTimeout(300);
+    out.longSp = await page.evaluate(() => {
+      for (const v of document.querySelectorAll('#step-finish .ft-row .so-v')) { const s = v.querySelectorAll('.sp-side'); if (s.length === 2) { s[0].textContent = 'Drummond +10.5'; s[1].textContent = 'Kowalski \u221210.5'; } }
+      return [...document.querySelectorAll('#step-finish .ft-row')].flatMap((r) => { const rb = r.getBoundingClientRect(); return [...r.querySelectorAll('.so-v')].filter((v) => v.querySelector('.sp-side') && (v.scrollWidth > v.clientWidth + 1 || v.getBoundingClientRect().right > rb.right + 0.5)).map(() => r.id); });
+    });
+    out.wide = await finishAt(page, 1440);
+    out.errors = errors; await ctx.close();
+    const x = await fresh(browser);
+    await x.page.click('#new-game');
+    await x.page.click('#scenario-road-to-december');
+    await x.page.click('label[for="difficulty-hard"]');
+    await x.page.click('#start-scenario');
+    await toFinish(x.page);
+    out.hard = await finishAt(x.page, 390);
+    out.hardErrors = x.errors; await x.ctx.close();
+    const card = (r, cells) => r && r.rows >= 3 && !r.bad.length && !r.spill.length && r.labels && r.ticks.length === 1 && r.ticks[0] === r.pressed[0] && r.callPx !== null && r.callPx >= 12 && !r.head && r.cells === cells;
+    const ok = [320, 360, 390, 430].every((w) => card(out[w], 3)) && card(out.hard, 2) && out.longSp.length === 0
+      && out.wide.head && out.wide.cols === 1 + out.wide.ftCols && out.wide.ticks.length === 0 && errors.length === 0 && x.errors.length === 0;
+    check(ok, `the finishes are cards on narrow screens (${JSON.stringify(out)})`);
+  }
+  // 288. Talent's width rule (Version 227): below 1000 px a tapped wrestler opens in a 360 px drawer at the right with the
+  // table beside it, and Close returns to the row; at 1000 px and over Booking keeps the panel, All attributes uses the
+  // drawer but never opens it on a view switch; a phone keeps the full sheet; widening with the drawer open shows the
+  // same wrestler in the panel, with focus kept.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster');
+    await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+    if (await page.raw.$('#talent-view-booking')) await page.raw.click('#talent-view-booking');
+    const id = await page.evaluate(() => document.querySelector('#roster-board-body tr[data-id]')?.dataset.id ?? null);
+    out.id = id;
+    const tapRow = async () => { await page.raw.click(`#roster-board-body tr[data-id="${id}"] td:nth-child(3)`); await page.waitForTimeout(250); };
+    const drawer = () => page.evaluate((x) => {
+      const d = document.querySelector('dialog#talent-sheet[open]');
+      const name = document.querySelector(`#roster-board-body tr[data-id="${x}"] .tw-ring`)?.getBoundingClientRect();
+      if (!d) return null;
+      const r = d.getBoundingClientRect();
+      return { drawer: d.classList.contains('drawer'), w: Math.round(r.width), right: Math.round(r.right), iw: window.innerWidth, nameL: name ? Math.round(name.left) : null, nameR: name ? Math.round(name.right) : null, turn: !!d.querySelector(`#turn-${x}`) };
+    }, id);
+    out.narrow = {};
+    for (const w of [768, 999]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.waitForTimeout(300);
+      const o = { split: !!(await page.raw.$('.talent-split')), aside: !!(await page.raw.$('aside#talent-panel')) };
+      await tapRow();
+      o.d = await drawer();
+      if (await page.raw.$('#talent-sheet-close')) { await page.raw.click('#talent-sheet-close'); await page.waitForTimeout(250); }
+      o.closed = await page.evaluate(() => [!document.querySelector('dialog#talent-sheet[open]'), document.activeElement?.tagName ?? null, document.activeElement?.dataset?.id ?? null]);
+      out.narrow[w] = o;
+    }
+    out.wide = {};
+    for (const w of [1024, 1440]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.waitForTimeout(300);
+      await tapRow();
+      const o = { aside: await page.evaluate((x) => { const a = document.querySelector('aside#talent-panel'); return a ? { visible: a.getBoundingClientRect().width > 0, has: !!a.querySelector(`#turn-${x}`) } : null; }, id), dialog: !!(await page.raw.$('dialog[open]')) };
+      await page.raw.click('#talent-view-all');
+      await page.waitForTimeout(250);
+      o.all = await page.evaluate((x) => ({ dialog: !!document.querySelector('dialog[open]'), sel: document.querySelector(`#roster-board-body tr[data-id="${x}"]`)?.getAttribute('aria-selected') ?? null, split: !!document.querySelector('.talent-split') }), id);
+      await tapRow();
+      o.d = await drawer();
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(250);
+      o.esc = await page.evaluate(() => [!document.querySelector('dialog#talent-sheet[open]'), document.activeElement?.dataset?.id ?? null]);
+      await page.raw.click('#talent-view-booking');
+      await page.waitForTimeout(200);
+      out.wide[w] = o;
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    if (await page.raw.$(`#roster-board-row-${id} .pr-line`)) {
+      await page.raw.click(`#roster-board-row-${id} .pr-line`);
+      await page.waitForTimeout(300);
+      out.phone = await drawer();
+      if (await page.raw.$('#talent-sheet-close')) { await page.raw.click('#talent-sheet-close'); await page.waitForTimeout(250); }
+    }
+    await page.setViewportSize({ width: 999, height: 900 });
+    await page.waitForTimeout(300);
+    await tapRow();
+    out.before = await drawer();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(400);
+    out.after = await page.evaluate((x) => ({ dialog: !!document.querySelector('dialog#talent-sheet'), panel: !!document.querySelector(`aside#talent-panel #turn-${x}`), focus: document.activeElement?.tagName ?? null }), id);
+    out.errors = errors;
+    await ctx.close();
+    const goodDrawer = (d) => !!d && d.drawer && Math.abs(d.w - 360) <= 1 && d.right === d.iw && d.turn && d.nameL !== null && d.nameL >= 0 && d.nameR <= d.iw - 360;
+    const ok1 = !!id && [768, 999].every((w) => { const o = out.narrow[w]; return !o.split && !o.aside && goodDrawer(o.d) && o.closed[0] && o.closed[1] === 'TR' && o.closed[2] === id; });
+    const ok2 = [1024, 1440].every((w) => { const o = out.wide[w]; return o.aside?.visible && o.aside.has && !o.dialog && !o.all.dialog && o.all.sel === 'true' && !o.all.split && goodDrawer(o.d) && o.esc[0] && o.esc[1] === id; });
+    const ok3 = !!out.phone && !out.phone.drawer && out.phone.w >= 389 && out.phone.turn;
+    const ok4 = goodDrawer(out.before) && !out.after.dialog && out.after.panel && out.after.focus !== 'BODY' && out.after.focus !== null;
+    check(ok1 && ok2 && ok3 && ok4 && out.errors.length === 0,
+      `Talent's width rule: a drawer at 768 and 999 px with the table beside it, Close to the row ${ok1}; at 1024 and 1440 the panel on Booking, All attributes uses the drawer and never opens it by a switch ${ok2}; a phone's full sheet ${ok3}; widening keeps the wrestler in the panel and the focus ${ok4} (${JSON.stringify(out)})`);
+  }
+  // 289. Touch targets (Version 227): on a 390 px phone, and on a 1024 px touch screen (a coarse pointer), the decision
+  // screens' controls are at least 44 px high and wide: Talent's chips, search, Sort and its direction, Filters, Rows and
+  // Compare, the view tabs and the sheet's or drawer's Close; Start a feud's Start; the matchups' Book; the finish cards
+  // and the falls score. Every miss is named.
+  {
+    const out = {};
+    const measure = (page, sels) => page.evaluate((ss) => {
+      const bad = []; let n = 0;
+      for (const s of ss) for (const e of document.querySelectorAll(s)) {
+        if (!e.getClientRects().length) continue;
+        n++;
+        const r = e.getBoundingClientRect();
+        if (r.height < 43.5 || r.width < 43.5) bad.push(`${e.id || s}:${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+      return { n, bad: [...new Set(bad)].slice(0, 12) };
+    }, sels);
+    for (const mode of ['phone', 'coarse']) {
+      const o = out[mode] = {};
+      const opts = mode === 'phone' ? { touch: true } : { coarse: true };
+      const narrow = mode === 'phone' ? { width: 390, height: 844 } : { width: 1024, height: 768 };
+      {
+        const { ctx, page, errors } = await fresh(browser, undefined, opts);
+        await scratchRun(page);
+        await page.click('#tab-roster'); await page.click('#talent-tab-roster');
+        await page.waitForSelector('#roster-board', { timeout: 10000 });
+        if (await page.$('#roster-board-filters[aria-expanded="false"]')) await page.click('#roster-board-filters');
+        o.roster = await measure(page, ['[id^="roster-board-chip-"]', '#roster-board input[type="search"]', '#roster-board-sort', '#roster-board-sort-dir', '#roster-board-filters',
+          '#roster-board-view-rows', '#roster-board-view-compare', '.talent-views .view-tab']);
+        if (mode === 'coarse') await page.click('#talent-view-all');
+        await page.click(mode === 'phone' ? '#roster-board .phone-rows > li .pr-line' : '#roster-board-body tr[data-id] td:nth-child(3)');
+        await page.raw.waitForSelector('dialog#talent-sheet[open]', { timeout: 10000 }).catch(() => null);
+        o.close = await measure(page, ['#talent-sheet-close']);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        await page.click('#tab-feuds');
+        await page.click('#feud-start');
+        await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+        o.start = await measure(page, ['[id^="feud-start-pick-"]']);
+        o.errors = errors; await ctx.close();
+      }
+      {
+        const { ctx, page, errors } = await fresh(browser, undefined, opts);
+        await newRun(page, 1);
+        await page.setViewportSize({ width: 1100, height: 900 });
+        await toFirstBig(page);
+        await page.setViewportSize(narrow);
+        await page.waitForTimeout(300);
+        o.matchups = await measure(page, ['#matchups [id^="match-"]']);
+        await page.setViewportSize({ width: 1100, height: 900 });
+        await page.waitForTimeout(300);
+        await feudMain(page);
+        await callFeud(page, true);
+        if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+        await page.click('#stip-falls');
+        if (await page.$('#change-finish')) await page.click('#change-finish');
+        await page.setViewportSize(narrow);
+        await page.waitForTimeout(300);
+        o.finish = await measure(page, ['#step-finish .ft-row']);
+        await page.click('#finish-clean');
+        await page.waitForSelector('#falls-score', { timeout: 10000 });
+        o.falls = await measure(page, ['#falls-score .chip']);
+        o.errors = errors; await ctx.close();
+      }
+    }
+    const groups = ['roster', 'close', 'start', 'matchups', 'finish', 'falls'];
+    const ok = ['phone', 'coarse'].every((m) => groups.every((g) => out[m][g]?.n > 0 && out[m][g].bad.length === 0) && out[m].errors.length === 0);
+    check(ok, `touch targets are 44 px on a phone and a touch screen (${JSON.stringify(out)})`);
+  }
+  // 290. The desktop guard (Version 227): at 1440 px with a mouse the decision screens are as before: the roster's chips
+  // inline and 24 to 30 px high with no Filters button, the panel beside the table on Booking, Start a feud's and the
+  // matchups' tables with their columns, and the finish table's head.
+  {
+    const out = {};
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await scratchRun(page);
+      await page.click('#tab-roster'); await page.click('#talent-tab-roster');
+      await page.waitForSelector('#roster-board', { timeout: 10000 });
+      out.chips = await page.evaluate(() => [...document.querySelectorAll('[id^="roster-board-chip-"]')].map((c) => ({ v: c.getClientRects().length > 0, h: Math.round(c.getBoundingClientRect().height) })));
+      out.filtersBtn = !!(await page.$('#roster-board-filters'));
+      if (await page.$('#talent-view-booking')) await page.click('#talent-view-booking');
+      await page.click('#roster-board-body tr[data-id] td:nth-child(3)');
+      await page.waitForTimeout(200);
+      out.panel = await page.evaluate(() => { const a = document.querySelector('aside#talent-panel'); return !!a && a.getBoundingClientRect().width > 200 && !document.querySelector('dialog[open]'); });
+      await page.click('#tab-feuds');
+      await page.click('#feud-start');
+      await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+      out.start = await page.evaluate(() => ({ table: !!document.querySelector('#feud-start-table-body table.sim-table'), cols: document.querySelectorAll('#feud-start-table-body thead th').length,
+        btn: Math.round(document.querySelector('[id^="feud-start-pick-"]')?.getBoundingClientRect().height ?? 0) }));
+      out.errors = errors; await ctx.close();
+    }
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await buildLoop(page);
+      await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+      out.matchups = await page.evaluate(() => ({ table: !!document.querySelector('#matchups-body table.sim-table'), cols: document.querySelectorAll('#matchups-body thead th').length,
+        btn: Math.round(document.querySelector('#matchups [id^="match-"]')?.getBoundingClientRect().height ?? 0) }));
+      await page.click('#matchups [id^="match-"]');
+      await page.raw.waitForSelector('#step-finish .ft-row', { timeout: 60000 });
+      out.finish = await page.evaluate(() => { const hd = document.querySelector('.finish-table .ft-head'); const r = document.querySelector('#step-finish .ft-row'); return { head: !!hd && hd.getClientRects().length > 0, row: Math.round(r?.getBoundingClientRect().height ?? 0) }; });
+      out.errors2 = errors; await ctx.close();
+    }
+    const ok = out.chips.length > 0 && out.chips.every((c) => c.v && c.h >= 24 && c.h <= 30) && !out.filtersBtn && out.panel
+      && out.start.table && out.start.cols === 5 && out.start.btn < 44 && out.matchups.table && out.matchups.cols === 7 && out.matchups.btn < 44
+      && out.finish.head && out.errors.length === 0 && out.errors2.length === 0;
+    check(ok, `the desktop at 1440 px is as before (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();

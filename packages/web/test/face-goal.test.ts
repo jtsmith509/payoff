@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { faceLine, faceProgress, markPct } from '../src/face-goal';
+import { faceLine, faceProgress, markPct, knownTier, pctUnder } from '../src/face-goal';
 
 const away = ['a', 'b', 'c', 'd'];
 const name = (id: string) => (id === 'x' ? 'Sid Tully' : id === 'y' ? 'Bob Zane' : id);
@@ -49,5 +49,19 @@ describe('faceProgress and faceLine', () => {
   it('with no one at the mark, closest names the single highest away town of any wrestler', () => {
     const p = faceProgress({ x: { a: 0.31, b: 0.3, c: 0.3 }, y: { d: 0.44 } }, away, 0.45);
     expect(faceLine(p, 3, 0.45, name, town)).toBe('No wrestler reached 45% in an away town. Bob Zane comes closest at 44%, in D.');
+  });
+});
+
+describe('tier words and percents (Version 227)', () => {
+  it('names the tier from the percent it shows', () => {
+    expect(knownTier(0.2499)).toBe('known'); // shown as 25%
+    expect(knownTier(0.2449)).toBe('a familiar face');
+    expect(knownTier(0.4951)).toBe('well known');
+  });
+  it('never rounds onto any target from under it', () => {
+    expect(pctUnder(0.296, 0.30, 0.45)).toBe('under 30%');
+    expect(pctUnder(0.446, 0.30, 0.45)).toBe('under 45%');
+    expect(pctUnder(0.30, 0.30, 0.45)).toBe('30%');
+    expect(pctUnder(0.2, 0.30, 0.45)).toBe('20%');
   });
 });
