@@ -93,7 +93,7 @@ const failures = [];
  */
 function nodeUnpack(s) {
   if (!s.startsWith('~z1:')) return s;
-  const colon = s.indexOf(':', 4), n = Number(s.slice(4, colon)), bytes = Buffer.alloc(n);
+  const colon = s.indexOf(':', 4), n = Number(s.slice(4, colon)), bytes = require('buffer').Buffer.alloc(n);
   let acc = 0, bits = 0, at = 0;
   for (let i = colon + 1; i < s.length && at < n; i++) {
     acc = (acc << 15) | (s.charCodeAt(i) - 0x100); bits += 15;
@@ -18686,7 +18686,6 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The story's own key, passed in (a check's reads of it by name follow the game last played, see shimResults).
     const STORY = 'payoff-road-' + 'to-december';
     const { ctx, page, errors } = await fresh(browser);
-    const keysOf = () => page.evaluate(() => Object.keys(localStorage).sort());
     const promoKeys = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-promo-')).sort());
     const backupKeys = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-')).sort());
     // 1. The migration: the sandbox autosave leaves the story's key, is described under promotions, and Continue opens it.
@@ -19419,6 +19418,154 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(/^.+ closed its doors in (January|February|March) 1952$/.test(folded.title) && / 1952$/.test(folded.date) && /No year closed/.test(folded.years) && /No wins earned since/.test(folded.earned)
       && folded.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && gf.world.status === 'folded' && !gf.award && f.errors.length === 0,
       `a folded promotion closes with its own title and the same three buttons (${JSON.stringify({ folded, errors: f.errors })})`);
+  }
+  // 307. A zero-win promotion, delegated for a year, never mentions a title (Promotion Mode release 1, acceptance 3). On two
+  // territories (numbers Random territory could give), Start with Booker's picks, Delegate, then Play ahead with the Office
+  // delegated to Week 52. At the desk, at each stop, on the year's review, in the Courier's week results and in every view
+  // (Card, Roster, Feuds, Circuit, Books, Inbox, Office), the visible text matches /champion|title match|the belt/i only inside
+  // the belt letter and the Play ahead summary's link to it. No title event is in the world; the letter is filed once.
+  {
+    for (const seed of [4117, 70213]) {
+      const { ctx, page, errors } = await fresh(browser);
+      const leaks = [];
+      // The allowed places (the belt letter's paper, the summary's link) are hidden while the page's text is read, then shown again.
+      const scan = async (where) => {
+        const text = await page.evaluate(() => {
+          const hide = [document.getElementById('belt-actions')?.closest('article.paper'), document.getElementById('recap-belt')].filter(Boolean);
+          const was = hide.map((e) => e.style.display);
+          hide.forEach((e) => { e.style.display = 'none'; });
+          const t = document.body.innerText;
+          hide.forEach((e, i) => { e.style.display = was[i]; });
+          return t;
+        });
+        for (const m of text.matchAll(/.{0,40}(?:champion|title match|the belt).{0,40}/gi)) leaks.push(`${where}: ${m[0].replace(/\s+/g, ' ')}`);
+        return text;
+      };
+      const views = async (where) => { for (const v of ['card', 'roster', 'feuds', 'circuit', 'books', 'inbox', 'office']) { await page.click(`#tab-${v}`); await scan(`${where} ${v}`); } await page.click('#tab-home'); };
+      await page.click('#new-game');
+      await page.click('#scenario-promotion-1952');
+      await page.click('#advanced summary'); await page.fill('#seed', String(seed));
+      await page.click('#start-promotion');
+      await page.waitForSelector('#draft-start', { timeout: 60000 });
+      await page.click('#draft-start');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await scan('week 1 desk');
+      await page.click('#delegate-run');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await scan('week 2 desk');
+      // The letter waits in the Inbox; Carry on files it (the Play ahead summary lists it filed).
+      await page.click('#tab-inbox');
+      await page.click('#belt-carry');
+      await scan('inbox, letter filed');
+      await page.click('#tab-home');
+      let stops = 0, recapBelt = 0, links = 0;
+      for (let k = 0; k < 24; k++) {
+        if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+        const target = await page.$$eval('#play-target option', (os) => os.at(-1)?.value ?? null);
+        if (target === null) break;
+        await page.selectOption('#play-target', target);
+        await page.click('#play-go');
+        await page.waitForSelector('#year-review, #recap', { timeout: 180000 });
+        if (await page.$('#year-review')) { await scan('review'); break; }
+        stops++;
+        await scan(`stop ${stops}`);
+        if (await page.$('#recap-belt')) { recapBelt++; if (await page.$('#recap-belt-open')) links++; }
+        // Channel 6's offer is open to every promotion for now (D174): decline it and play on, as a player would.
+        if (await page.$('#recap-decline')) { await page.click('#recap-decline'); await page.waitForSelector('#year-review, #recap, #confirm-owner', { timeout: 180000 }); if (await page.$('#year-review')) { await scan('review'); break; } }
+      }
+      const week = Number(await page.textContent('#mast-week').catch(() => 0));
+      // On to the new year: the review is read; then the new year's desk and every view are scanned.
+      await page.click('[data-week-button]');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await scan('1953 desk');
+      await views('1953');
+      await page.click('#tab-inbox');
+      const letter = await page.evaluate(() => ({ rows: document.querySelectorAll('#belt-actions').length, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => b.id).join(), stamp: document.getElementById('belt-actions')?.closest('article.paper')?.querySelector('.reply-stamp')?.textContent ?? null }));
+      const g = await saved(page);
+      const titleEvents = (JSON.stringify(g.world).match(/title_(?:change|defense|vacated|commissioned)/g) ?? []).length;
+      await ctx.close();
+      check(week === 52 && leaks.length === 0 && titleEvents === 0 && letter.rows === 1 && letter.buttons === 'belt-play,belt-carry' && letter.stamp === 'FILED' && g.promo.letter === 'filed' && recapBelt > 0 && links === recapBelt && errors.length === 0,
+        `territory ${seed}: a zero-win delegated year reaches Week ${week} with no title text outside the letter, no title event, and the letter filed once (${JSON.stringify({ week, stops, recapBelt, links, letter, titleEvents, leaks: leaks.slice(0, 6), errors })})`);
+    }
+  }
+  // 308. Phones and keyboard (Promotion Mode release 1, acceptance 11). At 320 × 640: the feature list, the letter's two
+  // buttons, the verdict band's buttons and the Back link fit with no sideways scroll; each is reached by Tab and fires on
+  // Enter; the feature list's ✓ and ✗ rows carry a text glyph, so colour never carries the meaning alone.
+  {
+    const fits = (page, sel) => page.evaluate((q) => {
+      const els = [...document.querySelectorAll(q)];
+      const doc = document.documentElement;
+      return { n: els.length, inside: els.every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -0.5 && r.right <= doc.clientWidth + 0.5; }), scroll: doc.scrollWidth <= doc.clientWidth, own: els.every((e) => e.scrollWidth <= e.clientWidth + 1) };
+    }, sel);
+    // Tab (or Shift+Tab) to an element by id, as a keyboard player would.
+    const tabTo = async (page, id) => {
+      const on = () => page.evaluate(() => document.activeElement?.id ?? '');
+      await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
+      for (let k = 0; k < 160; k++) { if ((await on()) === id) return true; await page.keyboard.press('Tab'); }
+      for (let k = 0; k < 320; k++) { if ((await on()) === id) return true; await page.keyboard.press('Shift+Tab'); }
+      return false;
+    };
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 320, height: 640 });
+    // 1. The feature list on New Game: it fits, and its rows start with ✓ or ✗ in the text.
+    await page.click('#new-game');
+    await page.waitForSelector('#feature-list');
+    const list = await fits(page, '#feature-list');
+    const rows = await page.$$eval('#feature-list li, #feature-list > *', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()).filter((t) => /^[✓✗]/.test(t)));
+    check(list.n === 1 && list.inside && list.scroll && list.own && rows.length >= 2 && rows.some((t) => t.startsWith('✓')) && rows.some((t) => t.startsWith('✗')) && errors.length === 0,
+      `at 320 × 640 the feature list fits and its rows carry ✓ and ✗ as text (${JSON.stringify({ list, rows })})`);
+    // 2. The letter: Week 2's Inbox. Both buttons fit; Tab reaches each and Enter fires it (Carry on files; Play opens the confirm).
+    await page.click('#back-to-title');
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-inbox');
+    await page.waitForSelector('#belt-actions');
+    const letter = await fits(page, '#belt-actions button');
+    const reachCarry = await tabTo(page, 'belt-carry');
+    await page.keyboard.press('Enter');
+    const filed = await page.evaluate(() => document.getElementById('belt-actions')?.closest('article.paper')?.querySelector('.reply-stamp')?.textContent ?? null);
+    const reachPlay = await tabTo(page, 'belt-play');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#detour-confirm', { timeout: 15000 });
+    const confirmFit = await fits(page, '#detour-confirm, #detour-go, #detour-stay');
+    const reachGo = await tabTo(page, 'detour-go');
+    await page.keyboard.press('Enter');
+    await championPlay1(page);
+    check(letter.n === 2 && letter.inside && letter.scroll && reachCarry && filed === 'FILED' && reachPlay && confirmFit.inside && confirmFit.scroll && reachGo && errors.length === 0,
+      `at 320 × 640 the letter's two buttons fit, Tab reaches each and Enter fires it: Carry on files, Play opens the confirm and its Go starts the story (${JSON.stringify({ letter, reachCarry, filed, reachPlay, confirmFit, reachGo })})`);
+    // 3. The Back link in the story's header: fits, Tab reaches it, Enter returns to the promotion. A lost story first, so the verdict band's two buttons are checked too.
+    const back = await fits(page, '#back-to-promotion');
+    await championFinish(page);
+    const band = await fits(page, '#award-band button');
+    const bandIds = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id).join());
+    const reachRetry = await tabTo(page, 'band-retry');
+    const reachReturn = await tabTo(page, 'band-return');
+    await page.keyboard.press('Enter');
+    await page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const home = await saved(page);
+    const homeWeek = Number(await page.textContent('#mast-week'));
+    check(back.n === 1 && back.inside && back.scroll && band.n === 2 && band.inside && band.scroll && bandIds === 'band-retry,band-return' && reachRetry && reachReturn && !!home.promo && homeWeek === 2 && errors.length === 0,
+      `at 320 × 640 the Back link and the lost verdict band's Try again and Return fit, Tab reaches them and Enter on Return puts the promotion back at Week 2 (${JSON.stringify({ back, band, bandIds, reachRetry, reachReturn, homeWeek })})`);
+    await ctx.close();
+    // 4. A won band: its buttons fit and Tab reaches them; Enter on Start a new promotion opens New Game.
+    const won = await fresh(browser);
+    await won.page.setViewportSize({ width: 320, height: 640 });
+    await championRun(won.page, 3);
+    const wband = await fits(won.page, '#award-band button');
+    const wids = await won.page.$$eval('#award-band button', (bs) => bs.map((b) => b.id).join());
+    const reachVacant = await tabTo(won.page, 'band-vacant');
+    const reachNew = await tabTo(won.page, 'band-new-promotion');
+    await won.page.keyboard.press('Enter');
+    await won.page.waitForSelector('#start-promotion, #start-scenario', { timeout: 30000 });
+    const setupTitle = await won.page.textContent('#scenario-title');
+    await won.ctx.close();
+    check(wband.n === 2 && wband.inside && wband.scroll && wids === 'band-new-promotion,band-vacant' && reachVacant && reachNew && setupTitle === 'Promotion Mode' && errors.length === 0 && won.errors.length === 0,
+      `at 320 × 640 the won verdict band's buttons fit, Tab reaches them and Enter on Start a new promotion opens New Game on Promotion Mode (${JSON.stringify({ wband, wids, reachVacant, reachNew, setupTitle, errors: won.errors })})`);
   }
   await browser.close();
   server.close();

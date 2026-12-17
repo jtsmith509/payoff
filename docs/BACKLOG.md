@@ -1221,4 +1221,12 @@ The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of 
 
 An outside audit played all six storylines and proposed Promotion Mode: an eight-season career, 1952–1960, in which standalone storyline wins unlock features for new promotions. **Its five bugs are fixed** (I362, Version 229): the Vacant Belt's "first champion", Office edits dropped by Delegate and Play ahead, Road's headliner plan missing its last start week, winning verdicts that marked unneeded routes ✗, and Channel 6's Home goal stuck on the renewal (with the c6-w38 question's $7,000).
 
-**Open:** the design, with the owner, one question at a time, proved first on The First Champion path. The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer are Promotion Mode questions.
+**Status:** release 1 built (Version 230, D236, I363): New Game opens on Promotion Mode, an eight-season career from Tuesday, January 1, 1952 to January 1, 1960; The First Champion's win earns championships for the next promotion (the belt letter, the detour and return, Stan's belt proposal, the close). The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer, once open questions, are settled in D236.
+
+**Open:**
+- The other five stories (Three Saturdays, Road to December, Channel 6, the Television Bids, The Vacant Belt) as career introductions, locks and awards, in the spec's suggested order; Channel 6's release also switches on the Television Bids gate.
+- The schedule planner for many stories (release 1 has one window, written as data so the planner can replace it).
+- The final Courier, the last edition of a career.
+- The eight-year ledger.
+- Faster late-career saves: a Save As click at Week 415 measured 196 to 270 ms in desktop Chromium, about 110 ms of it the deflate each save runs, and phones will be slower. The fix is a deferred or batched write, which must keep the crash safety the win grant relies on. (Compacting old weeks is not needed: a Week 415 save packs to 183,288 characters against a 400,000 room check.)
+- Load Game's "Season over" and "Read the final paper" wording for a closed promotion, which should read as the close of January 1, 1960.
