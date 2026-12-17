@@ -18374,6 +18374,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (out.archive.there) {
         await page.raw.click('#tv-archive summary');
         await page.raw.waitForSelector('#tv-all-sort', { timeout: 5000 });
+        // The picker is in the page while the fold is shut, so let the fold's toggle event land before the change re-renders it.
+        await page.waitForTimeout(300);
         const opts = await page.evaluate(() => [...document.querySelectorAll('#tv-all-sort option')].map((o) => o.value));
         await page.evaluate((v) => { const s = document.getElementById('tv-all-sort'); s.focus(); s.value = v; s.dispatchEvent(new window.Event('change', { bubbles: true })); }, opts[1]);
         await page.waitForTimeout(300);
