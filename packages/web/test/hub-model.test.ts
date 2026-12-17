@@ -272,8 +272,8 @@ describe('callAction', () => {
     expect(callAction(mk('office'))).toBe('Open the Office');
     expect(callAction(mk('call'))).toBe('Call the main event');
     expect(callAction(mk('broadcast'))).toBe('Pick the broadcast');
-    expect(callAction(mk('underpaid', { key: 'underpaid:w1', stamp: 'optional' }))).toBe('Review pay');
-    expect(callAction(mk('underpaid', { key: 'underpaid', stamp: 'optional' }))).toBe('Review pay');
+    expect(callAction(mk('underpaid', { key: 'underpaid:w1', stamp: 'optional' }))).toBe('Offer raise');
+    expect(callAction(mk('underpaid', { key: 'underpaid', stamp: 'optional', act: 'Read letter' }))).toBe('Read letter');
     expect(callAction(mk('prices', { stamp: 'optional' }))).toBe('Compare prices');
     expect(callAction(mk('headliner', { stamp: 'optional' }))).toBe('Choose a headliner');
     expect(callAction(mk('plans'))).toBe('Check your plans');

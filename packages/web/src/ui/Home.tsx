@@ -37,7 +37,7 @@ function Pic({ call, face }: { call: Call; face: Node | null }) {
 }
 
 /**
- * One row of Other business (audit pass 3): the whole row is the button, and it names what it does ("Review pay ›").
+ * One row of Other business (audit pass 3): the whole row is the button, and it names what it does ("Offer raise ›").
  * A waiting row is no button: its line links to the call it waits on, and it has nothing to do yet.
  */
 function BusinessRow({ call, face, onCall }: { call: Call; face: Node | null; onCall: (c: Call) => void }) {

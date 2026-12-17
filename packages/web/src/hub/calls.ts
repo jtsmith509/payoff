@@ -75,19 +75,25 @@ export function callsFor(f: WeekFacts): Call[] {
   }
 
   // The underpaid (the 0.66.0 playtest: six identical calls by week 28): the champion's own call, then one wrestler's
-  // own, or the rest as one call to the Office's list.
+  // own, or the rest as one call to the Office's list. Each row says what can be done now (copy audit §1, Version 231: a
+  // "Review pay" opened a complaint that had to wait for the renewal), and a row with nothing to do is left off.
   for (const grp of underpaidGroups(f.underpaid)) {
     const [p] = grp.people;
+    const state = (x: Short) => x.state ?? 'raise';
     if (grp.people.length === 1 && p) {
-      const line = p.champ ? (p.sore ? 'The champion is sore about the pay' : 'The champion is short on pay') : p.sore ? 'Sore about the pay' : 'Short on pay';
-      optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title: `Underpaid — ${p.name}`, line, panel: 'office', who: p.name, letter: grp.key });
+      const st = state(p);
+      if (st === 'none') continue;
+      const line = st === 'renewal' ? `Renewal in Week ${p.renewalWeek ?? '?'}` : st === 'raised' ? 'Approved · Starts when the week runs'
+        : p.champ ? (p.sore ? 'The champion is sore about the pay' : 'The champion is short on pay') : p.sore ? 'Sore about the pay' : 'Short on pay';
+      optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title: st === 'raised' ? `${p.name}'s raise` : `${p.name} wants a raise`, line, panel: 'office', who: p.name, letter: grp.key, act: st === 'raise' ? 'Offer raise' : 'Read letter' });
       continue;
     }
     const rest = grp.people;
+    if (rest.every((x) => state(x) === 'none')) continue;
     const sore = rest.filter((p) => p.sore).length, short = rest.length - sore;
     const parts = [sore ? `${countWord(sore)} ${sore === 1 ? 'is' : 'are'} sore about it` : '', short ? `${countWord(short)} ${short === 1 ? 'is' : 'are'} short on pay` : ''].filter(Boolean);
     const line = parts.join(', ');
-    optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title: `${cap(countWord(rest.length))} wrestlers want more money`, line: cap(line), panel: 'office', letter: grp.key });
+    optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title: `${cap(countWord(rest.length))} wrestlers want more money`, line: cap(line), panel: 'office', letter: grp.key, act: rest.some((x) => state(x) === 'raise') ? 'Offer raises' : 'Read letter' });
   }
   if (f.pricesDiffer && !f.pricesKept) {
     optional.push({ key: 'prices', kind: 'prices', stamp: 'optional', title: 'Ticket prices', line: `${f.bookerName} suggests a different price`, panel: 'office', letter: 'prices' });

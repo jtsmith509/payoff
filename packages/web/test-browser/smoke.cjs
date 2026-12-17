@@ -14101,7 +14101,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // stays inside it (or passes to the browser's own controls, never the page behind), and Escape gives the focus back
   // to that row. The panel slides in over 0.18s, and not at all with
   // Motion off or with the system's reduced motion (Motion on). The heat changes, where the frame shows them (the
-  // Feuds), carry ▲ or ▼, and every row of Other business names what it does ("Review pay ›", audit pass 3).
+  // Feuds), carry ▲ or ▼, and every row of Other business names what it does ("Offer raise ›", audit pass 3; copy audit §1).
   {
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
@@ -16469,7 +16469,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the final review's fixes: a feud started from only ended ones is listed; the report's date is the masthead's; every mail row has its kind; an on-hold feud says why instead of Book this feud (${JSON.stringify({ ended, before, pair, listed, report, mast, kinds, held, hold, errors: [a.errors, b.errors, c.errors] })})`);
   }
   // 259. Your decision and Other business (audit pass 3): the big panel is Your decision; every other call is a row that
-  // names its action ("Review pay ›"), with no stamps and no Open; the main event's call is never also a row, on a phone
+  // names its action ("Offer raise ›" or "Read letter ›", copy audit §1), with no stamps and no Open; the main event's call is never also a row, on a phone
   // too, where the panel carries "Call the main event ›"; a week that opens on the Office gets the panel's own button.
   {
     const seen = {};
@@ -16522,7 +16522,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const w = seen.wide, p = seen.phone;
     const under = w.rows.find((r) => r.kind === 'underpaid'), head = w.rows.find((r) => r.kind === 'headliner');
     check(w.decision === 'Your decision' && w.business === 'Other business' && !w.open && w.stamps === 0 && !w.callRow
-      && !!under && /Review pay ›$/.test(under.text) && !!head && /Choose a headliner ›$/.test(head.text)
+      && !!under && /(Offer raises?|Read letter) ›$/.test(under.text) && (!/Renewal in Week \d+/.test(under.text) || /Read letter ›$/.test(under.text)) && !!head && /Choose a headliner ›$/.test(head.text)
       && w.rows.every((r) => / ›$/.test(r.text))
       && p.homeCall === 'Call the main event ›' && !p.callRow && p.decision === 'Your decision' && seen.narrow
       && seen.first.text === 'Open the Office ›' && !seen.first.office && !seen.first.before && seen.firstOpens

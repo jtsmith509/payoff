@@ -148,7 +148,7 @@ export function callAction(c: Call): string | null {
     case 'office': return 'Open the Office';
     case 'call': return 'Call the main event';
     case 'broadcast': return 'Pick the broadcast';
-    case 'underpaid': return 'Review pay';
+    case 'underpaid': return c.act ?? 'Offer raise';
     case 'prices': return 'Compare prices';
     case 'headliner': return 'Choose a headliner';
     case 'plans': return 'Check your plans';

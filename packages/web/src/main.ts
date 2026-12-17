@@ -4106,7 +4106,7 @@ function weekFacts(): WeekFacts {
     // In the desk's plain words, its own button's (NAMING.md): the engine's text carries wrestler and card ids.
     fault: s?.kind === 'invalid' ? { key: s.key, message: changeWords(s.key) } : s?.kind === 'error' ? { key: 'error', message: 'Start the week\'s decisions over' } : null,
     officeNext: ahead && ahead !== 'held' ? ahead : null,
-    underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id })),
+    underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id, ...underpaidNow(r, wk) })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
     pricesKept: !!pricesAnswer()?.kept,
     headliner: !champRun() && !beltRun() && !tvRun() && !satRun() && wk <= classicWeek() && decemberOpen() && !headlinerPlan(),
@@ -4114,6 +4114,19 @@ function weekFacts(): WeekFacts {
     officeAnswered: !!g.answers.owner,
     bookerName: bookerName(),
   };
+}
+/**
+ * What can be done for an underpaid wrestler now, as the Inbox letter's slip says it (copy audit §1, Version 231): the
+ * raise drafted, a raise at the Office (its Raise reopens the Office once it's answered), the renewal when the deal ends
+ * within the raise's clear weeks, or nothing.
+ */
+function underpaidNow(r: OwnerRosterEntry, wk: number): { state: 'raise' | 'raised' | 'renewal' | 'none'; renewalWeek: string } {
+  const dl = r.deal!, od = officeStep();
+  const raises = od ? weekOfficeDraft(od).raises ?? [] : game!.answers.owner?.raises ?? [];
+  const renewalWeek = String(wkNo(dl.endsWeek));
+  if (raises.includes(r.id)) return { state: 'raised', renewalWeek };
+  const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, wk), active: true, leaving: false, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS });
+  return { state: fix === 'raise' ? 'raise' : fix === 'renewal' ? 'renewal' : 'none', renewalWeek };
 }
 /** What the top bar and tabs read: the tab, the money, the promotion's Prestige, the countdown and the answers owed. */
 function frameFacts(wf: WeekFacts, calls: readonly Call[]): FrameFacts {
