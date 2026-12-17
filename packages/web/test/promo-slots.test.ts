@@ -11,7 +11,7 @@ const inflates = (): number => (globalThis as { __inflates?: number }).__inflate
 function memoryStore(quota = Infinity, wide = false) {
   const m = new Map<string, string>();
   // `wide`: a string with any character past U+00FF costs two bytes a character, as WebKit counts it.
-  const cost = (v: string) => (wide && /[^\u0000-\u00ff]/.test(v) ? v.length * 2 : v.length);
+  const cost = (v: string) => (wide && /[\u0100-\uffff]/.test(v) ? v.length * 2 : v.length);
   const used = () => [...m].reduce((n, [k, v]) => n + k.length + cost(v), 0);
   const st = {
     m,

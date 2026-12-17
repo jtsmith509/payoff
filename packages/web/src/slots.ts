@@ -242,7 +242,7 @@ export function clearReturn(): void {
 /** Whether `chars` more characters fit: a probe of that size is written and removed. It is 16-bit text (as a packed save is), which WebKit charges two bytes a character. Blocked storage has no room. */
 export function roomFor(chars: number): boolean {
   const probe = 'payoff-room-probe';
-  let st: Storage | null = null;
+  let st: Storage | null;
   try { st = store(); } catch { return false; }
   if (!st) return false;
   try { st.setItem(probe, '\u0100'.repeat(Math.max(0, chars))); return true; } catch { return false; } finally { try { st.removeItem(probe); } catch { /* nothing to remove */ } }

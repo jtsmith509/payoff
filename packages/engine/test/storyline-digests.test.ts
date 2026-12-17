@@ -38,7 +38,7 @@ function digest(make: (seed: number) => World, seed: number): string {
 
 describe('golden storyline digests', () => {
   const got: Record<string, string> = {};
-  for (const [name, make] of Object.entries(starts)) for (const seed of [1, 7]) got[`${name}:${seed}`] = '';
+  for (const [name] of Object.entries(starts)) for (const seed of [1, 7]) got[`${name}:${seed}`] = '';
   it('matches the recorded digests', () => {
     for (const [name, make] of Object.entries(starts)) for (const seed of [1, 7]) got[`${name}:${seed}`] = digest(make, seed);
     if (process.env.UPDATE_DIGESTS) { writeFileSync(FIXTURE, JSON.stringify(got, null, 2) + '\n'); return; }
