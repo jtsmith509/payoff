@@ -574,7 +574,7 @@ async function phoneListAt(page, list, btnSel) {
     await page.waitForTimeout(350);
     const r = await page.evaluate(([id, sel]) => {
       const lis = [...document.querySelectorAll(`#${id}-body .phone-rows > li`)];
-      const W = innerWidth, inside = (el) => { if (!el) return false; const b = el.getBoundingClientRect(); return b.left >= -0.5 && b.right <= W + 0.5; };
+      const W = window.innerWidth, inside = (el) => { if (!el) return false; const b = el.getBoundingClientRect(); return b.left >= -0.5 && b.right <= W + 0.5; };
       const bad = lis.filter((li) => li.getClientRects().length && !(inside(li.querySelector('.pr-title')) && inside(li.querySelector(sel))));
       return { rows: lis.length, bad: bad.map((li) => li.id).slice(0, 3), sw: document.documentElement.scrollWidth, W, ids: lis.map((li) => li.id) };
     }, [list, btnSel]);
@@ -17653,7 +17653,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (longest) {
       await page.fill('#feud-start-table-search', longest.t.split(' vs ')[0].replace(/^.*?(\S+)$/, '$1'));
       await page.waitForTimeout(200);
-      out.longest = await page.evaluate((k) => { const b = document.getElementById(`feud-start-pick-${k}`)?.getBoundingClientRect(); return b ? { right: Math.round(b.right), W: innerWidth } : null; }, longest.id);
+      out.longest = await page.evaluate((k) => { const b = document.getElementById(`feud-start-pick-${k}`)?.getBoundingClientRect(); return b ? { right: Math.round(b.right), W: window.innerWidth } : null; }, longest.id);
       await page.fill('#feud-start-table-search', '');
     }
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -17778,7 +17778,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const name = document.querySelector(`#roster-board-body tr[data-id="${x}"] .tw-ring`)?.getBoundingClientRect();
       if (!d) return null;
       const r = d.getBoundingClientRect();
-      return { drawer: d.classList.contains('drawer'), w: Math.round(r.width), right: Math.round(r.right), iw: innerWidth, nameL: name ? Math.round(name.left) : null, nameR: name ? Math.round(name.right) : null, turn: !!d.querySelector(`#turn-${x}`) };
+      return { drawer: d.classList.contains('drawer'), w: Math.round(r.width), right: Math.round(r.right), iw: window.innerWidth, nameL: name ? Math.round(name.left) : null, nameR: name ? Math.round(name.right) : null, turn: !!d.querySelector(`#turn-${x}`) };
     }, id);
     out.narrow = {};
     for (const w of [768, 999]) {
