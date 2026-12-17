@@ -2,7 +2,7 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -72,7 +72,7 @@ export interface MailItem { id?: string; channel?: string; subjects?: string[]; 
 export const asMail = (id: string | undefined, channel: string, subjects: readonly string[], paper: Paper): MailItem =>
   ({ ...(id !== undefined ? { id } : {}), channel, subjects: [...subjects], paper, ...paperText(paper) });
 /** The paper to draw a report's item on: its own, or (an older report's) its text on its channel's paper, dated by the report's week. */
-export const mailPaper = (it: MailItem, reportWeek: number): Paper => it.paper ?? legacyPaper(it, dateFull(nightDate(reportWeek, 'Mon')));
+export const mailPaper = (it: MailItem, reportWeek: number, firstNight: Weekday = 'Mon'): Paper => it.paper ?? legacyPaper(it, dateFull(nightDate(reportWeek, firstNight)));
 /**
  * The pile's order (Parking lot 73: newest first, the newest lying open): by each paper's date, newest first. Two papers
  * of one day keep the order they arrived in, the later first; a paper whose date doesn't read takes the date of the one
@@ -198,8 +198,8 @@ export const townIn = (w: World, id: string): string => w.towns.find((t) => t.id
  * big show"; without the year where the year is plain. Always worked out from the week, so a report saved before the
  * civil calendar reads the same as a new one.
  */
-export const weekLabel = (week: number, withYear = true): string => {
-  const cal = calendarWeek(week), span = weekSpan(week);
+export const weekLabel = (week: number, withYear = true, quietMonday?: boolean): string => {
+  const cal = calendarWeek(week), span = weekSpan(week, quietMonday);
   return `Week ${cal.weekOfYear} · ${withYear ? span : span.replace(/, \d{4}$/, '')}${cal.isTentpole ? ' · the tentpole' : cal.isBigShowWeek ? ' · big show' : ''}`;
 };
 /** What the inbox's prose needs from the world; a mixed world gives each wrestler's division for the pronouns (backlog 34). */
@@ -384,7 +384,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     ...(champ ? { champ } : {}),
     ...(titleChanges.length ? { titleChanges } : {}),
     ...(prem.lines.length ? { premises: prem.lines } : {}),
-    week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
+    week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week, true, r.summary.calendar.quietMonday), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
     budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...prem.clips, ...items], feudsEnded,
   };
 }

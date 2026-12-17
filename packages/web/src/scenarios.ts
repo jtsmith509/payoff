@@ -10,12 +10,12 @@ import {
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays,
   TV_BIDS, judgeTelevisionBids, startTelevisionBids, OFFER_TERMS, SLOTS, MARKET_TOWN,
-  type DraftPool, type Economy, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate, type SettledTune,
+  type DraftPool, type Economy, type CareerFeature, careerOpening, CAREER_LAST_TURN, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate, type SettledTune,
 } from '@payoff/engine';
 import { yearName } from './civil';
 
 /** A sandbox run's draft, kept in its save (D135 S2). */
-export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true; /** The run opened with a vacant championship (D138, engine 0.19.0); runs drafted before it rebuild without one. */ title?: true }
+export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true; /** The run opened with a vacant championship (D138, engine 0.19.0); runs drafted before it rebuild without one. */ title?: true; /** A Promotion Mode run's earned features, kept in its save so a rebuild never changes them. */ career?: CareerFeature[] }
 
 export interface ScenarioDef {
   readonly id: string;
@@ -78,6 +78,8 @@ export interface StartOptions {
    * one opened before the specialist (opening 1). Omitted on a new run: the latest.
    */
   readonly opening?: number;
+  /** Promotion Mode's earned features at creation (the wins record); a rebuild uses the save's own (`Drafted.career`). */
+  readonly career?: readonly CareerFeature[];
   /**
    * The sandbox's station (D174): a run started on this version hears from it; a rebuild keeps what its save had, so an
    * older run never gets an offer. Omitted: no station.
@@ -288,6 +290,27 @@ export const BIDS: ScenarioDef = {
 const SANDBOX_HORIZON = 5200;
 
 /**
+ * The draft start a sandbox and a promotion share: the same pool, picks and rules, differing only in the career record
+ * (Promotion Mode: no vacant title at the opening, features from the wins record). `career` absent is the sandbox,
+ * byte-for-byte what it was.
+ */
+function draftStart(def: ScenarioDef, seed: number, c: Constants, saved: { drafted?: Drafted } | undefined, opts: StartOptions | undefined, career?: readonly CareerFeature[]): { world: World; scenario: ScenarioState; drafted: Drafted } {
+  const d = saved?.drafted;
+  const pool = savedPool(seed, c, d);
+  const why = saved ? savedDraftProblem(seed, c, d) : null;
+  if (why) throw new Error(`${why}, so the run can't be rebuilt`);
+  const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
+  // A new run opens with a vacant championship (D138); a rebuild follows its own record. A career opens without one.
+  const title = career ? false : d ? d.title === true : true;
+  const drafted = createDraftWorld(pool, picks, c, { title, ...(career ? { career: careerOpening(career) } : {}), ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
+  const world = opts?.tvOffers ? withTvMarket(drafted) : drafted;
+  return {
+    world, scenario: { id: def.id, seed, startWeek: 1, endWeek: career ? CAREER_LAST_TURN : SANDBOX_HORIZON, startCash: world.promotion!.cash },
+    drafted: { picks, poolVersion: pool.version, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}), ...(title ? { title: true as const } : {}), ...(career ? { career: [...career] } : {}) },
+  };
+}
+
+/**
  * Sandbox · a year from scratch (D135). A fresh territory in January with a roster the booker drafts from a pool of
  * veterans (S3: Booker's picks; S4 lets the player draft), every feud started from scratch, and a year-end review
  * each December against the year before. No win or loss: folding ends the run.
@@ -307,27 +330,40 @@ export const SANDBOX: ScenarioDef = {
   guide: true,
   drafts: true,
   rebuildProblem: (seed, c, saved) => savedDraftProblem(seed, c, saved.drafted),
-  start(seed, c, saved, opts) {
-    const d = saved?.drafted;
-    const pool = savedPool(seed, c, d);
-    const why = saved ? savedDraftProblem(seed, c, d) : null;
-    if (why) throw new Error(`${why}, so the run can't be rebuilt`);
-    const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
-    // A new run opens with a vacant championship (D138); a rebuild follows its own record.
-    const title = d ? d.title === true : true;
-    const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
-    const world = opts?.tvOffers ? withTvMarket(drafted) : drafted;
-    return {
-      world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },
-      drafted: { picks, poolVersion: pool.version, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}), ...(title ? { title: true as const } : {}) },
-    };
-  },
+  start: (seed, c, saved, opts) => draftStart(SANDBOX, seed, c, saved, opts),
   horizon: (_scenario, now) => yearEnd(now),
   over: (_scenario, world) => world.status === 'folded' || !world.promotion,
   judge: (_scenario, world) => {
     const year = yearOf(Math.max(1, world.week));
     return { finished: true, won: false, goals: [{ id: 'cash', label: 'Stay in business', met: false, detail: `the promotion folded in week ${calendarWeek(Math.max(1, world.week)).weekOfYear} of ${yearName(year)}` }] };
   },
+};
+
+/**
+ * Promotion Mode (release 1): the full game, eight seasons from Tuesday, January 1, 1952 to January 1, 1960. The same
+ * draft as the sandbox, but the championship is not there to start: a promotion earns the right to titles by winning
+ * The First Champion standalone, and the record of it lives outside every save.
+ */
+export const PROMOTION: ScenarioDef = {
+  id: 'promotion-1952', title: 'Promotion Mode', badge: 'Career', era: 'The 1950s', span: 'January 1, 1952 to January 1, 1960 · 416 weeks',
+  description: 'Open a territory on January 1, 1952 with a roster your booker drafts, and build it for eight seasons. Television, touring stars and the December budget are open to every promotion. Championships come to a promotion once you have won The First Champion. Each December closes the year with a review against the one before.',
+  pitch: 'The full game: build a territory from 1952 to 1960.',
+  challenge: 'Draft a roster. Build the territory. Make it to 1960.',
+  startLabel: 'Start promotion',
+  victory: [
+    'No win or loss: each year ends with a review against the year before, and the last closes on January 1, 1960.',
+    'Folding ends the run.',
+  ],
+  goals: 'scorecard',
+  firstWeek: 1,
+  lastWeek: CAREER_LAST_TURN,
+  guide: true,
+  drafts: true,
+  rebuildProblem: (seed, c, saved) => savedDraftProblem(seed, c, saved.drafted),
+  start: (seed, c, saved, opts) => draftStart(PROMOTION, seed, c, saved, opts, saved?.drafted?.career ?? opts?.career ?? []),
+  horizon: (_scenario, now) => Math.min(yearEnd(now), CAREER_LAST_TURN),
+  over: (_scenario, world) => world.status === 'folded' || !world.promotion || world.week >= CAREER_LAST_TURN,
+  judge: (scenario, world, events) => (world.status === 'folded' || !world.promotion ? SANDBOX.judge(scenario, world, events) : { finished: true, won: false, goals: [] }),
 };
 
 /**
@@ -378,7 +414,9 @@ export function draftOpeningPay(pool: DraftPool, c: Constants, economy: Economy)
   return frozen;
 }
 
-export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS, SANDBOX];
+export const SCENARIOS: readonly ScenarioDef[] = [PROMOTION, ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS, SANDBOX];
+/** The Storylines menu lists every scenario but the sandbox, which stays registered so its saves load. */
+export const menuListed = (d: ScenarioDef): boolean => d !== SANDBOX;
 export const scenarioDef = (id: string | undefined): ScenarioDef | undefined => SCENARIOS.find((x) => x.id === id);
 export const scenarioIds = (): string[] => SCENARIOS.map((x) => x.id);
 
