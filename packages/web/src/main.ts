@@ -115,6 +115,7 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
+import { countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
 import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
@@ -1883,6 +1884,8 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
   // A tab opens the pile on the newest paper; showInboxItem opens it on the one it asks for.
   if (view === 'inbox' && !keepInboxOpen) inboxOpen = null;
   booksTowns = view === 'books' && towns.length ? [...new Set(towns)] : null;
+  // Reopening the Books puts the long lists' town and station back to All and their length back to 10 (Version 228).
+  if (view === 'books') ledgerView.clear();
   openTowns.clear();
   dialogFor = null;
   render();
@@ -2695,6 +2698,7 @@ function renderScreen(): void {
   // The panel's nodes are built after the page's, from the same state; refreshFrame reuses them.
   framePanel = frameContent ? panelProps() : null;
   mountApp(app, frameContent ? { inGame: true, content: frameContent, ...frameProps() } : { inGame: false, content });
+  fitBooksJump();
   // A screen without the ring shot ends the results visit: the next one tries the painted finish afresh (a pixel fallback, a failed file).
   if (!app.querySelector('#ring-moment')) { finishPixel.clear(); finishNoted.clear(); retryFailed(); }
   // A feud's plan on a phone (D227): its sheet opens over the board; focus stays inside it.
@@ -6436,7 +6440,7 @@ function payrollTable(): HTMLElement | null {
       h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, `${g.year ? yearName(g.year.year) : '—'}${g.year ? ' so far' : ''}`), h('th', { class: 'r' }, 'Last year')),
       labels.map((k, i) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: money.has(i) ? 'r num' : 'r' }, a[i]!), h('td', { class: `${money.has(i) ? 'r num' : 'r'} note` }, b[i]!))))),
     dealsLine(now ?? prevYear),
-    h('p', { class: 'note' }, 'Guarantees are paid every week a wrestler works, booked or not; payoffs are his points\' share of each night\'s gate.'));
+    h('p', { class: 'note' }, 'Guarantees are paid every week a wrestler works, booked or not; payoffs are a share of each night\'s gate, by the wrestler\'s points.'));
 }
 
 /** The year's biggest raise to someone already here, beside the newest signing's deal (D160): what keeping costs against what a newcomer costs. */
@@ -7615,6 +7619,53 @@ function openWeekNight(week: number, day: string): void {
   dialogFor = { kind: 'week', week, night: day, back: `books-week-${week}` };
   render();
 }
+/** The Books' long lists (Version 228): each list's sort, for the session. */
+const ledgerSort = new Map<string, string>();
+/** Each long list's town or station and its Show all, until the Books are reopened (openFile clears them). */
+const ledgerView = new Map<string, { group: string | null; all: boolean }>();
+/**
+ * A Books long list (Version 228): a Town or Station picker when the list has one, a Sort picker, the rows in that order,
+ * the first LEDGER_PAGE of them, a count, and "Show all N". A picker change shows the first 10 again and says the new count;
+ * Show all moves focus to the first row it adds. `id` names the controls (`${id}-group`, `${id}-sort`, `${id}-count`,
+ * `${id}-more`); the table is `tableId`, else `id`.
+ */
+function ledgerList<T extends ListRow>(id: string, rows: readonly T[], o: { tableId?: string; sorts: ReadonlyArray<{ key: string; name: string }>; group?: { label: 'Town' | 'Station'; all: string }; noun: string; head: () => HTMLElement; row: (r: T) => HTMLElement }): HTMLElement {
+  const v = ledgerView.get(id) ?? { group: null, all: false };
+  const groups = o.group ? groupChoices(rows) : [];
+  const group = v.group !== null && groups.includes(v.group) ? v.group : null;
+  const kept = ledgerSort.get(id);
+  const sort = kept && o.sorts.some((x) => x.key === kept) ? kept : o.sorts[0]!.key;
+  const { shown, total } = ledgerRows(rows, { group, sort, all: v.all });
+  const tableId = o.tableId ?? id;
+  const set = (next: { group?: string | null; sort?: string }, focus: string) => {
+    if (next.sort !== undefined) ledgerSort.set(id, next.sort);
+    const g = next.group !== undefined ? next.group : group;
+    ledgerView.set(id, { group: g, all: false });
+    focusAfter = focus;
+    render();
+    const now = ledgerRows(rows, { group: g, sort: next.sort ?? sort, all: false });
+    announce(countLine(now.shown.length, now.total, o.noun));
+  };
+  const labelled = (key: string, text: string, sel: HTMLElement) => h('label', { class: 'ledger-pick', for: `${id}-${key}` }, h('span', { class: 'label' }, text), sel);
+  return h('div', { class: 'ledger-list stack', id: `${id}-list` },
+    h('div', { class: 'ledger-tools row', id: `${id}-tools` },
+      o.group && groups.length > 1 ? labelled('group', o.group.label, h('select', { id: `${id}-group`, onchange: (e: Event) => { const x = (e.target as HTMLSelectElement).value; set({ group: x === '' ? null : x }, `${id}-group`); } },
+        h('option', { value: '', selected: group === null }, o.group.all), groups.map((g) => h('option', { value: g, selected: g === group }, g)))) : null,
+      labelled('sort', 'Sort', h('select', { id: `${id}-sort`, onchange: (e: Event) => set({ sort: (e.target as HTMLSelectElement).value }, `${id}-sort`) },
+        o.sorts.map((x) => h('option', { value: x.key, selected: x.key === sort }, x.name))))),
+    h('div', { class: 'scroll' }, h('table', { id: tableId, class: 'ledger-table' }, o.head(), shown.map((r) => o.row(r)))),
+    h('p', { class: 'note', id: `${id}-count` }, countLine(shown.length, total, o.noun)),
+    total > shown.length ? h('button', { class: 'link', id: `${id}-more`, onclick: () => {
+      ledgerView.set(id, { group, all: true });
+      render();
+      // Focus goes to the first row Show all added: its first button, else its first cell.
+      const row = (document.getElementById(tableId) as HTMLTableElement | null)?.rows[LEDGER_PAGE + 1];
+      const to = row?.querySelector<HTMLElement>('button') ?? (row ? [...row.cells].find((c) => c.getClientRects().length > 0) : undefined);
+      if (to && !to.matches('button')) to.setAttribute('tabindex', '-1');
+      to?.focus();
+      announce(countLine(total, total, o.noun));
+    } }, `Show all ${total}`) : null);
+}
 /**
  * Occupancy by town and week (D125 E5): a sequential heatmap, one hue, fuller is darker, the 2px surface gap between
  * cells; each cell titled with the crowd and the hall. Saturday's shows are a row of their own.
@@ -7643,11 +7694,26 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
       }).join('')).join('')
     + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(trendLabel(reports[0]!.week))}</text>${reports.length > 1 ? `<text x="${Math.max(L + 2 * (cw + gap) + 40, L + reports.length * (cw + gap) - gap)}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(trendLabel(reports.at(-1)!.week))}</text>` : ''}`
     + '</svg>';
-  // The same values as a table, folded away (Codex R8): town (Saturday apart), week, seats filled.
-  const table = h('details', { class: 'occ-table', id: 'occupancy-table' }, h('summary', {}, 'Occupancy as a table'),
-    h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r' }, 'Full')),
-      towns.flatMap((t) => reports.map((r) => ({ t, r, c0: cell.get(`${t}|${r.week}`) })).filter((x) => x.c0).map(({ t, r, c0 }) => h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `occ-${r.week}-${c0!.day}`, onclick: () => openWeekNight(r.week, c0!.day) }, t)), h('td', {}, trendLabel(r.week)), h('td', { class: 'r num' }, `${c0!.att.toLocaleString('en-US')} of ${c0!.cap.toLocaleString('en-US')}`), h('td', { class: 'r num' }, `${Math.round(Math.min(1, c0!.att / c0!.cap) * 100)}%`)))))));
+  // The same values as a table, folded away (Codex R8): town (Saturday apart), week, seats filled. A long list (Version 228):
+  // a Town picker and a Sort picker over the latest 10 nights; on a phone the week sits under the town, the percent under the seats.
+  type OccRow = ListRow & { day: string; att: number; cap: number };
+  const occRows: OccRow[] = towns.flatMap((t) => reports.map((r) => ({ t, r, c0: cell.get(`${t}|${r.week}`) })).filter((x) => x.c0).map(({ t, r, c0 }) => {
+    const n = r.nights.findIndex((x) => x.day === c0!.day), pct = Math.round(Math.min(1, c0!.att / c0!.cap) * 100);
+    return { key: `${t}|${r.week}`, group: r.nights[n]?.town ?? t, label: t, week: r.week, order: n, values: { fullest: pct, seats: c0!.att }, day: c0!.day, att: c0!.att, cap: c0!.cap };
+  }));
+  const occGroup = ledgerView.get('occupancy-table')?.group ?? null;
+  const table = h('details', { class: 'occ-table', id: 'occupancy-table', ...(openDetails.has('occupancy-table') ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add('occupancy-table'); else openDetails.delete('occupancy-table'); } },
+    h('summary', {}, `Occupancy as a table${occGroup !== null && groupChoices(occRows).includes(occGroup) ? ` · ${occGroup}` : ''}`),
+    ledgerList('occupancy-table', occRows, {
+      tableId: 'occupancy-rows', noun: 'nights', sorts: [{ key: 'newest', name: 'Newest' }, { key: 'fullest', name: 'Fullest' }, { key: 'seats', name: 'Most seats' }],
+      group: { label: 'Town', all: 'All towns' },
+      head: () => h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'wide-only' }, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r wide-only' }, 'Full')),
+      row: (x) => h('tr', { class: 'occ-row', 'data-group': x.group, 'data-week': String(x.week), 'data-fill': String(x.values.fullest), 'data-seats': String(x.att) },
+        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, onclick: () => openWeekNight(x.week, x.day) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
+        h('td', { class: 'wide-only' }, trendLabel(x.week)),
+        h('td', { class: 'r num' }, `${x.att.toLocaleString('en-US')} of ${x.cap.toLocaleString('en-US')}`, h('span', { class: 'ph-only note' }, `${x.values.fullest}% full`)),
+        h('td', { class: 'r num wide-only' }, `${x.values.fullest}%`)),
+    }));
   // A cell opens that town's night in that week's report (D159, flow pass 2); the table's town links do the same by keyboard.
   const pick = (e: Event) => { const c = (e.target as Element).closest?.('rect[data-week]'); if (c) openWeekNight(Number(c.getAttribute('data-week')), c.getAttribute('data-day') ?? ''); };
   return h('figure', { class: 'trend-chart tone-crowd', id: 'trend-occupancy', onclick: pick }, h('figcaption', { class: 'label' }, 'Occupancy by town: open a cell for its night'), raw(svg, 'tc-svg'),
@@ -7696,27 +7762,34 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   const cells = (t: string, r: WeekReport, n: WeekReport['nights'][number]) => {
     const f = forecasts ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
     const m = n.matches.find((x) => x.slot === 'main');
+    // On a phone (Version 228) the ticket goes under the house strip and the forecast under the night; the main event, when
+    // the nights don't share one, goes on a row of its own under the visit (mainRow).
+    const fc = () => f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—';
     return [
-      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: () => openWeekNight(r.week, n.day) }, nightLabel(r.week, n.day as Weekday))),
+      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: () => openWeekNight(r.week, n.day) }, nightLabel(r.week, n.day as Weekday)),
+        forecasts ? h('span', { class: 'ph-only note fc-line' }, fc()) : null),
       // The house as a strip (spec §4): the actual fill, the office's range for it as the bracket where the level shows one.
-      h('td', { class: 'house' }, fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week)),
-      h('td', { class: 'r num' }, price(visitPrice(r, n))),
-      forecasts ? h('td', { class: 'fc num' }, f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—') : null,
-      shared ? null : h('td', { class: 'main' }, m ? [`${m.a} vs ${m.b}`, m.critic !== null ? h('span', { class: 'note' }, ` · ${starText(q4(m.critic))}`) : null] : h('span', { class: 'note' }, '—')),
+      h('td', { class: 'house' }, fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week),
+        h('span', { class: 'ph-only note num' }, price(visitPrice(r, n)))),
+      h('td', { class: 'r num wide-only' }, price(visitPrice(r, n))),
+      forecasts ? h('td', { class: 'fc num wide-only' }, fc()) : null,
+      shared ? null : h('td', { class: 'main wide-only' }, mainText(m)),
     ];
   };
+  const mainText = (m: WeekReport['nights'][number]['matches'][number] | undefined) => m ? [`${m.a} vs ${m.b}`, m.critic !== null ? h('span', { class: 'note' }, ` · ${starText(q4(m.critic))}`) : null] : h('span', { class: 'note' }, '—');
+  const mainRow = (n: WeekReport['nights'][number]) => shared ? [] : [h('tr', { class: 'ph-row' }, h('td', { colspan: '3', class: 'main' }, mainText(n.matches.find((x) => x.slot === 'main'))))];
   const history = per.some((x) => x.visits.length > 1);
   const nights = ['', 'one', 'both', 'all three', 'all four', 'all five', 'all six'][latest.length] ?? `all ${latest.length}`;
   return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { booksTowns = null; openTowns.clear(); focusAfter = 'books-visits-title'; render(); } }, 'Show all the circuit') : null,
     h('p', { class: 'ledger-said', id: 'books-visits-said' }, said),
     h('div', { class: 'scroll' }, h('table', { class: 'visits-table ledger-table' },
-      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), h('th', { class: 'r' }, 'Ticket'), forecasts ? h('th', {}, 'Office forecast') : null, shared ? null : h('th', {}, 'Main event')),
+      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), h('th', { class: 'r wide-only' }, 'Ticket'), forecasts ? h('th', { class: 'wide-only' }, 'Office forecast') : null, shared ? null : h('th', { class: 'wide-only' }, 'Main event')),
       per.flatMap(({ t, visits }) => {
         const open = openTowns.has(t), earlier = visits.length - 1;
         const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); focusAfter = `visits-town-${slug(t)}`; render(); } },
           t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : t;
-        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)),
-          ...(open ? visits.slice(1).map(({ r, n }) => h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n))) : [])];
+        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)), ...mainRow(visits[0]!.n),
+          ...(open ? visits.slice(1).flatMap(({ r, n }) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n)), ...mainRow(n)]) : [])];
       }))),
     h('p', { class: 'note' }, shared ? [h('span', { class: 'label' }, `Main event on ${nights} nights `), mains[0]!, '. '] : null,
       `Open a night for its card${history ? '; a town with earlier visits opens its history' : ''}.`));
@@ -7799,8 +7872,7 @@ function booksFile(): HTMLElement {
   const label = (r: WeekReport) => trendLabel(r.week);
   const two = charted.length >= 2;
   const lineage = lineageTable();
-  return h('div', { class: 'books ledger' }, h('div', { class: 'ledger-sheet' },
-    head, totals,
+  const sections = [
     // The towns the Books were opened for, or else last week's whole circuit (I208).
     booksTowns?.length ? circuitReturns(booksTowns, true) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
     ledgerSection('books-money', 'Weekly accounts', null,
@@ -7820,8 +7892,58 @@ function booksFile(): HTMLElement {
     g.world.presence ? ledgerSection('books-draws', 'Who draws where', null, drawsPanel()) : null,
     recordsSection(),
     lineage ? ledgerSection('books-title', titleOf(game?.world)!.name, null, lineage) : null,
-    scorecard() && g.reviews?.length ? ledgerSection('books-years', 'Past years', null, yearsTable()) : null));
+    scorecard() && g.reviews?.length ? ledgerSection('books-years', 'Past years', null, yearsTable()) : null,
+  ].filter((x): x is HTMLElement => !!x);
+  return h('div', { class: 'books ledger' }, h('div', { class: 'ledger-sheet' }, head, totals, booksJump(sections.map((x) => x.id)), ...sections));
 }
+/**
+ * The Books' jump row (Version 228): a name for each section on the page, in page order. A name lands its section under
+ * the row and focuses its heading. On a phone the row is pinned under the top bar (fitBooksJump); the section being read
+ * is marked (markJump).
+ */
+function booksJump(ids: readonly string[]): HTMLElement {
+  const w = game!.world;
+  const name = (id: string) => (id === 'books-tv' && w.tv ? jumpName(w.tv.station.name, 'TV') : id === 'books-title' && titleOf(w) ? jumpName(titleOf(w)!.name, 'Title') : JUMP_NAMES[id] ?? id);
+  return h('nav', { class: 'books-jump', id: 'books-jump', 'aria-label': 'Books sections' },
+    ids.map((id) => h('button', { class: 'link', id: `jump-${id}`, onclick: () => {
+      document.getElementById(id)?.scrollIntoView({ block: 'start' });
+      document.getElementById(`${id}-title`)?.focus({ preventScroll: true });
+      markJump();
+    } }, name(id))));
+}
+/** Pins the jump row just under whatever bars are pinned at the top, and sets how far a section's heading stops below it. */
+function fitBooksJump(): void {
+  const row = document.getElementById('books-jump'), books = row?.closest<HTMLElement>('.books');
+  if (!row || !books) return;
+  const bars = [...document.querySelectorAll<HTMLElement>('.masthead, .views')].filter((e) => e.getClientRects().length && /sticky|fixed/.test(getComputedStyle(e).position));
+  const top = Math.max(0, ...bars.map((e) => e.offsetHeight + (parseFloat(getComputedStyle(e).top) || 0)));
+  books.style.setProperty('--books-jump-top', `${top}px`);
+  books.style.setProperty('--books-stick', `${(getComputedStyle(row).position === 'sticky' ? top + row.offsetHeight : 0) + 8}px`);
+  markJump();
+}
+/** Marks the section being read in the jump row: the last whose top is above the line just under the row. */
+function markJump(): void {
+  const row = document.getElementById('books-jump');
+  if (!row) return;
+  const line = row.getBoundingClientRect().bottom + 12;
+  const tops = [...row.querySelectorAll<HTMLElement>('button')].map((b) => b.id.replace(/^jump-/, '')).map((id) => ({ id, top: document.getElementById(id)?.getBoundingClientRect().top ?? Infinity }));
+  // At the page's foot every later section is in view: the last one reached is the one being read.
+  const foot = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+  const at = foot && window.scrollY > 0 ? tops.filter((t) => t.top < window.innerHeight).at(-1)?.id ?? null : currentSection(tops, line);
+  for (const b of row.querySelectorAll<HTMLElement>('button')) {
+    if (b.id === `jump-${at}`) {
+      b.setAttribute('aria-current', 'true');
+      // Bring the name into the row's own view sideways; scrollIntoView would also move the page where the row isn't pinned.
+      const rb = row.getBoundingClientRect(), bb = b.getBoundingClientRect();
+      if (bb.left < rb.left) row.scrollLeft -= rb.left - bb.left; else if (bb.right > rb.right) row.scrollLeft += bb.right - rb.right;
+    } else b.removeAttribute('aria-current');
+  }
+}
+let jumpFrame = 0;
+try {
+  window.addEventListener('scroll', () => { if (!jumpFrame) jumpFrame = requestAnimationFrame(() => { jumpFrame = 0; markJump(); }); }, { passive: true });
+  window.addEventListener('resize', () => fitBooksJump());
+} catch { /* no window */ }
 
 /** The Books' Records section, landed on from the paper's record line (D162 part 2). */
 function openRecords(scope: 'season' | 'all' = recordScope): void {
@@ -9041,7 +9163,7 @@ function drawsPanel(): HTMLElement | null {
   const both = draw && breakout && w.wrestlers[draw]?.status === 'active' && w.wrestlers[breakout]?.status === 'active';
   const vs = both ? w.towns.map((t) => ({ t, c: compareDraws(w, C, breakout!, draw!, t.id) })).filter((x) => x.c) : [];
   return h('div', { class: 'stack', id: 'draws' },
-    h('p', { class: 'note' }, 'Each town\'s best main events this week: the wrestler, his best opponent there, and what the town knows of them from television. Heat sells everywhere; what a town has watched on the set sells only where the signal reaches.'),
+    h('p', { class: 'note' }, 'Each town\'s best main events this week: the wrestler, the best opponent there, and what the town knows of them from television. Heat sells everywhere; what a town has watched on the set sells only where the signal reaches.'),
     h('div', { class: 'scroll' }, h('table', { class: 'ledger-table', id: 'draws-table' },
       h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Signal'), h('th', {}, 'Best main event'), h('th', {}, 'Next')),
       draws.map((d) => {
@@ -9071,11 +9193,17 @@ function tvBooks(): HTMLElement | null {
   const lost = !earlier.length && (g.log ?? []).some((e) => e.answers.owner?.television === 'accept' && e.week < tv.offered);
   const reach = Object.entries(tv.station.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]);
   const known = knownOnAir(tv);
-  const rows = (rs: readonly WeekReport[], withYear: boolean) => rs.slice().reverse().map((r) => { const e = r.tv!.episode!; return h('tr', {}, h('td', {}, weekLabel(r.week, withYear)),
-    h('td', { class: 'note' }, airedCell(e, (f) => FINISH_TEXT[f] ?? f, withYear ? r.tv!.station : undefined)),
-    h('td', { class: 'r num' }, e.audience.toFixed(1)), h('td', { class: 'r num' }, signedDollars(e.rights - e.production))); });
+  // Each table is a long list (Version 228): the latest 10 broadcasts, sorted by date, audience or net, then Show all.
+  // On a phone the Week column folds into a line above what aired.
+  type TvRow = ListRow & { r: WeekReport };
+  const tvRows = (rs: readonly WeekReport[]): TvRow[] => rs.map((r) => { const e = r.tv!.episode!; return { key: `tv-${r.week}`, group: r.tv!.station, label: weekLabel(r.week, true), week: r.week, order: 0, values: { audience: e.audience, net: e.rights - e.production }, r }; });
+  const row = (withYear: boolean) => ({ r }: TvRow) => { const e = r.tv!.episode!; return h('tr', { class: 'tv-row', 'data-week': String(r.week), 'data-group': r.tv!.station }, h('td', { class: 'wide-only' }, weekLabel(r.week, withYear)),
+    h('td', { class: 'note tv-aired' }, h('span', { class: 'ph-only' }, weekLabel(r.week, withYear)), airedCell(e, (f) => FINISH_TEXT[f] ?? f, withYear ? r.tv!.station : undefined)),
+    h('td', { class: 'r num' }, e.audience.toFixed(1)), h('td', { class: 'r num' }, signedDollars(e.rights - e.production))); };
   // A fresh header row for each table: one element appended to two tables moves into the second (the TV audit).
-  const head = () => h('tr', {}, h('th', {}, 'Week'), h('th', {}, 'Aired'), h('th', { class: 'r' }, 'Audience'), h('th', { class: 'r' }, 'Net'));
+  const head = () => h('tr', {}, h('th', { class: 'wide-only' }, 'Week'), h('th', {}, 'Aired'), h('th', { class: 'r' }, 'Audience'), h('th', { class: 'r' }, 'Net'));
+  const sorts = [{ key: 'newest', name: 'Newest' }, { key: 'audience', name: 'Audience' }, { key: 'net', name: 'Net' }];
+  const archiveRows = tvRows(aired);
   return h('div', { class: 'stack', id: 'books-tv-body' },
     hasDeal ? h('p', { class: 'ledger-said', id: 'tv-money' }, h('span', { class: 'label' }, live ? 'This deal so far ' : 'The last deal '), `${deal.length} broadcast${deal.length === 1 ? '' : 's'}: production −${dollars(spent)}, fees +${dollars(fees)}, `, h('b', { class: fees - spent >= 0 ? 'up' : 'down' }, signedDollars(fees - spent)),
       h('span', { class: 'note' }, ` · ${tv.status === 'renewed' ? `renewed at ${dollars(tv.fee)} a week` : tv.status === 'passed' ? 'it passed' : tv.status === 'cancelled' ? 'you took it off the air' : `the station's fee ${dollars(tv.pilotFee)} against ${dollars(tv.production)} production a week`}`)) : null,
@@ -9086,13 +9214,13 @@ function tvBooks(): HTMLElement | null {
     known.length ? h('div', { id: 'tv-known' }, h('span', { class: 'label' }, 'Known from television'), knownMark(),
       h('ul', { class: 'plain' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ' · ', knownWhere(k)))))) : knownMark(),
     knownChart(tv),
-    deal.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-table', class: 'ledger-table' }, head(), rows(deal, false))) : null,
+    deal.length ? ledgerList('tv-table', tvRows(deal), { sorts, noun: 'broadcasts', head, row: row(false) }) : null,
     recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's broadcasts ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
     deal.length >= 2 ? h('div', { class: 'trends' }, columnChart('trend-audience', 'Audience by broadcast', deal.map((r) => ({ label: trendLabel(r.week), v: Math.round(r.tv!.episode!.audience * 10) })), false, 'crowd')) : null,
-    earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive' }, h('summary', {}, 'All broadcasts, every deal'),
+    earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive', ...(openDetails.has('tv-archive') ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add('tv-archive'); else openDetails.delete('tv-archive'); } }, h('summary', {}, 'All broadcasts, every deal'),
       h('p', { class: 'ledger-said', id: 'tv-all-money' }, `${aired.length} broadcast${aired.length === 1 ? '' : 's'} across every deal: production −${dollars(all.spent)}, fees +${dollars(all.fees)}, `, h('b', { class: all.fees - all.spent >= 0 ? 'up' : 'down' }, signedDollars(all.fees - all.spent))),
       lost ? h('p', { class: 'note', id: 'tv-lost' }, 'An earlier deal\'s broadcasts were saved by an older version that didn\'t keep them: they aren\'t listed or counted here.') : null,
-      aired.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-all', class: 'ledger-table' }, head(), rows(aired, true))) : null) : null);
+      aired.length ? ledgerList('tv-all', archiveRows, { sorts, noun: 'broadcasts', head, row: row(true), group: groupChoices(archiveRows).length > 1 ? { label: 'Station', all: 'All stations' } : undefined }) : null) : null);
 }
 
 /** The Vacant Belt's two men (D177): the scenario's ids, while they're still on the roster. */

@@ -653,6 +653,18 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     if (!/December's budget is committed|is the new champion|is vacant/.test(recap)) return;
   }
 }
+/** The Books at the end of a written season (Version 228): the scenario played ahead to its year review, then the Books. */
+async function booksAtYearEnd(page, scen = '#scenario-road-to-december') {
+  await page.click('#new-game');
+  await page.click(scen);
+  await page.click('#start-scenario');
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+  await playAheadTo(page);
+  await page.click('#tab-books');
+  await page.waitForSelector('#view-books', { timeout: 30000 });
+  await page.waitForTimeout(300);
+}
 /** The Cards' bar keeps Review changes and Restore the booker's card under More… (D191): open it first. */
 async function more(page) { if (await page.$('#cards-more:not([open])')) await page.click('#cards-more > summary'); }
 /** Load Game (D229): a save's own buttons show once it is picked. Picks the first row whose label, week and step match
@@ -3512,9 +3524,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const booksHead = await page.$$eval('#books-table th', (els) => els.map((e) => e.textContent).join());
     const crowdCell = await page.$eval('#books-table tr:nth-child(2) td:nth-child(2)', (e) => e.textContent);
     await page.click('#occupancy-table summary');
-    const occRows = await page.$$eval('#occupancy-table tr', (els) => els.slice(1).map((e) => e.textContent));
+    // The table shows the latest 10 nights first (Version 228): Show all, then each row's visible text.
+    if (await page.$('#occupancy-table-more')) await page.click('#occupancy-table-more');
+    const occRows = await page.$$eval('#occupancy-table tr', (els) => els.slice(1).map((e) => e.innerText.trim()));
     const svgName = await page.$eval('#trend-occupancy svg', (e) => e.getAttribute('aria-label'));
-    check(booksHead === 'Week,Paid,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\d+%$/.test(t)) && /table below/.test(svgName),
+    check(booksHead === 'Week,Paid,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\s*\d+%$/.test(t)) && /table below/.test(svgName),
       `the Books table has the crowd, and the heatmap's values are a table too (${occRows.length} rows: ${occRows[0]})`);
     check(/^Expected crowd with this card: about [\d,]+–[\d,]+ on the loop\. Ranges are based on recent weeks' cards\.$/.test(stock.trim()) && /the same draw as the booker's card/.test(lengthOnly) && /against [\d,]+–[\d,]+ with the booker's \((about the same|[+−]\d+%)\)/.test(moved)
       && figs.join() === 'trend-gate,trend-net,trend-crowd,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && chartScale <= 1.3 && errors.length === 0,
@@ -7162,7 +7176,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#tab-home');
       const goal = await page.$eval('#tv-goals .goal', (e) => e.textContent).catch(() => '');
       await page.click('#tab-books');
-      const b = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: [...document.querySelectorAll('#tv-table tr')].map((r) => r.textContent),
+      // The deal's table shows its latest 10 (Version 228): Show all first, to read every broadcast.
+      if (await page.raw.$('#tv-table-more')) await page.click('#tv-table-more');
+      const b = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: [...document.querySelectorAll('#tv-table tr')].map((r) => r.innerText),
         mean: document.querySelector('#tv-judged-mean')?.textContent ?? '', need: document.querySelector('#tv-need')?.textContent ?? '', known: document.querySelector('#tv-known')?.textContent ?? '',
         auditions: document.querySelectorAll('#tv-auditions-table tr').length }));
       await page.click('#tab-home');
@@ -9235,7 +9251,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#tab-books');
       const books = (await page.textContent('#tv-network').catch(() => '')) ?? '';
       // The TV audit: each of the hour's broadcasts lists both its bouts in the Books.
-      const tvRows = await page.$$eval('#tv-table tr', (rs) => rs.map((r) => r.children[1]?.textContent ?? ''));
+      if (await page.raw.$('#tv-table-more')) await page.click('#tv-table-more');
+      const tvRows = await page.$$eval('#tv-table tr', (rs) => rs.map((r) => r.children[1]?.innerText.trim() ?? ''));
       await toWeek(page);
       await playAheadTo(page, '', '#end-goals');
       for (let k = 0; k < 12 && !(await page.$('#end-goals')); k++) {
@@ -9261,7 +9278,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
-        && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 2 && tvRows[0] === 'Aired' && tvRows.slice(1).every((r) => (r.match(/ vs /g) ?? []).length === 2)
+        && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 2 && /^aired$/i.test(tvRows[0]) && tvRows.slice(1).every((r) => (r.match(/ vs /g) ?? []).length === 2)
         && narrow.page <= 390 && narrow.report <= 390 && narrow.amounts
         && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line and both of each hour's bouts; the finale with the accountant's report (fitting a phone) and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, tvRows, end, narrow, errors })})`);
@@ -18009,6 +18026,373 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.start.table && out.start.cols === 5 && out.start.btn < 44 && out.matchups.table && out.matchups.cols === 7 && out.matchups.btn < 44
       && out.finish.head && out.errors.length === 0 && out.errors2.length === 0;
     check(ok, `the desktop at 1440 px is as before (${JSON.stringify(out)})`);
+  }
+  // 291. The Books' jump row (Version 228): a row of section names under the Books' head, in page order, pinned under the
+  // top bar on a phone and unpinned on a desktop. A name lands its section's heading just under the row and focuses it;
+  // the section being read is marked; the Records link from the promotion's card lands under the row too.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await booksAtYearEnd(page);
+    const rowBox = () => page.evaluate(() => { const r = document.getElementById('books-jump'); const b = r?.getBoundingClientRect(); return b ? { top: Math.round(b.top), bottom: Math.round(b.bottom) } : null; });
+    out.names = await page.$$eval('#books-jump button', (bs) => bs.map((b) => b.textContent.trim()));
+    out.order = await page.evaluate(() => [...document.querySelectorAll('#view-books section.ledger-sec')].map((s) => s.id).join());
+    out.ids = await page.$$eval('#books-jump button', (bs) => bs.map((b) => b.id.replace(/^jump-/, '')).join());
+    out.label = await page.getAttribute('#books-jump', 'aria-label');
+    out.pos = await page.$eval('#books-jump', (e) => getComputedStyle(e).position);
+    out.tall = await page.$$eval('#books-jump button', (bs) => Math.min(...bs.map((b) => b.getBoundingClientRect().height)));
+    out.lands = [];
+    for (const id of out.ids.split(',')) {
+      await page.click(`#jump-${id}`);
+      await page.waitForTimeout(450);
+      const row = await rowBox();
+      const at = await page.evaluate((x) => ({ focus: document.activeElement?.id ?? '', top: Math.round(document.getElementById(`${x}-title`).getBoundingClientRect().top),
+        current: [...document.querySelectorAll('#books-jump [aria-current="true"]')].map((b) => b.id), scrollMax: document.documentElement.scrollHeight - window.innerHeight - window.scrollY }), id);
+      // A section near the page's end can't scroll its heading up to the row: it is in view below it.
+      out.lands.push({ id, focus: at.focus === `${id}-title`, top: at.top, row: row?.bottom, ok: at.top >= row.bottom - 1 && (at.top < row.bottom + 60 || at.scrollMax < 2), current: at.current.join() === `jump-${id}` || at.scrollMax < 2 });
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    const top0 = await rowBox();
+    await page.evaluate(() => window.scrollBy(0, 2000));
+    await page.waitForTimeout(300);
+    out.pinned = await page.evaluate(() => {
+      const r = document.getElementById('books-jump').getBoundingClientRect();
+      const bars = [...document.querySelectorAll('.masthead, .views')].filter((e) => e.getClientRects().length && /sticky|fixed/.test(getComputedStyle(e).position)).map((e) => e.getBoundingClientRect().bottom);
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(Math.max(0, ...bars)) };
+    });
+    out.top0 = top0;
+    // The Records link on the promotion's card lands the Records under the row.
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promo-records', { timeout: 10000 });
+    await page.click('#promo-records');
+    await page.waitForTimeout(500);
+    out.records = await page.evaluate(() => ({ focus: document.activeElement?.id ?? '', top: Math.round(document.getElementById('books-records-title').getBoundingClientRect().top), row: Math.round(document.getElementById('books-jump').getBoundingClientRect().bottom) }));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(350);
+    out.wide = await page.$eval('#books-jump', (e) => ({ pos: getComputedStyle(e).position, shown: e.getClientRects().length > 0 }));
+    out.errors = errors; await ctx.close();
+    const ok = out.names.length >= 4 && out.names.slice(0, 2).join() === 'Returns,Accounts' && out.names.includes('Records') && out.ids === out.order
+      && out.label === 'Books sections' && out.pos === 'sticky' && out.tall >= 44
+      && out.lands.every((l) => l.focus && l.ok && l.current)
+      && Math.abs(out.pinned.top - out.pinned.bar) <= 1 && out.pinned.bottom > out.pinned.top
+      && out.records.focus === 'books-records-title' && out.records.top >= out.records.row - 1
+      && out.wide.pos === 'static' && out.wide.shown && errors.length === 0;
+    check(ok, `the Books' jump row lands each section under it (${JSON.stringify(out)})`);
+  }
+  // 292. The occupancy table as a long list (Version 228): inside its fold, a Town picker (All towns, then each town once)
+  // and a Sort picker (Newest, Fullest, Most seats) over the latest 10 nights, then "Show all N". A town keeps all of its
+  // nights; the fold's summary names it; Show all goes back to 10 when a picker changes, and the town to All when the
+  // Books are reopened (the sort stays). At 320 px two columns, the week under the town and the percent under the seats;
+  // at 1440 px four. The grid and the week's fullest house never change with the list.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await booksAtYearEnd(page);
+    const cells0 = (await page.$$('#trend-occupancy .tc-cell')).length, fullest0 = await page.textContent('#fig-fullest');
+    await page.click('#occupancy-table summary');
+    const read = () => page.evaluate(() => ({
+      rows: [...document.querySelectorAll('#occupancy-rows tr.occ-row')].map((r) => ({ g: r.dataset.group, w: Number(r.dataset.week), f: Number(r.dataset.fill), s: Number(r.dataset.seats) })),
+      more: document.getElementById('occupancy-table-more')?.textContent ?? null, count: document.getElementById('occupancy-table-count')?.textContent ?? '',
+      summary: document.querySelector('#occupancy-table > summary')?.textContent ?? '', focus: document.activeElement?.id ?? '' }));
+    const down = (xs) => xs.every((x, i) => i === 0 || xs[i - 1] >= x);
+    out.groups = await page.$$eval('#occupancy-table-group option', (os) => os.map((o) => o.textContent));
+    out.sorts = await page.$$eval('#occupancy-table-sort option', (os) => os.map((o) => o.textContent)).then((x) => x.join());
+    out.tall = await page.$$eval('#occupancy-table select', (ss) => Math.min(...ss.map((x) => x.getBoundingClientRect().height)));
+    const first = await read();
+    out.first = { n: first.rows.length, more: first.more, count: first.count, newest: down(first.rows.map((r) => r.w)) };
+    await page.selectOption('#occupancy-table-sort', 'fullest');
+    out.fullest = down((await read()).rows.map((r) => r.f));
+    await page.selectOption('#occupancy-table-sort', 'seats');
+    out.seats = down((await read()).rows.map((r) => r.s));
+    const town = out.groups[1];
+    await page.selectOption('#occupancy-table-group', { label: town });
+    const t = await read();
+    out.town = { mine: t.rows.length > 0 && t.rows.every((r) => r.g === town), summary: t.summary.trim(), count: t.count, focus: t.focus };
+    await page.selectOption('#occupancy-table-group', '');
+    await page.selectOption('#occupancy-table-sort', 'newest');
+    const total = Number((await read()).more?.match(/\d+/)?.[0] ?? 0);
+    await page.click('#occupancy-table-more');
+    const all = await read();
+    out.all = { n: all.rows.length, total, more: all.more, focus: all.focus, row11: await page.evaluate(() => document.querySelectorAll('#occupancy-rows tr.occ-row')[10]?.querySelector('button')?.id ?? '') };
+    await page.selectOption('#occupancy-table-sort', 'fullest');
+    out.back10 = (await read()).rows.length;
+    // A town set, then the Books reopened: All towns, the sort kept, 10 rows.
+    await page.selectOption('#occupancy-table-group', { label: town });
+    await page.click('#tab-home');
+    await page.click('#tab-books');
+    await page.waitForTimeout(300);
+    if (!(await page.$('#occupancy-table[open]'))) await page.click('#occupancy-table summary');
+    out.reopen = { group: await page.$eval('#occupancy-table-group', (x) => x.value), sort: await page.$eval('#occupancy-table-sort', (x) => x.value), n: (await read()).rows.length, summary: (await read()).summary.trim() };
+    // The Records link reopens the Books too.
+    await page.selectOption('#occupancy-table-group', { label: town });
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promo-records', { timeout: 10000 });
+    await page.click('#promo-records');
+    await page.waitForTimeout(300);
+    if (!(await page.$('#occupancy-table[open]'))) await page.click('#occupancy-table summary');
+    out.records = await page.$eval('#occupancy-table-group', (x) => x.value);
+    const fit = async (w) => {
+      await page.setViewportSize({ width: w, height: 844 });
+      await page.waitForTimeout(300);
+      return page.evaluate(() => {
+        const t = document.getElementById('occupancy-rows'), box = t.closest('.scroll') ?? t.parentElement, r = t.querySelector('tr.occ-row');
+        const shown = (e) => !!e && e.getClientRects().length > 0;
+        return { cols: [...r.cells].filter(shown).length, fits: t.scrollWidth <= box.clientWidth + 1 && box.scrollWidth <= box.clientWidth + 1,
+          week: shown(r.querySelector('td .ph-only')) ? r.querySelector('td .ph-only').textContent : '', pct: [...r.querySelectorAll('td .ph-only')].filter(shown).map((e) => e.textContent).join('|'),
+          page: document.documentElement.scrollWidth <= window.innerWidth };
+      });
+    };
+    out.w320 = await fit(320);
+    out.w1440 = await fit(1440);
+    out.cells = (await page.$$('#trend-occupancy .tc-cell')).length === cells0 && (await page.textContent('#fig-fullest')) === fullest0;
+    out.errors = errors; await ctx.close();
+    const ok = out.groups[0] === 'All towns' && out.groups.length >= 3 && new Set(out.groups).size === out.groups.length && out.sorts === 'Newest,Fullest,Most seats' && out.tall >= 44
+      && out.first.n === 10 && /^Show all \d+$/.test(out.first.more ?? '') && /^Showing 10 of \d+ nights\.$/.test(out.first.count) && out.first.newest && out.fullest && out.seats
+      && out.town.mine && out.town.summary === `Occupancy as a table · ${out.groups[1]}` && /^Showing (all \d+|\d+ of \d+|the 1) night/.test(out.town.count) && out.town.focus === 'occupancy-table-group'
+      && out.all.n === out.all.total && out.all.total > 10 && out.all.more === null && out.all.focus === out.all.row11 && out.all.row11 !== '' && out.back10 === 10
+      && out.reopen.group === '' && out.reopen.sort === 'fullest' && out.reopen.n === 10 && out.reopen.summary === 'Occupancy as a table' && out.records === ''
+      && out.w320.cols === 2 && out.w320.fits && out.w320.page && out.w320.week !== '' && /%/.test(out.w320.pct) && out.w1440.cols === 4 && out.w1440.fits && out.w1440.pct === ''
+      && out.cells && errors.length === 0;
+    check(ok, `the occupancy table filters by town, sorts and shows the latest 10 (${JSON.stringify(out)})`);
+  }
+  // 293. The TV ledgers as long lists (Version 228): Channel 6 at week 38, the deal's table has a Sort picker (Newest,
+  // Audience, Net) over its latest 10 broadcasts, a count and "Show all N"; the deal's money line counts every broadcast
+  // whatever the list shows. At 320 px the Week column folds into a line above what aired, and the table fits. The
+  // archive, when there is one, has its own picker, a Station picker only when it holds more than one station, and its
+  // own money line unchanged.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w38');
+    await page.waitForSelector('#test-banner', { timeout: 240000 });
+    await page.click('#tab-books');
+    await page.waitForSelector('#tv-table', { timeout: 10000 });
+    const read = (id) => page.evaluate((id) => ({
+      rows: [...document.querySelectorAll(`#${id} tr.tv-row`)].map((r) => ({ w: Number(r.dataset.week), aud: Number(r.cells[2].innerText.trim()), net: Number(r.cells[3].innerText.trim().replace(/[$,]/g, '').replace('−', '-').replace('+', '')) })),
+      more: document.getElementById(`${id}-more`)?.textContent ?? null, count: document.getElementById(`${id}-count`)?.textContent ?? '', focus: document.activeElement?.id || document.activeElement?.tagName || '' }), id);
+    const down = (xs) => xs.every((x, i) => i === 0 || xs[i - 1] >= x);
+    const money0 = await page.textContent('#tv-money');
+    out.sorts = await page.$$eval('#tv-table-sort option', (os) => os.map((o) => o.textContent)).then((x) => x.join());
+    out.group = !!(await page.raw.$('#tv-table-group'));
+    const first = await read('tv-table');
+    out.first = { n: first.rows.length, more: first.more, count: first.count, newest: down(first.rows.map((r) => r.w)) };
+    await page.selectOption('#tv-table-sort', 'audience');
+    const aud = await read('tv-table');
+    out.audience = { down: down(aud.rows.map((r) => r.aud)), focus: aud.focus };
+    await page.selectOption('#tv-table-sort', 'net');
+    out.net = down((await read('tv-table')).rows.map((r) => r.net));
+    await page.selectOption('#tv-table-sort', 'newest');
+    const total = Number(first.more?.match(/\d+/)?.[0] ?? 0);
+    if (first.more) await page.click('#tv-table-more');
+    const all = await read('tv-table');
+    out.all = { n: all.rows.length, total, more: all.more, count: all.count, focus: all.focus };
+    out.money = (await page.textContent('#tv-money')) === money0;
+    out.deal = Number(money0.match(/(\d+) broadcasts?:/)?.[1] ?? -1);
+    // The archive, when an earlier deal left one.
+    if (await page.raw.$('#tv-archive')) {
+      await page.click('#tv-archive summary');
+      const am0 = await page.textContent('#tv-all-money');
+      const stations = await page.$$eval('#tv-all tr.tv-row', (rs) => new Set(rs.map((r) => r.dataset.group)).size);
+      out.archive = { sort: !!(await page.raw.$('#tv-all-sort')), group: !!(await page.raw.$('#tv-all-group')), stations };
+      await page.selectOption('#tv-all-sort', 'audience');
+      if (await page.raw.$('#tv-all-more')) await page.click('#tv-all-more');
+      out.archive.money = (await page.textContent('#tv-all-money')) === am0;
+    }
+    const fit = async (w) => {
+      await page.setViewportSize({ width: w, height: 844 });
+      await page.waitForTimeout(300);
+      return page.evaluate(() => {
+        const t = document.getElementById('tv-table'), box = t.closest('.scroll') ?? t.parentElement, r = t.querySelector('tr.tv-row');
+        const shown = (e) => !!e && e.getClientRects().length > 0;
+        const line = r.cells[1].querySelector('.ph-only');
+        return { weekCol: shown(r.cells[0]), head: shown(t.rows[0].cells[0]), line: shown(line) ? line.textContent : '', first: r.cells[1].firstElementChild === line,
+          fits: t.scrollWidth <= box.clientWidth + 1 && box.scrollWidth <= box.clientWidth + 1, page: document.documentElement.scrollWidth <= window.innerWidth };
+      });
+    };
+    out.w320 = await fit(320);
+    out.w1440 = await fit(1440);
+    out.errors = errors; await ctx.close();
+    const ok = out.sorts === 'Newest,Audience,Net' && !out.group && out.deal > 10
+      && out.first.n === 10 && out.first.more === `Show all ${out.deal}` && out.first.count === `Showing 10 of ${out.deal} broadcasts.` && out.first.newest
+      && out.audience.down && out.audience.focus === 'tv-table-sort' && out.net
+      && out.all.n === out.deal && out.all.more === null && out.all.count === `Showing all ${out.deal} broadcasts.` && out.money
+      && (!out.archive || (out.archive.sort && out.archive.group === (out.archive.stations > 1) && out.archive.money))
+      && !out.w320.weekCol && !out.w320.head && out.w320.line !== '' && out.w320.first && out.w320.fits && out.w320.page
+      && out.w1440.weekCol && out.w1440.line === '' && out.w1440.fits && errors.length === 0;
+    check(ok, `the TV ledgers sort and show the latest 10 broadcasts (${JSON.stringify(out)})`);
+  }
+  // 294. Every Books ledger fits from 320 px (Version 228). On Road at the year's end (a town's history open, the
+  // occupancy table open) and on Channel 6 at week 38 (Who draws where, the TV tables), at 320, 360, 375, 390 and 430 px
+  // every table under the Books fits its box and the page, and nothing in a cell runs out of it. At 390 px the Circuit
+  // returns put the ticket under the house strip, the forecast under the night, and (with no main event shared) the main
+  // event on a row of its own; at 1440 px they keep their columns, the payroll its three and the draws table its four.
+  {
+    const out = { road: {}, c6: {} };
+    const TABLES = '.visits-table, #books-table, #payroll-table, #occupancy-rows, #tv-table, #tv-all, #draws-table, #lineage-table, #years-table, #books-records table';
+    const fitAll = async (page, w) => {
+      await page.setViewportSize({ width: w, height: 844 });
+      await page.waitForTimeout(250);
+      return page.evaluate((sel) => {
+        const inside = (a, b) => a.left >= b.left - 0.5 && a.right <= b.right + 0.5;
+        const shown = (e) => e.getClientRects().length > 0;
+        const bad = [];
+        const tables = [...document.querySelectorAll('#view-books ' + sel.split(', ').join(', #view-books '))].filter(shown);
+        for (const t of tables) {
+          const name = t.id || t.className.split(' ')[0], box = t.closest('.scroll') ?? t.parentElement;
+          if (t.scrollWidth > t.clientWidth + 1 || box.scrollWidth > box.clientWidth + 1) bad.push(`${name}:wide ${t.scrollWidth}/${box.clientWidth}`);
+          for (const c of t.querySelectorAll('td, th')) {
+            if (!shown(c)) continue;
+            if (c.scrollWidth > c.clientWidth + 1) { bad.push(`${name}:cell ${c.textContent.trim().slice(0, 24)}`); continue; }
+            const cb = c.getBoundingClientRect();
+            const out = [...c.querySelectorAll('*')].find((e) => shown(e) && e.tagName !== 'title' && !inside(e.getBoundingClientRect(), cb));
+            if (out) bad.push(`${name}:spill ${out.textContent.trim().slice(0, 24)}`);
+          }
+        }
+        return { n: tables.length, names: tables.map((t) => t.id || t.className.split(' ')[0]), bad: [...new Set(bad)].slice(0, 12), page: document.documentElement.scrollWidth <= window.innerWidth };
+      }, TABLES);
+    };
+    const sweep = async (page) => { const r = {}; for (const w of [320, 360, 375, 390, 430]) r[w] = await fitAll(page, w); return r; };
+    // Road at the year's end.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await booksAtYearEnd(page);
+      const toggle = await page.raw.$('.visits-table .town-toggle');
+      if (toggle) await toggle.click();
+      if (await page.raw.$('#occupancy-table summary')) await page.click('#occupancy-table summary');
+      out.road.history = !!(await page.raw.$('.visits-table tr.history'));
+      out.road.fit = await sweep(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(250);
+      out.road.phone = await page.evaluate(() => {
+        const t = document.querySelector('.visits-table'), r = t.querySelector('tr.town-row');
+        const shown = (e) => !!e && e.getClientRects().length > 0;
+        const house = r.querySelector('td.house'), strip = house?.firstElementChild, tick = house?.querySelector('.ph-only');
+        const when = r.querySelector('td.when'), btn = when?.querySelector('button'), fc = when?.querySelector('.ph-only');
+        const heads = [...t.rows[0].cells].map((c) => c.textContent);
+        const mainCol = heads.includes('Main event');
+        const next = r.nextElementSibling;
+        return { tick: shown(tick) && tick.getBoundingClientRect().top >= strip.getBoundingClientRect().bottom - 1 ? tick.textContent : '',
+          fc: !heads.includes('Office forecast') || (shown(fc) && fc.getBoundingClientRect().top >= btn.getBoundingClientRect().bottom - 1), mainCol,
+          ph: !mainCol || (!!next && next.matches('tr.ph-row') && shown(next) && next.cells.length === 1 && next.cells[0].colSpan === [...r.cells].filter(shown).length && next.textContent.includes(' vs ')) };
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.waitForTimeout(250);
+      out.road.wide = await page.evaluate(() => ({ heads: [...document.querySelector('.visits-table').rows[0].cells].filter((c) => c.getClientRects().length).map((c) => c.textContent).join(),
+        phRows: [...document.querySelectorAll('.visits-table tr.ph-row')].filter((r) => r.getClientRects().length).length,
+        payroll: [...document.querySelector('#payroll-table').rows[0].cells].length }));
+      out.road.errors = errors; await ctx.close();
+    }
+    // Channel 6 at week 38.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.click('#playtests summary');
+      await page.click('#playtest-open-c6-w38');
+      await page.waitForSelector('#test-banner', { timeout: 240000 });
+      await page.click('#tab-books');
+      await page.waitForSelector('#view-books', { timeout: 10000 });
+      out.c6.fit = await sweep(page);
+      // Where the nights don't share a main event, on a phone each visit has a row of its own for it; where they do, none.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(250);
+      out.c6.ph = await page.evaluate(() => {
+        const shown = (e) => !!e && e.getClientRects().length > 0;
+        const rows = [...document.querySelectorAll('.visits-table tr.town-row, .visits-table tr.history')].filter(shown);
+        return { rows: rows.length, none: !document.querySelector('.visits-table tr.ph-row'), ok: rows.every((r) => { const n = r.nextElementSibling; return !!n && n.matches('tr.ph-row') && shown(n) && n.cells[0].colSpan === [...r.cells].filter(shown).length && / vs |—/.test(n.textContent); }) };
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.waitForTimeout(250);
+      out.c6.draws = await page.evaluate(() => [...(document.querySelector('#draws-table')?.rows[0]?.cells ?? [])].filter((c) => c.getClientRects().length).length);
+      out.c6.wide = await page.evaluate(() => ({ heads: [...document.querySelector('.visits-table').rows[0].cells].filter((c) => c.getClientRects().length).map((c) => c.textContent).join(),
+        phRows: [...document.querySelectorAll('.visits-table tr.ph-row')].filter((r) => r.getClientRects().length).length }));
+      out.c6.errors = errors; await ctx.close();
+    }
+    const fits = (f) => Object.values(f).every((x) => x.bad.length === 0 && x.page && x.n >= 3);
+    const ok = fits(out.road.fit) && fits(out.c6.fit) && out.road.fit[320].names.includes('visits-table') && out.road.fit[320].names.includes('payroll-table')
+      && out.c6.fit[320].names.includes('draws-table') && out.c6.fit[320].names.includes('tv-table') && out.road.history
+      && /^\$\d/.test(out.road.phone.tick) && out.road.phone.fc && out.road.phone.ph
+      && /^Town,Night,House,Ticket(,Office forecast)?(,Main event)?$/.test(out.road.wide.heads) && out.road.wide.phRows === 0 && out.road.wide.payroll === 3 && out.c6.draws === 4
+      && out.c6.ph.rows > 0 && (/,Main event$/.test(out.c6.wide.heads) ? out.c6.ph.ok : out.c6.ph.none) && out.c6.wide.phRows === 0
+      && out.road.errors.length === 0 && out.c6.errors.length === 0;
+    check(ok, `every Books ledger fits from 320 px (${JSON.stringify(out)})`);
+  }
+
+  // 295. The Books scroll freely above 760 px, and the TV archive stays open (Version 228's final review). Where the jump
+  // row isn't pinned (a desktop at 1440 px, a phone on its side at 844 px), marking the section being read never moves the
+  // page: a scroll stays where it was put, and a jump name lands its heading on screen. On a Television Bids save whose
+  // earlier deal left an archive, the archive's own Sort keeps the fold open and focus on the picker.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w38');
+    await page.waitForSelector('#test-banner', { timeout: 240000 });
+    await page.click('#tab-books');
+    await page.waitForSelector('#books-jump', { timeout: 10000 });
+    const at = () => page.evaluate(() => Math.round(window.scrollY));
+    out.wide = {};
+    await page.evaluate(() => window.scrollTo(0, 2500));
+    await page.waitForTimeout(400);
+    out.wide.scroll = await at();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.mouse.move(700, 500);
+    await page.mouse.wheel(0, 1600);
+    await page.waitForTimeout(500);
+    out.wide.wheel = await at();
+    const last = await page.$$eval('#books-jump button', (bs) => bs.at(-1).id.replace(/^jump-/, ''));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.click(`#jump-${last}`);
+    await page.waitForTimeout(500);
+    out.wide.land = await page.evaluate((x) => { const t = document.getElementById(`${x}-title`).getBoundingClientRect().top; return { top: Math.round(t), seen: t >= 0 && t < window.innerHeight, focus: document.activeElement?.id === `${x}-title` }; }, last);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await page.waitForTimeout(400);
+    out.side = await at();
+    out.errors = errors; await ctx.close();
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8');
+      await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#tab-books');
+      await page.waitForSelector('#books-tv-body', { timeout: 30000, state: 'attached' });
+      out.archive = { there: !!(await page.raw.$('#tv-archive')) };
+      if (out.archive.there) {
+        await page.raw.click('#tv-archive summary');
+        await page.raw.waitForSelector('#tv-all-sort', { timeout: 5000 });
+        // The picker is in the page while the fold is shut, so let the fold's toggle event land before the change re-renders it.
+        await page.waitForTimeout(300);
+        const opts = await page.evaluate(() => [...document.querySelectorAll('#tv-all-sort option')].map((o) => o.value));
+        await page.evaluate((v) => { const s = document.getElementById('tv-all-sort'); s.focus(); s.value = v; s.dispatchEvent(new window.Event('change', { bubbles: true })); }, opts[1]);
+        await page.waitForTimeout(300);
+        out.archive.after = await page.evaluate(() => ({ open: document.getElementById('tv-archive')?.open ?? null, focus: document.activeElement?.id ?? '' }));
+        const more = await page.evaluate(() => { const b = document.getElementById('tv-all-more'); return b ? (document.getElementById('tv-archive')?.open && b.getClientRects().length ? 'shown' : 'hidden') : 'none'; });
+        if (more === 'shown') {
+          await page.raw.click('#tv-all-more');
+          await page.waitForTimeout(300);
+          out.archive.more = await page.evaluate(() => document.getElementById('tv-archive')?.open ?? null);
+        } else out.archive.more = more;
+      }
+      out.archiveErrors = errors; await ctx.close();
+    }
+    const ok = out.wide.scroll >= 2400 && out.wide.wheel >= 1200 && out.wide.land.seen && out.wide.land.focus && out.side >= 1400
+      && out.archive.there && out.archive.after.open === true && out.archive.after.focus === 'tv-all-sort' && (out.archive.more === true || out.archive.more === 'none')
+      && out.errors.length === 0 && out.archiveErrors.length === 0;
+    check(ok, `the Books scroll freely above 760 px and the TV archive stays open (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();
