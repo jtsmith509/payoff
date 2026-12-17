@@ -124,9 +124,9 @@ export function emptyDeskLine(lastSaturday: string | null): string {
 }
 
 /** Stan's belt letter (Promotion Mode §5.3): null before the story's introduction week. `town` is the promotion's home town. */
-export function beltLetter(o: { week: number; window: StoryWindow; earned: boolean; filed: boolean; town?: string; date?: string; booker?: string; promoter?: string; office?: string }): DeskLetter | null {
+export function beltLetter(o: { week: number; window: StoryWindow; earned: boolean; filed: boolean; town: string; date?: string; booker?: string; promoter?: string; office?: string }): DeskLetter | null {
   if (o.week < o.window.introduction) return null;
-  const heading = `A belt for ${o.town ?? 'Harbor City'}?`;
+  const heading = `A belt for ${o.town}?`;
   const body = o.earned ? 'Earned for your next promotion'
     : 'Stan has sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.';
   const actions = o.earned ? [{ id: 'again', label: 'Play it again' }, { id: 'new-promotion', label: 'Start a new promotion' }]

@@ -3477,7 +3477,8 @@ const territoryLine = () => {
  * deleted for it; the player exports what they have, or clears something in Load Game (each delete asked twice).
  */
 function noRoomPanel(): HTMLElement {
-  const text = readAuto() ?? readStory();
+  // A game open on the page is the current game: its memory is what Export hands over (a failed write left the stored copy older).
+  const text = game ? saveText(game) : readAuto() ?? readStory();
   let info: SaveInfo | null = null;
   try { if (text) info = infoOf(JSON.parse(text)); } catch { /* nothing to export by name */ }
   return h('div', { class: 'stack', id: 'no-room', role: 'alert', tabindex: -1 },
@@ -7927,6 +7928,8 @@ function returnPoint(): { id: string; name: string; week: number } | null {
 }
 /** Back to the promotion from a story: the story is kept as it is, the promotion loads as it was saved, the return point is used up. */
 function backToPromotion(rp: { id: string }): void {
+  // With no game open (a fresh page, the title) there is nothing to save or leave: load it directly.
+  if (!game) { loadAutoRow(PROMO_PREFIX + rp.id); return; }
   leaveFinale(() => loadAutoRow(PROMO_PREFIX + rp.id));
 }
 /** A letter's reply slip (audit pass 2): the answer's own controls while it's open, its stamp once it's answered. */

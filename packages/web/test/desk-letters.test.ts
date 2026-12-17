@@ -118,7 +118,7 @@ describe('emptyDeskLine', () => {
 });
 
 describe('beltLetter (Promotion Mode, Task 7)', () => {
-  const o = { window: FIRST_CHAMPION_WINDOW, earned: false, filed: false };
+  const o = { window: FIRST_CHAMPION_WINDOW, earned: false, filed: false, town: 'Harbor City' };
   it('week 2: the fixed words and both actions', () => {
     const l = beltLetter({ ...o, week: 2 })!;
     expect(l).toMatchObject({ key: 'belt', kind: 'belt', waiting: true, owed: false, stamp: null });

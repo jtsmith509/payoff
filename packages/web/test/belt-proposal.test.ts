@@ -64,7 +64,7 @@ describe('proposalLetter', () => {
   it('never shows beside the zero-win belt letter', () => {
     for (const career of [earned, zero]) for (const week of [1, 2, 3, 4, 9]) {
       const a = proposalLetter({ ...base, career, week });
-      const b = beltLetter({ week, window: career.window, earned: false, filed: false });
+      const b = beltLetter({ week, window: career.window, earned: false, filed: false, town: 'Harbor City' });
       // beltLetter is only drawn for a world lacking championships; the proposal only for one that has them.
       const beltDrawn = b !== null && !career.features.includes('championships');
       expect(a !== null && beltDrawn).toBe(false);
