@@ -115,7 +115,7 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
-import { type BoardView, filtersLabel, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, viewOf } from './phone-rows';
+import { type BoardView, filtersLabel, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, TALENT_VIEW_KEY, TALENT_VIEWS, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
 
@@ -5522,6 +5522,8 @@ function feudStartPanel(): HTMLElement {
   interface StartRow { a: string; b: string; cooling?: true; p: FbPair; heat: number | null; fit: ReturnType<typeof pairFit> }
   const rows: StartRow[] = pairs.map((x) => { const p = fbPair(pv, x.a, x.b); return { ...x, p, heat: pv.pairs.get(pairKeyOf(x.a, x.b))?.estHeat ?? null, fit: pairFit(pv, [x.a, x.b]) }; });
   const f = st.form;
+  const pairCell = (r: StartRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null));
+  const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; focusAfter = 'feud-start-go'; render(); } }, 'Start');
   return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
     h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
     h('p', { class: 'note' }, feudRulesOn() ? 'Pairs that aren\'t feuding, in the same division and both able to work. Starting one declares it this week; the booker books it every week to the ending you choose.' : 'Pairs that aren\'t feuding, in the same division and both able to work. The booker books it every week to the ending you choose.'),
@@ -5530,13 +5532,18 @@ function feudStartPanel(): HTMLElement {
       h('div', { class: 'fp-head' }, pairFaces(f.a, f.b, 22), h('b', {}, `${nameOf(f.a)} vs ${nameOf(f.b)}`)),
       feudChoices(f, { id: 'feud-start-go', label: 'Start this feud', go: () => startFeud(f), cancel: () => { st.form = null; focusAfter = 'feud-start-title'; render(); }, cancelId: 'feud-start-cancel' })) : null,
     simTable<StartRow>('feud-start-table', rows, [
-      { key: 'pair', label: 'Pair', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: (r) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null)) },
+      { key: 'pair', label: 'Pair', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: pairCell },
       { key: 'heat', label: 'Heat', title: 'Their heat now, the booker\'s estimate', sort: (x, y) => (x.heat ?? 0) - (y.heat ?? 0), cell: (r) => h('span', { class: 'num' }, r.heat === null ? '—' : blind() ? feudGrade(r.heat) : r.heat.toFixed(2)) },
       // Hard shows no projections (D128 H3): no first-match column, and the list by heat.
       ...(blind() ? [] : [{ key: 'stars', label: 'First match', title: 'The booker\'s forecast for their first match, as this week\'s loop main event', sort: (x: StartRow, y: StartRow) => (x.p.f?.stars.mid ?? 0) - (y.p.f?.stars.mid ?? 0), cell: (r: StartRow) => (r.p.f ? h('span', { class: 'stars num' }, starRange(r.p.f)) : h('span', { class: 'note' }, '—')) }]),
       ...(pv.styleFit ? [{ key: 'fit', label: 'Styles', title: 'How their ring styles fit', cell: (r: StartRow) => (r.fit ? h('span', { class: 'note' }, fitWords(r.fit, nameOf)) : h('span', { class: 'note' }, '—')) }] : []),
-      { key: 'act', label: '', cls: 'pin-act', cell: (r) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; focusAfter = 'feud-start-go'; render(); } }, 'Start') },
-    ], { sort: blind() ? 'heat' : 'stars', caption: 'Pairs that could start a feud', empty: f ? 'No other pair is free to start a feud.' : 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25, noMatch: 'No pair matches this search.' }));
+      { key: 'act', label: '', cls: 'pin-act', cell: startBtn },
+    ], { sort: blind() ? 'heat' : 'stars',
+      // On a phone (Version 227): the pair and Start on line 1, heat and the first match on line 2, how their styles fit under.
+      phone: { key: (r) => `${r.a}-${r.b}`, name: (r) => `${nameOf(r.a)} vs ${nameOf(r.b)}`, title: pairCell, skip: ['pair', 'act', 'fit'], noCompare: true,
+        items: (r) => startItems({ heat: r.heat === null ? null : blind() ? feudGrade(r.heat) : r.heat.toFixed(2), first: blind() || !r.p.f ? null : starRange(r.p.f) }),
+        actions: (r) => ({ row: [startBtn(r)], menu: [] }),
+        note: (r) => (pv.styleFit && r.fit ? fitWords(r.fit, nameOf) : null) }, caption: 'Pairs that could start a feud', empty: f ? 'No other pair is free to start a feud.' : 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25, noMatch: 'No pair matches this search.' }));
 }
 
 /** A row of the Feuds table (D209): a running feud, one started this week, or (the Ended filter) one that ended. */
@@ -6586,7 +6593,7 @@ const selectRow = (key: string, pick: (key: string) => void) => ({
   onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details')) pick(key); },
   onkeydown: (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(key); } },
 });
-interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[]; /** A line under the row's figures, across it (Version 227). */ note?: (r: T) => Child }
+interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[]; /** A line under the row's figures, across it (Version 227). */ note?: (r: T) => Child; /** Rows only, no Compare (Version 227: lists picked from, not compared). */ noCompare?: true }
 /**
  * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
  * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
@@ -6601,7 +6608,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
   const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { const a = activeSort(rowsCols); setSort({ sort: a.sort, dir: a.dir === 1 ? -1 : 1 }); } }) : null;
   const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
   const viewBtn = (v: BoardView, label: string) => h('button', { class: 'chip', id: `${id}-view-${v}`, onclick: () => { st.view = v; keepListState(id); draw(); } }, label);
-  const views = phone ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
+  const views = phone && !phone.noCompare ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
   const body = h('div', { id: `${id}-body` });
   const count = h('span', { class: 'note num', id: `${id}-count`, 'aria-live': 'polite', tabindex: -1 });
   const more = h('div', { class: 'sim-more' });
@@ -6632,7 +6639,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
     const groups = new Map<string, Array<SimFilter<T>>>();
     for (const f of on) groups.set(f.group ?? f.key, [...(groups.get(f.group ?? f.key) ?? []), f]);
     const q = st.q.trim().toLowerCase();
-    const rowsView = phone !== null && viewOf(st) === 'rows';
+    const rowsView = phone !== null && (phone.noCompare === true || viewOf(st) === 'rows');
     const pool = rowsView ? rowsCols : cols;
     const active = activeSort(pool), dir = active.dir;
     const col = pool.find((c) => c.key === active.sort && c.sort);
@@ -11568,15 +11575,17 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         top && hot && pairKeyOf(top.a, top.b) !== pairKeyOf(hot.a, hot.b) ? 'Stars win the rating; heat fills the house and is what a blowoff pays off.' : null) : null;
       // With no running feud among them (a fresh save), the Feud and Fresh columns and their filters would be all dashes.
       const anyFeud = all.some((m) => m.prog);
+      const bookBtn = (m: MatchupRow) => {
+        const on = chosenKey === pairKeyOf(m.a, m.b);
+        return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}`, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
+      };
+      const muPair = (m: MatchupRow) => h('span', { class: 'mu-who', title: `${name(m.a)} vs ${name(m.b)}` }, pairFaces(m.a, m.b, 22),
+        h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''),
+          ((tag) => tag ? h('span', { class: 'note mu-tv' }, ' · ', ic('tv', 12), tag) : null)(tvTag(m.a, m.b, d.view.calendar.week))));
       return h('div', { class: 'matchups' }, explain,
         simTable<MatchupRow>('matchups', shown, [
-          { key: 'act', label: '', cls: 'mu-act', cell: (m) => {
-            const on = chosenKey === pairKeyOf(m.a, m.b);
-            return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}`, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
-          } },
-          { key: 'pair', label: 'Matchup', cls: 'mu-pair', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: (m) => h('span', { class: 'mu-who', title: `${name(m.a)} vs ${name(m.b)}` }, pairFaces(m.a, m.b, 22),
-            h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''),
-              ((tag) => tag ? h('span', { class: 'note mu-tv' }, ' · ', ic('tv', 12), tag) : null)(tvTag(m.a, m.b, d.view.calendar.week)))) },
+          { key: 'act', label: '', cls: 'mu-act', cell: bookBtn },
+          { key: 'pair', label: 'Matchup', cls: 'mu-pair', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: muPair },
           ...(blind() ? [] : [{ key: 'stars', label: 'Proj. stars', title: level() === 'easy' ? 'The booker\'s projection at his length: a central planning range (about the middle half of his forecast) and its centre' : 'The booker\'s projection at his length: the middle 80% range', cls: 'r num mu-stars', sort: (p: MatchupRow, q: MatchupRow) => p.f.stars.mid - q.f.stars.mid, cell: (m: MatchupRow) => h('span', { title: level() === 'easy' ? `Centre ${m.f.stars.mid.toFixed(2)}★` : undefined }, starRangeShort(m.f)) }]),
           { key: 'heat', label: 'Heat', title: blind() ? 'The feud\'s heat now, by the booker\'s estimate' : 'The feud\'s heat now, and after this week if booked here with a clean finish (this card only), by the booker\'s estimate', cls: 'r mu-heat', sort: (p, q) => (blind() ? (p.prog ? p.hf?.now ?? 0 : 0) - (q.prog ? q.hf?.now ?? 0 : 0) : (p.hf?.after ?? 0) - (q.hf?.after ?? 0)), cell: heatCell },
           ...(!anyFeud ? [] : [{ key: 'feud', label: 'Feud', cls: 'mu-feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'mu-feudline' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok', title: 'Can end tonight' }, ic('bell', 12), 'Can end') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
@@ -11585,6 +11594,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         ], {
           sort: blind() ? (anyFeud ? 'feud' : 'pair') : 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.', noMatch: 'No matchup matches this search or these filters.',
           search: (m) => `${name(m.a)} ${name(m.b)}`,
+          // On a phone (Version 227): the pair, their sides and Book on line 1; stars, heat, the feud and the length on line 2.
+          phone: { key: (m) => `${m.a}-${m.b}`, name: (m) => `${name(m.a)} vs ${name(m.b)}`, title: muPair, skip: ['pair', 'act'], noCompare: true,
+            items: (m) => matchupItems({ stars: blind() ? null : starRangeShort(m.f), heat: cellText(heatCell(m)), feud: m.prog ? `${m.prog.weeks} wk` : null, canEnd: m.prog?.canBlowoff === true, mins: String(m.minutes) }),
+            actions: (m) => ({ row: [bookBtn(m)], menu: [] }) },
           filters: [
             ...(!anyFeud ? [] : [{ key: 'feuds', label: 'Feuds', group: 'kind', test: (m: MatchupRow) => m.prog !== null },
               { key: 'new', label: 'New pairs', group: 'kind', test: (m: MatchupRow) => m.prog === null },

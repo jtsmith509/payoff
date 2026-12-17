@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filtersLabel, itemText, phoneLine, PHONE_QUERY, sortChoices, viewOf, type PhoneItem } from '../src/phone-rows.js';
+import { filtersLabel, itemText, matchupItems, phoneLine, startItems, PHONE_QUERY, sortChoices, viewOf, type PhoneItem } from '../src/phone-rows.js';
 
 const ring: PhoneItem = { key: 'ring', label: 'Ring', text: 'B' };
 const talk: PhoneItem = { key: 'talk', label: 'Talk', text: 'C' };
@@ -62,5 +62,16 @@ describe('the Filters button (Version 227)', () => {
     expect(filtersLabel([], ['a', 'b'])).toBe('Filters');
     expect(filtersLabel(['a', 'b'], ['a', 'b'])).toBe('Filters (2 on)');
     expect(filtersLabel(['a', 'gone'], ['a', 'b'])).toBe('Filters (1 on)');
+  });
+});
+
+describe('Start a feud and the matchup picker on a phone (Version 227)', () => {
+  it('a pair to start shows its heat and first match', () => {
+    expect(startItems({ heat: '1.00', first: '2.25–3★' }).map(itemText)).toEqual(['Heat 1.00', 'First match 2.25–3★']);
+    expect(startItems({ heat: 'warm', first: null }).map(itemText)).toEqual(['Heat warm']);
+  });
+  it('a matchup shows stars, heat, feud, the payoff mark and its length', () => {
+    expect(matchupItems({ stars: '2.25–3', heat: 'warm → hot ▲', feud: '4 wk', canEnd: true, mins: '14' }).map(itemText)).toEqual(['Stars 2.25–3', 'Heat warm → hot ▲', 'Feud 4 wk', 'Can end', '14 min']);
+    expect(matchupItems({ stars: null, heat: 'new', feud: null, canEnd: false, mins: '12' }).map(itemText)).toEqual(['Heat new', '12 min']);
   });
 });

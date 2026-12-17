@@ -45,3 +45,19 @@ export function filtersLabel(on: readonly string[], keys: readonly string[]): st
   const n = on.filter((k) => keys.includes(k)).length;
   return n ? `Filters (${n} on)` : 'Filters';
 }
+
+const kept = (items: PhoneItem[]): PhoneItem[] => items.filter((i) => i.text !== '');
+/** A pair on Start a feud (Version 227): its heat, and the booker's first-match forecast (none on Hard). */
+export function startItems(x: { heat: string | null; first: string | null }): PhoneItem[] {
+  return kept([{ key: 'heat', label: 'Heat', text: x.heat ?? '' }, { key: 'stars', label: 'First match', text: x.first ?? '' }]);
+}
+/** A matchup in the picker (Version 227): stars (none on Hard), heat, the feud's weeks, Can end, and the booker's length. */
+export function matchupItems(x: { stars: string | null; heat: string; feud: string | null; canEnd: boolean; mins: string }): PhoneItem[] {
+  return kept([
+    { key: 'stars', label: 'Stars', text: x.stars ?? '' },
+    { key: 'heat', label: 'Heat', text: x.heat },
+    { key: 'feud', label: 'Feud', text: x.feud ?? '' },
+    { key: 'end', label: '', text: x.canEnd ? 'Can end' : '' },
+    { key: 'mins', label: '', text: `${x.mins} min` },
+  ]);
+}

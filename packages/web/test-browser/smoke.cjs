@@ -565,6 +565,36 @@ async function takeRenewals(page) {
 }
 /** The underpaid letters' Raise buttons (audit pass 2): their wrestlers' ids, read in the Inbox. */
 /** Opens a wrestler in Talent's panel (audit pass 3): a click on the wrestler's row, in the table or the phone rows. */
+/** A phone list at each width (Version 227): rows, every row's title and button inside the screen, no sideways scroll, Sort reorders. */
+async function phoneListAt(page, list, btnSel) {
+  const out = {};
+  for (const w of [320, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    await page.waitForTimeout(350);
+    const r = await page.evaluate(([id, sel]) => {
+      const lis = [...document.querySelectorAll(`#${id}-body .phone-rows > li`)];
+      const W = innerWidth, inside = (el) => { if (!el) return false; const b = el.getBoundingClientRect(); return b.left >= -0.5 && b.right <= W + 0.5; };
+      const bad = lis.filter((li) => li.getClientRects().length && !(inside(li.querySelector('.pr-title')) && inside(li.querySelector(sel))));
+      return { rows: lis.length, bad: bad.map((li) => li.id).slice(0, 3), sw: document.documentElement.scrollWidth, W, ids: lis.map((li) => li.id) };
+    }, [list, btnSel]);
+    let sorted = null;
+    if (w === 390 && (await page.$(`#${list}-sort`))) {
+      const opts = await page.$$eval(`#${list}-sort option`, (o) => o.map((x) => x.value));
+      const cur = await page.$eval(`#${list}-sort`, (x) => x.value);
+      const other = opts.find((v) => v !== cur);
+      if (other) {
+        await page.selectOption(`#${list}-sort`, other);
+        await page.waitForTimeout(200);
+        const after = await page.$$eval(`#${list}-body .phone-rows > li`, (l) => l.map((x) => x.id));
+        sorted = after.join() !== r.ids.join();
+        await page.selectOption(`#${list}-sort`, cur);
+      }
+    }
+    out[w] = { rows: r.rows, bad: r.bad, sw: r.sw <= r.W, ...(sorted === null ? {} : { sorted }) };
+  }
+  out.ok = Object.values(out).every((x) => x.rows > 0 && !x.bad.length && x.sw) && out[390].sorted === true;
+  return out;
+}
 /** A list's filter chip, through the phone's Filters button when the list has one (Version 227). */
 async function phoneChip(page, listId, key) {
   if (await page.raw.$(`#${listId}-filters[aria-expanded="false"]`)) await page.raw.click(`#${listId}-filters`);
@@ -17595,6 +17625,66 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.sizes?.h.every((x) => x >= 44) && out.sizes.searchAlone && out.sizes.sortFilters
       && out.reloaded?.trim() === 'Filters (1 on)' && !out.wide.btn && out.wide.chips && errors.length === 0;
     check(ok, `phone filters sit behind one Filters button (${JSON.stringify(out)})`);
+  }
+  // 285. Start a feud on a phone (Version 227): two-line rows at 320 to 430 px with Start in view and no sideways scroll,
+  // Sort reorders, no Filters; at 320 px the longest pair's Start is still on screen; at 1440 px the table as before.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#tab-feuds');
+    await page.click('#feud-start');
+    await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+    out.at = await phoneListAt(page, 'feud-start-table', '[id^="feud-start-pick-"]');
+    out.filters = !!(await page.$('#feud-start-table-filters'));
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.waitForTimeout(350);
+    const longest = await page.evaluate(() => [...document.querySelectorAll('#feud-start-table-body .phone-rows > li')].map((li) => ({ id: li.id.replace('feud-start-table-row-', ''), t: li.querySelector('.pr-title')?.textContent ?? '' })).sort((a, b) => b.t.length - a.t.length)[0] ?? null);
+    if (longest) {
+      await page.fill('#feud-start-table-search', longest.t.split(' vs ')[0].replace(/^.*?(\S+)$/, '$1'));
+      await page.waitForTimeout(200);
+      out.longest = await page.evaluate((k) => { const b = document.getElementById(`feud-start-pick-${k}`)?.getBoundingClientRect(); return b ? { right: Math.round(b.right), W: innerWidth } : null; }, longest.id);
+      await page.fill('#feud-start-table-search', '');
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(350);
+    out.wide = await page.evaluate(() => ({ table: !!document.querySelector('#feud-start-table-body table.sim-table'), cols: document.querySelectorAll('#feud-start-table-body thead th').length }));
+    out.errors = errors; await ctx.close();
+    const ok = out.at.ok && !out.filters && !!out.longest && out.longest.right <= out.longest.W && out.wide.table && out.wide.cols === 5 && errors.length === 0;
+    check(ok, `Start a feud has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
+  }
+  // 286. The matchup picker on a phone (Version 227): two-line rows at 320 to 430 px with Book in view, Sort reorders,
+  // Filters opens and counts, Escape closes it and leaves the bout open; at 1440 px the table as before.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+    out.at = await phoneListAt(page, 'matchups', '[id^="match-"]');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForTimeout(350);
+    if (await page.$('#matchups-filters')) {
+      await page.click('#matchups-filters');
+      const first = await page.$eval('#matchups-filter-panel [id^="matchups-chip-"]', (c) => c.id);
+      await page.click(`#${first}`);
+      await page.waitForTimeout(200);
+      out.label = await page.textContent('#matchups-filters');
+      await page.focus(`#${first}`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      out.esc = await page.evaluate(() => ({ panel: document.getElementById('matchups-filter-panel')?.hidden ?? null, focus: document.activeElement?.id ?? null, bout: !!document.querySelector('#loop-card.builder #matchups') }));
+      await phoneChip(page, 'matchups', first.replace('matchups-chip-', ''));
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(350);
+    out.wide = await page.evaluate(() => ({ table: !!document.querySelector('#matchups-body table.sim-table'), cols: document.querySelectorAll('#matchups-body thead th').length }));
+    out.errors = errors; await ctx.close();
+    const ok = out.at.ok && /^Filters \(1 on\)$/.test(out.label?.trim() ?? '') && out.esc?.panel === true && out.esc.focus === 'matchups-filters' && out.esc.bout
+      && out.wide.table && out.wide.cols === 7 && errors.length === 0;
+    check(ok, `the matchup picker has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();
