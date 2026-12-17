@@ -13,6 +13,8 @@
  */
 import { clamp } from '../core/numeric';
 import { calendarWeek } from './calendar';
+import { earliestCrowning } from './career';
+import type { CareerOpening } from '../model/world';
 import { divisionOf, type Card, type Championship, type Character, type FinishType, type MatchBooking, type MatchOutcome, type TitleDivision, type TitleReign, type Weekday } from '../model/types';
 
 /** A new title's Prestige. */
@@ -47,7 +49,11 @@ export interface TitleCommission {
 }
 
 /** What's wrong with commissioning `x` in absolute week `week` when the promotion holds `existing` (empty: nothing). */
-export function commissionProblems(x: TitleCommission, week: number, existing: Championship | undefined): string[] {
+export function commissionProblems(x: TitleCommission, week: number, existing: Championship | undefined, career?: CareerOpening): string[] {
+  if (career) {
+    if (!career.features.includes('championships')) return ["the promotion hasn't earned championships"];
+    if (Number.isSafeInteger(x.crowning) && x.crowning < earliestCrowning(week)) return [`the crowning must be week ${earliestCrowning(week)} or later`];
+  }
   if (existing) return [`the promotion already has the ${existing.name}`];
   const name = typeof x.name === 'string' ? x.name.trim() : '';
   if (!name || name.length > TITLE_NAME_MAX) return [`a championship needs a name of 1 to ${TITLE_NAME_MAX} characters`];

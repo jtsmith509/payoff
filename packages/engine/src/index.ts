@@ -50,6 +50,7 @@ export * from './ai/route';
 export * from './ai/backstage';
 export * from './sim/refusal';
 export * from './sim/title';
+export * from './sim/career';
 export * from './sim/stipulation';
 export * from './sim/transfer';
 export * from './sim/attraction';

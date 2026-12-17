@@ -15,6 +15,13 @@ import type { PresenceRules } from '../sim/presence';
 import type { AddedSaturday } from '../sim/calendar';
 import type { BidsState } from '../sim/bids';
 
+/** A feature a promotion career can have earned (Promotion Mode, D236). */
+export type CareerFeature = 'championships' | 'succession' | 'touring' | 'flagshipPlanning' | 'localTV' | 'rights';
+/** The standalone story that offers a locked feature, and the weeks (absolute) it's told in. */
+export interface StoryWindow { readonly story: 'first-champion'; readonly feature: 'championships'; readonly introduction: number; readonly beats: readonly { readonly key: 'announce' | 'crown' | 'defend'; readonly week: number }[] }
+/** The career record: the mode, the features earned, the last turn and the story window. (Not `Opening`: `withOpening` is the hall cash.) */
+export interface CareerOpening { readonly mode: 'promotion-1952-v1'; readonly features: readonly CareerFeature[]; readonly lastTurn: 416; readonly window: StoryWindow }
+
 /**
  * The world state (brief §5). Grows with each build step; character traits,
  * relationships and estimates arrive in steps 3, 4 and 8.
@@ -153,6 +160,11 @@ export interface World {
    * week apart ends it; version 1 makes a feud something declared or grown past a heat line.
    */
   readonly feuds?: FeudRules;
+  /**
+   * The career record (Promotion Mode, D236): set once at creation. Absent is every older world: nothing is locked, no last
+   * turn, no story window. Present, it names what the promotion has earned and when the story that earns the rest is offered.
+   */
+  readonly career?: CareerOpening;
   /**
    * The promo rules (D211): absent keeps every older world's hashes, where the booker's promos run before the matches
    * and push the match; version 1 gives each promo a focus, a tone and a place, and lets a wrestler appear for a promo only.

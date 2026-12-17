@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Paper } from '@payoff/media';
-import { deskLetters, emptyDeskLine, inboxGroups, replyStamp, type DeskInput } from '../src/desk-letters';
+import { FIRST_CHAMPION_WINDOW } from '@payoff/engine';
+import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, replyStamp, type DeskInput } from '../src/desk-letters';
 
 const base: DeskInput = {
   date: 'March 3, 1952', stampDate: 'Mar. 3', booker: 'Stan Colter', promoter: 'The promoter', office: 'Harbor City Wrestling',
@@ -113,5 +114,42 @@ describe('emptyDeskLine', () => {
   it('caught up, or no mail yet', () => {
     expect(emptyDeskLine('Saturday, January 5')).toBe("No new mail. You're caught up through Saturday, January 5.");
     expect(emptyDeskLine(null)).toBe('No mail yet.');
+  });
+});
+
+describe('beltLetter (Promotion Mode, Task 7)', () => {
+  const o = { window: FIRST_CHAMPION_WINDOW, earned: false, filed: false, town: 'Harbor City' };
+  it('week 2: the fixed words and both actions', () => {
+    const l = beltLetter({ ...o, week: 2 })!;
+    expect(l).toMatchObject({ key: 'belt', kind: 'belt', waiting: true, owed: false, stamp: null });
+    expect(l.heading).toBe('A belt for Harbor City?');
+    expect(l.body).toBe('Stan has sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.');
+    expect(l.actions).toEqual([{ id: 'play', label: 'Play The First Champion · 12 weeks' }, { id: 'carry', label: 'Carry on' }]);
+    expect(l.paper).toMatchObject({ kind: 'memo', re: 'A belt for Harbor City?', paragraphs: [l.body] });
+  });
+  it('the town is the promotion\'s, not a literal', () => {
+    expect(beltLetter({ ...o, week: 2, town: 'Port Alder' })!.heading).toBe('A belt for Port Alder?');
+  });
+  it('week 1 has no letter; any later week has it', () => {
+    expect(beltLetter({ ...o, week: 1 })).toBeNull();
+    expect(beltLetter({ ...o, week: 40 })).not.toBeNull();
+  });
+  it('filed: no longer waiting, same buttons', () => {
+    const l = beltLetter({ ...o, week: 5, filed: true })!;
+    expect(l.waiting).toBe(false);
+    expect(l.stamp).toBe('FILED');
+    expect(l.actions!.map((a) => a.id)).toEqual(['play', 'carry']);
+  });
+  it('earned: the body and the two actions change', () => {
+    const l = beltLetter({ ...o, week: 5, earned: true })!;
+    expect(l.body).toBe('Earned for your next promotion');
+    expect(l.actions).toEqual([{ id: 'again', label: 'Play it again' }, { id: 'new-promotion', label: 'Start a new promotion' }]);
+    expect(l.waiting).toBe(false);
+  });
+  it('no wrestler pronouns in any of its words', () => {
+    for (const earned of [false, true]) for (const filed of [false, true]) {
+      const l = beltLetter({ ...o, week: 3, earned, filed })!;
+      expect(JSON.stringify([l.paper, l.heading, l.body, l.actions, l.stamp])).not.toMatch(/\b(his|her|him|himself)\b/i);
+    }
   });
 });

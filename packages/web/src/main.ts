@@ -8,7 +8,7 @@ import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -58,7 +58,7 @@ import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWord
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
-import { asMail, backWeek, biggestPromo, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
+import { asMail, backWeek, biggestPromo, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
 import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type FallScore, type StipulationKind } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
@@ -66,6 +66,10 @@ import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdv
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { closeLines } from './career-close';
+import { featureRows, FEATURE_FOOTER } from './feature-list';
+import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
+import { verdictBand } from './verdict-band';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
@@ -86,7 +90,7 @@ import { gateLead } from './gate-lead';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
-import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airNote, airSlot, airWhen, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
@@ -101,11 +105,11 @@ import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type L
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf } from './places';
 import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
-import { ROAD, SANDBOX, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
+import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
-import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
+import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, saveStep, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
@@ -116,7 +120,9 @@ import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
 import { callsFor, underpaidGroups } from './hub/calls';
-import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
+import { crowningChoices, proposalDue, proposalLetter, SUGGESTED_CROWNING } from './belt-proposal';
+import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
+import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
 import { countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
 import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
@@ -198,12 +204,37 @@ const atEnd = (): string => (noClassic() ? 'at the last show' : 'in December');
  * dates, and the towns the owner moved them to). Every other run has none, so it reads as the monthly calendar.
  */
 const calendarWeek = (week: number) => calendarOf(game?.world ?? {}, week);
+/** A career's Week 1 opens on Tuesday, January 1, 1952; the loop's Monday town doesn't play it (Promotion Mode). */
+const firstNight = (week: number): Weekday => (calendarWeek(week).quietMonday ? 'Tue' : 'Mon');
+/** A week's first night's date: its Monday, or Tuesday in a career's Week 1. */
+const openDate = (week: number): Date => nightDate(week, firstNight(week));
+/** A week as the desk names it, with a career's Week 1 starting on Tuesday. */
+const weekLabel = (week: number, withYear = true): string => reportWeekLabel(week, withYear, calendarWeek(week).quietMonday);
+/** A week's span, from its first night to Saturday. */
+const spanOf = (week: number): string => weekSpan(week, calendarWeek(week).quietMonday);
 /** A run judged by a yearly scorecard, not a verdict: the sandbox (D135). */
 const scorecard = (): boolean => runDef().goals === 'scorecard';
 /** The First Champion (D168): a run that announces, crowns and defends its promotion's first belt. */
 const champRun = (): boolean => game?.scenario.id === FIRST_CHAMPION.id;
+/** A promotion (Promotion Mode): eight seasons that close on January 1, 1960, or earlier on a fold. */
+const promoRun = (): boolean => game?.scenario.id === PROMOTION.id;
+/** A promotion's last year review still to be read: the close waits for it (§5.8), the finale's page stands aside. */
+const reviewFirst = (): boolean => screen === 'end' && promoRun() && !!dueReview();
+/** Browse the archive, from the close: the files' tabs are shown until Home brings the close back. */
+let closeBrowse = false;
+const browsingClose = (): boolean => screen === 'end' && promoRun() && closeBrowse && view !== 'home' && !lastPaperDue() && !dueReview();
 /** The office's proposed commission this week (D168): the First Champion's announcement, at the April Saturday, while there's no belt. */
-const commissionDue = (world: World): boolean => champRun() && !world.promotion?.title && world.week + 1 === FIRST_CHAMPION.announceWeek;
+const commissionDue = (world: World): boolean => champRun() ? !world.promotion?.title && world.week + 1 === FIRST_CHAMPION.announceWeek : proposalNow(world) === 'full';
+/** An earned promotion's belt (Promotion Mode §5.3): its proposal, crowning and defense run on First Champion's page flow. */
+const careerBelt = (): boolean => !!game?.world.career && careerAllows(game.world, 'championships');
+/** Stan's belt proposal in an earned promotion this week: 'full' at its introduction, 'quiet' at each later big show after Not yet. */
+const proposalNow = (world: World): 'full' | 'quiet' | null => proposalDue({ ...(world.career ? { career: world.career } : {}), hasTitle: !!world.promotion?.title, week: world.week + 1,
+  later: game?.promo?.proposal === 'later', isBigShowWeek: calendarWeek(world.week + 1).isBigShowWeek });
+/** The office's own proposal in an earned promotion: the first heavyweight belt, crowned at Week 8 if that is open, else the earliest. */
+const careerCommission = (world: World): { name: string; crowning: number } => {
+  const c = crowningChoices(world.week + 1, world.career?.lastTurn ?? 416);
+  return { name: FIRST_CHAMPION.name, crowning: c.includes(SUGGESTED_CROWNING) ? SUGGESTED_CROWNING : c[0] ?? SUGGESTED_CROWNING };
+};
 /** Wrestling on Channel 6 (D166, D172): a run with a television pilot. */
 const tvRun = (): boolean => game?.scenario.id === CHANNEL_SIX.id;
 /** The sandbox's station (D174): a run started with one hears from it when the home town draws. */
@@ -274,7 +305,7 @@ const DIFFICULTIES: readonly DifficultyEntry[] = [
 const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff', RANGE_KEY = 'payoff-seen-range';
 const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 const setFlag = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* a convenience only */ } };
-const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean; /** Disclosures the player opened, kept through redraws (D154). */ open: Set<string>; /** The sandbox's booking philosophy under the style rules (D158). */ style: StyleChoice; /** The territory Random territory last picked, so the line can say so (D189). */ rolled?: string } = { scenarioId: SANDBOX.id, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY), open: new Set(), style: { featureStyle: 'balanced', rosterStyle: 'mixed' } };
+const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean; /** Disclosures the player opened, kept through redraws (D154). */ open: Set<string>; /** The sandbox's booking philosophy under the style rules (D158). */ style: StyleChoice; /** The territory Random territory last picked, so the line can say so (D189). */ rolled?: string } = { scenarioId: PROMOTION.id, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY), open: new Set(), style: { featureStyle: 'balanced', rosterStyle: 'mixed' } };
 /** This run's difficulty (D128 H3). */
 const level = (): Difficulty => game?.difficulty ?? 'standard';
 /** Hard: no projected numbers anywhere. */
@@ -413,7 +444,9 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
 function stepScripted(world: World, answers: WeekAnswers): StepResult {
   const s = stepWeek(world, C, answers);
   // The First Champion's office proposes the belt at the April Saturday (D168), so Delegate and Play ahead announce it too.
-  if (s.kind === 'decision' && s.decision.kind === 'owner' && commissionDue(world)) return { ...s, decision: { ...s.decision, proposal: { ...s.decision.proposal, commission: firstChampionCommission() } } };
+  if (s.kind === 'decision' && s.decision.kind === 'owner' && commissionDue(world)) {
+    return { ...s, decision: { ...s.decision, proposal: { ...s.decision.proposal, commission: champRun() ? firstChampionCommission() : careerCommission(world) } } };
+  }
   if (s.kind !== 'decision' || s.decision.kind !== 'cards') return s;
   bookerPicks = { week: s.decision.view.calendar.week, list: s.decision.proposal.premises ?? [] };
   bookerFeuds = { week: s.decision.view.calendar.week, feuds: s.decision.proposal.feuds };
@@ -729,7 +762,7 @@ function backToCall(): void {
   if (builds.loop?.call || builds.big?.call) focusAfter = 'call-title';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; back?: string } | WorldCard | null = null;
+let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'detour' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; back?: string } | WorldCard | null = null;
 /** The world cards (D161 second slice): the promotion's letterhead, the circuit's itinerary, a building's booking sheet. */
 type WorldCard = { kind: 'promotion'; back?: string } | { kind: 'circuit'; back?: string } | { kind: 'venue'; townId: string; back?: string };
 /** The Show File's printed piece on view (I202): the wall poster or the handbill. */
@@ -1513,14 +1546,21 @@ let lastWritten: string | null = null;
 let heldBackups = new Set<string>();
 try {
   window.addEventListener('storage', (e) => {
+    // The title and Load Game describe the saves as they are now, never as they were when they were drawn (Codex R8):
+    // the story autosave, any promotion, and the key that names the game last played.
+    if (!game && (screen === 'title' || screen === 'load') && (e.key === null || e.key === AUTO_KEY || e.key === LAST_GAME_KEY || e.key.startsWith(PROMO_PREFIX))) { render(); return; }
     if (e.key !== autosaveKey()) return;
-    // The title and Load Game describe the autosave as it is now, never as it was when they were drawn (Codex R8).
-    if (!game && (screen === 'title' || screen === 'load')) { render(); return; }
-    if (!game || otherTab || e.newValue === lastWritten) return;
+    if (!game || otherTab || autoData(e.key, e.newValue) === lastWritten) return;
     otherTab = true;
     render();
   });
 } catch { /* no storage events */ }
+
+/** A promotion's description line for its key (Load Game's list): its name, the calendar year and week it stands at, and what it is. */
+function promoMeta(g: Save): PromoMeta {
+  const c = calendarWeek(g.verdict ? Math.max(1, g.world.week) : g.world.week + 1);
+  return { id: autosaveKey().slice(PROMO_PREFIX.length), name: g.world.promotion?.name ?? 'Promotion', year: civilYear(c.year), week: c.weekOfYear, savedAt: Date.now(), scenarioId: g.scenario.id };
+}
 
 /** Write the game to the autosave. `keep` names backups that mustn't be dropped to make room. False if it wasn't saved. */
 function save(keep: ReadonlySet<string> = new Set()): boolean {
@@ -1533,12 +1573,16 @@ function save(keep: ReadonlySet<string> = new Set()): boolean {
   const data = saveText(game!);
   // Another tab saved since this one last did, whether or not it heard about it: stop rather than write over it (Codex R8).
   const prev = readAuto();
-  if (prev !== lastWritten) { otherTab = true; return false; }
+  const next = saveStep(prev, lastWritten, data);
+  if (next === 'other-tab') { otherTab = true; return false; }
+  // The autosave already holds this text (Suggest this bout and Not yet save twice; a load of the autosave itself): it
+  // stands as written, with no second deflate (F3).
+  if (next === 'unchanged') { savedWeek = game.world.week; storageWarning = ''; if (testId === null) setLast(autosaveKey()); return true; }
   // The first save of a new week keeps the last week's autosave as a backup; the marker moves only once the write lands,
   // so a failed write is backed up and tried again next time (Codex, I141).
   const extra = new Set([...keep, ...heldBackups]);
   if (savedWeek !== null && savedWeek !== game.world.week && prev && prev !== data) { const b = backUp(prev, extra); if (b) extra.add(b); }
-  if (writeAuto(data, extra)) { savedWeek = game.world.week; lastWritten = data; storageWarning = ''; return true; }
+  if (writeAuto(data, extra, inPromotion() ? promoMeta(game) : undefined)) { savedWeek = game.world.week; lastWritten = data; storageWarning = ''; if (testId === null) setLast(autosaveKey()); return true; }
   storageWarning = 'This browser isn\'t keeping a save (its storage is full or blocked), so refreshing or closing the page will lose your progress since the last save. Export the game, or delete old saves from Load Game.';
   return false;
 }
@@ -1637,6 +1681,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
   const w = raw.world as { identity: { seed: number } };
   const log = raw.log as WeekLog[];
   const was = game;
+  rebuilding = true;
   try {
     const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
     if (!def) throw new Error('its scenario isn\'t one this version knows');
@@ -1676,7 +1721,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
-    game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(drafted ? { drafted } : {}), ...(plans.length ? { plans } : {}), ...(scripts.length ? { scripts } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+    game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(drafted ? { drafted } : {}), ...careerFields(raw), ...(plans.length ? { plans } : {}), ...(scripts.length ? { scripts } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
     // The record book's facts come from the rebuilt history (D162): the run keeps its ID and is marked rebuilt, and
     // its weeks and Star Power peaks are recorded again as the replay commits each week.
     const oldRun = validRunRecord(raw.run) ? raw.run : null;
@@ -1785,6 +1830,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
   } catch (e) {
     return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
   } finally {
+    rebuilding = false;
     game = was;
     if (screen === 'end' && !was) screen = 'title';
   }
@@ -1799,6 +1845,8 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     if (saved.dropped) startNotice = droppedNotice(saved.dropped);
     if (saved.rebuilt && !saved.rebuilt.seen) { startNotice = [startNotice, `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`].filter(Boolean).join(' '); if (saved.rebuilt.kept) startNotice += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) startNotice += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; saved.rebuilt.seen = true; }
     game = saved;
+    // A win the page closed on before it was handed to the record is granted now, once (Promotion Mode §7.3).
+    try { settleLoad(saved, inTestNow(), localStorage); } catch { /* tried again next load */ }
     savedWeek = saved.world.week;
     planAsk = null;
     planAck = null;
@@ -1830,6 +1878,8 @@ function resume(saved: Save & { dropped?: Dropped }): void {
       if (open) cardTab = open;
       save();
     }
+    // The way back is used up once its promotion is open again (Promotion Mode §8: cleared when the player returns).
+    try { const rp = readReturn(); if (rp && saved.promo?.id === rp.id && testId === null) clearReturn(); } catch { /* the return point is a convenience */ }
     focusDesk = false;
     // Every Continue lands on Home (hub T6, spec §5): an unread paper's banner, the year's review, else Home's heading.
     // A build in progress waits there behind the big panel's Continue, which goes back to its bout (buildFocus).
@@ -1850,6 +1900,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
 /** A new campaign starts with no views, names or estimates from the last one (I114). */
 function resetViews(): void {
   viewNames.clear();
+  closeBrowse = false;
   // A paper reopened in one run doesn't open in the next (Codex R12).
   resultsOpen = false;
   decemberAsked = null;
@@ -1923,7 +1974,22 @@ const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'pre
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
+/** Said on New Game when storage has no room for a promotion's autosave. */
+const NO_ROOM = 'There isn\'t room in this browser for a new promotion.';
+/** New Game's room message is showing. */
+let roomShort = false;
 function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: () => void): void {
+  // The sequel gate (Promotion Mode §7.4): a run is started only where it's open; a save in progress loads as it was.
+  const gate = storyGate(winsNow(), setup.scenarioId);
+  if (gate) { chooseScenario(PROMOTION); startGate = gate; screen = 'setup'; focusAfter = 'setup-title'; render(); return; }
+  // A new promotion needs room for its own autosave and a backup (Promotion Mode): without it, nothing is started and
+  // nothing is deleted; the player exports, or clears something in Load Game.
+  if (setup.scenarioId === PROMOTION.id && testId === null && !roomFor(PROMO_ROOM)) {
+    if (drafting) { setupError = NO_ROOM; screen = 'draft'; focusAfter = 'draft-error'; } else { roomShort = true; screen = 'setup'; focusAfter = 'no-room'; }
+    render();
+    return;
+  }
+  roomShort = false;
   const economy = inherit === undefined ? NEW_GAME_ECONOMY : inherit.economy;
   screen = 'busy';
   startNotice = '';
@@ -1931,9 +1997,14 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
   confirmReplace = false;
   render();
   const drafted0 = drafted;
+  // A promotion keeps its own autosave key, beside every other game's (Promotion Mode): a new one never backs up or
+  // overwrites another key. A storyline uses the story autosave. A test position keeps its own.
+  const prevKey = autosaveKey();
   setTimeout(() => {
+    let promoId: string | null = null;
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
+      if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
       const style = inherit === undefined ? newGameStyle(def) : inherit.style;
       // The premise rules (D178) come with the style rules on a new game; a run started from another keeps its own.
       const premises = inherit === undefined ? STYLE_ON : inherit.premises;
@@ -1958,15 +2029,16 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       const promos = inherit === undefined ? STYLE_ON : inherit.promos;
       // And the promo ends (D218): an opening promo warms the first bout, a closing one the town's next crowd.
       const promoEnds = inherit === undefined ? STYLE_ON : inherit.promoEnds;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}) });
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
-      const old = readAuto();
+      const old = promoId ? null : readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
       if (old && !kept) {
         // Back where the player was: the draft keeps its picks (Codex R9).
+        useKey(prevKey);
         screen = drafting ? 'draft' : 'setup';
         setupError = 'There\'s no room in this browser to keep your current game as a backup, so it hasn\'t been replaced. Export it or delete old saves from Load Game, then try again.';
-        focusAfter = drafting ? 'draft-error' : 'start-scenario';
+        focusAfter = drafting ? 'draft-error' : startId();
         render();
         return;
       }
@@ -1975,6 +2047,9 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       // The record book's facts (D162): a new run, and the opening roster's Star Power at the takeover or the draft's end.
       game.run = runRecordOf(game, 'new');
+      // The launch stamp (Promotion Mode): every new run but a test position carries it; only a stamped First Champion win earns.
+      if (testId === null && !inTest()) game.stamp = { release: 'pm1', at: Date.now() };
+      if (promoId) game.promo = { id: promoId, begun: Date.now() };
       game.stars = sampleStars(undefined, world, world.week);
       savedWeek = null;
       otherTab = false;
@@ -1993,6 +2068,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       focusAfter = 'intro';
     } catch (e) {
       game = null;
+      if (testId === null) useKey(prevKey);
       screen = 'setup';
       const folded = e instanceof Error && /folded/.test(e.message);
       // Keep the number and say why beside the field (D120).
@@ -2315,8 +2391,8 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       stop = `Stopped at ${weekLabel(wk)}: ${b.market?.week === wk ? `the Saturday in ${game.world.market?.name ?? 'the new market'}.` : b.chosen ? `${offerName(b.chosen.offer)}'s first broadcast.` : wk === b.deadline ? 'the networks want an answer this week.' : 'the networks\' letters are on the desk.'}`;
       break;
     }
-    if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the championship is announced this week.`; break; }
-    if (rows.length && champRun() && ((t) => t?.holder === null && t.crowning !== undefined && game!.world.week + 1 >= t.crowning && calendarWeek(game!.world.week + 1).isBigShowWeek)(titleOf(game.world))) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the first champion is crowned this Saturday.`; break; }
+    if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: ${champRun() ? 'the championship is announced this week.' : 'Stan proposes a championship.'}`; break; }
+    if (rows.length && (champRun() || careerBelt()) && ((t) => t?.holder === null && t.crowning !== undefined && game!.world.week + 1 >= t.crowning && calendarWeek(game!.world.week + 1).isBigShowWeek)(titleOf(game.world))) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the first champion is crowned this Saturday.`; break; }
     // A block already there at the press isn't news, except when the run reaches its last week to start (Version 229): then
     // it's the last chance. Pressed in that week itself, the owner has seen it, so the run goes on.
     const nb = blockedNow().find((x) => !blockedAtPress.has(pairKey(x.a, x.b)) || (rows.length > 0 && x.lastStart === game!.world.week + 1));
@@ -2587,7 +2663,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   if (used.cards?.big) {
     // Saturday's own price under the admission rules (D199), else the week's.
     const big = used.cards.big, price = satPriceOf(used.owner, g.world.promotion ?? result.world.promotion);
-    g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price,
+    g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price, big.matches.at(-1)?.id,
       // The premise the pair was sold on: its program's going into the week, or the one it opened on this week.
       g.world.premises ? (a, b) => premiseOf(g.world.relationships.find((r) => r.key === pairKeyOf(a, b))) ?? premiseOpened(result.events, a, b) : undefined))];
     issueCards(g, result, rep);
@@ -2619,10 +2695,24 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   badMinutes.clear();
   if (runDef().over(g.scenario, result.world)) {
     g.verdict = runDef().judge(g.scenario, result.world, result.events);
+    awardWin(g);
     screen = 'end';
   }
   return rep;
 }
+
+/** Whether this page is on a test position (a prepared position never earns). */
+const inTestNow = (): boolean => testId !== null || inTest();
+/**
+ * The First Champion's win (Promotion Mode §5.5): written when the verdict is final, before the finale draws. The save
+ * says `pending` first, so a closed page grants it on the next load; the wins record is tiny and is written even if the
+ * save was refused. `granted` only once the record holds it.
+ */
+function awardWin(g: Save): void {
+  try { awardRun(g, { inTest: inTestNow(), rebuilding, save, storage: localStorage }); } catch { /* blocked storage: it stays pending and is tried again on load */ }
+}
+/** A rebuild's replay is running: it never earns and never writes (Promotion Mode §7.3). */
+let rebuilding = false;
 
 function commitWeek(result: TickResult): void {
   if (!game) return;
@@ -2703,7 +2793,7 @@ function renderScreen(): void {
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   // A panel whose call is gone closes before anything is drawn (hub T5, A3).
   if (panel && game && (screen === 'play' || screen === 'end')) settlePanel();
-  const content = screen === 'title' ? titleScreen() : screen === 'settings' ? settingsScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen();
+  const content = screen === 'title' ? titleScreen() : screen === 'settings' ? settingsScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() || reviewFirst() || browsingClose() ? playScreen() : endScreen()) : playScreen();
   // In a game, the frame goes around the page (hub T4): built after it, from the state the page has just settled.
   frameContent = game && (screen === 'play' || screen === 'end') ? content : null;
   // The panel's nodes are built after the page's, from the same state; refreshFrame reuses them.
@@ -2780,6 +2870,8 @@ function renderScreen(): void {
     const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null, world = isWorldCard(dialogFor) ? dialogFor : null, pay = dialogFor.kind === 'pay' ? dialogFor : null;
     const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : show ? 'file-dialog show-file' : pay ? 'file-dialog show-file pay-file' : world ? `file-dialog talent-file world-card wc-${world.kind}` : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
+      // A detour or its Save As closed without finishing goes no further: the return point it wrote is dropped (§5.4).
+      if (saveAsFor || detourAsk) { saveAsFor = null; detourAsk = null; if (detourSet) { detourSet = false; clearReturn(); } }
       // The Show File that opened after a big show closes onto the results, drawn now so their pictures reveal (I225).
       if (showFileFirst) { showFileFirst = false; render(); }
       // Back to the same week in the Books (D159): its row, else the occupancy chart it was opened from.
@@ -2794,9 +2886,9 @@ function renderScreen(): void {
     } },
       file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
         h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 13), 'Close')) :
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
-      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id) : null) as HTMLDialogElement;
+      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id) : null) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
@@ -2831,13 +2923,13 @@ function renderScreen(): void {
  * unless its final paper is still unread (Codex R13). `inPlay`: only a run still in play (replacing one asks first).
  * Nothing is rebuilt to show the title; Continue does that (Codex, I141).
  */
-function resumableSave(inPlay = false): { text: string; info: SaveInfo } | null {
-  const text = readAuto();
+function resumableSave(inPlay = false, from: () => string | null = readAuto): { text: string; info: SaveInfo } | null {
+  const text = from();
   if (!text) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return null; }
   const info = infoOf(parsed);
-  return (info.status === 'ok' || info.status === 'rebuild') && (!info.finished || (!inPlay && info.paperDue)) ? { text, info } : null;
+  return (info.status === 'ok' || info.status === 'rebuild') && (!info.finished || (!inPlay && (info.paperDue || info.scenarioId === PROMOTION.id))) ? { text, info } : null;
 }
 /** Why the autosave can't be continued, if it can't: shown on the title with Discard (which backs it up first). */
 function autosaveProblem(): string | null {
@@ -2848,14 +2940,22 @@ function autosaveProblem(): string | null {
   const i = infoOf(parsed);
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
-function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+function goTitle(focus: string): void { leaveTest(); if (!game) selectLast(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
 /** Settings (BACKLOG 94 pass 1): its own screen, opening on Options each visit, focus on that tab. */
 type SettingsTab = 'options' | 'about' | 'credits' | 'feedback';
 let settingsTab: SettingsTab = 'options';
 function goSettings(): void { titleMenu = null; settingsTab = 'options'; screen = 'settings'; focusAfter = 'tab-options'; render(); window.scrollTo({ top: 0 }); }
 function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; loadPick = null; loadDeleting = null; focusAfter = 'load-title'; render(); }
-/** New Game opens on A year from scratch each time (D225): a storyline chosen earlier, or the demo's Road, doesn't carry over. */
-function goSetup(): void { chooseScenario(SANDBOX); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
+/** The Start button's id: Promotion Mode's own, else the storyline's. */
+const startId = (id: string = setup.scenarioId): string => (id === PROMOTION.id ? 'start-promotion' : 'start-scenario');
+/** The wins record, read when needed: its own key, outside every save (Promotion Mode). Blocked storage reads as no wins. */
+function winsNow(): PlayerRecord { try { return readWins(localStorage); } catch { return readWins(null); } }
+/** The sandbox's saves load on their own rules, but a new run starts a promotion: its scenario for Replay and a fresh draft. */
+const startsAs = (id: string): string => (id === SANDBOX.id ? PROMOTION.id : id);
+/** A launch refused by the sequel gate (Needs a win in The First Champion), said on New Game. */
+let startGate = '';
+/** New Game opens on Promotion Mode each time (D225): a storyline chosen earlier, or the demo's Road, doesn't carry over. */
+function goSetup(): void { startGate = ''; roomShort = false; chooseScenario(PROMOTION); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
 /**
  * The title (D120, D217, D222): the painting with the cover on its plain right side, and the menu under PAYOFF in that
@@ -2898,6 +2998,8 @@ function titleScreen(): HTMLElement[] {
           saved ? h('div', { class: 'menu-item lead' },
             // Continue resumes at once (BACKLOG 94); only a save to rebuild on this version opens its card first.
             h('button', { class: 'primary', id: 'continue', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue')) : null,
+          // The promotion a detour left (Promotion Mode §5.4), while Continue resumes something else.
+          ((rp) => (rp && autosaveKey() !== PROMO_PREFIX + rp.id ? h('div', { class: 'menu-item lead' }, h('button', { id: 'return-promotion', onclick: () => backToPromotion(rp) }, ic('back', 16), `Back to ${rp.name} · Week ${rp.week}`)) : null))(returnPoint()),
           // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
           draft ? h('div', { class: 'menu-item lead' },
             h('button', { class: saved ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draft.left >= 0 ? `${dollars(draft.left)} left` : `${dollars(-draft.left)} over`} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
@@ -3018,7 +3120,7 @@ const startOverLabel = (i: SaveInfo): string => (scenarioDef(i.scenarioId ?? und
 /** Start over from an older save's settings: its territory, scenario, difficulty and pay rules (a draft opens fresh). */
 function startOver(i: SaveInfo, parsed: unknown): void {
   setup.difficulty = i.difficulty; setup.seedText = String(i.territory);
-  if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId;
+  if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = startsAs(i.scenarioId);
   begin(i.territory!, rulesOf((parsed as { world?: World } | null)?.world));
 }
 /**
@@ -3051,12 +3153,17 @@ function infoParts(i: SaveInfo): { promotion: string; scenario: string; difficul
  * the current game when another save is loaded, or the original when the autosave itself is rebuilt on this version.
  * If that backup can't be stored, nothing is loaded. `fromAuto`: the text is the autosave (Continue, or its row).
  */
-function loadRaw(text: string, fromAuto = false): void {
-  const fail = (why: string) => { if (fromAuto && screen === 'title') rejectedSave = why; else loadNotice = why; render(); };
+function loadRaw(text: string, fromAuto = false, from?: string): void {
+  const prevKey = autosaveKey();
+  const fail = (why: string) => { if (testId === null) useKey(prevKey); if (fromAuto && screen === 'title') rejectedSave = why; else loadNotice = why; render(); };
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { fail('That save could not be read.'); return; }
   const s = loadParsed(parsed);
   if (typeof s === 'string') { fail(fromAuto && screen === 'title' ? s : `That save can't be loaded: ${s}.`); return; }
+  // A save from a slot, a backup or a file plays under its own game's key: a promotion's; a sandbox's beside the
+  // promotions (`from`: the promotion its slot names), never the story's, where the next boot would move it again as a
+  // duplicate (F9); else the story's. The autosave being resumed is already under its own.
+  if (testId === null && !fromAuto) useKey(loadKeyFor(s, { from, current: { key: autosaveKey(), game: game ? gameKey(game) : null }, newId: newPromotionId }));
   const cur = readAuto();
   const keep = new Set<string>();
   // Rebuilt by this load (not a save that was rebuilt once and kept: `rebuilt` is where it came from, Codex R8).
@@ -3065,7 +3172,7 @@ function loadRaw(text: string, fromAuto = false): void {
     // The autosave itself rebuilt on this version: its original is kept under a name, so no rolling backup drops it.
     const id = newSlotId('slot');
     const ci = infoOf(parsed);
-    if (!writeSlot({ id, kind: 'slot', name: `Before the rebuild (version ${ci.engine ?? 'older'})`, savedAt: Date.now() }, cur, heldBackups)) { fail('There\'s no room in this browser to keep the original of this game, so it hasn\'t been rebuilt. Export it or delete old saves, then try again.'); return; }
+    if (!writeSlot({ id, kind: 'slot', name: `Before the rebuild (version ${ci.engine ?? 'older'})`, savedAt: Date.now() }, cur, heldBackups, packsSlot(parsed as Parameters<typeof packsSlot>[0]))) { fail('There\'s no room in this browser to keep the original of this game, so it hasn\'t been rebuilt. Export it or delete old saves, then try again.'); return; }
     keep.add(id);
   } else if (cur && cur !== text) {
     const b = backUp(cur, heldBackups);
@@ -3079,23 +3186,59 @@ function loadRaw(text: string, fromAuto = false): void {
   resume(s);
   save();
 }
-/** Load Game's autosave row: the autosave as it is when pressed (another tab may have saved since the list was drawn). */
-function loadAutoRow(): void {
+/**
+ * Load Game's autosave rows: the story autosave or a promotion, as it is when pressed (another tab may have saved since
+ * the list was drawn). It is played under its own key; if it can't be loaded, the key in use stays as it was.
+ */
+function loadAutoRow(key: string): void {
+  const prevKey = autosaveKey(), before = game;
+  if (testId === null) useKey(key);
   const now = readAuto();
-  if (!now) { loadNotice = 'The autosave changed in another tab and is gone.'; focusAfter = 'load-notice'; render(); return; }
+  if (!now) { if (testId === null) useKey(prevKey); loadNotice = 'The autosave changed in another tab and is gone.'; focusAfter = 'load-notice'; render(); return; }
   loadRaw(now, true);
+  if (game === before && testId === null) useKey(prevKey);
+}
+/** Which autosave Continue resumes: the game last played, else the story autosave, else the newest promotion (Promotion Mode). */
+function selectLast(): void {
+  if (testId !== null) return;
+  const has = (k: string): boolean => { try { return localStorage.getItem(k) !== null; } catch { return false; } };
+  const last = lastKey();
+  if (last && (last === AUTO_KEY || last.startsWith(PROMO_PREFIX)) && has(last)) { useKey(last); return; }
+  if (has(AUTO_KEY)) { useStory(); return; }
+  const newest = listPromotions()[0];
+  if (newest) usePromotion(newest.id); else useStory();
+}
+/** When a promotion began, in the player's own calendar (not the game's): its record's `begun`, or null for a save without one. */
+function begunOf(parsed: unknown): string | null {
+  const b = (parsed as { promo?: { begun?: unknown } } | null)?.promo?.begun;
+  return typeof b === 'number' && Number.isFinite(b) ? new Date(b).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : null;
+}
+/** Delete a Load Game row: a promotion's key, or a slot. A promotion open on this page is closed with it (its key would be written again). */
+function deleteRow(id: string): void {
+  if (!id.startsWith('promo-')) { deleteSlot(id); return; }
+  const pid = id.slice(6);
+  deletePromotion(pid);
+  if (autosaveKey() === PROMO_PREFIX + pid) { game = null; savedWeek = null; lastWritten = null; selectLast(); }
 }
 /** A save's text with the name it's exported under, so an import comes back under the same name (D133). */
 function withName(text: string, name: string | null): string {
   if (!name) return text;
   try { return JSON.stringify({ ...(JSON.parse(text) as object), name }); } catch { return text; }
 }
+/** A parsed save without its launch stamp and award, so nothing in it can earn. */
+function unearned(parsed: unknown): unknown {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return parsed;
+  const { stamp: _s, award: _a, ...rest } = parsed as Record<string, unknown>;
+  return rest;
+}
 /** Load Game (D132 K1): the autosave, named slots and backups, each with what it is; load, export, delete, import. */
 function loadScreen(): HTMLElement[] {
-  const auto = readAuto();
-  const rows: Array<{ id: string; label: string; savedAt: number | null; text: string; kind: 'auto' | SlotMeta['kind'] }> = [];
+  const auto = readStory();
+  const rows: Array<{ id: string; label: string; savedAt: number | null; text: string; kind: 'auto' | 'promo' | SlotMeta['kind']; meta?: PromoMeta; promo?: string }> = [];
+  // Promotions first, each in its own key (Promotion Mode), then the story autosave, named slots and backups.
+  for (const m of listPromotions()) { const text = readPromotion(m.id); if (text) rows.push({ id: `promo-${m.id}`, label: `${m.name} · ${m.year} · Week ${m.week}`, savedAt: m.savedAt, text, kind: 'promo', meta: m }); }
   if (auto) rows.push({ id: 'auto', label: 'Autosave', savedAt: null, text: auto, kind: 'auto' });
-  for (const m of listSlots()) { const text = readSlot(m.id); if (text) rows.push({ id: m.id, label: m.kind === 'backup' ? (heldBackups.has(m.id) ? 'Kept backup' : 'Backup') : m.name, savedAt: m.savedAt, text, kind: m.kind }); }
+  for (const m of listSlots()) { const text = readSlot(m.id); if (text) rows.push({ id: m.id, label: m.kind === 'backup' ? (heldBackups.has(m.id) ? 'Kept backup' : 'Backup') : m.name, savedAt: m.savedAt, text, kind: m.kind, ...(m.promo ? { promo: m.promo } : {}) }); }
   // File names carry the promotion and week, never the slot's own name (Codex, I141).
   /**
    * Import (Codex, I141): a file is checked before anything is stored. A save from this version is stored as checked
@@ -3111,15 +3254,28 @@ function loadScreen(): HTMLElement[] {
     void f.text().then((text) => {
       let parsed: unknown;
       try { parsed = JSON.parse(text); } catch { loadNotice = `“${fileBase}” isn't a Payoff save.`; render(); return; }
+      // A progress file (Export progress): its wins merge into the record, and nothing else changes.
+      const prog = progressFile(parsed);
+      if (prog) {
+        let n = 0, kept = 0;
+        // A wins record this version can't read (a newer version's) is never written over (F5): nothing is imported then.
+        for (const w of Object.values(prog.wins)) if (w) { n++; try { if (grantWin(localStorage, w).saved) kept++; } catch { /* full or blocked */ } }
+        loadNotice = !n ? 'That progress file has no wins in it.' : kept ? 'Progress imported. Wins already earned stay as they are.'
+          : 'The progress couldn\'t be imported: this browser\'s wins record was written by a newer version of Payoff, or its storage is full. Nothing was changed.';
+        focusAfter = 'load-notice'; render(); return;
+      }
       const i = infoOf(parsed);
       // The name it was saved and exported under, if it has one; else the file's name (D133).
       const name = i.name ?? fileBase;
       if (i.status !== 'ok' && i.status !== 'rebuild') { loadNotice = `“${name}” can't be imported: ${i.reason ?? 'it isn\'t a Payoff save'}.`; render(); return; }
-      const s2 = loadParsed(parsed);
+      // An imported save never earns: its stamp and award go before anything is loaded or rebuilt (Promotion Mode §7.3).
+      const s2 = loadParsed(unearned(parsed));
       if (typeof s2 === 'string') { loadNotice = `“${name}” can't be imported: ${s2}.`; render(); return; }
-      const { dropped: _d, ...clean } = s2;
+      // An imported save never earns: its stamp is dropped, and any award it carried (Promotion Mode §7.3).
+      const { dropped: _d, award: _award, ...kept } = s2;
+      const clean = stripStamp(kept);
       if (clean.rebuilt) clean.rebuilt = { ...clean.rebuilt, seen: true };
-      loadNotice = writeSlot({ id: newSlotId('slot'), kind: 'slot', name, savedAt: Date.now() }, saveText(clean), heldBackups)
+      loadNotice = writeSlot({ id: newSlotId('slot'), kind: 'slot', name, savedAt: Date.now(), ...(gameKey(clean) ? { game: gameKey(clean)! } : {}) }, saveText(clean), heldBackups, packsSlot(clean))
         ? `Imported “${name}”${clean.rebuilt ? `, rebuilt on this version from ${clean.rebuilt.from}` : ''}.` : 'There\'s no room left in this browser to keep that save. Delete an old save, then try again.';
       focusAfter = 'load-notice';
       render();
@@ -3128,8 +3284,8 @@ function loadScreen(): HTMLElement[] {
   // The rows with their saves read once (D229): what each is, the game it belongs to, and the one set out as a poster.
   const now = Date.now();
   const full = rows.map((r) => { let parsed: unknown = null; try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ } return { ...r, parsed, info: infoOf(parsed) }; });
-  const groups = groupSaves(full.map((r) => { const p = infoParts(r.info); return { id: r.id, kind: r.kind, savedAt: r.savedAt, game: gameKey(r.parsed), gameName: `${p.scenario}, ${p.promotion}` }; }));
-  const picked = full.find((r) => r.id === loadPick) ?? full.find((r) => r.kind === 'auto') ?? full[0];
+  const groups = groupSaves(full.flatMap((r) => (r.kind === 'promo' ? [] : [{ ...r, kind: r.kind }])).map((r) => { const p = infoParts(r.info); return { id: r.id, kind: r.kind, savedAt: r.savedAt, game: gameKey(r.parsed), gameName: `${p.scenario}, ${p.promotion}` }; }));
+  const picked = full.find((r) => r.id === loadPick) ?? full.find((r) => r.id === `promo-${autosaveKey().slice(PROMO_PREFIX.length)}`) ?? full.find((r) => r.kind === 'auto') ?? full[0];
   // Backups newest first: past the newest BACKUPS, one is dropped at the next new week unless this session holds it.
   const backups = full.filter((r) => r.kind === 'backup').map((r) => r.id);
   const statusText = (i: SaveInfo, parsed: unknown): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? oldSaveText(i) : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
@@ -3138,7 +3294,7 @@ function loadScreen(): HTMLElement[] {
     const i = r.info, p = infoParts(i), prof = promotionProfile((r.parsed as { world?: World } | null)?.world?.promotion);
     const what = `${r.label}, ${[p.promotion, p.scenario, whenText(i)].filter(Boolean).join(', ')}`;
     const wk = i.week !== null ? ` Week ${i.week}` : '';
-    const loadText = i.status === 'rebuild' ? 'Rebuild and load' : r.kind === 'auto' ? (i.finished ? 'Read the final paper' : `Resume${wk}`) : `Load${wk}`;
+    const loadText = i.status === 'rebuild' ? 'Rebuild and load' : r.kind === 'auto' || r.kind === 'promo' ? (i.finished ? 'Read the final paper' : `Resume${wk}`) : `Load${wk}`;
     const status = statusText(i, r.parsed);
     const bix = backups.indexOf(r.id);
     const backupNote = r.kind !== 'backup' ? null : heldBackups.has(r.id) ? 'Kept when you switched games, so it isn\'t dropped while this page is open.'
@@ -3155,11 +3311,12 @@ function loadScreen(): HTMLElement[] {
           h('dt', {}, 'Difficulty'), h('dd', {}, p.difficulty),
           i.territory !== null ? [h('dt', {}, 'Territory'), h('dd', { class: 'num' }, String(i.territory))] : null,
           i.stage ? [h('dt', {}, 'Where you left it'), h('dd', {}, i.stage)] : null,
+          begunOf(r.parsed) ? [h('dt', {}, 'Begun'), h('dd', {}, begunOf(r.parsed)!)] : null,
           h('dt', {}, 'Last played'), h('dd', {}, playedWhen(r.savedAt, now))),
         status ? h('p', { class: 'note sp-status' }, status) : null,
         backupNote ? h('p', { class: 'note' }, backupNote) : null,
         h('div', { class: 'sp-actions' },
-          i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: 'primary', id: `load-${r.id}`, 'aria-label': `${loadText}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, loadText, ic('forward', 16)) : null,
+          i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: 'primary', id: `load-${r.id}`, 'aria-label': `${loadText}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow(AUTO_KEY) : r.kind === 'promo' ? loadAutoRow(PROMO_PREFIX + r.id.slice(6)) : loadRaw(r.text, false, r.promo)) }, loadText, ic('forward', 16)) : null,
           i.status === 'old' && i.territory !== null ? h('button', { class: 'primary', id: `restart-${r.id}`, 'aria-label': `${startOverLabel(i)}: ${what}`, onclick: () => startOver(i, r.parsed) }, startOverLabel(i)) : null,
           i.status === 'redraft' && i.territory !== null && draftedOf(r.parsed) ? h('button', { class: 'primary', id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(r.parsed)!, rulesOf((r.parsed as { world?: World }).world)); } }, 'Restart from the same draft') : null),
         // The save's own business (BACKLOG 94): its file, and Delete, which asks first.
@@ -3169,7 +3326,7 @@ function loadScreen(): HTMLElement[] {
         loadDeleting === r.id ? h('div', { class: 'sp-confirm', role: 'alert' },
           h('p', {}, `Delete “${r.label}”? It can't be brought back.`),
           h('div', { class: 'row' },
-            h('button', { class: 'primary danger', id: `delete-confirm-${r.id}`, onclick: () => { deleteSlot(r.id); loadDeleting = null; loadPick = null; focusAfter = 'load-title'; render(); } }, 'Delete it'),
+            h('button', { class: 'primary danger', id: `delete-confirm-${r.id}`, onclick: () => { deleteRow(r.id); loadDeleting = null; loadPick = null; focusAfter = 'load-title'; render(); } }, 'Delete it'),
             h('button', { class: 'ghost', id: `delete-cancel-${r.id}`, onclick: () => { loadDeleting = null; focusAfter = `delete-${r.id}`; render(); } }, 'Keep it'))) : null,
         // A save is the whole game, so it holds what the office can't see (I142): said where it's exported.
         h('p', { class: 'note', id: 'save-contents' }, 'The file holds the whole game, including wrestlers\' true ratings your office can\'t see.')));
@@ -3180,14 +3337,16 @@ function loadScreen(): HTMLElement[] {
       h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
         h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
         h('span', { class: 'save-week' }, whenText(i) ?? 'Week unknown'),
-        h('span', { class: 'save-step' }, shortStatus(i) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
+        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
       on ? poster(r) : null);
   };
   const byId = new Map(full.map((r) => [r.id, r]));
   const items: HTMLElement[] = [];
+  const promoRows = full.filter((r) => r.kind === 'promo');
+  if (promoRows.length) { items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, 'Promotions'))); for (const r of promoRows) items.push(row(r)); }
   let others = false;
   for (const g of groups) {
-    if (g.kind === 'other' && !others) { others = true; items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, full.some((r) => r.kind === 'auto') ? 'Other games' : 'Saved games'))); }
+    if (g.kind === 'other' && !others) { others = true; items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, full.some((r) => r.kind === 'auto' || r.kind === 'promo') ? 'Other games' : 'Saved games'))); }
     items.push(h('li', { class: `load-group${g.kind === 'other' ? ' load-sub' : ''}`, role: 'presentation' }, h('h3', {}, g.title)));
     for (const id of g.ids) { const r = byId.get(id); if (r) items.push(row(r)); }
   }
@@ -3200,10 +3359,11 @@ function loadScreen(): HTMLElement[] {
     h('div', { class: 'load-foot' },
       // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
       h('label', { class: 'button-like import-label' }, 'Import a save file…', h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile })),
+      h('button', { id: 'export-progress', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, JSON.stringify(winsNow()), 'payoff-progress.json', (m) => { loadNotice = m; render(); }) }, 'Export progress'),
       h('div', { class: 'load-local' },
         h('p', { class: 'note', id: 'load-local' }, 'Saves are stored in this browser. Export one to keep it safe or to move it to another browser.'),
         h('details', { id: 'backup-help' }, h('summary', {}, 'How backups work'),
-          h('p', { class: 'note' }, `The first time each new week is saved, the game as it stood is kept as a backup. The last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump. Loading or starting another game keeps one more of the game you leave, until your next new week.`)))))];
+          h('p', { class: 'note' }, `The first time each new week is saved, the game as it stood is kept as a backup. The last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump. Loading or starting another game keeps one more of the game you leave, until your next new week. A promotion is saved on its own and keeps its own last ${BACKUPS_PROMO} backups.`)))))];
 }
 
 /**
@@ -3236,24 +3396,44 @@ function openSaveAs(): void {
  * own slots, newest first) to save over, asking first; and Export as a quiet link, its ratings note shown once pressed.
  */
 function saveAsDialog(): HTMLElement {
-  const raw = saveText(game!), parsed = JSON.parse(raw) as unknown;
-  const i = infoOf(parsed), p = infoParts(i), prof = profile(), now = Date.now();
-  const def = `${prof.shortName} · ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'} · ${whenText(i) ?? ''}`;
+  // The detour's Save As offer saves the story autosave it would put aside, not the promotion open on the desk.
+  const src = saveAsFor;
+  const text = (): string => src ? src.text : saveText(game!);
+  const flush = (): void => { if (!src) save(); };
+  const raw = text(), parsed = src ? src.parsed : JSON.parse(raw) as unknown;
+  const i = infoOf(parsed), p = infoParts(i), now = Date.now();
+  const prof = src ? promotionProfile((parsed as { world?: { promotion?: Parameters<typeof promotionProfile>[0] } }).world?.promotion) : profile();
+  const lvl = src ? ((parsed as { difficulty?: string }).difficulty ?? 'standard') : level();
+  const def = `${prof.shortName} · ${DIFFICULTIES.find((x) => x.id === lvl)?.title.split(' · ')[0] ?? 'Normal'} · ${whenText(i) ?? ''}`;
   const typed = () => saveTyped ?? def;
   const noRoom = 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
-  const done = (notice: string) => { startNotice = notice; (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render(); };
+  const done = (notice: string, saved = false) => {
+    startNotice = notice;
+    // The detour carries on once the story it would put aside is kept under its name.
+    const then = saved && src ? src.then : null;
+    if (then) saveAsFor = null;
+    (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close();
+    dialogFor = null;
+    if (then) { detourSet = false; then(); } else render();
+  };
   // This career's saves: the named slots whose run is this game's. Backups and the autosave are never listed.
   const metas = listSlots().filter((m) => m.kind === 'slot');
   const byId = new Map(metas.map((m) => [m.id, m]));
-  const ids = careerSaves(metas.map((m) => { let g: string | null = null; try { g = gameKey(JSON.parse(readSlot(m.id) ?? 'null')); } catch { /* unreadable: not this game's */ } return { id: m.id, kind: m.kind, savedAt: m.savedAt, game: g }; }), gameKey(parsed));
+  // A slot written since the final fix wave names its game on its description line, so a packed one isn't opened to list it.
+  const ids = careerSaves(metas.map((m) => { let g: string | null = m.game ?? null; if (g === null) try { g = gameKey(JSON.parse(readSlot(m.id) ?? 'null')); } catch { /* unreadable: not this game's */ } return { id: m.id, kind: m.kind, savedAt: m.savedAt, game: g }; }), gameKey(parsed));
+  // A promotion's named save is stored packed (F4); its description names its game and, played in a promotion's key, that
+  // promotion, so a sandbox loaded from it comes back to its own key (F9).
+  const pack = packsSlot(parsed as Parameters<typeof packsSlot>[0]);
+  const tags = (): Pick<SlotMeta, 'game' | 'promo'> => ({ ...(gameKey(parsed) ? { game: gameKey(parsed)! } : {}), ...(!src && inPromotion() ? { promo: autosaveKey().slice(PROMO_PREFIX.length) } : {}) });
   const picked = savePick !== null && ids.includes(savePick) ? byId.get(savePick)! : null;
   const keepIt = () => { saveOverAsk = false; dialogFocus = 'save-over'; render(); };
   const replace = (id: string) => {
     const meta = byId.get(id);
     if (!meta) return;
-    save();
+    flush();
     const nm = keptName(meta.name, typed(), def);
-    done(writeSlot({ id, kind: 'slot', name: nm, savedAt: Date.now() }, saveText(game!), heldBackups) ? `Saved over “${nm}”.` : noRoom);
+    const ok = writeSlot({ id, kind: 'slot', name: nm, savedAt: Date.now(), ...tags() }, text(), heldBackups, pack);
+    done(ok ? `Saved over “${nm}”.` : noRoom, ok);
   };
   return h('div', { class: 'stack save-as save-sheet' }, h('h2', { id: 'dialog-title' }, 'Save As'),
     h('div', { class: 'save-poster-mini', id: 'save-poster-mini' },
@@ -3266,9 +3446,10 @@ function saveAsDialog(): HTMLElement {
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name'), h('input', { type: 'text', id: 'save-name', value: typed(), maxlength: 60, oninput: (e: Event) => { saveTyped = (e.target as HTMLInputElement).value; } })),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'save-confirm', onclick: () => {
-          save();
+          flush();
           const nm = typed().trim() || def;
-          done(writeSlot({ id: newSlotId('slot'), kind: 'slot', name: nm, savedAt: Date.now() }, saveText(game!), heldBackups) ? `Saved as “${nm}”. Load it any time from Load Game on the title screen.` : noRoom);
+          const ok = writeSlot({ id: newSlotId('slot'), kind: 'slot', name: nm, savedAt: Date.now(), ...tags() }, text(), heldBackups, pack);
+          done(ok ? `Saved as “${nm}”. Load it any time from Load Game on the title screen.` : noRoom, ok);
         } }, 'Save'))),
     ids.length ? h('section', { class: 'career-saves', id: 'career-saves', 'aria-labelledby': 'career-saves-title' },
       h('h3', { id: 'career-saves-title' }, 'This career\'s saves'),
@@ -3289,8 +3470,8 @@ function saveAsDialog(): HTMLElement {
       h('button', { class: 'link', id: 'export-current', onclick: (e: Event) => {
         const btn = e.currentTarget as HTMLButtonElement, nm = typed().trim();
         saveExported = true;
-        save();
-        runExport(btn, withName(saveText(game!), nm || def), safeFileName(`payoff-${nm ? `${nm}-` : ''}${prof.shortName}-${level()}-${whenFile(i)}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; });
+        flush();
+        runExport(btn, withName(text(), nm || def), safeFileName(`payoff-${nm ? `${nm}-` : ''}${prof.shortName}-${lvl}-${whenFile(i)}${(src ? i.finished : game!.verdict) ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; });
         render();
       } }, 'Export to a file…'),
       h('p', { class: 'note', id: 'export-status', role: 'status' }),
@@ -3310,11 +3491,38 @@ const territoryLine = () => {
   return !setup.seedText.trim() ? `Territory ${CHALLENGE_TERRITORY} · ${scenarioDef(setup.scenarioId)?.goals === 'scorecard' ? 'the standard territory' : 'the guided challenge'}` : n ? `Territory ${n} · ${setup.rolled === setup.seedText.trim() ? 'picked at random' : 'your choice'}` : 'Enter a whole number from 1 to 99,999 under Advanced setup';
 };
 
+/**
+ * New Game's room message (Promotion Mode): a new promotion needs room for its own autosave and a backup. Nothing is
+ * deleted for it; the player exports what they have, or clears something in Load Game (each delete asked twice).
+ */
+function noRoomPanel(): HTMLElement {
+  // A game open on the page is the current game: its memory is what Export hands over (a failed write left the stored copy older).
+  const text = game ? saveText(game) : readAuto() ?? readStory();
+  let info: SaveInfo | null = null;
+  try { if (text) info = infoOf(JSON.parse(text)); } catch { /* nothing to export by name */ }
+  return h('div', { class: 'stack', id: 'no-room', role: 'alert', tabindex: -1 },
+    h('p', { class: 'error' }, NO_ROOM),
+    h('div', { class: 'row' },
+      text && info ? h('button', { id: 'room-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, text, fileName(info!), (m) => { const el = document.getElementById('room-status'); if (el) el.textContent = m; }) }, 'Export your current game') : null,
+      h('button', { id: 'room-load', onclick: () => { roomShort = false; dialogFor = null; detourAsk = null; goLoad(); } }, 'Load Game')),
+    h('p', { class: 'note', id: 'room-status', role: 'status' }, 'Nothing has been deleted. Export your game, or delete a save you no longer need from Load Game.'));
+}
+
 /** Start scenario: check the territory, ask before replacing a game in progress, then take it over. */
 function startScenario(): void {
   const n = chosenTerritory();
   if (n === null) { setupError = 'Enter a whole number from 1 to 99,999.'; focusAfter = 'seed'; render(); return; }
-  if (resumableSave(true)) { confirmReplace = true; render(); return; }
+  roomShort = false;
+  // The First Champion chosen while a promotion is open is the detour (Promotion Mode §5.4): the promotion is saved and checked first.
+  if (setup.scenarioId === FIRST_CHAMPION.id && promotionOpen()) { beginDetour(); return; }
+  // A promotion is a new game of its own beside the others: nothing is replaced, so nothing is asked. A storyline
+  // replaces the story autosave (kept as a backup first), whichever game was played last.
+  if (setup.scenarioId === PROMOTION.id) {
+    if (testId === null && !roomFor(PROMO_ROOM)) { roomShort = true; focusAfter = 'no-room'; render(); return; }
+    begin(n);
+    return;
+  }
+  if (resumableSave(true, testId === null ? readStory : readAuto)) { confirmReplace = true; render(); return; }
   begin(n);
 }
 /** Start the chosen scenario: the draft first if it drafts (D135 S4), else straight into the run. */
@@ -3332,8 +3540,8 @@ function begin(seed: number, inherit?: RunRules): void {
 }
 
 function replaceDialog(): HTMLElement {
-  const saved = resumableSave(true);
-  const keep = () => { confirmReplace = false; focusAfter = 'start-scenario'; render(); };
+  const saved = resumableSave(true, testId === null ? readStory : readAuto);
+  const keep = () => { confirmReplace = false; focusAfter = startId(); render(); };
   return h('dialog', { class: 'file-dialog replace', id: 'replace-dialog', 'aria-labelledby': 'replace-title', 'aria-describedby': 'replace-detail', oncancel: (e: Event) => { e.preventDefault(); keep(); } },
     h('h3', { id: 'replace-title' }, 'Replace your game in progress?'),
     h('p', { id: 'replace-detail' }, `Starting ${scenarioTitle(setup.scenarioId) ?? 'this scenario'} in territory ${chosenTerritory()} replaces your saved game${saved ? ` (${infoLine(saved.info)})` : ''}. It's kept as a backup in Load Game, where you can load or export it.`),
@@ -3483,7 +3691,7 @@ function draftScreen(): HTMLElement[] {
   const weekly = opening ? picks.reduce((sum, id) => sum + (opening[id] ?? 0), 0) : n * C.RETAINER_WEEKLY * 100;
   const pct = (x: number) => `${Math.max(0, Math.min(100, Math.round((100 * x) / Math.max(1, total))))}%`;
   return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
-    h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `A year from scratch · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1 }, 'Draft your roster')),
+    h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `${scenarioTitle(setup.scenarioId) ?? 'A year from scratch'} · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1 }, 'Draft your roster')),
     mixed ? h('p', { class: 'msg warn', id: 'draft-mixed' }, 'Mixed divisions (development build): bouts stay within a division from cycle 2; until then the booker may still book a mixed bout.') : null,
     h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
     h('div', { class: 'draft-meters', id: 'draft-meters' },
@@ -3521,7 +3729,7 @@ function draftScreen(): HTMLElement[] {
     h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
     h('div', { class: 'row draft-foot' },
       h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
-      h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = 'start-scenario'; render(); } }, ic('back', 14), 'Back'),
+      h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = startId(); render(); } }, ic('back', 14), 'Back'),
       h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-status draft-problem' : undefined,
         onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
 }
@@ -3560,24 +3768,25 @@ function styleSetting(sc: ScenarioDef): HTMLElement {
 /** Choose a scenario on New Game: its own booking style when it has a default, else the plain one (D158, D225). */
 function chooseScenario(x: ScenarioDef): void {
   setup.scenarioId = x.id;
+  startGate = '';
+  roomShort = false;
   if (!x.style) setup.style = x.defaultStyle ?? { featureStyle: 'balanced', rosterStyle: 'mixed' };
 }
-/** The sandbox's line in the catalog: the full game, not a storyline. */
-const SANDBOX_PITCH = 'The full game: draft a roster, year after year';
 /**
  * New Game's catalog (BACKLOG 94 pass 1): every campaign as a numbered row, A year from scratch first and the storylines
  * under one "· Beta" label, each with its length. The rows are plain radios, so the arrows choose as radios do. The chosen
  * campaign's detail sits right after its row: beside the list from 900px up, under its row on a phone (as Load Game's poster).
  */
 function campaignCatalog(sc: ScenarioDef, detail: HTMLElement): HTMLElement {
-  const row = (x: ScenarioDef, n: number) => h('label', { class: `campaign${x.id === sc.id ? ' selected' : ''}`, for: `scenario-${x.id}` },
-    h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === sc.id,
+  const wins = winsNow();
+  const row = (x: ScenarioDef, n: number) => { const gate = storyGate(wins, x.id); return h('label', { class: `campaign${x.id === sc.id ? ' selected' : ''}${gate ? ' locked' : ''}`, for: `scenario-${x.id}`, ...(gate ? { 'aria-disabled': 'true' } : {}) },
+    h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === sc.id, disabled: !!gate,
       onchange: () => { chooseScenario(x); focusAfter = `scenario-${x.id}`; render(); } }),
     h('span', { class: 'cg-num', 'aria-hidden': 'true' }, String(n).padStart(2, '0')),
     h('span', { class: 't' }, x.title),
     h('span', { class: 'cg-len' }, campaignLength(x.firstWeek, x.lastWeek)),
-    h('span', { class: 'pitch' }, x.id === SANDBOX.id ? SANDBOX_PITCH : x.pitch));
-  const order = [SANDBOX, ...SCENARIOS.filter((x) => x.id !== SANDBOX.id)];
+    h('span', { class: 'pitch' }, gate ?? x.pitch)); };
+  const order = SCENARIOS.filter(menuListed);
   const items: HTMLElement[] = [];
   order.forEach((x, i) => {
     if (i === 1) items.push(h('p', { class: 'label cg-sub' }, 'Or start from a storyline · Beta'));
@@ -3586,6 +3795,21 @@ function campaignCatalog(sc: ScenarioDef, detail: HTMLElement): HTMLElement {
   });
   return h('fieldset', { class: 'campaigns', id: 'campaigns' }, h('legend', { class: 'sr-only' }, 'Choose a campaign'),
     h('div', { class: 'cg-list', style: `--rows: ${order.length + 1}` }, items));
+}
+/** Promotion Mode's feature list (spec §5.1): what this promotion opens with, earned and not. Each row is a glyph and words, never colour alone. */
+function featureList(): HTMLElement {
+  const rows = featureRows(winsNow(), (d) => DIFFICULTIES.find((x) => x.id === d)?.title.split(' · ')[0] ?? Cap(d));
+  return h('section', { class: 'feature-list', 'aria-labelledby': 'feature-list-title' },
+    h('h4', { class: 'label', id: 'feature-list-title' }, 'This promotion opens with'),
+    h('ul', { id: 'feature-list' }, rows.map((r) => h('li', { class: r.ok ? 'ok' : 'no' },
+      h('span', { class: 'fl-glyph', role: 'img', 'aria-label': r.ok ? 'Open' : 'Not yet' }, r.ok ? '✓' : '✗'), ' ', h('b', {}, r.label), ' · ', h('span', { class: 'note' }, r.note)))),
+    h('p', { class: 'note', id: 'feature-footer' }, FEATURE_FOOTER));
+}
+/** Play a storyline first: the storylines under Promotion Mode's row, the first of them chosen. */
+function playStorylineFirst(): void {
+  const first = SCENARIOS.filter(menuListed).find((x) => x.id !== PROMOTION.id);
+  if (!first) return;
+  chooseScenario(first); focusAfter = `scenario-${first.id}`; render();
 }
 /** New Game (D120, D154, BACKLOG 94 pass 1): the campaign catalog on the left, the chosen one with its setup and Start on the right. */
 function setupScreen(): HTMLElement[] {
@@ -3620,6 +3844,7 @@ function setupScreen(): HTMLElement[] {
     h('div', { class: 'feature-body' },
       h('p', { class: 'lead' }, sc.description),
       h('p', { class: 'note span' }, Cap(sc.span)),
+      sc.id === PROMOTION.id ? featureList() : null,
       h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
     h('div', { class: 'ng-setup' },
       // Career setup, always in view: the level (its meaning for screen readers only), the philosophy, the guide.
@@ -3649,7 +3874,10 @@ function setupScreen(): HTMLElement[] {
               last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null)))),
     // One primary, kept in reach: held at the foot of the window on a desktop, in the bottom bar on a phone.
     h('div', { class: 'setup-actions' },
-      h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, sc.startLabel, ic('forward'))));
+      startGate ? h('p', { class: 'error', id: 'start-gate', role: 'alert' }, startGate) : null,
+      roomShort && sc.id === PROMOTION.id ? noRoomPanel() : null,
+      sc.id === PROMOTION.id ? h('button', { id: 'play-storyline', onclick: playStorylineFirst }, 'Play a storyline first') : null,
+      h('button', { class: 'primary', id: startId(sc.id), onclick: startScenario }, sc.startLabel, ic('forward'))));
   return [h('section', { class: 'setup newgame', 'aria-labelledby': 'setup-title' },
     h('div', { class: 'setup-head' },
       h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game'),
@@ -3692,7 +3920,9 @@ function frameBrand(): FrameBrand {
     crest,
     dates: h('div', { class: 'tb-title' }, h('span', { class: 'promo' }, p?.name ?? 'Out of business'),
       h('span', { class: 'tb-when' }, h('span', { class: 'tb-week' }, 'Week ', h('b', { id: 'mast-week' }, `${c.weekOfYear}`)), ' ',
-        h('span', { id: 'mast-dates' }, `${weekSpan(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`))),
+        h('span', { id: 'mast-dates' }, `${spanOf(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
+      // A standalone story opened from a promotion carries the way back (Promotion Mode §5.4).
+      ((rp) => (rp && !inPromotion() ? h('button', { class: 'link quiet', id: 'back-to-promotion', onclick: () => backToPromotion(rp) }, `Back to ${rp.name} · Week ${rp.week}`) : null))(returnPoint())),
     nextShow: screen === 'play' ? nextShowLink(shown) : null,
     menu: [
       h('p', { class: 'menu-facts' }, h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`),
@@ -3864,7 +4094,8 @@ function weekFacts(): WeekFacts {
     broadcastLater: (before || at === 'cards' || at === 'refusal') && !g.answers.broadcast && onAir(w.tv, wk),
     results,
     review: !results && !!dueReview(),
-    finished: screen === 'end',
+    finished: screen === 'end' && !reviewFirst(),
+    closing: screen === 'end',
     resultsNext: results && last ? resultsNextOf(last) : null,
     planAsk: !!planAsk && s?.kind === 'done' && planAsk.key === planKey(s.result),
     // The card rules' own refusal, as #card-status says it: only while no call or build holds the card (they say so themselves).
@@ -4120,7 +4351,7 @@ function officeOffStep(where: 'panel' | 'tab'): HTMLElement {
   return h('section', { class: 'stack off-step', id: `office-answered${sfx}`, 'aria-label': 'The office as answered' },
     h('article', { class: 'paper paper-memo office-report', id: `office-report${sfx}` },
       h('header', { class: 'office-report-head' },
-        h('h3', {}, `Weekly Office Report · week of ${dateLong(nightDate(game!.world.week + 1, 'Mon'))}`),
+        h('h3', {}, `Weekly Office Report · week of ${dateLong(openDate(game!.world.week + 1))}`),
         h('span', { class: 'reply-stamp' }, 'Approved')),
       h('table', { class: 'office-report-rows' }, rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', {}, r.text))))),
     h('div', { class: 'row end' }, h('button', { class: 'link', id: `office-reopen${sfx}`, onclick: reopenOffice }, 'Reopen the office')));
@@ -4211,7 +4442,7 @@ function frameProps(): FrameProps {
   const week = weekAction(wf, calls);
   const fm = frameModel(frameFacts(wf, calls));
   // A finished run's finale stands alone: no tabs, the menu still there.
-  const finale = screen === 'end' && !lastPaperDue();
+  const finale = screen === 'end' && !lastPaperDue() && !reviewFirst() && !browsingClose();
   const home = screen === 'play' && view === 'home' && !wf.results && !wf.review;
   return {
     frame: finale ? { ...fm, tabsHidden: true } : fm,
@@ -4533,6 +4764,7 @@ function leaveTest(): void {
   testId = null;
   useAutosave(null);
   game = null;
+  selectLast();
 }
 /** Open a position: resume its autosave, or prepare it from the start when there is none (or `fresh`). */
 function openPosition(p: Position, fresh: boolean): void {
@@ -4906,7 +5138,7 @@ function weekTurn(): HTMLElement | null {
   return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', 'data-fold': `${label} · Open`, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
     raw(svg, `venue-pic${anim}`),
     h('figcaption', {},
-      h('span', { class: 'label' }, `On the road · ${wk} · ${weekSpan(t.week)}`),
+      h('span', { class: 'label' }, `On the road · ${wk} · ${spanOf(t.week)}`),
       h('b', {}, `${nightLabel(t.week, stop.day)}: ${stop.venue}`),
       h('span', { class: 'note' }, [stop.rest.length ? `Then ${listNames(stop.rest)}` : '', stop.big ? `${stop.rest.length ? '; ' : ''}${dayName(nightDate(t.week, stop.big.day))} in ${stop.big.town}` : ''].join('') + '.')));
 }
@@ -7435,7 +7667,7 @@ function inboxFile(): HTMLElement {
   const seenIds = new Set<string>();
   const entries = [...bidsMail().map((it) => ({ it, week: g.world.week })), ...g.reports.slice(-3).reverse().flatMap((r) => mailOf(r).map((it) => ({ it, week: r.week })))]
     .filter(({ it }) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
-  const mail: InboxEntry[] = newestFirst(entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week) })));
+  const mail: InboxEntry[] = newestFirst(entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week, firstNight(week)) })));
   const letters = deskLettersNow();
   const { waiting, earlier } = inboxGroups(mail, letters);
   const asEntry = (x: InboxEntry | DeskLetter): InboxEntry => ('kind' in x && 'waiting' in x ? { key: x.key, paper: x.paper, letter: x } : x as InboxEntry);
@@ -7493,7 +7725,7 @@ interface InboxEntry { key: string; paper: Paper; it?: MailItem; letter?: DeskLe
 function inboxMasthead(): HTMLElement {
   const g = game!, wk = g.world.week + 1;
   return h('header', { class: 'inbox-mast', id: 'inbox-masthead' },
-    h('span', { class: 'im-name' }, g.world.promotion?.name ?? 'The promotion'), h('span', { class: 'im-office' }, 'Office of the Promoter'), h('span', { class: 'im-date num' }, dateFull(nightDate(wk, 'Mon'))));
+    h('span', { class: 'im-name' }, g.world.promotion?.name ?? 'The promotion'), h('span', { class: 'im-office' }, 'Office of the Promoter'), h('span', { class: 'im-date num' }, dateFull(openDate(wk))));
 }
 /** Open the Inbox with one item lying open (D119 item 11); an item no longer in it leaves the first waiting letter open. */
 function showInboxItem(itemId: string): void {
@@ -7550,9 +7782,178 @@ function deskLettersNow(): DeskLetter[] {
   const pa = pricesAnswer(), promo = g.world.promotion;
   const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
     : pa?.changed ? { key: 'prices' as const, was: price(pa.changed.was), now: price(pa.changed.now), kept: false, changed: true } : null;
-  const monday = nightDate(wk, 'Mon');
-  return deskLetters({ date: dateFull(monday), stampDate: dateShort(monday), booker: bookerName(), promoter: 'The Boss', office: promo?.name ?? '',
-    renewals, refusals, underpaid, prices }, dollars);
+  const monday = openDate(wk);
+  const belt = beltNow(), proposal = proposalNowLetter();
+  return [...deskLetters({ date: dateFull(monday), stampDate: dateShort(monday), booker: bookerName(), promoter: 'The Boss', office: promo?.name ?? '',
+    renewals, refusals, underpaid, prices }, dollars), ...(belt ? [belt] : []), ...(proposal ? [proposal] : [])];
+}
+/**
+ * Stan's belt letter (Promotion Mode §5.3), for a promotion open without championships: from the story's introduction week,
+ * waiting until it is filed, then reading earned once the record holds the win. Made here; only its filing is saved.
+ */
+function beltNow(): DeskLetter | null {
+  const g = game;
+  if (!g?.promo || g.verdict || testId !== null || !g.world.career || g.world.career.features.includes('championships') || screen !== 'play') return null;
+  const monday = openDate(g.world.week + 1);
+  return beltLetter({ week: g.world.week + 1, window: g.world.career.window, earned: !!winsNow().wins['first-champion'], filed: g.promo.letter === 'filed',
+    town: townNameOf(profile().homeTownId), date: dateFull(monday), booker: bookerName(), promoter: 'The Boss', office: g.world.promotion?.name ?? '' });
+}
+/** Stan's belt proposal after Not yet, filed under Letters (§5.3): only in a promotion that has championships, never beside the belt letter. */
+function proposalNowLetter(): DeskLetter | null {
+  const g = game;
+  if (!g?.promo || g.verdict || testId !== null || !g.world.career || screen !== 'play') return null;
+  const monday = openDate(g.world.week + 1);
+  return proposalLetter({ career: g.world.career, hasTitle: !!titleOf(g.world), week: g.world.week + 1, later: g.promo.proposal === 'later',
+    town: townNameOf(profile().homeTownId), date: dateFull(monday), booker: bookerName(), promoter: 'The Boss', office: g.world.promotion?.name ?? '' });
+}
+/** A promotion is open on the desk (or behind the menu) and can take a detour. */
+function promotionOpen(): boolean {
+  const g = game;
+  return !!g?.promo && !g.verdict && !!g.world.career && testId === null && inPromotion();
+}
+/** Where the player stands in the promotion's year, as Load Game says it: "Week 2". */
+const promotionWeek = (g: Save): number => calendarWeek(g.verdict ? Math.max(1, g.world.week) : g.world.week + 1).weekOfYear;
+/** The detour's open question, if any (Promotion Mode §5.4). */
+let detourAsk: { kind: 'confirm'; week: number } | { kind: 'story'; name: string; week: number } | { kind: 'no-room' } | null = null;
+/** The return point was written by a detour that hasn't started its story: closing the question takes it back. */
+let detourSet = false;
+/** The story autosave the detour's Save As is keeping, and what follows once it is kept. */
+let saveAsFor: { text: string; parsed: unknown; then: () => void } | null = null;
+/**
+ * Play The First Champion from a promotion (§5.4). The promotion is saved and read back; only if the two match is the
+ * return point written and the question asked. A full browser or a refused write leaves the player at the desk with the
+ * room message, nothing else done.
+ */
+function beginDetour(): void {
+  const g = game;
+  if (!g || !promotionOpen()) return;
+  screen = 'play';
+  startGate = '';
+  const week = promotionWeek(g);
+  const fail = () => { detourAsk = { kind: 'no-room' }; dialogFor = { kind: 'detour' }; dialogFocus = 'detour-title'; render(); };
+  if (detourStep({ room: roomFor(PROMO_ROOM), storyAuto: null }).kind === 'no-room') { fail(); return; }
+  const id = g.promo!.id;
+  const ok = save();
+  const back = readPromotion(id);
+  if (!ok || back === null || back !== lastWritten) { fail(); return; }
+  setReturn({ id, name: g.world.promotion?.name ?? 'Promotion', week });
+  detourSet = true;
+  detourAsk = { kind: 'confirm', week };
+  dialogFor = { kind: 'detour' };
+  dialogFocus = 'detour-go';
+  render();
+}
+/** The story autosave's name and week when it holds a storyline not yet finished. */
+function storyInProgress(): { text: string; parsed: unknown; scenarioId: string; finished: boolean; name: string; week: number } | null {
+  const text = readStory();
+  if (!text) return null;
+  try {
+    const parsed = JSON.parse(text) as { scenario?: { id?: string } };
+    const info = infoOf(parsed);
+    const id = parsed.scenario?.id ?? '';
+    return { text, parsed, scenarioId: id, finished: info.finished, name: scenarioDef(id)?.title ?? 'Your storyline', week: info.week ?? 0 };
+  } catch { return null; }
+}
+function closeDetourDialog(): void {
+  detourAsk = null;
+  (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close();
+  dialogFor = null;
+}
+/** The question's yes: ask about a storyline in progress, else start The First Champion. */
+function detourGo(): void {
+  const s = storyInProgress();
+  const step = detourStep({ room: true, storyAuto: s && { scenarioId: s.scenarioId, finished: s.finished, name: s.name, week: s.week } });
+  if (step.kind === 'story-in-progress') { detourAsk = { kind: 'story', name: step.name, week: step.week }; dialogFocus = 'detour-resume'; render(); return; }
+  startStory();
+}
+/** The story starts in its own autosave, from the promotion's saved state; the return point stays for the way back. */
+function startStory(): void {
+  detourSet = false;
+  closeDetourDialog();
+  chooseScenario(scenarioDef(FIRST_CHAMPION.id) ?? ROAD);
+  game = null;
+  useStory();
+  newGame(chosenTerritory() ?? CHALLENGE_TERRITORY);
+}
+/** Resume the storyline in progress instead; the promotion stays saved, and the way back stays. */
+function detourResume(): void {
+  detourSet = false;
+  closeDetourDialog();
+  loadAutoRow(AUTO_KEY);
+}
+/** Keep the storyline under a name first (Save As), then start. */
+function detourSaveIt(): void {
+  const s = storyInProgress();
+  if (!s) { startStory(); return; }
+  detourAsk = null;
+  saveAsFor = { text: s.text, parsed: s.parsed, then: startStory };
+  savePick = null; saveOverAsk = false; saveTyped = null; saveExported = false;
+  dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render();
+}
+function detourCancel(): void {
+  if (detourSet) { detourSet = false; clearReturn(); }
+  closeDetourDialog();
+  render();
+}
+/** The detour's dialog: the confirm line, the question about a storyline in progress, or the room message. */
+function detourDialog(): HTMLElement {
+  const a = detourAsk;
+  if (!a || a.kind === 'no-room') return h('div', { class: 'stack', id: 'detour' }, h('h2', { id: 'dialog-title', tabindex: -1 }, 'Play The First Champion'), noRoomPanel());
+  if (a.kind === 'story') {
+    return h('div', { class: 'stack', id: 'detour' }, h('h2', { id: 'dialog-title', tabindex: -1 }, 'A storyline is in progress'),
+      h('p', { id: 'detour-story' }, `${a.name} is in progress at Week ${a.week}. Resume it, or keep it under a name before The First Champion starts.`),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', id: 'detour-resume', onclick: detourResume }, 'Resume it'),
+        h('button', { id: 'detour-save-as', onclick: detourSaveIt }, 'Save it as…'),
+        h('button', { class: 'ghost', id: 'detour-cancel', onclick: detourCancel }, 'Not now')));
+  }
+  return h('div', { class: 'stack', id: 'detour' }, h('h2', { id: 'dialog-title', tabindex: -1 }, 'Play The First Champion'),
+    h('p', { id: 'detour-confirm' }, detourConfirm(a.week)),
+    h('div', { class: 'row' },
+      h('button', { class: 'primary', id: 'detour-go', onclick: detourGo }, 'Play The First Champion · 12 weeks'),
+      h('button', { class: 'ghost', id: 'detour-cancel', onclick: detourCancel }, 'Not now')));
+}
+/** Carry on: the letter is filed, and costs nothing (page state only). */
+function fileBelt(): void {
+  const g = game;
+  if (!g?.promo) return;
+  g.promo = { ...g.promo, letter: 'filed' };
+  save();
+  render();
+}
+/** The belt letter's buttons. */
+function beltSlip(l: DeskLetter): HTMLElement {
+  const go: Record<string, () => void> = { play: beginDetour, again: beginDetour, carry: fileBelt, 'new-promotion': () => leaveFinale(() => toSetup(PROMOTION.id)) };
+  return h('div', { class: 'row', id: 'belt-actions', style: 'gap: 8px; flex-wrap: wrap' }, (l.actions ?? []).map((a) => h('button', { class: a.id === 'play' || a.id === 'again' ? 'primary' : '', id: `belt-${a.id}`, onclick: go[a.id] }, a.label)));
+}
+/** The filed proposal's button: back to the Office, where the same panel is. */
+function proposalSlip(l: DeskLetter): HTMLElement {
+  return h('div', { class: 'row', id: 'proposal-actions', style: 'gap: 8px; flex-wrap: wrap' }, (l.actions ?? []).map((a) => h('button', { class: 'primary', id: `proposal-${a.id}`, onclick: () => {
+    if (step?.kind === 'decision' && step.decision.kind === 'owner') toOffice(); else reopenOffice();
+  } }, a.label)));
+}
+/**
+ * Play ahead's summary names Stan's belt letter, with a link that opens it (spec §5.3): filed, or still waiting in the
+ * Inbox when the player played ahead without answering it. Playing ahead never files it.
+ */
+function beltRecapLine(): HTMLElement | null {
+  const l = beltNow();
+  if (!l || (l.stamp !== 'FILED' && !l.waiting)) return null;
+  return h('p', { class: 'note', id: 'recap-belt' }, `Stan's belt letter: ${l.stamp === 'FILED' ? 'filed' : 'waiting in the Inbox'} `, h('button', { class: 'link', id: 'recap-belt-open', onclick: () => openLetter('belt') }, 'Open it'));
+}
+/** The way back to a promotion, while a return point names one that is still stored. */
+function returnPoint(): { id: string; name: string; week: number } | null {
+  if (testId !== null) return null;
+  const rp = readReturn();
+  if (!rp) return null;
+  try { if (localStorage.getItem(PROMO_PREFIX + rp.id) === null) return null; } catch { return null; }
+  return rp;
+}
+/** Back to the promotion from a story: the story is kept as it is, the promotion loads as it was saved, the return point is used up. */
+function backToPromotion(rp: { id: string }): void {
+  // With no game open (a fresh page, the title) there is nothing to save or leave: load it directly.
+  if (!game) { loadAutoRow(PROMO_PREFIX + rp.id); return; }
+  leaveFinale(() => loadAutoRow(PROMO_PREFIX + rp.id));
 }
 /** A letter's reply slip (audit pass 2): the answer's own controls while it's open, its stamp once it's answered. */
 function replySlip(l: DeskLetter): HTMLElement {
@@ -7562,6 +7963,8 @@ function replySlip(l: DeskLetter): HTMLElement {
     : l.kind === 'refusal' && d?.kind === 'refusal' && d.key === l.key && !l.stamp ? refusalSlip(d)
     : l.kind === 'underpaid' ? underpaidSlip(l)
     : l.kind === 'prices' && !l.stamp ? pricesSlip()
+    : l.kind === 'belt' ? beltSlip(l)
+    : l.kind === 'proposal' ? proposalSlip(l)
     : null;
   // The week's own step answered on its letter keeps the week's Delegate… beside the reply (the desk isn't drawn for it),
   // so handing the week to the office and playing ahead stay a tap away.
@@ -7609,7 +8012,7 @@ function pricesSlip(): HTMLElement | null {
 const compact = (n0: number, money: boolean) => { const n = money ? n0 / 100 : n0; const a = Math.abs(n), sign = n < 0 ? '−' : ''; const v = a >= 1000 ? `${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k` : String(Math.round(a)); return `${sign}${money ? '$' : ''}${v}`; };
 /** A week's label for a chart's axis: "Oct wk 1". */
 /** A week on a chart's axis: its Monday's date, "Nov. 17" (I202). */
-const trendLabel = (week: number) => dateShort(nightDate(week, 'Mon'));
+const trendLabel = (week: number) => dateShort(openDate(week));
 /** XML-escaped text for an SVG built as a string. */
 const svgText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /**
@@ -7876,7 +8279,7 @@ function booksFile(): HTMLElement {
   const head = h('header', { class: 'ledger-head' },
     h('div', {}, h('p', { class: 'ledger-promo' }, g.world.promotion?.name ?? 'Harbor City Wrestling'), h('h2', { class: 'ledger-title' }, 'The Books')),
     // The ledger is dated by the week its accounts close on, while the game's header shows the week being played (the review after I218).
-    h('p', { class: 'ledger-week', id: 'ledger-week' }, h('span', { class: 'label' }, 'Last closed week'), h('span', {}, `Week ${calendarWeek(last.week).weekOfYear}`), h('span', {}, weekSpan(last.week))));
+    h('p', { class: 'ledger-week', id: 'ledger-week' }, h('span', { class: 'label' }, 'Last closed week'), h('span', {}, `Week ${calendarWeek(last.week).weekOfYear}`), h('span', {}, spanOf(last.week))));
   const behind = scorecard() ? 'where you opened' : 'where you took over';
   const figure = (id: string, label: string, value: Child, sub: Child, tone = '') =>
     h('div', { class: `ledger-figure${tone ? ` ${tone}` : ''}`, id }, h('span', { class: 'label' }, label), h('b', { class: 'ledger-value num' }, value), h('span', { class: 'note' }, sub));
@@ -8028,13 +8431,13 @@ function recordsSection(): HTMLElement | null {
         rank(x.rank, stars), h('b', { class: 'rec-value num' }, String(x.sp)),
         h('span', { class: 'rec-what rec-who' }, g.world.wrestlers[x.id] ? face(x.id, 24) : null, billedName(x.id, x.name, `rec-star-${k}-name`),
           h('small', {}, g.world.promotion?.roster.includes(x.id) ? 'on the roster' : 'no longer on the roster')),
-        h('span', { class: 'rec-when note' }, `Week ${calendarWeek(Math.max(1, x.week)).weekOfYear} · ${weekSpan(Math.max(1, x.week)).replace(/, \d{4}$/, '')}${calendarWeek(Math.max(1, x.week)).year !== season ? `, ${yearName(calendarWeek(Math.max(1, x.week)).year)}` : ''}`))), 'No Star Power recorded yet.'),
+        h('span', { class: 'rec-when note' }, `Week ${calendarWeek(Math.max(1, x.week)).weekOfYear} · ${spanOf(Math.max(1, x.week)).replace(/, \d{4}$/, '')}${calendarWeek(Math.max(1, x.week)).year !== season ? `, ${yearName(calendarWeek(Math.max(1, x.week)).year)}` : ''}`))), 'No Star Power recorded yet.'),
       // The feuds sold on a premise (D178), newest first: each names its premise and whether it paid off as the crowd wanted.
       g.world.premises ? board('rec-premises', 'Premise Feuds', 'Feuds sold on a premise, newest first, and whether the blowoff was the payoff the crowd wanted.', prem.map((x, k) => h('li', { class: 'rec-row', id: `rec-premise-${k}` },
         h('span', { class: `rec-rank premise-mark ${x.paidOff ? 'payoff' : x.paidOff === false ? 'nopayoff' : ''}` }, x.paidOff ? '✓' : x.paidOff === false ? '✗' : '·'),
         h('b', { class: 'rec-value' }, PREMISE_TITLE[x.kind]),
         h('span', { class: 'rec-what' }, `${x.a} vs ${x.b}`, h('small', {}, premiseFeudNote(x))),
-        h('span', { class: 'rec-when note' }, `Week ${calendarWeek(x.week).weekOfYear} · ${weekSpan(x.week).replace(/, \d{4}$/, '')}`))), 'No premise feud has ended yet.') : null),
+        h('span', { class: 'rec-when note' }, `Week ${calendarWeek(x.week).weekOfYear} · ${spanOf(x.week).replace(/, \d{4}$/, '')}`))), 'No premise feud has ended yet.') : null),
     g.cards?.length ? h('section', { class: 'rec-board pc-check', id: 'rec-cards', 'aria-labelledby': 'rec-cards-h' },
       h('h4', { class: 'rec-h', id: 'rec-cards-h' }, 'Picture Cards'),
       h('p', { class: 'note rec-what' }, 'The printer\'s checklist: every card handed out, by number, as it was printed.'),
@@ -8136,10 +8539,12 @@ function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
   const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert', renewal: 'edit', broadcast: 'tv' } as const)[s.decision.kind];
   // The Cards open on the show itself (D191): the circuit and the week's dates, then the running order.
   const atCards = s.kind === 'decision' && s.decision.kind === 'cards';
+  // A career's first week opens on Tuesday, January 1, 1952: the desk says so (Promotion Mode).
+  const opens = calendarWeek(w.week + 1).quietMonday ? h('p', { class: 'note desk-date', id: 'desk-date' }, `${dayName(openDate(w.week + 1))}, ${dateFull(openDate(w.week + 1))}`) : null;
   const head = atCards
-    ? h('div', { class: 'desk-head show-head' }, h('div', { class: 'show-title' }, h('h2', { id: 'desk-title', tabindex: -1 }, circuitWord()), h('span', { class: 'show-dates num' }, weekSpan(w.week + 1))))
+    ? h('div', { class: 'desk-head show-head' }, h('div', { class: 'show-title' }, h('h2', { id: 'desk-title', tabindex: -1 }, circuitWord()), h('span', { class: 'show-dates num' }, spanOf(w.week + 1))), opens)
     // Three Saturdays' masthead gives the date at the Office, so its desk head drops the week line (TEXT-PLAN §2).
-    : h('div', { class: 'desk-head' }, satRun() && officeStep() ? null : h('span', { class: 'label' }, weekLabel(w.week + 1)), h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
+    : h('div', { class: 'desk-head' }, satRun() && officeStep() ? null : h('span', { class: 'label' }, weekLabel(w.week + 1)), opens, h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
   let body: Child;
   deskBar = null;
   if (s.kind === 'done') body = runWeekPanel(s.result);
@@ -8669,7 +9074,7 @@ function visitorPanel(): HTMLElement | null {
     a.manager && faced.length ? h('p', { class: 'note' }, managerTerms(a.manager)) : null);
 }
 function headlinerPanel(): HTMLElement | null {
-  if (champRun() || beltRun()) return championPanel();
+  if (champRun() || beltRun() || (careerBelt() && titleOf(game!.world))) return championPanel();
   if (tvRun()) return stationPanel();
   if (satRun()) return visitorPanel();
   const g = game!, now = g.world.week + 1, end = classicWeek();
@@ -8838,9 +9243,14 @@ function championPanel(): HTMLElement | null {
   const list = titleCandidates(holder);
   const head = holder ? `${nameOf(holder)} holds the ${t.name}`
     : belt ? `The ${t.name} is vacant` : failed ? `The ${t.name} is still vacant` : `Who will be the first ${t.name.replace(/ Championship$/, '')} champion?`;
+  // An earned promotion's belt (Promotion Mode, F1) has no story weeks: its defenses are the ordinary title rules' (D138),
+  // the champion's bout at each big show, so the panel names the next one; only The First Champion's own run counts to Week 25.
+  const career = !champRun() && !belt;
+  const defense = career ? careerDefense(t) : null;
   const lead = belt ? beltLead(t, holder, now)
-    : holder ? (now <= FIRST_CHAMPION.defenseWeek ? `The first defense is at ${now === FIRST_CHAMPION.defenseWeek ? 'this Saturday\'s show' : `week ${wkNo(FIRST_CHAMPION.defenseWeek)}'s show`}: the challengers.` : 'The challengers.')
-    : failed ? `The crowning didn't produce a champion: a DQ, a draw or a no contest leaves the belt vacant. It can still be won at week ${wkNo(nextBigShow(now))}'s show${nextBigShow(now) >= FIRST_CHAMPION.defenseWeek ? ', though no defense would follow' : ''}.`
+    : holder ? (career ? (defense ? `The ${defense.first ? 'first' : 'next'} defense is at ${defense.week === now ? 'this Saturday\'s show' : `week ${wkNo(defense.week)}'s show`}: the challengers.` : 'The challengers.')
+      : now <= FIRST_CHAMPION.defenseWeek ? `The first defense is at ${now === FIRST_CHAMPION.defenseWeek ? 'this Saturday\'s show' : `week ${wkNo(FIRST_CHAMPION.defenseWeek)}'s show`}: the challengers.` : 'The challengers.')
+    : failed ? `The crowning didn't produce a champion: a DQ, a draw or a no contest leaves the belt vacant. It can still be won at week ${wkNo(nextBigShow(now))}'s show${!career && nextBigShow(now) >= FIRST_CHAMPION.defenseWeek ? ', though no defense would follow' : ''}.`
       : `${now === crowning ? 'Crowned this Saturday' : `Crowned at week ${wkNo(crowning)}'s show`}, in the main event. Any two of the men can meet for it; a clean or a dirty finish crowns the winner, and a DQ, a draw or a no contest leaves it vacant.`;
   // While it waits for its first champion, the belt hangs on the office wall's nail (D168).
   const waiting = !holder && !t.lineage.length;
@@ -9670,6 +10080,11 @@ function championPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, t = titleOf(g.world), out: Priority[] = [];
   const toCommission = { id: 'priority-go', label: 'Announce it', to: () => { const el = document.getElementById('commission'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('commission-on') as HTMLElement | null)?.focus({ preventScroll: true }); } };
   const toChampion = (label: string) => ({ id: 'priority-go', label, to: () => toSection('champion', 'priority-go') });
+  if (!t && !champRun()) {
+    // An earned promotion: Stan's proposal at Week 2 (§5.3); once put off, only its panel and its letter remain.
+    if (proposalNow(g.world) === 'full' && officeStep()) out.push({ tier: 1, kind: 'commission', icon: 'trophy', text: 'Stan proposes a championship: name the belt and set its crowning night, or say Not yet.', go: toCommission });
+    return out;
+  }
   if (!t) {
     if (officeStep()) out.push(now >= FIRST_CHAMPION.announceWeek
       ? { tier: 1, kind: 'commission', icon: 'trophy', text: 'The championship is announced this week: name the belt and set its crowning night.', go: toCommission }
@@ -9684,10 +10099,25 @@ function championPriorities(): Priority[] {
     else if (now > crowning) out.push({ tier: calendarWeek(now).isBigShowWeek ? 1 : 2, kind: 'crowning', icon: 'alert', text: `The ${t.name} is ${t.lineage.length ? 'vacant again' : 'still vacant'}: it can be won at week ${wkNo(nextBigShow(now))}'s show.`, go: toChampion('See the candidates') });
     return out;
   }
-  const d = FIRST_CHAMPION.defenseWeek;
+  // The First Champion's own run defends at its third Saturday; an earned promotion's belt (F1) at the next big show under
+  // the ordinary title rules (D138), said only for its first defense, as the story does.
+  const cd = champRun() ? null : careerDefense(t);
+  const d = champRun() ? FIRST_CHAMPION.defenseWeek : cd?.first ? cd.week : null;
+  if (d === null) return out;
   if (now === d) out.push({ tier: 1, kind: 'defense', icon: 'trophy', text: `The first defense: ${nameOf(t.holder)} puts the ${t.name} on the line this Saturday.`, go: toChampion('See the challengers') });
   else if (now < d && d - now <= 4) out.push({ tier: 2, kind: 'defense', icon: 'trophy', text: `${nameOf(t.holder)}'s first defense is at week ${wkNo(d)}'s show, ${d - now === 1 ? 'next week' : `in ${d - now} weeks`}: build a challenger.`, go: toChampion('See the challengers') });
   return out;
+}
+/**
+ * An earned promotion's next title defense (Promotion Mode, F1): the next big show this run plays, where the ordinary
+ * title rules (D138) put the champion's bout on the line; `first` while the belt has never been defended. Null while
+ * vacant or when the run has no big show left.
+ */
+function careerDefense(t: NonNullable<ReturnType<typeof titleOf>>): { week: number; first: boolean } | null {
+  if (!t.holder) return null;
+  const now = game!.world.week + 1, week = nextBigShow(now);
+  if (!calendarWeek(week).isBigShowWeek || week > (game!.world.career?.lastTurn ?? horizon())) return null;
+  return { week, first: t.lineage.length === 1 && (t.lineage[0]?.defenses ?? 0) === 0 };
 }
 
 /**
@@ -9703,7 +10133,7 @@ function officePriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, cal = calendarWeek(now), end = classicWeek();
   const out: Priority[] = [];
   const atCards = step?.kind === 'decision' && step.decision.kind === 'cards';
-  if (champRun()) out.push(...championPriorities());
+  if (champRun() || careerBelt()) out.push(...championPriorities());
   if (beltRun()) out.push(...beltPriorities());
   if (satRun()) out.push(...satPriorities());
   if (bidsRun()) out.push(...bidsPriorities());
@@ -10066,7 +10496,7 @@ function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { fin
   if (now >= end) return null;
   const weeks = Array.from({ length: end - now }, (_, k) => now + 1 + k);
   const nextBig = weeks.find((wk) => calendarWeek(wk).isBigShowWeek) ?? end;
-  const label = (wk: number) => { if (scorecard() && wk > yearEnd(now)) return 'Through the year\'s end, to its review'; const c = calendarWeek(wk); const tvl = tvRun() ? (wk === CHANNEL_SIX.pilotWeek ? ' · first broadcast' : wk === CHANNEL_SIX.decideWeek ? ' · the station decides' : '') : ''; return `Week ${c.weekOfYear} · ${weekSpan(wk).replace(/, \d{4}$/, '')}${c.isTentpole ? ` · ${classic()}` : c.isBigShowWeek ? ' · big show' : ''}${tvl}`; };
+  const label = (wk: number) => { if (scorecard() && wk > yearEnd(now)) return 'Through the year\'s end, to its review'; const c = calendarWeek(wk); const tvl = tvRun() ? (wk === CHANNEL_SIX.pilotWeek ? ' · first broadcast' : wk === CHANNEL_SIX.decideWeek ? ' · the station decides' : '') : ''; return `Week ${c.weekOfYear} · ${spanOf(wk).replace(/, \d{4}$/, '')}${c.isTentpole ? ` · ${classic()}` : c.isBigShowWeek ? ' · big show' : ''}${tvl}`; };
   const go = (prep: (a: WeekAnswers) => WeekAnswers) => () => {
     const target = Number((document.getElementById('play-target') as HTMLSelectElement).value);
     const pause = (document.getElementById('play-pause') as HTMLInputElement).checked;
@@ -10097,7 +10527,7 @@ function recapPanel(r: Recap): HTMLElement {
       h('button', { class: 'ghost', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss')),
     r.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
       r.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
-    h('p', { class: 'note' }, r.stop), recapOffer(r));
+    h('p', { class: 'note' }, r.stop), beltRecapLine(), recapOffer(r));
 }
 /**
  * The station's offer in Play ahead's stop (D174, Codex): accept or decline it here and Play ahead carries on toward the
@@ -10470,17 +10900,28 @@ const crowningDates = (now: number): number[] => { const out: number[] = []; for
  * The First Champion's announcement at the Office (D168): the belt's name and its crowning night, proposed by the office
  * at the April Saturday; it can be announced sooner. Once announced it's done: the belt is the promotion's from then on.
  */
+/** Not yet, or the box left unticked (§5.3): the proposal is filed and returns quietly at each later monthly show. */
+function putOff(): void {
+  const g = game;
+  if (!g?.promo || g.promo.proposal === 'later') return;
+  g.promo = { ...g.promo, proposal: 'later' };
+  save();
+}
 function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void): HTMLElement {
-  const now = v.calendar.week, dates = crowningDates(now);
-  const pick = o.commission ?? { name: FIRST_CHAMPION.name, crowning: dates.find((wk) => wk >= FIRST_CHAMPION.crownWeek) ?? dates[0] ?? now + 1 };
-  const last = pick.crowning >= FIRST_CHAMPION.endWeek;
+  const career = !champRun(), now = v.calendar.week, dates = career ? crowningChoices(now, game!.world.career?.lastTurn ?? 416) : crowningDates(now);
+  const pick = o.commission ?? { name: FIRST_CHAMPION.name, crowning: career ? (dates.includes(SUGGESTED_CROWNING) ? SUGGESTED_CROWNING : dates[0] ?? now + 1) : dates.find((wk) => wk >= FIRST_CHAMPION.crownWeek) ?? dates[0] ?? now + 1 };
+  const last = !career && pick.crowning >= FIRST_CHAMPION.endWeek;
   return h('div', { class: 'form-sub', id: 'commission' }, h('h3', {}, 'The championship'),
-    h('p', { class: 'note' }, p.commission
+    career ? h('p', { class: 'note', id: 'commission-note' }, proposalNow(game!.world) === 'quiet'
+      ? 'Stan\'s proposal for a championship is on the desk again: name the belt and pick its crowning night, or say Not yet once more.'
+      : game?.promo?.proposal === 'later' ? 'Put off for now: Stan\'s proposal is filed under Letters and comes back at each month\'s show. Tick the box to announce it after all.'
+      : 'Stan proposes a championship: the territory has never had a champion, and your first promotion earned the right to name one. Name the belt and pick the night its first champion is crowned, or say Not yet.')
+    : h('p', { class: 'note' }, p.commission
       ? `The territory has never had a champion. The office proposes announcing the belt at this Saturday's show, with its first champion crowned at the next one.`
       : `The territory has never had a champion. The office proposes announcing one at the April Saturday (week ${wkNo(FIRST_CHAMPION.announceWeek)}); you can announce it sooner.`),
     // No big show left to crown at (audit pass 2): said in a word, no greyed checkbox.
     !dates.length && !o.commission ? h('p', { class: 'note status-word', id: 'commission-none' }, 'No big show left to crown a champion at.')
-      : h('label', { class: 'check-row', for: 'commission-on' }, h('input', { type: 'checkbox', id: 'commission-on', checked: !!o.commission, onchange: (e: Event) => set({ commission: (e.target as HTMLInputElement).checked ? pick : null }) }),
+      : h('label', { class: 'check-row', for: 'commission-on' }, h('input', { type: 'checkbox', id: 'commission-on', checked: !!o.commission, onchange: (e: Event) => { const on = (e.target as HTMLInputElement).checked; if (career && !on) putOff(); set({ commission: on ? pick : null }); } }),
         h('span', {}, 'Announce the belt this week')),
     o.commission ? [
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'commission-name' }, 'Its name'),
@@ -10491,7 +10932,9 @@ function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: 
           dates.map((wk) => h('option', { value: wk, selected: wk === o.commission!.crowning }, `${nightLabel(wk, 'Sat')} · week ${wkNo(wk)}`))),
         h('span', { class: `help${last ? ' warn' : ''}`, id: 'commission-when' }, last ? 'The last Saturday of the run: there\'s no first defense after it.'
           : 'Until then it can\'t be put on the line. Any two of the men can meet for it; the winner of a clean or a dirty finish is the first champion.')),
-    ] : null);
+    ] : null,
+    // Not yet (Promotion Mode §5.3): no belt now; the proposal is filed under Letters and returns quietly at each later monthly show.
+    career ? h('div', { class: 'row' }, h('button', { class: 'secondary', id: 'commission-later', onclick: () => { putOff(); set({ commission: null }); } }, 'Not yet')) : null);
 }
 /** The owner's word on the visiting star, as the Office's lines say it (D192). */
 function visitorWords(ask: OwnerDecisions['visitor'] | null | undefined): string | null {
@@ -10764,7 +11207,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         o.hire ? `Signing ${nameOf(o.hire)}${o.hire === p.hire ? ' (the office\'s pick)' : ''}` : null,
         o.release ? `Releasing ${nameOf(o.release)}${o.release === p.release ? ' (the office\'s pick)' : ''}` : null,
         ...(o.turns ?? []).map((id) => `Turning ${nameOf(id)}`)].filter((x): x is string => !!x)),
-      champRun() && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
+      (champRun() || (careerBelt() && (proposalNow(game!.world) !== null || (game?.promo?.proposal === 'later' && game.world.week + 1 === game.world.career?.window.introduction)))) && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       tvOfficeSection(o, set),
       visitorSection(o, set),
       bidsSection(o, set),
@@ -12750,7 +13193,7 @@ function ledgerRow(r: LedgerRow, k: number): HTMLElement {
     : [won ? counted(won, 'win', 'wins') : '', lost ? counted(lost, 'loss', 'losses') : '', none ? counted(none, 'no result', 'no results') : ''].filter(Boolean).join(', ');
   const fins = [...new Set(b.map(ledgerFinish))];
   const finish = one ? ledgerFinish(one) : fins.length === 1 ? `all ${fins[0]}` : fins.map((f) => `${b.filter((x) => ledgerFinish(x) === f).length} ${f}`).join(b.some((x) => x.stip) ? '; ' : ', ');
-  const where = one ? `${showWord(r.kind)} · ${one.town}` : `${showWord(r.kind)} · ${b.length} nights, ${weekSpan(r.week).replace(/, \d{4}$/, '')}`;
+  const where = one ? `${showWord(r.kind)} · ${one.town}` : `${showWord(r.kind)} · ${b.length} nights, ${spanOf(r.week).replace(/, \d{4}$/, '')}`;
   const marks = [b.some((x) => x.title) ? h('span', { class: 'tf-mark' }, 'Title') : null, b.some((x) => x.blowoff) ? h('span', { class: 'tf-mark' }, 'Blowoff') : null].filter(Boolean);
   const line = [
     h('span', { class: 'tf-when' }, when, h('small', {}, where)),
@@ -13117,7 +13560,7 @@ function weekPay(week: number): HTMLElement | null {
 /** The poster's two inks on its warm paper: navy for the card, red for the headlines. */
 const SF_INK = '#1f3a5f', SF_PAPER = '#efe6d2';
 /** What a week's bill is set from: the Saturday's town and hall, the office's names for things, the week's price. */
-function billSource(week: number, kind: 'big' | 'tentpole', price: number, premise?: (a: string, b: string) => Pick<ProgramPremise, 'kind' | 'favoured'> | undefined): BillSource {
+function billSource(week: number, kind: 'big' | 'tentpole', price: number, mainId: string | undefined, premise?: (a: string, b: string) => Pick<ProgramPremise, 'kind' | 'favoured'> | undefined): BillSource {
   const g = game!, c = calendarWeek(week);
   const town = townAtIndex(g.world, weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0)!;
   const belt = titleOf(g.world);
@@ -13127,7 +13570,9 @@ function billSource(week: number, kind: 'big' | 'tentpole', price: number, premi
     ...((sl) => (sl ? { slogan: sl } : {}))(runStyle() ? posterSlogan(runStyle()!) : null),
     name: (id) => nameIn(g.world, id),
     // A belt that has never had a champion bills its crowning (D168).
-    title: (m) => (belt && carriesTitle(m, belt) ? (belt.holder === null && !belt.lineage.length ? `${belt.name}: First Champion to Be Crowned` : `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}`) : undefined),
+    title: (m) => (belt && carriesTitle(m, belt) ? (belt.holder === null && !belt.lineage.length ? `${belt.name}: First Champion to Be Crowned` : `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}`)
+      // An earned promotion's announced belt is billed before its crowning night too: the main event carries the coming crowning.
+      : belt && g.world.career && m.id === mainId && belt.holder === null && !belt.lineage.length && belt.crowning !== undefined && week < belt.crowning ? `${belt.name}: First Champion to Be Crowned` : undefined),
     attraction: (id) => { const a = g.world.wrestlers[id]?.attraction; return !!a && attractionOpen(a, week); },
     ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); return p ? premiseTaglines(p, a, b, (id) => nameIn(g.world, id)) : undefined; } } : {}),
   };
@@ -13146,7 +13591,7 @@ function proofBill(): ShowBill | null {
     ? withTitleMatch({ id: 'proof', kind, matches: b.slots.flatMap((x, i) => (x?.wrestlers ? [{ id: `proof-${i}`, wrestlers: x.wrestlers, plannedWinner: x.wrestlers[0], finish: 'clean' as const, minutes: 10 }] : [])).reverse() }, bookingBelt(titleOf(g.world), null)).matches
     : weekCardsNow()?.big?.matches ?? [];
   const pv = g.world.premises ? plannerView() : null, cards = weekCardsNow();
-  return billOf(ms, billSource(wk, kind, price, pv ? (a, b) => premiseFor(pv, cards ?? undefined, a, b)?.premise : undefined));
+  return billOf(ms, billSource(wk, kind, price, ms.at(-1)?.id, pv ? (a, b) => premiseFor(pv, cards ?? undefined, a, b)?.premise : undefined));
 }
 // ---- picture cards (D194) ----------------------------------------------------------
 
@@ -14450,7 +14895,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     takeaways[0] ? h('div', { class: 'note lead-take', id: 'lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].line ?? takeaways[0].text, takeLinks(takeaways[0].links, 'lead'),
       takeaways[0].detail ? h('details', { class: 'note', id: 'lead-take-why' }, h('summary', {}, 'What that means'), h('p', {}, takeaways[0].detail)) : null) : null,
     recapNow ? h('div', { class: 'recap-line', id: 'recap' }, h('span', {}, `Played ${recapNow.rows.length} week${recapNow.rows.length === 1 ? '' : 's'} ahead. `, h('span', { class: 'note' }, recapNow.stop)), ' ',
-      h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss'), recapOffer(recapNow)) : null,
+      h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss'), beltRecapLine(), recapOffer(recapNow)) : null,
     h('details', { class: 'week-details', id: 'week-details' }, h('summary', {}, 'The week\'s numbers'),
     recapNow && recapNow.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
       recapNow.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
@@ -14698,12 +15143,13 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
         ((t) => (t ? h('p', { class: 'note', id: 'fp-feuds' }, t) : null))(feudEndLine(r.feudsEnded)),
         r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null),
       papers.length ? h('section', { class: 'fp-col', 'aria-label': 'From the papers' }, h('h3', { class: 'fp-kicker' }, 'From the papers'),
-        papers.slice(0, 4).map((it) => paperEl(mailPaper(it, r.week), { compact: true, channel: it.channel }))) : null));
+        papers.slice(0, 4).map((it) => paperEl(mailPaper(it, r.week, firstNight(r.week)), { compact: true, channel: it.channel }))) : null));
 }
 /** The run's last week is still to be read (D140; Codex R12): its paper comes before the finale. */
 const lastPaperDue = () => !!game && game.resultsDue !== undefined && game.reports.at(-1)?.week === game.resultsDue;
 /** Where Continue on a paper leads: the finale (a fold's or the season's verdict), the year's review, back, or the next week. */
 function resultsNextOf(r: WeekReport): NonNullable<WeekFacts['resultsNext']> {
+  if (screen === 'end' && reviewFirst()) return { kind: 'review', name: yearName(dueReview()!.year) };
   if (screen === 'end') return { kind: game!.world.status === 'folded' || !game!.world.promotion ? 'ended' : 'verdict', name: '' };
   if (game!.resultsDue === r.week && scorecard() && closesYear(r.week)) return { kind: 'review', name: yearName(calendarWeek(r.week).year) };
   if (resultsOpen && game!.resultsDue !== r.week) return { kind: 'back', name: '' };
@@ -14849,6 +15295,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
 
 /** The end (D119 item 14): the deciding match, the house and the money first, then the goals and the tentpole week. */
 function endScreen(): HTMLElement[] {
+  if (promoRun()) return closeEnd();
   if (scorecard()) return sandboxEnd();
   if (champRun()) return championEnd();
   if (beltRun()) return beltEnd();
@@ -14915,6 +15362,42 @@ function endScreen(): HTMLElement[] {
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
+/** Start a game from a scenario's own New Game page, the finished run left saved behind (the band's buttons). */
+function toSetup(id: string, difficulty?: Difficulty): void {
+  game = null;
+  startGate = '';
+  roomShort = false;
+  chooseScenario(scenarioDef(id) ?? PROMOTION);
+  if (difficulty) setup.difficulty = difficulty;
+  screen = 'setup';
+  focusAfter = 'setup-title';
+  render();
+  window.scrollTo({ top: 0 });
+}
+/**
+ * The band on the First Champion's finale (Promotion Mode §5.5): what the run did for championships, and the way on.
+ * Only a stamped run's win is shown as earned; an imported or older save's win shows what the record already holds.
+ */
+function awardBand(): HTMLElement | null {
+  const g = game!, v = g.verdict!;
+  if (testId !== null || inTest()) return null;
+  const first = winsNow().wins['first-champion'];
+  if (v.won && !first) return null;
+  const rp = readReturn();
+  const returnTo = rp && readPromotion(rp.id) ? rp : undefined;
+  const earnedNow = !!first && g.stamp?.release === 'pm1' && first.at >= g.stamp.at;
+  const band = verdictBand({ won: v.won, ...(first ? { first } : {}), earnedNow, ...(returnTo ? { returnTo } : {}), storyLabel: FIRST_CHAMPION.title });
+  const go: Record<string, () => void> = {
+    'return': () => backToPromotion(returnTo!),
+    'new-promotion': () => leaveFinale(() => toSetup(PROMOTION.id)),
+    'vacant': () => leaveFinale(() => toSetup(VACANT.id)),
+    'retry': () => leaveFinale(() => toSetup(g.scenario.id, level())),
+  };
+  return h('div', { class: 'msg stack', id: 'award-band', role: 'status' },
+    band.lines.map((l, i) => h('p', { class: i === 0 ? 'award-line' : 'note' }, l)),
+    h('div', { class: 'row' }, band.actions.map((a) => h('button', { id: `band-${a.id}`, onclick: go[a.id] }, a.label))));
+}
+
 /**
  * The First Champion's finale (D168): the verdict, the first champion's photograph from the office wall, the crowning's
  * house and the defense's, the money, the goals; then the last week night by night.
@@ -14935,6 +15418,7 @@ function championEnd(): HTMLElement[] {
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      awardBand(),
       t ? h('p', { class: 'event-title', id: 'end-event' }, `${t.name} · ${g.world.promotion?.name ?? ''}`) : null,
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the spring'}.`) : null,
       first ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', wallAttrs(), championPhoto(first, false, 'tw-new')),
@@ -15100,6 +15584,37 @@ function tvEnd(): HTMLElement[] {
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
+/**
+ * A promotion's close (Promotion Mode §5.8): after the last year's review, the promotion's name and January 1, 1960 (a
+ * fold: its own title and date), a line for each closed year, the wins earned since it began, and the three ways on.
+ * It never awards a win: a promotion's close is not a story.
+ */
+function closeEnd(): HTMLElement[] {
+  const g = game!, last = g.reports.at(-1), seed = g.world.identity.seed;
+  const folded = g.world.status === 'folded' || !g.world.promotion;
+  const begun = g.promo?.begun;
+  const winsSince = begun === undefined ? [] : Object.values(winsNow().wins).filter((w): w is Win => !!w && w.at > begun).sort((a, b) => a.at - b.at);
+  const c = closeLines({ name: g.world.promotion?.name ?? profile().shortName, reviews: g.reviews ?? [], ...(folded ? { folded: { week: Math.max(1, last?.week ?? g.world.week) } } : {}), winsSince,
+    difficultyName: (d) => DIFFICULTIES.find((x) => x.id === d)?.title.split(' · ')[0] ?? Cap(d) });
+  return [
+    storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
+      h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
+    h('section', { class: 'panel desk', id: 'promotion-close', 'aria-labelledby': 'desk-title' },
+      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${folded ? 'lost' : 'won'}` }, c.title),
+      h('p', { class: 'event-title', id: 'close-date' }, c.dateLine),
+      c.years.length ? h('ol', { class: 'plain', id: 'close-years' }, c.years.map((y) => h('li', {}, y))) : h('p', { class: 'note', id: 'close-years' }, 'No year closed before the doors did.'),
+      h('div', { id: 'close-earned' }, h('p', { class: 'label' }, 'Earned since this promotion began'),
+        c.earned.length ? h('ul', { class: 'plain' }, c.earned.map((e) => h('li', {}, e))) : h('p', { class: 'note' }, 'No wins earned since this promotion began.')),
+      unsavedPanel(),
+      h('div', { class: 'row' },
+        h('button', { id: 'close-archive', onclick: () => { closeBrowse = true; openFile('books'); } }, 'Browse the archive'),
+        h('button', { id: 'close-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export career'),
+        h('button', { class: 'primary', id: 'close-new', onclick: () => leaveFinale(() => { game = null; goSetup(); }) }, 'Start a new promotion')),
+      storageWarning && !finaleLeave ? null : h('p', { class: 'note', id: 'finale-export-status', role: 'status' }),
+      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
+        feedbackLink('feedback-end', `Payoff feedback: promotion, territory ${seed}, ${DIFFICULTIES.find((y) => y.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${folded ? 'folded' : 'finished'}`), '.'))].filter((x): x is HTMLElement => x !== null);
+}
+
 /** A sandbox run ends only by folding (D135): when, the year so far, the years before, and a new run. */
 function sandboxEnd(): HTMLElement[] {
   const g = game!, last = g.reports.at(-1), seed = g.world.identity.seed;
@@ -15120,7 +15635,7 @@ function sandboxEnd(): HTMLElement[] {
       before.length ? h('p', { class: 'note' }, `Before it: ${before.map((r) => `${yearName(r.year)}, ${r.blowoffs} blown off and ${dollars(r.cashEnd)} at its end`).join('; ')}.`) : null,
       unsavedPanel(),
       h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; const rules = rulesOf(g.world); game = null; begin(seed, rules); }) }, 'Draft this territory again'),
+        h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = startsAs(g.scenario.id); const rules = rulesOf(g.world); game = null; begin(seed, rules); }) }, 'Draft this territory again'),
         h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this run'),
         h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
@@ -15223,6 +15738,9 @@ try {
 // ---- boot -----------------------------------------------------------------------------------
 
 
+// A sandbox autosave in the story's key moves beside the promotions, then Continue is pointed at the game last played.
+migrateSandboxAutosave(Date.now());
+selectLast();
 render();
 void loadMe();
 
@@ -15390,7 +15908,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
 /** The letters' names and dates (D197 paper). */
 function bidsCtx(): LetterContext {
   const w = game!.world, local = w.bids?.left ?? (w.tv && !w.tv.network ? w.tv : undefined);
-  return { saturday: (wk) => `Saturday, ${dateFull(nightDate(wk, 'Sat'))}`, town: (id) => townById(id)?.name ?? id, term: (o, t) => termName(o, t as never), local: local?.station.name ?? 'Channel 6', monday: (wk) => dateFull(nightDate(wk, 'Mon')), localCall: local?.station.callSign ?? '', to: directory(w).office, taken: directory(w).taken };
+  return { saturday: (wk) => `Saturday, ${dateFull(nightDate(wk, 'Sat'))}`, town: (id) => townById(id)?.name ?? id, term: (o, t) => termName(o, t as never), local: local?.station.name ?? 'Channel 6', monday: (wk) => dateFull(openDate(wk)), localCall: local?.station.callSign ?? '', to: directory(w).office, taken: directory(w).taken };
 }
 /** The networks' letters in the Inbox (D197 paper): the offers, the answer to a counter, the letters after the choice; the last three weeks'. */
 function bidsMail(): WeekReport['items'] {

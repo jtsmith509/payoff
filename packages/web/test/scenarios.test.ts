@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { barsOf, ROAD_TO_DECEMBER, CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, hallFee, rent, seedSaturdayHouses, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, NEW_GAME, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { PROMOTION, BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, NEW_GAME, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, hallRateOf, rulesProblem, saveInfo, saveText, settledTuneOf, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -17,7 +17,7 @@ const when = (w: number) => ({ year: Math.floor((w - 1) / 52) + 1, weekOfYear: (
 
 describe('the scenario registry and the calendar dates', () => {
   it('registers Road to December, which starts in week 40 and runs to the Classic', () => {
-    expect(scenarioIds()).toEqual([ROAD.id, FIRST.id, CHANNEL6.id, VACANT.id, SATURDAYS.id, BIDS.id, SANDBOX.id]);
+    expect(scenarioIds()).toEqual([PROMOTION.id, ROAD.id, FIRST.id, CHANNEL6.id, VACANT.id, SATURDAYS.id, BIDS.id, SANDBOX.id]);
     expect(scenarioDef(ROAD.id)).toBe(ROAD);
     expect(scenarioDef('nope')).toBeUndefined();
     expect(ROAD).toMatchObject({ goals: 'verdict', firstWeek: 40, guide: true });

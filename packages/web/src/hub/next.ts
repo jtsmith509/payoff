@@ -22,7 +22,7 @@ function resultsAction(r: WeekFacts['resultsNext']): NextAction {
 export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | null {
   if (f.results) return resultsAction(f.resultsNext);
   if (f.finished) return null;
-  if (f.review) return { label: 'On to the new year ▶', sub: null, id: 'review-continue', act: 'review' };
+  if (f.review) return { label: f.closing ? 'On to the close ▶' : 'On to the new year ▶', sub: null, id: 'review-continue', act: 'review' };
 
   if (f.fault) return { label: 'Answer: That won\'t work', sub: f.fault.message, id: 'week-answer', act: 'panel', panel: 'step' };
 

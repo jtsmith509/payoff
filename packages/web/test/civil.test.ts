@@ -1,7 +1,7 @@
 /** The civil calendar under the simulation's weeks (I202): 1952 on, every weekday right, every big Saturday in its month. */
 import { describe, expect, it } from 'vitest';
 import { calendarWeek, WEEKS_PER_YEAR, type Weekday } from '@payoff/engine';
-import { CIVIL_START_YEAR, civilYear, dateFull, dateLong, dayDate, nightDate, saturdayOf, weekSpan, yearName } from '../src/civil';
+import { CIVIL_START_YEAR, civilYear, firstNightOf, dateFull, dateLong, dayDate, nightDate, saturdayOf, weekSpan, yearName } from '../src/civil';
 
 describe('the civil calendar', () => {
   it('opens year 1 in 1952 on a Monday, and keeps each night on its weekday', () => {
@@ -34,5 +34,13 @@ describe('the civil calendar', () => {
     expect(dateFull(classic)).toMatch(/^December \d{1,2}, 1952$/);
     expect(weekSpan(40)).toMatch(/^(Sept\.|Oct\.) \d{1,2}–((Oct\.) )?\d{1,2}, 1952$/);
     expect(weekSpan(44)).toBe('Oct. 27–Nov. 1, 1952');
+  });
+  it('opens a career on Tuesday, January 1', () => {
+    expect(firstNightOf(1, true)).toBe('Tue');
+    expect(firstNightOf(1)).toBe('Mon');
+    expect(weekSpan(1, true)).toContain('Jan. 1');
+    expect(weekSpan(1, true)).not.toContain('Dec. 31');
+    expect(weekSpan(1)).toContain('Dec. 31');
+    expect(weekSpan(1, false)).toBe(weekSpan(1));
   });
 });

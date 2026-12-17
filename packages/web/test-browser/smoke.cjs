@@ -87,6 +87,20 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => { PAGE = `http://127.0.0.1:${server.address().port}/payoff.html`; resolve(server); }));
 }
 const failures = [];
+/**
+ * A promotion's save text as it is stored, back to plain JSON (src/packText.ts): deflated, then packed 15 bits to a character
+ * from U+0100, after `~z1:<byte count>:`. Plain text passes through.
+ */
+function nodeUnpack(s) {
+  if (!s.startsWith('~z1:')) return s;
+  const colon = s.indexOf(':', 4), n = Number(s.slice(4, colon)), bytes = require('buffer').Buffer.alloc(n);
+  let acc = 0, bits = 0, at = 0;
+  for (let i = colon + 1; i < s.length && at < n; i++) {
+    acc = (acc << 15) | (s.charCodeAt(i) - 0x100); bits += 15;
+    while (bits >= 8 && at < n) { bits -= 8; bytes[at++] = (acc >> bits) & 0xff; acc &= (1 << bits) - 1; }
+  }
+  return require('zlib').inflateRawSync(bytes).toString('utf8');
+}
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
 /**
@@ -342,6 +356,22 @@ function shimResults(page) {
     const orig = page[m].bind(page);
     page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') { await pastFile(sel); await openMenu(sel); } if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); if (m !== 'isVisible') await toStep(sel, m !== '$'); if (m !== '$' && m !== 'isVisible') { await onCall(sel); await toStep(sel); } if (m === 'fill' || m === 'selectOption') await panelLast(sel); await openRowFor(sel); return orig(sel, ...rest); };
   }
+  // Promotion Mode (Task 5): a promotion saves in its own key, `payoff-promo-<id>`, its description line first, and Load Game
+  // lists it as a promotion row. A check written for the one autosave key reads and writes the game last played instead
+  // (the story's key when that is a Road game, as before), and finds a promotion's row where it looked for the autosave's.
+  const AUTO_REF = /localStorage\.(get|set|remove)Item\(\s*'payoff-road-to-december'(,\s*)?/g;
+  const autoHelper = `(() => { const last = localStorage.getItem('payoff-last'); const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december'; const promo = key !== 'payoff-road-to-december'; return { get: () => { const r = localStorage.getItem(key); return r === null || !promo ? r : window.__payoffUnpack(r.slice(r.indexOf('\\n') + 1)); }, set: (t) => { if (!promo) return localStorage.setItem(key, t); const r = localStorage.getItem(key); localStorage.setItem(key, r.slice(0, r.indexOf('\\n') + 1) + t); }, remove: () => localStorage.removeItem(key) }; })()`;
+  const viaLast = (fn) => (typeof fn === 'function' && fn.toString().includes("'payoff-road-to-december'")
+    ? (0, eval)(`(${fn.toString().replace(AUTO_REF, (_m, op) => `${autoHelper}.${op}(`)})`) : fn);
+  for (const m of ['evaluate', 'waitForFunction']) {
+    const orig = page[m].bind(page);
+    page[m] = (fn, ...rest) => orig(viaLast(fn), ...rest);
+  }
+  const AUTO_ROW = /^#(slot|load|pick|export|restart|redraft)-auto$/;
+  for (const m of ['click', '$', '$eval', 'textContent', 'isVisible', 'getAttribute', 'waitForSelector']) {
+    const orig = page[m].bind(page);
+    page[m] = (sel, ...rest) => orig(typeof sel === 'string' && AUTO_ROW.test(sel) ? `${sel}, [id^="${sel.slice(1).replace(/-auto$/, '')}-promo-"]` : sel, ...rest);
+  }
   return page;
 }
 async function fresh(browser, init, opts = {}) {
@@ -384,8 +414,8 @@ async function toShowRun(browser, { motionOff = false, ordinary = false, viewpor
   if (viewport) await page.setViewportSize(viewport);
   if (motionOff) { await titleInfo(page); await page.click('#motion-toggle'); await settingsBack(page); }
   await page.click('#new-game');
-  await page.click('#scenario-sandbox-year');
-  await page.click('#start-scenario');
+  await page.click('#scenario-promotion-1952');
+  await page.click('#start-scenario, #start-promotion');
   await page.waitForSelector('#draft-start', { timeout: 60000 });
   await page.click('#draft-start');
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -657,7 +687,7 @@ async function playAheadTo(page, label = '', until = '#year-review') {
 async function booksAtYearEnd(page, scen = '#scenario-road-to-december') {
   await page.click('#new-game');
   await page.click(scen);
-  await page.click('#start-scenario');
+  await page.click('#start-scenario, #start-promotion');
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
   if (await page.$('#intro-close')) await page.click('#intro-close');
   await playAheadTo(page);
@@ -676,10 +706,104 @@ async function pickSave(page, re) {
 }
 /** The start flow (D120): New Game, then Start scenario; territory 2 by default, or a number under Customize. */
 /** A Year from Scratch after the draft (Version 227): the week's office open, with free pairs for Start a feud. */
+/**
+ * A sandbox year (the Year from Scratch before Promotion Mode: scenario sandbox-year, territory 2, the default draft, Week 1,
+ * its title belt vacant, personal deals, the style rules and the hall rules). It is no longer on the New Game menu, so a check
+ * about the sandbox's own rules, its champion, its hall rules or its Monday nights loads test-browser/fixtures/
+ * sandbox-week1-0.68.0.json, the save the build before Promotion Mode (7b08058) left at its week-1 Office after New Game and
+ * the draft, into the story's key, where boot moves it beside the promotions, and continues it. The same week-1 office the
+ * old New Game drew.
+ */
+const SANDBOX_FIXTURES = {};
+async function sandboxRun(page, name = 'sandbox-week1-0.68.0.json') {
+  SANDBOX_FIXTURES[name] ??= fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8');
+  const STORY = 'payoff-road-' + 'to-december';
+  await page.evaluate(([k, text]) => localStorage.setItem(k, text), [STORY, SANDBOX_FIXTURES[name]]);
+  await page.reload();
+  await continueRun(page);
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+}
+/** The record holds a First Champion win, so The Vacant Belt is open on New Game (Promotion Mode's gate, Task 3). */
+async function firstChampionWin(page) {
+  await page.evaluate(() => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: { 'first-champion': { story: 'first-champion', at: Date.UTC(2026, 11, 17), difficulty: 'standard', rulesVersion: 'x' } } })));
+}
+/**
+ * The First Champion played from New Game to its finale through the page (Promotion Mode, Task 6): the office accepts the
+ * belt at the April Saturday, the first pairing is booked on crowning night with a clean finish, and the third Saturday
+ * is delegated. `seed` is the territory (Customize); the run ends on the verdict.
+ */
+async function championRun(page, seed) {
+  await page.click('#new-game');
+  await page.click('#scenario-first-champion');
+  if (seed !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(seed)); }
+  await page.click('#start-scenario, #start-promotion');
+  await championPlay(page);
+}
+/** The First Champion from its first desk to its finale (the page started it: New Game, or a detour from a promotion). */
+async function championPlay(page) {
+  await championPlay1(page);
+  await championFinish(page);
+}
+/** The First Champion's first desk, ready to play. */
+async function championPlay1(page) {
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+}
+/** The First Champion from its first desk to its finale. */
+async function championFinish(page) {
+  const ahead = async () => {
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+  };
+  await toWeek(page);
+  await toWeek(page);
+  await ahead();
+  await deskOpen(page);
+  await page.click('#confirm-owner');
+  await runCards(page);
+  await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+  await toWeek(page);
+  await page.waitForSelector('#champion-list');
+  await toWeek(page);
+  await ahead();
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  await toWeek(page);
+  await page.waitForSelector('#champion-list [id^="book-title-"]');
+  const pair = await page.$eval('#champion-list [id^="book-title-"]', (b) => b.id.replace('book-title-', '').split('-'));
+  await page.click('#champion-list [id^="book-title-"]');
+  await page.waitForSelector('#big-card.builder #step-winner', { timeout: 30000 });
+  await page.click(`#winner-${pair[0]}`);
+  if (await page.$('#change-finish')) await page.click('#change-finish');
+  await page.click('#finish-clean');
+  await page.click('#step-minutes .step-opt:has(.booker-call)');
+  await callFeud(page);
+  await page.click('#lock-bout');
+  await page.click('#complete-card');
+  await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+  await runCards(page);
+  await page.waitForSelector('#title-wall', { timeout: 120000 });
+  await page.keyboard.press('Escape');
+  await toWeek(page);
+  if (await page.$('#results-continue')) await page.click('#results-continue');
+  await page.waitForSelector('#tile-goal', { timeout: 60000 });
+  await toWeek(page);
+  await ahead();
+  for (let k = 0; k < 8 && !(await page.$('.verdict')); k++) {
+    if (await page.$('#run-week')) await page.click('#run-week');
+    else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+    else if (await page.$('#run-booker, #approve-run, #call-lock, #back-to-call')) await runCards(page);
+    await page.waitForSelector('.verdict, #run-week, #accept-rest, #run-booker, #approve-run', { timeout: 120000 });
+  }
+  await page.waitForSelector('.verdict', { timeout: 120000 });
+}
 async function scratchRun(page) {
   await page.click('#new-game');
-  await page.click('#scenario-sandbox-year');
-  await page.click('#start-scenario');
+  await page.click('#scenario-promotion-1952');
+  await page.click('#start-scenario, #start-promotion');
   await page.waitForSelector('#draft-start', { timeout: 60000 });
   await page.click('#draft-start');
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -690,7 +814,7 @@ async function newRun(page, territory) {
   // New Game opens on A year from scratch (D225): these checks play Road to December, so they choose it from the menu.
   await page.click('#scenario-road-to-december');
   if (territory !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(territory)); }
-  await page.click('#start-scenario');
+  await page.click('#start-scenario, #start-promotion');
 }
 /** A reload opens the title screen; Continue resumes the game at once (BACKLOG 94), or opens its card for a save to rebuild. */
 async function continueRun(page) {
@@ -725,7 +849,13 @@ async function settingsBack(page) {
 async function openOffice(page) {
   if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
 }
-const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')));
+/** The autosave of the game last played: a promotion's own key (its description line dropped), else the story's. */
+const saved = (page) => page.evaluate(() => {
+  const last = localStorage.getItem('payoff-last');
+  const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december';
+  const raw = localStorage.getItem(key);
+  return JSON.parse(key === 'payoff-road-to-december' ? raw : window.__payoffUnpack(raw.slice(raw.indexOf('\n') + 1)));
+});
 /** Tests of the lineup editor start from the booker's proposal (the week opens on it, D131 J1; a loop builder is left). */
 /** The week opens on the call of its main event (BACKLOG 78): take Stan's winner and finish and lock, leaving his card. */
 async function takeCall(page) {
@@ -1444,7 +1574,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!fresh0.cont && /primary/.test(fresh0.primary) && /Every feud\. Every card\. Every crowd\./.test(fresh0.text) && !/1950/.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
       `${scheme}: a fresh launch shows PAYOFF, the line, and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
     await page.click('#new-game');
-    const setup = { focus: await page.evaluate(() => document.activeElement?.id), opens: (await page.isChecked('#scenario-sandbox-year')) && (await page.$$('#campaigns label.campaign')).length === 7, checked: (await page.click('#scenario-road-to-december'), await page.isChecked('#scenario-road-to-december') && (await page.textContent('#scenario-title')) === 'Road to December'), territory: await page.textContent('#territory-choice'),
+    const setup = { focus: await page.evaluate(() => document.activeElement?.id), opens: (await page.isChecked('#scenario-promotion-1952')) && (await page.$$('#campaigns label.campaign')).length === 7, checked: (await page.click('#scenario-road-to-december'), await page.isChecked('#scenario-road-to-december') && (await page.textContent('#scenario-title')) === 'Road to December'), territory: await page.textContent('#territory-choice'),
       badge: await page.textContent('.cg-sub'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
     await page.click('.victory summary');
     const victory = await page.$$eval('.victory li', (els) => els.length);
@@ -1459,7 +1589,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const keptSeed = await page.inputValue('#seed'), keptLine = await page.textContent('#territory-choice');
     check(backFocus === 'new-game' && keptSeed === '9' && /Territory 9/.test(keptLine), `${scheme}: Back returns focus to New Game and keeps the setup for the session (${backFocus}, ${keptSeed})`);
     await page.click('#seed-clear');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const startedAt = await page.textContent('#mast-week');
     await page.click('#confirm-owner');
@@ -1480,12 +1610,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#scenario-road-to-december');
     await page.click('#advanced summary');
     await page.fill('#seed', '5');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     const asked = await page.isVisible('#replace-dialog') && /Week 40, 1952 · (.+ · )?Territory 2/.test(await page.textContent("#replace-dialog")) && /kept as a backup/.test(await page.textContent('#replace-dialog'));
     await page.click('#cancel-replace');
     const keptSave = (await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed)) === 2;
     const backOnStart = await page.evaluate(() => document.activeElement?.id);
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.click('#confirm-replace');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const replaced = (await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed)) === 5;
@@ -2150,7 +2280,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.click(`label[for="difficulty-${lvl}"]`);
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const mast = await page.textContent('#mast-level');
     const price = await page.textContent('#price-attendance');
@@ -2180,7 +2310,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.click(`label[for="difficulty-${lvl}"]`);
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await buildLoop(page);
@@ -2232,7 +2362,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       await page.click('#play-ahead summary');
       await page.selectOption('#play-target', { index: 4 });
@@ -2357,7 +2487,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-hard"]');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
@@ -2626,7 +2756,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-hard"]');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await runCards(page);
@@ -2696,7 +2826,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#scenario-road-to-december');
     const offered = await page.$eval('#guide-on', (c) => c.checked);
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#guide-coach', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const s1 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#price', (e) => e.classList.contains('coach-target')) };
@@ -2856,7 +2986,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#scenario-road-to-december');
     await page.click('#advanced summary');
     await page.fill('#seed', '3');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-replace');
     await page.click('#confirm-replace');
     await page.waitForSelector('#seed-error:not([hidden])', { timeout: 60000 });
@@ -3539,7 +3669,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await t.page.click('#new-game');
     await t.page.click('#scenario-road-to-december');
     await t.page.click('label[for="difficulty-hard"]');
-    await t.page.click('#start-scenario');
+    await t.page.click('#start-scenario, #start-promotion');
     await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await t.page.click('#intro-close');
     await t.page.click('#delegate-run');
@@ -3891,7 +4021,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await t.page.click('#new-game');
     await t.page.click('#scenario-road-to-december');
     await t.page.click('label[for="difficulty-hard"]');
-    await t.page.click('#start-scenario');
+    await t.page.click('#start-scenario, #start-promotion');
     await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await t.page.click('#intro-close');
     await t.page.click('#tab-feuds');
@@ -3970,9 +4100,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     const setupText = await page.textContent('.detail');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -3983,7 +4113,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The Feuds tab is the table (D209): on week 1 it has no rows.
     const noFeuds = (await viewText(page, 'feuds')).replace(/\s+/g, ' ');
     await toWeek(page);
-    check(/A year from scratch/.test(setupText) && /How it's scored/.test(setupText) && /You've opened Harbor City Wrestling/.test(intro) && /drafted 14 wrestlers\. Your first big show is Saturday, January \d+, in Harbor City\./.test(intro) && /opening ticket price/.test(intro) && !/Booking philosophy/.test(intro)
+    check(/Promotion Mode/.test(setupText) && /How it's scored/.test(setupText) && /You've opened Harbor City Wrestling/.test(intro) && /drafted 14 wrestlers\. Your first big show is Saturday, January \d+, in Harbor City\./.test(intro) && /opening ticket price/.test(intro) && !/Booking philosophy/.test(intro)
       && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(ticker) && /1952 so far/.test(yearSoFar) && /No feuds running\./.test(noFeuds) && !/0 of 0/.test(noFeuds) && errors.length === 0,
       `the sandbox opens on week 1 with Booker's picks, no feuds, and the booker's short note with the first big show's date (${intro.replace(/\s+/g, ' ').trim().slice(30, 150)})`);
     // Play ahead stops at the first big show; then plays through the year's end, to its review
@@ -4007,7 +4137,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const review = await page.textContent('#year-review');
     const blown = Number((review.match(/Feuds blown off(\d+)/) ?? [])[1] ?? 0);
     check(gated && /starts looking for .+ in October/.test(december) && asked && /^Week 4 · Jan\. 21–26 · big show$/.test(first) && /Week\s*4/.test(atBig) && /Through the year's end, to its review/.test(last[1]) && /1952 in review/.test(review) && /Your first year/.test(review)
-      && /Best match.+★/.test(review) && blown >= 1 && /Next: 1953\./.test(review) && /Championship/.test(review) && /Most improved/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
+      && /Best match.+★/.test(review) && blown >= 1 && /Next: 1953\./.test(review) && !/Championship/.test(review) && /Most improved/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
       `December's shortlist waits until asked; Play ahead stops at week 4's big show, then plays through the year's end to its review (${blown} blown off; ${review.replace(/\s+/g, ' ').slice(60, 200)})`);
     // the review survives a reload; Save As, export and import carry it
     await page.reload();
@@ -4030,8 +4160,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const importedId = await page.$$eval('#slot-list .save-row', (els) => els.filter((e) => /Imported|Year one done/.test(e.querySelector('.save-pick')?.textContent ?? '')).map((e) => e.id.replace(/^slot-/, '')).at(-1));
     await page.click(`#pick-${importedId}`);
     const loadId = `load-${importedId}`;
-    // the import kept the year's weeks packed, as the slot it came from (Codex R9)
-    const packedSlots = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-') && (localStorage.getItem(k).match(/"packed":1/g) ?? []).length === 44).length);
+    // the import kept the year's weeks packed, as the slot it came from (Codex R9); a promotion's named save is itself stored
+    // deflated (the final fix wave, F4), so its text is read through the page's unpacker
+    const packedSlots = await page.evaluate(() => Object.keys(localStorage).filter((k) => { const v = localStorage.getItem(k); return k.startsWith('payoff-save-') && (window.__payoffUnpack(v.slice(v.indexOf('\n') + 1)).match(/"packed":1/g) ?? []).length === 44; }).length);
     await page.click('#' + loadId);
     await page.waitForSelector('#year-review', { timeout: 60000 });
     // Continue from another tab (spec §4, §5): the top bar's next show opens the Feuds, the week button still reads On to
@@ -4061,7 +4192,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const r2 = await saved(page);
-    check(/Week 1, 1953/.test(autoRow) && /A year from scratch/.test(autoRow) && /Difficulty\s*Normal/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
+    check(/Week 1, 1953/.test(autoRow) && /Promotion Mode/.test(autoRow) && /Difficulty\s*Normal/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
       `the save list names the year, and a rebuild by replay crosses the year's end with its review read (${autoRow.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
     // year 2 closes against year 1, and Continue opens week 105
     await playAheadTo(page);
@@ -4102,8 +4233,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
     }
     const end = await page.textContent('.panel.desk').catch(() => '');
-    check(years.join() === '1953,1952' && /out of business/.test(end) && /1954, to the end/.test(end) && /Before it: .*1952/.test(end) && !!(await page.$('#replay')) && errors.length === 0,
-      `the Books keep a line a year; a fold in a partial year ends the run with the year so far (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
+    // A promotion's fold ends on its own close (Task 9): the fold month and a line for each closed year.
+    check(years.join() === '1953,1952' && /closed its doors in January 1954/.test(end) && /1953 · cash/.test(end) && /1952 · cash/.test(end) && !/1954 · cash/.test(end) && !!(await page.$('#close-new')) && errors.length === 0,
+      `the Books keep a line a year; a fold in a partial year ends the run on the promotion's close with the years before it (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
     await ctx.close();
   }
   // 49. D135 S4: the draft. It opens on Booker's picks (14, the allowance spent); Clear leaves nothing to start with; the
@@ -4113,8 +4245,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-table', { timeout: 60000 });
     const picked = () => page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).length);
     const start0 = await picked(), meters = (await page.textContent('#draft-meters')).replace(/\s+/g, ' ');
@@ -4144,13 +4276,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const t = await fresh(browser);
     await t.page.setViewportSize({ width: 390, height: 844 });
     await t.page.click('#new-game');
-    await t.page.click('#scenario-sandbox-year');
-    await t.page.click('#start-scenario');
+    await t.page.click('#scenario-promotion-1952');
+    await t.page.click('#start-scenario, #start-promotion');
     await t.page.waitForSelector('#draft-table', { timeout: 60000 });
     const draftWidth = await t.page.evaluate(() => document.documentElement.scrollWidth);
     await t.page.click('#draft-back');
-    const back = !!(await t.page.$('#start-scenario')) && /A year from scratch/.test(await t.page.textContent('.detail'));
-    await t.page.click('#start-scenario');
+    const back = !!(await t.page.$('#start-scenario, #start-promotion')) && /Promotion Mode/.test(await t.page.textContent('.detail'));
+    await t.page.click('#start-scenario, #start-promotion');
     await t.page.waitForSelector('#draft-start', { timeout: 60000 });
     await t.page.click('#draft-start');
     await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -4170,8 +4302,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -4276,7 +4408,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('.verdict', { timeout: 60000 });
     await page.click('#main-menu');
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('#back-to-title');
     await page.click('#load-game');
     await page.click('#load-auto');
@@ -4289,7 +4421,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
   }
   // 52. Codex R9, sandbox side: the draft reads the new game's difficulty (Easy: numbers) and shows Ring, Talk and Look;
-  // a start whose backup can't be kept returns to the draft with the picks kept and says why, and the intro credits the
+  // a start with no room for the promotion returns to the draft with the picks kept and says why, and the intro credits the
   // player's own draft; the log keeps the plans in force when they change, and a rebuild replays them week by week; a
   // save without its draft won't be rebuilt from a guess.
   {
@@ -4298,17 +4430,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#to-menu');
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#confirm-replace');
-    await page.click('#confirm-replace');
+    await page.click('#start-scenario, #start-promotion');
+    // A promotion is a new game of its own beside the others (Promotion Mode): nothing is replaced, so nothing is asked.
     await page.waitForSelector('#draft-table', { timeout: 60000 });
     const heads = await page.$$eval('#draft-table th', (ths) => ths.map((t) => t.textContent.trim()));
     const ring = await page.$eval('#draft-table tr:nth-child(2) td:nth-child(6)', (td) => td.textContent.trim());
     const drop = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).at(-1).id);
     await page.click('#' + drop);
-    await page.evaluate(() => { window.__orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('payoff-save-')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return window.__orig.call(this, k, v); }; });
+    await page.evaluate(() => { window.__orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'payoff-room-probe') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return window.__orig.call(this, k, v); }; });
     await page.click('#draft-start');
     await page.waitForSelector('#draft-error', { timeout: 60000 });
     const kept = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).length);
@@ -4317,7 +4448,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const intro = await page.textContent('#intro');
     check(heads.includes('Look') && heads.includes('Talk') && !heads.includes('Story') && /^\d+$/.test(ring) && kept === 13 && /You drafted 13 wrestlers/.test(intro) && (await saved(page)).drafted.mine === true && errors.length === 0,
-      `the draft reads the new game's difficulty (Easy: ${ring}), shows Ring, Talk and Look, keeps its picks when the start can't back up, and credits the player's draft`);
+      `the draft reads the new game's difficulty (Easy: ${ring}), shows Ring, Talk and Look, keeps its picks when the start finds no room, and credits the player's draft`);
     // the log keeps the plans in force when they change; a rebuild replays them week by week, to the same plans and results
     const roster = (await saved(page)).world.promotion.roster;
     const pinAs = async (who) => {
@@ -4371,8 +4502,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -4393,9 +4524,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#delegate-run');
     await page.waitForSelector('.verdict, #confirm-owner, #year-review', { timeout: 60000 });
+    // A fold in week 52 closes its year: the review comes first (Task 9), then the promotion's close.
+    for (let k = 0; k < 4 && !(await page.$('#promotion-close')); k++) {
+      if (await page.$('#results-continue')) await page.click('#results-continue'); else if (await page.$('#review-continue')) await page.click('#review-continue');
+      await page.waitForSelector('#promotion-close, #results-continue, #review-continue', { timeout: 60000 });
+    }
     const end = (await page.textContent('#app')).replace(/\s+/g, ' ');
-    check(ends.length > 1 && ends.slice(0, -1).every((t) => /^The week \d+ next year big show/.test(t)) && /Lamplight Classic \(Dec\. \d+\)/.test(ends.at(-1)) && next.every((t) => /Jan\.|Feb\./.test(t)) && !strip && /went out of business/.test(end) && /1952, to the end/.test(end) && !/Before it:/.test(end) && errors.length === 0,
-      `in week 52 the Feuds count toward next year's Classic and say so, December's strip closed; a fold that week shows the year's own scorecard (${ends.slice(0, 2).join(' / ')} … ${ends.at(-1)}; ${next.join(', ')})`);
+    check(ends.length > 1 && ends.slice(0, -1).every((t) => /^The week \d+ next year big show/.test(t)) && /Lamplight Classic \(Dec\. \d+\)/.test(ends.at(-1)) && next.every((t) => /Jan\.|Feb\./.test(t)) && !strip && /closed its doors in December 1952/.test(end) && /1952 · cash/.test(end) && !/1953 · cash/.test(end) && errors.length === 0,
+      `in week 52 the Feuds count toward next year's Classic and say so, December's strip closed; a fold that week reads the year's review, then the close with that year's line (${ends.slice(0, 2).join(' / ')} … ${ends.at(-1)}; ${next.join(', ')})`);
     await ctx.close();
   }
   // 54. Codex R10, the playthrough's fixes: a plan whose wrestler has gone says so at the Office, before any card;
@@ -4404,8 +4540,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -4485,13 +4621,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // him. Road to December has no title: no Title toggle on its big card.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    await page.click('#intro-close');
+    await sandboxRun(page);
     const vacantSoFar = await page.textContent('#year-so-far');
     await page.click('#play-ahead summary');
     await page.click('#play-go');
@@ -4548,8 +4678,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     const draftPots = await page.$$eval('[id^="draft-pot-"]', (els) => els.map((e) => e.textContent));
     await page.click('#draft-sort-pot');
@@ -4571,9 +4701,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('#difficulty-hard');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     const draftPots = await page.$$eval('[id^="draft-pot-"]', (els) => els.map((e) => e.textContent));
     check(draftPots.every((t) => /^[A-F][+-]? · (raw|developing|nearly there|at his peak|near his peak|past his peak)$/.test(t)) && errors.length === 0, `Hard shows the potential's letter and progress in words (${draftPots.slice(0, 3).join('; ')})`);
@@ -4585,13 +4715,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // vacant. The save counts what the office has seen by wrestler ID.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    await page.click('#intro-close');
+    await sandboxRun(page);
     await page.click('#play-ahead summary');
     await page.click('#play-go');
     await page.waitForSelector('#recap');
@@ -4642,13 +4766,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // line, with the way back to its results. Play ahead skips the screen.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    await page.click('#intro-close');
+    await sandboxRun(page);
     await page.click('#play-ahead summary');
     await page.click('#play-go');
     await page.waitForSelector('#recap');
@@ -4725,8 +4843,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -4806,13 +4924,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    await page.click('#intro-close');
+    await sandboxRun(page);
     await page.click('#play-ahead summary');
     await page.click('#play-go');
     await page.waitForSelector('#recap');
@@ -4878,13 +4990,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    await page.click('#intro-close');
+    await sandboxRun(page);
     await page.click('#play-ahead summary');
     await page.click('#play-go');
     await page.waitForSelector('#recap');
@@ -4932,10 +5038,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
     await page.reload();
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('#advanced summary');
     await page.fill('#seed', '1');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     const notice = !!(await page.$('#draft-mixed'));
     const cover = (await page.textContent('#draft-cover')).trim();
@@ -4974,8 +5080,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     const mixed = !!(await page.$('#draft-mixed, #draft-cover, .badge.div-women'));
     await page.click('#draft-start');
@@ -4992,10 +5098,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
     await page.reload();
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('#advanced summary');
     await page.fill('#seed', '1');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -5039,10 +5145,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
     await page.reload();
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('#advanced summary');
     await page.fill('#seed', '1');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -5552,7 +5658,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     const look = async () => page.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
-      const art = document.querySelector('.detail .feature-art svg'), title = document.getElementById('scenario-title'), start = document.getElementById('start-scenario');
+      const art = document.querySelector('.detail .feature-art svg'), title = document.getElementById('scenario-title'), start = document.querySelector('#start-scenario, #start-promotion');
       const sr = r(start), hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
       return { pictures: document.querySelectorAll('.setup svg[role="img"]').length, listArt: document.querySelectorAll('#campaigns label.campaign svg').length,
         title: title.textContent, challenge: document.querySelector('.feature-copy .challenge')?.textContent, start: start.textContent,
@@ -5571,14 +5677,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('.victory summary');
     await page.click('#difficulty-hard');
     const redraw = { hard: await page.$eval('#difficulty input:checked', (i) => i.value), victoryOpen: await page.$eval('.victory', (d) => d.open), snow: await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName) };
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     const sandbox = { ...sandbox0, focus: await page.evaluate(() => document.activeElement?.id), hall: !!(await page.$('.feature .hall-scene')) };
     // On a phone: the territory field and its error stay clear of the bar.
     let field = { ok: true };
     if (tag === 'phone') {
       await page.click('#advanced summary');
       await page.fill('#seed', '0');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       field = await page.evaluate(() => {
         const bar = document.querySelector('.setup-actions').getBoundingClientRect(), seed = document.getElementById('seed').getBoundingClientRect(), err = document.getElementById('seed-error');
         return { focus: document.activeElement?.id, shown: !err.hidden, seedClear: seed.bottom <= bar.top, errorClear: err.getBoundingClientRect().bottom <= bar.top };
@@ -5593,7 +5699,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 3.25★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
       && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && !road.note && !sandbox.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.snow === 'none'
-      && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-sandbox-year' && road.pitches.some((x) => /December closing in/.test(x))
+      && sandbox.title === 'Promotion Mode' && /Start promotion/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-promotion-1952' && road.pitches.some((x) => /December closing in/.test(x))
       && field.ok && still === 'none' && errors.length === 0,
       `${tag}: New Game shows one scene per scenario, title over it in readable contrast, the challenge up front, Start in view and named for where it goes, levels in one row with no visible description (described for screen readers), motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
     await ctx.close();
@@ -5926,13 +6032,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // off the side.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await sandboxRun(page);
     await playAheadTo(page, 'Week 5', '#recap');
     await page.click('#tab-books');
     await page.waitForSelector('#books-summary');
@@ -5965,8 +6065,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const draftCost = async (url) => {
       await page.goto(url);
       await page.click('#new-game');
-      await page.click('#scenario-sandbox-year');
-      await page.click('#start-scenario');
+      await page.click('#scenario-promotion-1952');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#draft-start', { timeout: 60000 });
       return { cost: await page.textContent('#draft-cost'), note: await page.textContent('#draft-cost + .note'), n: Number(await page.textContent('#draft-count')) };
     };
@@ -6076,7 +6176,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const sc = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { opening: s.scenario.opening, who: s.scenario.specialist, talk: s.world.wrestlers[s.scenario.specialist]?.grades.storytelling.value }; });
     await page.click('#confirm-owner');
@@ -6206,7 +6306,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('label[for="difficulty-hard"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '24');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-feuds');
     await page.click('#feud-start');
@@ -6316,7 +6416,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('label[for="difficulty-hard"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '24');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const g = (await saved(page)).scenario.attraction;
     await page.click('#confirm-owner');
@@ -6374,7 +6474,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#scenario-road-to-december');
     await page.evaluate(() => { document.querySelector('#advanced').open = true; });
     await page.fill('#seed', '24');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-replace');
     await page.click('#confirm-replace');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -6585,9 +6685,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -6693,9 +6793,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -6953,13 +7053,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // night's Show File and the Books' lineage carry the same photograph, and the wall's link lands on the lineage.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    await page.click('#intro-close');
+    await sandboxRun(page);
     await page.click('#play-ahead summary');
     await page.click('#play-go');
     await page.waitForSelector('#recap');
@@ -7006,7 +7100,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-first-champion');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const goals0 = await goalsRead(page, () => document.querySelectorAll('#champion-goals .goal').length, '#champion-goals');
     const start = await page.evaluate((goals) => ({ intro: document.querySelector('#intro-champion')?.textContent ?? '', goals,
@@ -7122,7 +7216,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.goto(PAGE + '?legacy');
     await page.click('#new-game');
     await page.click('#scenario-channel-6');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const goals0 = await goalsRead(page, () => [...document.querySelectorAll('#tv-goals .goal')].map((g) => g.textContent), '#tv-goals');
     const start = await page.evaluate((goals) => ({ intro: document.querySelector('#intro-tv')?.textContent ?? '', goals, mast: document.querySelector('#mast-tv')?.textContent ?? '' }), goals0);
@@ -7305,7 +7399,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#play-ahead summary');
@@ -7381,8 +7475,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -7529,8 +7623,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -7547,8 +7641,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -7928,7 +8022,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     const fixed = await page.textContent('#style-setting #style-fixed');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     const choices = await page.evaluate(() => ({ feature: [...document.querySelectorAll('#feature-style input')].map((i) => i.value), roster: [...document.querySelectorAll('#roster-style input')].map((i) => i.value) }));
     await page.click('#advanced summary');
     await page.click('label[for="roster-style-develop"]');
@@ -7938,7 +8032,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('label[for="difficulty-easy"]');
     // Territory 13: Feud-first changes the booker's cards in the takeover week (in some territories not until later).
     await page.fill('#seed', '13');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const intro = !!(await page.$('#intro-style'));
     const mast = await page.textContent('#mast-style');
@@ -7963,7 +8057,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await plain.page.click('#new-game');
     await plain.page.click('#scenario-road-to-december');
     const plainSetting = !!(await plain.page.$('#style-setting'));
-    await plain.page.click('#start-scenario');
+    await plain.page.click('#start-scenario, #start-promotion');
     await plain.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const plainMast = !!(await plain.page.$('#mast-style')) || !!(await plain.page.$('#intro-style'));
     const plainWorld = (await saved(plain.page)).world;
@@ -7989,7 +8083,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#advanced summary');
       await page.fill('#seed', '13');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       const intro = !!(await page.$('#intro-style'));
       await page.click('#intro-close');
@@ -8019,7 +8113,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await plain.page.goto(PAGE + '?legacy');
     await plain.page.click('#new-game');
     await plain.page.click('#scenario-road-to-december');
-    await plain.page.click('#start-scenario');
+    await plain.page.click('#start-scenario, #start-promotion');
     await plain.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await plain.page.click('#intro-close');
     await plain.page.click('#confirm-owner');
@@ -8045,21 +8139,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // against a veteran, and the card runs, where Mixed's office lets him go; (3) the same finishes cost Millbrook's smart
   // crowd more than an ordinary town, and Harbor City's less, on Easy's desk and the venue cards.
   {
-    const sandbox = async (feature, roster, picks = []) => {
+    // Territory 4 on Easy, the draft and the booking style as each pair of runs chose them, recorded at the week-1 Office by the
+    // build before Promotion Mode (fixtures/sandbox-s4-easy-<feature>-<roster>-0.68.0.json; the roster pair's five $1,000 hands
+    // and first newcomer are in its draft): the sandbox's Monday town is Harbor City's venue card, which a promotion's Tuesday
+    // week 1 has no stop at.
+    const sandbox = async (feature, roster) => {
       const t = await fresh(browser);
-      await t.page.click('#new-game');
-      await t.page.click('#scenario-sandbox-year');
-      await t.page.click('label[for="difficulty-easy"]');
-      await t.page.click('#advanced summary');
-      await t.page.click(`label[for="feature-style-${feature}"]`);
-      await t.page.click(`label[for="roster-style-${roster}"]`);
-      await t.page.fill('#seed', '4');
-      await t.page.click('#start-scenario');
-      await t.page.waitForSelector('#draft-start', { timeout: 60000 });
-      for (const id of picks) await t.page.click(`#draft-pick-${id}`);
-      await t.page.click('#draft-start');
-      await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
-      await t.page.click('#intro-close');
+      await sandboxRun(t.page, `sandbox-s4-easy-${feature}-${roster}-0.68.0.json`);
       return t;
     };
     /** The loop card's bouts, main event first, as name pairs. */
@@ -8111,7 +8197,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return advice;
     };
     const develop = async (roster) => {
-      const t = await sandbox('balanced', roster, ['C0012', 'C0007', 'C0025', 'C0006', 'C0028', 'C0015']);
+      const t = await sandbox('balanced', roster);
       const { page } = t;
       for (let k = 0; k < 6 && Number(await page.textContent('#mast-week')) < 9; k++) { await playAheadTo(page, 'Week 9 ', '#recap'); await toWeek(page); await takeRenewals(page); }
       const rookie = Object.values((await saved(page)).world.wrestlers).filter((x) => x.status === 'prospect' && x.careerMatches === 0).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
@@ -8163,15 +8249,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // Power and the three goals.
   {
     const { ctx, page, errors } = await fresh(browser);
+    await firstChampionWin(page);
     await page.click('#new-game');
     await page.click('#scenario-vacant-belt');
     const ng = await page.evaluate(() => ({ title: document.querySelector('#scenario-title')?.textContent ?? '', feature: document.querySelector('#feature-style input:checked')?.value ?? null,
       roster: document.querySelector('#roster-style input:checked')?.value ?? null, scene: document.querySelector('.feature-art svg')?.getAttribute('aria-label') ?? document.querySelector('.feature-art [aria-label]')?.getAttribute('aria-label') ?? '',
       victory: [...document.querySelectorAll('.victory li')].map((e) => e.textContent) }));
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     const sandbox = await page.evaluate(() => document.querySelector('#feature-style input:checked')?.value ?? null);
     await page.click('#scenario-vacant-belt');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const goals0 = await goalsRead(page, () => [...document.querySelectorAll('#belt-goals .goal')].map((g) => g.textContent), '#belt-goals');
     const start = await page.evaluate((goals) => ({ belt: document.querySelector('#intro-belt')?.textContent ?? '', vet: document.querySelector('#intro-veteran')?.textContent ?? '', pro: document.querySelector('#intro-prospect')?.textContent ?? '',
@@ -8270,10 +8357,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('#advanced summary');
     await page.fill('#seed', '3');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -8380,7 +8467,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.goto(PAGE);
     await page.click('#new-game');
     await page.click('#scenario-channel-6');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const intro = await page.$eval('#intro-presence', (e) => e.textContent).catch(() => '');
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -8674,13 +8761,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // what reopens it.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await sandboxRun(page);
     const rules = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.settledMemory ?? null);
     let settled = [];
     for (let k = 0; k < 10 && !settled.length; k++) {
@@ -8721,8 +8802,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    const shown = async () => page.evaluate(() => Object.fromEntries(['#difficulty', '#random-territory', '#start-scenario', '#feature-style', '#roster-style', '#guide-on', '#seed', '#territory-choice']
+    await page.click('#scenario-promotion-1952');
+    const shown = async () => page.evaluate(() => Object.fromEntries(['#difficulty', '#random-territory', '#start-scenario, #start-promotion', '#feature-style', '#roster-style', '#guide-on', '#seed', '#territory-choice']
       .map((s) => { const e = document.querySelector(s); return [s, !!e && e.checkVisibility()]; })));
     const before = await shown();
     const closed = await page.evaluate(() => document.querySelector('#advanced')?.open === false && document.querySelector('#advanced summary')?.textContent === 'Advanced');
@@ -8731,13 +8812,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#random-territory');
     const line = (await page.textContent('#territory-choice')).trim(), focus = await page.evaluate(() => document.activeElement?.id), after = await shown(), seed = await page.inputValue('#seed');
     const n = Number((/^Territory (\d+) · picked at random$/.exec(line) ?? [])[1]);
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const started = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed);
     await ctx.close();
-    check(before['#difficulty'] && !before['#random-territory'] && before['#start-scenario'] && before['#feature-style'] && before['#roster-style'] && before['#guide-on'] && !before['#seed'] && !before['#territory-choice'] && closed
+    check(before['#difficulty'] && !before['#random-territory'] && before['#start-scenario, #start-promotion'] && before['#feature-style'] && before['#roster-style'] && before['#guide-on'] && !before['#seed'] && !before['#territory-choice'] && closed
       && opened['#random-territory'] && opened['#seed'] && n >= 1 && n <= 99999 && n !== 2 && focus === 'random-territory' && after['#territory-choice'] && after['#seed'] && seed === String(n) && started === n && errors.length === 0,
       `New Game shows the level, the philosophy, the guide and Start; Advanced holds the territory; a random territory is named and played (${JSON.stringify({ before, closed, line, focus, seed, started })})`);
   }
@@ -8754,13 +8835,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.goto(PAGE);
     await page.evaluate(() => { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); localStorage.setItem('payoff-seen-range', '1'); });
     await page.reload();
+    await firstChampionWin(page);
     await page.click('#new-game');
     await page.click('#scenario-vacant-belt');
     // Easy, where the booker speaks for a town from the first week.
     await page.click('label[for="difficulty-easy"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '5');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
@@ -8802,11 +8884,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
+    await page.click('#scenario-promotion-1952');
     await page.click('label[for="difficulty-easy"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '4');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-table', { timeout: 60000 });
     const firstOn = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.find((x) => x.checked).id);
     await page.click('#' + firstOn);
@@ -8873,7 +8955,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     await page.click('#scenario-three-saturdays');
     const ng = await page.evaluate(() => ({ title: document.querySelector('#scenario-title')?.textContent ?? '', victory: [...document.querySelectorAll('.victory li')].map((e) => e.textContent) }));
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const sat0 = await goalsRead(page, () => ({ goals: [...document.querySelectorAll('#sat-goals .goal')].map((g) => g.textContent),
       goalBases: [...document.querySelectorAll('#sat-goals .goal > span')].map((g) => { const c = g.cloneNode(true); c.querySelector('.goal-progress')?.remove(); return c.textContent; }) }), '#sat-goals');
@@ -8973,7 +9055,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await easy.page.click('#new-game');
     await easy.page.click('#scenario-three-saturdays');
     await easy.page.click('label[for="difficulty-easy"]');
-    await easy.page.click('#start-scenario');
+    await easy.page.click('#start-scenario, #start-promotion');
     await easy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const easyBooker = (await easy.page.textContent('#intro-booker').catch(() => '')) ?? '';
     await easy.ctx.close();
@@ -8992,7 +9074,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#scenario-three-saturdays');
     await page.click('#advanced summary');
     await page.fill('#seed', '2');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     const bookBig = async (winner, loser, finish, first = false) => {
       // On the call (BACKLOG 78) the owner books every bout by hand from the call itself.
       if (await page.$('#call-book-all')) await page.click('#call-book-all');
@@ -9059,8 +9141,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9181,7 +9263,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#new-game');
       const entry = await page.textContent('label[for="scenario-tv-bids"]');
       await page.click('#scenario-tv-bids');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       const intro = await page.evaluate(() => ({ offers: document.querySelectorAll('#intro-offers li').length, endings: document.querySelectorAll('#intro-endings li').length,
         classic: document.querySelector('#intro-classic')?.textContent ?? '', booker: !!document.querySelector('#intro-booker') }));
@@ -9241,7 +9323,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
       await page.click('#scenario-tv-bids');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#bids-challenger');
@@ -9311,7 +9393,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#scenario-tv-bids');
       await page.click('#advanced summary');
       await page.fill('#seed', '21');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       // The prospect, as the harness picks him at the letters.
@@ -9413,13 +9495,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // words, and its next week settles at $250 and a tenth of the gate.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await sandboxRun(page);
     const start = await page.evaluate(() => { const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world; return { halls: w.halls ?? null, cash: w.promotion.cash, towns: w.towns.map((t) => [t.name, t.capacity]) }; });
     // The rent table in the price row's detail (the text pilot): Town, Seats, Paid needed, Rent.
     const hallRowsOf = () => page.$$eval('#price-halls tbody tr', (rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
@@ -9526,8 +9602,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9724,8 +9800,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9787,13 +9863,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     globalThis.__finishBlock = 'block';
     try {
       const { ctx, page, errors } = await fresh(browser);
-      await page.click('#new-game');
-      await page.click('#scenario-sandbox-year');
-      await page.click('#start-scenario');
-      await page.waitForSelector('#draft-start', { timeout: 60000 });
-      await page.click('#draft-start');
-      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-      await page.click('#intro-close');
+      await sandboxRun(page);
       await page.click('#play-ahead summary');
       await page.click('#play-go');
       await page.waitForSelector('#recap');
@@ -9840,8 +9910,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const rm = await fresh(browser);
       await rm.page.emulateMedia({ reducedMotion: 'reduce' });
       await rm.page.click('#new-game');
-      await rm.page.click('#scenario-sandbox-year');
-      await rm.page.click('#start-scenario');
+      await rm.page.click('#scenario-promotion-1952');
+      await rm.page.click('#start-scenario, #start-promotion');
       await rm.page.waitForSelector('#draft-start', { timeout: 60000 });
       await rm.page.click('#draft-start');
       await rm.page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9882,8 +9952,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const { ctx, page, errors } = await fresh(browser);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.click('#new-game');
-      await page.click('#scenario-sandbox-year');
-      await page.click('#start-scenario');
+      await page.click('#scenario-promotion-1952');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#draft-start', { timeout: 60000 });
       await page.click('#draft-start');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -9943,7 +10013,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#advanced summary');
       await page.fill('#seed', '21');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       const v = await page.evaluate(() => ({ plans: [...document.querySelectorAll('#bids-plans .bid-plan')].map((e) => e.id), rec: !!document.querySelector('#bids-recommend'), badge: !!document.querySelector('#bids-plans .bid-plan.suggested') }));
@@ -9956,7 +10026,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('label[for="difficulty-easy"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '21');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [], boxes: [], desks: [], leads: [], avgCounter: null };
@@ -10095,7 +10165,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#advanced summary');
       await page.fill('#seed', '16');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       const v = await page.evaluate(() => ({ plans: [...document.querySelectorAll('#sat-plans .bid-plan')].map((e) => e.id), rec: !!document.querySelector('#sat-recommend'), badge: !!document.querySelector('#sat-plans .bid-plan.suggested') }));
@@ -10108,7 +10178,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('label[for="difficulty-easy"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '16');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     const seen = { recommended: [], answered: [], booked: [], priority: [], reply: '', lines: [] };
     for (let wk = 23; wk <= 28; wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
@@ -10169,7 +10239,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('label[for="difficulty-easy"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '21');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const seen = {};
@@ -10244,7 +10314,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('label[for="difficulty-easy"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '16');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const towns = () => page.$$eval('select[id^="visitor-town-"]', (xs) => Object.fromEntries(xs.map((x) => [x.id.replace('visitor-town-', ''), x.value])));
@@ -10292,7 +10362,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('label[for="difficulty-standard"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '21');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('label[for="bids-network"]');
@@ -10322,7 +10392,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('label[for="difficulty-easy"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '16');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const look = () => page.evaluate(() => {
@@ -10374,11 +10444,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (const lvl of ['easy', 'standard', 'hard']) {
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
-      await page.click('#scenario-sandbox-year');
+      await page.click('#scenario-promotion-1952');
       await page.click(`label[for="difficulty-${lvl}"]`);
       await page.click('#advanced summary');
       await page.fill('#seed', '3');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#draft-start', { timeout: 60000 });
       await page.click('#draft-start');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -10432,7 +10502,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const sat = await fresh(browser);
     await sat.page.click('#new-game');
     await sat.page.click('#scenario-three-saturdays');
-    await sat.page.click('#start-scenario');
+    await sat.page.click('#start-scenario, #start-promotion');
     await sat.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const open = await sat.page.evaluate(() => { const t = document.querySelector('#intro-terms'), b = document.querySelector('#intro-see-terms');
       return { terms: t?.textContent ?? '', samePanel: !!t && !!b && !!t.closest('.panel') && t.closest('.panel') === b.closest('.panel'), endings: document.querySelectorAll('#intro-endings li').length, intro: document.querySelector('#intro')?.textContent ?? '' }; });
@@ -10468,7 +10538,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await bids.page.click('label[for="difficulty-easy"]');
     await bids.page.click('#advanced summary');
     await bids.page.fill('#seed', '21');
-    await bids.page.click('#start-scenario');
+    await bids.page.click('#start-scenario, #start-promotion');
     await bids.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await bids.page.$('#intro-close')) await bids.page.click('#intro-close');
     const use = await bids.page.$('#bids-plans .bid-plan.suggested button[id$="-use"]');
@@ -10535,8 +10605,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     const lead = (await page.textContent('#app')).replace(/\s+/g, ' ');
     await page.click('#draft-start');
@@ -10642,13 +10712,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // dark theme the paper stays light with dark ink.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await sandboxRun(page);
     const ahead = async () => {
       await page.click('#tab-home');
       await page.click('#play-ahead summary');
@@ -11150,7 +11214,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
@@ -11183,7 +11247,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const sel = await page.evaluate(() => ({
@@ -11236,7 +11300,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await playOfficeWeek(page);
@@ -11283,7 +11347,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await playOfficeWeek(page);
@@ -11320,7 +11384,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
@@ -11366,7 +11430,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
@@ -11409,7 +11473,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.click('label[for="difficulty-easy"]');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const wide = () => page.evaluate(() => ({ page: document.documentElement.scrollWidth, row: Math.round(document.querySelector('#price-row')?.getBoundingClientRect().right ?? 0), text: document.querySelector('#price-attendance')?.textContent ?? '', units: document.querySelectorAll('#price-attendance .unit').length }));
@@ -11465,7 +11529,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const sat = await fresh(browser);
     await sat.page.click('#new-game');
     await sat.page.click('#scenario-three-saturdays');
-    await sat.page.click('#start-scenario');
+    await sat.page.click('#start-scenario, #start-promotion');
     await sat.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const stan = await sat.page.$eval('#intro-booker .advice-face svg', (x) => x.getAttribute('data-portrait')).catch(() => null);
     const stanBox = await sat.page.$eval('#intro-booker', (b) => { const f = b.querySelector('.advice-face').getBoundingClientRect(), q = b.querySelector('p').getBoundingClientRect(); return { faceW: Math.round(f.width), beside: q.left >= f.right }; }).catch(() => null);
@@ -11489,7 +11553,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${level}"]`);
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
       await page.click('#confirm-owner');
@@ -11663,7 +11727,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return { n: ws.length, inside: ws.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5), width: document.documentElement.scrollWidth };
     });
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#mast-crest', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
     await page.click('#mast-crest');
@@ -11817,7 +11881,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const a = await fresh(browser);
     await a.page.click('#new-game');
     await a.page.click('#scenario-first-champion');
-    await a.page.click('#start-scenario');
+    await a.page.click('#start-scenario, #start-promotion');
     await a.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await a.page.$('#intro-close')) await a.page.click('#intro-close');
     await toWeek(a.page);
@@ -11836,13 +11900,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     await a.ctx.close();
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
-    await page.click('#draft-start');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    await page.click('#intro-close');
+    await sandboxRun(page);
     await page.click('#play-ahead summary');
     await page.click('#play-go');
     await page.waitForSelector('#recap');
@@ -11921,8 +11979,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The Road to December opens on its budget week; a sandbox year reaches one by playing ahead, and stops at the Office.
     const y = await fresh(browser);
     await y.page.click('#new-game');
-    await y.page.click('#scenario-sandbox-year');
-    await y.page.click('#start-scenario');
+    await y.page.click('#scenario-promotion-1952');
+    await y.page.click('#start-scenario, #start-promotion');
     await y.page.waitForSelector('#draft-start', { timeout: 60000 });
     await y.page.click('#draft-start');
     await y.page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -12372,7 +12430,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${lvl}"]`);
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
@@ -12473,7 +12531,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.setViewportSize({ width: 1000, height: 800 });
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
@@ -12523,13 +12581,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     let behind = null;
     const toRing = async (page, reduced, hold = 0) => {
       if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.click('#new-game');
-      await page.click('#scenario-sandbox-year');
-      await page.click('#start-scenario');
-      await page.waitForSelector('#draft-start', { timeout: 60000 });
-      await page.click('#draft-start');
-      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-      await page.click('#intro-close');
+      await sandboxRun(page);
       await page.click('#play-ahead summary');
       await page.click('#play-go');
       await page.waitForSelector('#recap');
@@ -12648,7 +12700,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       // Skipped while the art loads (BACKLOG 90): a first visit again (the save's reveals cleared), the files 2 s each;
       // Escape while the frame waits in view, and the painting that arrives shows its result still, the moment not played.
       const first = { ...store };
-      { const sv = JSON.parse(first['payoff-road-to-december']); sv.revealed = []; first['payoff-road-to-december'] = JSON.stringify(sv); }
+      // The game's own key (a promotion's autosave has its description line first, Task 5): the story's key for a Road run.
+      { const key = Object.keys(first).find((k) => k.startsWith('payoff-promo-')) ?? 'payoff-road-' + 'to-december'; const at = key.startsWith('payoff-promo-') ? first[key].indexOf('\n') + 1 : 0;
+        const sv = JSON.parse(nodeUnpack(first[key].slice(at))); sv.revealed = []; first[key] = first[key].slice(0, at) + JSON.stringify(sv); }
       const sk = await reopen(first, 2000);
       await until(sk.page, '#ring-moment .finish-frame[style*="--rs0"]', 5000);
       const skWait = await sk.page.$eval('#ring-moment', (f) => f.dataset.art ?? null);
@@ -12982,7 +13036,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.goto(PAGE + '?legacy');
       await page.click('#new-game');
       await page.click('#scenario-channel-6');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       const ahead = async () => {
@@ -13193,8 +13247,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     await part('station', async (page) => {
       await page.click('#new-game');
-      await page.click('#scenario-sandbox-year');
-      await page.click('#start-scenario');
+      await page.click('#scenario-promotion-1952');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#draft-start', { timeout: 60000 });
       await page.click('#draft-start');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -13215,7 +13269,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.goto(PAGE + '?legacy');
       await page.click('#new-game');
       await page.click('#scenario-channel-6');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       const ahead = async () => {
@@ -13671,7 +13725,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
       if (hard) await page.click('label[for="difficulty-hard"]');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
       if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
       await page.click('#confirm-owner');
@@ -13893,7 +13947,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       results: !!document.querySelector('#results-screen'), home: !!document.querySelector('#home'), review: !!document.querySelector('#week-review') }));
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
     if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
     await page.waitForTimeout(200);
@@ -14318,7 +14372,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
       await page.click(`label[for="difficulty-${level}"]`);
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
       await page.click('#confirm-owner');
@@ -14743,7 +14797,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await x.page.click('#new-game');
     await x.page.click('#scenario-road-to-december');
     await x.page.click('label[for="difficulty-hard"]');
-    await x.page.click('#start-scenario');
+    await x.page.click('#start-scenario, #start-promotion');
     await x.page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
     await x.page.click('#tab-roster'); await x.page.click('#talent-tab-roster');
     await x.page.raw.waitForSelector('#roster-board .phone-rows', { timeout: 10000 });
@@ -15138,11 +15192,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const len = (id) => document.querySelector(`label[for="scenario-${id}"] .cg-len`)?.textContent ?? '';
       return { radios: document.querySelectorAll('#campaigns input[name="scenario"]').length, first: rows[0]?.querySelector('.t')?.textContent ?? '', nums: rows.map((r) => r.querySelector('.cg-num')?.textContent).join(' '),
         sub: document.querySelectorAll('.cg-sub').length, subText: document.querySelector('.cg-sub')?.textContent ?? '', beta: rows.some((r) => /Beta scenario/.test(r.textContent)),
-        road: len('road-to-december'), sandbox: len('sandbox-year'), menu: !!document.getElementById('story-menu'), advancedOpen: document.getElementById('advanced')?.open ?? null,
+        road: len('road-to-december'), sandbox: len('promotion-1952'), menu: !!document.getElementById('story-menu'), advancedOpen: document.getElementById('advanced')?.open ?? null,
         kicker: document.getElementById('scenario-badge')?.textContent ?? '', cols: (() => { const d = document.getElementById('campaign-detail')?.getBoundingClientRect(); const r = rows[0]?.getBoundingClientRect(); return !!d && !!r && d.left >= r.right; })() };
     });
-    check(cat.radios === 7 && /^a year from scratch$/i.test(cat.first) && cat.nums === '01 02 03 04 05 06 07' && cat.sub === 1 && /Or start from a storyline · Beta/.test(cat.subText) && !cat.beta
-      && /^\d+ weeks$/.test(cat.road) && cat.sandbox === 'Year after year' && !cat.menu && cat.advancedOpen === false && cat.kicker === 'The 1950s' && cat.cols && errors.length === 0,
+    check(cat.radios === 7 && /^promotion mode$/i.test(cat.first) && cat.nums === '01 02 03 04 05 06 07' && cat.sub === 1 && /Or start from a storyline · Beta/.test(cat.subText) && !cat.beta
+      && /^\d+ weeks$/.test(cat.road) && cat.sandbox === '416 weeks' && !cat.menu && cat.advancedOpen === false && cat.kicker === 'The 1950s' && cat.cols && errors.length === 0,
       `New Game lists seven numbered campaigns beside the chosen one, the storylines under one label (${JSON.stringify(cat)})`);
     // Start, the one primary, is in the window on a laptop without scrolling (the final review: a detail that clipped
     // with overflow: hidden held the sticky bar inside itself, below the fold).
@@ -15150,12 +15204,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (const vp of [{ width: 1366, height: 768 }, { width: 1280, height: 800 }]) {
       await page.setViewportSize(vp);
       await page.evaluate(() => window.scrollTo(0, 0));
-      reach.push(await page.$eval('#start-scenario', (b) => { const r = b.getBoundingClientRect(); return { h: window.innerHeight, top: Math.round(r.top), bottom: Math.round(r.bottom) }; }));
+      reach.push(await page.$eval('#start-scenario, #start-promotion', (b) => { const r = b.getBoundingClientRect(); return { h: window.innerHeight, top: Math.round(r.top), bottom: Math.round(r.bottom) }; }));
     }
     check(reach.every((r) => r.top >= 0 && r.bottom <= r.h), `Start is in the window at 1366×768 and 1280×800 without scrolling (${JSON.stringify(reach)})`);
     await page.setViewportSize({ width: 1280, height: 860 });
     // The arrows choose, as radios do: down from the sandbox is Road to December, chosen and focused.
-    await page.focus('#scenario-sandbox-year');
+    await page.focus('#scenario-promotion-1952');
     await page.keyboard.press('ArrowDown');
     const arrow = { checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id), focus: await page.evaluate(() => document.activeElement?.id), title: await page.textContent('#scenario-title') };
     check(arrow.checked === 'scenario-road-to-december' && arrow.focus === 'scenario-road-to-december' && arrow.title === 'Road to December' && errors.length === 0, `ArrowDown chooses the next campaign (${JSON.stringify(arrow)})`);
@@ -15163,18 +15217,20 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#advanced summary');
     await page.fill('#seed', '0');
     await page.click('#advanced summary');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     const bad = { open: await page.$eval('#advanced', (d) => d.open), error: await page.isVisible('#seed-error'), focus: await page.evaluate(() => document.activeElement?.id) };
     check(bad.open && bad.error && bad.focus === 'seed' && errors.length === 0, `a bad territory number opens Advanced and focuses it (${JSON.stringify(bad)})`);
     await page.fill('#seed', '');
     // A game in progress: Start asks before replacing it.
     await page.click('#scenario-road-to-december');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#to-menu');
     await page.click('#new-game');
-    await page.click('#start-scenario');
+    // A storyline replaces the story's autosave (a promotion is a new game of its own beside the others, and asks nothing).
+    await page.click('#scenario-road-to-december');
+    await page.click('#start-scenario, #start-promotion');
     const replace = await page.isVisible('#confirm-replace');
     check(replace && errors.length === 0, 'with a game in progress, Start asks before replacing it');
     await page.click('#cancel-replace');
@@ -15182,7 +15238,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const phone = [];
     for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
       await page.setViewportSize(vp);
-      for (const id of ['sandbox-year', 'three-saturdays']) {
+      for (const id of ['promotion-1952', 'three-saturdays']) {
         await page.click(`#scenario-${id}`);
         phone.push(await page.evaluate((id) => {
           const row = document.querySelector(`label[for="scenario-${id}"]`), d = document.getElementById('campaign-detail');
@@ -15334,8 +15390,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.click('#confirm-owner');
@@ -15380,14 +15436,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(good(at1440) && good(at1280) && opened.shown && opened.exp === 'true' && !at900.callRow && at900.call && at900.wide && phoneWhere && phoneRow && errors.length === 0,
       `the home screen on a laptop: calls and tiles beside the night, all on the first screen; the takeover one strip; the main event's call only on the big panel (at 900 px and on a phone too) (${JSON.stringify({ at1440, opened, at1280, at900, phoneWhere, phoneRow, errors })})`);
   }
-  // 226. New Game opens on the sandbox (D225, kept by BACKLOG 94 pass 1): A year from scratch is chosen, its Start reading
-  // "Go to the draft"; every press of New Game opens on it again; the booking style follows the scenario; and on a phone
-  // no campaign scrolls sideways.
+  // 226. New Game opens on Promotion Mode (D225, kept by BACKLOG 94 pass 1, Promotion Mode release 1): it is chosen, its Start
+  // reading "Start promotion"; every press of New Game opens on it again; the booking style follows the scenario (The Vacant
+  // Belt is open here because the record holds a First Champion win); and on a phone no campaign scrolls sideways.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: { 'first-champion': { story: 'first-champion', at: Date.UTC(2026, 11, 17), difficulty: 'standard', rulesVersion: 'x' } } })));
     await page.click('#new-game');
-    const first = { title: await page.textContent('#scenario-title'), start: (await page.textContent('#start-scenario')).trim(), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
+    const first = { title: await page.textContent('#scenario-title'), start: (await page.textContent('#start-scenario, #start-promotion')).trim(), checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id) };
     const ids = await page.$$eval('input[name="scenario"]', (r) => r.map((i) => i.id));
     await page.click('#scenario-tv-bids');
     await page.click('#back-to-title');
@@ -15407,9 +15464,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const phone = [];
     for (const id of ids) { await page.click(`#${id}`); const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })); if (w.sw > w.iw + 1) phone.push({ id, ...w }); }
     await ctx.close();
-    check(first.title === 'A year from scratch' && first.start === 'Go to the draft' && first.checked === 'scenario-sandbox-year' && ids.length === 7 && ids[0] === 'scenario-sandbox-year'
-      && again.title === 'A year from scratch' && again.checked === 'scenario-sandbox-year' && style.ok && phone.length === 0 && errors.length === 0,
-      `New Game opens on the sandbox every time, the style follows the scenario, and no campaign scrolls sideways on a phone (${JSON.stringify({ first, ids, again, style, phone, errors })})`);
+    check(first.title === 'Promotion Mode' && first.start === 'Start promotion' && first.checked === 'scenario-promotion-1952' && ids.length === 7 && ids[0] === 'scenario-promotion-1952'
+      && again.title === 'Promotion Mode' && again.checked === 'scenario-promotion-1952' && style.ok && phone.length === 0 && errors.length === 0,
+      `New Game opens on Promotion Mode every time, the style follows the scenario, and no campaign scrolls sideways on a phone (${JSON.stringify({ first, ids, again, style, phone, errors })})`);
   }
   // 218. A time-limit draw has no winner (BACKLOG 91, the 0.66.0 playtest): two wrestlers picked by hand, Draw chosen with
   // no winner, and the bout locks; the winner step closes and says why.
@@ -15448,7 +15505,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#scenario-three-saturdays');
     await page.click('#advanced summary');
     await page.fill('#seed', '2');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const seen = [], words = { feuds: '', cash: '' };
@@ -15757,7 +15814,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#to-menu');
       await page.click('#new-game');
       await page.click('#scenario-road-to-december');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       if (await page.$('#confirm-replace')) await page.click('#confirm-replace');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       const after = await page.evaluate(() => document.getElementById('home-commit')?.textContent ?? null);
@@ -16049,7 +16106,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // Off the title, the page is paper again.
     await page.setViewportSize({ width: 1180, height: 820 });
     await page.click('#new-game');
-    await page.waitForSelector('#start-scenario');
+    await page.waitForSelector('#start-scenario, #start-promotion');
     const setupBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     if (setupBg === NAVY) bad.push({ setupBg });
     await ctx.close();
@@ -16063,8 +16120,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
@@ -16192,8 +16249,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -16218,8 +16275,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -16266,8 +16323,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }, where);
     const bad = [];
     await page.click('#new-game');
-    await page.click('#scenario-sandbox-year');
-    await page.click('#start-scenario');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.raw.click('#draft-clear');
     bad.push(...await sweep('draft'));
@@ -16447,8 +16504,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const { ctx, page, errors } = await fresh(browser);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.raw.click('#new-game');
-      await page.raw.click('#scenario-sandbox-year');
-      await page.raw.click('#start-scenario');
+      await page.raw.click('#scenario-promotion-1952');
+      await page.raw.click('#start-scenario, #start-promotion');
       await page.raw.waitForSelector('#draft-start', { timeout: 60000 });
       await page.raw.click('#draft-start');
       await page.raw.waitForSelector('#tab-home', { timeout: 60000 });
@@ -17016,7 +17073,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-channel-6');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const ahead = async () => {
@@ -17371,8 +17428,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     const d = await fresh(browser);
     await d.page.click('#new-game');
-    await d.page.click('#scenario-sandbox-year');
-    await d.page.click('#start-scenario');
+    await d.page.click('#scenario-promotion-1952');
+    await d.page.click('#start-scenario, #start-promotion');
     await d.page.waitForSelector('#draft-table', { timeout: 60000 });
     await d.page.click('#draft-sort-sp');
     out.draft = await d.page.evaluate(() => {
@@ -17488,7 +17545,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     };
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
     if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
     await page.raw.click('[data-week-button]');
@@ -17568,7 +17625,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-tv-bids');
-    await page.click('#start-scenario');
+    await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#intro-endings', { timeout: 60000 });
     const intro = await page.evaluate(() => document.getElementById('intro-bids')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
     const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8');
@@ -17839,7 +17896,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await x.page.click('#new-game');
     await x.page.click('#scenario-road-to-december');
     await x.page.click('label[for="difficulty-hard"]');
-    await x.page.click('#start-scenario');
+    await x.page.click('#start-scenario, #start-promotion');
     await toFinish(x.page);
     out.hard = await finishAt(x.page, 390);
     out.hardErrors = x.errors; await x.ctx.close();
@@ -18415,7 +18472,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
       await page.click('#scenario-first-champion');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#commission-on');
@@ -18437,7 +18494,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const { ctx, page, errors } = await fresh(browser);
       await page.click('#new-game');
       await page.click('#scenario-first-champion');
-      await page.click('#start-scenario');
+      await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await toWeek(page);
@@ -18538,6 +18595,1033 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(['renewed', 'passed'].includes(status) && /Week 38/.test(tile) && /\$9,500/.test(tile) && /paid needed|sellout grosses/.test(tile) && !/renewal/i.test(tile)
       && goals.first === 'tv-goal-gate' && /\bdone\b/.test(goals.renewal ?? '') && /\$9,500/.test(goals.gate) && errors.length === 0,
       `answered, Channel 6's Home tile and goals lead with Week 38's gate (${JSON.stringify({ status, tile, goals })})`);
+  }
+  // 299. Promotion Mode on New Game (Promotion Mode release 1). With no wins recorded, the feature list says Championships
+  // are not yet open and why, the catalog lists Promotion Mode first, and The Vacant Belt is disabled with the gate's words.
+  // With a First Champion win recorded, the row reads earned and The Vacant Belt opens. A Vacant Belt save already in
+  // progress still loads to its desk with an empty record: the gate is on starting a run, not on loading one.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    const zero = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#campaigns label.campaign')];
+      const belt = document.querySelector('label[for="scenario-vacant-belt"]'), input = document.getElementById('scenario-vacant-belt');
+      return { list: document.getElementById('feature-list')?.innerText.replace(/\s+/g, ' ').trim() ?? '', footer: document.getElementById('feature-footer')?.textContent ?? '',
+        first: rows[0]?.querySelector('.t')?.textContent ?? '', title: document.getElementById('scenario-title')?.textContent ?? '', sandboxRow: !!document.getElementById('scenario-sandbox-year'),
+        beltAria: belt?.getAttribute('aria-disabled') ?? null, beltDisabled: !!input?.disabled, beltText: belt?.textContent.replace(/\s+/g, ' ') ?? '',
+        start: document.getElementById('start-promotion')?.textContent.trim() ?? '', storyline: document.getElementById('play-storyline')?.textContent.trim() ?? '' };
+    });
+    await page.click('#play-storyline');
+    const detour = { checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id), title: await page.textContent('#scenario-title'), noList: !(await page.$('#feature-list')) };
+    check(/✓ Television, touring stars, the December budget · open to every promotion for now/.test(zero.list) && /✗ Championships · Win The First Champion to bring titles to your next promotion/.test(zero.list)
+      && zero.footer === 'Wins after today apply to your next promotion.' && zero.first === 'Promotion Mode' && zero.title === 'Promotion Mode' && !zero.sandboxRow
+      && zero.beltAria === 'true' && zero.beltDisabled && /Needs a win in The First Champion/.test(zero.beltText) && zero.start === 'Start promotion' && zero.storyline === 'Play a storyline first'
+      && detour.checked === 'scenario-road-to-december' && detour.title === 'Road to December' && detour.noList && errors.length === 0,
+      `New Game opens on Promotion Mode with the feature list, Championships not yet open, The Vacant Belt locked (${JSON.stringify({ zero, detour, errors })})`);
+    // A First Champion win in the record: the row reads earned, and The Vacant Belt can be chosen and started.
+    await page.evaluate(() => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: { 'first-champion': { story: 'first-champion', at: Date.UTC(2026, 11, 17), difficulty: 'standard', rulesVersion: 'x' } } })));
+    await page.reload();
+    await page.click('#new-game');
+    const earned = await page.evaluate(() => {
+      const belt = document.querySelector('label[for="scenario-vacant-belt"]');
+      return { list: document.getElementById('feature-list')?.innerText.replace(/\s+/g, ' ').trim() ?? '', beltAria: belt?.getAttribute('aria-disabled') ?? null, beltDisabled: !!document.getElementById('scenario-vacant-belt')?.disabled, beltText: belt?.textContent.replace(/\s+/g, ' ') ?? '' };
+    });
+    await page.click('#scenario-vacant-belt');
+    const beltTitle = await page.textContent('#scenario-title');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const beltSave = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    await ctx.close();
+    check(/✓ Championships · earned Dec\. 17, 2026, Normal/.test(earned.list) && !/✗/.test(earned.list) && earned.beltAria === null && !earned.beltDisabled && !/Needs a win/.test(earned.beltText)
+      && beltTitle === 'The Vacant Belt' && !!beltSave && JSON.parse(beltSave).scenario.id === 'vacant-belt' && errors.length === 0,
+      `with a First Champion win, Championships read earned and The Vacant Belt opens and starts (${JSON.stringify({ earned, beltTitle })})`);
+    // That Vacant Belt save, placed in the autosave of a browser with an empty record, still loads to its desk.
+    const b = await fresh(browser);
+    await b.page.evaluate((text) => localStorage.setItem('payoff-road-to-december', text), beltSave);
+    await b.page.reload();
+    await continueRun(b.page);
+    await b.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const after = await b.page.evaluate(() => ({ wins: localStorage.getItem('payoff-wins'), scenario: JSON.parse(localStorage.getItem('payoff-road-to-december')).scenario.id }));
+    await b.ctx.close();
+    check(after.wins === null && after.scenario === 'vacant-belt' && b.errors.length === 0, `a Vacant Belt save in progress loads to its desk with an empty record (${JSON.stringify({ after, errors: b.errors })})`);
+  }
+  // 300. Week 1 of a promotion is Tuesday, January 1, 1952 (Promotion Mode release 1). Start with Booker's picks: the desk
+  // reads "Tuesday, January 1, 1952", and no page the first week reaches (the desk, the calendar, the forecast, then the
+  // results, the Books and the Inbox after Run) shows Dec 31 or 1951. The week's results list four loop nights, Tuesday to Friday.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    const leaks = [];
+    const scan = async (where) => { const t = await page.evaluate(() => document.body.innerText); const bad = t.match(/Dec(?:ember|\.)? 31|1951/g); if (bad) leaks.push(`${where}: ${bad.join(', ')}`); return t; };
+    const text = {};
+    text.desk = await scan('desk');
+    const deskDate = (await page.textContent('#desk-date').catch(() => '')).trim();
+    // The week's forecast sits with the Office's price; the calendar is the next show's link, the Feuds page.
+    text.forecast = await page.evaluate(() => document.getElementById('price-attendance')?.innerText ?? '');
+    await page.click('#next-show');
+    await page.waitForSelector('#view-feuds');
+    text.calendar = await scan('calendar');
+    await page.click('#tab-home');
+    // The files' dialog, where the calendar also opens from the Feuds page (if this page has one).
+    await page.click('#confirm-owner');
+    await scan('cards');
+    await runCards(page);
+    await page.waitForSelector('#results-continue', { timeout: 120000 });
+    text.results = await scan('results');
+    const nights = (await saved(page)).reports[0].nights.filter((n) => n.kind === 'loop').map((n) => n.day);
+    await page.click('#results-continue');
+    await scan('next week');
+    text.books = await viewText(page, 'books'); await scan('books');
+    text.inbox = await viewText(page, 'inbox'); await scan('inbox');
+    await page.click('#tab-home');
+    await ctx.close();
+    check(deskDate === 'Tuesday, January 1, 1952' && leaks.length === 0 && nights.join(',') === 'Tue,Wed,Thu,Fri' && text.forecast.trim().length > 20 && /Jan\. 1/.test(text.calendar) && /Jan\. 1/.test(text.results + text.books) && errors.length === 0,
+      `Week 1 opens on Tuesday, January 1, 1952 with no Dec 31 or 1951 on the desk, calendar, forecast, results, Books or Inbox, and four loop nights Tuesday to Friday (${JSON.stringify({ deskDate, leaks, nights, forecast: text.forecast.slice(0, 80), errors })})`);
+  }
+  // 301. Each promotion keeps its own autosave (Promotion Mode release 1). A sandbox autosave in the story's key moves beside
+  // the promotions at boot and plays on its own rules; starting a promotion touches no other key; a second promotion is
+  // listed beside the first, and Continue opens the one last played; a second tab on a promotion gets the other-tab
+  // refusal; with storage full, Start promotion says there is no room and nothing is deleted.
+  {
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'sandbox-year-0.68.0.json'), 'utf8');
+    // The story's own key, passed in (a check's reads of it by name follow the game last played, see shimResults).
+    const STORY = 'payoff-road-' + 'to-december';
+    const { ctx, page, errors } = await fresh(browser);
+    const promoKeys = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-promo-')).sort());
+    const backupKeys = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-')).sort());
+    // 1. The migration: the sandbox autosave leaves the story's key, is described under promotions, and Continue opens it.
+    await page.evaluate(([k, text]) => localStorage.setItem(k, text), [STORY, fixture]);
+    await page.reload();
+    await page.waitForSelector('#continue', { timeout: 30000 });
+    const moved = await page.evaluate((k) => ({ story: localStorage.getItem(k), last: localStorage.getItem('payoff-last'), keys: Object.keys(localStorage).filter((x) => x.startsWith('payoff-promo-')) }), STORY);
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const listed = await page.evaluate(() => ({ heads: [...document.querySelectorAll('#slot-list .load-group h3')].map((h) => h.textContent), rows: [...document.querySelectorAll('#slot-list .save-row .save-top b')].map((b) => b.textContent) }));
+    await page.click('#load-back');
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const vacant = await page.textContent('#year-so-far');
+    const sandboxId = moved.keys[0];
+    const sandboxRaw = await page.evaluate((k) => localStorage.getItem(k), sandboxId);
+    const sandboxSave = JSON.parse(nodeUnpack(sandboxRaw.slice(sandboxRaw.indexOf('\n') + 1)));
+    check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Harbor City Wrestling · 1952 · Week 1'
+      && /Heavyweight Championship/.test(vacant) && /Vacant/.test(vacant) && sandboxSave.scenario.id === 'sandbox-year' && !sandboxSave.promo && errors.length === 0,
+      `a sandbox autosave moves beside the promotions, is listed there, and Continue plays it on its own rules with its belt vacant (${JSON.stringify({ moved: { story: moved.story === null, keys: moved.keys.length, last: moved.last === sandboxId }, listed, vacant: vacant.replace(/\s+/g, ' ').slice(0, 80), errors })})`);
+    // 1b. The sandbox loaded from its backup (the final fix wave, F9) plays on under its own promotion key: the story's key
+    // stays empty, and the next boot moves nothing again, so there is no second copy of it beside the promotions.
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const backupId = await pickSave(page, /Backup/);
+    if (backupId) await page.click(`#load-${backupId}`);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const fromBackup = await page.evaluate((k) => ({ story: localStorage.getItem(k), last: localStorage.getItem('payoff-last'), keys: Object.keys(localStorage).filter((x) => x.startsWith('payoff-promo-')) }), STORY);
+    const backupWeek = (await saved(page)).world.week;
+    await page.reload();
+    await page.waitForSelector('#continue', { timeout: 30000 });
+    const rebooted = await page.evaluate((k) => ({ story: localStorage.getItem(k), keys: Object.keys(localStorage).filter((x) => x.startsWith('payoff-promo-')) }), STORY);
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    check(!!backupId && backupWeek === 0 && fromBackup.story === null && fromBackup.last === sandboxId && fromBackup.keys.length === 1 && rebooted.story === null && rebooted.keys.length === 1 && errors.length === 0,
+      `a sandbox loaded from its backup plays on in its own promotion key, and a reload makes no second copy (${JSON.stringify({ backupId, backupWeek, fromBackup: { story: fromBackup.story === null, last: fromBackup.last === sandboxId, keys: fromBackup.keys.length }, rebooted: { story: rebooted.story === null, keys: rebooted.keys.length }, errors })})`);
+    // 2. Start a promotion: no other key changes, no backup is made, and Continue names the new one.
+    await page.click('#to-menu');
+    const beforeBackups = await backupKeys();
+    const beforeSandbox = await page.evaluate((k) => localStorage.getItem(k), sandboxId);
+    await scratchRun(page);
+    const a = await saved(page);
+    const afterA = await page.evaluate(([k, story]) => ({ sandbox: localStorage.getItem(k), last: localStorage.getItem('payoff-last'), story: localStorage.getItem(story) }), [sandboxId, STORY]);
+    const keysA = await promoKeys();
+    const idA = a.promo.id;
+    check(afterA.sandbox === beforeSandbox && afterA.story === null && JSON.stringify(await backupKeys()) === JSON.stringify(beforeBackups) && keysA.length === 2 && afterA.last === `payoff-promo-${idA}`
+      && a.scenario.id === 'promotion-1952' && a.world.career && typeof a.promo.begun === 'number' && errors.length === 0,
+      `starting a promotion writes its own key and leaves the sandbox's key and the backups as they were (${JSON.stringify({ keys: keysA.length, backups: beforeBackups.length, last: afterA.last, promo: a.promo, errors })})`);
+    // 3. A second promotion: Load Game lists both, newest first, each with when it was begun; Continue opens the last played.
+    await page.click('#to-menu');
+    await scratchRun(page);
+    const b = await saved(page);
+    const idB = b.promo.id;
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const both = await page.evaluate(() => ({ head: document.querySelector('#slot-list .load-group h3')?.textContent, ids: [...document.querySelectorAll('#slot-list .save-row')].map((r) => r.id.replace(/^slot-/, '')).filter((id) => id.startsWith('promo-')), text: document.querySelector('#slot-list')?.innerText.replace(/\s+/g, ' ') ?? '' }));
+    await page.click(`#pick-promo-${idA}`);
+    const pickedBegun = await page.textContent('#save-poster .sp-facts');
+    // Its key holds the save packed under a plain description line; Export writes plain JSON; Load reads it either way.
+    const packedKey = await page.evaluate((k) => { const v = localStorage.getItem(k); const nl = v.indexOf('\n'); return { line: JSON.parse(v.slice(0, nl)).id, packed: v.slice(nl + 1, nl + 5), chars: v.length }; }, `payoff-promo-${idA}`);
+    const [dlA] = await Promise.all([page.waitForEvent('download'), page.click(`#export-promo-${idA}`)]);
+    const exportedA = JSON.parse(fs.readFileSync(await dlA.path(), 'utf8'));
+    check(packedKey.line === idA && packedKey.packed === '~z1:' && packedKey.chars < 100000 && exportedA.promo.id === idA && exportedA.scenario.id === 'promotion-1952' && errors.length === 0,
+      `a promotion's key holds its save packed under a plain description line, and Export writes plain JSON (${JSON.stringify(packedKey)})`);
+    await page.click(`#load-promo-${idA}`);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const nowA = (await saved(page)).promo.id;
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const resumed = (await saved(page)).promo.id;
+    check(both.head === 'Promotions' && both.ids.length === 3 && both.ids.includes(`promo-${idA}`) && both.ids.includes(`promo-${idB}`) && /Harbor City Wrestling · 1952 · Week 1/.test(both.text) && /begun [A-Z][a-z]{2} \d/.test(both.text) && /Begun/.test(pickedBegun)
+      && nowA === idA && resumed === idA && idA !== idB && errors.length === 0,
+      `Load Game lists each promotion with when it was begun, loading one makes it the last played, and Continue opens it after a reload (${JSON.stringify({ ids: both.ids.length, nowA: nowA === idA, resumed: resumed === idA, errors })})`);
+    // 4. A second tab on the same promotion: the tab left behind gets the other-tab refusal, and the newer week stands.
+    const other = shimResults(await ctx.newPage());
+    await other.goto(PAGE);
+    await continueRun(other);
+    await other.waitForSelector('#delegate-run', { timeout: 60000 });
+    await other.click('#delegate-run');
+    await other.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.waitForSelector('#reload-tab', { timeout: 10000 });
+    const weekNow = (await saved(page)).world.week;
+    const otherOk = !(await other.$('#reload-tab'));
+    check(weekNow > 0 && otherOk && errors.length === 0, `a second tab on one promotion stops the tab left behind with Reload, and the newer week stands (week index ${weekNow})`);
+    await other.close();
+    // 5. Storage full: Start promotion says there is no room, offers Export and Load Game, and no key is removed.
+    const full = await fresh(browser);
+    await full.page.evaluate(([k, text]) => localStorage.setItem(k, text), [STORY, fixture]);
+    await full.page.reload();
+    await full.page.waitForSelector('#continue', { timeout: 30000 });
+    await full.page.evaluate(() => {
+      for (const size of [200000, 20000, 2000, 200, 20, 1]) for (let i = 0; i < 400; i++) { try { localStorage.setItem(`zz-fill-${size}-${i}`, 'x'.repeat(size)); } catch { break; } }
+    });
+    const keysBefore = (await full.page.evaluate(() => Object.keys(localStorage).sort()));
+    await full.page.click('#new-game');
+    await full.page.click('#start-promotion');
+    await full.page.waitForSelector('#no-room', { timeout: 30000 });
+    const room = await full.page.evaluate(() => ({ text: document.getElementById('no-room').innerText.replace(/\s+/g, ' '), title: document.getElementById('setup-title')?.textContent, draft: !!document.getElementById('draft-start'), exportBtn: !!document.getElementById('room-export'), loadBtn: !!document.getElementById('room-load') }));
+    const keysAfter = (await full.page.evaluate(() => Object.keys(localStorage).sort()));
+    const [download] = await Promise.all([full.page.waitForEvent('download', { timeout: 15000 }).catch(() => null), full.page.click('#room-export')]);
+    await full.page.click('#room-load');
+    await full.page.waitForSelector('#slot-list');
+    const stillListed = await full.page.$$eval('#slot-list .save-row', (rows) => rows.length);
+    await full.ctx.close();
+    check(/There isn't room in this browser for a new promotion\./.test(room.text) && room.title === 'New game' && !room.draft && room.exportBtn && room.loadBtn && JSON.stringify(keysBefore) === JSON.stringify(keysAfter) && !!download && stillListed === 1 && full.errors.length === 0,
+      `with storage full, Start promotion stays on New Game with the room message, Export and Load Game, and removes no key (${JSON.stringify({ room, kept: keysBefore.length === keysAfter.length, download: !!download, stillListed, errors: full.errors })})`);
+    // 6. The room asked for is small now: a promotion starts beside a Road autosave that holds three backups.
+    const road = await fresh(browser);
+    await newRun(road.page);
+    await road.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 4; k++) { await road.page.click('#delegate-run'); await road.page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    const roadBefore = await road.page.evaluate((k) => ({ road: localStorage.getItem(k), backups: Object.keys(localStorage).filter((x) => x.startsWith('payoff-save-backup')).sort() }), STORY);
+    await road.page.click('#to-menu');
+    await scratchRun(road.page);
+    const roadAfter = await road.page.evaluate((k) => ({ road: localStorage.getItem(k), backups: Object.keys(localStorage).filter((x) => x.startsWith('payoff-save-backup')).sort(), promos: Object.keys(localStorage).filter((x) => x.startsWith('payoff-promo-')).length, room: !!document.getElementById('no-room') }), STORY);
+    await road.ctx.close();
+    check(roadBefore.backups.length === 3 && roadAfter.promos === 1 && !roadAfter.room && !!roadAfter.road && JSON.parse(roadAfter.road).scenario.id === 'road-to-december' && JSON.stringify(roadAfter.backups) === JSON.stringify(roadBefore.backups) && road.errors.length === 0,
+      `a promotion starts beside a Road autosave holding three backups, and touches none of them (${JSON.stringify({ backups: roadBefore.backups.length, promos: roadAfter.promos, road: roadBefore.road.length })})`);
+    await ctx.close();
+  }
+  // 302. The First Champion's win earns championships once (Promotion Mode release 1, Task 6). Seeds, found by playing
+  // territories 2 to 21 through championRun (the first pairing booked clean on crowning night, the third Saturday
+  // delegated): territory 3 wins on Normal (3.25★, cash up), territory 2 loses (2★). Won, the finale's band reads
+  // "Championships earned for new promotions. The Vacant Belt is now playable." and payoff-wins holds one first-champion;
+  // a reload on the finale keeps one win with the same date; the lost run's band reads "Championships still need a win."
+  // and the record is unchanged; the won save's export imports on a fresh browser and plays, but earns nothing (its stamp
+  // is dropped); Export progress and its re-import leave one win, and bring it to a fresh browser.
+  {
+    const WIN_SEED = 3, LOSS_SEED = 2;
+    const wins = (page) => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('payoff-wins')); } catch { return null; } });
+    const band = (page) => page.evaluate(() => document.querySelector('#award-band') ? [...document.querySelectorAll('#award-band p')].map((p) => p.textContent).join(' ') : null);
+    const { ctx, page, errors } = await fresh(browser);
+    // 1. Won: the band, one win, and the save marked granted.
+    await championRun(page, WIN_SEED);
+    const wonHead = await page.textContent('#desk-title');
+    const wonBand = await band(page);
+    const rec1 = await wins(page);
+    const win1 = rec1?.wins?.['first-champion'];
+    const save1 = await saved(page);
+    const actions1 = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
+    check(wonHead === 'The territory has its champion' && /^Championships earned for new promotions\. The Vacant Belt is now playable\. Normal · [A-Z][a-z]{2}\.? \d+, \d{4}$/.test(wonBand ?? '') && Object.keys(rec1?.wins ?? {}).join() === 'first-champion'
+      && win1.difficulty === 'standard' && typeof win1.at === 'number' && save1.award === 'granted' && save1.stamp?.release === 'pm1' && actions1.join() === 'band-new-promotion,band-vacant' && errors.length === 0,
+      `a won First Champion earns championships: the band, one win in payoff-wins, the save granted (${JSON.stringify({ wonHead, wonBand, win1, award: save1.award, actions1, errors })})`);
+    // 2. Reload on the finale: still one win, the same date, the same band.
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('.verdict', { timeout: 60000 });
+    const rec2 = await wins(page);
+    const band2 = await band(page);
+    check(Object.keys(rec2?.wins ?? {}).join() === 'first-champion' && rec2.wins['first-champion'].at === win1.at && !rec2.wins['first-champion'].also && band2 === wonBand && errors.length === 0,
+      `a reload on the finale keeps one win with the same date and the same band (${JSON.stringify({ at: rec2?.wins?.['first-champion']?.at === win1.at, band2 })})`);
+    // 3. The won save's export: Save As, Export to a file.
+    await page.click('#end-save-as');
+    await page.waitForSelector('#export-current');
+    const [dlSave] = await Promise.all([page.waitForEvent('download'), page.click('#export-current')]);
+    const dl302 = fs.mkdtempSync(path.join(require('os').tmpdir(), 'payoff-302-'));
+    const savePath = path.join(dl302, 'won-save.json');
+    await dlSave.saveAs(savePath);
+    const exportedSave = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+    await page.keyboard.press('Escape');
+    // 4. Try again on a seed that loses: the band says so, and the record (carried to a browser that holds the win) is unchanged.
+    await ctx.close();
+    const lost = await fresh(browser);
+    await lost.page.evaluate((r) => localStorage.setItem('payoff-wins', JSON.stringify(r)), rec1);
+    await lost.page.reload();
+    await lost.page.waitForSelector('#new-game');
+    await championRun(lost.page, LOSS_SEED);
+    const lostHead = await lost.page.textContent('#desk-title');
+    const lostBand = await band(lost.page);
+    const lostActions = await lost.page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
+    const rec3 = await wins(lost.page);
+    const save3 = await saved(lost.page);
+    check(lostHead === 'The first defense fell short' && lostBand?.startsWith('Championships still need a win.') && lostActions.join() === 'band-retry' && JSON.stringify(rec3) === JSON.stringify(rec1) && !save3.award && lost.errors.length === 0,
+      `a lost First Champion says Championships still need a win. and the record is unchanged (${JSON.stringify({ lostHead, lostBand, lostActions, same: JSON.stringify(rec3) === JSON.stringify(rec1), award: save3.award ?? null, errors: lost.errors })})`);
+    // Try again goes back to New Game on the same storyline, difficulty kept.
+    await lost.page.click('#band-retry');
+    await lost.page.waitForSelector('#start-scenario, #start-promotion');
+    const again = await lost.page.evaluate(() => ({ chosen: document.querySelector('input[name="scenario"]:checked')?.id, diff: document.querySelector('input[name="difficulty"]:checked')?.id }));
+    check(again.chosen === 'scenario-first-champion' && again.diff === 'difficulty-standard', `Try again opens New Game on The First Champion at the same difficulty (${JSON.stringify(again)})`);
+    await lost.ctx.close();
+    // 5. Import: the won save's file on a fresh browser plays and earns nothing; on the browser that holds the win it changes nothing.
+    const fresh2 = await fresh(browser);
+    await fresh2.page.click('#load-game');
+    await fresh2.page.waitForSelector('#import-file', { state: 'attached' });
+    await fresh2.page.setInputFiles('#import-file', savePath);
+    await fresh2.page.waitForSelector('#load-notice');
+    const imported = await fresh2.page.textContent('#load-notice');
+    const slotBtn = await fresh2.page.$('[id^="load-slot"]');
+    await slotBtn.click();
+    await fresh2.page.waitForSelector('.verdict', { timeout: 60000 });
+    const importedSave = await saved(fresh2.page);
+    const rec4 = await wins(fresh2.page);
+    check(/^Imported/.test(imported) && exportedSave.stamp?.release === 'pm1' && exportedSave.award === 'granted' && !importedSave.stamp && !importedSave.award && (rec4 === null || Object.keys(rec4.wins ?? {}).length === 0)
+      && !(await fresh2.page.$('#award-band')) && fresh2.errors.length === 0,
+      `a won save's export imports and plays on a fresh browser but earns nothing: its stamp and award are dropped (${JSON.stringify({ imported, stamp: importedSave.stamp ?? null, award: importedSave.award ?? null, rec4, errors: fresh2.errors })})`);
+    // 6. Export progress, and its re-import: one win on the browser that has it, and the win on a fresh browser.
+    const holder = await fresh(browser);
+    await holder.page.evaluate((r) => localStorage.setItem('payoff-wins', JSON.stringify(r)), rec1);
+    await holder.page.reload();
+    await holder.page.click('#load-game');
+    await holder.page.waitForSelector('#export-progress');
+    const [dlProg] = await Promise.all([holder.page.waitForEvent('download'), holder.page.click('#export-progress')]);
+    const progPath = path.join(dl302, 'payoff-progress.json');
+    await dlProg.saveAs(progPath);
+    const prog = JSON.parse(fs.readFileSync(progPath, 'utf8'));
+    await holder.page.setInputFiles('#import-file', progPath);
+    await holder.page.waitForSelector('#load-notice');
+    const recSame = await wins(holder.page);
+    const taker = await fresh(browser);
+    await taker.page.click('#load-game');
+    await taker.page.waitForSelector('#import-file', { state: 'attached' });
+    await taker.page.setInputFiles('#import-file', progPath);
+    await taker.page.waitForSelector('#load-notice');
+    const recNew = await wins(taker.page);
+    check(dlProg.suggestedFilename() === 'payoff-progress.json' && prog.schema === 1 && Object.keys(prog.wins).join() === 'first-champion' && JSON.stringify(recSame) === JSON.stringify(rec1)
+      && recNew?.wins?.['first-champion']?.at === win1.at && recNew.wins['first-champion'].route === win1.route && Object.keys(recNew.wins).length === 1 && holder.errors.length === 0 && taker.errors.length === 0,
+      `Export progress downloads payoff-progress.json; importing it again leaves one win, and a fresh browser takes the win (${JSON.stringify({ name: dlProg.suggestedFilename(), prog: Object.keys(prog.wins), recSame: JSON.stringify(recSame) === JSON.stringify(rec1), recNew })})`);
+    // 7. A full browser at the winning week: its save is refused (the story's key and the backups throw), and the win is still granted.
+    const full = await fresh(browser);
+    await full.page.evaluate(() => { const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k !== 'payoff-wins' && k.startsWith('payoff-') && !k.startsWith('payoff-seen') && k !== 'payoff-guide-done' && k !== 'payoff-match-show' && k !== 'payoff-last') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
+    await championRun(full.page, WIN_SEED);
+    const fullRec = await wins(full.page);
+    const fullWarn = !!(await full.page.$('#finale-warning'));
+    const fullBand = await band(full.page);
+    check(fullWarn && Object.keys(fullRec?.wins ?? {}).join() === 'first-champion' && /^Championships earned/.test(fullBand ?? '') && full.errors.length === 0,
+      `with the winning save refused for room, the win is still granted and the finale says it isn't saved (${JSON.stringify({ fullWarn, fullRec: Object.keys(fullRec?.wins ?? {}), fullBand, errors: full.errors })})`);
+    await full.ctx.close();
+    // 8. The crash path: the page closed with the award `pending` and the record empty. Loading claims the win once, marks the save granted, and a second load grants nothing more.
+    const crash = await fresh(browser);
+    await crash.page.evaluate((text) => localStorage.setItem('payoff-road-' + 'to-december', text), JSON.stringify({ ...exportedSave, award: 'pending' }));
+    await crash.page.reload();
+    await crash.page.click('#load-game');
+    await crash.page.click('#load-auto');
+    await crash.page.waitForSelector('.verdict', { timeout: 60000 });
+    const crash1 = await wins(crash.page);
+    const crashSave = await saved(crash.page);
+    await crash.page.reload();
+    await crash.page.click('#load-game');
+    await crash.page.click('#load-auto');
+    await crash.page.waitForSelector('.verdict', { timeout: 60000 });
+    const crash2 = await wins(crash.page);
+    check(Object.keys(crash1?.wins ?? {}).join() === 'first-champion' && crashSave.award === 'granted' && crash2.wins['first-champion'].at === crash1.wins['first-champion'].at && !crash2.wins['first-champion'].also && crash.errors.length === 0,
+      `a pending won save claims the win once on load, marks it granted, and a second load grants nothing more (${JSON.stringify({ crash1: Object.keys(crash1?.wins ?? {}), award: crashSave.award, same: crash2?.wins?.['first-champion']?.at === crash1?.wins?.['first-champion']?.at, errors: crash.errors })})`);
+    await crash.ctx.close();
+    await holder.ctx.close();
+    await taker.ctx.close();
+    await fresh2.ctx.close();
+    fs.rmSync(dl302, { recursive: true, force: true });
+  }
+  // 303. Stan's belt letter (Promotion Mode release 1, Task 7). On a zero-win promotion Week 1 has no letter; Week 2's Inbox
+  // holds it, waiting, with both buttons and its heading from the promotion's own town. Carry on files it and costs nothing
+  // (the world, the answers and the draft are as they were); the filed letter keeps both buttons, across a reload. Play ahead
+  // six weeks never stops for it and its summary says "Stan's belt letter: filed" with a link that opens it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#tab-inbox');
+    const wk1 = await page.evaluate(() => ({ letter: !!document.getElementById('belt-actions') }));
+    await page.click('#tab-home');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-inbox');
+    const letter = () => page.evaluate(() => {
+      const art = document.getElementById('belt-actions')?.closest('article.paper');
+      return { text: art?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`), waiting: !!document.querySelector('#inbox-waiting #inbox-row-belt, #inbox-waiting [id^="inbox-row-belt"]'), stamp: art?.querySelector('.reply-stamp')?.textContent ?? null };
+    });
+    const week2 = await letter();
+    const before = await saved(page);
+    await page.click('#belt-carry');
+    const after = await saved(page);
+    const filed = await letter();
+    // The week's card proposal is written on any save (the draft); the letter changes none of the world, the answers or the Office's own draft.
+    const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
+    check(!wk1.letter && week2.buttons.join('|') === 'belt-play:Play The First Champion · 12 weeks|belt-carry:Carry on' && /A belt for Harbor City\?/.test(week2.text ?? '')
+      && /Stan has sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.waiting
+      && after.promo.letter === 'filed' && !before.promo.letter && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && !filed.waiting && errors.length === 0,
+      `Week 1 has no belt letter; Week 2's Inbox holds it with both buttons, and Carry on files it at no cost (${JSON.stringify({ wk1, week2, filed, same: strip(before) === strip(after), errors })})`);
+    // The filed letter survives a reload.
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-inbox');
+    const reloaded = await letter();
+    check(reloaded.buttons.length === 2 && !reloaded.waiting && reloaded.stamp === 'FILED' && errors.length === 0, `the filed letter is still filed after a reload, with both buttons (${JSON.stringify(reloaded)})`);
+    // Play ahead six weeks.
+    await page.click('#tab-home');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[Math.min(5, os.length - 1)].value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 180000 });
+    const recapText = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    const open = await page.$('#recap-belt-open');
+    if (open) await page.click('#recap-belt-open');
+    await page.waitForSelector('#belt-actions', { timeout: 15000 }).catch(() => null);
+    const opened = await letter();
+    const weeks = Number((recapText.match(/Played (\d+) weeks?/) ?? [])[1] ?? 0);
+    check(weeks === 6 && !/belt|letter/i.test(recapText.replace(/Stan's belt letter: filed Open it/, '')) && /Stan's belt letter: filed/.test(recapText) && !!open && opened.buttons.length === 2 && errors.length === 0,
+      `Play ahead six weeks never stops for the letter, its summary says it is filed, and the link opens it (${JSON.stringify({ weeks, recapText: recapText.slice(0, 300), opened })})`);
+    await ctx.close();
+  }
+  // 304. The detour and the protected return (Promotion Mode release 1, Task 7; acceptance 1). On a zero-win promotion at
+  // Week 2, with half the loop card booked (one finish picked by hand), Play The First Champion saves the promotion and says
+  // so in the exact confirm line; a reload there still offers Continue on the promotion. The story is lost on a losing
+  // territory, then won on a winning one (Try again): one first-champion win. Return puts the promotion back at the same
+  // week, with the same half-card, cash and answers, its letter now reading "Earned for your next promotion"; committing the
+  // same choices there and in an import of a control copy exported before the detour gives the same world and the same week.
+  {
+    const WIN_SEED = 3, LOSS_SEED = 2;
+    const CONFIRM = 'Your promotion is saved at Week 2. A win earns championships for your next promotion; this one stays as it is.';
+    const dl304 = fs.mkdtempSync(path.join(require('os').tmpdir(), 'payoff-304-'));
+    const { ctx, page, errors } = await fresh(browser);
+    const wins = () => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('payoff-wins')); } catch { return null; } });
+    const ret = () => page.evaluate(() => localStorage.getItem('payoff-return'));
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    // 1. Half the loop card: two bouts locked, the third's finish picked by hand and locked.
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#suggest-bout'); await page.click('#lock-bout');
+    await page.click('#suggest-bout');
+    const handFinish = await page.evaluate(() => {
+      const opts = [...document.querySelectorAll('#step-finish .step-opt')].filter((b) => !b.querySelector('.booker-call') && b.getAttribute('aria-pressed') !== 'true');
+      const pick = opts[0]; if (!pick) return null; pick.click(); return pick.id || pick.textContent.trim();
+    });
+    await page.click('#lock-bout');
+    const half = await saved(page);
+    const lockedSlots = (g) => (g.build?.loop?.slots ?? []).filter((x) => x && x.locked);
+    const halfLocked = lockedSlots(half).length;
+    const handKind = handFinish ? String(handFinish).replace(/^finish-/, '') : null;
+    const handIn = (g) => lockedSlots(g).some((x) => x.finish === handKind);
+    // 2. A control copy, exported before the detour.
+    await page.click('#save-as');
+    const [dlControl] = await Promise.all([page.waitForEvent('download'), page.click('#export-current')]);
+    const controlPath = path.join(dl304, 'control.json');
+    await dlControl.saveAs(controlPath);
+    await page.keyboard.press('Escape');
+    const control = JSON.parse(fs.readFileSync(controlPath, 'utf8'));
+    // 3. Play The First Champion from the letter: the confirm line, exact, and the return point written.
+    await page.click('#tab-inbox');
+    await page.click('#belt-play');
+    await page.waitForSelector('#detour-confirm');
+    const confirmText = (await page.textContent('#detour-confirm')).trim();
+    const retMid = JSON.parse((await ret()) ?? 'null');
+    check(halfLocked === 2 && !!handKind && handIn(half) && confirmText === CONFIRM && retMid?.name === 'Harbor City Wrestling' && retMid.week === 2 && retMid.id === half.promo.id && errors.length === 0,
+      `Play The First Champion saves the promotion and says so in the exact confirm line, and writes the return point (${JSON.stringify({ handFinish, halfLocked, confirmText, retMid })})`);
+    // 4. Reload mid-detour: Continue offers the promotion, and it opens at Week 2 with the return point used up.
+    await page.reload();
+    await page.waitForSelector('#continue', { timeout: 30000 });
+    const what = await page.textContent('#continue-what');
+    const retReload = await ret();
+    await continueRun(page);
+    await page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const back4 = await saved(page);
+    check(/Harbor City Wrestling/.test(what) && retReload !== null && back4.promo.id === half.promo.id && back4.world.week === half.world.week && JSON.stringify(back4.build) === JSON.stringify(half.build) && (await ret()) === null && errors.length === 0,
+      `a reload between the detour's save and the story's start leaves Continue on the promotion, which opens as it was (${JSON.stringify({ what, same: JSON.stringify(back4.build) === JSON.stringify(half.build), retAfter: await ret() })})`);
+    // 5. The story from New Game on the losing territory: the detour's question first, then the story, with the way back in its header.
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    await page.click('#scenario-first-champion');
+    await page.click('#advanced summary'); await page.fill('#seed', String(LOSS_SEED));
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#detour-confirm');
+    const confirm2 = (await page.textContent('#detour-confirm')).trim();
+    await page.click('#detour-go');
+    await championPlay1(page);
+    const header = (await page.textContent('#back-to-promotion')).trim();
+    const storyKey = await page.evaluate(() => ({ last: localStorage.getItem('payoff-last'), story: JSON.parse(localStorage.getItem('payoff-road-to-december')).scenario.id }));
+    check(confirm2 === CONFIRM && header === 'Back to Harbor City Wrestling · Week 2' && storyKey.story === 'first-champion' && storyKey.last === 'payoff-road-to-december' && errors.length === 0,
+      `the storyline chosen from New Game asks first, then starts in its own autosave with Back to Harbor City Wrestling · Week 2 in its header (${JSON.stringify({ confirm2, header, storyKey })})`);
+    await championFinish(page);
+    const lostBand = await page.evaluate(() => [...document.querySelectorAll('#award-band p')].map((p) => p.textContent).join(' '));
+    const lostActions = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
+    const winsLost = await wins();
+    // Try again, on the winning territory.
+    await page.click('#band-retry');
+    await page.waitForSelector('#start-scenario, #start-promotion');
+    if (!(await page.isVisible('#seed').catch(() => false))) await page.click('#advanced summary');
+    await page.fill('#seed', String(WIN_SEED));
+    await page.click('#start-scenario, #start-promotion');
+    await championPlay1(page);
+    const header2 = await page.textContent('#back-to-promotion').catch(() => null);
+    await championFinish(page);
+    const wonBand = await page.evaluate(() => [...document.querySelectorAll('#award-band p')].map((p) => p.textContent).join(' '));
+    const wonActions = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
+    const winsWon = await wins();
+    check(/^Championships still need a win\./.test(lostBand) && lostActions.join() === 'band-retry,band-return' && !winsLost?.wins?.['first-champion'] && header2?.trim() === 'Back to Harbor City Wrestling · Week 2'
+      && /^Championships earned for new promotions\./.test(wonBand) && wonActions.join() === 'band-return,band-new-promotion,band-vacant' && Object.keys(winsWon?.wins ?? {}).join() === 'first-champion' && errors.length === 0,
+      `the story is lost, then won on Try again: one first-champion win, and Return to Harbor City Wrestling is offered on both bands (${JSON.stringify({ lostBand, lostActions, wonBand, wonActions, wins: Object.keys(winsWon?.wins ?? {}) })})`);
+    // 6. Return: the same week, half-card, cash and answers; the letter reads earned.
+    await page.click('#band-return');
+    await page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const back = await saved(page);
+    const retDone = await ret();
+    await page.click('#tab-inbox');
+    const earnedLetter = await page.evaluate(() => ({ text: document.getElementById('belt-actions')?.closest('article.paper')?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`) }));
+    const sameSave = (a, b) => JSON.stringify(a.world) === JSON.stringify(b.world) && JSON.stringify(a.build) === JSON.stringify(b.build) && JSON.stringify(a.answers) === JSON.stringify(b.answers) && JSON.stringify(a.reports) === JSON.stringify(b.reports);
+    check(sameSave(back, control) && lockedSlots(back).length === 2 && handIn(back) && back.world.promotion.cash === half.world.promotion.cash && back.world.week === half.world.week && back.promo.id === half.promo.id && retDone === null
+      && /Earned for your next promotion/.test(earnedLetter.text ?? '') && earnedLetter.buttons.join('|') === 'belt-again:Play it again|belt-new-promotion:Start a new promotion' && errors.length === 0,
+      `Return puts the promotion back at the same week with the same half-card, cash and answers, its letter reading earned (${JSON.stringify({ same: sameSave(back, control), week: back.world.week, earnedLetter, retDone })})`);
+    // 7. The same choices committed in the returned save and in an import of the control copy: the same world.
+    const commit = async (pg) => {
+      await pg.waitForSelector('.slots', { timeout: 60000 });
+      await pg.click('#complete-delegate');
+      await pg.waitForSelector('#run-week', { timeout: 60000 });
+      await pg.click('#run-week');
+      await pg.waitForSelector('#results-continue', { timeout: 120000 });
+      return saved(pg);
+    };
+    const afterReturned = await commit(page);
+    const twin = await fresh(browser);
+    await twin.page.click('#load-game');
+    await twin.page.waitForSelector('#import-file', { state: 'attached' });
+    await twin.page.setInputFiles('#import-file', controlPath);
+    await twin.page.waitForSelector('#load-notice');
+    await twin.page.click('[id^="load-slot"]');
+    await twin.page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const afterImported = await commit(twin.page);
+    const lastWeek = (g) => g.reports.at(-1);
+    check(afterReturned.world.week === half.world.week + 1 && JSON.stringify(afterReturned.world) === JSON.stringify(afterImported.world) && JSON.stringify(lastWeek(afterReturned)) === JSON.stringify(lastWeek(afterImported)) && errors.length === 0 && twin.errors.length === 0,
+      `the same choices committed in the returned promotion and in an import of the control copy give the same world and the same week's events (${JSON.stringify({ week: afterReturned.world.week, world: JSON.stringify(afterReturned.world) === JSON.stringify(afterImported.world), report: JSON.stringify(lastWeek(afterReturned)) === JSON.stringify(lastWeek(afterImported)), errors, twin: twin.errors })})`);
+    await twin.ctx.close();
+    await ctx.close();
+    // 8. A full browser at the detour: the player stays at the desk with the room message, nothing is written, no story starts.
+    const week2 = async (pg) => {
+      await scratchRun(pg);
+      await pg.click('#delegate-run');
+      await pg.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await pg.$('#intro-close')) await pg.click('#intro-close');
+    };
+    const full = await fresh(browser);
+    await week2(full.page);
+    await full.page.click('#tab-inbox');
+    // From here a promotion's key refuses every write (a write error): filing the letter cannot be saved, so the game in
+    // memory is newer than the stored copy, and the detour's own save fails.
+    await full.page.evaluate(() => { const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('payoff-promo-') || k === 'payoff-return') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
+    await full.page.click('#belt-carry');
+    const fullBefore = await full.page.evaluate(() => Object.keys(localStorage).sort().join() + '|' + localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('payoff-promo-'))).length);
+    await full.page.click('#belt-play');
+    await full.page.waitForSelector('#no-room', { timeout: 15000 });
+    const [dlRoom] = await Promise.all([full.page.waitForEvent('download', { timeout: 15000 }).catch(() => null), full.page.click('#room-export')]);
+    const roomExport = dlRoom ? JSON.parse(fs.readFileSync(await dlRoom.path(), 'utf8')) : null;
+    const fullState = await full.page.evaluate(() => ({ keys: Object.keys(localStorage).sort().join() + '|' + localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('payoff-promo-'))).length, ret: localStorage.getItem('payoff-return'), exportBtn: !!document.getElementById('room-export'), week: document.getElementById('mast-week')?.textContent, confirm: !!document.getElementById('detour-confirm') }));
+    await full.ctx.close();
+    check(roomExport?.world?.week === 1 && roomExport?.promo?.letter === 'filed' && fullState.keys === fullBefore && fullState.ret === null && fullState.exportBtn && fullState.week === '2' && !fullState.confirm && full.errors.length === 0,
+      `with the browser full, the detour stays at the desk with the room message and exports the game in memory, and writes nothing (${JSON.stringify({ ...fullState, keys: fullState.keys === fullBefore, exported: { week: roomExport?.world?.week, letter: roomExport?.promo?.letter } })})`);
+    // 9. A storyline in progress is never replaced silently: Save it as… keeps it under a name, then the story starts; Resume it opens it instead.
+    const road = await fresh(browser);
+    await newRun(road.page);
+    await road.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await road.page.click('#to-menu');
+    await week2(road.page);
+    const STORY = 'payoff-road-' + 'to-december';
+    const roadText = await road.page.evaluate((k) => localStorage.getItem(k), STORY);
+    await road.page.click('#tab-inbox');
+    await road.page.click('#belt-play');
+    await road.page.click('#detour-go');
+    await road.page.waitForSelector('#detour-story');
+    const asked = (await road.page.textContent('#detour-story')).trim();
+    const stillRoad = await road.page.evaluate((k) => localStorage.getItem(k), STORY);
+    await road.page.click('#detour-save-as');
+    await road.page.fill('#save-name', 'Road, put aside');
+    await road.page.click('#save-confirm');
+    await road.page.waitForSelector('#back-to-promotion', { timeout: 60000 });
+    const kept = await road.page.evaluate(([k]) => ({ story: JSON.parse(localStorage.getItem(k)).scenario.id, slots: Object.keys(localStorage).filter((x) => x.startsWith('payoff-save-slot')).map((x) => ({ head: JSON.parse(localStorage.getItem(x).split('\n')[0]), scenario: JSON.parse(localStorage.getItem(x).split('\n').slice(1).join('\n')).scenario.id })) }), [STORY]);
+    await road.page.reload();
+    const titleBack = await road.page.textContent('#return-promotion').catch(() => null);
+    await road.page.click('#return-promotion');
+    await road.page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const viaTitle = await road.page.evaluate(() => ({ week: document.getElementById('mast-week')?.textContent, ret: localStorage.getItem('payoff-return'), leave: !!document.getElementById('finale-unsaved') || /Leave without saving/i.test(document.body.innerText) }));
+    await road.ctx.close();
+    check(/Road to December is in progress at Week \d+\./.test(asked) && stillRoad === roadText && kept.story === 'first-champion' && kept.slots.length === 1 && kept.slots[0].head.name === 'Road, put aside' && kept.slots[0].scenario === 'road-to-december'
+      && titleBack?.trim() === 'Back to Harbor City Wrestling · Week 2' && viaTitle.week === '2' && viaTitle.ret === null && !viaTitle.leave && road.errors.length === 0,
+      `a storyline in progress is asked about, kept under the player's name by Save it as…, and only then replaced; the title's way back, pressed after a reload, opens Week 2 and is used up (${JSON.stringify({ asked, same: stillRoad === roadText, kept, titleBack, viaTitle })})`);
+    const res = await fresh(browser);
+    await newRun(res.page);
+    await res.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await res.page.click('#to-menu');
+    await week2(res.page);
+    await res.page.click('#tab-inbox');
+    await res.page.click('#belt-play');
+    await res.page.click('#detour-go');
+    await res.page.click('#detour-resume');
+    await res.page.waitForSelector('#back-to-promotion', { timeout: 60000 });
+    const resumed = await res.page.evaluate((k) => ({ story: JSON.parse(localStorage.getItem(k)).scenario.id, ret: !!localStorage.getItem('payoff-return'), slots: Object.keys(localStorage).filter((x) => x.startsWith('payoff-save-slot')).length }), STORY);
+    await res.page.click('#back-to-promotion');
+    await res.page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const home = await res.page.evaluate(() => ({ week: document.getElementById('mast-week')?.textContent, ret: localStorage.getItem('payoff-return') }));
+    await res.ctx.close();
+    check(resumed.story === 'road-to-december' && resumed.ret && resumed.slots === 0 && home.week === '2' && home.ret === null && res.errors.length === 0,
+      `Resume it opens the storyline in progress instead, with the way back, and Back returns to Week 2 (${JSON.stringify({ resumed, home })})`);
+    fs.rmSync(dl304, { recursive: true, force: true });
+  }
+  // 305. Stan's belt proposal in an earned promotion (Promotion Mode release 1, Task 8). With a First Champion win recorded,
+  // Week 1 has no belt anywhere; Week 2's Office proposes the Heavyweight Championship with Week 8 preselected and Week 4 not
+  // offered. Accepted, the belt is vacant, Week 4's bill carries the coming crowning, nothing is on the line before Week 8,
+  // Play ahead stops at Week 8, and the crowning (the shortlist's pair, booked decisive) names a champion. A second promotion
+  // that picks Not yet at Week 2 has no belt, shows the quiet proposal at Week 4's Office, and holds it under Letters.
+  {
+    const startEarned = async (page) => {
+      await firstChampionWin(page);
+      await page.reload();
+      await scratchRun(page);
+    };
+    const ahead = async (page) => {
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 180000 });
+    };
+    const { ctx, page, errors } = await fresh(browser);
+    await startEarned(page);
+    const wk1 = await page.evaluate(() => ({ commission: !!document.getElementById('commission'), wall: !!document.querySelector('#title-wall, #champion-wall, #champion'), prio: document.getElementById('office-priority')?.dataset.kind ?? null }));
+    const wk1g = await saved(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const office = await page.evaluate(() => ({
+      panel: !!document.getElementById('commission'), name: document.getElementById('commission-name')?.value ?? null, on: document.getElementById('commission-on')?.checked ?? null,
+      when: document.getElementById('commission-crowning')?.value ?? null, whens: [...document.querySelectorAll('#commission-crowning option')].map((o) => o.value),
+      later: !!document.getElementById('commission-later'), prio: document.getElementById('office-priority')?.dataset.kind ?? null,
+      note: document.getElementById('commission-note')?.textContent ?? '' }));
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    await toWeek(page);
+    const wk2 = await saved(page);
+    await ahead(page);
+    const stop8 = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    const wk7 = await saved(page);
+    const bill4 = (wk7.bills ?? []).find((b) => b.week === 4);
+    const early = (wk7.reports ?? []).filter((r) => r.week > 2 && (r.title ?? []).length > 0).map((r) => r.week);
+    await deskOpen(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await toWeek(page);
+    await page.waitForSelector('#champion-list [id^="book-title-"]', { timeout: 30000 });
+    const pair = await page.$eval('#champion-list [id^="book-title-"]', (b) => b.id.replace('book-title-', '').split('-'));
+    await page.click('#champion-list [id^="book-title-"]');
+    await page.waitForSelector('#big-card.builder #step-winner', { timeout: 30000 });
+    await page.click(`#winner-${pair[0]}`);
+    if (await page.$('#change-finish')) await page.click('#change-finish');
+    await page.click('#finish-clean');
+    await page.click('#step-minutes .step-opt:has(.booker-call)');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.click('#complete-card');
+    await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+    await runCards(page);
+    await page.waitForSelector('#title-wall', { timeout: 120000 });
+    const crowned = await saved(page);
+    // The week after the crowning (the final fix wave, F1): the Office and the champion panel name the real first defense,
+    // the next big show under the ordinary title rules (D138; Stan's Week 12, spec §5.7), never the standalone's Week 25.
+    await page.keyboard.press('Escape');
+    await toWeek(page);
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const wk9 = await saved(page);
+    const office9 = await page.evaluate(() => ({ kind: document.getElementById('office-priority')?.dataset.kind ?? null, text: document.getElementById('office-priority')?.textContent.replace(/\s+/g, ' ') ?? '',
+      all: (document.querySelector('dialog.panel[open]') ?? document.body).innerText.replace(/\s+/g, ' ') }));
+    await toWeek(page);
+    await page.waitForSelector('#champion-lead', { timeout: 30000 });
+    const panel9 = await page.evaluate(() => ({ lead: document.getElementById('champion-lead')?.textContent.replace(/\s+/g, ' ') ?? '', all: document.getElementById('champion')?.innerText.replace(/\s+/g, ' ') ?? '' }));
+    await ctx.close();
+    check(wk9.world.week === 8 && !!wk9.world.promotion?.title?.holder && office9.kind === 'defense' && /first defense is at week 12's show, in 3 weeks/.test(office9.text) && !/week 25/i.test(office9.all)
+      && /first defense is at week 12's show: the challengers/.test(panel9.lead) && !/week 25/i.test(panel9.all) && errors.length === 0,
+      `after an earned crowning, Week 9's Office and champion panel name the first defense at Week 12's show, never Week 25 (${JSON.stringify({ week: wk9.world.week, office9: { kind: office9.kind, text: office9.text }, lead: panel9.lead, office25: /week 25/i.test(office9.all), panel25: /week 25/i.test(panel9.all), errors })})`);
+    check(!wk1.commission && !wk1.wall && wk1.prio !== 'commission' && !wk1g.world.promotion?.title
+      && office.panel && office.name === 'Heavyweight Championship' && office.on === true && office.when === '8' && !office.whens.includes('4') && office.whens.slice(0, 2).join() === '8,12' && office.later && office.prio === 'commission' && /Stan proposes a championship/.test(office.note),
+      `Week 1 shows no belt; Week 2's Office proposes the Heavyweight Championship, crowned at Week 8, Week 4 not offered (${JSON.stringify({ wk1, office })})`);
+    check(wk2.world.promotion?.title?.holder === null && wk2.world.promotion.title.name === 'Heavyweight Championship' && wk2.world.promotion.title.crowning === 8
+      && !!bill4 && bill4.bouts.some((b) => /First Champion to Be Crowned/.test(b.title ?? '')) && early.length === 0,
+      `the accepted belt is vacant, Week 4's bill carries the coming crowning, and nothing is on the line before Week 8 (${JSON.stringify({ title: wk2.world.promotion?.title, bill4: bill4?.bouts.map((b) => b.title), early })})`);
+    check(/Stopped at .*8.*crowned this Saturday/.test(stop8) && wk7.world.week === 7 && crowned.world.promotion?.title?.holder && errors.length === 0,
+      `Play ahead stops at Week 8, and the crowning booked decisive ends with a champion (${JSON.stringify({ stop8, week: wk7.world.week, holder: crowned.world.promotion?.title?.holder, errors })})`);
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await firstChampionWin(page);
+    await page.reload();
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#commission-later');
+    const unchecked = await page.$eval('#commission-on', (i) => i.checked);
+    // Once put off, Week 2 no longer reads as due: no proposal priority line, and the note says it is filed.
+    const putOff = await page.evaluate(() => ({ prio: document.getElementById('office-priority')?.dataset.kind ?? null, note: document.getElementById('commission-note')?.textContent ?? '' }));
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    await toWeek(page);
+    const wk2 = await saved(page);
+    await page.click('#tab-inbox');
+    const letter = await page.evaluate(() => ({ text: document.getElementById('proposal-actions')?.closest('article.paper')?.innerText.replace(/\s+/g, ' ') ?? null, belt: !!document.getElementById('belt-actions') }));
+    await page.click('#tab-home');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[0].value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 180000 });
+    const stop = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    await deskOpen(page);
+    await openOffice(page);
+    const wk4 = await page.evaluate(() => ({ panel: !!document.getElementById('commission'), on: document.getElementById('commission-on')?.checked ?? null, note: document.getElementById('commission-note')?.textContent ?? '', prio: document.getElementById('office-priority')?.dataset.kind ?? null }));
+    const g4 = await saved(page);
+    // The quiet proposal never stops Play ahead: from Week 4 the run goes past Week 8 with no stop for it.
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    await toWeek(page);
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 180000 });
+    const stop2 = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    const g9 = await saved(page);
+    await ctx.close();
+    check(unchecked === false && putOff.prio !== 'commission' && /Put off for now/.test(putOff.note) && !wk2.world.promotion?.title && wk2.promo.proposal === 'later' && /A belt for Harbor City\?/.test(letter.text ?? '') && !letter.belt
+      && g4.world.week === 3 && !/proposal|Stan proposes/.test(stop) && wk4.panel && wk4.on === false && /again/.test(wk4.note) && wk4.prio !== 'commission' && !g4.world.promotion?.title
+      && g9.world.week > 8 && !/Stan proposes|proposal is back/.test(stop2) && errors.length === 0,
+      `Not yet at Week 2 makes no belt and Week 2 stops reading as due; Play ahead never stops for the put-off proposal, Week 4's Office still shows its quiet panel, and the letter is filed (${JSON.stringify({ unchecked, putOff, letter, stop, wk4, week: g4.world.week, stop2: stop2.slice(-160), week9: g9.world.week, errors })})`);
+  }
+  {
+    // Unticking the box at Week 2 and confirming is a Not yet: the proposal is filed and returns quietly at Week 4.
+    const { ctx, page, errors } = await fresh(browser);
+    await firstChampionWin(page);
+    await page.reload();
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#commission-on');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    await toWeek(page);
+    const wk2 = await saved(page);
+    await page.click('#tab-inbox');
+    const filed = await page.evaluate(() => !!document.getElementById('proposal-actions'));
+    await page.click('#tab-home');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[0].value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 180000 });
+    await deskOpen(page);
+    await openOffice(page);
+    const wk4 = await page.evaluate(() => ({ panel: !!document.getElementById('commission'), on: document.getElementById('commission-on')?.checked ?? null, note: document.getElementById('commission-note')?.textContent ?? '' }));
+    await ctx.close();
+    check(!wk2.world.promotion?.title && wk2.promo.proposal === 'later' && filed && wk4.panel && wk4.on === false && /again/.test(wk4.note) && errors.length === 0,
+      `confirming Week 2 with the box unticked files the proposal, and it returns quietly at Week 4 (${JSON.stringify({ proposal: wk2.promo.proposal, filed, wk4, errors })})`);
+  }
+  // 305 (cont.). Delegating the Office at Week 2 of an earned promotion accepts Stan's proposal: the belt exists, crowned at Week 8.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await firstChampionWin(page);
+    await page.reload();
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner, #results-continue, #recap, #run-booker, #approve-run', { timeout: 120000 });
+    const g = await saved(page);
+    await ctx.close();
+    check(g.world.promotion?.title?.name === 'Heavyweight Championship' && g.world.promotion.title.crowning === 8 && g.world.promotion.title.holder === null && errors.length === 0,
+      `Delegate at Week 2 accepts the office's proposal: the belt, crowned at Week 8 (${JSON.stringify({ title: g.world.promotion?.title, week: g.world.week, errors })})`);
+  }
+  // 306. The close on January 1, 1960 (Promotion Mode release 1, Task 9). A promotion saved at Week 415 (the measured eight-year
+  // fixture), imported through Load Game: Week 415 runs, then Run Week 416 leads to the results, the 1959 review (shown once,
+  // its button reading On to the close) and the final screen: January 1, 1960, a line for each of eight years, the wins
+  // earned since the promotion began (one of two in the record), and Browse the archive, Export career, Start a new
+  // promotion. No Week 417 and no Play ahead; nothing is granted. A reload offers Continue and lands on the same screen
+  // without the review. Then a fold: an early promotion with its cash forced low closes with the fold title and the same buttons.
+  {
+    const fixPath = path.join(__dirname, 'fixtures', 'promo-w415.json');
+    const begun = JSON.parse(fs.readFileSync(fixPath, 'utf8')).promo.begun;
+    const { ctx, page, errors } = await fresh(browser);
+    // page.raw has only waits, clicks and lookups (no shim continuing past the results or the review); the reads go through evaluate.
+    const R = { ...page.raw, textContent: (sel) => page.evaluate((q) => document.querySelector(q)?.textContent ?? '', sel), evaluate: (fn) => page.evaluate(fn) };
+    await page.evaluate(([after, before]) => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: {
+      'first-champion': { story: 'first-champion', at: after, difficulty: 'standard', rulesVersion: 'x' },
+      road: { story: 'road', at: before, difficulty: 'standard', rulesVersion: 'x' } } })), [begun + 60000, begun - 60000]);
+    await page.click('#load-game');
+    await page.setInputFiles('#import-file', fixPath);
+    await page.waitForSelector('#load-notice', { timeout: 120000 });
+    const slot = await pickSave(page, /promo-w415|Harbor City/);
+    await page.click(`#load-${slot}`);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playOfficeWeek(page);
+    await page.click('#confirm-owner');
+    await untilResults(page);
+    const wk416 = (await saved(page)).world.week;
+    const next = (await R.textContent('#results-continue')).replace(/\s+/g, ' ').trim();
+    await R.click('#results-continue');
+    await R.waitForSelector('#year-review', { timeout: 60000 });
+    const review = { title: (await R.textContent('#desk-title')).trim(), next: (await R.textContent('#review-continue')).replace(/\s+/g, ' ').trim(), ahead: !!(await R.$('#play-ahead')) };
+    await R.click('#review-continue');
+    await R.waitForSelector('#promotion-close', { timeout: 60000 });
+    const closeState = () => R.evaluate(() => ({
+      title: document.getElementById('desk-title')?.textContent ?? '', date: document.getElementById('close-date')?.textContent ?? '',
+      years: [...document.querySelectorAll('#close-years li')].map((l) => l.textContent), earned: [...document.querySelectorAll('#close-earned li')].map((l) => l.textContent),
+      buttons: ['close-archive', 'close-export', 'close-new'].map((id) => document.getElementById(id)?.textContent ?? null),
+      review: !!document.getElementById('year-review'), ahead: !!document.getElementById('play-ahead'), text: document.body.innerText }));
+    const fin = await closeState();
+    const g1 = await saved(page);
+    const wins1 = await R.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('payoff-wins')).wins).sort().join());
+    check(wk416 === 416 && /^Review 1959/.test(next) && review.title === '1959 in review' && review.next === 'On to the close ▶' && !review.ahead
+      && fin.title === 'Harbor City Wrestling' && fin.date === 'January 1, 1960' && fin.years.length === 8 && fin.years[0].startsWith('1952 · ') && fin.years[7].startsWith('1959 · ')
+      && fin.years.every((y) => / · cash [−$]/.test(y) && / · the Classic: / .test(y) && / · champion /.test(y)) && fin.earned.length === 1 && /^The First Champion · won /.test(fin.earned[0])
+      && fin.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && !fin.review && !fin.ahead && !/Week 417|Play ahead/.test(fin.text)
+      && g1.world.week === 416 && g1.lastReviewedYear === 8 && g1.verdict?.finished === true && !g1.award && wins1 === 'first-champion,road' && errors.length === 0,
+      `Week 416 leads to the 1959 review, then January 1, 1960 with eight year lines, the wins since it began and three buttons; no Week 417, no grant (${JSON.stringify({ wk416, next, review, fin: { ...fin, text: undefined }, wins1, errors })})`);
+    // Reload: Continue offers the closed promotion, and the final screen comes back without the review.
+    await page.reload();
+    await continueRun(page);
+    await R.waitForSelector('#promotion-close', { timeout: 60000 });
+    const again = await closeState();
+    check(!again.review && again.date === 'January 1, 1960' && again.years.join('|') === fin.years.join('|') && again.earned.length === 1 && errors.length === 0,
+      `a reload lands on the same final screen and the review is not shown again (${JSON.stringify({ review: again.review, date: again.date, years: again.years.length, errors })})`);
+    // The three buttons: the archive opens the files (Home brings the close back), Export career downloads this save, Start a new promotion opens New Game.
+    await R.click('#close-archive');
+    await R.waitForSelector('#tab-books[aria-pressed="true"]', { timeout: 30000 });
+    const archive = { books: !!(await R.$('#tab-books[aria-pressed="true"]')), close: !!(await R.$('#promotion-close')) };
+    await R.click('#tab-home');
+    await R.waitForSelector('#promotion-close', { timeout: 30000 });
+    const [dl] = await Promise.all([page.waitForEvent('download'), R.click('#close-export')]);
+    const exported = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    await R.click('#close-new');
+    await R.waitForSelector('#start-promotion', { timeout: 30000 });
+    const setupTitle = await R.textContent('#scenario-title');
+    check(archive.books && !archive.close && exported.scenario.id === 'promotion-1952' && exported.world.week === 416 && setupTitle === 'Promotion Mode' && errors.length === 0,
+      `Browse the archive opens the files and Home returns to the close; Export career gives this save; Start a new promotion opens New Game (${JSON.stringify({ archive, week: exported.world.week, setupTitle, errors })})`);
+    await ctx.close();
+    // A fold: the same screen with the fold title, "<Name> closed its doors in <Month Year>", and the three buttons.
+    const f = await fresh(browser);
+    const FR = { ...f.page.raw, evaluate: (fn) => f.page.evaluate(fn) };
+    await scratchRun(f.page);
+    await f.page.evaluate(() => { const k = localStorage.getItem('payoff-last'); const v = localStorage.getItem(k); const at = v.indexOf('\n') + 1; const s = JSON.parse(window.__payoffUnpack(v.slice(at))); s.world.promotion.cash = -50000000; localStorage.setItem(k, v.slice(0, at) + JSON.stringify(s)); });
+    await f.page.reload();
+    await continueRun(f.page);
+    await f.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await f.page.$('#intro-close')) await f.page.click('#intro-close');
+    for (let k = 0; k < 12 && !(await FR.$('#promotion-close')); k++) {
+      if (await FR.$('#results-continue')) await FR.click('#results-continue');
+      else await f.page.click('#delegate-run');
+      await FR.waitForSelector('#confirm-owner, #results-continue, #plan-ask, #promotion-close', { timeout: 60000 });
+      if (await FR.$('#plan-anyway')) await FR.click('#plan-anyway');
+    }
+    const folded = await FR.evaluate(() => ({ title: document.getElementById('desk-title')?.textContent ?? '', date: document.getElementById('close-date')?.textContent ?? '', years: document.getElementById('close-years')?.textContent ?? '',
+      buttons: ['close-archive', 'close-export', 'close-new'].map((id) => document.getElementById(id)?.textContent ?? null), earned: document.getElementById('close-earned')?.textContent ?? '' }));
+    const gf = await saved(f.page);
+    await f.ctx.close();
+    check(/^.+ closed its doors in (January|February|March) 1952$/.test(folded.title) && / 1952$/.test(folded.date) && /No year closed/.test(folded.years) && /No wins earned since/.test(folded.earned)
+      && folded.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && gf.world.status === 'folded' && !gf.award && f.errors.length === 0,
+      `a folded promotion closes with its own title and the same three buttons (${JSON.stringify({ folded, errors: f.errors })})`);
+  }
+  // 307. A zero-win promotion, delegated for a year, never mentions a title (Promotion Mode release 1, acceptance 3). On two
+  // territories (numbers Random territory could give), Start with Booker's picks, Delegate, then Play ahead with the Office
+  // delegated to Week 52. What is scanned: the page's visible text (innerText) plus the text of every closed fold (<details>)
+  // on it, at the Week 1 and Week 2 desks, at each Play ahead stop, in the Courier's week results opened from each stop (See
+  // the results, the paper's front page and the week's review), on the year's review, and in every view of the 1953 desk
+  // (Card, Roster, Feuds, Circuit, Books with its folds, Inbox, Office). It matches /champion|title match|the belt/i only
+  // inside the belt letter and the Play ahead summary's line to it. No title event is in the world. On the first territory
+  // the letter is filed (Carry on) before playing ahead; on the second it is left waiting, and every stop's summary still
+  // links to it (spec §5.3); the letter is filed at most once and never by itself.
+  {
+    for (const seed of [4117, 70213]) {
+      const carry = seed === 4117;
+      const { ctx, page, errors } = await fresh(browser);
+      const leaks = [];
+      // The allowed places (the belt letter's paper, the summary's link) are hidden while the page's text is read, then shown
+      // again; a closed fold's text, which innerText leaves out, is read from a copy without them.
+      const scan = async (where) => {
+        const text = await page.evaluate(() => {
+          const hide = [document.getElementById('belt-actions')?.closest('article.paper'), document.getElementById('recap-belt')].filter(Boolean);
+          const was = hide.map((e) => e.style.display);
+          hide.forEach((e) => { e.style.display = 'none'; });
+          const t = document.body.innerText;
+          hide.forEach((e, i) => { e.style.display = was[i]; });
+          const folded = [...document.querySelectorAll('details:not([open])')].map((d) => {
+            const c = d.cloneNode(true);
+            c.querySelectorAll('#belt-actions, #recap-belt').forEach((x) => (x.closest('article.paper') ?? x).remove());
+            return c.textContent;
+          });
+          return [t, ...folded].join('\n');
+        });
+        for (const m of text.matchAll(/.{0,40}(?:champion|title match|the belt).{0,40}/gi)) leaks.push(`${where}: ${m[0].replace(/\s+/g, ' ')}`);
+        return text;
+      };
+      const views = async (where) => { for (const v of ['card', 'roster', 'feuds', 'circuit', 'books', 'inbox', 'office']) { await page.click(`#tab-${v}`); await scan(`${where} ${v}`); } await page.click('#tab-home'); };
+      await page.click('#new-game');
+      await page.click('#scenario-promotion-1952');
+      await page.click('#advanced summary'); await page.fill('#seed', String(seed));
+      await page.click('#start-promotion');
+      await page.waitForSelector('#draft-start', { timeout: 60000 });
+      await page.click('#draft-start');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await scan('week 1 desk');
+      await page.click('#delegate-run');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await scan('week 2 desk');
+      // The letter waits in the Inbox; on the first territory Carry on files it, on the second it is left waiting.
+      await page.click('#tab-inbox');
+      if (carry) await page.click('#belt-carry');
+      await scan(carry ? 'inbox, letter filed' : 'inbox, letter waiting');
+      await page.click('#tab-home');
+      let stops = 0, recapBelt = 0, links = 0, couriers = 0;
+      for (let k = 0; k < 24; k++) {
+        if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+        const target = await page.$$eval('#play-target option', (os) => os.at(-1)?.value ?? null);
+        if (target === null) break;
+        await page.selectOption('#play-target', target);
+        await page.click('#play-go');
+        await page.waitForSelector('#year-review, #recap', { timeout: 180000 });
+        if (await page.$('#year-review')) { await scan('review'); break; }
+        stops++;
+        await scan(`stop ${stops}`);
+        if (await page.$('#recap-belt')) { recapBelt++; if (await page.$('#recap-belt-open')) links++; }
+        // The Courier's week results for the week the stop came after: See the results opens them, Continue comes back.
+        if (await page.raw.$('#see-results')) {
+          await page.raw.click('#see-results');
+          await page.waitForSelector('#results-screen', { timeout: 30000 });
+          await scan(`stop ${stops} courier`);
+          couriers++;
+          await page.click('#results-continue');
+          await page.waitForSelector('#results-screen', { state: 'detached', timeout: 30000 });
+        }
+        // Channel 6's offer is open to every promotion for now (D174): decline it and play on, as a player would.
+        if (await page.$('#recap-decline')) { await page.click('#recap-decline'); await page.waitForSelector('#year-review, #recap, #confirm-owner', { timeout: 180000 }); if (await page.$('#year-review')) { await scan('review'); break; } }
+      }
+      const week = Number(await page.textContent('#mast-week').catch(() => 0));
+      // On to the new year: the review is read; then the new year's desk and every view are scanned.
+      await page.click('[data-week-button]');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await scan('1953 desk');
+      await views('1953');
+      await page.click('#tab-inbox');
+      const letter = await page.evaluate(() => ({ rows: document.querySelectorAll('#belt-actions').length, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => b.id).join(), stamp: document.getElementById('belt-actions')?.closest('article.paper')?.querySelector('.reply-stamp')?.textContent ?? null }));
+      const g = await saved(page);
+      const titleEvents = (JSON.stringify(g.world).match(/title_(?:change|defense|vacated|commissioned)/g) ?? []).length;
+      await ctx.close();
+      const filedOk = carry ? letter.stamp === 'FILED' && g.promo.letter === 'filed' : letter.stamp === null && g.promo.letter !== 'filed';
+      check(week === 52 && leaks.length === 0 && titleEvents === 0 && letter.rows === 1 && letter.buttons === 'belt-play,belt-carry' && filedOk && stops > 0 && recapBelt === stops && links === recapBelt && couriers === stops && errors.length === 0,
+        `territory ${seed}: a zero-win delegated year reaches Week ${week} with no title text outside the letter (the Courier read at ${couriers} of ${stops} stops), no title event, and the letter ${carry ? 'filed once' : 'left waiting'}, linked from every stop's summary (${JSON.stringify({ week, stops, recapBelt, links, couriers, letter, titleEvents, leaks: leaks.slice(0, 6), errors })})`);
+    }
+  }
+  // 308. Phones and keyboard (Promotion Mode release 1, acceptance 11). At 320 × 640: the feature list, the letter's two
+  // buttons, the verdict band's buttons and the Back link fit with no sideways scroll; each is reached by Tab and fires on
+  // Enter; the feature list's ✓ and ✗ rows carry a text glyph, so colour never carries the meaning alone.
+  {
+    const fits = (page, sel) => page.evaluate((q) => {
+      const els = [...document.querySelectorAll(q)];
+      const doc = document.documentElement;
+      return { n: els.length, inside: els.every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -0.5 && r.right <= doc.clientWidth + 0.5; }), scroll: doc.scrollWidth <= doc.clientWidth, own: els.every((e) => e.scrollWidth <= e.clientWidth + 1) };
+    }, sel);
+    // Tab (or Shift+Tab) to an element by id, as a keyboard player would.
+    const tabTo = async (page, id) => {
+      const on = () => page.evaluate(() => document.activeElement?.id ?? '');
+      await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
+      for (let k = 0; k < 160; k++) { if ((await on()) === id) return true; await page.keyboard.press('Tab'); }
+      for (let k = 0; k < 320; k++) { if ((await on()) === id) return true; await page.keyboard.press('Shift+Tab'); }
+      return false;
+    };
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 320, height: 640 });
+    // 1. The feature list on New Game: it fits, and its rows start with ✓ or ✗ in the text.
+    await page.click('#new-game');
+    await page.waitForSelector('#feature-list');
+    const list = await fits(page, '#feature-list');
+    const rows = await page.$$eval('#feature-list li, #feature-list > *', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()).filter((t) => /^[✓✗]/.test(t)));
+    check(list.n === 1 && list.inside && list.scroll && list.own && rows.length >= 2 && rows.some((t) => t.startsWith('✓')) && rows.some((t) => t.startsWith('✗')) && errors.length === 0,
+      `at 320 × 640 the feature list fits and its rows carry ✓ and ✗ as text (${JSON.stringify({ list, rows })})`);
+    // 2. The letter: Week 2's Inbox. Both buttons fit; Tab reaches each and Enter fires it (Carry on files; Play opens the confirm).
+    await page.click('#back-to-title');
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-inbox');
+    await page.waitForSelector('#belt-actions');
+    const letter = await fits(page, '#belt-actions button');
+    const reachCarry = await tabTo(page, 'belt-carry');
+    await page.keyboard.press('Enter');
+    const filed = await page.evaluate(() => document.getElementById('belt-actions')?.closest('article.paper')?.querySelector('.reply-stamp')?.textContent ?? null);
+    const reachPlay = await tabTo(page, 'belt-play');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#detour-confirm', { timeout: 15000 });
+    const confirmFit = await fits(page, '#detour-confirm, #detour-go, #detour-stay');
+    const reachGo = await tabTo(page, 'detour-go');
+    await page.keyboard.press('Enter');
+    await championPlay1(page);
+    check(letter.n === 2 && letter.inside && letter.scroll && reachCarry && filed === 'FILED' && reachPlay && confirmFit.inside && confirmFit.scroll && reachGo && errors.length === 0,
+      `at 320 × 640 the letter's two buttons fit, Tab reaches each and Enter fires it: Carry on files, Play opens the confirm and its Go starts the story (${JSON.stringify({ letter, reachCarry, filed, reachPlay, confirmFit, reachGo })})`);
+    // 3. The Back link in the story's header: fits, Tab reaches it, Enter returns to the promotion. A lost story first, so the verdict band's two buttons are checked too.
+    const back = await fits(page, '#back-to-promotion');
+    await championFinish(page);
+    const band = await fits(page, '#award-band button');
+    const bandIds = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id).join());
+    const reachRetry = await tabTo(page, 'band-retry');
+    const reachReturn = await tabTo(page, 'band-return');
+    await page.keyboard.press('Enter');
+    await page.raw.waitForSelector('#mast-week', { timeout: 60000 });
+    const home = await saved(page);
+    const homeWeek = Number(await page.textContent('#mast-week'));
+    check(back.n === 1 && back.inside && back.scroll && band.n === 2 && band.inside && band.scroll && bandIds === 'band-retry,band-return' && reachRetry && reachReturn && !!home.promo && homeWeek === 2 && errors.length === 0,
+      `at 320 × 640 the Back link and the lost verdict band's Try again and Return fit, Tab reaches them and Enter on Return puts the promotion back at Week 2 (${JSON.stringify({ back, band, bandIds, reachRetry, reachReturn, homeWeek })})`);
+    await ctx.close();
+    // 4. A won band: its buttons fit and Tab reaches them; Enter on Start a new promotion opens New Game.
+    const won = await fresh(browser);
+    await won.page.setViewportSize({ width: 320, height: 640 });
+    await championRun(won.page, 3);
+    const wband = await fits(won.page, '#award-band button');
+    const wids = await won.page.$$eval('#award-band button', (bs) => bs.map((b) => b.id).join());
+    const reachVacant = await tabTo(won.page, 'band-vacant');
+    const reachNew = await tabTo(won.page, 'band-new-promotion');
+    await won.page.keyboard.press('Enter');
+    await won.page.waitForSelector('#start-promotion, #start-scenario', { timeout: 30000 });
+    const setupTitle = await won.page.textContent('#scenario-title');
+    await won.ctx.close();
+    check(wband.n === 2 && wband.inside && wband.scroll && wids === 'band-new-promotion,band-vacant' && reachVacant && reachNew && setupTitle === 'Promotion Mode' && errors.length === 0 && won.errors.length === 0,
+      `at 320 × 640 the won verdict band's buttons fit, Tab reaches them and Enter on Start a new promotion opens New Game on Promotion Mode (${JSON.stringify({ wband, wids, reachVacant, reachNew, setupTitle, errors: won.errors })})`);
   }
   await browser.close();
   server.close();

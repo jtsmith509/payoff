@@ -743,7 +743,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // The first championship (D168): commissioned by the owner, vacant until its crowning night.
   if (decisions.commission) {
-    const problems = commissionProblems(decisions.commission, cal.week, title);
+    const problems = commissionProblems(decisions.commission, cal.week, title, world.career);
     if (problems.length) throw new DecisionRejected('owner', 'owner', `tick: the owner can't commission that championship: ${problems[0]}`);
     title = commissionTitle(decisions.commission);
     emit('title_commissioned', null, [ownerId], { titleId: titleIdOf(title), title: title.name, crowning: title.crowning });
