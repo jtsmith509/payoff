@@ -8,7 +8,7 @@ import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -119,6 +119,7 @@ import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
 import { callsFor, underpaidGroups } from './hub/calls';
+import { crowningChoices, proposalDue, proposalLetter, SUGGESTED_CROWNING } from './belt-proposal';
 import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
@@ -215,7 +216,17 @@ const scorecard = (): boolean => runDef().goals === 'scorecard';
 /** The First Champion (D168): a run that announces, crowns and defends its promotion's first belt. */
 const champRun = (): boolean => game?.scenario.id === FIRST_CHAMPION.id;
 /** The office's proposed commission this week (D168): the First Champion's announcement, at the April Saturday, while there's no belt. */
-const commissionDue = (world: World): boolean => champRun() && !world.promotion?.title && world.week + 1 === FIRST_CHAMPION.announceWeek;
+const commissionDue = (world: World): boolean => champRun() ? !world.promotion?.title && world.week + 1 === FIRST_CHAMPION.announceWeek : proposalNow(world) !== null;
+/** An earned promotion's belt (Promotion Mode §5.3): its proposal, crowning and defense run on First Champion's page flow. */
+const careerBelt = (): boolean => !!game?.world.career && careerAllows(game.world, 'championships');
+/** Stan's belt proposal in an earned promotion this week: 'full' at its introduction, 'quiet' at each later big show after Not yet. */
+const proposalNow = (world: World): 'full' | 'quiet' | null => proposalDue({ ...(world.career ? { career: world.career } : {}), hasTitle: !!world.promotion?.title, week: world.week + 1,
+  later: game?.promo?.proposal === 'later', isBigShowWeek: calendarWeek(world.week + 1).isBigShowWeek });
+/** The office's own proposal in an earned promotion: the first heavyweight belt, crowned at Week 8 if that is open, else the earliest. */
+const careerCommission = (world: World): { name: string; crowning: number } => {
+  const c = crowningChoices(world.week + 1, world.career?.lastTurn ?? 416);
+  return { name: FIRST_CHAMPION.name, crowning: c.includes(SUGGESTED_CROWNING) ? SUGGESTED_CROWNING : c[0] ?? SUGGESTED_CROWNING };
+};
 /** Wrestling on Channel 6 (D166, D172): a run with a television pilot. */
 const tvRun = (): boolean => game?.scenario.id === CHANNEL_SIX.id;
 /** The sandbox's station (D174): a run started with one hears from it when the home town draws. */
@@ -425,7 +436,11 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
 function stepScripted(world: World, answers: WeekAnswers): StepResult {
   const s = stepWeek(world, C, answers);
   // The First Champion's office proposes the belt at the April Saturday (D168), so Delegate and Play ahead announce it too.
-  if (s.kind === 'decision' && s.decision.kind === 'owner' && commissionDue(world)) return { ...s, decision: { ...s.decision, proposal: { ...s.decision.proposal, commission: firstChampionCommission() } } };
+  if (s.kind === 'decision' && s.decision.kind === 'owner' && commissionDue(world)) {
+    // An earned promotion's Not yet is kept: Stan's quiet proposal and the week after Not yet aren't taken for the owner.
+    if (!champRun() && game?.promo?.proposal === 'later') return s;
+    return { ...s, decision: { ...s.decision, proposal: { ...s.decision.proposal, commission: champRun() ? firstChampionCommission() : careerCommission(world) } } };
+  }
   if (s.kind !== 'decision' || s.decision.kind !== 'cards') return s;
   bookerPicks = { week: s.decision.view.calendar.week, list: s.decision.proposal.premises ?? [] };
   bookerFeuds = { week: s.decision.view.calendar.week, feuds: s.decision.proposal.feuds };
@@ -2365,8 +2380,8 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       stop = `Stopped at ${weekLabel(wk)}: ${b.market?.week === wk ? `the Saturday in ${game.world.market?.name ?? 'the new market'}.` : b.chosen ? `${offerName(b.chosen.offer)}'s first broadcast.` : wk === b.deadline ? 'the networks want an answer this week.' : 'the networks\' letters are on the desk.'}`;
       break;
     }
-    if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the championship is announced this week.`; break; }
-    if (rows.length && champRun() && ((t) => t?.holder === null && t.crowning !== undefined && game!.world.week + 1 >= t.crowning && calendarWeek(game!.world.week + 1).isBigShowWeek)(titleOf(game.world))) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the first champion is crowned this Saturday.`; break; }
+    if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: ${champRun() ? 'the championship is announced this week.' : proposalNow(game.world) === 'full' ? 'Stan proposes a championship.' : 'Stan\'s championship proposal is back on the desk.'}`; break; }
+    if (rows.length && (champRun() || careerBelt()) && ((t) => t?.holder === null && t.crowning !== undefined && game!.world.week + 1 >= t.crowning && calendarWeek(game!.world.week + 1).isBigShowWeek)(titleOf(game.world))) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the first champion is crowned this Saturday.`; break; }
     // A block already there at the press isn't news, except when the run reaches its last week to start (Version 229): then
     // it's the last chance. Pressed in that week itself, the owner has seen it, so the run goes on.
     const nb = blockedNow().find((x) => !blockedAtPress.has(pairKey(x.a, x.b)) || (rows.length > 0 && x.lastStart === game!.world.week + 1));
@@ -2637,7 +2652,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   if (used.cards?.big) {
     // Saturday's own price under the admission rules (D199), else the week's.
     const big = used.cards.big, price = satPriceOf(used.owner, g.world.promotion ?? result.world.promotion);
-    g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price,
+    g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price, big.matches.at(-1)?.id,
       // The premise the pair was sold on: its program's going into the week, or the one it opened on this week.
       g.world.premises ? (a, b) => premiseOf(g.world.relationships.find((r) => r.key === pairKeyOf(a, b))) ?? premiseOpened(result.events, a, b) : undefined))];
     issueCards(g, result, rep);
@@ -7747,9 +7762,9 @@ function deskLettersNow(): DeskLetter[] {
   const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
     : pa?.changed ? { key: 'prices' as const, was: price(pa.changed.was), now: price(pa.changed.now), kept: false, changed: true } : null;
   const monday = openDate(wk);
-  const belt = beltNow();
+  const belt = beltNow(), proposal = proposalNowLetter();
   return [...deskLetters({ date: dateFull(monday), stampDate: dateShort(monday), booker: bookerName(), promoter: 'The Boss', office: promo?.name ?? '',
-    renewals, refusals, underpaid, prices }, dollars), ...(belt ? [belt] : [])];
+    renewals, refusals, underpaid, prices }, dollars), ...(belt ? [belt] : []), ...(proposal ? [proposal] : [])];
 }
 /**
  * Stan's belt letter (Promotion Mode §5.3), for a promotion open without championships: from the story's introduction week,
@@ -7760,6 +7775,14 @@ function beltNow(): DeskLetter | null {
   if (!g?.promo || g.verdict || testId !== null || !g.world.career || g.world.career.features.includes('championships') || screen !== 'play') return null;
   const monday = openDate(g.world.week + 1);
   return beltLetter({ week: g.world.week + 1, window: g.world.career.window, earned: !!winsNow().wins['first-champion'], filed: g.promo.letter === 'filed',
+    town: townNameOf(profile().homeTownId), date: dateFull(monday), booker: bookerName(), promoter: 'The Boss', office: g.world.promotion?.name ?? '' });
+}
+/** Stan's belt proposal after Not yet, filed under Letters (§5.3): only in a promotion that has championships, never beside the belt letter. */
+function proposalNowLetter(): DeskLetter | null {
+  const g = game;
+  if (!g?.promo || g.verdict || testId !== null || !g.world.career || screen !== 'play') return null;
+  const monday = openDate(g.world.week + 1);
+  return proposalLetter({ career: g.world.career, hasTitle: !!titleOf(g.world), week: g.world.week + 1, later: g.promo.proposal === 'later',
     town: townNameOf(profile().homeTownId), date: dateFull(monday), booker: bookerName(), promoter: 'The Boss', office: g.world.promotion?.name ?? '' });
 }
 /** A promotion is open on the desk (or behind the menu) and can take a detour. */
@@ -7882,6 +7905,12 @@ function beltSlip(l: DeskLetter): HTMLElement {
   const go: Record<string, () => void> = { play: beginDetour, again: beginDetour, carry: fileBelt, 'new-promotion': () => leaveFinale(() => toSetup(PROMOTION.id)) };
   return h('div', { class: 'row', id: 'belt-actions', style: 'gap: 8px; flex-wrap: wrap' }, (l.actions ?? []).map((a) => h('button', { class: a.id === 'play' || a.id === 'again' ? 'primary' : '', id: `belt-${a.id}`, onclick: go[a.id] }, a.label)));
 }
+/** The filed proposal's button: back to the Office, where the same panel is. */
+function proposalSlip(l: DeskLetter): HTMLElement {
+  return h('div', { class: 'row', id: 'proposal-actions', style: 'gap: 8px; flex-wrap: wrap' }, (l.actions ?? []).map((a) => h('button', { class: 'primary', id: `proposal-${a.id}`, onclick: () => {
+    if (step?.kind === 'decision' && step.decision.kind === 'owner') toOffice(); else reopenOffice();
+  } }, a.label)));
+}
 /** Play ahead's summary names the filed letter, with a link that opens it. */
 function beltRecapLine(): HTMLElement | null {
   const l = beltNow();
@@ -7909,6 +7938,7 @@ function replySlip(l: DeskLetter): HTMLElement {
     : l.kind === 'underpaid' ? underpaidSlip(l)
     : l.kind === 'prices' && !l.stamp ? pricesSlip()
     : l.kind === 'belt' ? beltSlip(l)
+    : l.kind === 'proposal' ? proposalSlip(l)
     : null;
   // The week's own step answered on its letter keeps the week's Delegate… beside the reply (the desk isn't drawn for it),
   // so handing the week to the office and playing ahead stay a tap away.
@@ -9018,7 +9048,7 @@ function visitorPanel(): HTMLElement | null {
     a.manager && faced.length ? h('p', { class: 'note' }, managerTerms(a.manager)) : null);
 }
 function headlinerPanel(): HTMLElement | null {
-  if (champRun() || beltRun()) return championPanel();
+  if (champRun() || beltRun() || (careerBelt() && titleOf(game!.world))) return championPanel();
   if (tvRun()) return stationPanel();
   if (satRun()) return visitorPanel();
   const g = game!, now = g.world.week + 1, end = classicWeek();
@@ -10019,6 +10049,14 @@ function championPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, t = titleOf(g.world), out: Priority[] = [];
   const toCommission = { id: 'priority-go', label: 'Announce it', to: () => { const el = document.getElementById('commission'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('commission-on') as HTMLElement | null)?.focus({ preventScroll: true }); } };
   const toChampion = (label: string) => ({ id: 'priority-go', label, to: () => toSection('champion', 'priority-go') });
+  if (!t && !champRun()) {
+    // An earned promotion: Stan's proposal, in full at Week 2 and quietly after Not yet (§5.3).
+    const mode = proposalNow(g.world);
+    if (mode && officeStep()) out.push(mode === 'full'
+      ? { tier: 1, kind: 'commission', icon: 'trophy', text: 'Stan proposes a championship: name the belt and set its crowning night, or say Not yet.', go: toCommission }
+      : { tier: 3, kind: 'commission', icon: 'trophy', text: 'Stan\'s championship proposal is back: name the belt and set its crowning night, or say Not yet again.', go: toCommission });
+    return out;
+  }
   if (!t) {
     if (officeStep()) out.push(now >= FIRST_CHAMPION.announceWeek
       ? { tier: 1, kind: 'commission', icon: 'trophy', text: 'The championship is announced this week: name the belt and set its crowning night.', go: toCommission }
@@ -10052,7 +10090,7 @@ function officePriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, cal = calendarWeek(now), end = classicWeek();
   const out: Priority[] = [];
   const atCards = step?.kind === 'decision' && step.decision.kind === 'cards';
-  if (champRun()) out.push(...championPriorities());
+  if (champRun() || careerBelt()) out.push(...championPriorities());
   if (beltRun()) out.push(...beltPriorities());
   if (satRun()) out.push(...satPriorities());
   if (bidsRun()) out.push(...bidsPriorities());
@@ -10820,11 +10858,14 @@ const crowningDates = (now: number): number[] => { const out: number[] = []; for
  * at the April Saturday; it can be announced sooner. Once announced it's done: the belt is the promotion's from then on.
  */
 function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void): HTMLElement {
-  const now = v.calendar.week, dates = crowningDates(now);
-  const pick = o.commission ?? { name: FIRST_CHAMPION.name, crowning: dates.find((wk) => wk >= FIRST_CHAMPION.crownWeek) ?? dates[0] ?? now + 1 };
-  const last = pick.crowning >= FIRST_CHAMPION.endWeek;
+  const career = !champRun(), now = v.calendar.week, dates = career ? crowningChoices(now, game!.world.career?.lastTurn ?? 416) : crowningDates(now);
+  const pick = o.commission ?? { name: FIRST_CHAMPION.name, crowning: career ? (dates.includes(SUGGESTED_CROWNING) ? SUGGESTED_CROWNING : dates[0] ?? now + 1) : dates.find((wk) => wk >= FIRST_CHAMPION.crownWeek) ?? dates[0] ?? now + 1 };
+  const last = !career && pick.crowning >= FIRST_CHAMPION.endWeek;
   return h('div', { class: 'form-sub', id: 'commission' }, h('h3', {}, 'The championship'),
-    h('p', { class: 'note' }, p.commission
+    career ? h('p', { class: 'note', id: 'commission-note' }, proposalNow(game!.world) === 'quiet'
+      ? 'Stan\'s proposal for a championship is on the desk again: name the belt and pick its crowning night, or say Not yet once more.'
+      : 'Stan proposes a championship: the territory has never had a champion, and your first promotion earned the right to name one. Name the belt and pick the night its first champion is crowned, or say Not yet.')
+    : h('p', { class: 'note' }, p.commission
       ? `The territory has never had a champion. The office proposes announcing the belt at this Saturday's show, with its first champion crowned at the next one.`
       : `The territory has never had a champion. The office proposes announcing one at the April Saturday (week ${wkNo(FIRST_CHAMPION.announceWeek)}); you can announce it sooner.`),
     // No big show left to crown at (audit pass 2): said in a word, no greyed checkbox.
@@ -10840,7 +10881,14 @@ function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: 
           dates.map((wk) => h('option', { value: wk, selected: wk === o.commission!.crowning }, `${nightLabel(wk, 'Sat')} · week ${wkNo(wk)}`))),
         h('span', { class: `help${last ? ' warn' : ''}`, id: 'commission-when' }, last ? 'The last Saturday of the run: there\'s no first defense after it.'
           : 'Until then it can\'t be put on the line. Any two of the men can meet for it; the winner of a clean or a dirty finish is the first champion.')),
-    ] : null);
+    ] : null,
+    // Not yet (Promotion Mode §5.3): no belt now; the proposal is filed under Letters and returns quietly at each later monthly show.
+    career ? h('div', { class: 'row' }, h('button', { class: 'secondary', id: 'commission-later', onclick: () => {
+      const g = game!;
+      g.promo = { ...g.promo!, proposal: 'later' };
+      set({ commission: null });
+      save();
+    } }, 'Not yet')) : null);
 }
 /** The owner's word on the visiting star, as the Office's lines say it (D192). */
 function visitorWords(ask: OwnerDecisions['visitor'] | null | undefined): string | null {
@@ -11113,7 +11161,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         o.hire ? `Signing ${nameOf(o.hire)}${o.hire === p.hire ? ' (the office\'s pick)' : ''}` : null,
         o.release ? `Releasing ${nameOf(o.release)}${o.release === p.release ? ' (the office\'s pick)' : ''}` : null,
         ...(o.turns ?? []).map((id) => `Turning ${nameOf(id)}`)].filter((x): x is string => !!x)),
-      champRun() && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
+      (champRun() || (careerBelt() && commissionDue(game!.world))) && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       tvOfficeSection(o, set),
       visitorSection(o, set),
       bidsSection(o, set),
@@ -13466,7 +13514,7 @@ function weekPay(week: number): HTMLElement | null {
 /** The poster's two inks on its warm paper: navy for the card, red for the headlines. */
 const SF_INK = '#1f3a5f', SF_PAPER = '#efe6d2';
 /** What a week's bill is set from: the Saturday's town and hall, the office's names for things, the week's price. */
-function billSource(week: number, kind: 'big' | 'tentpole', price: number, premise?: (a: string, b: string) => Pick<ProgramPremise, 'kind' | 'favoured'> | undefined): BillSource {
+function billSource(week: number, kind: 'big' | 'tentpole', price: number, mainId: string | undefined, premise?: (a: string, b: string) => Pick<ProgramPremise, 'kind' | 'favoured'> | undefined): BillSource {
   const g = game!, c = calendarWeek(week);
   const town = townAtIndex(g.world, weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0)!;
   const belt = titleOf(g.world);
@@ -13476,7 +13524,9 @@ function billSource(week: number, kind: 'big' | 'tentpole', price: number, premi
     ...((sl) => (sl ? { slogan: sl } : {}))(runStyle() ? posterSlogan(runStyle()!) : null),
     name: (id) => nameIn(g.world, id),
     // A belt that has never had a champion bills its crowning (D168).
-    title: (m) => (belt && carriesTitle(m, belt) ? (belt.holder === null && !belt.lineage.length ? `${belt.name}: First Champion to Be Crowned` : `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}`) : undefined),
+    title: (m) => (belt && carriesTitle(m, belt) ? (belt.holder === null && !belt.lineage.length ? `${belt.name}: First Champion to Be Crowned` : `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}`)
+      // An earned promotion's announced belt is billed before its crowning night too: the main event carries the coming crowning.
+      : belt && g.world.career && m.id === mainId && belt.holder === null && !belt.lineage.length && belt.crowning !== undefined && week < belt.crowning ? `${belt.name}: First Champion to Be Crowned` : undefined),
     attraction: (id) => { const a = g.world.wrestlers[id]?.attraction; return !!a && attractionOpen(a, week); },
     ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); return p ? premiseTaglines(p, a, b, (id) => nameIn(g.world, id)) : undefined; } } : {}),
   };
@@ -13495,7 +13545,7 @@ function proofBill(): ShowBill | null {
     ? withTitleMatch({ id: 'proof', kind, matches: b.slots.flatMap((x, i) => (x?.wrestlers ? [{ id: `proof-${i}`, wrestlers: x.wrestlers, plannedWinner: x.wrestlers[0], finish: 'clean' as const, minutes: 10 }] : [])).reverse() }, bookingBelt(titleOf(g.world), null)).matches
     : weekCardsNow()?.big?.matches ?? [];
   const pv = g.world.premises ? plannerView() : null, cards = weekCardsNow();
-  return billOf(ms, billSource(wk, kind, price, pv ? (a, b) => premiseFor(pv, cards ?? undefined, a, b)?.premise : undefined));
+  return billOf(ms, billSource(wk, kind, price, ms.at(-1)?.id, pv ? (a, b) => premiseFor(pv, cards ?? undefined, a, b)?.premise : undefined));
 }
 // ---- picture cards (D194) ----------------------------------------------------------
 

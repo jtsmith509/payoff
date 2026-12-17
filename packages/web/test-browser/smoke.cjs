@@ -19156,6 +19156,121 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `Resume it opens the storyline in progress instead, with the way back, and Back returns to Week 2 (${JSON.stringify({ resumed, home })})`);
     fs.rmSync(dl304, { recursive: true, force: true });
   }
+  // 305. Stan's belt proposal in an earned promotion (Promotion Mode release 1, Task 8). With a First Champion win recorded,
+  // Week 1 has no belt anywhere; Week 2's Office proposes the Heavyweight Championship with Week 8 preselected and Week 4 not
+  // offered. Accepted, the belt is vacant, Week 4's bill carries the coming crowning, nothing is on the line before Week 8,
+  // Play ahead stops at Week 8, and the crowning (the shortlist's pair, booked decisive) names a champion. A second promotion
+  // that picks Not yet at Week 2 has no belt, shows the quiet proposal at Week 4's Office, and holds it under Letters.
+  {
+    const startEarned = async (page) => {
+      await firstChampionWin(page);
+      await page.reload();
+      await scratchRun(page);
+    };
+    const ahead = async (page) => {
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 180000 });
+    };
+    const { ctx, page, errors } = await fresh(browser);
+    await startEarned(page);
+    const wk1 = await page.evaluate(() => ({ commission: !!document.getElementById('commission'), wall: !!document.querySelector('#title-wall, #champion-wall, #champion'), prio: document.getElementById('office-priority')?.dataset.kind ?? null }));
+    const wk1g = await saved(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const office = await page.evaluate(() => ({
+      panel: !!document.getElementById('commission'), name: document.getElementById('commission-name')?.value ?? null, on: document.getElementById('commission-on')?.checked ?? null,
+      when: document.getElementById('commission-crowning')?.value ?? null, whens: [...document.querySelectorAll('#commission-crowning option')].map((o) => o.value),
+      later: !!document.getElementById('commission-later'), prio: document.getElementById('office-priority')?.dataset.kind ?? null,
+      note: document.getElementById('commission-note')?.textContent ?? '' }));
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    await toWeek(page);
+    const wk2 = await saved(page);
+    await ahead(page);
+    const stop8 = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    const wk7 = await saved(page);
+    const bill4 = (wk7.bills ?? []).find((b) => b.week === 4);
+    const early = (wk7.reports ?? []).filter((r) => r.week > 2 && (r.title ?? []).length > 0).map((r) => r.week);
+    await deskOpen(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await toWeek(page);
+    await page.waitForSelector('#champion-list [id^="book-title-"]', { timeout: 30000 });
+    const pair = await page.$eval('#champion-list [id^="book-title-"]', (b) => b.id.replace('book-title-', '').split('-'));
+    await page.click('#champion-list [id^="book-title-"]');
+    await page.waitForSelector('#big-card.builder #step-winner', { timeout: 30000 });
+    await page.click(`#winner-${pair[0]}`);
+    if (await page.$('#change-finish')) await page.click('#change-finish');
+    await page.click('#finish-clean');
+    await page.click('#step-minutes .step-opt:has(.booker-call)');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.click('#complete-card');
+    await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+    await runCards(page);
+    await page.waitForSelector('#title-wall', { timeout: 120000 });
+    const crowned = await saved(page);
+    await ctx.close();
+    check(!wk1.commission && !wk1.wall && wk1.prio !== 'commission' && !wk1g.world.promotion?.title
+      && office.panel && office.name === 'Heavyweight Championship' && office.on === true && office.when === '8' && !office.whens.includes('4') && office.whens.slice(0, 2).join() === '8,12' && office.later && office.prio === 'commission' && /Stan proposes a championship/.test(office.note),
+      `Week 1 shows no belt; Week 2's Office proposes the Heavyweight Championship, crowned at Week 8, Week 4 not offered (${JSON.stringify({ wk1, office })})`);
+    check(wk2.world.promotion?.title?.holder === null && wk2.world.promotion.title.name === 'Heavyweight Championship' && wk2.world.promotion.title.crowning === 8
+      && !!bill4 && bill4.bouts.some((b) => /First Champion to Be Crowned/.test(b.title ?? '')) && early.length === 0,
+      `the accepted belt is vacant, Week 4's bill carries the coming crowning, and nothing is on the line before Week 8 (${JSON.stringify({ title: wk2.world.promotion?.title, bill4: bill4?.bouts.map((b) => b.title), early })})`);
+    check(/Stopped at .*8.*crowned this Saturday/.test(stop8) && wk7.world.week === 7 && crowned.world.promotion?.title?.holder && errors.length === 0,
+      `Play ahead stops at Week 8, and the crowning booked decisive ends with a champion (${JSON.stringify({ stop8, week: wk7.world.week, holder: crowned.world.promotion?.title?.holder, errors })})`);
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await firstChampionWin(page);
+    await page.reload();
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#commission-later');
+    const unchecked = await page.$eval('#commission-on', (i) => i.checked);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    await toWeek(page);
+    const wk2 = await saved(page);
+    await page.click('#tab-inbox');
+    const letter = await page.evaluate(() => ({ text: document.getElementById('proposal-actions')?.closest('article.paper')?.innerText.replace(/\s+/g, ' ') ?? null, belt: !!document.getElementById('belt-actions') }));
+    await page.click('#tab-home');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 180000 });
+    const stop = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    await deskOpen(page);
+    const wk4 = await page.evaluate(() => ({ panel: !!document.getElementById('commission'), on: document.getElementById('commission-on')?.checked ?? null, note: document.getElementById('commission-note')?.textContent ?? '', prio: document.getElementById('office-priority')?.dataset.kind ?? null }));
+    const g4 = await saved(page);
+    await ctx.close();
+    check(unchecked === false && !wk2.world.promotion?.title && wk2.promo.proposal === 'later' && /A belt for Harbor City\?/.test(letter.text ?? '') && !letter.belt
+      && g4.world.week === 3 && /Stan.s championship proposal is back/.test(stop) && wk4.panel && wk4.on === false && /again/.test(wk4.note) && !g4.world.promotion?.title && errors.length === 0,
+      `Not yet at Week 2 makes no belt, files the proposal under Letters, and Week 4's Office shows the quiet proposal (${JSON.stringify({ unchecked, letter, stop, wk4, week: g4.world.week, errors })})`);
+  }
+  // 305 (cont.). Delegating the Office at Week 2 of an earned promotion accepts Stan's proposal: the belt exists, crowned at Week 8.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await firstChampionWin(page);
+    await page.reload();
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner, #results-continue, #recap, #run-booker, #approve-run', { timeout: 120000 });
+    const g = await saved(page);
+    await ctx.close();
+    check(g.world.promotion?.title?.name === 'Heavyweight Championship' && g.world.promotion.title.crowning === 8 && g.world.promotion.title.holder === null && errors.length === 0,
+      `Delegate at Week 2 accepts the office's proposal: the belt, crowned at Week 8 (${JSON.stringify({ title: g.world.promotion?.title, week: g.world.week, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

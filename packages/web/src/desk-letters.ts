@@ -5,7 +5,7 @@
 import type { Paper } from '@payoff/media';
 import type { RefusalResponse, RenewalAnswer, StoryWindow } from '@payoff/engine';
 
-export type LetterKind = 'renewal' | 'refusal' | 'underpaid' | 'prices' | 'belt';
+export type LetterKind = 'renewal' | 'refusal' | 'underpaid' | 'prices' | 'belt' | 'proposal';
 
 export interface DeskLetter {
   key: string;
