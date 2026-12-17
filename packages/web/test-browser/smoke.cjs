@@ -18517,6 +18517,28 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && errors.length === 0,
       `a headliner blocked from starting stops Play ahead on its start week and again before its last week to start (${JSON.stringify({ laid, end, stops })})`);
   }
+  // 298. Channel 6's renewal is done once the station answers, and Home leads with Week 38's gate (Version 229). On the
+  // week-38 save, answered, Home's goal tile names the big show's week, its $9,500 gross and what a sellout grosses at the
+  // price; the goals panel marks the renewal met and opens on the gate.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w38');
+    await page.waitForSelector('#test-banner', { timeout: 240000 });
+    // The prepared save is the booker's year to week 38: the station has answered by then (renewed or passed).
+    const status = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('payoff-test-')) ?? '') ?? 'null')?.world?.tv?.status ?? null);
+    await page.click('#tab-home');
+    await page.waitForSelector('#tile-goal', { timeout: 60000 });
+    const tile = (await page.textContent('#tile-goal')).replace(/\s+/g, ' ').trim();
+    await page.click('#tile-goal');
+    await page.waitForSelector('#tv-goals', { timeout: 10000 });
+    const goals = await page.evaluate(() => ({ first: document.querySelector('#tv-goals .goal:not(.done)')?.id ?? null,
+      renewal: document.querySelector('#tv-goal-renewal')?.className ?? null, gate: document.querySelector('#tv-goal-gate')?.textContent ?? '' }));
+    await ctx.close();
+    check(['renewed', 'passed'].includes(status) && /Week 38/.test(tile) && /\$9,500/.test(tile) && /paid needed|sellout grosses/.test(tile) && !/renewal/i.test(tile)
+      && goals.first === 'tv-goal-gate' && /\bdone\b/.test(goals.renewal ?? '') && /\$9,500/.test(goals.gate) && errors.length === 0,
+      `answered, Channel 6's Home tile and goals lead with Week 38's gate (${JSON.stringify({ status, tile, goals })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -38,7 +38,7 @@ export const POSITIONS: readonly Position[] = [
   },
   {
     id: 'c6-w38', title: 'Channel 6, week 38: September\'s big show', scenarioId: CHANNEL_SIX.id, seed: 2, difficulty: 'standard', week: CHANNEL_SIX.endWeek, stop: 'owner',
-    question: 'Before you confirm: what ticket price can make the $7,000, and how full does the hall have to be?',
+    question: 'Before you confirm: what ticket price can make the $9,500, and how full does the hall have to be?',
   },
 ];
 

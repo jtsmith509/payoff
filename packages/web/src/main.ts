@@ -82,6 +82,7 @@ import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening'
 import { feudsHelp, talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
+import { gateLead } from './gate-lead';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
@@ -6362,6 +6363,19 @@ function goalLine(): string | null {
   const el = (live ? panel.querySelector(`#sat-goal-${live} > span`) : null) ?? panel.querySelector('.goal:not(.done) span') ?? panel.querySelector('.goal span');
   return el?.textContent ?? null;
 }
+/**
+ * Channel 6's gate goal (Version 229): up to the end week, the big show's gross against what a sellout grosses at this
+ * Saturday price, the paid house that needs and the forecast where the level gives one; after it, the plain goal.
+ */
+function tvGateText(now: number): string {
+  const w = game!.world, goal = barsOf(CHANNEL_SIX, w).houseGate, plain = `Week ${wkNo(CHANNEL_SIX.endWeek)}: the big show grosses ${dollars(goal)} or more`;
+  if (now > CHANNEL_SIX.endWeek) return plain;
+  const night = weekNights(calendarWeek(CHANNEL_SIX.endWeek)).find((x) => x.card === 'big');
+  const town = night ? townAtIndex(w, night.townIndex) : undefined;
+  if (!town) return plain;
+  const pr = satPriceOf(game!.answers.owner, w.promotion);
+  return gateLead({ week: calendarWeek(CHANNEL_SIX.endWeek).weekOfYear, goal, price: pr, capacity: town.capacity, forecast: saturdayHouse(town, pr)?.house ?? null });
+}
 function goalsPanel(): HTMLElement {
   if (scorecard()) return yearPanel();
   if (tvRun()) {
@@ -6369,8 +6383,11 @@ function goalsPanel(): HTMLElement {
     const status = !tv || tv.status === 'pilot' ? (r && tv!.episodes.length ? `: ${renewalStatus(r, now)}` : '') : tv.status === 'renewed' ? ': renewed ✓' : ': it passed ✗';
     return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
       h('div', { class: 'goals', id: 'tv-goals' },
-        h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Earn Channel 6's renewal at week ${wkNo(CHANNEL_SIX.decideWeek)}${status}`)),
-        h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Week ${wkNo(CHANNEL_SIX.endWeek)}: the big show grosses ${dollars(barsOf(CHANNEL_SIX, game!.world).houseGate)} or more`)),
+        // Once Channel 6 has answered, the renewal is behind the owner (Version 229): Home and the call lead with the gate.
+        tv?.status === 'renewed' ? h('div', { class: 'goal done', id: 'tv-goal-renewal' }, h('i', {}, '✓'), h('span', {}, 'Channel 6 renewed the show'))
+          : tv?.status === 'passed' ? h('div', { class: 'goal miss done', id: 'tv-goal-renewal' }, h('i', {}, '✗'), h('span', {}, 'Channel 6 passed'))
+          : h('div', { class: 'goal', id: 'tv-goal-renewal' }, h('i', {}, '·'), h('span', {}, `Earn Channel 6's renewal at week ${wkNo(CHANNEL_SIX.decideWeek)}${status}`)),
+        h('div', { class: 'goal', id: 'tv-goal-gate' }, h('i', {}, '·'), h('span', {}, tvGateText(now))),
         h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `End with more than ${dollars(game!.scenario.startCash)}`))));
   }
   if (beltRun()) return beltGoals();
