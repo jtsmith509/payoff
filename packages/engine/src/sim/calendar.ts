@@ -33,6 +33,8 @@ export interface CalendarWeek {
   readonly bigTownIndex?: number;
   /** The week's Saturday was added by a scenario (D192), not the monthly calendar. */
   readonly added?: true;
+  /** A career's first week opens on Tuesday, January 1: Monday's loop night is not played, and there is no big show that week. */
+  readonly quietMonday?: true;
 }
 
 /**
@@ -52,7 +54,10 @@ export interface NightPlan {
 }
 
 /** A week on a world's calendar (D192): the monthly calendar with its scenario's added Saturdays. */
-export const calendarOf = (world: { readonly saturdays?: readonly AddedSaturday[] }, week: number): CalendarWeek => calendarWeek(week, world.saturdays);
+export const calendarOf = (world: { readonly saturdays?: readonly AddedSaturday[]; readonly career?: unknown }, week: number): CalendarWeek => {
+  const cal = calendarWeek(week, world.saturdays);
+  return world.career && week === 1 ? Object.freeze({ ...cal, quietMonday: true as const }) : cal;
+};
 
 /**
  * A week on the calendar: the monthly calendar, with any Saturday a scenario added (D192). Without added Saturdays it
@@ -100,6 +105,7 @@ export function weekNights(cal: CalendarWeek): NightPlan[] {
   const sat = cal.bigTownIndex ?? 0;
   LOOP_DAYS.forEach((day, townIndex) => {
     if (cal.isBigShowWeek && townIndex === sat) return;
+    if (cal.quietMonday && townIndex === 0) return;
     nights.push({ day, townIndex, card: 'loop', cardKind: 'loop' });
   });
   if (cal.isBigShowWeek) nights.push({ day: 'Sat', townIndex: sat, card: 'big', cardKind: cal.isTentpole ? 'tentpole' : 'big' });

@@ -52,9 +52,11 @@ export const dateFull = (d: Date): string => `${MONTH_LONG[d.getUTCMonth()]} ${d
 export const dayDate = (d: Date): string => `${DAY_SHORT[dow(d)]} ${dateShort(d)}`;
 /** "Saturday" */
 export const dayName = (d: Date): string => DAY_LONG[dow(d)]!;
+/** The night a week opens on: Monday, or Tuesday in a career's quiet first week. */
+export const firstNightOf = (_week: number, quietMonday?: boolean): Weekday => (quietMonday ? 'Tue' : 'Mon');
 /** A week's nights, Monday to Saturday: "Nov. 17–22, 1952", or "Oct. 27–Nov. 1, 1952" across a month. */
-export function weekSpan(week: number): string {
-  const a = nightDate(week, 'Mon'), b = nightDate(week, 'Sat');
+export function weekSpan(week: number, quietMonday?: boolean): string {
+  const a = nightDate(week, firstNightOf(week, quietMonday)), b = nightDate(week, 'Sat');
   const end = a.getUTCMonth() === b.getUTCMonth() ? String(b.getUTCDate()) : dateShort(b);
   return a.getUTCFullYear() === b.getUTCFullYear() ? `${dateShort(a)}–${end}, ${b.getUTCFullYear()}` : `${dateLong(a)}–${dateLong(b)}`;
 }
