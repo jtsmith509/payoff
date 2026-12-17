@@ -623,6 +623,16 @@ async function pickSave(page, re) {
   return id;
 }
 /** The start flow (D120): New Game, then Start scenario; territory 2 by default, or a number under Customize. */
+/** A Year from Scratch after the draft (Version 227): the week's office open, with free pairs for Start a feud. */
+async function scratchRun(page) {
+  await page.click('#new-game');
+  await page.click('#scenario-sandbox-year');
+  await page.click('#start-scenario');
+  await page.waitForSelector('#draft-start', { timeout: 60000 });
+  await page.click('#draft-start');
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+}
 async function newRun(page, territory) {
   await page.click('#new-game');
   // New Game opens on A year from scratch (D225): these checks play Road to December, so they choose it from the menu.
@@ -17498,6 +17508,42 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok = /A face across the towns\. One wrestler at 45% recognition in 3 towns besides /.test(intro) && !/known in 3 towns/.test(intro) && !/young man/.test(intro)
       && /One wrestler at 45% recognition in 3 towns besides /.test(face) && /· \d of 3 towns|No wrestler reached 45%/.test(face) && !goals.some((g) => /known in 3 towns/.test(g)) && errors.length === 0;
     check(ok, `the Bids face goal says 45% in the intro and at the finale (${JSON.stringify({ intro: intro.slice(0, 1500), goals, errors })})`);
+  }
+  // 283. A search that empties a list says so (Version 227): Start a feud, the Feuds board and the matchups give a "matches"
+  // sentence beside Clear filters, never their empty-roster text ("No other pair is free to start a feud.").
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const noneText = async (id) => {
+      await page.fill(`#${id}-search`, 'zzqx');
+      await page.waitForTimeout(150);
+      return page.evaluate((x) => document.getElementById(`${x}-clear`)?.parentElement?.textContent.replace(/\s+/g, ' ').trim() ?? null, id);
+    };
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+    out.matchups = await noneText('matchups');
+    await page.click('#tab-feuds');
+    await page.waitForSelector('#feuds-board-search', { timeout: 10000 });
+    out.board = await noneText('feuds-board');
+    out.errors = errors;
+    await ctx.close();
+    // Start a feud has free pairs after A Year from Scratch's draft.
+    const s = await fresh(browser);
+    await scratchRun(s.page);
+    await s.page.click('#tab-feuds');
+    await s.page.click('#feud-start');
+    await s.page.waitForSelector('#feud-start-table', { timeout: 10000 });
+    await s.page.fill('#feud-start-table-search', 'zzqx');
+    await s.page.waitForTimeout(150);
+    out.start = await s.page.evaluate(() => document.getElementById('feud-start-table-clear')?.parentElement?.textContent.replace(/\s+/g, ' ').trim() ?? null);
+    out.errors2 = s.errors;
+    await s.ctx.close();
+    const ok = /^No feud matches this search or these filters\./.test(out.board ?? '') && /^No pair matches this search\./.test(out.start ?? '') && !/free to start/.test(out.start ?? '')
+      && /^No matchup matches this search or these filters\./.test(out.matchups ?? '') && errors.length === 0 && s.errors.length === 0;
+    check(ok, `a search that empties a list says so beside Clear filters (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();

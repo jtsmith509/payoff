@@ -320,6 +320,8 @@ let panelWeek = -1;
 let landing: 'desk' | 'office' | null = null;
 /** The card editor's open card and open bout (D119 item 6). */
 let cardTab: 'loop' | 'big' = 'loop';
+/** The Talent rows drawn (Version 227): the panel acts only for a wrestler whose row is shown. */
+let talentShown = new Set<string>();
 /**
  * The running order's one open row (audit pass 3): a bout by its id, or a promo as `promo:<id>`. A bout's Change section
  * (swaps and moves) is open when `rowChange` names its id prefix.
@@ -5534,7 +5536,7 @@ function feudStartPanel(): HTMLElement {
       ...(blind() ? [] : [{ key: 'stars', label: 'First match', title: 'The booker\'s forecast for their first match, as this week\'s loop main event', sort: (x: StartRow, y: StartRow) => (x.p.f?.stars.mid ?? 0) - (y.p.f?.stars.mid ?? 0), cell: (r: StartRow) => (r.p.f ? h('span', { class: 'stars num' }, starRange(r.p.f)) : h('span', { class: 'note' }, '—')) }]),
       ...(pv.styleFit ? [{ key: 'fit', label: 'Styles', title: 'How their ring styles fit', cell: (r: StartRow) => (r.fit ? h('span', { class: 'note' }, fitWords(r.fit, nameOf)) : h('span', { class: 'note' }, '—')) }] : []),
       { key: 'act', label: '', cls: 'pin-act', cell: (r) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; focusAfter = 'feud-start-go'; render(); } }, 'Start') },
-    ], { sort: blind() ? 'heat' : 'stars', caption: 'Pairs that could start a feud', empty: f ? 'No other pair is free to start a feud.' : 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25 }));
+    ], { sort: blind() ? 'heat' : 'stars', caption: 'Pairs that could start a feud', empty: f ? 'No other pair is free to start a feud.' : 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25, noMatch: 'No pair matches this search.' }));
 }
 
 /** A row of the Feuds table (D209): a running feud, one started this week, or (the Ended filter) one that ended. */
@@ -5642,7 +5644,7 @@ function feudsBoard(): HTMLElement {
       { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : ((sl) => (sl ? h('span', {}, sl) : h('span', { class: 'note' }, 'not booked')))(slotsThisWeek().get(x.key)?.join(', ') ?? null)) },
       { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : feudActCell(x)) },
     ], {
-      sort: 'heat', caption: 'Feuds', empty: 'No feuds match.',
+      sort: 'heat', caption: 'Feuds', empty: 'No feuds match.', noMatch: 'No feud matches this search or these filters.',
       search: (x) => `${nameOf(x.a)} ${nameOf(x.b)}`,
       rowId: (x) => `feud-row-${x.a}-${x.b}`,
       fold: (x) => (phone ? null : fold(x)),
@@ -6576,7 +6578,7 @@ document.addEventListener('click', (e) => {
  * information: every item is a cell's own text. `skip` names the columns line 1 already shows.
  */
 /** A board whose rows select one at a time (audit pass 3, Talent): the row's key, the one selected, and what picking does. */
-interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void; /** The selected row left the shown rows (a search or filter hid it): drop the selection (Version 226). */ hidden?: () => void }
+interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void; /** The selected row left the shown rows (a search or filter hid it): drop the selection (Version 226). */ hidden?: () => void; /** The keys of the rows drawn, after paging (Version 227): what a panel may act on. */ shown?: (keys: readonly string[]) => void }
 /** A selecting row's click and keys: a click on the row (not on a control inside it), Enter or Space on the row itself. */
 const selectRow = (key: string, pick: (key: string) => void) => ({
   onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details')) pick(key); },
@@ -6644,6 +6646,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
     count.textContent = shown.length > limit() ? `${limit()} of ${shown.length} shown · ${rows.length} in all` : `${shown.length} of ${rows.length}`;
     const total = shown.length;
     shown.splice(limit());
+    opts.select?.shown?.(shown.map(opts.select.key));
     more.replaceChildren(total > shown.length ? h('button', { class: 'ghost', id: `${id}-more`, onclick: () => { st.shown = limit() + (opts.page ?? total); draw(); document.getElementById(`${id}-more`)?.focus(); } }, `Show ${Math.min(opts.page ?? total, total - shown.length)} more`) : '');
     if (rowsView && phone && shown.length) {
       const sortName = col ? sortChoices([col])[0]?.name ?? col.key : '';
@@ -7067,7 +7070,7 @@ function talentScreen(): HTMLElement {
     ], { view: inView, sortView: shownView, sortDefaults: TALENT_SORT_DEFAULTS, tie: (x) => `${x.name}\u0000${x.r.id}`,
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       // A row opens the wrestler in the panel (audit pass 3); filtering Underpaid opens the Contracts view.
-      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick }, rowId: (x) => `roster-board-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
+      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick, shown: (k) => { talentShown = new Set(k); } }, rowId: (x) => `roster-board-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       onFilters: (on) => { const v = viewForFilters(on, talentViewNow()); if (v !== talentViewNow()) setTalentView(v); },
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
       filters: [
@@ -7110,7 +7113,7 @@ function talentScreen(): HTMLElement {
       ...(agents.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
     ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
-      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
+      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick, shown: (k) => { talentShown = new Set(k); } }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
       phone: {
         key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name), skip: ['name'],
@@ -7163,7 +7166,7 @@ function talentScreen(): HTMLElement {
     // A panel button redraws the page: focus comes back to that button (Open file and Start a feud say where it goes).
     // Nothing in the panel acts for a wrestler whose row isn't shown (Version 226).
     const keepFocus = (e: Event) => {
-      if (hit && (talentSelected !== hit.r.id || !rowEl(hit.r.id))) { e.preventDefault(); e.stopPropagation(); dropTalentPick(); return; }
+      if (hit && (talentSelected !== hit.r.id || !talentShown.has(hit.r.id))) { e.preventDefault(); e.stopPropagation(); dropTalentPick(); return; }
       const b = (e.target as Element).closest('button[id]'); if (b) focusAfter = b.id;
     };
     const phone = phoneNow();
@@ -9663,8 +9666,11 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
     why = scorecard() && !game!.reports.length ? 'A higher price earns more a seat but draws fewer people. After a month of crowds the office sets its price from them, balancing the house against the gate.' : 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
   } else if (g.step === 'details' && at === 'cards') {
     // The guide follows the card (Polish Audit release 1): the pair on the main event as it stands, and what it still needs.
-    const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
-    const slot = builds.loop?.slots[0] ?? null;
+    // The card being built (Version 227): the big Saturday's when its tab is open and it holds a main event, else the loop's.
+    const prop = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal : null;
+    const tab = cardTab === 'big' && builds.big?.slots[0] ? 'big' : 'loop';
+    const main = prop ? (tab === 'big' && prop.big ? prop.big : prop.loop).matches.at(-1)! : null;
+    const slot = builds[tab]?.slots[0] ?? null;
     const pair = slot?.wrestlers?.[0] && slot.wrestlers[1] ? slot.wrestlers : main?.wrestlers ?? null;
     const vs = (p: readonly string[]) => `${nameOf(p[0])} vs ${nameOf(p[1])}`;
     const his = !!main && !!pair && pair.every((id) => main.wrestlers.includes(id));
@@ -11555,7 +11561,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           { key: 'fresh', label: 'Fresh', cls: 'wide-only mu-fresh', cell: (m) => (m.prog ? h('span', { class: `fresh ${freshness(m.prog.weeks, C)}` }, FRESHNESS_WORDS[freshness(m.prog.weeks, C)]) : h('span', { class: 'note' }, '—')) }] as Array<SimCol<MatchupRow>>),
           { key: 'mins', label: 'Min', title: 'The length the booker would book', cls: 'r num wide-only mu-mins', sort: (p, q) => p.minutes - q.minutes, cell: (m) => String(m.minutes) },
         ], {
-          sort: blind() ? (anyFeud ? 'feud' : 'pair') : 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.',
+          sort: blind() ? (anyFeud ? 'feud' : 'pair') : 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.', noMatch: 'No matchup matches this search or these filters.',
           search: (m) => `${name(m.a)} ${name(m.b)}`,
           filters: [
             ...(!anyFeud ? [] : [{ key: 'feuds', label: 'Feuds', group: 'kind', test: (m: MatchupRow) => m.prog !== null },
