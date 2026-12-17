@@ -7176,7 +7176,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#tab-home');
       const goal = await page.$eval('#tv-goals .goal', (e) => e.textContent).catch(() => '');
       await page.click('#tab-books');
-      const b = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: [...document.querySelectorAll('#tv-table tr')].map((r) => r.textContent),
+      // The deal's table shows its latest 10 (Version 228): Show all first, to read every broadcast.
+      if (await page.raw.$('#tv-table-more')) await page.click('#tv-table-more');
+      const b = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: [...document.querySelectorAll('#tv-table tr')].map((r) => r.innerText),
         mean: document.querySelector('#tv-judged-mean')?.textContent ?? '', need: document.querySelector('#tv-need')?.textContent ?? '', known: document.querySelector('#tv-known')?.textContent ?? '',
         auditions: document.querySelectorAll('#tv-auditions-table tr').length }));
       await page.click('#tab-home');
@@ -9249,7 +9251,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#tab-books');
       const books = (await page.textContent('#tv-network').catch(() => '')) ?? '';
       // The TV audit: each of the hour's broadcasts lists both its bouts in the Books.
-      const tvRows = await page.$$eval('#tv-table tr', (rs) => rs.map((r) => r.children[1]?.textContent ?? ''));
+      if (await page.raw.$('#tv-table-more')) await page.click('#tv-table-more');
+      const tvRows = await page.$$eval('#tv-table tr', (rs) => rs.map((r) => r.children[1]?.innerText.trim() ?? ''));
       await toWeek(page);
       await playAheadTo(page, '', '#end-goals');
       for (let k = 0; k < 12 && !(await page.$('#end-goals')); k++) {
@@ -9275,7 +9278,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
-        && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 2 && tvRows[0] === 'Aired' && tvRows.slice(1).every((r) => (r.match(/ vs /g) ?? []).length === 2)
+        && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 2 && /^aired$/i.test(tvRows[0]) && tvRows.slice(1).every((r) => (r.match(/ vs /g) ?? []).length === 2)
         && narrow.page <= 390 && narrow.report <= 390 && narrow.amounts
         && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line and both of each hour's bouts; the finale with the accountant's report (fitting a phone) and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, tvRows, end, narrow, errors })})`);
@@ -18154,6 +18157,74 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.w320.cols === 2 && out.w320.fits && out.w320.page && out.w320.week !== '' && /%/.test(out.w320.pct) && out.w1440.cols === 4 && out.w1440.fits && out.w1440.pct === ''
       && out.cells && errors.length === 0;
     check(ok, `the occupancy table filters by town, sorts and shows the latest 10 (${JSON.stringify(out)})`);
+  }
+  // 293. The TV ledgers as long lists (Version 228): Channel 6 at week 38, the deal's table has a Sort picker (Newest,
+  // Audience, Net) over its latest 10 broadcasts, a count and "Show all N"; the deal's money line counts every broadcast
+  // whatever the list shows. At 320 px the Week column folds into a line above what aired, and the table fits. The
+  // archive, when there is one, has its own picker, a Station picker only when it holds more than one station, and its
+  // own money line unchanged.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w38');
+    await page.waitForSelector('#test-banner', { timeout: 240000 });
+    await page.click('#tab-books');
+    await page.waitForSelector('#tv-table', { timeout: 10000 });
+    const read = (id) => page.evaluate((id) => ({
+      rows: [...document.querySelectorAll(`#${id} tr.tv-row`)].map((r) => ({ w: Number(r.dataset.week), aud: Number(r.cells[2].innerText.trim()), net: Number(r.cells[3].innerText.trim().replace(/[$,]/g, '').replace('−', '-').replace('+', '')) })),
+      more: document.getElementById(`${id}-more`)?.textContent ?? null, count: document.getElementById(`${id}-count`)?.textContent ?? '', focus: document.activeElement?.id || document.activeElement?.tagName || '' }), id);
+    const down = (xs) => xs.every((x, i) => i === 0 || xs[i - 1] >= x);
+    const money0 = await page.textContent('#tv-money');
+    out.sorts = await page.$$eval('#tv-table-sort option', (os) => os.map((o) => o.textContent)).then((x) => x.join());
+    out.group = !!(await page.raw.$('#tv-table-group'));
+    const first = await read('tv-table');
+    out.first = { n: first.rows.length, more: first.more, count: first.count, newest: down(first.rows.map((r) => r.w)) };
+    await page.selectOption('#tv-table-sort', 'audience');
+    const aud = await read('tv-table');
+    out.audience = { down: down(aud.rows.map((r) => r.aud)), focus: aud.focus };
+    await page.selectOption('#tv-table-sort', 'net');
+    out.net = down((await read('tv-table')).rows.map((r) => r.net));
+    await page.selectOption('#tv-table-sort', 'newest');
+    const total = Number(first.more?.match(/\d+/)?.[0] ?? 0);
+    if (first.more) await page.click('#tv-table-more');
+    const all = await read('tv-table');
+    out.all = { n: all.rows.length, total, more: all.more, count: all.count, focus: all.focus };
+    out.money = (await page.textContent('#tv-money')) === money0;
+    out.deal = Number(money0.match(/(\d+) broadcasts?:/)?.[1] ?? -1);
+    // The archive, when an earlier deal left one.
+    if (await page.raw.$('#tv-archive')) {
+      await page.click('#tv-archive summary');
+      const am0 = await page.textContent('#tv-all-money');
+      const stations = await page.$$eval('#tv-all tr.tv-row', (rs) => new Set(rs.map((r) => r.dataset.group)).size);
+      out.archive = { sort: !!(await page.raw.$('#tv-all-sort')), group: !!(await page.raw.$('#tv-all-group')), stations };
+      await page.selectOption('#tv-all-sort', 'audience');
+      if (await page.raw.$('#tv-all-more')) await page.click('#tv-all-more');
+      out.archive.money = (await page.textContent('#tv-all-money')) === am0;
+    }
+    const fit = async (w) => {
+      await page.setViewportSize({ width: w, height: 844 });
+      await page.waitForTimeout(300);
+      return page.evaluate(() => {
+        const t = document.getElementById('tv-table'), box = t.closest('.scroll') ?? t.parentElement, r = t.querySelector('tr.tv-row');
+        const shown = (e) => !!e && e.getClientRects().length > 0;
+        const line = r.cells[1].querySelector('.ph-only');
+        return { weekCol: shown(r.cells[0]), head: shown(t.rows[0].cells[0]), line: shown(line) ? line.textContent : '', first: r.cells[1].firstElementChild === line,
+          fits: t.scrollWidth <= box.clientWidth + 1 && box.scrollWidth <= box.clientWidth + 1, page: document.documentElement.scrollWidth <= innerWidth };
+      });
+    };
+    out.w320 = await fit(320);
+    out.w1440 = await fit(1440);
+    out.errors = errors; await ctx.close();
+    const ok = out.sorts === 'Newest,Audience,Net' && !out.group && out.deal > 10
+      && out.first.n === 10 && out.first.more === `Show all ${out.deal}` && out.first.count === `Showing 10 of ${out.deal} broadcasts.` && out.first.newest
+      && out.audience.down && out.audience.focus === 'tv-table-sort' && out.net
+      && out.all.n === out.deal && out.all.more === null && out.all.count === `Showing all ${out.deal} broadcasts.` && out.money
+      && (!out.archive || (out.archive.sort && out.archive.group === (out.archive.stations > 1) && out.archive.money))
+      && !out.w320.weekCol && !out.w320.head && out.w320.line !== '' && out.w320.first && out.w320.fits && out.w320.page
+      && out.w1440.weekCol && out.w1440.line === '' && out.w1440.fits && errors.length === 0;
+    check(ok, `the TV ledgers sort and show the latest 10 broadcasts (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();

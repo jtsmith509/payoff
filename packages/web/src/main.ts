@@ -7660,7 +7660,7 @@ function ledgerList<T extends ListRow>(id: string, rows: readonly T[], o: { tabl
       render();
       // Focus goes to the first row Show all added: its first button, else its first cell.
       const row = (document.getElementById(tableId) as HTMLTableElement | null)?.rows[LEDGER_PAGE + 1];
-      const to = row?.querySelector<HTMLElement>('button') ?? row?.cells[0];
+      const to = row?.querySelector<HTMLElement>('button') ?? (row ? [...row.cells].find((c) => c.getClientRects().length > 0) : undefined);
       if (to && !to.matches('button')) to.setAttribute('tabindex', '-1');
       to?.focus();
       announce(countLine(total, total, o.noun));
@@ -9181,11 +9181,17 @@ function tvBooks(): HTMLElement | null {
   const lost = !earlier.length && (g.log ?? []).some((e) => e.answers.owner?.television === 'accept' && e.week < tv.offered);
   const reach = Object.entries(tv.station.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]);
   const known = knownOnAir(tv);
-  const rows = (rs: readonly WeekReport[], withYear: boolean) => rs.slice().reverse().map((r) => { const e = r.tv!.episode!; return h('tr', {}, h('td', {}, weekLabel(r.week, withYear)),
-    h('td', { class: 'note' }, airedCell(e, (f) => FINISH_TEXT[f] ?? f, withYear ? r.tv!.station : undefined)),
-    h('td', { class: 'r num' }, e.audience.toFixed(1)), h('td', { class: 'r num' }, signedDollars(e.rights - e.production))); });
+  // Each table is a long list (Version 228): the latest 10 broadcasts, sorted by date, audience or net, then Show all.
+  // On a phone the Week column folds into a line above what aired.
+  type TvRow = ListRow & { r: WeekReport };
+  const tvRows = (rs: readonly WeekReport[]): TvRow[] => rs.map((r) => { const e = r.tv!.episode!; return { key: `tv-${r.week}`, group: r.tv!.station, label: weekLabel(r.week, true), week: r.week, order: 0, values: { audience: e.audience, net: e.rights - e.production }, r }; });
+  const row = (withYear: boolean) => ({ r }: TvRow) => { const e = r.tv!.episode!; return h('tr', { class: 'tv-row', 'data-week': String(r.week), 'data-group': r.tv!.station }, h('td', { class: 'wide-only' }, weekLabel(r.week, withYear)),
+    h('td', { class: 'note tv-aired' }, h('span', { class: 'ph-only' }, weekLabel(r.week, withYear)), airedCell(e, (f) => FINISH_TEXT[f] ?? f, withYear ? r.tv!.station : undefined)),
+    h('td', { class: 'r num' }, e.audience.toFixed(1)), h('td', { class: 'r num' }, signedDollars(e.rights - e.production))); };
   // A fresh header row for each table: one element appended to two tables moves into the second (the TV audit).
-  const head = () => h('tr', {}, h('th', {}, 'Week'), h('th', {}, 'Aired'), h('th', { class: 'r' }, 'Audience'), h('th', { class: 'r' }, 'Net'));
+  const head = () => h('tr', {}, h('th', { class: 'wide-only' }, 'Week'), h('th', {}, 'Aired'), h('th', { class: 'r' }, 'Audience'), h('th', { class: 'r' }, 'Net'));
+  const sorts = [{ key: 'newest', name: 'Newest' }, { key: 'audience', name: 'Audience' }, { key: 'net', name: 'Net' }];
+  const archiveRows = tvRows(aired);
   return h('div', { class: 'stack', id: 'books-tv-body' },
     hasDeal ? h('p', { class: 'ledger-said', id: 'tv-money' }, h('span', { class: 'label' }, live ? 'This deal so far ' : 'The last deal '), `${deal.length} broadcast${deal.length === 1 ? '' : 's'}: production −${dollars(spent)}, fees +${dollars(fees)}, `, h('b', { class: fees - spent >= 0 ? 'up' : 'down' }, signedDollars(fees - spent)),
       h('span', { class: 'note' }, ` · ${tv.status === 'renewed' ? `renewed at ${dollars(tv.fee)} a week` : tv.status === 'passed' ? 'it passed' : tv.status === 'cancelled' ? 'you took it off the air' : `the station's fee ${dollars(tv.pilotFee)} against ${dollars(tv.production)} production a week`}`)) : null,
@@ -9196,13 +9202,13 @@ function tvBooks(): HTMLElement | null {
     known.length ? h('div', { id: 'tv-known' }, h('span', { class: 'label' }, 'Known from television'), knownMark(),
       h('ul', { class: 'plain' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ' · ', knownWhere(k)))))) : knownMark(),
     knownChart(tv),
-    deal.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-table', class: 'ledger-table' }, head(), rows(deal, false))) : null,
+    deal.length ? ledgerList('tv-table', tvRows(deal), { sorts, noun: 'broadcasts', head, row: row(false) }) : null,
     recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's broadcasts ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
     deal.length >= 2 ? h('div', { class: 'trends' }, columnChart('trend-audience', 'Audience by broadcast', deal.map((r) => ({ label: trendLabel(r.week), v: Math.round(r.tv!.episode!.audience * 10) })), false, 'crowd')) : null,
     earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive' }, h('summary', {}, 'All broadcasts, every deal'),
       h('p', { class: 'ledger-said', id: 'tv-all-money' }, `${aired.length} broadcast${aired.length === 1 ? '' : 's'} across every deal: production −${dollars(all.spent)}, fees +${dollars(all.fees)}, `, h('b', { class: all.fees - all.spent >= 0 ? 'up' : 'down' }, signedDollars(all.fees - all.spent))),
       lost ? h('p', { class: 'note', id: 'tv-lost' }, 'An earlier deal\'s broadcasts were saved by an older version that didn\'t keep them: they aren\'t listed or counted here.') : null,
-      aired.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-all', class: 'ledger-table' }, head(), rows(aired, true))) : null) : null);
+      aired.length ? ledgerList('tv-all', archiveRows, { sorts, noun: 'broadcasts', head, row: row(true), group: groupChoices(archiveRows).length > 1 ? { label: 'Station', all: 'All stations' } : undefined }) : null) : null);
 }
 
 /** The Vacant Belt's two men (D177): the scenario's ids, while they're still on the roster. */
