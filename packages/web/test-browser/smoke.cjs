@@ -87,6 +87,20 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => { PAGE = `http://127.0.0.1:${server.address().port}/payoff.html`; resolve(server); }));
 }
 const failures = [];
+/**
+ * A promotion's save text as it is stored, back to plain JSON (src/packText.ts): deflated, then packed 15 bits to a character
+ * from U+0100, after `~z1:<byte count>:`. Plain text passes through.
+ */
+function nodeUnpack(s) {
+  if (!s.startsWith('~z1:')) return s;
+  const colon = s.indexOf(':', 4), n = Number(s.slice(4, colon)), bytes = Buffer.alloc(n);
+  let acc = 0, bits = 0, at = 0;
+  for (let i = colon + 1; i < s.length && at < n; i++) {
+    acc = (acc << 15) | (s.charCodeAt(i) - 0x100); bits += 15;
+    while (bits >= 8 && at < n) { bits -= 8; bytes[at++] = (acc >> bits) & 0xff; acc &= (1 << bits) - 1; }
+  }
+  return require('zlib').inflateRawSync(bytes).toString('utf8');
+}
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
 /**
@@ -346,7 +360,7 @@ function shimResults(page) {
   // lists it as a promotion row. A check written for the one autosave key reads and writes the game last played instead
   // (the story's key when that is a Road game, as before), and finds a promotion's row where it looked for the autosave's.
   const AUTO_REF = /localStorage\.(get|set|remove)Item\(\s*'payoff-road-to-december'(,\s*)?/g;
-  const autoHelper = `(() => { const last = localStorage.getItem('payoff-last'); const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december'; const promo = key !== 'payoff-road-to-december'; return { get: () => { const r = localStorage.getItem(key); return r === null || !promo ? r : r.slice(r.indexOf('\\n') + 1); }, set: (t) => { if (!promo) return localStorage.setItem(key, t); const r = localStorage.getItem(key); localStorage.setItem(key, r.slice(0, r.indexOf('\\n') + 1) + t); }, remove: () => localStorage.removeItem(key) }; })()`;
+  const autoHelper = `(() => { const last = localStorage.getItem('payoff-last'); const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december'; const promo = key !== 'payoff-road-to-december'; return { get: () => { const r = localStorage.getItem(key); return r === null || !promo ? r : window.__payoffUnpack(r.slice(r.indexOf('\\n') + 1)); }, set: (t) => { if (!promo) return localStorage.setItem(key, t); const r = localStorage.getItem(key); localStorage.setItem(key, r.slice(0, r.indexOf('\\n') + 1) + t); }, remove: () => localStorage.removeItem(key) }; })()`;
   const viaLast = (fn) => (typeof fn === 'function' && fn.toString().includes("'payoff-road-to-december'")
     ? (0, eval)(`(${fn.toString().replace(AUTO_REF, (_m, op) => `${autoHelper}.${op}(`)})`) : fn);
   for (const m of ['evaluate', 'waitForFunction']) {
@@ -768,7 +782,7 @@ const saved = (page) => page.evaluate(() => {
   const last = localStorage.getItem('payoff-last');
   const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december';
   const raw = localStorage.getItem(key);
-  return JSON.parse(key === 'payoff-road-to-december' ? raw : raw.slice(raw.indexOf('\n') + 1));
+  return JSON.parse(key === 'payoff-road-to-december' ? raw : window.__payoffUnpack(raw.slice(raw.indexOf('\n') + 1)));
 });
 /** Tests of the lineup editor start from the booker's proposal (the week opens on it, D131 J1; a loop builder is left). */
 /** The week opens on the call of its main event (BACKLOG 78): take Stan's winner and finish and lock, leaving his card. */
@@ -12609,7 +12623,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const first = { ...store };
       // The game's own key (a promotion's autosave has its description line first, Task 5): the story's key for a Road run.
       { const key = Object.keys(first).find((k) => k.startsWith('payoff-promo-')) ?? 'payoff-road-' + 'to-december'; const at = key.startsWith('payoff-promo-') ? first[key].indexOf('\n') + 1 : 0;
-        const sv = JSON.parse(first[key].slice(at)); sv.revealed = []; first[key] = first[key].slice(0, at) + JSON.stringify(sv); }
+        const sv = JSON.parse(nodeUnpack(first[key].slice(at))); sv.revealed = []; first[key] = first[key].slice(0, at) + JSON.stringify(sv); }
       const sk = await reopen(first, 2000);
       await until(sk.page, '#ring-moment .finish-frame[style*="--rs0"]', 5000);
       const skWait = await sk.page.$eval('#ring-moment', (f) => f.dataset.art ?? null);
@@ -18612,7 +18626,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const vacant = await page.textContent('#year-so-far');
     const sandboxId = moved.keys[0];
     const sandboxRaw = await page.evaluate((k) => localStorage.getItem(k), sandboxId);
-    const sandboxSave = JSON.parse(sandboxRaw.slice(sandboxRaw.indexOf('\n') + 1));
+    const sandboxSave = JSON.parse(nodeUnpack(sandboxRaw.slice(sandboxRaw.indexOf('\n') + 1)));
     check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Harbor City Wrestling · 1952 · Week 1'
       && /Heavyweight Championship/.test(vacant) && /Vacant/.test(vacant) && sandboxSave.scenario.id === 'sandbox-year' && !sandboxSave.promo && errors.length === 0,
       `a sandbox autosave moves beside the promotions, is listed there, and Continue plays it on its own rules with its belt vacant (${JSON.stringify({ moved: { story: moved.story === null, keys: moved.keys.length, last: moved.last === sandboxId }, listed, vacant: vacant.replace(/\s+/g, ' ').slice(0, 80), errors })})`);
@@ -18639,6 +18653,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const both = await page.evaluate(() => ({ head: document.querySelector('#slot-list .load-group h3')?.textContent, ids: [...document.querySelectorAll('#slot-list .save-row')].map((r) => r.id.replace(/^slot-/, '')).filter((id) => id.startsWith('promo-')), text: document.querySelector('#slot-list')?.innerText.replace(/\s+/g, ' ') ?? '' }));
     await page.click(`#pick-promo-${idA}`);
     const pickedBegun = await page.textContent('#save-poster .sp-facts');
+    // Its key holds the save packed under a plain description line; Export writes plain JSON; Load reads it either way.
+    const packedKey = await page.evaluate((k) => { const v = localStorage.getItem(k); const nl = v.indexOf('\n'); return { line: JSON.parse(v.slice(0, nl)).id, packed: v.slice(nl + 1, nl + 5), chars: v.length }; }, `payoff-promo-${idA}`);
+    const [dlA] = await Promise.all([page.waitForEvent('download'), page.click(`#export-promo-${idA}`)]);
+    const exportedA = JSON.parse(fs.readFileSync(await dlA.path(), 'utf8'));
+    check(packedKey.line === idA && packedKey.packed === '~z1:' && packedKey.chars < 100000 && exportedA.promo.id === idA && exportedA.scenario.id === 'promotion-1952' && errors.length === 0,
+      `a promotion's key holds its save packed under a plain description line, and Export writes plain JSON (${JSON.stringify(packedKey)})`);
     await page.click(`#load-promo-${idA}`);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const nowA = (await saved(page)).promo.id;
@@ -18682,6 +18702,18 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await full.ctx.close();
     check(/There isn't room in this browser for a new promotion\./.test(room.text) && room.title === 'New game' && !room.draft && room.exportBtn && room.loadBtn && JSON.stringify(keysBefore) === JSON.stringify(keysAfter) && !!download && stillListed === 1 && full.errors.length === 0,
       `with storage full, Start promotion stays on New Game with the room message, Export and Load Game, and removes no key (${JSON.stringify({ room, kept: keysBefore.length === keysAfter.length, download: !!download, stillListed, errors: full.errors })})`);
+    // 6. The room asked for is small now: a promotion starts beside a Road autosave that holds three backups.
+    const road = await fresh(browser);
+    await newRun(road.page);
+    await road.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 4; k++) { await road.page.click('#delegate-run'); await road.page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    const roadBefore = await road.page.evaluate((k) => ({ road: localStorage.getItem(k), backups: Object.keys(localStorage).filter((x) => x.startsWith('payoff-save-backup')).sort() }), STORY);
+    await road.page.click('#to-menu');
+    await scratchRun(road.page);
+    const roadAfter = await road.page.evaluate((k) => ({ road: localStorage.getItem(k), backups: Object.keys(localStorage).filter((x) => x.startsWith('payoff-save-backup')).sort(), promos: Object.keys(localStorage).filter((x) => x.startsWith('payoff-promo-')).length, room: !!document.getElementById('no-room') }), STORY);
+    await road.ctx.close();
+    check(roadBefore.backups.length === 3 && roadAfter.promos === 1 && !roadAfter.room && !!roadAfter.road && JSON.parse(roadAfter.road).scenario.id === 'road-to-december' && JSON.stringify(roadAfter.backups) === JSON.stringify(roadBefore.backups) && road.errors.length === 0,
+      `a promotion starts beside a Road autosave holding three backups, and touches none of them (${JSON.stringify({ backups: roadBefore.backups.length, promos: roadAfter.promos, road: roadBefore.road.length })})`);
     await ctx.close();
   }
   await browser.close();

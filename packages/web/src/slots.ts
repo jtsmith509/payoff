@@ -10,6 +10,7 @@
  * write is tried again; a slot the player named is never dropped to make room.
  */
 import { civilYear } from './civil';
+import { packText, unpackText } from './packText';
 import { SANDBOX, yearOf } from './scenarios';
 
 /** The autosave: the run Continue resumes (the key every earlier version used). */
@@ -23,12 +24,12 @@ export const LAST_KEY = 'payoff-last';
 /** Where the player was before a detour to a standalone story (the way back to the promotion). */
 export const RETURN_KEY = 'payoff-return';
 /**
- * The room a new promotion needs (Task 5, Step 4): twice the measured Week 415 save (2,491,141 characters, so 4,982,282),
- * rounded up to the next 100,000. That is room for the autosave and one backup.
+ * The room a new promotion needs (Task 5, Step 4): twice the Week 415 save as it is stored, packed (183,288 characters of
+ * 2,491,009 plain), so 366,576, rounded up to the next 100,000. That is room for the autosave and one backup.
  */
-export const PROMO_ROOM = 5_000_000;
-/** How many rolling backups a promotion's autosave keeps: its Week 415 save is over 1,500,000 characters, so one (Task 5, Step 4). */
-export const BACKUPS_PROMO = 1;
+export const PROMO_ROOM = 400_000;
+/** How many rolling backups a promotion keeps: the usual three, since its packed Week 415 save is far under 1,500,000 characters. */
+export const BACKUPS_PROMO = 3;
 /** The autosave in use: the player's own story, a promotion's, or a test's while one is open. */
 let autoKey = AUTO_KEY;
 /**
@@ -56,6 +57,8 @@ export function readTest(id: string): string | null {
 export function clearTest(id: string): void {
   try { store()?.removeItem(TEST_PREFIX + id); } catch { /* nothing to remove */ }
 }
+/** The browser checks read a promotion's key through this: its save is packed (src/packText.ts). */
+try { (window as unknown as { __payoffUnpack?: (s: string) => string }).__payoffUnpack = unpackText; } catch { /* no window */ }
 /** D132 K1's index of slot descriptions: read for slots it wrote, never written now. */
 const LEGACY_INDEX = 'payoff-saves';
 const PREFIX = 'payoff-save-';
@@ -69,7 +72,7 @@ export interface SlotMeta {
   name: string;
   /** When it was written (ms since the epoch). */
   savedAt: number;
-  /** A backup of a promotion's autosave names the promotion (its ID): promotions keep their own, fewer backups (BACKUPS_PROMO). */
+  /** A backup of a promotion's autosave names the promotion (its ID): a promotion's backups are counted apart from the story's (BACKUPS_PROMO). */
   promo?: string;
 }
 
@@ -91,7 +94,7 @@ function decode(id: string, value: string): { meta: SlotMeta; data: string } {
   if (nl > 0) {
     try {
       const m = JSON.parse(value.slice(0, nl)) as SlotMeta;
-      if (m && m.id === id && (m.kind === 'slot' || m.kind === 'backup') && typeof m.name === 'string' && typeof m.savedAt === 'number') return { meta: typeof m.promo === 'string' ? m : (({ promo: _p, ...rest }) => rest)(m), data: value.slice(nl + 1) };
+      if (m && m.id === id && (m.kind === 'slot' || m.kind === 'backup') && typeof m.name === 'string' && typeof m.savedAt === 'number') return { meta: typeof m.promo === 'string' ? m : (({ promo: _p, ...rest }) => rest)(m), data: safeUnpack(value.slice(nl + 1)) };
     } catch { /* not a description line: read as a K1 slot */ }
   }
   const backup = id.startsWith('backup-');
@@ -163,7 +166,7 @@ export function writeAuto(data: string, keep: ReadonlySet<string> = new Set(), m
   let was: PromoMeta | null = null;
   try { const v = store()?.getItem(autoKey); if (v != null) was = decodePromo(id, v).meta; } catch { /* described afresh */ }
   const m: PromoMeta = { ...(was ?? plainMeta(id)), ...(meta ?? {}), id };
-  return writeKey(autoKey, `${JSON.stringify(m)}\n${data}`, keep);
+  return writeKey(autoKey, `${JSON.stringify(m)}\n${packText(data)}`, keep);
 }
 
 // ---- promotions (Promotion Mode, Task 5) -------------------------------------------------------------------------
@@ -179,10 +182,12 @@ const validPromoMeta = (m: unknown, id: string): m is PromoMeta => {
 function decodePromo(id: string, value: string): { meta: PromoMeta; data: string } {
   const nl = value.indexOf('\n');
   if (nl > 0) {
-    try { const m = JSON.parse(value.slice(0, nl)) as unknown; if (validPromoMeta(m, id)) return { meta: m, data: value.slice(nl + 1) }; } catch { /* not a description line */ }
+    try { const m = JSON.parse(value.slice(0, nl)) as unknown; if (validPromoMeta(m, id)) return { meta: m, data: safeUnpack(value.slice(nl + 1)) }; } catch { /* not a description line */ }
   }
-  return { meta: plainMeta(id), data: value };
+  return { meta: plainMeta(id), data: safeUnpack(value) };
 }
+/** A stored save text as plain JSON: packed text unpacked, anything else (or damaged packed text) as it is, to fail where it is parsed. */
+function safeUnpack(v: string): string { try { return unpackText(v); } catch { return v; } }
 /** A new promotion's ID. */
 export const newPromotionId = (): string => `p-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 /** Every promotion, newest first. */
@@ -206,7 +211,7 @@ export function readPromotion(id: string): string | null {
 }
 /** Write a promotion, its description with it. Backups go first when it doesn't fit; a promotion is never dropped. */
 export function writePromotion(meta: PromoMeta, data: string): boolean {
-  return writeKey(PROMO_PREFIX + meta.id, `${JSON.stringify(meta)}\n${data}`, new Set());
+  return writeKey(PROMO_PREFIX + meta.id, `${JSON.stringify(meta)}\n${packText(data)}`, new Set());
 }
 export function deletePromotion(id: string): void {
   try { store()?.removeItem(PROMO_PREFIX + id); } catch { /* nothing to remove */ }
@@ -277,9 +282,9 @@ export function backUp(raw: string, keep: ReadonlySet<string> = new Set()): stri
   // A test position keeps no backups: it is prepared again on request (D176). The ID names nothing stored.
   if (inTest()) return 'test-no-backup';
   const id = newSlotId('backup');
-  // A promotion's backups are its own, and only the newest BACKUPS_PROMO are kept: its late saves are large (Task 5, Step 4).
+  // A promotion's backups are its own, and only the newest BACKUPS_PROMO are kept.
   const promo = inPromotion() ? autoKey.slice(PROMO_PREFIX.length) : undefined;
-  if (!writeSlot({ id, kind: 'backup', name: 'Backup', savedAt: Date.now(), ...(promo ? { promo } : {}) }, raw, keep)) return null;
+  if (!writeSlot({ id, kind: 'backup', name: 'Backup', savedAt: Date.now(), ...(promo ? { promo } : {}) }, promo ? packText(raw) : raw, keep)) return null;
   for (const old of listSlots().filter((m) => m.kind === 'backup' && m.id !== id && !keep.has(m.id) && m.promo === promo).slice((promo ? BACKUPS_PROMO : BACKUPS) - 1)) deleteSlot(old.id);
   return id;
 }

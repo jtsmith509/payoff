@@ -89,22 +89,22 @@ describe('a promotion\'s own key', () => {
   });
 });
 
-describe('a promotion keeps one rolling backup', () => {
-  it('trims its own backups to BACKUPS_PROMO and leaves the story\'s three alone', () => {
-    expect(S.BACKUPS_PROMO).toBe(1);
+describe('a promotion keeps its own rolling backups', () => {
+  it('counts its own backups apart from the story\'s three', () => {
+    expect(S.BACKUPS_PROMO).toBe(S.BACKUPS);
     let t = 1_000_000;
     vi.spyOn(Date, 'now').mockImplementation(() => (t += 1000));
     const story = [1, 2, 3, 4].map((n) => S.backUp(`story-${n}`));
     expect(S.listSlots().filter((m) => m.kind === 'backup' && !m.promo)).toHaveLength(S.BACKUPS);
     S.usePromotion('p-a');
-    const mine = [1, 2, 3].map((n) => S.backUp(`promo-${n}`));
+    const mine = [1, 2, 3, 4].map((n) => S.backUp(`promo-${n}`));
     const backups = S.listSlots().filter((m) => m.kind === 'backup');
-    expect(backups.filter((m) => m.promo === 'p-a').map((m) => m.id)).toEqual([mine[2]]);
+    expect(backups.filter((m) => m.promo === 'p-a').map((m) => m.id).sort()).toEqual(mine.slice(1).sort());
     expect(backups.filter((m) => !m.promo)).toHaveLength(S.BACKUPS);
     expect(story.slice(1).every((id) => backups.some((m) => m.id === id))).toBe(true);
     S.useStory();
     S.backUp('story-5');
-    expect(S.listSlots().filter((m) => m.kind === 'backup' && m.promo === 'p-a')).toHaveLength(1);
+    expect(S.listSlots().filter((m) => m.kind === 'backup' && m.promo === 'p-a')).toHaveLength(S.BACKUPS_PROMO);
     vi.restoreAllMocks();
   });
 });
@@ -200,5 +200,87 @@ describe('the career fields a save carries', () => {
     expect(careerFields({ promo: { id: 'p a', begun: 5 }, stamp: { release: 'pm2', at: 7 }, award: 'won' })).toEqual({});
     expect(careerFields({ promo: { id: 'p-a', begun: 'x' } })).toEqual({});
     expect(careerFields({ promo: { id: 'p-a', begun: 5, letter: 'odd', proposal: 'now' } })).toEqual({ promo: { id: 'p-a', begun: 5 } });
+  });
+});
+
+describe('promotion saves are stored compressed', async () => {
+  const { readFileSync } = await import('node:fs');
+  const fixture = readFileSync(new URL('../test-browser/fixtures/promo-w415.json', import.meta.url), 'utf8');
+  const lone = (s: string) => /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(s);
+
+  it('packText/unpackText round-trip the Week 415 save exactly, with no lone surrogates', async () => {
+    const { packText, unpackText } = await import('../src/packText');
+    const t0 = Date.now();
+    const packed = packText(fixture);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(unpackText(packed)).toBe(fixture);
+    expect(lone(packed)).toBe(false);
+    // The bound on the Week 415 save: 15 bits to a character, well under a tenth of its plain size.
+    expect(packed.length).toBeLessThan(250_000);
+    expect(JSON.stringify(packed)).not.toMatch(/\\u(d[89a-f]..)/i);
+  });
+  it('round-trips BMP and astral characters, empty text and long runs', async () => {
+    const { packText, unpackText } = await import('../src/packText');
+    for (const s of ['', 'x', 'Zoë — “quoted” ½ 日本語', 'wrestler 🤼 vs 🥇 \u{1F9D1}\u200d\u{1F3A4}', '\u0000\n\r\t{"a":1}', 'ab'.repeat(50_000)]) {
+      const p = packText(s);
+      expect(unpackText(p)).toBe(s);
+      expect(lone(p)).toBe(false);
+      for (let i = 0; i < p.length; i++) { const c = p.charCodeAt(i); expect(c < 0xd800 || c > 0xdfff).toBe(true); }
+    }
+  });
+  it('plain JSON reads as it is, and packed text is never valid JSON', async () => {
+    const { packText, unpackText } = await import('../src/packText');
+    expect(unpackText('{"a":1}')).toBe('{"a":1}');
+    expect(() => JSON.parse(packText('{"a":1}'))).toThrow();
+  });
+  it('a promotion key stores its save packed under a plain description line, and every reader gives plain text back', () => {
+    S.writePromotion(meta('p-z'), fixture);
+    const raw = st.getItem(S.PROMO_PREFIX + 'p-z')!;
+    const [line, ...rest] = raw.split('\n');
+    expect(JSON.parse(line!)).toEqual(meta('p-z'));
+    expect(rest.join('\n')).not.toContain('{"v"');
+    expect(raw.length).toBeLessThan(250_000);
+    expect(S.listPromotions()).toEqual([meta('p-z')]);
+    expect(S.readPromotion('p-z')).toBe(fixture);
+    S.usePromotion('p-z');
+    expect(S.readAuto()).toBe(fixture);
+    expect(S.autoData(S.PROMO_PREFIX + 'p-z', raw)).toBe(fixture);
+    S.writeAuto(fixture + ' ', new Set(), meta('p-z', { week: 4 }));
+    expect(st.getItem(S.PROMO_PREFIX + 'p-z')!.length).toBeLessThan(250_000);
+    expect(S.readAuto()).toBe(fixture + ' ');
+    expect(S.clearAuto(fixture + ' ')).toBe(true);
+  });
+  it('a plain-JSON promotion key from before this change still reads, and a plain one without a description line too', () => {
+    st.setItem(S.PROMO_PREFIX + 'p-old', `${JSON.stringify(meta('p-old'))}\n{"save":1}`);
+    expect(S.readPromotion('p-old')).toBe('{"save":1}');
+    S.usePromotion('p-old');
+    expect(S.readAuto()).toBe('{"save":1}');
+    st.setItem(S.PROMO_PREFIX + 'p-bare', '{"save":2}');
+    expect(S.readPromotion('p-bare')).toBe('{"save":2}');
+  });
+  it('a promotion\'s backup is packed and reads back plain; a story backup and a named slot stay plain', () => {
+    S.usePromotion('p-z');
+    const b = S.backUp(fixture)!;
+    expect(st.getItem('payoff-save-' + b)!.length).toBeLessThan(250_000);
+    expect(S.readSlot(b)).toBe(fixture);
+    expect(S.listSlots().find((m) => m.id === b)?.promo).toBe('p-z');
+    S.useStory();
+    const s = S.backUp('{"story":1}')!;
+    expect(st.getItem('payoff-save-' + s)).toContain('\n{"story":1}');
+    S.writeSlot({ id: 'slot-x', kind: 'slot', name: 'N', savedAt: 1 }, fixture);
+    expect(st.getItem('payoff-save-slot-x')!.endsWith('\n' + fixture)).toBe(true);
+    expect(S.readSlot('slot-x')).toBe(fixture);
+  });
+  it('the sandbox migration moves a plain save into a packed promotion key', () => {
+    st.setItem(S.AUTO_KEY, sandboxSave());
+    const id = S.migrateSandboxAutosave(1)!;
+    expect(st.getItem(S.PROMO_PREFIX + id)).not.toContain('"scenario"');
+    expect(S.readPromotion(id)).toBe(sandboxSave());
+  });
+  it('the room asked for is twice the packed Week 415 save, to the next 100,000, and promotions keep the usual backups', async () => {
+    const { packText } = await import('../src/packText');
+    const need = 2 * packText(fixture).length;
+    expect(S.PROMO_ROOM).toBe(Math.ceil(need / 100_000) * 100_000);
+    expect(S.BACKUPS_PROMO).toBe(S.BACKUPS);
   });
 });

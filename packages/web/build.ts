@@ -67,6 +67,8 @@ const licences = [
   ...FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`),
   // Preact (MIT) is bundled into the script: its licence travels with the page too.
   `Preact\n\n${readFileSync(join(here, '../../third-party/preact/LICENSE'), 'utf8').trim()}`,
+  // fflate (MIT) packs a promotion's save: its deflate and inflate are bundled into the script, so its licence travels too.
+  `fflate\n\n${readFileSync(join(here, '../../third-party/fflate/LICENSE'), 'utf8').trim()}`,
 ].join('\n\n----\n\n').replace(/<\//g, '<\\/');
 // The painted scenes (BACKLOG 76): each base, variant and layer as a data URL, read once by the page (src/scenes.ts).
 // They go ahead of the script: the title screen draws them in the first render, while the page is still being read.
