@@ -18460,6 +18460,56 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.one.errors.length === 0 && out.two.errors.length === 0,
       `a belt chosen at the Office survives Play ahead and Delegate (${JSON.stringify(out)})`);
   }
+  // 297. Road's headliner warns on its last week to start (Version 229): a headliner storyline blocked by another feud stops
+  // Play ahead the week it comes due, as check 161 has it; pressed again with the other feud left running, the run stops
+  // once more before the last week it can start and still end at the Classic, not after it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    const opts = await page.$$eval('#play-target option', (os) => os.map((o) => [Number(o.value), o.textContent]));
+    const end = (opts.find(([, t]) => /Classic/.test(t)) ?? opts.filter(([, t]) => /big show/.test(t)).at(-1))[0];
+    const laid = await page.evaluate((E) => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      // Both stay past the Classic: a touring attraction, a pending departure or a deal ending on the way would take one of
+      // them off the roster and miss the storyline.
+      const stays = (w) => w?.status === 'active' && !w.attraction && !w.pendingDeparture && (w.deal?.endsWeek ?? Infinity) > E;
+      const roster = s.world.promotion.roster.filter((x) => stays(s.world.wrestlers[x]));
+      const feudOf = (x) => s.world.relationships.find((r) => r.program && (r.a === x || r.b === x));
+      const a = roster.find((x) => feudOf(x)), r = feudOf(a), other = r.a === a ? r.b : r.a;
+      const b = roster.find((y) => y !== a && y !== other && !feudOf(y)) ?? roster.find((y) => y !== a && y !== other);
+      const start = s.world.week + 2, id = `${a}-${b}-${E}`, beats = {};
+      for (let wk = start; wk <= E; wk++) beats[wk] = wk === E ? { winner: b, finish: 'clean' } : { winner: a, finish: 'dirty' };
+      s.scripts = [{ id, who: [a, b], start, end: E, beats, headliner: true }];
+      s.plans = [{ id: `script-${id}`, kind: 'end', who: [a, b], until: E, made: s.world.week + 1, headliner: true }];
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return { a, b, other, start };
+    }, end);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const stops = [];
+    // Other stops on the way (a plan's cards, a renewal) are pressed through, up to five presses, until the run reaches the
+    // storyline's last week to start or passes it.
+    for (let k = 0; k < 5 && !(stops.length > 1 && stops.at(-1).week >= end - 4); k++) {
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', String(end));
+      await page.click((await page.$('#play-go')) ? '#play-go' : '#play-office');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+      const text = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+      stops.push({ week: (await saved(page)).world.week + 1, stop: text.slice(text.indexOf('Paused') >= 0 ? text.indexOf('Paused') : Math.max(0, text.length - 200)) });
+      await page.click('#recap-close').catch(() => {});
+      if (await page.$('#plan-ask')) await page.click('#plan-anyway');
+    }
+    await ctx.close();
+    const last = stops.slice(1).find((x) => x.week >= end - 4);
+    check(stops[0].week === laid.start && /can't start\./.test(stops[0].stop)
+      && last?.week === end - 4 && /Paused before Week \d+.*: the last week .+ vs .+ can start and still end at the Classic\. .+ is still feuding with /.test(last.stop)
+      && errors.length === 0,
+      `a headliner blocked from starting stops Play ahead on its start week and again before its last week to start (${JSON.stringify({ laid, end, stops })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

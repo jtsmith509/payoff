@@ -163,6 +163,23 @@ describe('the Classic headliner (D133 L1)', () => {
     // a running feud left off the cards still ends: flagged every week
     expect(planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 44, { ...notRunning, running: () => true })[0]?.text).toMatch(/so their feud ends/);
   });
+  it('under the feud rules a booked pairing must be declared to start, and the warning comes on the last week it can start', () => {
+    const rules: PlanContext = { ...notRunning, feudRules: true };
+    const head = [plan('end', ['x', 'y'], 51, { headliner: true })];
+    const booked: WeekCards = { ...cards, loop: card('loop', [m('l1', 'x', 'y')]) };
+    const all = planConflicts(head, booked, 47, rules);
+    expect(all).toHaveLength(1);
+    expect(all[0]!.text).toMatch(/haven't started their feud, and this is the last week it can start/);
+    expect(all[0]!.text).toMatch(/the Classic loses its headliner/);
+    expect(all[0]!.fix).toEqual({ label: 'Book this pairing', book: ['x', 'y'], start: true });
+    expect(planConflicts(head, { ...booked, feuds: { declare: [{ a: 'x', b: 'y', by: 'owner' }] } }, 47, rules)).toEqual([]);
+    const late = planConflicts(head, cards, 48, rules)[0]!;
+    expect(late.text).toMatch(/can no longer be ready/);
+    expect(late.text).not.toMatch(/last week it can start/);
+    expect(planConflicts(head, cards, 46, rules)).toEqual([]);
+    // the old rules: booking the pair together starts it
+    expect(planConflicts(head, booked, 47, notRunning)).toEqual([]);
+  });
   it('keeps the headliner flag through validation', () => {
     expect(validPlans([plan('end', ['a', 'b'], 51, { headliner: true })])).toBe(true);
     expect(validPlans([{ ...plan('end', ['a', 'b'], 51), headliner: 'yes' }])).toBe(false);

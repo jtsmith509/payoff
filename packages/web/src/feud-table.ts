@@ -150,13 +150,14 @@ export function feudBlockers(rels: readonly Relationship[], drops: ReadonlyArray
  * The owner's storylines due to start by `week` that can't (D209): active, started, not yet running, and blocked by
  * another feud of one of the pair. The page says so on the row and Play ahead stops for it.
  */
-export function blockedStarts(scripts: readonly FeudScript[], rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, week: number): Array<{ a: string; b: string; headliner?: true; blockers: FeudBlocker[] }> {
+export function blockedStarts(scripts: readonly FeudScript[], rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, week: number, minWeeks: number): Array<{ a: string; b: string; headliner?: true; blockers: FeudBlocker[]; lastStart: number }> {
   const running = new Set(rels.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
   return scripts.flatMap((s) => {
     const [a, b] = s.who;
     if (!scriptActive(s) || s.start > week || s.end < week || running.has(pairKey(a, b))) return [];
     const blockers = feudBlockers(rels, drops, a, b);
-    return blockers.length ? [{ a, b, ...(s.headliner ? { headliner: true as const } : {}), blockers }] : [];
+    // The last week it can start and still be built long enough to end at its show.
+    return blockers.length ? [{ a, b, ...(s.headliner ? { headliner: true as const } : {}), blockers, lastStart: s.end - minWeeks }] : [];
   });
 }
 

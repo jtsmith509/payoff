@@ -48,6 +48,8 @@ export interface PlanContext {
   minWeeks?: number;
   /** Completed weeks of the pair's running feud, 0 if none (for a script's blowoff, D135 H). Default: always enough. */
   built?: (a: string, b: string) => number;
+  /** The feud rules are on (D216): a pair starts its feud only when declared on the cards, not by working together. */
+  feudRules?: boolean;
 }
 
 /** One bout's change, by its match ID, applied to whatever the cards are when the fix is clicked (Codex, I141). */
@@ -157,15 +159,21 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
       // A feud keeps only while the pair works together each week: a match, or a promo one cuts on the other (Codex, I141).
       const worked = all.some(({ m }) => isPair(m, p.who)) || segs.some((g) => g.targetId !== undefined && pairKey(g.wrestlerId, g.targetId) === pairKey(p.who[0]!, p.who[1]!));
       const running = ctx.running ? ctx.running(p.who[0]!, p.who[1]!) : true;
-      if (week < p.until && !worked) {
-        if (running) {
-          out.push({ plan: p, text: `${x} and ${y} aren't booked together this week, so their feud ends: it keeps only while they have a match or a promo together each week.` });
-          continue;
-        }
+      if (week < p.until && running && !worked) {
+        out.push({ plan: p, text: `${x} and ${y} aren't booked together this week, so their feud ends: it keeps only while they have a match or a promo together each week.` });
+        continue;
+      }
+      // Under the feud rules a pair starts only when declared on the cards; before them, working together started it.
+      const declared = !!cards.feuds?.declare?.some((d) => pairKey(d.a, d.b) === pairKey(p.who[0]!, p.who[1]!));
+      if (week < p.until && !running && !(ctx.feudRules ? declared : worked)) {
         // Not started yet: waiting a week costs nothing until this is the last week it can start and still be ready by its show.
-        const lastChance = ctx.minWeeks !== undefined && p.until - week <= ctx.minWeeks;
-        if (lastChance && p.kind === 'end') {
-          out.push({ plan: p, text: `${x} and ${y} haven't started their feud, and this is the last week it can start and still be ready to end at its show.`, ...(p.who.every(available) ? { fix: { label: 'Book this pairing', book: [p.who[0]!, p.who[1]!] as [string, string], start: true } } : {}) });
+        if (p.kind === 'end' && ctx.minWeeks !== undefined) {
+          const last = p.until - ctx.minWeeks, show = p.headliner ? 'the Classic' : 'its show';
+          if (week === last) {
+            out.push({ plan: p, text: `${x} and ${y} haven't started their feud, and this is the last week it can start: a blowoff needs ${ctx.minWeeks} weeks, so if it doesn't start this week it can't end at ${show}${p.headliner ? ', and the Classic loses its headliner' : ''}.`, ...(p.who.every(available) ? { fix: { label: 'Book this pairing', book: [p.who[0]!, p.who[1]!] as [string, string], start: true } } : {}) });
+          } else if (week > last) {
+            out.push({ plan: p, text: `${x} vs ${y} can no longer be ready for ${show}: started now it would have ${p.until - week} of ${ctx.minWeeks} weeks. ${p.headliner ? 'Choose another headliner' : 'Move the blowoff to a later show'}.` });
+          }
         }
         continue;
       }

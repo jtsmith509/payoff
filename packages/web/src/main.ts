@@ -2270,7 +2270,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
   let wasThin = under(cashAtPress, weeklyCost(game.world.history), EMERGENCY_WEEKS);
   // A storyline that can't start because one of its pair is still in another feud (the 0.64.0 playtest) stops the run
   // in the week it comes due, while there's still time to end the other feud; one already blocked at the press isn't news.
-  const blockedNow = () => (feudRulesOn() ? blockedStarts(game!.scripts ?? [], game!.world.relationships, feudDeskNow().drop, game!.world.week + 1) : []);
+  const blockedNow = () => (feudRulesOn() ? blockedStarts(game!.scripts ?? [], game!.world.relationships, feudDeskNow().drop, game!.world.week + 1, C.BLOWOFF_MIN_WEEKS) : []);
   const blockedAtPress = new Set(blockedNow().map((x) => pairKey(x.a, x.b)));
   for (let guard = 0; guard < 600; guard++) {
     if (screen === 'end') { stop = 'The scenario ended.'; break; }
@@ -2314,8 +2314,16 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     }
     if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the championship is announced this week.`; break; }
     if (rows.length && champRun() && ((t) => t?.holder === null && t.crowning !== undefined && game!.world.week + 1 >= t.crowning && calendarWeek(game!.world.week + 1).isBigShowWeek)(titleOf(game.world))) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the first champion is crowned this Saturday.`; break; }
-    const nb = blockedNow().find((x) => !blockedAtPress.has(pairKey(x.a, x.b)));
-    if (nb) { stop = `Paused before ${weekLabel(game.world.week + 1)}: ${nameOf(nb.a)} vs ${nameOf(nb.b)} can't start. ${blockedWords(nb.blockers, nameOf).why}.`; break; }
+    // A block already there at the press isn't news, except when the run reaches its last week to start (Version 229): then
+    // it's the last chance. Pressed in that week itself, the owner has seen it, so the run goes on.
+    const nb = blockedNow().find((x) => !blockedAtPress.has(pairKey(x.a, x.b)) || (rows.length > 0 && x.lastStart === game!.world.week + 1));
+    if (nb) {
+      const wk = game.world.week + 1;
+      stop = nb.lastStart === wk
+        ? `Paused before ${weekLabel(wk)}: the last week ${nameOf(nb.a)} vs ${nameOf(nb.b)} can start and still end at ${nb.headliner ? 'the Classic' : 'its show'}. ${blockedWords(nb.blockers, nameOf).why}.`
+        : `Paused before ${weekLabel(wk)}: ${nameOf(nb.a)} vs ${nameOf(nb.b)} can't start. ${blockedWords(nb.blockers, nameOf).why}.`;
+      break;
+    }
     const s = stepScripted(game.world, a);
     if (s.kind === 'decision') {
       if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
@@ -8163,6 +8171,7 @@ function planCtx(): PlanContext {
     running: (a, b) => !!w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program,
     built: (a, b) => w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? 0,
     minWeeks: C.BLOWOFF_MIN_WEEKS,
+    feudRules: feudRulesOn(),
   };
 }
 /** The house a Special Attraction adds where there's room (D164 step 5): demand goes as appeal^0.8. */
@@ -8354,7 +8363,15 @@ function applyPlanFix(c0: PlanConflict): void {
   }
   if ('reschedule' in fix) { rescheduleScript(fix.reschedule); return; }
   if ('replan' in fix) { replanFrom(fix.replan); return; }
-  if (fix.start) { bookPair(fix.book[0], fix.book[1]); return; }
+  if (fix.start) {
+    // Under the feud rules a pairing starts only when declared (Version 229): declare it, and book it only if it isn't on
+    // the cards already. Under the old rules, booking it together starts it.
+    const [a, b] = fix.book;
+    const on = cardsNow()?.loop.matches.some((m) => pairKey(m.wrestlers[0], m.wrestlers[1]) === pairKey(a, b)) ?? false;
+    if (feudRulesOn()) { setFeudCall('declare', a, b, true); if (on) { cardsNotice = note; focusAfter = 'plans-strip'; save(); render(); return; } }
+    bookPair(a, b);
+    return;
+  }
   if (step?.kind !== 'decision' || step.decision.kind !== 'cards' || !step.decision.proposal.big) return;
   const n = step.decision.proposal.big.matches.length;
   builds = { ...builds, week: game.world.week + 1, big: { slots: [{ wrestlers: fix.book, blowoff: true, blowoffBy: 'owner' }, ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false }, started: true };

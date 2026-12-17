@@ -178,13 +178,13 @@ describe('blockedStarts', () => {
   const script = (a: string, b: string, start: number, end: number, o: Partial<FeudScript> = {}): FeudScript => ({ id: `${a}-${b}-${end}`, who: [a, b], start, end, beats: {}, ...o });
   const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'booker' }) }), rel('c', 'r')];
   it("a storyline whose start has come, not yet running, that one feud each keeps from starting", () => {
-    expect(blockedStarts([script('c', 'r', 41, 51, { headliner: true })], rels, [], 41)).toEqual([{ a: 'c', b: 'r', headliner: true, blockers: [{ who: 'c', a: 'c', b: 't' }] }]);
+    expect(blockedStarts([script('c', 'r', 41, 51, { headliner: true })], rels, [], 41, 4)).toEqual([{ a: 'c', b: 'r', headliner: true, blockers: [{ who: 'c', a: 'c', b: 't' }], lastStart: 47 }]);
   });
   it('not before its start, nor once missed, nor once running, nor when the block is dropped this week', () => {
-    expect(blockedStarts([script('c', 'r', 43, 51)], rels, [], 41)).toEqual([]);
-    expect(blockedStarts([script('c', 'r', 41, 51, { state: 'missed' } as Partial<FeudScript>)], rels, [], 41)).toEqual([]);
-    expect(blockedStarts([script('c', 't', 41, 51)], rels, [], 41)).toEqual([]);
-    expect(blockedStarts([script('c', 'r', 41, 51)], rels, [{ a: 'c', b: 't' }], 41)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 43, 51)], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51, { state: 'missed' } as Partial<FeudScript>)], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([script('c', 't', 41, 51)], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51)], rels, [{ a: 'c', b: 't' }], 41, 4)).toEqual([]);
   });
 });
 
