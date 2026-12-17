@@ -3524,9 +3524,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const booksHead = await page.$$eval('#books-table th', (els) => els.map((e) => e.textContent).join());
     const crowdCell = await page.$eval('#books-table tr:nth-child(2) td:nth-child(2)', (e) => e.textContent);
     await page.click('#occupancy-table summary');
-    const occRows = await page.$$eval('#occupancy-table tr', (els) => els.slice(1).map((e) => e.textContent));
+    // The table shows the latest 10 nights first (Version 228): Show all, then each row's visible text.
+    if (await page.$('#occupancy-table-more')) await page.click('#occupancy-table-more');
+    const occRows = await page.$$eval('#occupancy-table tr', (els) => els.slice(1).map((e) => e.innerText.trim()));
     const svgName = await page.$eval('#trend-occupancy svg', (e) => e.getAttribute('aria-label'));
-    check(booksHead === 'Week,Paid,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\d+%$/.test(t)) && /table below/.test(svgName),
+    check(booksHead === 'Week,Paid,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\s*\d+%$/.test(t)) && /table below/.test(svgName),
       `the Books table has the crowd, and the heatmap's values are a table too (${occRows.length} rows: ${occRows[0]})`);
     check(/^Expected crowd with this card: about [\d,]+–[\d,]+ on the loop\. Ranges are based on recent weeks' cards\.$/.test(stock.trim()) && /the same draw as the booker's card/.test(lengthOnly) && /against [\d,]+–[\d,]+ with the booker's \((about the same|[+−]\d+%)\)/.test(moved)
       && figs.join() === 'trend-gate,trend-net,trend-crowd,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && chartScale <= 1.3 && errors.length === 0,
@@ -18075,6 +18077,83 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.records.focus === 'books-records-title' && out.records.top >= out.records.row - 1
       && out.wide.pos === 'static' && out.wide.shown && errors.length === 0;
     check(ok, `the Books' jump row lands each section under it (${JSON.stringify(out)})`);
+  }
+  // 292. The occupancy table as a long list (Version 228): inside its fold, a Town picker (All towns, then each town once)
+  // and a Sort picker (Newest, Fullest, Most seats) over the latest 10 nights, then "Show all N". A town keeps all of its
+  // nights; the fold's summary names it; Show all goes back to 10 when a picker changes, and the town to All when the
+  // Books are reopened (the sort stays). At 320 px two columns, the week under the town and the percent under the seats;
+  // at 1440 px four. The grid and the week's fullest house never change with the list.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await booksAtYearEnd(page);
+    const cells0 = (await page.$$('#trend-occupancy .tc-cell')).length, fullest0 = await page.textContent('#fig-fullest');
+    await page.click('#occupancy-table summary');
+    const read = () => page.evaluate(() => ({
+      rows: [...document.querySelectorAll('#occupancy-rows tr.occ-row')].map((r) => ({ g: r.dataset.group, w: Number(r.dataset.week), f: Number(r.dataset.fill), s: Number(r.dataset.seats) })),
+      more: document.getElementById('occupancy-table-more')?.textContent ?? null, count: document.getElementById('occupancy-table-count')?.textContent ?? '',
+      summary: document.querySelector('#occupancy-table > summary')?.textContent ?? '', focus: document.activeElement?.id ?? '' }));
+    const down = (xs) => xs.every((x, i) => i === 0 || xs[i - 1] >= x);
+    out.groups = await page.$$eval('#occupancy-table-group option', (os) => os.map((o) => o.textContent));
+    out.sorts = await page.$$eval('#occupancy-table-sort option', (os) => os.map((o) => o.textContent)).then((x) => x.join());
+    out.tall = await page.$$eval('#occupancy-table select', (ss) => Math.min(...ss.map((x) => x.getBoundingClientRect().height)));
+    const first = await read();
+    out.first = { n: first.rows.length, more: first.more, count: first.count, newest: down(first.rows.map((r) => r.w)) };
+    await page.selectOption('#occupancy-table-sort', 'fullest');
+    out.fullest = down((await read()).rows.map((r) => r.f));
+    await page.selectOption('#occupancy-table-sort', 'seats');
+    out.seats = down((await read()).rows.map((r) => r.s));
+    const town = out.groups[1];
+    await page.selectOption('#occupancy-table-group', { label: town });
+    const t = await read();
+    out.town = { mine: t.rows.length > 0 && t.rows.every((r) => r.g === town), summary: t.summary.trim(), count: t.count, focus: t.focus };
+    await page.selectOption('#occupancy-table-group', '');
+    await page.selectOption('#occupancy-table-sort', 'newest');
+    const total = Number((await read()).more?.match(/\d+/)?.[0] ?? 0);
+    await page.click('#occupancy-table-more');
+    const all = await read();
+    out.all = { n: all.rows.length, total, more: all.more, focus: all.focus, row11: await page.evaluate(() => document.querySelectorAll('#occupancy-rows tr.occ-row')[10]?.querySelector('button')?.id ?? '') };
+    await page.selectOption('#occupancy-table-sort', 'fullest');
+    out.back10 = (await read()).rows.length;
+    // A town set, then the Books reopened: All towns, the sort kept, 10 rows.
+    await page.selectOption('#occupancy-table-group', { label: town });
+    await page.click('#tab-home');
+    await page.click('#tab-books');
+    await page.waitForTimeout(300);
+    if (!(await page.$('#occupancy-table[open]'))) await page.click('#occupancy-table summary');
+    out.reopen = { group: await page.$eval('#occupancy-table-group', (x) => x.value), sort: await page.$eval('#occupancy-table-sort', (x) => x.value), n: (await read()).rows.length, summary: (await read()).summary.trim() };
+    // The Records link reopens the Books too.
+    await page.selectOption('#occupancy-table-group', { label: town });
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promo-records', { timeout: 10000 });
+    await page.click('#promo-records');
+    await page.waitForTimeout(300);
+    if (!(await page.$('#occupancy-table[open]'))) await page.click('#occupancy-table summary');
+    out.records = await page.$eval('#occupancy-table-group', (x) => x.value);
+    const fit = async (w) => {
+      await page.setViewportSize({ width: w, height: 844 });
+      await page.waitForTimeout(300);
+      return page.evaluate(() => {
+        const t = document.getElementById('occupancy-rows'), box = t.closest('.scroll') ?? t.parentElement, r = t.querySelector('tr.occ-row');
+        const shown = (e) => !!e && e.getClientRects().length > 0;
+        return { cols: [...r.cells].filter(shown).length, fits: t.scrollWidth <= box.clientWidth + 1 && box.scrollWidth <= box.clientWidth + 1,
+          week: shown(r.querySelector('td .ph-only')) ? r.querySelector('td .ph-only').textContent : '', pct: [...r.querySelectorAll('td .ph-only')].filter(shown).map((e) => e.textContent).join('|'),
+          page: document.documentElement.scrollWidth <= innerWidth };
+      });
+    };
+    out.w320 = await fit(320);
+    out.w1440 = await fit(1440);
+    out.cells = (await page.$$('#trend-occupancy .tc-cell')).length === cells0 && (await page.textContent('#fig-fullest')) === fullest0;
+    out.errors = errors; await ctx.close();
+    const ok = out.groups[0] === 'All towns' && out.groups.length >= 3 && new Set(out.groups).size === out.groups.length && out.sorts === 'Newest,Fullest,Most seats' && out.tall >= 44
+      && out.first.n === 10 && /^Show all \d+$/.test(out.first.more ?? '') && /^Showing 10 of \d+ nights\.$/.test(out.first.count) && out.first.newest && out.fullest && out.seats
+      && out.town.mine && out.town.summary === `Occupancy as a table · ${out.groups[1]}` && /^Showing (all \d+|\d+ of \d+|the 1) night/.test(out.town.count) && out.town.focus === 'occupancy-table-group'
+      && out.all.n === out.all.total && out.all.total > 10 && out.all.more === null && out.all.focus === out.all.row11 && out.all.row11 !== '' && out.back10 === 10
+      && out.reopen.group === '' && out.reopen.sort === 'fullest' && out.reopen.n === 10 && out.reopen.summary === 'Occupancy as a table' && out.records === ''
+      && out.w320.cols === 2 && out.w320.fits && out.w320.page && out.w320.week !== '' && /%/.test(out.w320.pct) && out.w1440.cols === 4 && out.w1440.fits && out.w1440.pct === ''
+      && out.cells && errors.length === 0;
+    check(ok, `the occupancy table filters by town, sorts and shows the latest 10 (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();

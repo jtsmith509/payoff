@@ -115,7 +115,7 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
-import { currentSection, JUMP_NAMES, shortName as jumpName } from './books-ledger';
+import { countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
 import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
@@ -1884,6 +1884,8 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
   // A tab opens the pile on the newest paper; showInboxItem opens it on the one it asks for.
   if (view === 'inbox' && !keepInboxOpen) inboxOpen = null;
   booksTowns = view === 'books' && towns.length ? [...new Set(towns)] : null;
+  // Reopening the Books puts the long lists' town and station back to All and their length back to 10 (Version 228).
+  if (view === 'books') ledgerView.clear();
   openTowns.clear();
   dialogFor = null;
   render();
@@ -7617,6 +7619,53 @@ function openWeekNight(week: number, day: string): void {
   dialogFor = { kind: 'week', week, night: day, back: `books-week-${week}` };
   render();
 }
+/** The Books' long lists (Version 228): each list's sort, for the session. */
+const ledgerSort = new Map<string, string>();
+/** Each long list's town or station and its Show all, until the Books are reopened (openFile clears them). */
+const ledgerView = new Map<string, { group: string | null; all: boolean }>();
+/**
+ * A Books long list (Version 228): a Town or Station picker when the list has one, a Sort picker, the rows in that order,
+ * the first LEDGER_PAGE of them, a count, and "Show all N". A picker change shows the first 10 again and says the new count;
+ * Show all moves focus to the first row it adds. `id` names the controls (`${id}-group`, `${id}-sort`, `${id}-count`,
+ * `${id}-more`); the table is `tableId`, else `id`.
+ */
+function ledgerList<T extends ListRow>(id: string, rows: readonly T[], o: { tableId?: string; sorts: ReadonlyArray<{ key: string; name: string }>; group?: { label: 'Town' | 'Station'; all: string }; noun: string; head: () => HTMLElement; row: (r: T) => HTMLElement }): HTMLElement {
+  const v = ledgerView.get(id) ?? { group: null, all: false };
+  const groups = o.group ? groupChoices(rows) : [];
+  const group = v.group !== null && groups.includes(v.group) ? v.group : null;
+  const kept = ledgerSort.get(id);
+  const sort = kept && o.sorts.some((x) => x.key === kept) ? kept : o.sorts[0]!.key;
+  const { shown, total } = ledgerRows(rows, { group, sort, all: v.all });
+  const tableId = o.tableId ?? id;
+  const set = (next: { group?: string | null; sort?: string }, focus: string) => {
+    if (next.sort !== undefined) ledgerSort.set(id, next.sort);
+    const g = next.group !== undefined ? next.group : group;
+    ledgerView.set(id, { group: g, all: false });
+    focusAfter = focus;
+    render();
+    const now = ledgerRows(rows, { group: g, sort: next.sort ?? sort, all: false });
+    announce(countLine(now.shown.length, now.total, o.noun));
+  };
+  const labelled = (key: string, text: string, sel: HTMLElement) => h('label', { class: 'ledger-pick', for: `${id}-${key}` }, h('span', { class: 'label' }, text), sel);
+  return h('div', { class: 'ledger-list stack', id: `${id}-list` },
+    h('div', { class: 'ledger-tools row', id: `${id}-tools` },
+      o.group && groups.length > 1 ? labelled('group', o.group.label, h('select', { id: `${id}-group`, onchange: (e: Event) => { const x = (e.target as HTMLSelectElement).value; set({ group: x === '' ? null : x }, `${id}-group`); } },
+        h('option', { value: '', selected: group === null }, o.group.all), groups.map((g) => h('option', { value: g, selected: g === group }, g)))) : null,
+      labelled('sort', 'Sort', h('select', { id: `${id}-sort`, onchange: (e: Event) => set({ sort: (e.target as HTMLSelectElement).value }, `${id}-sort`) },
+        o.sorts.map((x) => h('option', { value: x.key, selected: x.key === sort }, x.name))))),
+    h('div', { class: 'scroll' }, h('table', { id: tableId, class: 'ledger-table' }, o.head(), shown.map((r) => o.row(r)))),
+    h('p', { class: 'note', id: `${id}-count` }, countLine(shown.length, total, o.noun)),
+    total > shown.length ? h('button', { class: 'link', id: `${id}-more`, onclick: () => {
+      ledgerView.set(id, { group, all: true });
+      render();
+      // Focus goes to the first row Show all added: its first button, else its first cell.
+      const row = (document.getElementById(tableId) as HTMLTableElement | null)?.rows[LEDGER_PAGE + 1];
+      const to = row?.querySelector<HTMLElement>('button') ?? row?.cells[0];
+      if (to && !to.matches('button')) to.setAttribute('tabindex', '-1');
+      to?.focus();
+      announce(countLine(total, total, o.noun));
+    } }, `Show all ${total}`) : null);
+}
 /**
  * Occupancy by town and week (D125 E5): a sequential heatmap, one hue, fuller is darker, the 2px surface gap between
  * cells; each cell titled with the crowd and the hall. Saturday's shows are a row of their own.
@@ -7645,11 +7694,26 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
       }).join('')).join('')
     + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(trendLabel(reports[0]!.week))}</text>${reports.length > 1 ? `<text x="${Math.max(L + 2 * (cw + gap) + 40, L + reports.length * (cw + gap) - gap)}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(trendLabel(reports.at(-1)!.week))}</text>` : ''}`
     + '</svg>';
-  // The same values as a table, folded away (Codex R8): town (Saturday apart), week, seats filled.
-  const table = h('details', { class: 'occ-table', id: 'occupancy-table' }, h('summary', {}, 'Occupancy as a table'),
-    h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r' }, 'Full')),
-      towns.flatMap((t) => reports.map((r) => ({ t, r, c0: cell.get(`${t}|${r.week}`) })).filter((x) => x.c0).map(({ t, r, c0 }) => h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `occ-${r.week}-${c0!.day}`, onclick: () => openWeekNight(r.week, c0!.day) }, t)), h('td', {}, trendLabel(r.week)), h('td', { class: 'r num' }, `${c0!.att.toLocaleString('en-US')} of ${c0!.cap.toLocaleString('en-US')}`), h('td', { class: 'r num' }, `${Math.round(Math.min(1, c0!.att / c0!.cap) * 100)}%`)))))));
+  // The same values as a table, folded away (Codex R8): town (Saturday apart), week, seats filled. A long list (Version 228):
+  // a Town picker and a Sort picker over the latest 10 nights; on a phone the week sits under the town, the percent under the seats.
+  type OccRow = ListRow & { day: string; att: number; cap: number };
+  const occRows: OccRow[] = towns.flatMap((t) => reports.map((r) => ({ t, r, c0: cell.get(`${t}|${r.week}`) })).filter((x) => x.c0).map(({ t, r, c0 }) => {
+    const n = r.nights.findIndex((x) => x.day === c0!.day), pct = Math.round(Math.min(1, c0!.att / c0!.cap) * 100);
+    return { key: `${t}|${r.week}`, group: r.nights[n]?.town ?? t, label: t, week: r.week, order: n, values: { fullest: pct, seats: c0!.att }, day: c0!.day, att: c0!.att, cap: c0!.cap };
+  }));
+  const occGroup = ledgerView.get('occupancy-table')?.group ?? null;
+  const table = h('details', { class: 'occ-table', id: 'occupancy-table', ...(openDetails.has('occupancy-table') ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add('occupancy-table'); else openDetails.delete('occupancy-table'); } },
+    h('summary', {}, `Occupancy as a table${occGroup !== null && groupChoices(occRows).includes(occGroup) ? ` · ${occGroup}` : ''}`),
+    ledgerList('occupancy-table', occRows, {
+      tableId: 'occupancy-rows', noun: 'nights', sorts: [{ key: 'newest', name: 'Newest' }, { key: 'fullest', name: 'Fullest' }, { key: 'seats', name: 'Most seats' }],
+      group: { label: 'Town', all: 'All towns' },
+      head: () => h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'wide-only' }, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r wide-only' }, 'Full')),
+      row: (x) => h('tr', { class: 'occ-row', 'data-group': x.group, 'data-week': String(x.week), 'data-fill': String(x.values.fullest), 'data-seats': String(x.att) },
+        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, onclick: () => openWeekNight(x.week, x.day) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
+        h('td', { class: 'wide-only' }, trendLabel(x.week)),
+        h('td', { class: 'r num' }, `${x.att.toLocaleString('en-US')} of ${x.cap.toLocaleString('en-US')}`, h('span', { class: 'ph-only note' }, `${x.values.fullest}% full`)),
+        h('td', { class: 'r num wide-only' }, `${x.values.fullest}%`)),
+    }));
   // A cell opens that town's night in that week's report (D159, flow pass 2); the table's town links do the same by keyboard.
   const pick = (e: Event) => { const c = (e.target as Element).closest?.('rect[data-week]'); if (c) openWeekNight(Number(c.getAttribute('data-week')), c.getAttribute('data-day') ?? ''); };
   return h('figure', { class: 'trend-chart tone-crowd', id: 'trend-occupancy', onclick: pick }, h('figcaption', { class: 'label' }, 'Occupancy by town: open a cell for its night'), raw(svg, 'tc-svg'),
