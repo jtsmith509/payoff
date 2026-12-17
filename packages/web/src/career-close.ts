@@ -2,7 +2,7 @@
  * The close of a promotion (Promotion Mode §5.8): the final screen's lines, from the closed years and the wins earned
  * since it began. Pure. Dates are civil: a week's month comes from its Saturday.
  */
-import { dateFull, dateLong, nightDate, yearName } from './civil';
+import { dateFull, dateLongLocal, nightDate, yearName } from './civil';
 import type { Story, Win } from './wins';
 import type { YearReview } from './year';
 
@@ -39,6 +39,6 @@ export function closeLines(o: CloseInput): CloseLines {
     title: fold ? `${o.name} closed its doors in ${dateFull(fold).replace(/ \d+,/, '')}` : o.name,
     dateLine: fold ? dateFull(fold) : CLOSE_DATE,
     years: o.reviews.map(yearLine),
-    earned: o.winsSince.map((w) => `${STORY_NAME[w.story] ?? w.story} · won ${dateLong(new Date(w.at))}, ${o.difficultyName ? o.difficultyName(w.difficulty) : w.difficulty}`),
+    earned: o.winsSince.map((w) => `${STORY_NAME[w.story] ?? w.story} · won ${dateLongLocal(w.at)}, ${o.difficultyName ? o.difficultyName(w.difficulty) : w.difficulty}`),
   };
 }

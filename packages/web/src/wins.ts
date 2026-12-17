@@ -46,13 +46,32 @@ export function mergeWins(a: PlayerRecord, b: PlayerRecord): PlayerRecord {
   return { schema: 1, wins };
 }
 
-/** Re-reads storage, merges, writes. A failed write still returns the merged record; the caller retries on load. */
-export function grantWin(st: Pick<Storage, 'getItem' | 'setItem'> | null, win: Win): { record: PlayerRecord; granted: boolean; first?: Win } {
+/**
+ * Whether storage holds a wins record this build can't read: a newer build's schema, or text that isn't a record. It is
+ * never written over (a newer build's wins would be lost); the record reads as empty here and the win waits (F5).
+ */
+function unreadable(st: Pick<Storage, 'getItem'> | null): boolean {
+  let raw: string | null | undefined;
+  try { raw = st?.getItem(WINS_KEY); } catch { return false; }
+  if (!raw) return false;
+  try {
+    const v = JSON.parse(raw) as PlayerRecord | null;
+    return !v || v.schema !== 1 || typeof v.wins !== 'object' || v.wins === null || Array.isArray(v.wins);
+  } catch { return true; }
+}
+
+/**
+ * Re-reads storage, merges, writes. `saved` says the record now holds the merge. A failed write still returns the merged
+ * record; the caller retries on load. A record this build can't read is left as it is: nothing granted, nothing saved.
+ */
+export function grantWin(st: Pick<Storage, 'getItem' | 'setItem'> | null, win: Win): { record: PlayerRecord; granted: boolean; saved: boolean; first?: Win } {
+  if (unreadable(st)) return { record: readWins(st), granted: false, saved: false };
   const before = readWins(st);
   const granted = !before.wins[win.story];
   const record = mergeWins(before, { schema: 1, wins: { [win.story]: win } });
-  try { st?.setItem(WINS_KEY, JSON.stringify(record)); } catch { /* full or blocked: the caller retries on the next load */ }
-  return granted ? { record, granted, first: record.wins[win.story] } : { record, granted };
+  let saved = false;
+  try { if (st) { st.setItem(WINS_KEY, JSON.stringify(record)); saved = true; } } catch { /* full or blocked: the caller retries on the next load */ }
+  return granted ? { record, granted, saved, first: record.wins[win.story] } : { record, granted, saved };
 }
 
 export function earnedFeatures(r: PlayerRecord): CareerFeature[] {

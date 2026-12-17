@@ -105,3 +105,43 @@ describe('canEarn / stripStamp', () => {
     expect('stamp' in stripStamp({ stamp })).toBe(false);
   });
 });
+
+describe('a record this build cannot read (the final fix wave, F5)', () => {
+  it('is never overwritten: a newer build\'s schema, or text that is not a record, stays as it was and the grant says it was not saved', () => {
+    for (const stored of [JSON.stringify({ schema: 2, wins: { 'first-champion': { story: 'first-champion', at: 5, difficulty: 'hard', rulesVersion: 'z', medal: 'gold' } }, seasons: 3 }), '{nope', '{"schema":1,"wins":[]}']) {
+      const st = fakeStore(stored);
+      const r = grantWin(st, win());
+      expect(st.m.get(WINS_KEY)).toBe(stored);
+      expect(r.saved).toBe(false);
+      expect(r.granted).toBe(false);
+    }
+  });
+  it('a readable record, or none, is written as before', () => {
+    expect(grantWin(fakeStore(), win()).saved).toBe(true);
+    const st = fakeStore(JSON.stringify(rec(win({ at: 100 }))));
+    expect(grantWin(st, win({ at: 999, difficulty: 'hard' })).saved).toBe(true);
+    expect(readWins(st).wins['first-champion']?.also).toEqual(['hard']);
+    expect(grantWin(fakeStore(undefined, true), win()).saved).toBe(false);
+  });
+});
+
+describe('the earned date is the player\'s own day (the final fix wave, F6)', () => {
+  it('a win just before local midnight, west of UTC, reads that day on the feature list, the verdict band and the close', async () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'America/Los_Angeles';
+    try {
+      // 7:30 p.m. on December 17, 2026 in Los Angeles: already December 18 in UTC.
+      const at = Date.UTC(2026, 11, 18, 3, 30);
+      expect(new Date(at).getDate()).toBe(17);
+      const { featureRows } = await import('../src/feature-list');
+      const { verdictBand } = await import('../src/verdict-band');
+      const { closeLines } = await import('../src/career-close');
+      const w = win({ at, difficulty: 'standard' });
+      expect(featureRows(rec(w), (d) => d)[1]!.note).toBe('earned Dec. 17, 2026, standard');
+      expect(verdictBand({ won: true, first: w, earnedNow: false, storyLabel: 'The First Champion' }).lines).toEqual(['Already earned · Dec. 17, 2026']);
+      expect(closeLines({ name: 'Harbor City Wrestling', reviews: [], winsSince: [w] } as unknown as Parameters<typeof closeLines>[0]).earned[0]).toContain('won Dec. 17, 2026');
+    } finally {
+      if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+    }
+  });
+});
