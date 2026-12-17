@@ -1512,6 +1512,16 @@ dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
 .visits-table tr.history td { background: var(--sunken); font-size: 13.5px; }
 .visits-table .town { font-weight: 600; white-space: nowrap; }
 .books-weeks { max-width: 720px; }
+/* The Books' jump row (Version 228): one name a section, in page order; pinned under the top bar on a phone, where each
+   section stops just below it (--books-stick, set by fitBooksJump). The one sideways scroll the Books allow. */
+.books-jump { display: flex; gap: 4px 14px; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 2px 0; border-bottom: 1px solid var(--line-2); }
+.books-jump button.link { flex: none; white-space: nowrap; font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); padding: 4px 2px; }
+.books-jump button.link[aria-current="true"] { color: var(--accent-text); text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+.ledger-sec { scroll-margin-top: var(--books-stick, 8px); }
+@media (max-width: 760px) {
+  .books-jump { position: sticky; top: var(--books-jump-top, 0px); z-index: 8; margin: 0 -14px; padding: 0 14px; background: #ede3cf; box-shadow: 0 6px 10px -10px rgba(0, 0, 0, .45); }
+  .books-jump button.link { min-height: 44px; }
+}
 .books-weeks td.up { color: var(--ok); } .books-weeks td.down { color: var(--bad); }
 .ledger .trend-chart { background: transparent; }
 @media (max-width: 640px) {

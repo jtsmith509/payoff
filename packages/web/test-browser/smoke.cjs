@@ -653,6 +653,18 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     if (!/December's budget is committed|is the new champion|is vacant/.test(recap)) return;
   }
 }
+/** The Books at the end of a written season (Version 228): the scenario played ahead to its year review, then the Books. */
+async function booksAtYearEnd(page, scen = '#scenario-road-to-december') {
+  await page.click('#new-game');
+  await page.click(scen);
+  await page.click('#start-scenario');
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+  await playAheadTo(page);
+  await page.click('#tab-books');
+  await page.waitForSelector('#view-books', { timeout: 30000 });
+  await page.waitForTimeout(300);
+}
 /** The Cards' bar keeps Review changes and Restore the booker's card under More… (D191): open it first. */
 async function more(page) { if (await page.$('#cards-more:not([open])')) await page.click('#cards-more > summary'); }
 /** Load Game (D229): a save's own buttons show once it is picked. Picks the first row whose label, week and step match
@@ -18009,6 +18021,60 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.start.table && out.start.cols === 5 && out.start.btn < 44 && out.matchups.table && out.matchups.cols === 7 && out.matchups.btn < 44
       && out.finish.head && out.errors.length === 0 && out.errors2.length === 0;
     check(ok, `the desktop at 1440 px is as before (${JSON.stringify(out)})`);
+  }
+  // 291. The Books' jump row (Version 228): a row of section names under the Books' head, in page order, pinned under the
+  // top bar on a phone and unpinned on a desktop. A name lands its section's heading just under the row and focuses it;
+  // the section being read is marked; the Records link from the promotion's card lands under the row too.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await booksAtYearEnd(page);
+    const rowBox = () => page.evaluate(() => { const r = document.getElementById('books-jump'); const b = r?.getBoundingClientRect(); return b ? { top: Math.round(b.top), bottom: Math.round(b.bottom) } : null; });
+    out.names = await page.$$eval('#books-jump button', (bs) => bs.map((b) => b.textContent.trim()));
+    out.order = await page.evaluate(() => [...document.querySelectorAll('#view-books section.ledger-sec')].map((s) => s.id).join());
+    out.ids = await page.$$eval('#books-jump button', (bs) => bs.map((b) => b.id.replace(/^jump-/, '')).join());
+    out.label = await page.getAttribute('#books-jump', 'aria-label');
+    out.pos = await page.$eval('#books-jump', (e) => getComputedStyle(e).position);
+    out.tall = await page.$$eval('#books-jump button', (bs) => Math.min(...bs.map((b) => b.getBoundingClientRect().height)));
+    out.lands = [];
+    for (const id of out.ids.split(',')) {
+      await page.click(`#jump-${id}`);
+      await page.waitForTimeout(450);
+      const row = await rowBox();
+      const at = await page.evaluate((x) => ({ focus: document.activeElement?.id ?? '', top: Math.round(document.getElementById(`${x}-title`).getBoundingClientRect().top),
+        current: [...document.querySelectorAll('#books-jump [aria-current="true"]')].map((b) => b.id), scrollMax: document.documentElement.scrollHeight - innerHeight - scrollY }), id);
+      // A section near the page's end can't scroll its heading up to the row: it is in view below it.
+      out.lands.push({ id, focus: at.focus === `${id}-title`, top: at.top, row: row?.bottom, ok: at.top >= row.bottom - 1 && (at.top < row.bottom + 60 || at.scrollMax < 2), current: at.current.join() === `jump-${id}` || at.scrollMax < 2 });
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    const top0 = await rowBox();
+    await page.evaluate(() => window.scrollBy(0, 2000));
+    await page.waitForTimeout(300);
+    out.pinned = await page.evaluate(() => {
+      const r = document.getElementById('books-jump').getBoundingClientRect();
+      const bars = [...document.querySelectorAll('.masthead, .views')].filter((e) => e.getClientRects().length && /sticky|fixed/.test(getComputedStyle(e).position)).map((e) => e.getBoundingClientRect().bottom);
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(Math.max(0, ...bars)) };
+    });
+    out.top0 = top0;
+    // The Records link on the promotion's card lands the Records under the row.
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promo-records', { timeout: 10000 });
+    await page.click('#promo-records');
+    await page.waitForTimeout(500);
+    out.records = await page.evaluate(() => ({ focus: document.activeElement?.id ?? '', top: Math.round(document.getElementById('books-records-title').getBoundingClientRect().top), row: Math.round(document.getElementById('books-jump').getBoundingClientRect().bottom) }));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(350);
+    out.wide = await page.$eval('#books-jump', (e) => ({ pos: getComputedStyle(e).position, shown: e.getClientRects().length > 0 }));
+    out.errors = errors; await ctx.close();
+    const ok = out.names.length >= 4 && out.names.slice(0, 2).join() === 'Returns,Accounts' && out.names.includes('Records') && out.ids === out.order
+      && out.label === 'Books sections' && out.pos === 'sticky' && out.tall >= 44
+      && out.lands.every((l) => l.focus && l.ok && l.current)
+      && Math.abs(out.pinned.top - out.pinned.bar) <= 1 && out.pinned.bottom > out.pinned.top
+      && out.records.focus === 'books-records-title' && out.records.top >= out.records.row - 1
+      && out.wide.pos === 'static' && out.wide.shown && errors.length === 0;
+    check(ok, `the Books' jump row lands each section under it (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();

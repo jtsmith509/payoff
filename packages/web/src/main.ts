@@ -115,6 +115,7 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
+import { currentSection, JUMP_NAMES, shortName as jumpName } from './books-ledger';
 import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
@@ -2695,6 +2696,7 @@ function renderScreen(): void {
   // The panel's nodes are built after the page's, from the same state; refreshFrame reuses them.
   framePanel = frameContent ? panelProps() : null;
   mountApp(app, frameContent ? { inGame: true, content: frameContent, ...frameProps() } : { inGame: false, content });
+  fitBooksJump();
   // A screen without the ring shot ends the results visit: the next one tries the painted finish afresh (a pixel fallback, a failed file).
   if (!app.querySelector('#ring-moment')) { finishPixel.clear(); finishNoted.clear(); retryFailed(); }
   // A feud's plan on a phone (D227): its sheet opens over the board; focus stays inside it.
@@ -7799,8 +7801,7 @@ function booksFile(): HTMLElement {
   const label = (r: WeekReport) => trendLabel(r.week);
   const two = charted.length >= 2;
   const lineage = lineageTable();
-  return h('div', { class: 'books ledger' }, h('div', { class: 'ledger-sheet' },
-    head, totals,
+  const sections = [
     // The towns the Books were opened for, or else last week's whole circuit (I208).
     booksTowns?.length ? circuitReturns(booksTowns, true) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
     ledgerSection('books-money', 'Weekly accounts', null,
@@ -7820,8 +7821,53 @@ function booksFile(): HTMLElement {
     g.world.presence ? ledgerSection('books-draws', 'Who draws where', null, drawsPanel()) : null,
     recordsSection(),
     lineage ? ledgerSection('books-title', titleOf(game?.world)!.name, null, lineage) : null,
-    scorecard() && g.reviews?.length ? ledgerSection('books-years', 'Past years', null, yearsTable()) : null));
+    scorecard() && g.reviews?.length ? ledgerSection('books-years', 'Past years', null, yearsTable()) : null,
+  ].filter((x): x is HTMLElement => !!x);
+  return h('div', { class: 'books ledger' }, h('div', { class: 'ledger-sheet' }, head, totals, booksJump(sections.map((x) => x.id)), ...sections));
 }
+/**
+ * The Books' jump row (Version 228): a name for each section on the page, in page order. A name lands its section under
+ * the row and focuses its heading. On a phone the row is pinned under the top bar (fitBooksJump); the section being read
+ * is marked (markJump).
+ */
+function booksJump(ids: readonly string[]): HTMLElement {
+  const w = game!.world;
+  const name = (id: string) => (id === 'books-tv' && w.tv ? jumpName(w.tv.station.name, 'TV') : id === 'books-title' && titleOf(w) ? jumpName(titleOf(w)!.name, 'Title') : JUMP_NAMES[id] ?? id);
+  return h('nav', { class: 'books-jump', id: 'books-jump', 'aria-label': 'Books sections' },
+    ids.map((id) => h('button', { class: 'link', id: `jump-${id}`, onclick: () => {
+      document.getElementById(id)?.scrollIntoView({ block: 'start' });
+      document.getElementById(`${id}-title`)?.focus({ preventScroll: true });
+      markJump();
+    } }, name(id))));
+}
+/** Pins the jump row just under whatever bars are pinned at the top, and sets how far a section's heading stops below it. */
+function fitBooksJump(): void {
+  const row = document.getElementById('books-jump'), books = row?.closest<HTMLElement>('.books');
+  if (!row || !books) return;
+  const bars = [...document.querySelectorAll<HTMLElement>('.masthead, .views')].filter((e) => e.getClientRects().length && /sticky|fixed/.test(getComputedStyle(e).position));
+  const top = Math.max(0, ...bars.map((e) => e.offsetHeight + (parseFloat(getComputedStyle(e).top) || 0)));
+  books.style.setProperty('--books-jump-top', `${top}px`);
+  books.style.setProperty('--books-stick', `${(getComputedStyle(row).position === 'sticky' ? top + row.offsetHeight : 0) + 8}px`);
+  markJump();
+}
+/** Marks the section being read in the jump row: the last whose top is above the line just under the row. */
+function markJump(): void {
+  const row = document.getElementById('books-jump');
+  if (!row) return;
+  const line = row.getBoundingClientRect().bottom + 12;
+  const tops = [...row.querySelectorAll<HTMLElement>('button')].map((b) => b.id.replace(/^jump-/, '')).map((id) => ({ id, top: document.getElementById(id)?.getBoundingClientRect().top ?? Infinity }));
+  // At the page's foot every later section is in view: the last one reached is the one being read.
+  const foot = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+  const at = foot && window.scrollY > 0 ? tops.filter((t) => t.top < window.innerHeight).at(-1)?.id ?? null : currentSection(tops, line);
+  for (const b of row.querySelectorAll<HTMLElement>('button')) {
+    if (b.id === `jump-${at}`) { b.setAttribute('aria-current', 'true'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else b.removeAttribute('aria-current');
+  }
+}
+let jumpFrame = 0;
+try {
+  window.addEventListener('scroll', () => { if (!jumpFrame) jumpFrame = requestAnimationFrame(() => { jumpFrame = 0; markJump(); }); }, { passive: true });
+  window.addEventListener('resize', () => fitBooksJump());
+} catch { /* no window */ }
 
 /** The Books' Records section, landed on from the paper's record line (D162 part 2). */
 function openRecords(scope: 'season' | 'all' = recordScope): void {
