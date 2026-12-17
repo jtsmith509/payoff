@@ -18226,6 +18226,102 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.w1440.weekCol && out.w1440.line === '' && out.w1440.fits && errors.length === 0;
     check(ok, `the TV ledgers sort and show the latest 10 broadcasts (${JSON.stringify(out)})`);
   }
+  // 294. Every Books ledger fits from 320 px (Version 228). On Road at the year's end (a town's history open, the
+  // occupancy table open) and on Channel 6 at week 38 (Who draws where, the TV tables), at 320, 360, 375, 390 and 430 px
+  // every table under the Books fits its box and the page, and nothing in a cell runs out of it. At 390 px the Circuit
+  // returns put the ticket under the house strip, the forecast under the night, and (with no main event shared) the main
+  // event on a row of its own; at 1440 px they keep their columns, the payroll its three and the draws table its four.
+  {
+    const out = { road: {}, c6: {} };
+    const TABLES = '.visits-table, #books-table, #payroll-table, #occupancy-rows, #tv-table, #tv-all, #draws-table, #lineage-table, #years-table, #books-records table';
+    const fitAll = async (page, w) => {
+      await page.setViewportSize({ width: w, height: 844 });
+      await page.waitForTimeout(250);
+      return page.evaluate((sel) => {
+        const inside = (a, b) => a.left >= b.left - 0.5 && a.right <= b.right + 0.5;
+        const shown = (e) => e.getClientRects().length > 0;
+        const bad = [];
+        const tables = [...document.querySelectorAll('#view-books ' + sel.split(', ').join(', #view-books '))].filter(shown);
+        for (const t of tables) {
+          const name = t.id || t.className.split(' ')[0], box = t.closest('.scroll') ?? t.parentElement;
+          if (t.scrollWidth > t.clientWidth + 1 || box.scrollWidth > box.clientWidth + 1) bad.push(`${name}:wide ${t.scrollWidth}/${box.clientWidth}`);
+          for (const c of t.querySelectorAll('td, th')) {
+            if (!shown(c)) continue;
+            if (c.scrollWidth > c.clientWidth + 1) { bad.push(`${name}:cell ${c.textContent.trim().slice(0, 24)}`); continue; }
+            const cb = c.getBoundingClientRect();
+            const out = [...c.querySelectorAll('*')].find((e) => shown(e) && e.tagName !== 'title' && !inside(e.getBoundingClientRect(), cb));
+            if (out) bad.push(`${name}:spill ${out.textContent.trim().slice(0, 24)}`);
+          }
+        }
+        return { n: tables.length, names: tables.map((t) => t.id || t.className.split(' ')[0]), bad: [...new Set(bad)].slice(0, 12), page: document.documentElement.scrollWidth <= innerWidth };
+      }, TABLES);
+    };
+    const sweep = async (page) => { const r = {}; for (const w of [320, 360, 375, 390, 430]) r[w] = await fitAll(page, w); return r; };
+    // Road at the year's end.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await booksAtYearEnd(page);
+      const toggle = await page.raw.$('.visits-table .town-toggle');
+      if (toggle) await toggle.click();
+      if (await page.raw.$('#occupancy-table summary')) await page.click('#occupancy-table summary');
+      out.road.history = !!(await page.raw.$('.visits-table tr.history'));
+      out.road.fit = await sweep(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(250);
+      out.road.phone = await page.evaluate(() => {
+        const t = document.querySelector('.visits-table'), r = t.querySelector('tr.town-row');
+        const shown = (e) => !!e && e.getClientRects().length > 0;
+        const house = r.querySelector('td.house'), strip = house?.firstElementChild, tick = house?.querySelector('.ph-only');
+        const when = r.querySelector('td.when'), btn = when?.querySelector('button'), fc = when?.querySelector('.ph-only');
+        const heads = [...t.rows[0].cells].map((c) => c.textContent);
+        const mainCol = heads.includes('Main event');
+        const next = r.nextElementSibling;
+        return { tick: shown(tick) && tick.getBoundingClientRect().top >= strip.getBoundingClientRect().bottom - 1 ? tick.textContent : '',
+          fc: !heads.includes('Office forecast') || (shown(fc) && fc.getBoundingClientRect().top >= btn.getBoundingClientRect().bottom - 1), mainCol,
+          ph: !mainCol || (!!next && next.matches('tr.ph-row') && shown(next) && next.cells.length === 1 && next.cells[0].colSpan === [...r.cells].filter(shown).length && next.textContent.includes(' vs ')) };
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.waitForTimeout(250);
+      out.road.wide = await page.evaluate(() => ({ heads: [...document.querySelector('.visits-table').rows[0].cells].filter((c) => c.getClientRects().length).map((c) => c.textContent).join(),
+        phRows: [...document.querySelectorAll('.visits-table tr.ph-row')].filter((r) => r.getClientRects().length).length,
+        payroll: [...document.querySelector('#payroll-table').rows[0].cells].length }));
+      out.road.errors = errors; await ctx.close();
+    }
+    // Channel 6 at week 38.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.click('#playtests summary');
+      await page.click('#playtest-open-c6-w38');
+      await page.waitForSelector('#test-banner', { timeout: 240000 });
+      await page.click('#tab-books');
+      await page.waitForSelector('#view-books', { timeout: 10000 });
+      out.c6.fit = await sweep(page);
+      // Where the nights don't share a main event, on a phone each visit has a row of its own for it; where they do, none.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(250);
+      out.c6.ph = await page.evaluate(() => {
+        const shown = (e) => !!e && e.getClientRects().length > 0;
+        const rows = [...document.querySelectorAll('.visits-table tr.town-row, .visits-table tr.history')].filter(shown);
+        return { rows: rows.length, none: !document.querySelector('.visits-table tr.ph-row'), ok: rows.every((r) => { const n = r.nextElementSibling; return !!n && n.matches('tr.ph-row') && shown(n) && n.cells[0].colSpan === [...r.cells].filter(shown).length && / vs |—/.test(n.textContent); }) };
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.waitForTimeout(250);
+      out.c6.draws = await page.evaluate(() => [...(document.querySelector('#draws-table')?.rows[0]?.cells ?? [])].filter((c) => c.getClientRects().length).length);
+      out.c6.wide = await page.evaluate(() => ({ heads: [...document.querySelector('.visits-table').rows[0].cells].filter((c) => c.getClientRects().length).map((c) => c.textContent).join(),
+        phRows: [...document.querySelectorAll('.visits-table tr.ph-row')].filter((r) => r.getClientRects().length).length }));
+      out.c6.errors = errors; await ctx.close();
+    }
+    const fits = (f) => Object.values(f).every((x) => x.bad.length === 0 && x.page && x.n >= 3);
+    const ok = fits(out.road.fit) && fits(out.c6.fit) && out.road.fit[320].names.includes('visits-table') && out.road.fit[320].names.includes('payroll-table')
+      && out.c6.fit[320].names.includes('draws-table') && out.c6.fit[320].names.includes('tv-table') && out.road.history
+      && /^\$\d/.test(out.road.phone.tick) && out.road.phone.fc && out.road.phone.ph
+      && /^Town,Night,House,Ticket(,Office forecast)?(,Main event)?$/.test(out.road.wide.heads) && out.road.wide.phRows === 0 && out.road.wide.payroll === 3 && out.c6.draws === 4
+      && out.c6.ph.rows > 0 && (/,Main event$/.test(out.c6.wide.heads) ? out.c6.ph.ok : out.c6.ph.none) && out.c6.wide.phRows === 0
+      && out.road.errors.length === 0 && out.c6.errors.length === 0;
+    check(ok, `every Books ledger fits from 320 px (${JSON.stringify(out)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

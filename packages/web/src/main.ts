@@ -6440,7 +6440,7 @@ function payrollTable(): HTMLElement | null {
       h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, `${g.year ? yearName(g.year.year) : '—'}${g.year ? ' so far' : ''}`), h('th', { class: 'r' }, 'Last year')),
       labels.map((k, i) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: money.has(i) ? 'r num' : 'r' }, a[i]!), h('td', { class: `${money.has(i) ? 'r num' : 'r'} note` }, b[i]!))))),
     dealsLine(now ?? prevYear),
-    h('p', { class: 'note' }, 'Guarantees are paid every week a wrestler works, booked or not; payoffs are his points\' share of each night\'s gate.'));
+    h('p', { class: 'note' }, 'Guarantees are paid every week a wrestler works, booked or not; payoffs are a share of each night\'s gate, by the wrestler\'s points.'));
 }
 
 /** The year's biggest raise to someone already here, beside the newest signing's deal (D160): what keeping costs against what a newcomer costs. */
@@ -7762,27 +7762,34 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   const cells = (t: string, r: WeekReport, n: WeekReport['nights'][number]) => {
     const f = forecasts ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
     const m = n.matches.find((x) => x.slot === 'main');
+    // On a phone (Version 228) the ticket goes under the house strip and the forecast under the night; the main event, when
+    // the nights don't share one, goes on a row of its own under the visit (mainRow).
+    const fc = () => f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—';
     return [
-      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: () => openWeekNight(r.week, n.day) }, nightLabel(r.week, n.day as Weekday))),
+      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: () => openWeekNight(r.week, n.day) }, nightLabel(r.week, n.day as Weekday)),
+        forecasts ? h('span', { class: 'ph-only note fc-line' }, fc()) : null),
       // The house as a strip (spec §4): the actual fill, the office's range for it as the bracket where the level shows one.
-      h('td', { class: 'house' }, fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week)),
-      h('td', { class: 'r num' }, price(visitPrice(r, n))),
-      forecasts ? h('td', { class: 'fc num' }, f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—') : null,
-      shared ? null : h('td', { class: 'main' }, m ? [`${m.a} vs ${m.b}`, m.critic !== null ? h('span', { class: 'note' }, ` · ${starText(q4(m.critic))}`) : null] : h('span', { class: 'note' }, '—')),
+      h('td', { class: 'house' }, fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week),
+        h('span', { class: 'ph-only note num' }, price(visitPrice(r, n)))),
+      h('td', { class: 'r num wide-only' }, price(visitPrice(r, n))),
+      forecasts ? h('td', { class: 'fc num wide-only' }, fc()) : null,
+      shared ? null : h('td', { class: 'main wide-only' }, mainText(m)),
     ];
   };
+  const mainText = (m: WeekReport['nights'][number]['matches'][number] | undefined) => m ? [`${m.a} vs ${m.b}`, m.critic !== null ? h('span', { class: 'note' }, ` · ${starText(q4(m.critic))}`) : null] : h('span', { class: 'note' }, '—');
+  const mainRow = (n: WeekReport['nights'][number]) => shared ? [] : [h('tr', { class: 'ph-row' }, h('td', { colspan: '3', class: 'main' }, mainText(n.matches.find((x) => x.slot === 'main'))))];
   const history = per.some((x) => x.visits.length > 1);
   const nights = ['', 'one', 'both', 'all three', 'all four', 'all five', 'all six'][latest.length] ?? `all ${latest.length}`;
   return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { booksTowns = null; openTowns.clear(); focusAfter = 'books-visits-title'; render(); } }, 'Show all the circuit') : null,
     h('p', { class: 'ledger-said', id: 'books-visits-said' }, said),
     h('div', { class: 'scroll' }, h('table', { class: 'visits-table ledger-table' },
-      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), h('th', { class: 'r' }, 'Ticket'), forecasts ? h('th', {}, 'Office forecast') : null, shared ? null : h('th', {}, 'Main event')),
+      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), h('th', { class: 'r wide-only' }, 'Ticket'), forecasts ? h('th', { class: 'wide-only' }, 'Office forecast') : null, shared ? null : h('th', { class: 'wide-only' }, 'Main event')),
       per.flatMap(({ t, visits }) => {
         const open = openTowns.has(t), earlier = visits.length - 1;
         const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); focusAfter = `visits-town-${slug(t)}`; render(); } },
           t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : t;
-        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)),
-          ...(open ? visits.slice(1).map(({ r, n }) => h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n))) : [])];
+        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)), ...mainRow(visits[0]!.n),
+          ...(open ? visits.slice(1).flatMap(({ r, n }) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n)), ...mainRow(n)]) : [])];
       }))),
     h('p', { class: 'note' }, shared ? [h('span', { class: 'label' }, `Main event on ${nights} nights `), mains[0]!, '. '] : null,
       `Open a night for its card${history ? '; a town with earlier visits opens its history' : ''}.`));
@@ -9151,7 +9158,7 @@ function drawsPanel(): HTMLElement | null {
   const both = draw && breakout && w.wrestlers[draw]?.status === 'active' && w.wrestlers[breakout]?.status === 'active';
   const vs = both ? w.towns.map((t) => ({ t, c: compareDraws(w, C, breakout!, draw!, t.id) })).filter((x) => x.c) : [];
   return h('div', { class: 'stack', id: 'draws' },
-    h('p', { class: 'note' }, 'Each town\'s best main events this week: the wrestler, his best opponent there, and what the town knows of them from television. Heat sells everywhere; what a town has watched on the set sells only where the signal reaches.'),
+    h('p', { class: 'note' }, 'Each town\'s best main events this week: the wrestler, the best opponent there, and what the town knows of them from television. Heat sells everywhere; what a town has watched on the set sells only where the signal reaches.'),
     h('div', { class: 'scroll' }, h('table', { class: 'ledger-table', id: 'draws-table' },
       h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Signal'), h('th', {}, 'Best main event'), h('th', {}, 'Next')),
       draws.map((d) => {
