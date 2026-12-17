@@ -9038,11 +9038,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       ids ??= await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('payoff-road-to-december')).scenario; return { v: x.visitor, p: x.prospect, c: x.champion }; });
     }
     await page.waitForSelector('#end-goals', { timeout: 120000 });
-    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
+    // A win leads with its route; the routes it didn't need read as other routes, not failures (Version 229).
+    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent),
+      goals: document.querySelectorAll('#end-goals .goal').length, miss: document.querySelectorAll('#end-goals .goal.miss').length, other: [...document.querySelectorAll('#end-goals .goal.other')].map((g) => g.textContent),
+      route: document.querySelector('#end-route')?.textContent ?? '' }));
+    const routeOk = end.goals === 3 && end.miss === 0 && end.other.length === 2 && end.other.every((t) => /^·Another route: /.test(t)) && /^Won through /.test(end.route) && (approach !== 'town' || /Millbrook/.test(end.route));
     const want = { money: /His dates net \$4,500 more/, star: /A local who faced him headlines/, town: /A Millbrook Saturday of its own/ }[approach];
     const heading = { money: /money/, star: /a local star/, town: /Millbrook crowd/ }[approach];
     const firstMin = Number((seen.first?.minutes ?? '').replace('minutes-', ''));
-    check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0
+    check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && routeOk && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0
       && (approach !== 'star' || (/the booker's call: None/.test(seen.first?.stip ?? '') && seen.first?.minutes === seen.first?.call && firstMin > 0 && firstMin < 20)),
       `Three Saturdays' ${approach} approach, played through the page on territory 2, meets its own ending and no other (${JSON.stringify({ top, end, seen })})`);
     await ctx.close();
@@ -9388,9 +9392,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForSelector('#end-goals', { timeout: 120000 });
       const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '',
         met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent), all: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
-        net: document.querySelector('#acct-net td')?.textContent ?? '' }));
+        net: document.querySelector('#acct-net td')?.textContent ?? '',
+        // The floor every ending needs stands apart, first; a win leads with its route, and nothing it won is a failure (Version 229).
+        common: document.querySelector('#end-goals > .goal:first-child')?.id === 'end-common' && !!document.querySelector('#end-common.goal.met'),
+        miss: document.querySelectorAll('#end-goals .goal.miss').length, route: document.querySelector('#end-route')?.textContent ?? '' }));
       const s = await saved(page);
-      const ok = end.met.some((m) => r.want.test(m)) && end.met.some((m) => /The Classic grosses/.test(m)) && r.not.every((x) => !end.met.some((m) => x.test(m)))
+      const ok = end.met.some((m) => r.want.test(m)) && end.met.some((m) => /The Classic grosses/.test(m)) && end.common && end.miss === 0 && /^Won through /.test(end.route) && end.all.length >= 4 && r.not.every((x) => !end.met.some((m) => x.test(m)))
         && (r.air !== 'prospect' || (aired.weeks > 0 && aired.prospectTalked > 0 && (aired.outlooked === 0 || aired.outMoved > 0))) && (r.air !== 'stars' || (aired.main === aired.weeks && aired.weeks > 0))
         && (r.market ? s.world.bids?.market?.week === 50 : !s.world.bids?.market) && errors.length === 0;
       check(ok, `Television Bids' ${r.key} ending, played through the page on territory 21, meets its own ending (${JSON.stringify({ prospect, aired, refused, end, errors })})`);

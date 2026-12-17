@@ -81,6 +81,8 @@ import { callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { feudsHelp, talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
+import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
+import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
 import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
@@ -14980,6 +14982,21 @@ function beltEnd(): HTMLElement[] {
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
+/**
+ * An ending with routes (Version 229): the goal every ending needs first, apart; then each route as won (✓), another route
+ * a win didn't need (·), or missed (✗) in a loss. `text` gives a goal's line; `names` the route a win came through.
+ */
+function routeGoals(v: ScenarioVerdict, routes: readonly string[], common: readonly string[], text: (y: GoalResult) => string, names: (id: string) => string): { goals: HTMLElement; route: HTMLElement | null } {
+  const r = routeRows(v, routes, common);
+  const mark: Record<RouteRole, [string, string]> = { won: ['met', '✓'], other: ['other', '·'], missed: ['miss', '✗'] };
+  return {
+    goals: h('div', { class: 'goals', id: 'end-goals' },
+      r.common.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}`, id: 'end-common' }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, `Every ending needs: ${text({ ...y, label: y.label.replace(/ \(every ending needs it\)$/, '') })}`))),
+      r.rows.map(({ goal, role }) => h('div', { class: `goal ${mark[role][0]}` }, h('i', {}, mark[role][1]), h('span', {}, role === 'other' ? `Another route: ${text(goal)}` : text(goal))))),
+    route: v.won && r.won.length ? h('p', { class: 'end-route', id: 'end-route' }, wonThrough(r.won.map((y) => names(y.id)))) : null,
+  };
+}
+
 /** Three Saturdays' finale (D192): what he left behind, his three dates by the books, the Saturday after; then the last week. */
 function satEnd(): HTMLElement[] {
   const g = game!, v = g.verdict!, seed = g.world.identity.seed, sc = g.scenario, x = barsOf(THREE_SATURDAYS, g.world);
@@ -14992,12 +15009,15 @@ function satEnd(): HTMLElement[] {
   const left = [met('money') ? 'money' : null, met('star') ? 'a local star' : null, met('town') ? `a ${townAtIndex(g.world, x.townIndex)?.name ?? 'second'} crowd` : null].filter((y): y is string => !!y);
   const heading = folded ? 'The promotion went out of business' : v.won ? `He left ${listNames(left)} behind` : 'He came, drew and went';
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - sc.startCash;
+  const town = townAtIndex(g.world, x.townIndex)?.name ?? 'the second town';
+  const ends = routeGoals(v, ['money', 'star', 'town'], [], (y) => `${y.label}: ${folded ? 'never reached' : y.detail}`, (id) => (id === 'money' ? 'the money' : id === 'star' ? 'a local star' : town));
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      ends.route,
       h('p', { class: 'event-title', id: 'end-event' }, `${x.title} · ${nameOf(sc.visitor)} · ${g.world.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the summer'}.`) : null,
       !folded ? h('div', { class: 'headline-stats' },
@@ -15012,7 +15032,7 @@ function satEnd(): HTMLElement[] {
           h('td', { class: 'r num' }, dollars(d.gate)), h('td', { class: 'r num' }, dollars(d.fee)), h('td', { class: `r num ${d.net >= 0 ? '' : 'bad'}` }, `${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))}`))),
         ((t) => h('tr', { class: 'total', id: 'end-dates-total' }, h('th', { scope: 'row' }, 'His run'), h('td', {}, ''), h('td', { class: 'r num' }, t.attendance.toLocaleString('en-US')), h('td', { class: 'r num' }, dollars(t.gate)), h('td', { class: 'r num' }, dollars(t.fee)),
           h('td', { class: `r num ${t.net >= 0 ? '' : 'bad'}` }, `${t.net < 0 ? '−' : ''}${dollars(Math.abs(t.net))}`)))(dates.reduce((a, d) => ({ attendance: a.attendance + d.attendance, gate: a.gate + d.gate, fee: a.fee + d.fee, net: a.net + d.net }), { attendance: 0, gate: 0, fee: 0, net: 0 })))) : null,
-      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}` }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, `${y.label}: ${folded ? 'never reached' : y.detail}`)))),
+      ends.goals,
       unsavedPanel(),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
@@ -15638,19 +15658,22 @@ function bidsEnd(): HTMLElement[] {
   const deal = !b?.chosen || b.chosen.offer === 'local' ? 'Channel 6' : offerName(b.chosen.offer);
   const heading = folded ? 'The promotion went out of business' : v.won ? `The deal left ${listNames(left)}` : met('house') ? 'The Classic held, but the deal didn\'t pay' : 'The air gave the Classic away';
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
+  const ends = routeGoals(v, ['money', 'face', 'market'], ['house'], (y) => (y.id === 'face' ? `${faceGoalName()}: ${folded ? 'never reached' : faceGoalLine()}` : `${y.label}: ${folded ? 'never reached' : y.detail}`),
+    (id) => (id === 'money' ? 'the money' : id === 'face' ? 'a face across the towns' : w.market?.name ?? 'the new market'));
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      ends.route,
       h('p', { class: 'event-title', id: 'end-event' }, `${x.title} · ${Cap(deal)} · ${w.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}.`) : null,
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-classic' }, h('span', { class: 'label' }, 'The Classic'), classicNight ? [h('b', { class: `num ${met('house') ? 'good' : 'bad'}` }, dollars(classicNight.gate)), h('span', { class: 'note num' }, `${classicNight.attendance.toLocaleString('en-US')} of ${classicNight.capacity.toLocaleString('en-US')}; the line ${dollars(classicFloorGate(sc))}`)] : h('span', { class: 'note' }, 'not run')),
         h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'The money'), h('b', { class: `num ${met('money') ? 'good' : ''}` }, signed(net)), h('span', { class: 'note num' }, `${signed(run)} over the run${after.weeks ? `, ${signed(after.net)} from ${after.weeks} guaranteed weeks` : ''}; ${dollars(x.money)} wanted`)),
         h('div', { id: 'end-deal' }, h('span', { class: 'label' }, 'The deal'), h('b', {}, Cap(deal)), h('span', { class: 'note' }, b?.counter ? `countered for ${termName(b.counter.offer, b.counter.term)}: ${b.counter.agreed ? 'agreed' : 'refused'}` : 'no counter'))) : null,
-      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}` }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, y.id === 'face' ? `${faceGoalName()}: ${folded ? 'never reached' : faceGoalLine()}` : `${y.label}: ${folded ? 'never reached' : y.detail}`)))),
+      ends.goals,
       !folded ? h('div', { class: 'bids-paper' }, accountantReport(), listingsClip('end-listings', x.endWeek)) : null,
       unsavedPanel(),
       h('div', { class: 'row' },
