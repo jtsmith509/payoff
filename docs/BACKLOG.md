@@ -1216,3 +1216,9 @@ The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of 
 **Release 3, the Books on phones, is done** (I361, Version 228): a jump row pinned under the top bar on a phone, the occupancy and TV ledgers as long lists (sort, town or station, latest 10, Show all), and every Books table fitting from 320 px.
 
 **Open, for the refinement cycle:** Active feuds on phones (next: a purpose-built table with the sorts and filters the audit lists); a type scale; Contracts' Deal column split and its renames; near-equal forecasts behind a disclosure, with the plain sentence only where the forecasts support it; label proofreads; the Night-by-night Back button's position.
+
+## 98. Promotion Mode: an eight-season career from 1952 (raised 2026-12-17)
+
+An outside audit played all six storylines and proposed Promotion Mode: an eight-season career, 1952–1960, in which standalone storyline wins unlock features for new promotions. **Its five bugs are fixed** (I362, Version 229): the Vacant Belt's "first champion", Office edits dropped by Delegate and Play ahead, Road's headliner plan missing its last start week, winning verdicts that marked unneeded routes ✗, and Channel 6's Home goal stuck on the renewal (with the c6-w38 question's $7,000).
+
+**Open:** the design, with the owner, one question at a time, proved first on The First Champion path. The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer are Promotion Mode questions.

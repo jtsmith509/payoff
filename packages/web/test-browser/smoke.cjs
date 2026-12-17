@@ -8216,6 +8216,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
     }
     await runCards(page);
+    // The belt has a past (the jumped champion's reign), so its April winner is a new champion, not the first (the
+    // Promotion Mode audit, Version 229).
+    await page.waitForSelector('#ring-moment', { timeout: 120000, state: 'attached' }).catch(() => {});
+    const ring = await page.evaluate(() => ({ kind: document.querySelector('#ring-moment')?.dataset.kind ?? null, label: document.querySelector('#ring-moment .label')?.textContent ?? '' }));
     let holder = '';
     for (let k = 0; k < 40 && !(await page.$('.verdict')); k++) {
       if (await page.isVisible('dialog[open], [role="dialog"]').catch(() => false)) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); continue; }
@@ -8246,12 +8250,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && panel.vet.includes(vetName) && /the veteran, Star Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Star Power \d+ · a newcomer, \d+ short of the 500 May needs/.test(panel.pro)
       && panel.cands >= 3
       && april.week === '17' && /^To April's Saturday/.test(april.mast) && booked !== null && picked.startsWith(proName)
-      && holder === `${proName} holds the Heavyweight Championship`
+      && holder === `${proName} holds the Heavyweight Championship` && ring.kind === 'belt' && ring.label === 'A new champion'
       && /^(A champion the crowd paid to see|The belt is still vacant|A champion, but the slide went on|The slide went on|A champion, not yet a star|The gate recovered to \$[\d,]+, \$[\d,]+ short)$/.test(end.heading)
       && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Star Power 500 or more: /.test(end.goals[2])
       && /^May's Saturday\$[\d,]+[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Star Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
       && errors.length === 0,
-      `the Vacant Belt: New Game on Harbor City's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, holder, end, errors })})`);
+      `the Vacant Belt: New Game on Harbor City's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, ring, holder, end, errors })})`);
   }
   // 116. Feud premises on the page (D178, the leverage plan's slice 1b), in a sandbox (territory 3) on Normal. At the
   // Cards, Premises this week lists the booker's picks. Start a feud (D209) offers a pair's three premises with their fits;
@@ -9034,11 +9038,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       ids ??= await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('payoff-road-to-december')).scenario; return { v: x.visitor, p: x.prospect, c: x.champion }; });
     }
     await page.waitForSelector('#end-goals', { timeout: 120000 });
-    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
+    // A win leads with its route; the routes it didn't need read as other routes, not failures (Version 229).
+    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent),
+      goals: document.querySelectorAll('#end-goals .goal').length, miss: document.querySelectorAll('#end-goals .goal.miss').length, other: [...document.querySelectorAll('#end-goals .goal.other')].map((g) => g.textContent),
+      route: document.querySelector('#end-route')?.textContent ?? '' }));
+    const routeOk = end.goals === 3 && end.miss === 0 && end.other.length === 2 && end.other.every((t) => /^·Another route: /.test(t)) && /^Won through /.test(end.route) && (approach !== 'town' || /Millbrook/.test(end.route));
     const want = { money: /His dates net \$4,500 more/, star: /A local who faced him headlines/, town: /A Millbrook Saturday of its own/ }[approach];
     const heading = { money: /money/, star: /a local star/, town: /Millbrook crowd/ }[approach];
     const firstMin = Number((seen.first?.minutes ?? '').replace('minutes-', ''));
-    check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0
+    check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && routeOk && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0
       && (approach !== 'star' || (/the booker's call: None/.test(seen.first?.stip ?? '') && seen.first?.minutes === seen.first?.call && firstMin > 0 && firstMin < 20)),
       `Three Saturdays' ${approach} approach, played through the page on territory 2, meets its own ending and no other (${JSON.stringify({ top, end, seen })})`);
     await ctx.close();
@@ -9384,9 +9392,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForSelector('#end-goals', { timeout: 120000 });
       const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '',
         met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent), all: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
-        net: document.querySelector('#acct-net td')?.textContent ?? '' }));
+        net: document.querySelector('#acct-net td')?.textContent ?? '',
+        // The floor every ending needs stands apart, first; a win leads with its route, and nothing it won is a failure (Version 229).
+        common: document.querySelector('#end-goals > .goal:first-child')?.id === 'end-common' && !!document.querySelector('#end-common.goal.met'),
+        miss: document.querySelectorAll('#end-goals .goal.miss').length, route: document.querySelector('#end-route')?.textContent ?? '' }));
       const s = await saved(page);
-      const ok = end.met.some((m) => r.want.test(m)) && end.met.some((m) => /The Classic grosses/.test(m)) && r.not.every((x) => !end.met.some((m) => x.test(m)))
+      const ok = end.met.some((m) => r.want.test(m)) && end.met.some((m) => /The Classic grosses/.test(m)) && end.common && end.miss === 0 && /^Won through /.test(end.route) && end.all.length >= 4 && r.not.every((x) => !end.met.some((m) => x.test(m)))
         && (r.air !== 'prospect' || (aired.weeks > 0 && aired.prospectTalked > 0 && (aired.outlooked === 0 || aired.outMoved > 0))) && (r.air !== 'stars' || (aired.main === aired.weeks && aired.weeks > 0))
         && (r.market ? s.world.bids?.market?.week === 50 : !s.world.bids?.market) && errors.length === 0;
       check(ok, `Television Bids' ${r.key} ending, played through the page on territory 21, meets its own ending (${JSON.stringify({ prospect, aired, refused, end, errors })})`);
@@ -18393,6 +18404,140 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.archive.there && out.archive.after.open === true && out.archive.after.focus === 'tv-all-sort' && (out.archive.more === true || out.archive.more === 'none')
       && out.errors.length === 0 && out.archiveErrors.length === 0;
     check(ok, `the Books scroll freely above 760 px and the TV archive stays open (${JSON.stringify(out)})`);
+  }
+  // 296. A belt chosen at the Office survives Play ahead and Delegate (Version 229). Announced sooner, in the First Champion's
+  // opening week, the belt makes the Office an edit: Play ahead offers to keep it, doesn't stop again for the announcement,
+  // and the week's line names the belt chosen. On the tester's path, the belt renamed in the announcing week is kept by Delegate.
+  {
+    const harbor = (page) => page.evaluate(() => [...document.querySelectorAll('#commission-name option')].find((o) => o.value.startsWith('Harbor City'))?.value ?? null);
+    const out = {};
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-first-champion');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#commission-on');
+      const name = await harbor(page);
+      if (name) await page.selectOption('#commission-name', name);
+      await page.click('#play-ahead summary');
+      out.one = { name, keep: !!(await page.$('#play-keep')), go: !!(await page.$('#play-go')) };
+      if (out.one.keep) {
+        await page.click('#play-keep');
+        await page.waitForSelector('#recap', { timeout: 120000 });
+        out.one.stop = await page.textContent('#recap');
+        await deskOpen(page);
+        out.one.form = !!(await page.$('#commission'));
+      }
+      out.one.errors = errors;
+      await ctx.close();
+    }
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-first-champion');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await toWeek(page);
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+      out.two = { stop: await page.textContent('#recap') };
+      await deskOpen(page);
+      const name = await harbor(page);
+      out.two.name = name;
+      if (name) await page.selectOption('#commission-name', name);
+      out.two.keep = !!(await page.$('#keep-delegate'));
+      if (out.two.keep) {
+        await page.click('#keep-delegate');
+        await page.waitForSelector('#run-week', { timeout: 60000 });
+        await page.click('#run-week');
+        await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 120000 });
+        out.two.lines = await page.evaluate(() => document.querySelector('#title-lines, [id$="-title-lines"]')?.textContent ?? '');
+      }
+      out.two.errors = errors;
+      await ctx.close();
+    }
+    const belt = 'Harbor City Heavyweight Championship';
+    check(out.one.name === belt && out.one.keep && !out.one.go && !/the championship is announced this week/.test(out.one.stop ?? '') && (out.one.stop ?? '').includes(`announced the ${belt}`) && out.one.form === false
+      && /the championship is announced this week/.test(out.two.stop) && out.two.name === belt && out.two.keep && (out.two.lines ?? '').includes(`announced the ${belt}`)
+      && out.one.errors.length === 0 && out.two.errors.length === 0,
+      `a belt chosen at the Office survives Play ahead and Delegate (${JSON.stringify(out)})`);
+  }
+  // 297. Road's headliner warns on its last week to start (Version 229): a headliner storyline blocked by another feud stops
+  // Play ahead the week it comes due, as check 161 has it; pressed again with the other feud left running, the run stops
+  // once more before the last week it can start and still end at the Classic, not after it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    const opts = await page.$$eval('#play-target option', (os) => os.map((o) => [Number(o.value), o.textContent]));
+    const end = (opts.find(([, t]) => /Classic/.test(t)) ?? opts.filter(([, t]) => /big show/.test(t)).at(-1))[0];
+    const laid = await page.evaluate((E) => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      // Both stay past the Classic: a touring attraction, a pending departure or a deal ending on the way would take one of
+      // them off the roster and miss the storyline.
+      const stays = (w) => w?.status === 'active' && !w.attraction && !w.pendingDeparture && (w.deal?.endsWeek ?? Infinity) > E;
+      const roster = s.world.promotion.roster.filter((x) => stays(s.world.wrestlers[x]));
+      const feudOf = (x) => s.world.relationships.find((r) => r.program && (r.a === x || r.b === x));
+      const a = roster.find((x) => feudOf(x)), r = feudOf(a), other = r.a === a ? r.b : r.a;
+      const b = roster.find((y) => y !== a && y !== other && !feudOf(y)) ?? roster.find((y) => y !== a && y !== other);
+      const start = s.world.week + 2, id = `${a}-${b}-${E}`, beats = {};
+      for (let wk = start; wk <= E; wk++) beats[wk] = wk === E ? { winner: b, finish: 'clean' } : { winner: a, finish: 'dirty' };
+      s.scripts = [{ id, who: [a, b], start, end: E, beats, headliner: true }];
+      s.plans = [{ id: `script-${id}`, kind: 'end', who: [a, b], until: E, made: s.world.week + 1, headliner: true }];
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return { a, b, other, start };
+    }, end);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const stops = [];
+    // Other stops on the way (a plan's cards, a renewal) are pressed through, up to five presses, until the run reaches the
+    // storyline's last week to start or passes it.
+    for (let k = 0; k < 5 && !(stops.length > 1 && stops.at(-1).week >= end - 4); k++) {
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', String(end));
+      await page.click((await page.$('#play-go')) ? '#play-go' : '#play-office');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+      const text = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+      stops.push({ week: (await saved(page)).world.week + 1, stop: text.slice(text.indexOf('Paused') >= 0 ? text.indexOf('Paused') : Math.max(0, text.length - 200)) });
+      await page.click('#recap-close').catch(() => {});
+      if (await page.$('#plan-ask')) await page.click('#plan-anyway');
+    }
+    await ctx.close();
+    const last = stops.slice(1).find((x) => x.week >= end - 4);
+    check(stops[0].week === laid.start && /can't start\./.test(stops[0].stop)
+      && last?.week === end - 4 && /Paused before Week \d+.*: the last week .+ vs .+ can start and still end at the Classic\. .+ is still feuding with /.test(last.stop)
+      && errors.length === 0,
+      `a headliner blocked from starting stops Play ahead on its start week and again before its last week to start (${JSON.stringify({ laid, end, stops })})`);
+  }
+  // 298. Channel 6's renewal is done once the station answers, and Home leads with Week 38's gate (Version 229). On the
+  // week-38 save, answered, Home's goal tile names the big show's week, its $9,500 gross and what a sellout grosses at the
+  // price; the goals panel marks the renewal met and opens on the gate.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w38');
+    await page.waitForSelector('#test-banner', { timeout: 240000 });
+    // The prepared save is the booker's year to week 38: the station has answered by then (renewed or passed).
+    const status = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('payoff-test-')) ?? '') ?? 'null')?.world?.tv?.status ?? null);
+    await page.click('#tab-home');
+    await page.waitForSelector('#tile-goal', { timeout: 60000 });
+    const tile = (await page.textContent('#tile-goal')).replace(/\s+/g, ' ').trim();
+    await page.click('#tile-goal');
+    await page.waitForSelector('#tv-goals', { timeout: 10000 });
+    const goals = await page.evaluate(() => ({ first: document.querySelector('#tv-goals .goal:not(.done)')?.id ?? null,
+      renewal: document.querySelector('#tv-goal-renewal')?.className ?? null, gate: document.querySelector('#tv-goal-gate')?.textContent ?? '' }));
+    await ctx.close();
+    check(['renewed', 'passed'].includes(status) && /Week 38/.test(tile) && /\$9,500/.test(tile) && /paid needed|sellout grosses/.test(tile) && !/renewal/i.test(tile)
+      && goals.first === 'tv-goal-gate' && /\bdone\b/.test(goals.renewal ?? '') && /\$9,500/.test(goals.gate) && errors.length === 0,
+      `answered, Channel 6's Home tile and goals lead with Week 38's gate (${JSON.stringify({ status, tile, goals })})`);
   }
   await browser.close();
   server.close();

@@ -150,6 +150,9 @@ describe('the preview names what a title bout does to the belt', () => {
   it('says when it crowns a first champion', () => {
     expect(titleNote(m('B', 'clean'), null)).toBe(' · title match: a first champion');
   });
+  it('says a new champion when the empty belt has had one before (the Promotion Mode audit)', () => {
+    expect(titleNote(m('B', 'clean'), null, true)).toBe(' · title match: a new champion');
+  });
   it("says only 'title match' when the champion keeps it or the finish settles nothing", () => {
     expect(titleNote(m('A', 'clean'), 'A')).toBe(' · title match');
     expect(titleNote(m('B', 'dq'), 'A')).toBe(' · title match');

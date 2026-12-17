@@ -41,8 +41,11 @@ export interface RingMoment {
   ids: readonly [string, string];
   /** The move that took the deciding fall (a `MOVES` id), when the result recorded one. */
   fall?: string;
-  /** The belt's name, and the man he took it from (null: he won it vacant); only on a belt raise. */
-  title?: { name: string; from: string | null };
+  /**
+   * The belt's name, and the man he took it from (null: he won it vacant); only on a belt raise. `first`: the belt's first
+   * champion ever, not a vacancy filled again (the Promotion Mode audit: the Vacant Belt's winner was "A first champion").
+   */
+  title?: { name: string; from: string | null; first: boolean };
   house: House;
   /** Paid over capacity, 0–1. */
   fill: number;
@@ -129,7 +132,7 @@ export function ringMoment(r: WeekReport, reigns: readonly ReignFact[] = []): Ri
     const ids = idsOf(t.bout)!;
     return {
       key: `${r.week}:${night.day}:${t.bout.id ?? t.bout.slot}`, kind: 'belt', why: 'title', bout: t.bout, night, ids, winner: t.change.to, loser: ids[0] === t.change.to ? ids[1] : ids[0],
-      title: { name: t.change.title, from: t.change.from }, house, fill, reaction: reactionTo('belt', t.bout),
+      title: { name: t.change.title, from: t.change.from, first: t.change.from === null && !reigns.some((x) => x.won < r.week) }, house, fill, reaction: reactionTo('belt', t.bout),
     };
   }
   const main = night.matches.at(-1);

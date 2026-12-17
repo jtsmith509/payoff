@@ -96,6 +96,14 @@ export function validFeudDesk(x: unknown): x is FeudDesk {
 }
 
 /**
+ * The feuds a played week started (Version 229 review): pairs running after it that weren't before, as declarations. The
+ * cards rebuilt from a week's bouts carry no feud calls, so a plan check after the run reads its starts from here.
+ */
+export function startedThisWeek(before: readonly Relationship[], after: readonly Relationship[]): Array<{ a: string; b: string; by: 'owner' | 'booker' }> {
+  const was = new Set(before.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
+  return after.filter((r) => r.program && !was.has(pairKey(r.a, r.b))).map((r) => ({ a: r.a, b: r.b, by: r.program!.by === 'booker' ? 'booker' as const : 'owner' as const }));
+}
+/**
  * The week's cards with every booker declaration whose pair they don't book against each other taken out (D209): the
  * booker declares only a pair he books, so when the owner rebuilds or edits a card that split them, his call goes with
  * the bout. The owner's declarations stand; they needn't be booked this week.
@@ -150,13 +158,14 @@ export function feudBlockers(rels: readonly Relationship[], drops: ReadonlyArray
  * The owner's storylines due to start by `week` that can't (D209): active, started, not yet running, and blocked by
  * another feud of one of the pair. The page says so on the row and Play ahead stops for it.
  */
-export function blockedStarts(scripts: readonly FeudScript[], rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, week: number): Array<{ a: string; b: string; headliner?: true; blockers: FeudBlocker[] }> {
+export function blockedStarts(scripts: readonly FeudScript[], rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, week: number, minWeeks: number): Array<{ a: string; b: string; headliner?: true; blockers: FeudBlocker[]; lastStart: number }> {
   const running = new Set(rels.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
   return scripts.flatMap((s) => {
     const [a, b] = s.who;
     if (!scriptActive(s) || s.start > week || s.end < week || running.has(pairKey(a, b))) return [];
     const blockers = feudBlockers(rels, drops, a, b);
-    return blockers.length ? [{ a, b, ...(s.headliner ? { headliner: true as const } : {}), blockers }] : [];
+    // The last week it can start and still be built long enough to end at its show.
+    return blockers.length ? [{ a, b, ...(s.headliner ? { headliner: true as const } : {}), blockers, lastStart: s.end - minWeeks }] : [];
   });
 }
 

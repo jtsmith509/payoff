@@ -22,3 +22,12 @@ export function officeTalentAdvice(proposal: TalentPicks, draft: TalentPicks, na
   const moves = [sign, release].filter((x): x is string => !!x);
   return moves.length ? `The office would ${moves.join(' and ')}.` : null;
 }
+
+/**
+ * Whether the owner changed the Office's answer: a television answer always counts, and otherwise the two answers are
+ * compared whole, so the belt, the Saturday price, the visitor and the bids count too. Both answers must be built by the
+ * same builder, which writes its keys in a fixed order.
+ */
+export function officeEdited(mine: unknown, stans: unknown, television: boolean): boolean {
+  return television || JSON.stringify(mine) !== JSON.stringify(stans);
+}

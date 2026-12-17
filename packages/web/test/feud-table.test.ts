@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Relationship, WeekCards } from '@payoff/engine';
-import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, validFeudDesk } from '../src/feud-table';
+import { blockedStarts, startedThisWeek, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, validFeudDesk } from '../src/feud-table';
 import type { FeudScript } from '../src/plans';
 
 const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship => ({
@@ -178,13 +178,13 @@ describe('blockedStarts', () => {
   const script = (a: string, b: string, start: number, end: number, o: Partial<FeudScript> = {}): FeudScript => ({ id: `${a}-${b}-${end}`, who: [a, b], start, end, beats: {}, ...o });
   const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'booker' }) }), rel('c', 'r')];
   it("a storyline whose start has come, not yet running, that one feud each keeps from starting", () => {
-    expect(blockedStarts([script('c', 'r', 41, 51, { headliner: true })], rels, [], 41)).toEqual([{ a: 'c', b: 'r', headliner: true, blockers: [{ who: 'c', a: 'c', b: 't' }] }]);
+    expect(blockedStarts([script('c', 'r', 41, 51, { headliner: true })], rels, [], 41, 4)).toEqual([{ a: 'c', b: 'r', headliner: true, blockers: [{ who: 'c', a: 'c', b: 't' }], lastStart: 47 }]);
   });
   it('not before its start, nor once missed, nor once running, nor when the block is dropped this week', () => {
-    expect(blockedStarts([script('c', 'r', 43, 51)], rels, [], 41)).toEqual([]);
-    expect(blockedStarts([script('c', 'r', 41, 51, { state: 'missed' } as Partial<FeudScript>)], rels, [], 41)).toEqual([]);
-    expect(blockedStarts([script('c', 't', 41, 51)], rels, [], 41)).toEqual([]);
-    expect(blockedStarts([script('c', 'r', 41, 51)], rels, [{ a: 'c', b: 't' }], 41)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 43, 51)], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51, { state: 'missed' } as Partial<FeudScript>)], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([script('c', 't', 41, 51)], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51)], rels, [{ a: 'c', b: 't' }], 41, 4)).toEqual([]);
   });
 });
 
@@ -213,5 +213,14 @@ describe('the Feuds screen when it has little to show (audit pass 2)', () => {
     expect(statusWords('now', 8, 48, d, 'by December')).toEqual(['Eligible for a payoff', 'ready']);
     expect(statusWords('late', 8, 48, d, 'by December')).toEqual(['Not eligible by December', 'stale']);
     expect(statusWords('hold', 8, 48, d, 'by December')).toEqual(['On hold', 'peaking']);
+  });
+});
+
+describe('startedThisWeek (Version 229 review)', () => {
+  it('reads the feuds a played week started as its declarations, so a plan check after the run sees them', () => {
+    const before = [rel('a', 'b'), rel('c', 'd', { program: prog() })];
+    const after = [rel('a', 'b', { program: prog({ startWeek: 40, weeks: 0, how: 'declared', by: 'owner' }) }), rel('c', 'd', { program: prog() }), rel('e', 'f', { program: prog({ startWeek: 40, weeks: 0 }) })];
+    expect(startedThisWeek(before, after)).toEqual([{ a: 'a', b: 'b', by: 'owner' }, { a: 'e', b: 'f', by: 'owner' }]);
+    expect(startedThisWeek(after, after)).toEqual([]);
   });
 });
