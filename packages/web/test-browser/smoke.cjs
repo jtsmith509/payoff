@@ -345,8 +345,9 @@ function shimResults(page) {
   return page;
 }
 async function fresh(browser, init, opts = {}) {
-  // opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass).
-  const ctx = await browser.newContext(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : { viewport: { width: 1100, height: 900 } });
+  // opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass). opts.coarse: a 1024px touch screen
+  // that isn't a phone, so `(pointer: coarse)` holds at a desktop width (Version 227).
+  const ctx = await browser.newContext(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : opts.coarse ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: false } : { viewport: { width: 1100, height: 900 } });
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a newcomer.
   if (init) await ctx.addInitScript(init);
   // The match show is off in every check but its own ({ show: true }), as a player's Run would otherwise open it first.
@@ -17832,6 +17833,119 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok4 = goodDrawer(out.before) && !out.after.dialog && out.after.panel && out.after.focus !== 'BODY' && out.after.focus !== null;
     check(ok1 && ok2 && ok3 && ok4 && out.errors.length === 0,
       `Talent's width rule: a drawer at 768 and 999 px with the table beside it, Close to the row ${ok1}; at 1024 and 1440 the panel on Booking, All attributes uses the drawer and never opens it by a switch ${ok2}; a phone's full sheet ${ok3}; widening keeps the wrestler in the panel and the focus ${ok4} (${JSON.stringify(out)})`);
+  }
+  // 289. Touch targets (Version 227): on a 390 px phone, and on a 1024 px touch screen (a coarse pointer), the decision
+  // screens' controls are at least 44 px high and wide: Talent's chips, search, Sort and its direction, Filters, Rows and
+  // Compare, the view tabs and the sheet's or drawer's Close; Start a feud's Start; the matchups' Book; the finish cards
+  // and the falls score. Every miss is named.
+  {
+    const out = {};
+    const measure = (page, sels) => page.evaluate((ss) => {
+      const bad = []; let n = 0;
+      for (const s of ss) for (const e of document.querySelectorAll(s)) {
+        if (!e.getClientRects().length) continue;
+        n++;
+        const r = e.getBoundingClientRect();
+        if (r.height < 43.5 || r.width < 43.5) bad.push(`${e.id || s}:${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+      return { n, bad: [...new Set(bad)].slice(0, 12) };
+    }, sels);
+    for (const mode of ['phone', 'coarse']) {
+      const o = out[mode] = {};
+      const opts = mode === 'phone' ? { touch: true } : { coarse: true };
+      const narrow = mode === 'phone' ? { width: 390, height: 844 } : { width: 1024, height: 768 };
+      {
+        const { ctx, page, errors } = await fresh(browser, undefined, opts);
+        await scratchRun(page);
+        await page.click('#tab-roster'); await page.click('#talent-tab-roster');
+        await page.waitForSelector('#roster-board', { timeout: 10000 });
+        if (await page.$('#roster-board-filters[aria-expanded="false"]')) await page.click('#roster-board-filters');
+        o.roster = await measure(page, ['[id^="roster-board-chip-"]', '#roster-board input[type="search"]', '#roster-board-sort', '#roster-board-sort-dir', '#roster-board-filters',
+          '#roster-board-view-rows', '#roster-board-view-compare', '.talent-views .view-tab']);
+        if (mode === 'coarse') await page.click('#talent-view-all');
+        await page.click(mode === 'phone' ? '#roster-board .phone-rows > li .pr-line' : '#roster-board-body tr[data-id] td:nth-child(3)');
+        await page.raw.waitForSelector('dialog#talent-sheet[open]', { timeout: 10000 }).catch(() => null);
+        o.close = await measure(page, ['#talent-sheet-close']);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        await page.click('#tab-feuds');
+        await page.click('#feud-start');
+        await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+        o.start = await measure(page, ['[id^="feud-start-pick-"]']);
+        o.errors = errors; await ctx.close();
+      }
+      {
+        const { ctx, page, errors } = await fresh(browser, undefined, opts);
+        await newRun(page, 1);
+        await page.setViewportSize({ width: 1100, height: 900 });
+        await toFirstBig(page);
+        await page.setViewportSize(narrow);
+        await page.waitForTimeout(300);
+        o.matchups = await measure(page, ['#matchups [id^="match-"]']);
+        await page.setViewportSize({ width: 1100, height: 900 });
+        await page.waitForTimeout(300);
+        await feudMain(page);
+        await callFeud(page, true);
+        if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+        await page.click('#stip-falls');
+        if (await page.$('#change-finish')) await page.click('#change-finish');
+        await page.setViewportSize(narrow);
+        await page.waitForTimeout(300);
+        o.finish = await measure(page, ['#step-finish .ft-row']);
+        await page.click('#finish-clean');
+        await page.waitForSelector('#falls-score', { timeout: 10000 });
+        o.falls = await measure(page, ['#falls-score .chip']);
+        o.errors = errors; await ctx.close();
+      }
+    }
+    const groups = ['roster', 'close', 'start', 'matchups', 'finish', 'falls'];
+    const ok = ['phone', 'coarse'].every((m) => groups.every((g) => out[m][g]?.n > 0 && out[m][g].bad.length === 0) && out[m].errors.length === 0);
+    check(ok, `touch targets are 44 px on a phone and a touch screen (${JSON.stringify(out)})`);
+  }
+  // 290. The desktop guard (Version 227): at 1440 px with a mouse the decision screens are as before: the roster's chips
+  // inline and 24 to 30 px high with no Filters button, the panel beside the table on Booking, Start a feud's and the
+  // matchups' tables with their columns, and the finish table's head.
+  {
+    const out = {};
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await scratchRun(page);
+      await page.click('#tab-roster'); await page.click('#talent-tab-roster');
+      await page.waitForSelector('#roster-board', { timeout: 10000 });
+      out.chips = await page.evaluate(() => [...document.querySelectorAll('[id^="roster-board-chip-"]')].map((c) => ({ v: c.getClientRects().length > 0, h: Math.round(c.getBoundingClientRect().height) })));
+      out.filtersBtn = !!(await page.$('#roster-board-filters'));
+      if (await page.$('#talent-view-booking')) await page.click('#talent-view-booking');
+      await page.click('#roster-board-body tr[data-id] td:nth-child(3)');
+      await page.waitForTimeout(200);
+      out.panel = await page.evaluate(() => { const a = document.querySelector('aside#talent-panel'); return !!a && a.getBoundingClientRect().width > 200 && !document.querySelector('dialog[open]'); });
+      await page.click('#tab-feuds');
+      await page.click('#feud-start');
+      await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+      out.start = await page.evaluate(() => ({ table: !!document.querySelector('#feud-start-table-body table.sim-table'), cols: document.querySelectorAll('#feud-start-table-body thead th').length,
+        btn: Math.round(document.querySelector('[id^="feud-start-pick-"]')?.getBoundingClientRect().height ?? 0) }));
+      out.errors = errors; await ctx.close();
+    }
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await buildLoop(page);
+      await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+      out.matchups = await page.evaluate(() => ({ table: !!document.querySelector('#matchups-body table.sim-table'), cols: document.querySelectorAll('#matchups-body thead th').length,
+        btn: Math.round(document.querySelector('#matchups [id^="match-"]')?.getBoundingClientRect().height ?? 0) }));
+      await page.click('#matchups [id^="match-"]');
+      await page.raw.waitForSelector('#step-finish .ft-row', { timeout: 60000 });
+      out.finish = await page.evaluate(() => { const hd = document.querySelector('.finish-table .ft-head'); const r = document.querySelector('#step-finish .ft-row'); return { head: !!hd && hd.getClientRects().length > 0, row: Math.round(r?.getBoundingClientRect().height ?? 0) }; });
+      out.errors2 = errors; await ctx.close();
+    }
+    const ok = out.chips.length > 0 && out.chips.every((c) => c.v && c.h >= 24 && c.h <= 30) && !out.filtersBtn && out.panel
+      && out.start.table && out.start.cols === 5 && out.start.btn < 44 && out.matchups.table && out.matchups.cols === 7 && out.matchups.btn < 44
+      && out.finish.head && out.errors.length === 0 && out.errors2.length === 0;
+    check(ok, `the desktop at 1440 px is as before (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();
