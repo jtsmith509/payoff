@@ -46,7 +46,7 @@ export function useKey(key: string): void { autoKey = key === AUTO_KEY || key.st
 /** The key of the autosave in use. */
 export const autosaveKey = (): string => autoKey;
 /** In a test position's autosave. */
-const inTest = (): boolean => autoKey.startsWith(TEST_PREFIX);
+export const inTest = (): boolean => autoKey.startsWith(TEST_PREFIX);
 /** A promotion's autosave in use. */
 export const inPromotion = (): boolean => autoKey.startsWith(PROMO_PREFIX);
 /** The raw text of a test position's autosave, or null. */

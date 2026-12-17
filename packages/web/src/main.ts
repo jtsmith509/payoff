@@ -67,7 +67,8 @@ import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type Rou
 import { officeReportRows } from './office-report';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
-import { earnedFeatures, readWins, storyGate, type PlayerRecord } from './wins';
+import { canEarn, claimPending, earnedFeatures, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord } from './wins';
+import { verdictBand } from './verdict-band';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
@@ -103,11 +104,11 @@ import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type L
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf } from './places';
 import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
-import { PROMOTION, ROAD, SANDBOX, SCENARIOS, menuListed, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
+import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
-import { AUTO_KEY, LAST_KEY as LAST_GAME_KEY, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, migrateSandboxAutosave, newPromotionId, newSlotId, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
+import { AUTO_KEY, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, migrateSandboxAutosave, newPromotionId, newSlotId, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
@@ -1816,6 +1817,9 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     if (saved.dropped) startNotice = droppedNotice(saved.dropped);
     if (saved.rebuilt && !saved.rebuilt.seen) { startNotice = [startNotice, `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`].filter(Boolean).join(' '); if (saved.rebuilt.kept) startNotice += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) startNotice += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; saved.rebuilt.seen = true; }
     game = saved;
+    // A win the page closed on before it was handed to the record is granted now, once (Promotion Mode §7.3).
+    const owed = claimPending(saved, inTestNow());
+    if (owed) { try { grantWin(localStorage, owed); } catch { /* tried again next load */ } if (winsNow().wins[owed.story]) saved.award = 'granted'; }
     savedWeek = saved.world.week;
     planAsk = null;
     planAck = null;
@@ -2013,6 +2017,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       // The record book's facts (D162): a new run, and the opening roster's Star Power at the takeover or the draft's end.
       game.run = runRecordOf(game, 'new');
+      // The launch stamp (Promotion Mode): every new run but a test position carries it; only a stamped First Champion win earns.
+      if (testId === null && !inTest()) game.stamp = { release: 'pm1', at: Date.now() };
       if (promoId) game.promo = { id: promoId, begun: Date.now() };
       game.stars = sampleStars(undefined, world, world.week);
       savedWeek = null;
@@ -2659,9 +2665,27 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   badMinutes.clear();
   if (runDef().over(g.scenario, result.world)) {
     g.verdict = runDef().judge(g.scenario, result.world, result.events);
+    awardWin(g);
     screen = 'end';
   }
   return rep;
+}
+
+/** Whether this page is on a test position (a prepared position never earns). */
+const inTestNow = (): boolean => testId !== null || inTest();
+/**
+ * The First Champion's win (Promotion Mode §5.5): written when the verdict is final, before the finale draws. The save
+ * says `pending` first, so a closed page grants it on the next load; the wins record is tiny and is written even if the
+ * save was refused. `granted` only once the record holds it.
+ */
+function awardWin(g: Save): void {
+  if (!g.verdict?.won || !canEarn(g, inTestNow())) return;
+  g.award = 'pending';
+  save();
+  const win = claimPending(g, inTestNow());
+  if (!win) return;
+  try { grantWin(localStorage, win); } catch { /* blocked storage: it stays pending and is tried again on load */ }
+  if (winsNow().wins[win.story]) { g.award = 'granted'; save(); }
 }
 
 function commitWeek(result: TickResult): void {
@@ -3193,13 +3217,23 @@ function loadScreen(): HTMLElement[] {
     void f.text().then((text) => {
       let parsed: unknown;
       try { parsed = JSON.parse(text); } catch { loadNotice = `“${fileBase}” isn't a Payoff save.`; render(); return; }
+      // A progress file (Export progress): its wins merge into the record, and nothing else changes.
+      const prog = progressFile(parsed);
+      if (prog) {
+        let n = 0;
+        for (const w of Object.values(prog.wins)) if (w) { try { grantWin(localStorage, w); n++; } catch { /* full or blocked */ } }
+        loadNotice = n ? 'Progress imported. Wins already earned stay as they are.' : 'That progress file has no wins in it.';
+        focusAfter = 'load-notice'; render(); return;
+      }
       const i = infoOf(parsed);
       // The name it was saved and exported under, if it has one; else the file's name (D133).
       const name = i.name ?? fileBase;
       if (i.status !== 'ok' && i.status !== 'rebuild') { loadNotice = `“${name}” can't be imported: ${i.reason ?? 'it isn\'t a Payoff save'}.`; render(); return; }
       const s2 = loadParsed(parsed);
       if (typeof s2 === 'string') { loadNotice = `“${name}” can't be imported: ${s2}.`; render(); return; }
-      const { dropped: _d, ...clean } = s2;
+      // An imported save never earns: its stamp is dropped, and any award it carried (Promotion Mode §7.3).
+      const { dropped: _d, award: _award, ...kept } = s2;
+      const clean = stripStamp(kept);
       if (clean.rebuilt) clean.rebuilt = { ...clean.rebuilt, seen: true };
       loadNotice = writeSlot({ id: newSlotId('slot'), kind: 'slot', name, savedAt: Date.now() }, saveText(clean), heldBackups)
         ? `Imported “${name}”${clean.rebuilt ? `, rebuilt on this version from ${clean.rebuilt.from}` : ''}.` : 'There\'s no room left in this browser to keep that save. Delete an old save, then try again.';
@@ -3285,6 +3319,7 @@ function loadScreen(): HTMLElement[] {
     h('div', { class: 'load-foot' },
       // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
       h('label', { class: 'button-like import-label' }, 'Import a save file…', h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile })),
+      h('button', { id: 'export-progress', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, JSON.stringify(winsNow()), 'payoff-progress.json', (m) => { loadNotice = m; render(); }) }, 'Export progress'),
       h('div', { class: 'load-local' },
         h('p', { class: 'note', id: 'load-local' }, 'Saves are stored in this browser. Export one to keep it safe or to move it to another browser.'),
         h('details', { id: 'backup-help' }, h('summary', {}, 'How backups work'),
@@ -15047,6 +15082,42 @@ function endScreen(): HTMLElement[] {
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
+/** Start a game from a scenario's own New Game page, the finished run left saved behind (the band's buttons). */
+function toSetup(id: string, difficulty?: Difficulty): void {
+  game = null;
+  startGate = '';
+  roomShort = false;
+  chooseScenario(scenarioDef(id) ?? PROMOTION);
+  if (difficulty) setup.difficulty = difficulty;
+  screen = 'setup';
+  focusAfter = 'setup-title';
+  render();
+  window.scrollTo({ top: 0 });
+}
+/**
+ * The band on the First Champion's finale (Promotion Mode §5.5): what the run did for championships, and the way on.
+ * Only a stamped run's win is shown as earned; an imported or older save's win shows what the record already holds.
+ */
+function awardBand(): HTMLElement | null {
+  const g = game!, v = g.verdict!;
+  if (testId !== null || inTest()) return null;
+  const first = winsNow().wins['first-champion'];
+  if (v.won && !first) return null;
+  const rp = readReturn();
+  const returnTo = rp && readPromotion(rp.id) ? rp : undefined;
+  const earnedNow = !!first && g.stamp?.release === 'pm1' && first.at >= g.stamp.at;
+  const band = verdictBand({ won: v.won, ...(first ? { first } : {}), earnedNow, ...(returnTo ? { returnTo } : {}), storyLabel: FIRST_CHAMPION.title });
+  const go: Record<string, () => void> = {
+    'return': () => leaveFinale(() => { clearReturn(); loadAutoRow(PROMO_PREFIX + returnTo!.id); }),
+    'new-promotion': () => leaveFinale(() => toSetup(PROMOTION.id)),
+    'vacant': () => leaveFinale(() => toSetup(VACANT.id)),
+    'retry': () => leaveFinale(() => toSetup(g.scenario.id, level())),
+  };
+  return h('div', { class: 'msg stack', id: 'award-band', role: 'status' },
+    band.lines.map((l, i) => h('p', { class: i === 0 ? 'award-line' : 'note' }, l)),
+    h('div', { class: 'row' }, band.actions.map((a) => h('button', { id: `band-${a.id}`, onclick: go[a.id] }, a.label))));
+}
+
 /**
  * The First Champion's finale (D168): the verdict, the first champion's photograph from the office wall, the crowning's
  * house and the defense's, the money, the goals; then the last week night by night.
@@ -15067,6 +15138,7 @@ function championEnd(): HTMLElement[] {
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      awardBand(),
       t ? h('p', { class: 'event-title', id: 'end-event' }, `${t.name} · ${g.world.promotion?.name ?? ''}`) : null,
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the spring'}.`) : null,
       first ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', wallAttrs(), championPhoto(first, false, 'tw-new')),

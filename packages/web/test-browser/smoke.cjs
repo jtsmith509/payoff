@@ -728,6 +728,66 @@ async function sandboxRun(page, name = 'sandbox-week1-0.68.0.json') {
 async function firstChampionWin(page) {
   await page.evaluate(() => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: { 'first-champion': { story: 'first-champion', at: Date.UTC(2026, 11, 17), difficulty: 'standard', rulesVersion: 'x' } } })));
 }
+/**
+ * The First Champion played from New Game to its finale through the page (Promotion Mode, Task 6): the office accepts the
+ * belt at the April Saturday, the first pairing is booked on crowning night with a clean finish, and the third Saturday
+ * is delegated. `seed` is the territory (Customize); the run ends on the verdict.
+ */
+async function championRun(page, seed) {
+  await page.click('#new-game');
+  await page.click('#scenario-first-champion');
+  if (seed !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(seed)); }
+  await page.click('#start-scenario, #start-promotion');
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+  const ahead = async () => {
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+  };
+  await toWeek(page);
+  await toWeek(page);
+  await ahead();
+  await deskOpen(page);
+  await page.click('#confirm-owner');
+  await runCards(page);
+  await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+  await toWeek(page);
+  await page.waitForSelector('#champion-list');
+  await toWeek(page);
+  await ahead();
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  await toWeek(page);
+  await page.waitForSelector('#champion-list [id^="book-title-"]');
+  const pair = await page.$eval('#champion-list [id^="book-title-"]', (b) => b.id.replace('book-title-', '').split('-'));
+  await page.click('#champion-list [id^="book-title-"]');
+  await page.waitForSelector('#big-card.builder #step-winner', { timeout: 30000 });
+  await page.click(`#winner-${pair[0]}`);
+  if (await page.$('#change-finish')) await page.click('#change-finish');
+  await page.click('#finish-clean');
+  await page.click('#step-minutes .step-opt:has(.booker-call)');
+  await callFeud(page);
+  await page.click('#lock-bout');
+  await page.click('#complete-card');
+  await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+  await runCards(page);
+  await page.waitForSelector('#title-wall', { timeout: 120000 });
+  await page.keyboard.press('Escape');
+  await toWeek(page);
+  if (await page.$('#results-continue')) await page.click('#results-continue');
+  await page.waitForSelector('#tile-goal', { timeout: 60000 });
+  await toWeek(page);
+  await ahead();
+  for (let k = 0; k < 8 && !(await page.$('.verdict')); k++) {
+    if (await page.$('#run-week')) await page.click('#run-week');
+    else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+    else if (await page.$('#run-booker, #approve-run, #call-lock, #back-to-call')) await runCards(page);
+    await page.waitForSelector('.verdict, #run-week, #accept-rest, #run-booker, #approve-run', { timeout: 120000 });
+  }
+  await page.waitForSelector('.verdict', { timeout: 120000 });
+}
 async function scratchRun(page) {
   await page.click('#new-game');
   await page.click('#scenario-promotion-1952');
@@ -18715,6 +18775,119 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(roadBefore.backups.length === 3 && roadAfter.promos === 1 && !roadAfter.room && !!roadAfter.road && JSON.parse(roadAfter.road).scenario.id === 'road-to-december' && JSON.stringify(roadAfter.backups) === JSON.stringify(roadBefore.backups) && road.errors.length === 0,
       `a promotion starts beside a Road autosave holding three backups, and touches none of them (${JSON.stringify({ backups: roadBefore.backups.length, promos: roadAfter.promos, road: roadBefore.road.length })})`);
     await ctx.close();
+  }
+  // 302. The First Champion's win earns championships once (Promotion Mode release 1, Task 6). Seeds, found by playing
+  // territories 2 to 21 through championRun (the first pairing booked clean on crowning night, the third Saturday
+  // delegated): territory 3 wins on Normal (3.25★, cash up), territory 2 loses (2★). Won, the finale's band reads
+  // "Championships earned for new promotions. The Vacant Belt is now playable." and payoff-wins holds one first-champion;
+  // a reload on the finale keeps one win with the same date; the lost run's band reads "Championships still need a win."
+  // and the record is unchanged; the won save's export imports on a fresh browser and plays, but earns nothing (its stamp
+  // is dropped); Export progress and its re-import leave one win, and bring it to a fresh browser.
+  {
+    const WIN_SEED = 3, LOSS_SEED = 2;
+    const wins = (page) => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('payoff-wins')); } catch { return null; } });
+    const band = (page) => page.evaluate(() => document.querySelector('#award-band') ? [...document.querySelectorAll('#award-band p')].map((p) => p.textContent).join(' ') : null);
+    const { ctx, page, errors } = await fresh(browser);
+    // 1. Won: the band, one win, and the save marked granted.
+    await championRun(page, WIN_SEED);
+    const wonHead = await page.textContent('#desk-title');
+    const wonBand = await band(page);
+    const rec1 = await wins(page);
+    const win1 = rec1?.wins?.['first-champion'];
+    const save1 = await saved(page);
+    const actions1 = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
+    check(wonHead === 'The territory has its champion' && /^Championships earned for new promotions\. The Vacant Belt is now playable\. Normal · [A-Z][a-z]{2}\.? \d+, \d{4}$/.test(wonBand ?? '') && Object.keys(rec1?.wins ?? {}).join() === 'first-champion'
+      && win1.difficulty === 'standard' && typeof win1.at === 'number' && save1.award === 'granted' && save1.stamp?.release === 'pm1' && actions1.join() === 'band-new-promotion,band-vacant' && errors.length === 0,
+      `a won First Champion earns championships: the band, one win in payoff-wins, the save granted (${JSON.stringify({ wonHead, wonBand, win1, award: save1.award, actions1, errors })})`);
+    // 2. Reload on the finale: still one win, the same date, the same band.
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('.verdict', { timeout: 60000 });
+    const rec2 = await wins(page);
+    const band2 = await band(page);
+    check(Object.keys(rec2?.wins ?? {}).join() === 'first-champion' && rec2.wins['first-champion'].at === win1.at && !rec2.wins['first-champion'].also && band2 === wonBand && errors.length === 0,
+      `a reload on the finale keeps one win with the same date and the same band (${JSON.stringify({ at: rec2?.wins?.['first-champion']?.at === win1.at, band2 })})`);
+    // 3. The won save's export: Save As, Export to a file.
+    await page.click('#end-save-as');
+    await page.waitForSelector('#export-current');
+    const [dlSave] = await Promise.all([page.waitForEvent('download'), page.click('#export-current')]);
+    const dl302 = fs.mkdtempSync(path.join(require('os').tmpdir(), 'payoff-302-'));
+    const savePath = path.join(dl302, 'won-save.json');
+    await dlSave.saveAs(savePath);
+    const exportedSave = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+    await page.keyboard.press('Escape');
+    // 4. Try again on a seed that loses: the band says so, and the record (carried to a browser that holds the win) is unchanged.
+    await ctx.close();
+    const lost = await fresh(browser);
+    await lost.page.evaluate((r) => localStorage.setItem('payoff-wins', JSON.stringify(r)), rec1);
+    await lost.page.reload();
+    await lost.page.waitForSelector('#new-game');
+    await championRun(lost.page, LOSS_SEED);
+    const lostHead = await lost.page.textContent('#desk-title');
+    const lostBand = await band(lost.page);
+    const lostActions = await lost.page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
+    const rec3 = await wins(lost.page);
+    const save3 = await saved(lost.page);
+    check(lostHead === 'The first defense fell short' && lostBand?.startsWith('Championships still need a win.') && lostActions.join() === 'band-retry' && JSON.stringify(rec3) === JSON.stringify(rec1) && !save3.award && lost.errors.length === 0,
+      `a lost First Champion says Championships still need a win. and the record is unchanged (${JSON.stringify({ lostHead, lostBand, lostActions, same: JSON.stringify(rec3) === JSON.stringify(rec1), award: save3.award ?? null, errors: lost.errors })})`);
+    // Try again goes back to New Game on the same storyline, difficulty kept.
+    await lost.page.click('#band-retry');
+    await lost.page.waitForSelector('#start-scenario, #start-promotion');
+    const again = await lost.page.evaluate(() => ({ chosen: document.querySelector('input[name="scenario"]:checked')?.id, diff: document.querySelector('input[name="difficulty"]:checked')?.id }));
+    check(again.chosen === 'scenario-first-champion' && again.diff === 'difficulty-standard', `Try again opens New Game on The First Champion at the same difficulty (${JSON.stringify(again)})`);
+    await lost.ctx.close();
+    // 5. Import: the won save's file on a fresh browser plays and earns nothing; on the browser that holds the win it changes nothing.
+    const fresh2 = await fresh(browser);
+    await fresh2.page.click('#load-game');
+    await fresh2.page.waitForSelector('#import-file', { state: 'attached' });
+    await fresh2.page.setInputFiles('#import-file', savePath);
+    await fresh2.page.waitForSelector('#load-notice');
+    const imported = await fresh2.page.textContent('#load-notice');
+    const slotBtn = await fresh2.page.$('[id^="load-slot"]');
+    await slotBtn.click();
+    await fresh2.page.waitForSelector('.verdict', { timeout: 60000 });
+    const importedSave = await saved(fresh2.page);
+    const rec4 = await wins(fresh2.page);
+    check(/^Imported/.test(imported) && exportedSave.stamp?.release === 'pm1' && exportedSave.award === 'granted' && !importedSave.stamp && !importedSave.award && (rec4 === null || Object.keys(rec4.wins ?? {}).length === 0)
+      && !(await fresh2.page.$('#award-band')) && fresh2.errors.length === 0,
+      `a won save's export imports and plays on a fresh browser but earns nothing: its stamp and award are dropped (${JSON.stringify({ imported, stamp: importedSave.stamp ?? null, award: importedSave.award ?? null, rec4, errors: fresh2.errors })})`);
+    // 6. Export progress, and its re-import: one win on the browser that has it, and the win on a fresh browser.
+    const holder = await fresh(browser);
+    await holder.page.evaluate((r) => localStorage.setItem('payoff-wins', JSON.stringify(r)), rec1);
+    await holder.page.reload();
+    await holder.page.click('#load-game');
+    await holder.page.waitForSelector('#export-progress');
+    const [dlProg] = await Promise.all([holder.page.waitForEvent('download'), holder.page.click('#export-progress')]);
+    const progPath = path.join(dl302, 'payoff-progress.json');
+    await dlProg.saveAs(progPath);
+    const prog = JSON.parse(fs.readFileSync(progPath, 'utf8'));
+    await holder.page.setInputFiles('#import-file', progPath);
+    await holder.page.waitForSelector('#load-notice');
+    const recSame = await wins(holder.page);
+    const taker = await fresh(browser);
+    await taker.page.click('#load-game');
+    await taker.page.waitForSelector('#import-file', { state: 'attached' });
+    await taker.page.setInputFiles('#import-file', progPath);
+    await taker.page.waitForSelector('#load-notice');
+    const recNew = await wins(taker.page);
+    check(dlProg.suggestedFilename() === 'payoff-progress.json' && prog.schema === 1 && Object.keys(prog.wins).join() === 'first-champion' && JSON.stringify(recSame) === JSON.stringify(rec1)
+      && recNew?.wins?.['first-champion']?.at === win1.at && recNew.wins['first-champion'].route === win1.route && Object.keys(recNew.wins).length === 1 && holder.errors.length === 0 && taker.errors.length === 0,
+      `Export progress downloads payoff-progress.json; importing it again leaves one win, and a fresh browser takes the win (${JSON.stringify({ name: dlProg.suggestedFilename(), prog: Object.keys(prog.wins), recSame: JSON.stringify(recSame) === JSON.stringify(rec1), recNew })})`);
+    // 7. A full browser at the winning week: its save is refused (the story's key and the backups throw), and the win is still granted.
+    const full = await fresh(browser);
+    await full.page.evaluate(() => { const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k !== 'payoff-wins' && k.startsWith('payoff-') && !k.startsWith('payoff-seen') && k !== 'payoff-guide-done' && k !== 'payoff-match-show' && k !== 'payoff-last') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
+    await championRun(full.page, WIN_SEED);
+    const fullRec = await wins(full.page);
+    const fullWarn = !!(await full.page.$('#finale-warning'));
+    const fullBand = await band(full.page);
+    check(fullWarn && Object.keys(fullRec?.wins ?? {}).join() === 'first-champion' && /^Championships earned/.test(fullBand ?? '') && full.errors.length === 0,
+      `with the winning save refused for room, the win is still granted and the finale says it isn't saved (${JSON.stringify({ fullWarn, fullRec: Object.keys(fullRec?.wins ?? {}), fullBand, errors: full.errors })})`);
+    await full.ctx.close();
+    await holder.ctx.close();
+    await taker.ctx.close();
+    await fresh2.ctx.close();
+    fs.rmSync(dl302, { recursive: true, force: true });
   }
   await browser.close();
   server.close();
