@@ -1213,4 +1213,6 @@ The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of 
 
 **Release 2, decision screens on phones, is done** (I360, Version 227): Filters behind one button on a phone, phone rows for Start a feud and the matchups, the finishes as cards, Talent's drawer below 1000 px and in All attributes, 44 px targets on phones and touch screens, and Version 226's five deferred minors.
 
-**Open, for the refinement cycle:** the Books screens on phones (next: the ledgers, broadcasts and active feuds as purpose-built tables, with the sorts and filters the audit lists); a type scale; Contracts' Deal column split and its renames; near-equal forecasts behind a disclosure, with the plain sentence only where the forecasts support it; label proofreads; a jump list in the Books; the Night-by-night Back button's position.
+**Release 3, the Books on phones, is done** (I361, Version 228): a jump row pinned under the top bar on a phone, the occupancy and TV ledgers as long lists (sort, town or station, latest 10, Show all), and every Books table fitting from 320 px.
+
+**Open, for the refinement cycle:** Active feuds on phones (next: a purpose-built table with the sorts and filters the audit lists); a type scale; Contracts' Deal column split and its renames; near-equal forecasts behind a disclosure, with the plain sentence only where the forecasts support it; label proofreads; the Night-by-night Back button's position.

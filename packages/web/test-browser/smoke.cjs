@@ -18048,7 +18048,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForTimeout(450);
       const row = await rowBox();
       const at = await page.evaluate((x) => ({ focus: document.activeElement?.id ?? '', top: Math.round(document.getElementById(`${x}-title`).getBoundingClientRect().top),
-        current: [...document.querySelectorAll('#books-jump [aria-current="true"]')].map((b) => b.id), scrollMax: document.documentElement.scrollHeight - innerHeight - scrollY }), id);
+        current: [...document.querySelectorAll('#books-jump [aria-current="true"]')].map((b) => b.id), scrollMax: document.documentElement.scrollHeight - window.innerHeight - window.scrollY }), id);
       // A section near the page's end can't scroll its heading up to the row: it is in view below it.
       out.lands.push({ id, focus: at.focus === `${id}-title`, top: at.top, row: row?.bottom, ok: at.top >= row.bottom - 1 && (at.top < row.bottom + 60 || at.scrollMax < 2), current: at.current.join() === `jump-${id}` || at.scrollMax < 2 });
     }
@@ -18142,7 +18142,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const shown = (e) => !!e && e.getClientRects().length > 0;
         return { cols: [...r.cells].filter(shown).length, fits: t.scrollWidth <= box.clientWidth + 1 && box.scrollWidth <= box.clientWidth + 1,
           week: shown(r.querySelector('td .ph-only')) ? r.querySelector('td .ph-only').textContent : '', pct: [...r.querySelectorAll('td .ph-only')].filter(shown).map((e) => e.textContent).join('|'),
-          page: document.documentElement.scrollWidth <= innerWidth };
+          page: document.documentElement.scrollWidth <= window.innerWidth };
       });
     };
     out.w320 = await fit(320);
@@ -18211,7 +18211,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const shown = (e) => !!e && e.getClientRects().length > 0;
         const line = r.cells[1].querySelector('.ph-only');
         return { weekCol: shown(r.cells[0]), head: shown(t.rows[0].cells[0]), line: shown(line) ? line.textContent : '', first: r.cells[1].firstElementChild === line,
-          fits: t.scrollWidth <= box.clientWidth + 1 && box.scrollWidth <= box.clientWidth + 1, page: document.documentElement.scrollWidth <= innerWidth };
+          fits: t.scrollWidth <= box.clientWidth + 1 && box.scrollWidth <= box.clientWidth + 1, page: document.documentElement.scrollWidth <= window.innerWidth };
       });
     };
     out.w320 = await fit(320);
@@ -18253,7 +18253,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
             if (out) bad.push(`${name}:spill ${out.textContent.trim().slice(0, 24)}`);
           }
         }
-        return { n: tables.length, names: tables.map((t) => t.id || t.className.split(' ')[0]), bad: [...new Set(bad)].slice(0, 12), page: document.documentElement.scrollWidth <= innerWidth };
+        return { n: tables.length, names: tables.map((t) => t.id || t.className.split(' ')[0]), bad: [...new Set(bad)].slice(0, 12), page: document.documentElement.scrollWidth <= window.innerWidth };
       }, TABLES);
     };
     const sweep = async (page) => { const r = {}; for (const w of [320, 360, 375, 390, 430]) r[w] = await fitAll(page, w); return r; };
