@@ -10,6 +10,9 @@ describe('proposalDue', () => {
   it('is full at the introduction week for an earned promotion with no title', () => {
     expect(proposalDue({ career: earned, hasTitle: false, week: FIRST_CHAMPION_WINDOW.introduction, isBigShowWeek: false })).toBe('full');
   });
+  it('is null at the introduction week once Not yet is set', () => {
+    expect(proposalDue({ career: earned, hasTitle: false, week: 2, later: true, isBigShowWeek: false })).toBeNull();
+  });
   it('is null in week 3', () => {
     expect(proposalDue({ career: earned, hasTitle: false, week: 3, isBigShowWeek: false })).toBeNull();
   });

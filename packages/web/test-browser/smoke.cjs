@@ -19243,6 +19243,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#commission-later');
     const unchecked = await page.$eval('#commission-on', (i) => i.checked);
+    // Once put off, Week 2 no longer reads as due: no proposal priority line, and the note says it is filed.
+    const putOff = await page.evaluate(() => ({ prio: document.getElementById('office-priority')?.dataset.kind ?? null, note: document.getElementById('commission-note')?.textContent ?? '' }));
     await page.click('#confirm-owner');
     await runCards(page);
     await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
@@ -19252,17 +19254,59 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const letter = await page.evaluate(() => ({ text: document.getElementById('proposal-actions')?.closest('article.paper')?.innerText.replace(/\s+/g, ' ') ?? null, belt: !!document.getElementById('belt-actions') }));
     await page.click('#tab-home');
     await page.click('#play-ahead summary');
-    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[0].value));
     await page.click('#play-go');
     await page.waitForSelector('#recap', { timeout: 180000 });
     const stop = (await page.textContent('#recap')).replace(/\s+/g, ' ');
     await deskOpen(page);
+    await openOffice(page);
     const wk4 = await page.evaluate(() => ({ panel: !!document.getElementById('commission'), on: document.getElementById('commission-on')?.checked ?? null, note: document.getElementById('commission-note')?.textContent ?? '', prio: document.getElementById('office-priority')?.dataset.kind ?? null }));
     const g4 = await saved(page);
+    // The quiet proposal never stops Play ahead: from Week 4 the run goes past Week 8 with no stop for it.
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    await toWeek(page);
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 180000 });
+    const stop2 = (await page.textContent('#recap')).replace(/\s+/g, ' ');
+    const g9 = await saved(page);
     await ctx.close();
-    check(unchecked === false && !wk2.world.promotion?.title && wk2.promo.proposal === 'later' && /A belt for Harbor City\?/.test(letter.text ?? '') && !letter.belt
-      && g4.world.week === 3 && /Stan.s championship proposal is back/.test(stop) && wk4.panel && wk4.on === false && /again/.test(wk4.note) && !g4.world.promotion?.title && errors.length === 0,
-      `Not yet at Week 2 makes no belt, files the proposal under Letters, and Week 4's Office shows the quiet proposal (${JSON.stringify({ unchecked, letter, stop, wk4, week: g4.world.week, errors })})`);
+    check(unchecked === false && putOff.prio !== 'commission' && /Put off for now/.test(putOff.note) && !wk2.world.promotion?.title && wk2.promo.proposal === 'later' && /A belt for Harbor City\?/.test(letter.text ?? '') && !letter.belt
+      && g4.world.week === 3 && !/proposal|Stan proposes/.test(stop) && wk4.panel && wk4.on === false && /again/.test(wk4.note) && wk4.prio !== 'commission' && !g4.world.promotion?.title
+      && g9.world.week > 8 && !/Stan proposes|proposal is back/.test(stop2) && errors.length === 0,
+      `Not yet at Week 2 makes no belt and Week 2 stops reading as due; Play ahead never stops for the put-off proposal, Week 4's Office still shows its quiet panel, and the letter is filed (${JSON.stringify({ unchecked, putOff, letter, stop, wk4, week: g4.world.week, stop2: stop2.slice(-160), week9: g9.world.week, errors })})`);
+  }
+  {
+    // Unticking the box at Week 2 and confirming is a Not yet: the proposal is filed and returns quietly at Week 4.
+    const { ctx, page, errors } = await fresh(browser);
+    await firstChampionWin(page);
+    await page.reload();
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#commission-on');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    await toWeek(page);
+    const wk2 = await saved(page);
+    await page.click('#tab-inbox');
+    const filed = await page.evaluate(() => !!document.getElementById('proposal-actions'));
+    await page.click('#tab-home');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[0].value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 180000 });
+    await deskOpen(page);
+    await openOffice(page);
+    const wk4 = await page.evaluate(() => ({ panel: !!document.getElementById('commission'), on: document.getElementById('commission-on')?.checked ?? null, note: document.getElementById('commission-note')?.textContent ?? '' }));
+    await ctx.close();
+    check(!wk2.world.promotion?.title && wk2.promo.proposal === 'later' && filed && wk4.panel && wk4.on === false && /again/.test(wk4.note) && errors.length === 0,
+      `confirming Week 2 with the box unticked files the proposal, and it returns quietly at Week 4 (${JSON.stringify({ proposal: wk2.promo.proposal, filed, wk4, errors })})`);
   }
   // 305 (cont.). Delegating the Office at Week 2 of an earned promotion accepts Stan's proposal: the belt exists, crowned at Week 8.
   {

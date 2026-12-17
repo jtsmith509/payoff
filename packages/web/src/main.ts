@@ -216,7 +216,7 @@ const scorecard = (): boolean => runDef().goals === 'scorecard';
 /** The First Champion (D168): a run that announces, crowns and defends its promotion's first belt. */
 const champRun = (): boolean => game?.scenario.id === FIRST_CHAMPION.id;
 /** The office's proposed commission this week (D168): the First Champion's announcement, at the April Saturday, while there's no belt. */
-const commissionDue = (world: World): boolean => champRun() ? !world.promotion?.title && world.week + 1 === FIRST_CHAMPION.announceWeek : proposalNow(world) !== null;
+const commissionDue = (world: World): boolean => champRun() ? !world.promotion?.title && world.week + 1 === FIRST_CHAMPION.announceWeek : proposalNow(world) === 'full';
 /** An earned promotion's belt (Promotion Mode §5.3): its proposal, crowning and defense run on First Champion's page flow. */
 const careerBelt = (): boolean => !!game?.world.career && careerAllows(game.world, 'championships');
 /** Stan's belt proposal in an earned promotion this week: 'full' at its introduction, 'quiet' at each later big show after Not yet. */
@@ -437,8 +437,6 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
   const s = stepWeek(world, C, answers);
   // The First Champion's office proposes the belt at the April Saturday (D168), so Delegate and Play ahead announce it too.
   if (s.kind === 'decision' && s.decision.kind === 'owner' && commissionDue(world)) {
-    // An earned promotion's Not yet is kept: Stan's quiet proposal and the week after Not yet aren't taken for the owner.
-    if (!champRun() && game?.promo?.proposal === 'later') return s;
     return { ...s, decision: { ...s.decision, proposal: { ...s.decision.proposal, commission: champRun() ? firstChampionCommission() : careerCommission(world) } } };
   }
   if (s.kind !== 'decision' || s.decision.kind !== 'cards') return s;
@@ -2380,7 +2378,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       stop = `Stopped at ${weekLabel(wk)}: ${b.market?.week === wk ? `the Saturday in ${game.world.market?.name ?? 'the new market'}.` : b.chosen ? `${offerName(b.chosen.offer)}'s first broadcast.` : wk === b.deadline ? 'the networks want an answer this week.' : 'the networks\' letters are on the desk.'}`;
       break;
     }
-    if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: ${champRun() ? 'the championship is announced this week.' : proposalNow(game.world) === 'full' ? 'Stan proposes a championship.' : 'Stan\'s championship proposal is back on the desk.'}`; break; }
+    if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: ${champRun() ? 'the championship is announced this week.' : 'Stan proposes a championship.'}`; break; }
     if (rows.length && (champRun() || careerBelt()) && ((t) => t?.holder === null && t.crowning !== undefined && game!.world.week + 1 >= t.crowning && calendarWeek(game!.world.week + 1).isBigShowWeek)(titleOf(game.world))) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the first champion is crowned this Saturday.`; break; }
     // A block already there at the press isn't news, except when the run reaches its last week to start (Version 229): then
     // it's the last chance. Pressed in that week itself, the owner has seen it, so the run goes on.
@@ -10053,11 +10051,8 @@ function championPriorities(): Priority[] {
   const toCommission = { id: 'priority-go', label: 'Announce it', to: () => { const el = document.getElementById('commission'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('commission-on') as HTMLElement | null)?.focus({ preventScroll: true }); } };
   const toChampion = (label: string) => ({ id: 'priority-go', label, to: () => toSection('champion', 'priority-go') });
   if (!t && !champRun()) {
-    // An earned promotion: Stan's proposal, in full at Week 2 and quietly after Not yet (§5.3).
-    const mode = proposalNow(g.world);
-    if (mode && officeStep()) out.push(mode === 'full'
-      ? { tier: 1, kind: 'commission', icon: 'trophy', text: 'Stan proposes a championship: name the belt and set its crowning night, or say Not yet.', go: toCommission }
-      : { tier: 3, kind: 'commission', icon: 'trophy', text: 'Stan\'s championship proposal is back: name the belt and set its crowning night, or say Not yet again.', go: toCommission });
+    // An earned promotion: Stan's proposal at Week 2 (§5.3); once put off, only its panel and its letter remain.
+    if (proposalNow(g.world) === 'full' && officeStep()) out.push({ tier: 1, kind: 'commission', icon: 'trophy', text: 'Stan proposes a championship: name the belt and set its crowning night, or say Not yet.', go: toCommission });
     return out;
   }
   if (!t) {
@@ -10860,6 +10855,13 @@ const crowningDates = (now: number): number[] => { const out: number[] = []; for
  * The First Champion's announcement at the Office (D168): the belt's name and its crowning night, proposed by the office
  * at the April Saturday; it can be announced sooner. Once announced it's done: the belt is the promotion's from then on.
  */
+/** Not yet, or the box left unticked (§5.3): the proposal is filed and returns quietly at each later monthly show. */
+function putOff(): void {
+  const g = game;
+  if (!g?.promo || g.promo.proposal === 'later') return;
+  g.promo = { ...g.promo, proposal: 'later' };
+  save();
+}
 function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void): HTMLElement {
   const career = !champRun(), now = v.calendar.week, dates = career ? crowningChoices(now, game!.world.career?.lastTurn ?? 416) : crowningDates(now);
   const pick = o.commission ?? { name: FIRST_CHAMPION.name, crowning: career ? (dates.includes(SUGGESTED_CROWNING) ? SUGGESTED_CROWNING : dates[0] ?? now + 1) : dates.find((wk) => wk >= FIRST_CHAMPION.crownWeek) ?? dates[0] ?? now + 1 };
@@ -10867,13 +10869,14 @@ function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: 
   return h('div', { class: 'form-sub', id: 'commission' }, h('h3', {}, 'The championship'),
     career ? h('p', { class: 'note', id: 'commission-note' }, proposalNow(game!.world) === 'quiet'
       ? 'Stan\'s proposal for a championship is on the desk again: name the belt and pick its crowning night, or say Not yet once more.'
+      : game?.promo?.proposal === 'later' ? 'Put off for now: Stan\'s proposal is filed under Letters and comes back at each month\'s show. Tick the box to announce it after all.'
       : 'Stan proposes a championship: the territory has never had a champion, and your first promotion earned the right to name one. Name the belt and pick the night its first champion is crowned, or say Not yet.')
     : h('p', { class: 'note' }, p.commission
       ? `The territory has never had a champion. The office proposes announcing the belt at this Saturday's show, with its first champion crowned at the next one.`
       : `The territory has never had a champion. The office proposes announcing one at the April Saturday (week ${wkNo(FIRST_CHAMPION.announceWeek)}); you can announce it sooner.`),
     // No big show left to crown at (audit pass 2): said in a word, no greyed checkbox.
     !dates.length && !o.commission ? h('p', { class: 'note status-word', id: 'commission-none' }, 'No big show left to crown a champion at.')
-      : h('label', { class: 'check-row', for: 'commission-on' }, h('input', { type: 'checkbox', id: 'commission-on', checked: !!o.commission, onchange: (e: Event) => set({ commission: (e.target as HTMLInputElement).checked ? pick : null }) }),
+      : h('label', { class: 'check-row', for: 'commission-on' }, h('input', { type: 'checkbox', id: 'commission-on', checked: !!o.commission, onchange: (e: Event) => { const on = (e.target as HTMLInputElement).checked; if (career && !on) putOff(); set({ commission: on ? pick : null }); } }),
         h('span', {}, 'Announce the belt this week')),
     o.commission ? [
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'commission-name' }, 'Its name'),
@@ -10886,12 +10889,7 @@ function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: 
           : 'Until then it can\'t be put on the line. Any two of the men can meet for it; the winner of a clean or a dirty finish is the first champion.')),
     ] : null,
     // Not yet (Promotion Mode §5.3): no belt now; the proposal is filed under Letters and returns quietly at each later monthly show.
-    career ? h('div', { class: 'row' }, h('button', { class: 'secondary', id: 'commission-later', onclick: () => {
-      const g = game!;
-      g.promo = { ...g.promo!, proposal: 'later' };
-      set({ commission: null });
-      save();
-    } }, 'Not yet')) : null);
+    career ? h('div', { class: 'row' }, h('button', { class: 'secondary', id: 'commission-later', onclick: () => { putOff(); set({ commission: null }); } }, 'Not yet')) : null);
 }
 /** The owner's word on the visiting star, as the Office's lines say it (D192). */
 function visitorWords(ask: OwnerDecisions['visitor'] | null | undefined): string | null {
@@ -11164,7 +11162,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         o.hire ? `Signing ${nameOf(o.hire)}${o.hire === p.hire ? ' (the office\'s pick)' : ''}` : null,
         o.release ? `Releasing ${nameOf(o.release)}${o.release === p.release ? ' (the office\'s pick)' : ''}` : null,
         ...(o.turns ?? []).map((id) => `Turning ${nameOf(id)}`)].filter((x): x is string => !!x)),
-      (champRun() || (careerBelt() && commissionDue(game!.world))) && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
+      (champRun() || (careerBelt() && (proposalNow(game!.world) !== null || (game?.promo?.proposal === 'later' && game.world.week + 1 === game.world.career?.window.introduction)))) && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       tvOfficeSection(o, set),
       visitorSection(o, set),
       bidsSection(o, set),

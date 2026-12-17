@@ -12,7 +12,7 @@ export const SUGGESTED_CROWNING = 8;
 /** 'full' at the introduction week, 'quiet' at each later big show while Not yet stands, else null. */
 export function proposalDue(o: { career?: CareerOpening; hasTitle: boolean; week: number; later?: boolean; isBigShowWeek: boolean }): 'full' | 'quiet' | null {
   if (!o.career || o.hasTitle || !careerAllows({ career: o.career }, 'championships')) return null;
-  if (o.week === o.career.window.introduction) return 'full';
+  if (o.week === o.career.window.introduction) return o.later ? null : 'full';
   return o.week > o.career.window.introduction && o.later && o.isBigShowWeek ? 'quiet' : null;
 }
 
