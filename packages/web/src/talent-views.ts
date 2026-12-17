@@ -47,3 +47,15 @@ export function rememberedView(read: () => string | null): TalentView {
 
 /** Filtering Underpaid opens Contracts, where the pay columns are; any other filter keeps the view. */
 export const viewForFilters = (on: readonly string[], current: TalentView): TalentView => (on.includes('short') ? 'contracts' : current);
+
+/** Below this width (and above a phone's) a picked wrestler opens in a drawer at the right, not the panel (Version 227). */
+export const SHEET_QUERY = '(max-width: 999px)';
+
+/**
+ * Where a picked wrestler shows (Version 227): a phone's full-screen sheet; a 360 px drawer below 1000 px, or in All
+ * attributes at any width, so the table keeps its full width; else the panel beside the table.
+ */
+export function talentPlace(x: { phone: boolean; narrow: boolean; view: TalentView }): 'panel' | 'sheet' | 'drawer' {
+  if (x.phone) return 'sheet';
+  return x.narrow || x.view === 'all' ? 'drawer' : 'panel';
+}

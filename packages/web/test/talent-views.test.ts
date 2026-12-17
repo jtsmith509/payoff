@@ -1,6 +1,6 @@
 /** Talent's views (audit pass 3, release 2): which columns each view shows, the remembered view, the Underpaid jump. */
 import { describe, expect, it } from 'vitest';
-import { FREE_VIEW_COLUMNS, TALENT_VIEWS, TALENT_VIEW_KEY, VIEW_COLUMNS, rememberedView, viewForFilters } from '../src/talent-views';
+import { FREE_VIEW_COLUMNS, TALENT_VIEWS, TALENT_VIEW_KEY, VIEW_COLUMNS, SHEET_QUERY, rememberedView, talentPlace, viewForFilters } from '../src/talent-views';
 
 describe('Talent\'s views', () => {
   it('lists the views in order: Booking, Scouting, Contracts, Performance, All attributes', () => {
@@ -53,5 +53,16 @@ describe('the Underpaid jump', () => {
   it('opens Contracts when Underpaid is filtered, and leaves the view alone otherwise', () => {
     expect(viewForFilters(['short'], 'booking')).toBe('contracts');
     expect(viewForFilters(['face'], 'scouting')).toBe('scouting');
+  });
+});
+
+describe('Where a picked wrestler opens (Version 227)', () => {
+  it('is a sheet on a phone, a drawer below 1000 px or in All attributes, else the panel', () => {
+    expect(SHEET_QUERY).toBe('(max-width: 999px)');
+    expect(talentPlace({ phone: true, narrow: true, view: 'booking' })).toBe('sheet');
+    expect(talentPlace({ phone: true, narrow: true, view: 'all' })).toBe('sheet');
+    expect(talentPlace({ phone: false, narrow: true, view: 'booking' })).toBe('drawer');
+    expect(talentPlace({ phone: false, narrow: false, view: 'all' })).toBe('drawer');
+    expect(talentPlace({ phone: false, narrow: false, view: 'booking' })).toBe('panel');
   });
 });

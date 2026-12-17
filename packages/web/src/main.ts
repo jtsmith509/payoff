@@ -116,7 +116,7 @@ import { callsFor, underpaidGroups } from './hub/calls';
 import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
 import { type BoardView, filtersLabel, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
-import { FREE_VIEW_COLUMNS, rememberedView, TALENT_VIEW_KEY, TALENT_VIEWS, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
+import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
 
 const C = loadPinnedConstants();
@@ -6552,7 +6552,17 @@ function phoneNow(): boolean { try { return matchMedia(PHONE_QUERY).matches; } c
 function tallTitle(): boolean { try { return matchMedia(TALL_TITLE_QUERY).matches; } catch { return false; } }
 try { matchMedia(TALL_TITLE_QUERY).addEventListener('change', () => { if (screen === 'title') render(); }); } catch { /* no media queries */ }
 // Turning a phone (or narrowing a window) past the line redraws the open game, so a board swaps rows for its table.
-try { matchMedia(PHONE_QUERY).addEventListener('change', () => { if (game) render(); }); } catch { /* no media queries */ }
+// Crossing a width keeps Talent's pick but never opens its sheet or drawer by itself (Version 227): focus goes to the
+// picked row, or to the panel's title where the panel shows it.
+function widthCrossed(): void {
+  if (talentOpen || (talentSelected && document.querySelector('.talent-main'))) talentRefocus = !!talentSelected;
+  talentOpen = false;
+  if (game) render();
+}
+try { matchMedia(PHONE_QUERY).addEventListener('change', widthCrossed); } catch { /* no media queries */ }
+/** Between a phone and 1000 px a picked wrestler opens in a drawer (Version 227): crossing 1000 px redraws too. */
+function sheetNow(): boolean { try { return matchMedia(SHEET_QUERY).matches; } catch { return false; } }
+try { matchMedia(SHEET_QUERY).addEventListener('change', widthCrossed); } catch { /* no media queries */ }
 /** The text a cell shows, for a phone row's line 2. */
 function cellText(c: Child): string {
   if (c === null || c === undefined || c === false) return '';
@@ -6918,12 +6928,20 @@ let talentView: TalentView | null = null;
 const talentViewNow = (): TalentView => (talentView ??= rememberedView(() => localStorage.getItem(TALENT_VIEW_KEY)));
 function setTalentView(v: TalentView, focus = false): void {
   talentView = v;
+  talentOpen = false;
   try { localStorage.setItem(TALENT_VIEW_KEY, v); } catch { /* not kept */ }
   if (focus) focusAfter = `talent-view-${v}`;
   render();
 }
 /** The wrestler open in Talent's panel (audit pass 3): on the roster tab or the free agents'. */
 let talentSelected: string | null = null;
+/**
+ * Whether Talent's sheet or drawer is open (Version 227): only a tap on a row, or Enter or Space on it, opens it; closing
+ * it, switching view or crossing a width shuts it, the pick kept where the panel shows it.
+ */
+let talentOpen = false;
+/** A width was crossed with a wrestler picked (Version 227): the redraw puts focus back on the row or the panel. */
+let talentRefocus = false;
 /** A wrestler's side as a marker (audit pass 3): face or heel, nothing before the debut settles it. */
 const sideMark = (a: string | undefined) => (a === 'face' || a === 'heel' ? h('span', { class: `side-mark side-${a}` }, a) : null);
 /** The Office decision, while it's this week's step: signing and releasing happen only then. */
@@ -7035,7 +7053,7 @@ function talentScreen(): HTMLElement {
         setTalentView(to.id, true);
       } }, v.label)));
   // A row picks the wrestler for the panel (audit pass 3); focus goes to the panel's heading.
-  const pick = (key: string) => { talentSelected = key; focusAfter = 'talent-panel-title'; render(); };
+  const pick = (key: string) => { talentSelected = key; talentOpen = true; focusAfter = 'talent-panel-title'; render(); };
   /** The panel's insides for one wrestler: portrait, names, side and grade, the week, the deal, and what can be done. */
   const panelFor = (r: OwnerRosterEntry, name: string): Child[] => {
     const id = r.id, row = free ? null : rows?.find((x) => x.r.id === id) ?? null, week = d?.view.calendar.week ?? 0;
@@ -7199,15 +7217,22 @@ function talentScreen(): HTMLElement {
       const b = (e.target as Element).closest('button[id]'); if (b) focusAfter = b.id;
     };
     const phone = phoneNow();
-    if (phone) {
-      if (!hit) return h('div', { class: 'talent-main' }, viewTabs, table);
-      const dlg = h('dialog', { class: 'talent-sheet', id: 'talent-sheet', 'aria-labelledby': 'talent-panel-title', onclose: () => {
+    // Version 227: a phone's full sheet, a drawer below 1000 px or in All attributes, else the panel beside the table.
+    const place = talentPlace({ phone, narrow: sheetNow(), view: talentViewNow() });
+    if (talentRefocus) {
+      talentRefocus = false;
+      if (hit) focusAfter = place === 'panel' ? 'talent-panel-title' : `${board}-${phone ? 'row' : 'tr'}-${hit.r.id}`;
+    }
+    if (place !== 'panel') {
+      if (!hit || !talentOpen) return h('div', { class: 'talent-main' }, viewTabs, table);
+      const dlg = h('dialog', { class: place === 'drawer' ? 'talent-sheet drawer' : 'talent-sheet', id: 'talent-sheet', 'aria-labelledby': 'talent-panel-title', onclose: () => {
         if (!dlg.isConnected) return;
         const k = hit.r.id;
-        talentSelected = null; focusAfter = rowEl(k)?.id ?? null; render();
+        talentSelected = null; talentOpen = false; focusAfter = rowEl(k)?.id ?? null; render();
       } },
         h('div', { class: 'fs-head' }, h('div', { class: 'row', style: 'justify-content: flex-end' }, h('button', { class: 'ghost', id: 'talent-sheet-close', onclick: () => (dlg as HTMLDialogElement).close() }, 'Close'))),
-        h('div', { class: 'fs-body talent-side' }, panelFor(hit.r, hit.name)));
+        // The panel's contents, docked or not, under the panel's id.
+        h('div', { class: 'fs-body talent-side', id: 'talent-panel' }, panelFor(hit.r, hit.name)));
       dlg.addEventListener('click', keepFocus, true);
       return h('div', { class: 'talent-main' }, viewTabs, table, dlg);
     }

@@ -607,6 +607,10 @@ async function talentRow(page, id) {
 }
 /** Talent's All attributes view (audit pass 3): every column, as the table showed before the views. Kept for the context. */
 async function allColumns(page) { if (await page.raw.$('#talent-view-all')) await page.raw.click('#talent-view-all'); }
+/** Talent's Contracts view: the deal columns, with the picked wrestler's panel beside the table on a wide screen (Version 227). */
+async function contractsView(page) { if (await page.raw.$('#talent-view-contracts')) await page.raw.click('#talent-view-contracts'); }
+/** Closes Talent's drawer or sheet when one is open (Version 227), as Escape does. */
+async function talentClose(page) { if (await page.raw.$('dialog#talent-sheet[open]')) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } }
 async function underpaidIds(page) {
   await page.click('#tab-inbox');
   return page.evaluate(() => [...document.querySelectorAll('[id^="underpaid-list"] [id^="raise-office-"]')].map((b) => b.id.replace(/^raise-office-/, '')));
@@ -4171,6 +4175,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       signs[0] += s.length;
       signs[1] += s.filter(([t, i, x]) => t !== 'BUTTON' && /^sign-over-/.test(i) && x === 'Over the allowance').length;
     }
+    await talentClose(page);
     await toWeek(page);
     check(allow === 'Hiring allowance: $0 left, for signings through week 8' && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
       `through week 8 the free agents show their charge against the allowance, and Sign is off when it can't pay (${signs[1]} of ${signs[0]} off)`);
@@ -5992,7 +5997,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const bar0 = await page.textContent('#owner-commit-line');
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
-    await allColumns(page);
+    await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
     // Audit pass 3: one Underpaid mark in the table, and Raise in the marked star's panel.
     const marked = await page.$$eval('#view-roster details.short-mark', (ds) => ds.map((d) => d.id.replace(/^short-/, '')));
     if (marked[0]) await talentRow(page, marked[0]);
@@ -6016,7 +6021,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const inbox = await viewText(page, 'inbox');
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
-    await allColumns(page);
+    await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
     if (who) await talentRow(page, who);
     const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), release: !!(await page.$(`#talent-panel #release-${who}`)), deal: await page.$eval(`tr[data-id="${who}"] .deal-cell .num`, (n) => n.textContent) } : null;
     const money = (t) => Number((/\$([\d,]+)/.exec(t ?? '') ?? [])[1]?.replace(/,/g, ''));
@@ -10907,7 +10912,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (who) { await openLetterWith(page, `#raise-office-${who}`); await page.raw.click(`#raise-office-${who}`); }
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
-    await allColumns(page); // audit pass 3: the deal column, with the mark, and Raise in the star's panel
+    await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
     if (who) await talentRow(page, who);
     if (who && !(await page.$(`#short-${who}[open]`))) await page.click(`#short-${who} summary`);
     const raised = who ? await page.$eval(`#short-${who}`, (d) => d.textContent) : '';
@@ -16808,7 +16813,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     out.scoutingSort = await sorted('roster-board');
     await page.raw.click('#talent-view-all');
     out.rosterAll = await order('roster-board');
-    // Every roster row's panel: its Feud line, and whether Start a feud is offered (or why not).
+    // Every roster row's panel: its Feud line, and whether Start a feud is offered (or why not). In Booking, where the
+    // panel sits beside the table (Version 227: All attributes opens a wrestler in a drawer).
+    await page.raw.click('#talent-view-booking');
     out.feuds = [];
     for (const id of out.rosterAll) {
       await page.raw.click(`#roster-board-body tr[data-id="${id}"] td:nth-child(3)`);
@@ -17748,6 +17755,83 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok = [320, 360, 390, 430].every((w) => card(out[w], 3)) && card(out.hard, 2)
       && out.wide.head && out.wide.cols === 1 + out.wide.ftCols && out.wide.ticks.length === 0 && errors.length === 0 && x.errors.length === 0;
     check(ok, `the finishes are cards on narrow screens (${JSON.stringify(out)})`);
+  }
+  // 288. Talent's width rule (Version 227): below 1000 px a tapped wrestler opens in a 360 px drawer at the right with the
+  // table beside it, and Close returns to the row; at 1000 px and over Booking keeps the panel, All attributes uses the
+  // drawer but never opens it on a view switch; a phone keeps the full sheet; widening with the drawer open shows the
+  // same wrestler in the panel, with focus kept.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster');
+    await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
+    if (await page.raw.$('#talent-view-booking')) await page.raw.click('#talent-view-booking');
+    const id = await page.evaluate(() => document.querySelector('#roster-board-body tr[data-id]')?.dataset.id ?? null);
+    out.id = id;
+    const tapRow = async () => { await page.raw.click(`#roster-board-body tr[data-id="${id}"] td:nth-child(3)`); await page.waitForTimeout(250); };
+    const drawer = () => page.evaluate((x) => {
+      const d = document.querySelector('dialog#talent-sheet[open]');
+      const name = document.querySelector(`#roster-board-body tr[data-id="${x}"] .tw-ring`)?.getBoundingClientRect();
+      if (!d) return null;
+      const r = d.getBoundingClientRect();
+      return { drawer: d.classList.contains('drawer'), w: Math.round(r.width), right: Math.round(r.right), iw: innerWidth, nameL: name ? Math.round(name.left) : null, nameR: name ? Math.round(name.right) : null, turn: !!d.querySelector(`#turn-${x}`) };
+    }, id);
+    out.narrow = {};
+    for (const w of [768, 999]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.waitForTimeout(300);
+      const o = { split: !!(await page.raw.$('.talent-split')), aside: !!(await page.raw.$('aside#talent-panel')) };
+      await tapRow();
+      o.d = await drawer();
+      if (await page.raw.$('#talent-sheet-close')) { await page.raw.click('#talent-sheet-close'); await page.waitForTimeout(250); }
+      o.closed = await page.evaluate(() => [!document.querySelector('dialog#talent-sheet[open]'), document.activeElement?.tagName ?? null, document.activeElement?.dataset?.id ?? null]);
+      out.narrow[w] = o;
+    }
+    out.wide = {};
+    for (const w of [1024, 1440]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.waitForTimeout(300);
+      await tapRow();
+      const o = { aside: await page.evaluate((x) => { const a = document.querySelector('aside#talent-panel'); return a ? { visible: a.getBoundingClientRect().width > 0, has: !!a.querySelector(`#turn-${x}`) } : null; }, id), dialog: !!(await page.raw.$('dialog[open]')) };
+      await page.raw.click('#talent-view-all');
+      await page.waitForTimeout(250);
+      o.all = await page.evaluate((x) => ({ dialog: !!document.querySelector('dialog[open]'), sel: document.querySelector(`#roster-board-body tr[data-id="${x}"]`)?.getAttribute('aria-selected') ?? null, split: !!document.querySelector('.talent-split') }), id);
+      await tapRow();
+      o.d = await drawer();
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(250);
+      o.esc = await page.evaluate(() => [!document.querySelector('dialog#talent-sheet[open]'), document.activeElement?.dataset?.id ?? null]);
+      await page.raw.click('#talent-view-booking');
+      await page.waitForTimeout(200);
+      out.wide[w] = o;
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    if (await page.raw.$(`#roster-board-row-${id} .pr-line`)) {
+      await page.raw.click(`#roster-board-row-${id} .pr-line`);
+      await page.waitForTimeout(300);
+      out.phone = await drawer();
+      if (await page.raw.$('#talent-sheet-close')) { await page.raw.click('#talent-sheet-close'); await page.waitForTimeout(250); }
+    }
+    await page.setViewportSize({ width: 999, height: 900 });
+    await page.waitForTimeout(300);
+    await tapRow();
+    out.before = await drawer();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(400);
+    out.after = await page.evaluate((x) => ({ dialog: !!document.querySelector('dialog#talent-sheet'), panel: !!document.querySelector(`aside#talent-panel #turn-${x}`), focus: document.activeElement?.tagName ?? null }), id);
+    out.errors = errors;
+    await ctx.close();
+    const goodDrawer = (d) => !!d && d.drawer && Math.abs(d.w - 360) <= 1 && d.right === d.iw && d.turn && d.nameL !== null && d.nameL >= 0 && d.nameR <= d.iw - 360;
+    const ok1 = !!id && [768, 999].every((w) => { const o = out.narrow[w]; return !o.split && !o.aside && goodDrawer(o.d) && o.closed[0] && o.closed[1] === 'TR' && o.closed[2] === id; });
+    const ok2 = [1024, 1440].every((w) => { const o = out.wide[w]; return o.aside?.visible && o.aside.has && !o.dialog && !o.all.dialog && o.all.sel === 'true' && !o.all.split && goodDrawer(o.d) && o.esc[0] && o.esc[1] === id; });
+    const ok3 = !!out.phone && !out.phone.drawer && out.phone.w >= 389 && out.phone.turn;
+    const ok4 = goodDrawer(out.before) && !out.after.dialog && out.after.panel && out.after.focus !== 'BODY' && out.after.focus !== null;
+    check(ok1 && ok2 && ok3 && ok4 && out.errors.length === 0,
+      `Talent's width rule: a drawer at 768 and 999 px with the table beside it, Close to the row ${ok1}; at 1024 and 1440 the panel on Booking, All attributes uses the drawer and never opens it by a switch ${ok2}; a phone's full sheet ${ok3}; widening keeps the wrestler in the panel and the focus ${ok4} (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();
