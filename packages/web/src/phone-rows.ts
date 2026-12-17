@@ -61,3 +61,12 @@ export function matchupItems(x: { stars: string | null; heat: string; feud: stri
     { key: 'mins', label: '', text: `${x.mins} min` },
   ]);
 }
+
+/** Where focus goes when a width change hides the focused list control (the final review): a chip goes behind the phone's
+ *  Filters button, and the button (or its Clear filters) gives way to the search box and the chips on a wide screen. */
+export function focusFallback(id: string): string | null {
+  if (id.endsWith('-filters-clear')) return `${id.slice(0, -'-filters-clear'.length)}-filters`;
+  if (id.endsWith('-filters')) return `${id.slice(0, -'-filters'.length)}-search`;
+  const at = id.lastIndexOf('-chip-');
+  return at > 0 ? `${id.slice(0, at)}-filters` : null;
+}

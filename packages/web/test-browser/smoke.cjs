@@ -856,7 +856,7 @@ async function toFirstBig(page) {
   await openBig(page);
 }
 async function feudMain(page) {
-  const ids = await page.$$eval('#matchups tbody tr button[id^="match-"]', (els) => els.map((e) => e.id));
+  const ids = await page.$$eval('#matchups button[id^="match-"]', (els) => els.map((e) => e.id));
   for (const id of ids) {
     if (!(await page.$('#matchups'))) { await page.click('#change-feud'); await openList(page); }
     await page.click('#' + id);
@@ -2174,7 +2174,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await buildLoop(page);
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
     await page.click('#matchups-chip-new');
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     // Under the finishes rules (D207) a new game's finish step also offers the time-limit draw, and an optional
     // Stipulation step sits between the winner and the finish.
     const steps = await page.$$eval('.bout-step', (els) => els.map((e) => e.id).join(','));
@@ -2424,7 +2424,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await openBig(page);
     await pickDetails(page).catch(() => null);
-    if (!(await page.$('#step-winner'))) { await page.click('#matchups tbody tr button[id^="match-"]'); await pickDetails(page); }
+    if (!(await page.$('#step-winner'))) { await page.click('#matchups button[id^="match-"]'); await pickDetails(page); }
     await callFeud(page);
     if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
     await page.click('#lock-bout');
@@ -2447,7 +2447,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await page.click('#book-main');
     await openList(page);
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     await page.waitForTimeout(300);
     const tray = await page.$eval('#action-bar', (e) => ({ h: Math.round(e.getBoundingClientRect().height), primaries: e.querySelectorAll('button.primary').length }));
     await page.click('#step-winner .step-opt');
@@ -2999,7 +2999,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#choose-another');
     await openList(page);
     await page.waitForSelector('#matchups');
-    const rows = await page.$$eval('#matchups tbody tr button[id^="match-"]', (bs) => bs.map((b) => b.id));
+    const rows = await page.$$eval('#matchups button[id^="match-"]', (bs) => bs.map((b) => b.id));
     await page.click('#' + rows[rows.length > 1 ? 1 : 0]);
     await pickDetails(page);
     if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt');
@@ -3398,15 +3398,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#choose-another');
     await page.waitForSelector('#matchups');
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
-    const rowGrid = await page.$eval('#matchups tbody tr', (r) => window.getComputedStyle(r).display);
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    const rowGrid = await page.evaluate(() => (document.querySelector('#matchups .phone-rows > li') ? 'rows' : window.getComputedStyle(document.querySelector('#matchups tbody tr')).display));
+    await page.click('#matchups button[id^="match-"]');
     const afterPick = { folded: !(await page.$('#matchups')), focus: await page.evaluate(() => (document.activeElement?.closest('#step-winner') ? 'winner' : document.activeElement?.id)) };
     const gotoNext = await page.textContent('#goto-next').catch(() => '');
     await page.click('#change-feud');
     await page.waitForSelector('#matchups');
     await page.click('#suggest-bout');
     const suggested = { folded: !(await page.$('#matchups')), focus: await page.evaluate(() => (document.activeElement?.closest('#feud-call') ? 'feud-call' : document.activeElement?.id)) };
-    check(/headliner/i.test(picks[0] ?? '') && picks.some((t) => /booker's pairing/.test(t)) && width <= 390 && rowGrid === 'grid' && afterPick.folded && afterPick.focus === 'winner' && /^Next: Choose the winner/.test(gotoNext.trim())
+    check(/headliner/i.test(picks[0] ?? '') && picks.some((t) => /booker's pairing/.test(t)) && width <= 390 && rowGrid === 'rows' && afterPick.folded && afterPick.focus === 'winner' && /^Next: Choose the winner/.test(gotoNext.trim())
       && suggested.folded && ['feud-call', 'lock-bout'].includes(suggested.focus) && errors.length === 0,
       `the featured bout opens on choices (${picks.join(' | ')}); the list is full-width rows at 390 px; a pick or the booker's suggestion folds it and focus goes to the next decision (${JSON.stringify({ width, rowGrid, afterPick, gotoNext: gotoNext.trim(), suggested })})`);
     await ctx.close();
@@ -5176,7 +5176,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         if (st === 'finish') {
           const cols = [0, 1, 2].map((i) => new Set(opts.map((e) => Math.round(r(e.querySelectorAll('.ft-cell')[i]).right))).size);
           const spill = opts.filter((e) => [...e.querySelectorAll('*')].some((c) => { const a = r(c), b = r(e); return a.width > 1 && (a.right > b.right + 1 || a.left < b.left - 1); })).length;
-          return { st, ok: opts.length >= 3 && new Set(opts.map((e) => Math.round(r(e).width))).size === 1 && new Set(opts.map((e) => Math.round(r(e).height))).size === 1 && cols.every((n) => n === 1), spill, rows: opts.length, dims: opts.map((e) => `${Math.round(r(e).width)}x${Math.round(r(e).height)}`).join(' '), cols };
+          // On a phone they're cards (Version 227, check 287): one width, columns in line, heights within a line's leading.
+          const hs = opts.map((e) => Math.round(r(e).height)), cards = !!document.querySelector('.finish-table .ft-head') && !document.querySelector('.finish-table .ft-head').getClientRects().length;
+          return { st, ok: opts.length >= 3 && new Set(opts.map((e) => Math.round(r(e).width))).size === 1 && (cards ? Math.max(...hs) - Math.min(...hs) <= 4 : new Set(hs).size === 1) && cols.every((n) => n === 1), spill, rows: opts.length, dims: opts.map((e) => `${Math.round(r(e).width)}x${Math.round(r(e).height)}`).join(' '), cols };
         }
         const rs = rows(opts).map((row) => ({
           widths: new Set(row.map((e) => Math.round(r(e).width))).size,
@@ -5228,16 +5230,19 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#book-main');
     await page.waitForSelector('#loop-card.builder');
     if (await page.$('#choose-another')) await page.click('#choose-another');
-    await page.waitForSelector('#matchups tbody tr');
+    // On a phone the matchups are phone rows (Version 227): each keeps its parts inside it, and its height follows its
+    // names (checks 285 and 286 hold the rows' layout); the table's one height and sides line apply at the desktop width.
+    await page.waitForSelector('#matchups tbody tr, #matchups .phone-rows > li');
     const mu = await page.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
-      const rows = [...document.querySelectorAll('#matchups tbody tr')];
+      const rows = [...document.querySelectorAll('#matchups tbody tr, #matchups .phone-rows > li')];
       const outside = rows.filter((tr) => [...tr.children].some((td) => { const a = r(td), b = r(tr); return a.width > 0 && (a.right > b.right + 1 || a.left < b.left - 1 || a.bottom > b.bottom + 1); })).length;
       return { rows: rows.length, heights: [...new Set(rows.map((e) => Math.round(r(e).height)))], outside,
-        sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth };
+        sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth,
+        phoneRows: rows.length > 0 && rows.every((e) => e.tagName === 'LI') };
     });
     const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length <= 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1 && office.priceRows.length >= 1 && office.priceRows.every((h) => h >= office.rows[0]))) && office.width <= vp.width;
-    const muOk = mu.rows > 5 && mu.heights.length === 1 && mu.outside === 0 && mu.sides <= 1 && mu.width <= vp.width;
+    const muOk = mu.rows > 5 && mu.outside === 0 && mu.width <= vp.width && (tag === 'phone' ? mu.phoneRows : mu.heights.length === 1 && mu.sides <= 1);
     check(officeOk && muOk && errors.length === 0,
       `${tag}: the Office's controls share one size and column with every row one height, and the Matchups rows are one height with every cell inside its row (${JSON.stringify({ office, mu })})`);
     await ctx.close();
@@ -6485,7 +6490,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the desk's bill opens the Show File: a proof of the wall poster and the same card as a handbill; Escape goes back to the bill (${JSON.stringify({ mast, proof, hand: hand.items.length, back })})`);
     // The headliner changed late: another pairing booked as Saturday's main event, the booker finishing the card.
     await openBig(page);
-    const pick = await page.$$eval('#matchups tbody tr button[id^="match-"]', (bs, was) => bs.map((b) => b.id).find((id) => !was || !was.every((w) => id.includes(w))) ?? bs[0].id, bookerMain);
+    const pick = await page.$$eval('#matchups button[id^="match-"]', (bs, was) => bs.map((b) => b.id).find((id) => !was || !was.every((w) => id.includes(w))) ?? bs[0].id, bookerMain);
     await page.click('#' + pick);
     await pickDetails(page);
     await callFeud(page);
@@ -7315,8 +7320,18 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (let k = 0; k < 20 && (await page.$('#feud-start-table-more')); k++) await page.click('#feud-start-table-more');
     const restart = await page.$$eval('#feud-start-table tbody tr', (rs, pairs) => rs.map((r) => ({ pair: (r.querySelector('button[id^="feud-start-pick-"]')?.id ?? '').replace('feud-start-pick-', ''), text: r.textContent.replace(/\s+/g, ' ') }))
       .filter((x) => pairs.includes(x.pair)), justEnded.map((x) => x.pair));
+    // On a phone the same pair's row keeps its cooling note on a line under the names (Version 227, the final review).
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForTimeout(350);
+    for (let k = 0; k < 20 && (await page.$('#feud-start-table-more')); k++) await page.click('#feud-start-table-more');
+    const coolPhone = await page.evaluate((pairs) => pairs.map((p) => {
+      const kids = [...(document.getElementById(`feud-start-table-row-${p}`)?.querySelector(".pr-title .cell-stack")?.children ?? [])].map((e) => e.getBoundingClientRect());
+      return kids.length === 2 && kids[1].top >= kids[0].bottom - 1;
+    }), restart.map((x) => x.pair));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(350);
     await page.click('#feud-start-close');
-    const feuds = { lastWeek, justEnded: justEnded.map((x) => x.text.slice(0, 90)), restart: restart.map((x) => x.text.slice(0, 110)) };
+    const feuds = { lastWeek, justEnded: justEnded.map((x) => x.text.slice(0, 90)), restart: restart.map((x) => x.text.slice(0, 110)), coolPhone };
     await page.click('#tab-books');
     const bill = await page.$('[id^="books-bill-"]');
     const tabs = [];
@@ -7337,6 +7352,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /^.+ ((each )?(gained|lost) \d+ percentage points? on the visit before|drew the same house as the visit before|sold out)/.test(books.said) && /lightest house|sold out/.test(books.said)
       && (books.said.match(/\d+%/g) ?? []).length <= 1 && (books.said.match(/\. /g) ?? []).length <= 1
       && justEnded.length >= 1 && restart.length >= 1 && restart.every((x) => /Cooling down: only you can start it/.test(x.text) && /\d\.\d\d/.test(x.text))
+      && coolPhone.length === restart.length && coolPhone.every(Boolean)
       && tabs.length === 2 && tabs.every(ink) && errors.length === 0,
       `the Books are dated by their last closed week and lead the circuit with one observation; the Feuds table shows a feud blown off last week under Ended, and Start a feud lists that pair as cooling down, not new; the Show File's selected tab is dark ink on cream in both themes (${JSON.stringify({ books, feuds, tabs })})`);
   }
@@ -10766,7 +10782,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#confirm-owner');
     await buildLoop(page);
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     await page.click('#step-winner .step-opt');
     await callFeud(page);
     const stips = await page.$$eval('#step-stip .step-opt', (os) => os.map((o) => `${o.id}${o.disabled ? '-' : '+'}${/big shows only/.test(o.textContent) ? ' big shows only' : ''}`));
@@ -10890,7 +10906,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#card-tab-loop, #build-loop, #book-main', { timeout: 60000 });
     if (await page.$('#card-tab-loop')) await page.click('#card-tab-loop');
     await buildLoop(page);
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     await page.click('#step-winner .step-opt');
     if (await page.$('#change-finish')) await page.click('#change-finish');
     const got = await page.evaluate(() => ({ stip: !!document.querySelector('#step-stip'), draw: !!document.querySelector('#finish-draw'), finishes: [...document.querySelectorAll('#step-finish .step-opt')].map((b) => b.id).join() }));
@@ -11282,7 +11298,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#confirm-owner');
       await buildLoop(page);
       await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
-      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.click('#matchups button[id^="match-"]');
       await page.waitForSelector('#step-minutes', { timeout: 60000 });
       const t = await page.evaluate(() => ({
         plot: !!document.querySelector('#step-minutes .min-plot'),
@@ -11328,7 +11344,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await buildLoop(page);
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
-    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#matchups button[id^="match-"]');
     await page.click('#suggest-bout');
     await callFeud(page);
     await page.click('#lock-bout');
@@ -12334,7 +12350,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#confirm-owner');
       await buildLoop(page);
       await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
-      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.click('#matchups button[id^="match-"]');
       await page.waitForSelector('#step-finish .ft-row', { timeout: 60000 });
       const read = () => page.evaluate(() => {
         const last = (el) => (el?.querySelector('b')?.textContent ?? '').replace(/["“”]/g, '').trim().split(/\s+/).at(-1) ?? '';
@@ -12437,8 +12453,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (let i = 0; i < 4; i++) {
       if (await page.$('#book-next')) await page.click('#book-next');
       await openList(page);
-      await page.waitForSelector('#loop-card.builder #matchups tbody tr button[id^="match-"]', { timeout: 60000 });
-      await page.click('#matchups tbody tr button[id^="match-"]');
+      await page.waitForSelector('#loop-card.builder #matchups button[id^="match-"]', { timeout: 60000 });
+      await page.click('#matchups button[id^="match-"]');
       await page.click('#suggest-bout');
       await callFeud(page);
       await page.click('#lock-bout');
@@ -17614,6 +17630,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.keyboard.press('Escape');
       await page.waitForTimeout(150);
       out.esc = { open: await page.isVisible('#roster-board-filter-panel'), focus: await page.evaluate(() => document.activeElement?.id ?? null) };
+      // Escape on the Filters button itself closes the panel and stays on the Roster (the final review).
+      await page.raw.click('#roster-board-filters');
+      await page.focus('#roster-board-filters');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(150);
+      out.escBtn = { open: await page.isVisible('#roster-board-filter-panel'), focus: await page.evaluate(() => document.activeElement?.id ?? null), roster: !!(await page.raw.$('#roster-board')) };
       out.sizes = await page.evaluate(() => {
         const r = (id) => document.getElementById(id)?.getBoundingClientRect();
         const s = r('roster-board-search'), o = r('roster-board-sort'), f = r('roster-board-filters');
@@ -17624,16 +17646,25 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
       await toRoster();
       out.reloaded = await page.textContent('#roster-board-filters').catch(() => null);
+      await page.focus('#roster-board-filters');
     }
     await page.setViewportSize({ width: 1100, height: 900 });
     await page.waitForTimeout(300);
-    out.wide = { btn: !!(await page.raw.$('#roster-board-filters')), chips: (await chips()).every((c) => c.vis) };
+    const focusNow = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || null);
+    out.wide = { btn: !!(await page.raw.$('#roster-board-filters')), chips: (await chips()).every((c) => c.vis), focus: await focusNow() };
+    // Crossing back with focus on a chip, which goes behind the button: focus moves to the button, not the page.
+    await page.focus(`#${(await chips())[0].id}`);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForTimeout(300);
+    out.narrowFocus = await focusNow();
     out.errors = errors; await ctx.close();
     const ok = !out.closed.chips && out.closed.btn && out.closed.label?.trim() === 'Filters'
       && out.open?.expanded === 'true' && out.open.chips && out.picked?.label.trim() === 'Filters (1 on)' && out.picked.open
       && out.esc?.open === false && out.esc.focus === 'roster-board-filters'
       && out.sizes?.h.every((x) => x >= 44) && out.sizes.searchAlone && out.sizes.sortFilters
-      && out.reloaded?.trim() === 'Filters (1 on)' && !out.wide.btn && out.wide.chips && errors.length === 0;
+      && out.escBtn?.open === false && out.escBtn.focus === 'roster-board-filters' && out.escBtn.roster
+      && out.reloaded?.trim() === 'Filters (1 on)' && !out.wide.btn && out.wide.chips && out.wide.focus === 'roster-board-search'
+      && out.narrowFocus === 'roster-board-filters' && errors.length === 0;
     check(ok, `phone filters sit behind one Filters button (${JSON.stringify(out)})`);
   }
   // 285. Start a feud on a phone (Version 227): two-line rows at 320 to 430 px with Start in view and no sideways scroll,
@@ -17647,6 +17678,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#feud-start-table', { timeout: 10000 });
     out.at = await phoneListAt(page, 'feud-start-table', '[id^="feud-start-pick-"]');
     out.filters = !!(await page.$('#feud-start-table-filters'));
+    // The phone's tool rows hold here too, with no filters: search on its own line, 44 px high, at the widest phone (spec §3, the final review).
+    await page.setViewportSize({ width: 430, height: 800 });
+    await page.waitForTimeout(350);
+    out.tools = await page.evaluate(() => { const s = document.getElementById('feud-start-table-search')?.getBoundingClientRect(), o = document.getElementById('feud-start-table-sort')?.getBoundingClientRect();
+      return { searchAlone: !!s && !!o && o.top >= s.bottom - 1, h: s ? Math.round(s.height) : 0 }; });
     await page.setViewportSize({ width: 320, height: 800 });
     await page.waitForTimeout(350);
     const longest = await page.evaluate(() => [...document.querySelectorAll('#feud-start-table-body .phone-rows > li')].map((li) => ({ id: li.id.replace('feud-start-table-row-', ''), t: li.querySelector('.pr-title')?.textContent ?? '' })).sort((a, b) => b.t.length - a.t.length)[0] ?? null);
@@ -17660,7 +17696,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForTimeout(350);
     out.wide = await page.evaluate(() => ({ table: !!document.querySelector('#feud-start-table-body table.sim-table'), cols: document.querySelectorAll('#feud-start-table-body thead th').length }));
     out.errors = errors; await ctx.close();
-    const ok = out.at.ok && !out.filters && !!out.longest && out.longest.right <= out.longest.W && out.wide.table && out.wide.cols === 5 && errors.length === 0;
+    const ok = out.at.ok && !out.filters && out.tools.searchAlone && out.tools.h >= 44 && !!out.longest && out.longest.right <= out.longest.W && out.wide.table && out.wide.cols === 5 && errors.length === 0;
     check(ok, `Start a feud has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
   }
   // 286. The matchup picker on a phone (Version 227): two-line rows at 320 to 430 px with Book in view, Sort reorders,
@@ -17674,6 +17710,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await buildLoop(page);
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
     out.at = await phoneListAt(page, 'matchups', '[id^="match-"]');
+    // At 320 px every pair's names wrap in full and the sides line isn't cut (the final review): checked on every row.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.waitForTimeout(350);
+    for (let k = 0; k < 20 && (await page.$('#matchups-more')); k++) await page.click('#matchups-more');
+    out.clip = await page.evaluate(() => {
+      const li = [...document.querySelectorAll('#matchups-body .phone-rows > li')];
+      const cut = li.flatMap((r) => [...r.querySelectorAll('.mu-names > b, .mu-names > .note')].filter((e) => e.getClientRects().length && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)).map((e) => `${r.id}:${e.textContent.trim().slice(0, 50)}`));
+      return { rows: li.length, longest: Math.max(0, ...li.map((r) => r.querySelector('.mu-names > b')?.textContent.length ?? 0)), cut };
+    });
     await page.setViewportSize({ width: 390, height: 800 });
     await page.waitForTimeout(350);
     if (await page.$('#matchups-filters')) {
@@ -17687,12 +17732,20 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForTimeout(200);
       out.esc = await page.evaluate(() => ({ panel: document.getElementById('matchups-filter-panel')?.hidden ?? null, focus: document.activeElement?.id ?? null, bout: !!document.querySelector('#loop-card.builder #matchups') }));
       await phoneChip(page, 'matchups', first.replace('matchups-chip-', ''));
+      // Escape with focus on the Filters button itself (where a tap leaves it) closes the panel too, and only the panel.
+      if (await page.evaluate(() => document.getElementById('matchups-filter-panel')?.hidden !== false)) await page.click('#matchups-filters');
+      await page.focus('#matchups-filters');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      out.escBtn = await page.evaluate(() => ({ panel: document.getElementById('matchups-filter-panel')?.hidden ?? null, focus: document.activeElement?.id ?? null, bout: !!document.querySelector('#loop-card.builder #matchups') }));
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(350);
     out.wide = await page.evaluate(() => ({ table: !!document.querySelector('#matchups-body table.sim-table'), cols: document.querySelectorAll('#matchups-body thead th').length }));
     out.errors = errors; await ctx.close();
     const ok = out.at.ok && /^Filters \(1 on\)$/.test(out.label?.trim() ?? '') && out.esc?.panel === true && out.esc.focus === 'matchups-filters' && out.esc.bout
+      && out.escBtn?.panel === true && out.escBtn.focus === 'matchups-filters' && out.escBtn.bout
+      && out.clip.rows >= 3 && out.clip.cut.length === 0
       && out.wide.table && out.wide.cols === 7 && errors.length === 0;
     check(ok, `the matchup picker has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
   }
@@ -17715,11 +17768,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           const parts = [...r.querySelectorAll('.ft-name b, .badge, .ft-cell')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
           for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (meet(parts[i], parts[j])) bad.push(`${r.id}:overlap`);
         }
+        // No text runs past its card (the final review): a value that can't wrap overflows its cell without moving the cell's box.
+        const spill = rows.flatMap((r) => { const rb = r.getBoundingClientRect(); return [...r.querySelectorAll('.so-v')].filter((v) => v.getClientRects().length && (v.scrollWidth > v.clientWidth + 1 || v.getBoundingClientRect().right > rb.right + 0.5)).map((v) => `${r.id}:${v.textContent.trim().slice(0, 40)}`); });
         const labels = [...document.querySelectorAll('#step-finish .ft-cell .so-k')].every((k) => k.getBoundingClientRect().width > 1);
         const ticks = rows.filter((r) => r.innerText.includes('✓')).map((r) => r.id);
         const pressed = rows.filter((r) => r.getAttribute('aria-pressed') === 'true').map((r) => r.id);
         const call = document.querySelector('#step-finish .booker-call');
-        return { rows: rows.length, cells: rows[0]?.querySelectorAll('.ft-cell').length ?? 0, bad: [...new Set(bad)], labels, ticks, pressed, callPx: call ? parseFloat(getComputedStyle(call).fontSize) : null,
+        return { rows: rows.length, cells: rows[0]?.querySelectorAll('.ft-cell').length ?? 0, bad: [...new Set(bad)], spill, labels, ticks, pressed, callPx: call ? parseFloat(getComputedStyle(call).fontSize) : null,
           head: (() => { const hd = document.querySelector('#step-finish .ft-head'); return !!hd && hd.getClientRects().length > 0; })(),
           cols: rows[0] ? getComputedStyle(rows[0]).gridTemplateColumns.split(' ').length : 0, ftCols: Number(getComputedStyle(document.querySelector('.finish-table')).getPropertyValue('--ft-cols') || 0) };
       });
@@ -17742,6 +17797,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await newRun(page);
     await toFinish(page);
     for (const w of [320, 360, 390, 430]) out[w] = await finishAt(page, w);
+    // The longest surnames the game makes (8 letters) with Easy's decimals still fit the Star Power line at 320 px (the
+    // final review): written into the cards' sides, then measured.
+    await page.setViewportSize({ width: 320, height: 820 });
+    await page.waitForTimeout(300);
+    out.longSp = await page.evaluate(() => {
+      for (const v of document.querySelectorAll('#step-finish .ft-row .so-v')) { const s = v.querySelectorAll('.sp-side'); if (s.length === 2) { s[0].textContent = 'Drummond +10.5'; s[1].textContent = 'Kowalski \u221210.5'; } }
+      return [...document.querySelectorAll('#step-finish .ft-row')].flatMap((r) => { const rb = r.getBoundingClientRect(); return [...r.querySelectorAll('.so-v')].filter((v) => v.querySelector('.sp-side') && (v.scrollWidth > v.clientWidth + 1 || v.getBoundingClientRect().right > rb.right + 0.5)).map(() => r.id); });
+    });
     out.wide = await finishAt(page, 1440);
     out.errors = errors; await ctx.close();
     const x = await fresh(browser);
@@ -17752,8 +17815,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toFinish(x.page);
     out.hard = await finishAt(x.page, 390);
     out.hardErrors = x.errors; await x.ctx.close();
-    const card = (r, cells) => r && r.rows >= 3 && !r.bad.length && r.labels && r.ticks.length === 1 && r.ticks[0] === r.pressed[0] && r.callPx !== null && r.callPx >= 12 && !r.head && r.cells === cells;
-    const ok = [320, 360, 390, 430].every((w) => card(out[w], 3)) && card(out.hard, 2)
+    const card = (r, cells) => r && r.rows >= 3 && !r.bad.length && !r.spill.length && r.labels && r.ticks.length === 1 && r.ticks[0] === r.pressed[0] && r.callPx !== null && r.callPx >= 12 && !r.head && r.cells === cells;
+    const ok = [320, 360, 390, 430].every((w) => card(out[w], 3)) && card(out.hard, 2) && out.longSp.length === 0
       && out.wide.head && out.wide.cols === 1 + out.wide.ftCols && out.wide.ticks.length === 0 && errors.length === 0 && x.errors.length === 0;
     check(ok, `the finishes are cards on narrow screens (${JSON.stringify(out)})`);
   }

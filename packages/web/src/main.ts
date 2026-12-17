@@ -115,7 +115,7 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
-import { type BoardView, filtersLabel, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
+import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
 
@@ -2800,8 +2800,12 @@ function renderScreen(): void {
     head?.scrollIntoView({ block: 'start' });
     head?.focus({ preventScroll: true });
   } else if (focusedId) {
-    // The same decision, re-rendered: keep the control and the scroll position.
-    document.getElementById(focusedId)?.focus({ preventScroll: true });
+    // The same decision, re-rendered: keep the control and the scroll position. A list control that a width change
+    // hid (a chip behind the phone's Filters button, the button on a wide screen) hands focus to its neighbour.
+    const el = document.getElementById(focusedId);
+    el?.focus({ preventScroll: true });
+    const alt = document.activeElement === el ? null : focusFallback(focusedId);
+    if (alt) document.getElementById(alt)?.focus({ preventScroll: true });
   }
 }
 
@@ -6724,12 +6728,13 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
       panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); filtersOpen.set(id, open);
     } }, filtersLabel(st.on, keys));
     const clear = h('button', { class: 'ghost', id: `${id}-filters-clear`, onclick: clearFilters, hidden: !st.on.some((k) => keys.includes(k)) }, 'Clear filters');
-    const panel: HTMLElement = h('div', { class: 'row sim-filter-panel', id: `${id}-filter-panel`, role: 'group', 'aria-label': 'Filters', hidden: shut,
-      onkeydown: (e: KeyboardEvent) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); filtersOpen.set(id, false); btn.focus(); } }, chips, clear);
+    const panel: HTMLElement = h('div', { class: 'row sim-filter-panel', id: `${id}-filter-panel`, role: 'group', 'aria-label': 'Filters', hidden: shut }, chips, clear);
+    // Escape anywhere in the tools (the chips, Clear filters, the button itself) closes an open panel, and only the panel.
+    const escClose = (e: KeyboardEvent) => { if (e.key !== 'Escape' || panel.hidden) return; e.preventDefault(); e.stopPropagation(); panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); filtersOpen.set(id, false); btn.focus(); };
     filterParts = { btn, clear, keys };
     draw();
     return h('div', { class: 'sim-list', id },
-      h('div', { class: 'row sim-tools sim-phone' }, searchBox(), sortBox, btn, count, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null, panel),
+      h('div', { class: 'row sim-tools sim-phone', onkeydown: escClose }, searchBox(), sortBox, btn, count, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null, panel),
       body, more);
   }
   draw();

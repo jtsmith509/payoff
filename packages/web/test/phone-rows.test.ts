@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filtersLabel, itemText, matchupItems, phoneLine, startItems, PHONE_QUERY, sortChoices, viewOf, type PhoneItem } from '../src/phone-rows.js';
+import { filtersLabel, focusFallback, itemText, matchupItems, phoneLine, startItems, PHONE_QUERY, sortChoices, viewOf, type PhoneItem } from '../src/phone-rows.js';
 
 const ring: PhoneItem = { key: 'ring', label: 'Ring', text: 'B' };
 const talk: PhoneItem = { key: 'talk', label: 'Talk', text: 'C' };
@@ -73,5 +73,19 @@ describe('Start a feud and the matchup picker on a phone (Version 227)', () => {
   it('a matchup shows stars, heat, feud, the payoff mark and its length', () => {
     expect(matchupItems({ stars: '2.25–3', heat: 'warm → hot ▲', feud: '4 wk', canEnd: true, mins: '14' }).map(itemText)).toEqual(['Stars 2.25–3', 'Heat warm → hot ▲', 'Feud 4 wk', 'Can end', '14 min']);
     expect(matchupItems({ stars: null, heat: 'new', feud: null, canEnd: false, mins: '12' }).map(itemText)).toEqual(['Heat new', '12 min']);
+  });
+});
+
+describe('focusFallback (the final review): a focused control that a width change hides hands focus to its neighbour', () => {
+  it('a chip goes behind the Filters button on a phone', () => {
+    expect(focusFallback('roster-board-chip-hurt')).toBe('roster-board-filters');
+  });
+  it('the Filters button and its Clear filters go to the search box and the button on a wide screen', () => {
+    expect(focusFallback('roster-board-filters')).toBe('roster-board-search');
+    expect(focusFallback('matchups-filters-clear')).toBe('matchups-filters');
+  });
+  it('anything else has no fallback', () => {
+    expect(focusFallback('roster-board-search')).toBeNull();
+    expect(focusFallback('desk-title')).toBeNull();
   });
 });
