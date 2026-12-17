@@ -18398,6 +18398,68 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.errors.length === 0 && out.archiveErrors.length === 0;
     check(ok, `the Books scroll freely above 760 px and the TV archive stays open (${JSON.stringify(out)})`);
   }
+  // 296. A belt chosen at the Office survives Play ahead and Delegate (Version 229). Announced sooner, in the First Champion's
+  // opening week, the belt makes the Office an edit: Play ahead offers to keep it, doesn't stop again for the announcement,
+  // and the week's line names the belt chosen. On the tester's path, the belt renamed in the announcing week is kept by Delegate.
+  {
+    const harbor = (page) => page.evaluate(() => [...document.querySelectorAll('#commission-name option')].find((o) => o.value.startsWith('Harbor City'))?.value ?? null);
+    const out = {};
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-first-champion');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#commission-on');
+      const name = await harbor(page);
+      if (name) await page.selectOption('#commission-name', name);
+      await page.click('#play-ahead summary');
+      out.one = { name, keep: !!(await page.$('#play-keep')), go: !!(await page.$('#play-go')) };
+      if (out.one.keep) {
+        await page.click('#play-keep');
+        await page.waitForSelector('#recap', { timeout: 120000 });
+        out.one.stop = await page.textContent('#recap');
+        await deskOpen(page);
+        out.one.form = !!(await page.$('#commission'));
+      }
+      out.one.errors = errors;
+      await ctx.close();
+    }
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-first-champion');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await toWeek(page);
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+      out.two = { stop: await page.textContent('#recap') };
+      await deskOpen(page);
+      const name = await harbor(page);
+      out.two.name = name;
+      if (name) await page.selectOption('#commission-name', name);
+      out.two.keep = !!(await page.$('#keep-delegate'));
+      if (out.two.keep) {
+        await page.click('#keep-delegate');
+        await page.waitForSelector('#run-week', { timeout: 60000 });
+        await page.click('#run-week');
+        await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 120000 });
+        out.two.lines = await page.evaluate(() => document.querySelector('#title-lines, [id$="-title-lines"]')?.textContent ?? '');
+      }
+      out.two.errors = errors;
+      await ctx.close();
+    }
+    const belt = 'Harbor City Heavyweight Championship';
+    check(out.one.name === belt && out.one.keep && !out.one.go && !/the championship is announced this week/.test(out.one.stop ?? '') && (out.one.stop ?? '').includes(`announced the ${belt}`) && out.one.form === false
+      && /the championship is announced this week/.test(out.two.stop) && out.two.name === belt && out.two.keep && (out.two.lines ?? '').includes(`announced the ${belt}`)
+      && out.one.errors.length === 0 && out.two.errors.length === 0,
+      `a belt chosen at the Office survives Play ahead and Delegate (${JSON.stringify(out)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

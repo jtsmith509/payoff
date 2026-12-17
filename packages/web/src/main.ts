@@ -80,7 +80,7 @@ import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOp
 import { callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { feudsHelp, talentHelp, type HelpSection } from './help-copy';
-import { clearEchoedPicks, officeTalentAdvice } from './office-draft';
+import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
 import { callRecordOk, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
@@ -9905,8 +9905,8 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
   const d = s.decision, v = game.draft.value;
   switch (d.kind) {
     case 'owner': {
-      const o = weekOfficeDraft(d), init = ownerInit(d.proposal), budget = isEventBudgetWeek(d.view.calendar, C);
-      if (!o.turns?.length && !o.raises?.length && !o.television && !(o.prodChange ?? 0) && !(o.promoChange ?? 0) && o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
+      const o = weekOfficeDraft(d), init = ownerInit(d.proposal);
+      if (!officeEdited(ownerDecisionOf(d, o), ownerDecisionOf(d, init), !!o.television)) return null;
       return { valid: !ownerOver(d, o), apply: (a) => ({ ...a, owner: ownerDecisionOf(d, o) }) };
     }
     case 'cards': {
