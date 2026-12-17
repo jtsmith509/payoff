@@ -11963,7 +11963,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The masthead's height is the later fit release's (the spec, §2a): the call itself, from its title, fits above the
     // phone's dock, whose week button is the way on (hub T4: Lock is in the page's row, after the call).
     await p.page.evaluate(() => { document.getElementById('call-title')?.scrollIntoView({ block: 'start' }); });
-    const fit = await p.page.evaluate(() => ['#step-winner', '#step-finish', '[data-week-button]'].map((s) => {
+    // Since Version 227 the finishes are cards on a phone, taller than the old rows: the finish step starts on screen with
+    // its first card whole, and the rest scrolls.
+    const fit = await p.page.evaluate(() => ['#step-winner', '#step-finish .ft-row', '[data-week-button]'].map((s) => {
       // The call's panel is a sheet over the dock on a phone (hub T5): it fits on the screen above the sheet's own edge.
       const r = document.querySelector(s)?.getBoundingClientRect(), dock = document.querySelector('dialog.panel[open]') ? window.innerHeight : document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight;
       return !!r && r.top >= 0 && r.bottom <= (s.startsWith('[') ? window.innerHeight : dock) && r.left >= 0 && r.right <= window.innerWidth;
@@ -17685,6 +17687,67 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok = out.at.ok && /^Filters \(1 on\)$/.test(out.label?.trim() ?? '') && out.esc?.panel === true && out.esc.focus === 'matchups-filters' && out.esc.bout
       && out.wide.table && out.wide.cols === 7 && errors.length === 0;
     check(ok, `the matchup picker has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
+  }
+  // 287. Call the main event's finishes as cards on narrow screens (Version 227): at 320 to 430 px (and on Hard) every
+  // row's parts sit inside it without overlapping, the cells keep their labels, the chosen one says "✓ Selected" and the
+  // booker's mark is at least 12 px; at 1440 px the head shows and each row keeps its columns.
+  {
+    const out = {};
+    const finishAt = async (page, w) => {
+      await page.setViewportSize({ width: w, height: 820 });
+      await page.waitForTimeout(300);
+      return page.evaluate(() => {
+        const inside = (a, b) => a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
+        const meet = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        const rows = [...document.querySelectorAll('#step-finish .ft-row')];
+        const bad = [];
+        for (const r of rows) {
+          const rb = r.getBoundingClientRect();
+          if ([...r.children].some((c) => c.getClientRects().length && !inside(c.getBoundingClientRect(), rb))) bad.push(`${r.id}:outside`);
+          const parts = [...r.querySelectorAll('.ft-name b, .badge, .ft-cell')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+          for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (meet(parts[i], parts[j])) bad.push(`${r.id}:overlap`);
+        }
+        const labels = [...document.querySelectorAll('#step-finish .ft-cell .so-k')].every((k) => k.getBoundingClientRect().width > 1);
+        const ticks = rows.filter((r) => r.innerText.includes('✓')).map((r) => r.id);
+        const pressed = rows.filter((r) => r.getAttribute('aria-pressed') === 'true').map((r) => r.id);
+        const call = document.querySelector('#step-finish .booker-call');
+        return { rows: rows.length, cells: rows[0]?.querySelectorAll('.ft-cell').length ?? 0, bad: [...new Set(bad)], labels, ticks, pressed, callPx: call ? parseFloat(getComputedStyle(call).fontSize) : null,
+          head: (() => { const hd = document.querySelector('#step-finish .ft-head'); return !!hd && hd.getClientRects().length > 0; })(),
+          cols: rows[0] ? getComputedStyle(rows[0]).gridTemplateColumns.split(' ').length : 0, ftCols: Number(getComputedStyle(document.querySelector('.finish-table')).getPropertyValue('--ft-cols') || 0) };
+      });
+    };
+    const toFinish = async (page) => {
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#build-loop, #book-main, #loop-card.builder, #call-book-all, #step-finish', { timeout: 60000 });
+      if (!(await page.$('#step-finish'))) {
+        if (await page.$('#call-book-all')) await page.click('#call-book-all');
+        else if (await page.$('#build-loop')) await page.click('#build-loop');
+        else if (await page.$('#book-main')) await page.click('#book-main');
+      }
+      await page.raw.waitForSelector('#step-finish .ft-row', { timeout: 60000 });
+      if (!(await page.$('#step-finish .ft-row[aria-pressed="true"]'))) await page.click('#step-finish .ft-row:not([disabled])');
+      await page.waitForTimeout(200);
+    };
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await toFinish(page);
+    for (const w of [320, 360, 390, 430]) out[w] = await finishAt(page, w);
+    out.wide = await finishAt(page, 1440);
+    out.errors = errors; await ctx.close();
+    const x = await fresh(browser);
+    await x.page.click('#new-game');
+    await x.page.click('#scenario-road-to-december');
+    await x.page.click('label[for="difficulty-hard"]');
+    await x.page.click('#start-scenario');
+    await toFinish(x.page);
+    out.hard = await finishAt(x.page, 390);
+    out.hardErrors = x.errors; await x.ctx.close();
+    const card = (r, cells) => r && r.rows >= 3 && !r.bad.length && r.labels && r.ticks.length === 1 && r.ticks[0] === r.pressed[0] && r.callPx !== null && r.callPx >= 12 && !r.head && r.cells === cells;
+    const ok = [320, 360, 390, 430].every((w) => card(out[w], 3)) && card(out.hard, 2)
+      && out.wide.head && out.wide.cols === 1 + out.wide.ftCols && out.wide.ticks.length === 0 && errors.length === 0 && x.errors.length === 0;
+    check(ok, `the finishes are cards on narrow screens (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();

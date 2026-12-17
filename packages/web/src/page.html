@@ -2640,13 +2640,23 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .ft-row .ft-name b { flex: none; }
 .ft-row .ft-name .booker-call { margin-left: 0; }
 .ft-row .ft-cell { padding-left: 8px; font-size: 13px; color: var(--ink); }
-/* On a phone a cell can take two lines and the booker's tag its own; every row keeps room for that, so all are one height. */
-@media (max-width: 640px) {
-  .finish-table .ft-head, #step-finish .ft-row { grid-template-columns: minmax(0, 1fr) repeat(var(--ft-cols, 3), minmax(0, 1fr)); }
-  #step-finish .ft-row { min-height: 56px; padding: 6px 8px; }
-  .finish-table .ft-head { padding: 0 8px; }
-  .ft-row .ft-cell { font-size: 12px; padding-left: 6px; }
-  .ft-row .ft-name .booker-call { font-size: 10px; }
+/* Narrow (Version 227): each finish is a card. Its name, marks and "✓ Selected" on the first line, then each figure on
+   its own line with its label; the head goes. A container query, so the desk's narrow column gets the cards too. */
+.finish-table { container-type: inline-size; container-name: ft; }
+.ft-row .ft-picked { display: none; }
+@container ft (max-width: 540px) {
+  .finish-table .ft-head { display: none; }
+  #step-finish .ft-row { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding: 6px 10px; min-height: 0; line-height: 1.3; }
+  .ft-row .ft-name { padding-right: 0; }
+  .ft-row .ft-name .ft-picked { display: inline; margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--accent-text); white-space: nowrap; }
+  .ft-row .ft-name .booker-call { font-size: 12px; }
+  #step-finish .ft-row .ft-cell { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; text-align: right; padding-left: 0; font-size: 13px; }
+  #step-finish .ft-row .ft-cell .so-k.sr { position: static; flex: none; width: auto; height: auto; overflow: visible; clip: auto; white-space: nowrap; color: var(--muted); }
+  #step-finish .ft-row .ft-cell .so-v { margin-left: auto; min-width: 0; }
+  #step-finish .ft-row .ft-cell .sp-bar { margin-left: auto; align-self: center; }
+  #step-finish .ft-row .ft-cell .sp-bar + .so-v { margin-left: 0; }
+  #step-finish .ft-row .sp-side { display: inline; }
+  #step-finish .ft-row .sp-side + .sr + .sp-side::before { content: ', '; }
 }
 .ft-tie { margin: 2px 0 0; padding: 0 10px; font-style: italic; }
 #step-minutes .step-opt .so-detail { -webkit-line-clamp: 2; min-height: 2.6em; }
