@@ -96,6 +96,14 @@ export function validFeudDesk(x: unknown): x is FeudDesk {
 }
 
 /**
+ * The feuds a played week started (Version 229 review): pairs running after it that weren't before, as declarations. The
+ * cards rebuilt from a week's bouts carry no feud calls, so a plan check after the run reads its starts from here.
+ */
+export function startedThisWeek(before: readonly Relationship[], after: readonly Relationship[]): Array<{ a: string; b: string; by: 'owner' | 'booker' }> {
+  const was = new Set(before.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
+  return after.filter((r) => r.program && !was.has(pairKey(r.a, r.b))).map((r) => ({ a: r.a, b: r.b, by: r.program!.by === 'booker' ? 'booker' as const : 'owner' as const }));
+}
+/**
  * The week's cards with every booker declaration whose pair they don't book against each other taken out (D209): the
  * booker declares only a pair he books, so when the owner rebuilds or edits a card that split them, his call goes with
  * the bout. The owner's declarations stand; they needn't be booked this week.

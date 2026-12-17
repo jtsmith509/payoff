@@ -180,6 +180,17 @@ describe('the Classic headliner (D133 L1)', () => {
     // the old rules: booking the pair together starts it
     expect(planConflicts(head, booked, 47, notRunning)).toEqual([]);
   });
+  it('under the feud rules a pairing blocked by another feud gets no start fix, only the reason (Version 229 review)', () => {
+    const rules: PlanContext = { ...notRunning, feudRules: true, blocked: (a, b) => (a === 'x' || b === 'x' ? 'X is still feuding with Z' : null) };
+    const [c] = planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 47, rules);
+    expect(c?.text).toMatch(/last week it can start/);
+    expect(c?.text).toMatch(/X is still feuding with Z: end that feud first\./);
+    expect(c?.fix).toBeUndefined();
+    // unblocked, the fix stays
+    expect(planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 47, { ...rules, blocked: () => null })[0]?.fix).toEqual({ label: 'Book this pairing', book: ['x', 'y'], start: true });
+    // the old rules don't declare, so a block doesn't matter there
+    expect(planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 47, { ...notRunning, blocked: rules.blocked })[0]?.fix).toEqual({ label: 'Book this pairing', book: ['x', 'y'], start: true });
+  });
   it('keeps the headliner flag through validation', () => {
     expect(validPlans([plan('end', ['a', 'b'], 51, { headliner: true })])).toBe(true);
     expect(validPlans([{ ...plan('end', ['a', 'b'], 51), headliner: 'yes' }])).toBe(false);
@@ -222,6 +233,10 @@ describe('feud scripts (D134 M2)', () => {
     expect(fixed(c!.fix, cards({ plannedWinner: 'b', finish: 'clean' })).loop.matches[1]).toMatchObject({ plannedWinner: 'h', finish: 'dirty', blowoff: false });
     const [d] = scriptConflicts([script()], [companion], { loop: card('loop', [m('l1', 'c', 'd')]) }, 44, ctx);
     expect(d).toMatchObject({ text: 'B and H aren\'t booked: this week\'s script has H beat B, dirty.', fix: { label: 'Book this pairing', book: ['b', 'h'], start: true } });
+    // under the feud rules a pair still in another feud gets the reason, not a start fix the engine would refuse (Version 229 review)
+    const [e] = scriptConflicts([script()], [companion], { loop: card('loop', [m('l1', 'c', 'd')]) }, 44, { ...ctx, feudRules: true, blocked: () => 'B is still feuding with C' });
+    expect(e?.text).toBe('B and H aren\'t booked: this week\'s script has H beat B, dirty. B is still feuding with C: end that feud first.');
+    expect(e?.fix).toBeUndefined();
     // the last week is the blowoff: the companion End plan checks it, not the script
     expect(scriptConflicts([script()], [companion], cards(), 46, ctx)).toEqual([]);
     // without its End plan (settled or unpinned) a script asks nothing

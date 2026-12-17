@@ -22,7 +22,7 @@ import {
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
 import { seasonHead } from './season-head';
-import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
+import { blockedStarts, blockedWords, bookedDeclarations, startedThisWeek, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
@@ -8191,6 +8191,8 @@ function planCtx(): PlanContext {
     built: (a, b) => w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? 0,
     minWeeks: C.BLOWOFF_MIN_WEEKS,
     feudRules: feudRulesOn(),
+    // Still in another feud (a drop on this week's desk frees them): no start fix, the reason instead (Version 229 review).
+    blocked: (a, b) => { const bl = feudBlockers(w.relationships, feudDeskNow().drop, a, b); return bl.length ? blockedWords(bl, nameOf).why : null; },
   };
 }
 /** The house a Special Attraction adds where there's room (D164 step 5): demand goes as appeal^0.8. */
@@ -8295,7 +8297,9 @@ function cardsRun(result: TickResult): WeekCards {
 /** The plans a played week would break, from what it will actually run. */
 function runConflicts(result: TickResult): PlanConflict[] {
   if (!game?.plans?.length) return [];
-  const wk = game.world.week + 1, cards = cardsRun(result), ctx = planCtx();
+  // The feuds the week started count as declared on its cards (the rebuilt cards carry no feud calls).
+  const run = cardsRun(result), started = startedThisWeek(game.world.relationships, result.world.relationships);
+  const wk = game.world.week + 1, cards: WeekCards = started.length ? { ...run, feuds: { declare: started } } : run, ctx = planCtx();
   return withScriptConflicts(planConflicts(game.plans, cards, wk, ctx), scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx));
 }
 /** What a "Run anyway" covers: this save, this week, the cards that run and the plans (I141). Anything else asks again. */
