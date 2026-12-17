@@ -18322,6 +18322,76 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && out.road.errors.length === 0 && out.c6.errors.length === 0;
     check(ok, `every Books ledger fits from 320 px (${JSON.stringify(out)})`);
   }
+
+  // 295. The Books scroll freely above 760 px, and the TV archive stays open (Version 228's final review). Where the jump
+  // row isn't pinned (a desktop at 1440 px, a phone on its side at 844 px), marking the section being read never moves the
+  // page: a scroll stays where it was put, and a jump name lands its heading on screen. On a Television Bids save whose
+  // earlier deal left an archive, the archive's own Sort keeps the fold open and focus on the picker.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w38');
+    await page.waitForSelector('#test-banner', { timeout: 240000 });
+    await page.click('#tab-books');
+    await page.waitForSelector('#books-jump', { timeout: 10000 });
+    const at = () => page.evaluate(() => Math.round(window.scrollY));
+    out.wide = {};
+    await page.evaluate(() => window.scrollTo(0, 2500));
+    await page.waitForTimeout(400);
+    out.wide.scroll = await at();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.mouse.move(700, 500);
+    await page.mouse.wheel(0, 1600);
+    await page.waitForTimeout(500);
+    out.wide.wheel = await at();
+    const last = await page.$$eval('#books-jump button', (bs) => bs.at(-1).id.replace(/^jump-/, ''));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    await page.click(`#jump-${last}`);
+    await page.waitForTimeout(500);
+    out.wide.land = await page.evaluate((x) => { const t = document.getElementById(`${x}-title`).getBoundingClientRect().top; return { top: Math.round(t), seen: t >= 0 && t < window.innerHeight, focus: document.activeElement?.id === `${x}-title` }; }, last);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await page.waitForTimeout(400);
+    out.side = await at();
+    out.errors = errors; await ctx.close();
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8');
+      await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#tab-books');
+      await page.waitForSelector('#books-tv-body', { timeout: 30000, state: 'attached' });
+      out.archive = { there: !!(await page.raw.$('#tv-archive')) };
+      if (out.archive.there) {
+        await page.raw.click('#tv-archive summary');
+        await page.raw.waitForSelector('#tv-all-sort', { timeout: 5000 });
+        const opts = await page.evaluate(() => [...document.querySelectorAll('#tv-all-sort option')].map((o) => o.value));
+        await page.evaluate((v) => { const s = document.getElementById('tv-all-sort'); s.focus(); s.value = v; s.dispatchEvent(new window.Event('change', { bubbles: true })); }, opts[1]);
+        await page.waitForTimeout(300);
+        out.archive.after = await page.evaluate(() => ({ open: document.getElementById('tv-archive')?.open ?? null, focus: document.activeElement?.id ?? '' }));
+        const more = await page.evaluate(() => { const b = document.getElementById('tv-all-more'); return b ? (document.getElementById('tv-archive')?.open && b.getClientRects().length ? 'shown' : 'hidden') : 'none'; });
+        if (more === 'shown') {
+          await page.raw.click('#tv-all-more');
+          await page.waitForTimeout(300);
+          out.archive.more = await page.evaluate(() => document.getElementById('tv-archive')?.open ?? null);
+        } else out.archive.more = more;
+      }
+      out.archiveErrors = errors; await ctx.close();
+    }
+    const ok = out.wide.scroll >= 2400 && out.wide.wheel >= 1200 && out.wide.land.seen && out.wide.land.focus && out.side >= 1400
+      && out.archive.there && out.archive.after.open === true && out.archive.after.focus === 'tv-all-sort' && (out.archive.more === true || out.archive.more === 'none')
+      && out.errors.length === 0 && out.archiveErrors.length === 0;
+    check(ok, `the Books scroll freely above 760 px and the TV archive stays open (${JSON.stringify(out)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -7931,7 +7931,12 @@ function markJump(): void {
   const foot = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
   const at = foot && window.scrollY > 0 ? tops.filter((t) => t.top < window.innerHeight).at(-1)?.id ?? null : currentSection(tops, line);
   for (const b of row.querySelectorAll<HTMLElement>('button')) {
-    if (b.id === `jump-${at}`) { b.setAttribute('aria-current', 'true'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else b.removeAttribute('aria-current');
+    if (b.id === `jump-${at}`) {
+      b.setAttribute('aria-current', 'true');
+      // Bring the name into the row's own view sideways; scrollIntoView would also move the page where the row isn't pinned.
+      const rb = row.getBoundingClientRect(), bb = b.getBoundingClientRect();
+      if (bb.left < rb.left) row.scrollLeft -= rb.left - bb.left; else if (bb.right > rb.right) row.scrollLeft += bb.right - rb.right;
+    } else b.removeAttribute('aria-current');
   }
 }
 let jumpFrame = 0;
@@ -9212,7 +9217,7 @@ function tvBooks(): HTMLElement | null {
     deal.length ? ledgerList('tv-table', tvRows(deal), { sorts, noun: 'broadcasts', head, row: row(false) }) : null,
     recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's broadcasts ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
     deal.length >= 2 ? h('div', { class: 'trends' }, columnChart('trend-audience', 'Audience by broadcast', deal.map((r) => ({ label: trendLabel(r.week), v: Math.round(r.tv!.episode!.audience * 10) })), false, 'crowd')) : null,
-    earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive' }, h('summary', {}, 'All broadcasts, every deal'),
+    earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive', ...(openDetails.has('tv-archive') ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add('tv-archive'); else openDetails.delete('tv-archive'); } }, h('summary', {}, 'All broadcasts, every deal'),
       h('p', { class: 'ledger-said', id: 'tv-all-money' }, `${aired.length} broadcast${aired.length === 1 ? '' : 's'} across every deal: production −${dollars(all.spent)}, fees +${dollars(all.fees)}, `, h('b', { class: all.fees - all.spent >= 0 ? 'up' : 'down' }, signedDollars(all.fees - all.spent))),
       lost ? h('p', { class: 'note', id: 'tv-lost' }, 'An earlier deal\'s broadcasts were saved by an older version that didn\'t keep them: they aren\'t listed or counted here.') : null,
       aired.length ? ledgerList('tv-all', archiveRows, { sorts, noun: 'broadcasts', head, row: row(true), group: groupChoices(archiveRows).length > 1 ? { label: 'Station', all: 'All stations' } : undefined }) : null) : null);
