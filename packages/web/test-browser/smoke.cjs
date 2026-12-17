@@ -565,6 +565,11 @@ async function takeRenewals(page) {
 }
 /** The underpaid letters' Raise buttons (audit pass 2): their wrestlers' ids, read in the Inbox. */
 /** Opens a wrestler in Talent's panel (audit pass 3): a click on the wrestler's row, in the table or the phone rows. */
+/** A list's filter chip, through the phone's Filters button when the list has one (Version 227). */
+async function phoneChip(page, listId, key) {
+  if (await page.raw.$(`#${listId}-filters[aria-expanded="false"]`)) await page.raw.click(`#${listId}-filters`);
+  await page.raw.click(`#${listId}-chip-${key}`);
+}
 async function talentRow(page, id) {
   const hit = await page.evaluate((x) => { const el = document.querySelector(`tr.pickable[data-id="${x}"]`) ?? document.querySelector(`li.phone-row.pickable[id$="-row-${x}"]`); el?.click(); return !!el; }, id);
   if (hit) await page.raw.waitForSelector('#talent-open-file', { timeout: 10000 });
@@ -14633,14 +14638,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // Underpaid on: the deal leads line 2; Raise is in the sheet.
     let under = null;
     if (who) {
-      await page.click('#roster-board-chip-short');
+      await phoneChip(page, 'roster-board', 'short');
       const line = await page.textContent(`#roster-board-row-${who} .pr-line`);
       await talentRow(page, who);
       const inSheet = await page.$$eval(`#talent-sheet #raise-${who}`, (b) => b.length);
       await page.click(`#raise-${who}`);
       under = { line, inSheet, pressed: await page.getAttribute(`#raise-${who}`, 'aria-pressed'), sw: await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('roster-board').scrollWidth]) };
       await page.click('#talent-sheet-close');
-      await page.click('#roster-board-chip-short');
+      await phoneChip(page, 'roster-board', 'short');
     }
     // Off the Office step: the sheet holds no Turn or Release, and says when they can be done.
     await toWeek(page);
@@ -17544,6 +17549,52 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok = /^No feud matches this search or these filters\./.test(out.board ?? '') && /^No pair matches this search\./.test(out.start ?? '') && !/free to start/.test(out.start ?? '')
       && /^No matchup matches this search or these filters\./.test(out.matchups ?? '') && errors.length === 0 && s.errors.length === 0;
     check(ok, `a search that empties a list says so beside Clear filters (${JSON.stringify(out)})`);
+  }
+  // 284. Filters behind one button on a phone (Version 227): at 390 px the Roster's chips hide behind Filters, which opens
+  // them, counts what's on, stays open while a chip changes, closes on Escape with focus back on it and keeps its count
+  // over a reload; search, Sort and Filters are 44 px, search on its own line; at 1100 px the chips show inline.
+  {
+    const out = {};
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page);
+    await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const toRoster = async () => { await page.raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster'); await page.raw.waitForSelector('#roster-board', { timeout: 10000 }); };
+    await toRoster();
+    const chips = () => page.evaluate(() => [...document.querySelectorAll('#roster-board [id^="roster-board-chip-"]')].map((c) => ({ id: c.id, vis: c.getClientRects().length > 0 })));
+    out.closed = { chips: (await chips()).some((c) => c.vis), btn: await page.isVisible('#roster-board-filters').catch(() => false), label: await page.textContent('#roster-board-filters').catch(() => null) };
+    if (out.closed.btn) {
+      await page.raw.click('#roster-board-filters');
+      const c = await chips();
+      out.open = { expanded: await page.getAttribute('#roster-board-filters', 'aria-expanded'), chips: c.length > 0 && c.every((x) => x.vis) };
+      await page.raw.click(`#${c[0].id}`);
+      await page.waitForTimeout(200);
+      out.picked = { label: await page.textContent('#roster-board-filters'), open: await page.isVisible('#roster-board-filter-panel') };
+      await page.focus(`#${c[0].id}`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(150);
+      out.esc = { open: await page.isVisible('#roster-board-filter-panel'), focus: await page.evaluate(() => document.activeElement?.id ?? null) };
+      out.sizes = await page.evaluate(() => {
+        const r = (id) => document.getElementById(id)?.getBoundingClientRect();
+        const s = r('roster-board-search'), o = r('roster-board-sort'), f = r('roster-board-filters');
+        return { h: [s, o, f].map((x) => (x ? Math.round(x.height) : 0)), searchAlone: !!s && !!o && o.top >= s.bottom - 1, sortFilters: !!o && !!f && Math.abs(o.top - f.top) < 8 };
+      });
+      await page.reload();
+      await continueRun(page);
+      await page.raw.waitForSelector('#tab-roster', { timeout: 60000, state: 'attached' });
+      await toRoster();
+      out.reloaded = await page.textContent('#roster-board-filters').catch(() => null);
+    }
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(300);
+    out.wide = { btn: !!(await page.raw.$('#roster-board-filters')), chips: (await chips()).every((c) => c.vis) };
+    out.errors = errors; await ctx.close();
+    const ok = !out.closed.chips && out.closed.btn && out.closed.label?.trim() === 'Filters'
+      && out.open?.expanded === 'true' && out.open.chips && out.picked?.label.trim() === 'Filters (1 on)' && out.picked.open
+      && out.esc?.open === false && out.esc.focus === 'roster-board-filters'
+      && out.sizes?.h.every((x) => x >= 44) && out.sizes.searchAlone && out.sizes.sortFilters
+      && out.reloaded?.trim() === 'Filters (1 on)' && !out.wide.btn && out.wide.chips && errors.length === 0;
+    check(ok, `phone filters sit behind one Filters button (${JSON.stringify(out)})`);
   }
   await browser.close();
   server.close();

@@ -1408,6 +1408,14 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .pr-line b { color: var(--ink); }
 .pr-bit { white-space: nowrap; }
 .pr-bit.pr-wrap { white-space: normal; } /* a sentence (a status, a reason) wraps; a figure stays whole */
+/* A phone list's tools (Version 227): search on its own line, then Sort and Filters; the chips open under them. */
+.sim-tools.sim-phone input[type="search"] { flex: 1 1 100%; max-width: none; height: 44px; min-height: 44px; }
+.sim-tools.sim-phone .sim-filters-btn { min-height: 44px; padding: 0 14px; }
+.sim-filter-panel { flex: 1 1 100%; gap: 6px; flex-wrap: wrap; padding: 8px 0 2px; }
+.sim-filter-panel[hidden] { display: none; }
+.sim-filter-panel .chip { min-height: 44px; padding: 0 14px; }
+.sim-filter-panel button.ghost[hidden] { display: none; }
+.pr-note { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .sim-sort { gap: 4px; align-items: center; flex-wrap: nowrap; }
 .sim-sort[hidden] { display: none; }
 .sim-sort select { min-height: 44px; max-width: 150px; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemText, phoneLine, PHONE_QUERY, sortChoices, viewOf, type PhoneItem } from '../src/phone-rows.js';
+import { filtersLabel, itemText, phoneLine, PHONE_QUERY, sortChoices, viewOf, type PhoneItem } from '../src/phone-rows.js';
 
 const ring: PhoneItem = { key: 'ring', label: 'Ring', text: 'B' };
 const talk: PhoneItem = { key: 'talk', label: 'Talk', text: 'C' };
@@ -54,5 +54,13 @@ describe('the phone rows (management at 360 px)', () => {
     expect(viewOf({})).toBe('rows');
     expect(viewOf({ view: 'compare' })).toBe('compare');
     expect(viewOf({ view: 'x' })).toBe('rows');
+  });
+});
+
+describe('the Filters button (Version 227)', () => {
+  it('counts only the filters the list has', () => {
+    expect(filtersLabel([], ['a', 'b'])).toBe('Filters');
+    expect(filtersLabel(['a', 'b'], ['a', 'b'])).toBe('Filters (2 on)');
+    expect(filtersLabel(['a', 'gone'], ['a', 'b'])).toBe('Filters (1 on)');
   });
 });

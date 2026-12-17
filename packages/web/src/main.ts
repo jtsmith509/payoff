@@ -115,7 +115,7 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { nextAction } from './hub/next';
-import { PHONE_QUERY, phoneLine, sortChoices, viewOf, type BoardView, type PhoneItem } from './phone-rows';
+import { type BoardView, filtersLabel, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, TALENT_VIEW_KEY, TALENT_VIEWS, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
 
@@ -6536,6 +6536,8 @@ function listStateOf(id: string, sort: string, dir: 1 | -1, on: readonly string[
   }
   return listState.get(id)!;
 }
+/** Which phone lists have their Filters open (Version 227): for the page's life, not kept. */
+const filtersOpen = new Map<string, boolean>();
 function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '', shown: undefined })); } catch { /* not kept */ } }
 /** A phone's width (D227): the boards draw two-line rows there. */
 function phoneNow(): boolean { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } }
@@ -6584,7 +6586,7 @@ const selectRow = (key: string, pick: (key: string) => void) => ({
   onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details')) pick(key); },
   onkeydown: (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(key); } },
 });
-interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[] }
+interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[]; /** A line under the row's figures, across it (Version 227). */ note?: (r: T) => Child }
 /**
  * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
  * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
@@ -6622,6 +6624,8 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
     opts.onFilters?.(st.on);
     document.getElementById(`${id}-search`)?.focus();
   };
+  const searchBox = () => opts.search ? h('input', { type: 'search', id: `${id}-search`, placeholder: 'Search', 'aria-label': 'Search', value: st.q, autocomplete: 'off', oninput: (e: Event) => { st.q = (e.target as HTMLInputElement).value; draw(); } }) : null;
+  let filterParts: { btn: HTMLElement; clear: HTMLElement; keys: string[] } | null = null;
   const setSort = (s: ViewSort) => { if (vn) st.sorts = { ...st.sorts, [vn]: s }; else { st.sort = s.sort; st.dir = s.dir; } keepListState(id); draw(); };
   const draw = () => {
     const on = (opts.filters ?? []).filter((f) => st.on.includes(f.key));
@@ -6640,6 +6644,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
       if (col) sortSel!.value = col.key;
       sortDir!.textContent = dir === 1 ? '↑' : '↓';
     }
+    if (filterParts) { filterParts.btn.textContent = filtersLabel(st.on, filterParts.keys); filterParts.clear.hidden = !st.on.some((k) => filterParts!.keys.includes(k)); }
     const shown = rows.filter((r) => (!opts.only || !opts.only.test(r) || st.on.includes(opts.only.key)) && [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
     if (sel !== null && opts.select && !shown.some((r) => opts.select!.key(r) === sel)) { sel = null; opts.select.hidden?.(); }
     if (col?.sort) sortShown(shown, col.sort, dir, col.missing ?? (() => false), opts.tie ?? (() => ''));
@@ -6673,6 +6678,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
           h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
           list,
           bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, b.text)])) : null,
+          ((n) => (n === null || n === undefined || n === '' ? null : h('div', { class: 'pr-note' }, n)))(phone.note?.(r)),
           opts.fold?.(r) ?? null);
       })));
       return;
@@ -6686,16 +6692,32 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
       ? h('div', { class: 'row sim-none' }, h('p', { class: 'note' }, opts.noMatch ?? opts.empty), h('button', { class: 'secondary', id: `${id}-clear`, onclick: clearFilters }, 'Clear filters'))
       : h('p', { class: 'note' }, opts.empty));
   };
+  const chips = (opts.filters ?? []).map((f) => h('button', { class: 'chip', id: `${id}-chip-${f.key}`, 'aria-pressed': String(st.on.includes(f.key)), onclick: (e: Event) => {
+    st.on = st.on.includes(f.key) ? st.on.filter((k) => k !== f.key) : [...st.on, f.key];
+    (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(st.on.includes(f.key)));
+    keepListState(id); draw();
+    opts.onFilters?.(st.on);
+  } }, f.label));
+  // On a phone the chips sit behind one Filters button (Version 227), which counts what's on; open or shut for the page's life.
+  if (phone && chips.length) {
+    const keys = (opts.filters ?? []).map((f) => f.key);
+    const shut = !filtersOpen.get(id);
+    const btn = h('button', { class: 'secondary sim-filters-btn', id: `${id}-filters`, 'aria-expanded': String(!shut), 'aria-controls': `${id}-filter-panel`, onclick: () => {
+      const open = panel.hasAttribute('hidden');
+      panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); filtersOpen.set(id, open);
+    } }, filtersLabel(st.on, keys));
+    const clear = h('button', { class: 'ghost', id: `${id}-filters-clear`, onclick: clearFilters, hidden: !st.on.some((k) => keys.includes(k)) }, 'Clear filters');
+    const panel: HTMLElement = h('div', { class: 'row sim-filter-panel', id: `${id}-filter-panel`, role: 'group', 'aria-label': 'Filters', hidden: shut,
+      onkeydown: (e: KeyboardEvent) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); filtersOpen.set(id, false); btn.focus(); } }, chips, clear);
+    filterParts = { btn, clear, keys };
+    draw();
+    return h('div', { class: 'sim-list', id },
+      h('div', { class: 'row sim-tools sim-phone' }, searchBox(), sortBox, btn, count, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null, panel),
+      body, more);
+  }
   draw();
   return h('div', { class: 'sim-list', id },
-    h('div', { class: 'row sim-tools' },
-      opts.search ? h('input', { type: 'search', id: `${id}-search`, placeholder: 'Search', 'aria-label': 'Search', value: st.q, autocomplete: 'off', oninput: (e: Event) => { st.q = (e.target as HTMLInputElement).value; draw(); } }) : null,
-      (opts.filters ?? []).map((f) => h('button', { class: 'chip', id: `${id}-chip-${f.key}`, 'aria-pressed': String(st.on.includes(f.key)), onclick: (e: Event) => {
-        st.on = st.on.includes(f.key) ? st.on.filter((k) => k !== f.key) : [...st.on, f.key];
-        (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(st.on.includes(f.key)));
-        keepListState(id); draw();
-        opts.onFilters?.(st.on);
-      } }, f.label)),
+    h('div', { class: 'row sim-tools' }, searchBox(), chips,
       count, sortBox, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null),
     body, more);
 }

@@ -39,3 +39,9 @@ export type BoardView = 'rows' | 'compare';
 export function viewOf(st: { view?: unknown }): BoardView {
   return st.view === 'compare' ? 'compare' : 'rows';
 }
+
+/** The phone's Filters button (Version 227): "Filters", or how many of this list's own filters are on. */
+export function filtersLabel(on: readonly string[], keys: readonly string[]): string {
+  const n = on.filter((k) => keys.includes(k)).length;
+  return n ? `Filters (${n} on)` : 'Filters';
+}
