@@ -108,7 +108,7 @@ import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, 
 import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
-import { AUTO_KEY, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, migrateSandboxAutosave, newPromotionId, newSlotId, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
+import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, migrateSandboxAutosave, newPromotionId, newSlotId, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
@@ -3323,7 +3323,7 @@ function loadScreen(): HTMLElement[] {
       h('div', { class: 'load-local' },
         h('p', { class: 'note', id: 'load-local' }, 'Saves are stored in this browser. Export one to keep it safe or to move it to another browser.'),
         h('details', { id: 'backup-help' }, h('summary', {}, 'How backups work'),
-          h('p', { class: 'note' }, `The first time each new week is saved, the game as it stood is kept as a backup. The last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump. Loading or starting another game keeps one more of the game you leave, until your next new week. A promotion is saved on its own and keeps just its last backup, because an eight-season save is large.`)))))];
+          h('p', { class: 'note' }, `The first time each new week is saved, the game as it stood is kept as a backup. The last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump. Loading or starting another game keeps one more of the game you leave, until your next new week. A promotion is saved on its own and keeps its own last ${BACKUPS_PROMO} backups.`)))))];
 }
 
 /**

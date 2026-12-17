@@ -1,9 +1,18 @@
 /** Each promotion's own autosave (Promotion Mode, Task 5). Storage is a small in-memory stand-in with a quota. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-function memoryStore(quota = Infinity) {
+// Count inflates, to see which reads open a whole save (Task 5, fix round 2).
+vi.mock('fflate', async (orig) => {
+  const m = await orig<typeof import('fflate')>();
+  return { ...m, inflateSync: (...a: Parameters<typeof m.inflateSync>) => { const g = globalThis as { __inflates?: number }; g.__inflates = (g.__inflates ?? 0) + 1; return m.inflateSync(...a); } };
+});
+const inflates = (): number => (globalThis as { __inflates?: number }).__inflates ?? 0;
+
+function memoryStore(quota = Infinity, wide = false) {
   const m = new Map<string, string>();
-  const used = () => [...m].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  // `wide`: a string with any character past U+00FF costs two bytes a character, as WebKit counts it.
+  const cost = (v: string) => (wide && /[^\u0000-\u00ff]/.test(v) ? v.length * 2 : v.length);
+  const used = () => [...m].reduce((n, [k, v]) => n + k.length + cost(v), 0);
   const st = {
     m,
     get length() { return m.size; },
@@ -13,7 +22,7 @@ function memoryStore(quota = Infinity) {
     setItem: (k: string, v: string) => {
       const was = m.get(k);
       m.delete(k);
-      if (used() + k.length + v.length > quota) { if (was !== undefined) m.set(k, was); throw new Error('QuotaExceededError'); }
+      if (used() + k.length + cost(v) > quota) { if (was !== undefined) m.set(k, was); throw new Error('QuotaExceededError'); }
       m.set(k, v);
     },
     setQuota: (q: number) => { quota = q; },
@@ -282,5 +291,61 @@ describe('promotion saves are stored compressed', async () => {
     const need = 2 * packText(fixture).length;
     expect(S.PROMO_ROOM).toBe(Math.ceil(need / 100_000) * 100_000);
     expect(S.BACKUPS_PROMO).toBe(S.BACKUPS);
+  });
+});
+
+describe('fix round 2', async () => {
+  const { readFileSync } = await import('node:fs');
+  const fixture = readFileSync(new URL('../test-browser/fixtures/promo-w415.json', import.meta.url), 'utf8');
+
+  it('a failed sandbox migration changes nothing: every backup and the autosave stay', () => {
+    S.backUp('b'.repeat(2000)); S.backUp('c'.repeat(2000));
+    const text = sandboxSave();
+    st.setItem(S.AUTO_KEY, text);
+    const before = [...st.m].sort();
+    st.setQuota([...st.m].reduce((n, [k, v]) => n + k.length + v.length, 0) + 10);
+    expect(S.migrateSandboxAutosave(5)).toBeNull();
+    expect([...st.m].sort()).toEqual(before);
+    expect(S.listSlots().filter((m) => m.kind === 'backup')).toHaveLength(2);
+  });
+
+  it('the room probe charges 16-bit text, so an engine that counts two bytes a character is not undercounted', () => {
+    st = memoryStore(1500, true);
+    vi.stubGlobal('window', { localStorage: st });
+    expect(S.roomFor(1000)).toBe(false);
+    expect(S.roomFor(700)).toBe(true);
+    expect(st.getItem('payoff-room-probe')).toBeNull();
+  });
+
+  it('listing promotions opens no save body', () => {
+    for (const id of ['p-a', 'p-b', 'p-c']) S.writePromotion(meta(id, { savedAt: id.charCodeAt(2) }), fixture + id);
+    const n = inflates();
+    expect(S.listPromotions().map((m) => m.id)).toEqual(['p-c', 'p-b', 'p-a']);
+    expect(inflates()).toBe(n);
+    S.readPromotion('p-a');
+    expect(inflates()).toBe(n + 1);
+  });
+
+  it('the read right after a write is a cache hit, and a save-sized round (read, write, read) inflates nothing', () => {
+    S.usePromotion('p-a');
+    S.writeAuto(fixture, new Set(), meta('p-a'));
+    const n = inflates();
+    expect(S.readAuto()).toBe(fixture);
+    S.writeAuto(fixture + ' ', new Set(), meta('p-a'));
+    expect(S.readAuto()).toBe(fixture + ' ');
+    expect(inflates()).toBe(n);
+  });
+
+  it('deleting a promotion also deletes its own backups, and no other game\'s', () => {
+    S.usePromotion('p-a'); S.backUp('{"a":1}'); S.backUp('{"a":2}');
+    S.usePromotion('p-b'); const b = S.backUp('{"b":1}')!;
+    S.useStory(); const sb = S.backUp('{"s":1}')!;
+    S.writePromotion(meta('p-a'), '{"a":3}'); S.writePromotion(meta('p-b'), '{"b":3}');
+    S.writeSlot({ id: 'slot-n', kind: 'slot', name: 'Named', savedAt: 1, promo: 'p-a' } as never, '{"n":1}');
+    S.deletePromotion('p-a');
+    expect(S.readPromotion('p-a')).toBeNull();
+    expect(S.listSlots().filter((m) => m.promo === 'p-a' && m.kind === 'backup')).toEqual([]);
+    expect(S.listSlots().map((m) => m.id).sort()).toEqual([b, sb, 'slot-n'].sort());
+    expect(S.readPromotion('p-b')).toBe('{"b":3}');
   });
 });

@@ -1,6 +1,6 @@
 /**
  * A one-off measurement (Promotion Mode, Task 5), not part of the suite. Drives the built page through a promotion's eight
- * seasons by Play ahead, logging the promotion's autosave size (characters in its storage key, description line included)
+ * seasons by Play ahead, logging the promotion's autosave size (characters in its storage key, description line included; packed since fix round 1, so these are the stored sizes)
  * at the end of each year, and writes the save at Week 415 to test-browser/fixtures/promo-w415.json (Task 9 loads it).
  *
  *   node packages/web/test-browser/measure-promotion.cjs packages/web/dist/payoff.html
@@ -42,7 +42,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     if (!raw) return null;
     const nl = raw.indexOf('\n');
     let week = null;
-    try { week = JSON.parse(raw.slice(nl + 1)).world.week; } catch { /* unreadable */ }
+    try { week = JSON.parse(window.__payoffUnpack(raw.slice(nl + 1))).world.week; } catch { /* unreadable */ }
     return { key: last, chars: raw.length, week };
   });
   const stop = async (why) => {
@@ -72,8 +72,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
     if (stalls > 12) await stop('the week stopped advancing');
     if (st && st.week >= TARGET_WEEK - 1 && !(await page.$('#year-review'))) {
       // Week 415 is the last week's desk (week index 414 played): the save as it stands is the one Task 9 loads.
+      // The stored body is packed (src/packText.ts): the fixture is written as plain JSON.
       const raw = await page.evaluate((k) => localStorage.getItem(k), st.key);
-      const data = raw.slice(raw.indexOf('\n') + 1);
+      const data = await page.evaluate((r) => window.__payoffUnpack(r.slice(r.indexOf('\n') + 1)), raw);
       fs.mkdirSync(path.dirname(FIXTURE), { recursive: true });
       fs.writeFileSync(FIXTURE, data);
       sizes.push({ at: `Week ${st.week + 1} (the year 8 stop)`, chars: raw.length });

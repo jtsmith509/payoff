@@ -124,7 +124,7 @@ export function readSlot(id: string): string | null {
 export function readAuto(): string | null {
   try {
     const v = store()?.getItem(autoKey) ?? null;
-    return v !== null && autoKey.startsWith(PROMO_PREFIX) ? decodePromo(autoKey.slice(PROMO_PREFIX.length), v).data : v;
+    return v !== null && autoKey.startsWith(PROMO_PREFIX) ? decodePromo(autoKey.slice(PROMO_PREFIX.length), v).data() : v;
   } catch { return null; }
 }
 /** The story autosave's text, whichever autosave is in use. */
@@ -133,7 +133,7 @@ export function readStory(): string | null {
 }
 /** A stored autosave value as the save text it holds: the storage event's new value, read the way readAuto reads. */
 export function autoData(key: string, value: string | null): string | null {
-  return value !== null && key.startsWith(PROMO_PREFIX) ? decodePromo(key.slice(PROMO_PREFIX.length), value).data : value;
+  return value !== null && key.startsWith(PROMO_PREFIX) ? decodePromo(key.slice(PROMO_PREFIX.length), value).data() : value;
 }
 
 /** Drop the oldest backup that isn't in `keep`; false if there is none to drop. */
@@ -179,12 +179,13 @@ const validPromoMeta = (m: unknown, id: string): m is PromoMeta => {
   return !!x && typeof x === 'object' && x.id === id && typeof x.name === 'string' && Number.isFinite(x.year) && Number.isFinite(x.week) && Number.isFinite(x.savedAt) && typeof x.scenarioId === 'string';
 };
 /** A promotion key's description and save text; a value with no description line is the save alone, described plainly. */
-function decodePromo(id: string, value: string): { meta: PromoMeta; data: string } {
+function decodePromo(id: string, value: string): { meta: PromoMeta; data: () => string } {
+  // The body is opened only when `data()` is called: a list reads the description line and nothing else.
   const nl = value.indexOf('\n');
   if (nl > 0) {
-    try { const m = JSON.parse(value.slice(0, nl)) as unknown; if (validPromoMeta(m, id)) return { meta: m, data: safeUnpack(value.slice(nl + 1)) }; } catch { /* not a description line */ }
+    try { const m = JSON.parse(value.slice(0, nl)) as unknown; if (validPromoMeta(m, id)) return { meta: m, data: () => safeUnpack(value.slice(nl + 1)) }; } catch { /* not a description line */ }
   }
-  return { meta: plainMeta(id), data: safeUnpack(value) };
+  return { meta: plainMeta(id), data: () => safeUnpack(value) };
 }
 /** A stored save text as plain JSON: packed text unpacked, anything else (or damaged packed text) as it is, to fail where it is parsed. */
 function safeUnpack(v: string): string { try { return unpackText(v); } catch { return v; } }
@@ -207,7 +208,7 @@ export function listPromotions(): PromoMeta[] {
 }
 /** A promotion's save text, without its description line, or null. */
 export function readPromotion(id: string): string | null {
-  try { const v = store()?.getItem(PROMO_PREFIX + id); return v == null ? null : decodePromo(id, v).data; } catch { return null; }
+  try { const v = store()?.getItem(PROMO_PREFIX + id); return v == null ? null : decodePromo(id, v).data(); } catch { return null; }
 }
 /** Write a promotion, its description with it. Backups go first when it doesn't fit; a promotion is never dropped. */
 export function writePromotion(meta: PromoMeta, data: string): boolean {
@@ -215,6 +216,8 @@ export function writePromotion(meta: PromoMeta, data: string): boolean {
 }
 export function deletePromotion(id: string): void {
   try { store()?.removeItem(PROMO_PREFIX + id); } catch { /* nothing to remove */ }
+  // Its backups go with it (they are tagged with its ID, and nothing would trim them again); other games' stay.
+  for (const m of listSlots()) if (m.kind === 'backup' && m.promo === id) deleteSlot(m.id);
 }
 /** Name the game last played (a storage key), for Continue. */
 export function setLast(key: string): void {
@@ -236,13 +239,13 @@ export function readReturn(): ReturnPoint | null {
 export function clearReturn(): void {
   try { store()?.removeItem(RETURN_KEY); } catch { /* nothing to remove */ }
 }
-/** Whether `chars` more characters fit: a probe of that size is written and removed. Blocked storage has no room. */
+/** Whether `chars` more characters fit: a probe of that size is written and removed. It is 16-bit text (as a packed save is), which WebKit charges two bytes a character. Blocked storage has no room. */
 export function roomFor(chars: number): boolean {
   const probe = 'payoff-room-probe';
   let st: Storage | null = null;
   try { st = store(); } catch { return false; }
   if (!st) return false;
-  try { st.setItem(probe, 'x'.repeat(Math.max(0, chars))); return true; } catch { return false; } finally { try { st.removeItem(probe); } catch { /* nothing to remove */ } }
+  try { st.setItem(probe, '\u0100'.repeat(Math.max(0, chars))); return true; } catch { return false; } finally { try { st.removeItem(probe); } catch { /* nothing to remove */ } }
 }
 /**
  * A sandbox autosave in the story's key moves beside the promotions (Promotion Mode: a year from scratch is no longer a
@@ -259,7 +262,9 @@ export function migrateSandboxAutosave(now: number): string | null {
     const id = newPromotionId();
     const week = Number.isInteger(g.world?.week) ? g.world!.week as number : 0;
     const name = typeof g.world?.promotion?.name === 'string' && g.world.promotion.name ? g.world.promotion.name : 'Sandbox promotion';
-    if (!writePromotion({ id, name, year: civilYear(yearOf(week + 1)), week: week + 1, savedAt: now, scenarioId: SANDBOX.id }, raw)) return null;
+    // Written straight, with no backups dropped to make room: a migration that doesn't fit changes nothing, at any boot.
+    const meta: PromoMeta = { id, name, year: civilYear(yearOf(week + 1)), week: week + 1, savedAt: now, scenarioId: SANDBOX.id };
+    try { st.setItem(PROMO_PREFIX + id, `${JSON.stringify(meta)}\n${packText(raw)}`); } catch { return null; }
     st.removeItem(AUTO_KEY);
     setLast(PROMO_PREFIX + id);
     return id;

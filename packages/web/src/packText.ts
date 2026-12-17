@@ -10,6 +10,9 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 const MARK = '~z1:';
 const BASE = 0x100;
 
+/** The last text packed or unpacked, so a screen that reads the autosave several times, or a read right after a write, inflates nothing. */
+let last: { packed: string; text: string } | null = null;
+
 export const isPacked = (s: string): boolean => s.startsWith(MARK);
 
 export function packText(text: string): string {
@@ -24,11 +27,12 @@ export function packText(text: string): string {
   }
   if (bits > 0) parts.push(((acc << (15 - bits)) & 0x7fff) + BASE);
   flush();
-  return `${MARK}${bytes.length}:${out.join('')}`;
+  const packed = `${MARK}${bytes.length}:${out.join('')}`;
+  // The next read of this text (a save is read just before and just after it is written) needs no inflate.
+  last = { packed, text };
+  return packed;
 }
 
-/** The last text unpacked, so a screen that reads the autosave several times inflates it once. */
-let last: { packed: string; text: string } | null = null;
 
 /** Packed text as it was; any other text as it is. Throws on damaged packed text. */
 export function unpackText(s: string): string {
