@@ -7199,7 +7199,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && ring.kind === 'belt' && ring.label === 'A first champion' && ring.head.startsWith(`${champ}, `) && lineageNight
       && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text === `✓The first champion: ${champ}, crowned week 21` && !crowned.goals[1].done && crowned.goals[1].text.endsWith(`, ${champ} defending`)
       && /Week 25: a title match rated/.test(crowned.tile) && !/Crown the first/.test(crowned.tile)
-      && /^(The territory has its champion|The first defense fell short)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
+      && /^(The territory has its champion|The first defense fell short|No title defense in June|The office broke even|The office lost \$[\d,.]+)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
       `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, crowned, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
   }
   // 101. Wrestling on Channel 6 (D166, D172): New Game offers it; it opens in January with the station's dates in the
@@ -18866,7 +18866,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const lostActions = await lost.page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
     const rec3 = await wins(lost.page);
     const save3 = await saved(lost.page);
-    check(lostHead === 'The first defense fell short' && lostBand?.startsWith('Championships still need a win.') && lostActions.join() === 'band-retry' && JSON.stringify(rec3) === JSON.stringify(rec1) && !save3.award && lost.errors.length === 0,
+    check(/^(The first defense fell short|No title defense in June|The office broke even|The office lost \$[\d,.]+)$/.test(lostHead ?? '') && lostBand?.startsWith('Championships still need a win.') && lostActions.join() === 'band-retry' && JSON.stringify(rec3) === JSON.stringify(rec1) && !save3.award && lost.errors.length === 0,
       `a lost First Champion says Championships still need a win. and the record is unchanged (${JSON.stringify({ lostHead, lostBand, lostActions, same: JSON.stringify(rec3) === JSON.stringify(rec1), award: save3.award ?? null, errors: lost.errors })})`);
     // Try again goes back to New Game on the same storyline, difficulty kept.
     await lost.page.click('#band-retry');

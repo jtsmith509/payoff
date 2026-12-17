@@ -70,6 +70,7 @@ import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
 import { verdictBand } from './verdict-band';
+import { bidsHeading, cashCell, championHeading } from './ending-copy';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
@@ -893,6 +894,8 @@ function h(tag: string, attrs: Record<string, unknown> = {}, ...kids: Child[]): 
   return el;
 }
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
+/** A story ending's cash figure (copy audit §1): the judge's cash goal sets its colour, a tie reads "Broke even", and cents show when rounding would erase them. */
+const cashFigure = (gained: number, goals: readonly GoalResult[]): HTMLElement => { const c = cashCell(gained, goals.find((y) => y.id === 'cash')?.met); return h('b', { class: `num ${c.tone === 'even' ? '' : c.tone}` }, c.text); };
 const price = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const countRange = (lo: number, hi: number) => (lo === hi ? lo.toLocaleString('en-US') : `${lo.toLocaleString('en-US')}–${hi.toLocaleString('en-US')}`);
 
@@ -15343,7 +15346,7 @@ function endScreen(): HTMLElement[] {
         h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)),
         h('span', { class: `note ${judged && judged.official !== null && judged.official >= target ? 'good' : 'bad'}` }, howClose)) : null,
       h('div', {}, h('span', { class: 'label' }, 'The house'), h('b', { class: 'num' }, `${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}%`), h('span', { class: 'note num' }, `${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}`)),
-      h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
+      h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
     seasonPlans.length ? h('div', { class: 'season-plans', id: 'season-plans' }, h('span', { class: 'label' }, 'Your plans this season'),
       h('ul', { class: 'plain' }, seasonPlans.map((p) => h('li', { class: p.result?.met ? 'met' : p.result ? 'miss' : '' },
         h('i', {}, p.result ? (p.result.met ? '✓' : '✗') : '·'), ' ', planText(p, { name: nameOf }, showName), p.result ? h('span', { class: 'note' }, ` · ${p.result.why}`) : h('span', { class: 'note' }, ' · not settled'))))) : null,
@@ -15410,8 +15413,8 @@ function championEnd(): HTMLElement[] {
   const crownHouse = house(first?.won), defenseHouse = house(FIRST_CHAMPION.defenseWeek);
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - g.scenario.startCash;
   const pct = (n: { attendance: number; capacity: number }) => `${Math.round((100 * n.attendance) / Math.max(1, n.capacity))}%`;
-  const heading = v.won ? 'The territory has its champion' : folded ? 'The promotion went out of business'
-    : !t ? 'The territory never had a champion' : !first ? 'The belt never found its champion' : 'The first defense fell short';
+  const heading = championHeading({ won: v.won, folded, titled: !!t, crowned: !!first, goals: v.goals, gained,
+    defenseMonth: dateFull(saturdayOf(FIRST_CHAMPION.defenseWeek)).split(' ')[0]! });
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
@@ -15427,7 +15430,7 @@ function championEnd(): HTMLElement[] {
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-crowning' }, h('span', { class: 'label' }, 'The crowning'), crownHouse ? [h('b', { class: 'num' }, pct(crownHouse)), h('span', { class: 'note num' }, `${crownHouse.attendance.toLocaleString('en-US')} of ${crownHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, 'no champion crowned')),
         h('div', { id: 'end-defense' }, h('span', { class: 'label' }, 'The third Saturday'), defenseHouse ? [h('b', { class: 'num' }, pct(defenseHouse)), h('span', { class: 'note num' }, `${defenseHouse.attendance.toLocaleString('en-US')} of ${defenseHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
-        h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
+        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
       h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
       unsavedPanel(),
       h('div', { class: 'row' },
@@ -15474,7 +15477,7 @@ function beltEnd(): HTMLElement[] {
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'May\'s Saturday'), may ? [h('b', { class: `num ${met('gate') ? 'good' : 'bad'}` }, gateText(may.gate)), h('span', { class: 'note num' }, `${may.attendance.toLocaleString('en-US')} of ${may.capacity.toLocaleString('en-US')}${before ? ` · March's: ${dollars(before.gate)}` : ''}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
         h('div', { id: 'end-star' }, h('span', { class: 'label' }, 'The champion\'s Star Power'), sp !== null ? [h('b', { class: `num ${met('star') ? 'good' : 'bad'}` }, String(sp)), h('span', { class: 'note num' }, `against ${VACANT_BELT.starPower}`)] : h('span', { class: 'note' }, 'no champion')),
-        h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
+        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
       h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded ? 'never reached' : x.detail}`)))),
       unsavedPanel(),
       h('div', { class: 'row' },
@@ -15528,7 +15531,7 @@ function satEnd(): HTMLElement[] {
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-money' }, h('span', { class: 'label' }, `${Cap(pro(sc.visitor ?? '').his)} dates, after ${pro(sc.visitor ?? '').his} cut, before production and travel`), h('b', { class: `num ${met('money') ? 'good' : 'bad'}` }, `${over >= 0 ? '+' : '−'}${dollars(Math.abs(over))}`), h('span', { class: 'note num' }, `over full houses without ${pro(sc.visitor ?? '').him}; ${dollars(x.money)} wanted`)),
         h('div', { id: 'end-final' }, h('span', { class: 'label' }, 'The Saturday after'), final ? [h('b', { class: 'num' }, final.attendance.toLocaleString('en-US')), h('span', { class: 'note num' }, `in ${final.town}, ${dollars(final.gate)}`)] : h('span', { class: 'note' }, 'not run')),
-        h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
+        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
       final ? ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'end-courier' }, h('b', {}, `${paperName(g.world.towns[0]?.name ?? 'Harbor City')}: `), x) : null))(visitorCourier(x.endWeek, final.town, final.attendance)) : null,
       dates.length ? h('h3', { id: 'end-dates-title' }, 'The accountant\'s settlement of the tour dates') : null,
       dates.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-books', id: 'end-dates', 'aria-labelledby': 'end-dates-title' },
@@ -15570,7 +15573,7 @@ function tvEnd(): HTMLElement[] {
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-station' }, h('span', { class: 'label' }, 'The station'), h('b', {}, tv?.status === 'renewed' ? 'Renewed' : 'Passed'), h('span', { class: 'note num' }, renewal ? `${score2(renewal.score)} against ${score2(renewal.bar)}` : '—')),
         h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'September\'s big show'), show ? [h('b', { class: 'num' }, dollars(show.gate)), h('span', { class: 'note num' }, `${show.attendance.toLocaleString('en-US')} of ${show.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
-        h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
+        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
       h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
       tv && tv.episodes.length ? h('p', { class: 'note', id: 'end-broadcasts' }, `${tv.episodes.length} broadcasts aired; the best drew ${Math.max(...tv.episodes.map((e) => e.audience)).toFixed(1)}.`) : null,
       unsavedPanel(),
@@ -16195,7 +16198,7 @@ function bidsEnd(): HTMLElement[] {
   const met = (id: string) => v.goals.find((y) => y.id === id)?.met ?? false;
   const left = [met('money') ? 'money in the bank' : null, met('face') ? 'a face across the towns' : null, met('market') ? `a crowd in ${w.market?.name ?? 'the new market'}` : null].filter((y): y is string => !!y);
   const deal = !b?.chosen || b.chosen.offer === 'local' ? 'Channel 6' : offerName(b.chosen.offer);
-  const heading = folded ? 'The promotion went out of business' : v.won ? `The deal left ${listNames(left)}` : met('house') ? 'The Classic held, but the deal didn\'t pay' : 'The air gave the Classic away';
+  const heading = bidsHeading({ won: v.won, folded, left: listNames(left), houseMet: met('house'), classicGate: classicNight?.gate, floor: classicFloorGate(sc) });
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
   const ends = routeGoals(v, ['money', 'face', 'market'], ['house'], (y) => (y.id === 'face' ? `${faceGoalName()}: ${folded ? 'never reached' : faceGoalLine()}` : `${y.label}: ${folded ? 'never reached' : y.detail}`),
     (id) => (id === 'money' ? 'the money' : id === 'face' ? 'a face across the towns' : w.market?.name ?? 'the new market'));

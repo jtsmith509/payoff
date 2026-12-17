@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { barsOf, ROAD_TO_DECEMBER, CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, hallFee, rent, seedSaturdayHouses, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { barsOf, ROAD_TO_DECEMBER, CHANNEL_SIX, TV_BIDS, THREE_SATURDAYS, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, hallFee, rent, seedSaturdayHouses, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { PROMOTION, BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, NEW_GAME, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, hallRateOf, rulesProblem, saveInfo, saveText, settledTuneOf, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
@@ -472,5 +472,20 @@ describe('Road to December states the bar a new game is judged on (the 0.64.0 re
     expect(ROAD.challenge).toBe(`Fill the hall. Deliver a ${bar}★ feud payoff. Finish ahead.`);
     expect(ROAD.victory[0]).toMatch(new RegExp(`rated ${bar}★ or better`));
     expect([ROAD.challenge, ...ROAD.victory].join(' ')).not.toMatch(/\b4★/);
+  });
+});
+
+describe('the New Game rules state the bars a new game is judged on (copy audit §1, Version 231)', () => {
+  const dollars = (cents: number) => `$${(cents / 100).toLocaleString('en-US')}`;
+  it('names The Television Bids\' money target for a new game, not the base target', () => {
+    const bars = barsOf(TV_BIDS, NEW_GAME);
+    const line = BIDS.victory.find((v) => /^Money:/.test(v)) ?? '';
+    expect(line).toContain(dollars(bars.money));
+    if (bars.money !== TV_BIDS.money) expect(line).not.toContain(dollars(TV_BIDS.money));
+    expect(BIDS.victory.join(' ')).toContain(`${Math.round(bars.faceRecognition * 100)}% recognition in ${bars.faceTowns} towns`);
+  });
+  it('names Three Saturdays\' star bars for a new game (The Vacant Belt has no rule layers)', () => {
+    const s = barsOf(THREE_SATURDAYS, NEW_GAME);
+    expect(SATURDAYS.victory.join(' ')).toContain(`${s.starGain} Star Power up on the takeover, before ${s.starHouse.toLocaleString('en-US')} or more`);
   });
 });
