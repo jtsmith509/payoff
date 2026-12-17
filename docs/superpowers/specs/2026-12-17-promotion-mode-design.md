@@ -116,7 +116,8 @@ A Vacant Belt row in the Storylines menu, with The First Champion not yet won, r
 Champion" and can't be chosen (§8).
 
 ### 5.2 The first week
-The desk opens on **Tuesday, January 1, 1952**. Week 1 runs the loop nights from Tuesday on; Monday, December 31,
+The desk opens on **Tuesday, January 1, 1952**. Week 1 runs the loop nights from Tuesday on: the loop's Monday town
+simply doesn't play that week (it isn't moved to Saturday; Week 1 has no Saturday show). Monday, December 31,
 1951 holds no show and appears nowhere: no booking, travel, attendance, gate, forecast, log, news, payroll tied to a
 performance or cumulative fact. Weekly pay that isn't tied to a night (guarantees, salaries) is paid for the whole week
 as contracted. Every later week keeps today's civil dates, including weeks that start in late December.
@@ -161,20 +162,27 @@ After the player commits Week 1's cards, Week 2 opens with a letter from Stan in
 answers and rules, as if the player had never left. The belt letter now reads "Earned for your next promotion".
 
 ### 5.7 A promotion begun with championships
-- In **Week 2's office**, after the first card has run (the same moment a zero-win promotion gets its letter), Stan proposes the belt (the proposal the commission rules already support, D168): a name
-  (the default "Heavyweight Championship", or the player's own), the crowning night and two contenders from the roster.
-  He suggests **announce Week 4 (January 26), crown Week 8 (February 23), first defense Week 12 (March 22)**: the three
-  monthly Saturdays of the first quarter.
+- In **Week 2's office**, after the first card has run (the same moment a zero-win promotion gets its letter), Stan
+  proposes the belt with The First Champion's commissioning panel (D168): a name (the default "Heavyweight
+  Championship", or the player's own) and a crowning night. **Accepting commissions it that week**: the belt exists,
+  vacant, from Week 2, and the paper and the bill announce it. Stan's suggested crowning night is **Week 8 (February
+  23)**; the earliest allowed is the next big show but one (at least four weeks' build, as the standalone's 17→21), and
+  any later monthly Saturday may be chosen. Week 4's Saturday bill advertises the coming crowning, and Week 12 (March 22)
+  is Stan's suggested first defense, which the ordinary title rules (D138) book anyway; neither is a binding beat.
 - The owner may accept, change the name, pick a later crowning Saturday, or put it off ("Not yet"); a put-off proposal
   is filed with the same button and comes back in a quieter form at each later monthly Saturday's office, until it's
   taken. There is no deadline: a promotion can run without a belt.
 - Until commissioned there is no belt. Once commissioned, the existing rules hold: vacant until its crowning night, not
   bookable before it (`titleOpen`), the wall's empty frame, the poster's line, then the ordinary title rules (D138):
   reigns, defenses, prestige, lineage.
-- **A draw or DQ on the crowning night crowns no one**: the belt stays vacant, the paper keeps the promise, and the
-  desk offers the next monthly Saturday as the new crowning night.
+- **The crowning night runs as in the standalone:** the contenders are chosen that week (the owner from the crowning
+  shortlist, or the booker's pick if delegated), and the crowning bout is booked with a decisive finish
+  (`crowningBooking`), so a draw or DQ can't leave it vacant. Play ahead stops for the crowning week, as The First
+  Champion's does. *(The audit's "draw keeps it vacant, offer the next date" isn't needed: the existing rule never
+  allows that outcome. If the crowning card can't be run at all (no eligible pair), the belt stays vacant and the
+  ordinary rule crowns it at the next big show, as D138 already does.)*
 - The AI owner never commissions (already true), and the booker never puts a belt on the line before its crowning
-  night (already true); delegation and Play ahead stop before the crowning week if the crowning bout isn't booked.
+  night (already true).
 
 ### 5.8 The close
 - After Week 416 settles, the 1959 review runs once (the year review that exists), then a **final screen** dated
@@ -228,7 +236,8 @@ interface Opening {
   record when converted.
 
 ### 6.3 Calendar
-- Week 1 of a Promotion Mode world has no Monday night: its loop runs Tuesday to Friday, then Saturday. Every other
+- Week 1 of a Promotion Mode world has no Monday night: its loop runs Tuesday to Friday, four towns, and the Monday
+  town sits the week out (Week 1 is not a big-show week, so there is no Saturday). Every other
   week, and every other mode, keeps today's schedule.
 - The scenario's last week is 416 (the end of 1959). `over` is true after it, `judge` reports "finished" with no
   win/loss (a scorecard, like the sandbox's yearly review), and a fold is its own outcome.
@@ -255,10 +264,16 @@ interface PlayerRecord { schema: 1; wins: Partial<Record<Story, Win>> }
 Release 1 writes only `first-champion`, but the record accepts any story so the later releases add nothing to its shape.
 
 ### 7.2 What counts
-A win is recorded when, and only when, a **standalone run of the story** (started from New Game's Storylines menu or a
-detour; not a prepared test position, not a replay of a finished run, not a rebuild, not an import) reaches its
+A win is recorded when, and only when, a **standalone run of the story** reaches its
 authoritative verdict with `finished && won` (`ScenarioVerdict`). Never from headline text, cash, green rows or a goal
 count. Any difficulty, booker and Play ahead allowed. The story's own judge stays the authority.
+
+**Which runs may earn (a launch stamp):** a run started on this release or later, from New Game's Storylines menu, a
+detour, Try again, Replay or Start again, carries a stamp in its save. The stamp survives save and load, named slots,
+backups and an engine-upgrade rebuild (all the same run). A run started before this release has no stamp, so it earns
+nothing (decision 11). **Import removes the stamp** (an imported run plays normally but can't earn), as do the beta's
+prepared test positions, which never get one. Reopening a finished run's finale re-reads the verdict but writes nothing
+new.
 
 ### 7.3 Writing it
 - The winning week's commit writes the run's final save and a **pending award** together; then the award is merged
@@ -286,6 +301,14 @@ waits one conversion. Flag for the owner.)*
   is verified and cleared when the player returns or starts that promotion again.
 - Rolling backups stay as they are for whatever is being played; a promotion's own autosave is never evicted for
   space (as named slots aren't today).
+- **Storage:** an eight-year promotion's save will be much larger than today's (~200–375 KB at a storyline's end) and
+  browser storage is about 5 MB. The plan includes measuring a delegated eight-year save and, if needed, compacting
+  what a promotion keeps of old weeks. **Start promotion checks for room first**: without room it says so and offers
+  Export and deleting an older promotion or named save (asked twice), never deleting anything itself. The same check
+  guards the detour (§5.4).
+- **Saves of A year from scratch:** an existing sandbox autosave gets the same protected treatment as a promotion's
+  (its own slot, listed in Load Game, never pushed into the backups when a promotion starts). It keeps its own rules.
+  Its fold screen's "Start a fresh draft" and "Replay" now start a Promotion Mode draft.
 - **A story already in progress** when a detour starts (an unfinished storyline save) is offered as "Resume" or "Save
   it as…" before it's replaced; nothing is replaced silently.
 - The two-tab guard and revision check (R8) apply to every promotion autosave.
