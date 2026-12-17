@@ -18884,6 +18884,23 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(fullWarn && Object.keys(fullRec?.wins ?? {}).join() === 'first-champion' && /^Championships earned/.test(fullBand ?? '') && full.errors.length === 0,
       `with the winning save refused for room, the win is still granted and the finale says it isn't saved (${JSON.stringify({ fullWarn, fullRec: Object.keys(fullRec?.wins ?? {}), fullBand, errors: full.errors })})`);
     await full.ctx.close();
+    // 8. The crash path: the page closed with the award `pending` and the record empty. Loading claims the win once, marks the save granted, and a second load grants nothing more.
+    const crash = await fresh(browser);
+    await crash.page.evaluate((text) => localStorage.setItem('payoff-road-' + 'to-december', text), JSON.stringify({ ...exportedSave, award: 'pending' }));
+    await crash.page.reload();
+    await crash.page.click('#load-game');
+    await crash.page.click('#load-auto');
+    await crash.page.waitForSelector('.verdict', { timeout: 60000 });
+    const crash1 = await wins(crash.page);
+    const crashSave = await saved(crash.page);
+    await crash.page.reload();
+    await crash.page.click('#load-game');
+    await crash.page.click('#load-auto');
+    await crash.page.waitForSelector('.verdict', { timeout: 60000 });
+    const crash2 = await wins(crash.page);
+    check(Object.keys(crash1?.wins ?? {}).join() === 'first-champion' && crashSave.award === 'granted' && crash2.wins['first-champion'].at === crash1.wins['first-champion'].at && !crash2.wins['first-champion'].also && crash.errors.length === 0,
+      `a pending won save claims the win once on load, marks it granted, and a second load grants nothing more (${JSON.stringify({ crash1: Object.keys(crash1?.wins ?? {}), award: crashSave.award, same: crash2?.wins?.['first-champion']?.at === crash1?.wins?.['first-champion']?.at, errors: crash.errors })})`);
+    await crash.ctx.close();
     await holder.ctx.close();
     await taker.ctx.close();
     await fresh2.ctx.close();

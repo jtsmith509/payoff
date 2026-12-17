@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENGINE_VERSION } from '@payoff/engine';
 import { FIRST, ROAD } from '../src/scenarios';
-import { WINS_KEY, claimPending, grantWin, progressFile, readWins, stripStamp, type LaunchStamp, type Win } from '../src/wins';
+import { WINS_KEY, awardRun, claimPending, grantWin, settleLoad, progressFile, readWins, stripStamp, type LaunchStamp, type Win } from '../src/wins';
 import { verdictBand } from '../src/verdict-band';
 
 const stamp: LaunchStamp = { release: 'pm1', at: 5 };
@@ -15,9 +15,9 @@ describe('claimPending', () => {
     expect(w).toMatchObject({ story: 'first-champion', difficulty: 'hard', route: 'detour', rulesVersion: ENGINE_VERSION });
     expect(typeof w!.at).toBe('number');
   });
-  it('defaults the difficulty to normal and the route to none', () => {
+  it('defaults the difficulty to standard, the page default and the route to none', () => {
     const w = claimPending({ ...base(), difficulty: undefined, run: undefined }, false);
-    expect(w?.difficulty).toBe('normal');
+    expect(w?.difficulty).toBe('standard');
     expect(w && 'route' in w && w.route !== undefined).toBe(false);
   });
   it.each([
@@ -98,5 +98,61 @@ describe('progressFile', () => {
     expect(Object.keys(readWins(st).wins)).toEqual(['first-champion']);
     expect(readWins(st).wins['first-champion']?.at).toBe(3);
     expect(m.has(WINS_KEY)).toBe(true);
+  });
+});
+
+function store() {
+  const m = new Map<string, string>();
+  return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
+}
+const wonRun = () => ({ ...base(), award: undefined as 'pending' | 'granted' | undefined });
+
+describe('awardRun (the winning commit)', () => {
+  it('on a live commit: saves pending, grants, saves granted', () => {
+    const st = store(), g = wonRun(), seen: Array<string | undefined> = [];
+    awardRun(g, { inTest: false, rebuilding: false, save: () => { seen.push(g.award); }, storage: st });
+    expect(seen).toEqual(['pending', 'granted']);
+    expect(Object.keys(readWins(st).wins)).toEqual(['first-champion']);
+  });
+  it('during a rebuild or import replay grants nothing and writes nothing', () => {
+    const st = store(), g = wonRun();
+    let saves = 0;
+    awardRun(g, { inTest: false, rebuilding: true, save: () => { saves++; }, storage: st });
+    expect(saves).toBe(0);
+    expect(g.award).toBeUndefined();
+    expect(st.m.size).toBe(0);
+  });
+  it('grants even when the save is refused', () => {
+    const st = store(), g = wonRun();
+    awardRun(g, { inTest: false, rebuilding: false, save: () => false, storage: st });
+    expect(readWins(st).wins['first-champion']).toBeTruthy();
+    expect(g.award).toBe('granted');
+  });
+  it('a record that cannot be written leaves the award pending', () => {
+    const g = wonRun();
+    awardRun(g, { inTest: false, rebuilding: false, save: () => true, storage: { getItem: () => null, setItem: () => { throw new Error('quota'); } } });
+    expect(g.award).toBe('pending');
+  });
+});
+
+describe('settleLoad (the crash path)', () => {
+  it('a pending won save is claimed once; its second load grants nothing more', () => {
+    const st = store(), g = { ...base() };
+    settleLoad(g, false, st);
+    const first = readWins(st).wins['first-champion'];
+    expect(first).toBeTruthy();
+    expect(g.award).toBe('granted');
+    // The save as written after the first load, loaded again, and the stale pending copy loaded again.
+    settleLoad(g, false, st);
+    settleLoad({ ...base() }, false, st);
+    expect(Object.keys(readWins(st).wins)).toEqual(['first-champion']);
+    expect(readWins(st).wins['first-champion']?.at).toBe(first!.at);
+    expect(readWins(st).wins['first-champion']?.also).toBeUndefined();
+  });
+  it('claims nothing in a test position', () => {
+    const st = store(), g = { ...base() };
+    settleLoad(g, true, st);
+    expect(st.m.size).toBe(0);
+    expect(g.award).toBe('pending');
   });
 });

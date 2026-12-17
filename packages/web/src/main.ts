@@ -67,7 +67,7 @@ import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type Rou
 import { officeReportRows } from './office-report';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
-import { canEarn, claimPending, earnedFeatures, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord } from './wins';
+import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord } from './wins';
 import { verdictBand } from './verdict-band';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
@@ -1655,6 +1655,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
   const w = raw.world as { identity: { seed: number } };
   const log = raw.log as WeekLog[];
   const was = game;
+  rebuilding = true;
   try {
     const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
     if (!def) throw new Error('its scenario isn\'t one this version knows');
@@ -1803,6 +1804,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
   } catch (e) {
     return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
   } finally {
+    rebuilding = false;
     game = was;
     if (screen === 'end' && !was) screen = 'title';
   }
@@ -1818,8 +1820,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     if (saved.rebuilt && !saved.rebuilt.seen) { startNotice = [startNotice, `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`].filter(Boolean).join(' '); if (saved.rebuilt.kept) startNotice += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) startNotice += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; saved.rebuilt.seen = true; }
     game = saved;
     // A win the page closed on before it was handed to the record is granted now, once (Promotion Mode §7.3).
-    const owed = claimPending(saved, inTestNow());
-    if (owed) { try { grantWin(localStorage, owed); } catch { /* tried again next load */ } if (winsNow().wins[owed.story]) saved.award = 'granted'; }
+    try { settleLoad(saved, inTestNow(), localStorage); } catch { /* tried again next load */ }
     savedWeek = saved.world.week;
     planAsk = null;
     planAck = null;
@@ -2679,14 +2680,10 @@ const inTestNow = (): boolean => testId !== null || inTest();
  * save was refused. `granted` only once the record holds it.
  */
 function awardWin(g: Save): void {
-  if (!g.verdict?.won || !canEarn(g, inTestNow())) return;
-  g.award = 'pending';
-  save();
-  const win = claimPending(g, inTestNow());
-  if (!win) return;
-  try { grantWin(localStorage, win); } catch { /* blocked storage: it stays pending and is tried again on load */ }
-  if (winsNow().wins[win.story]) { g.award = 'granted'; save(); }
+  try { awardRun(g, { inTest: inTestNow(), rebuilding, save, storage: localStorage }); } catch { /* blocked storage: it stays pending and is tried again on load */ }
 }
+/** A rebuild's replay is running: it never earns and never writes (Promotion Mode §7.3). */
+let rebuilding = false;
 
 function commitWeek(result: TickResult): void {
   if (!game) return;
@@ -3194,6 +3191,12 @@ function withName(text: string, name: string | null): string {
   if (!name) return text;
   try { return JSON.stringify({ ...(JSON.parse(text) as object), name }); } catch { return text; }
 }
+/** A parsed save without its launch stamp and award, so nothing in it can earn. */
+function unearned(parsed: unknown): unknown {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return parsed;
+  const { stamp: _s, award: _a, ...rest } = parsed as Record<string, unknown>;
+  return rest;
+}
 /** Load Game (D132 K1): the autosave, named slots and backups, each with what it is; load, export, delete, import. */
 function loadScreen(): HTMLElement[] {
   const auto = readStory();
@@ -3229,7 +3232,8 @@ function loadScreen(): HTMLElement[] {
       // The name it was saved and exported under, if it has one; else the file's name (D133).
       const name = i.name ?? fileBase;
       if (i.status !== 'ok' && i.status !== 'rebuild') { loadNotice = `“${name}” can't be imported: ${i.reason ?? 'it isn\'t a Payoff save'}.`; render(); return; }
-      const s2 = loadParsed(parsed);
+      // An imported save never earns: its stamp and award go before anything is loaded or rebuilt (Promotion Mode §7.3).
+      const s2 = loadParsed(unearned(parsed));
       if (typeof s2 === 'string') { loadNotice = `“${name}” can't be imported: ${s2}.`; render(); return; }
       // An imported save never earns: its stamp is dropped, and any award it carried (Promotion Mode §7.3).
       const { dropped: _d, award: _award, ...kept } = s2;

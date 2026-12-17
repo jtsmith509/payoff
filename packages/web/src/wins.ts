@@ -79,7 +79,7 @@ export function canEarn(save: { stamp?: LaunchStamp; scenario: { id: string } },
 export function claimPending(g: Pick<Save, 'award' | 'verdict' | 'stamp' | 'scenario' | 'difficulty' | 'run'>, inTest: boolean): Win | null {
   if (g.award !== 'pending' || !g.verdict?.finished || !g.verdict.won || !canEarn(g, inTest)) return null;
   const route = g.run?.origin;
-  return { story: 'first-champion', at: Date.now(), difficulty: g.difficulty ?? 'normal', ...(route ? { route } : {}), rulesVersion: ENGINE_VERSION };
+  return { story: 'first-champion', at: Date.now(), difficulty: g.difficulty ?? 'standard', ...(route ? { route } : {}), rulesVersion: ENGINE_VERSION };
 }
 
 const STORIES: readonly Story[] = ['first-champion', 'road', 'channel6', 'vacant', 'saturdays', 'bids'];
@@ -95,4 +95,30 @@ export function progressFile(x: unknown): PlayerRecord | null {
   const wins: Partial<Record<Story, Win>> = {};
   for (const [k, w] of Object.entries(v.wins)) if (isWin(k, w)) wins[k as Story] = { story: w.story, at: w.at, difficulty: w.difficulty, rulesVersion: w.rulesVersion, ...(typeof w.route === 'string' ? { route: w.route } : {}), ...(Array.isArray(w.also) ? { also: w.also.filter((d): d is string => typeof d === 'string') } : {}) };
   return { schema: 1, wins };
+}
+
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
+type Awardable = Pick<Save, 'verdict' | 'stamp' | 'scenario' | 'difficulty' | 'run'> & { award?: Save['award'] };
+
+/**
+ * The winning commit (Promotion Mode §5.5): `pending` saved first, then the record, then `granted`. Only a live, player-played
+ * week commit earns: a rebuild or import replay (`rebuilding`) neither grants nor saves, so the half-replayed game never
+ * reaches the autosave. `granted` only once the record holds the win; the save runs even if the first one is refused.
+ */
+export function awardRun(g: Awardable, io: { inTest: boolean; rebuilding: boolean; save: () => unknown; storage: Store | null }): void {
+  if (io.rebuilding || !g.verdict?.won || !canEarn(g, io.inTest)) return;
+  g.award = 'pending';
+  io.save();
+  const win = claimPending(g, io.inTest);
+  if (!win) return;
+  grantWin(io.storage, win);
+  if (readWins(io.storage).wins[win.story]) { g.award = 'granted'; io.save(); }
+}
+
+/** On load: a win the page closed on before it reached the record is granted now, once, and the save marked granted. */
+export function settleLoad(g: Awardable, inTest: boolean, storage: Store | null): void {
+  const owed = claimPending(g, inTest);
+  if (!owed) return;
+  grantWin(storage, owed);
+  if (readWins(storage).wins[owed.story]) g.award = 'granted';
 }
