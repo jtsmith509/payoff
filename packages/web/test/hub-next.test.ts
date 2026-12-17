@@ -80,6 +80,9 @@ describe('nextAction', () => {
   it('finished with results open: the results continue, not hidden', () => {
     expect(next({ finished: true, results: true, resultsNext: { kind: 'verdict', name: '' } })).toEqual({ label: 'See the season\'s verdict ▶', sub: null, id: 'results-continue', act: 'continue' });
   });
+  it('review of a promotion\'s last year: On to the close', () => {
+    expect(next({ review: true, closing: true })).toEqual({ label: 'On to the close ▶', sub: null, id: 'review-continue', act: 'review' });
+  });
   it('precedence is results, then finished, then review: a finished run with a review due shows no button', () => {
     expect(next({ finished: true, review: true })).toBeNull();
   });

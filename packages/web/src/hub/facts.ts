@@ -15,7 +15,7 @@ export interface WeekFacts {
   /** The main event at the cards step and after it; 'mine' = the player's own card (a draft or answer that differs from the proposal, or bouts of their own) without a call. */
   call: 'open' | 'building' | 'called' | 'mine' | 'booker';
   broadcastLater: boolean;              // a broadcast pick follows this week (at the cards and refusal steps, and before them)
-  results: boolean; review: boolean; finished: boolean;
+  results: boolean; review: boolean; finished: boolean; /** The run is over (a promotion's last review still leads to its close): the year's review reads On to the close. */ closing?: boolean;
   /** What the results page continues to (continueLabel's branches); name = the next week, short ("Week 12"), or the year. */
   resultsNext: { kind: 'week' | 'review' | 'verdict' | 'ended' | 'back'; name: string } | null;
   planAsk: boolean;                     // a plan stop is waiting for an answer (#plan-ask)

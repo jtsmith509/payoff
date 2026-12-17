@@ -4232,8 +4232,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
     }
     const end = await page.textContent('.panel.desk').catch(() => '');
-    check(years.join() === '1953,1952' && /out of business/.test(end) && /1954, to the end/.test(end) && /Before it: .*1952/.test(end) && !!(await page.$('#replay')) && errors.length === 0,
-      `the Books keep a line a year; a fold in a partial year ends the run with the year so far (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
+    // A promotion's fold ends on its own close (Task 9): the fold month and a line for each closed year.
+    check(years.join() === '1953,1952' && /closed its doors in January 1954/.test(end) && /1953 · cash/.test(end) && /1952 · cash/.test(end) && !/1954 · cash/.test(end) && !!(await page.$('#close-new')) && errors.length === 0,
+      `the Books keep a line a year; a fold in a partial year ends the run on the promotion's close with the years before it (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
     await ctx.close();
   }
   // 49. D135 S4: the draft. It opens on Booker's picks (14, the allowance spent); Clear leaves nothing to start with; the
@@ -4522,9 +4523,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#delegate-run');
     await page.waitForSelector('.verdict, #confirm-owner, #year-review', { timeout: 60000 });
+    // A fold in week 52 closes its year: the review comes first (Task 9), then the promotion's close.
+    for (let k = 0; k < 4 && !(await page.$('#promotion-close')); k++) {
+      if (await page.$('#results-continue')) await page.click('#results-continue'); else if (await page.$('#review-continue')) await page.click('#review-continue');
+      await page.waitForSelector('#promotion-close, #results-continue, #review-continue', { timeout: 60000 });
+    }
     const end = (await page.textContent('#app')).replace(/\s+/g, ' ');
-    check(ends.length > 1 && ends.slice(0, -1).every((t) => /^The week \d+ next year big show/.test(t)) && /Lamplight Classic \(Dec\. \d+\)/.test(ends.at(-1)) && next.every((t) => /Jan\.|Feb\./.test(t)) && !strip && /went out of business/.test(end) && /1952, to the end/.test(end) && !/Before it:/.test(end) && errors.length === 0,
-      `in week 52 the Feuds count toward next year's Classic and say so, December's strip closed; a fold that week shows the year's own scorecard (${ends.slice(0, 2).join(' / ')} … ${ends.at(-1)}; ${next.join(', ')})`);
+    check(ends.length > 1 && ends.slice(0, -1).every((t) => /^The week \d+ next year big show/.test(t)) && /Lamplight Classic \(Dec\. \d+\)/.test(ends.at(-1)) && next.every((t) => /Jan\.|Feb\./.test(t)) && !strip && /closed its doors in December 1952/.test(end) && /1952 · cash/.test(end) && !/1953 · cash/.test(end) && errors.length === 0,
+      `in week 52 the Feuds count toward next year's Classic and say so, December's strip closed; a fold that week reads the year's review, then the close with that year's line (${ends.slice(0, 2).join(' / ')} … ${ends.at(-1)}; ${next.join(', ')})`);
     await ctx.close();
   }
   // 54. Codex R10, the playthrough's fixes: a plan whose wrestler has gone says so at the Office, before any card;
@@ -19323,6 +19329,96 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     check(g.world.promotion?.title?.name === 'Heavyweight Championship' && g.world.promotion.title.crowning === 8 && g.world.promotion.title.holder === null && errors.length === 0,
       `Delegate at Week 2 accepts the office's proposal: the belt, crowned at Week 8 (${JSON.stringify({ title: g.world.promotion?.title, week: g.world.week, errors })})`);
+  }
+  // 306. The close on January 1, 1960 (Promotion Mode release 1, Task 9). A promotion saved at Week 415 (the measured eight-year
+  // fixture), imported through Load Game: Week 415 runs, then Run Week 416 leads to the results, the 1959 review (shown once,
+  // its button reading On to the close) and the final screen: January 1, 1960, a line for each of eight years, the wins
+  // earned since the promotion began (one of two in the record), and Browse the archive, Export career, Start a new
+  // promotion. No Week 417 and no Play ahead; nothing is granted. A reload offers Continue and lands on the same screen
+  // without the review. Then a fold: an early promotion with its cash forced low closes with the fold title and the same buttons.
+  {
+    const fixPath = path.join(__dirname, 'fixtures', 'promo-w415.json');
+    const begun = JSON.parse(fs.readFileSync(fixPath, 'utf8')).promo.begun;
+    const { ctx, page, errors } = await fresh(browser);
+    // page.raw has only waits, clicks and lookups (no shim continuing past the results or the review); the reads go through evaluate.
+    const R = { ...page.raw, textContent: (sel) => page.evaluate((q) => document.querySelector(q)?.textContent ?? '', sel), evaluate: (fn) => page.evaluate(fn) };
+    await page.evaluate(([after, before]) => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: {
+      'first-champion': { story: 'first-champion', at: after, difficulty: 'standard', rulesVersion: 'x' },
+      road: { story: 'road', at: before, difficulty: 'standard', rulesVersion: 'x' } } })), [begun + 60000, begun - 60000]);
+    await page.click('#load-game');
+    await page.setInputFiles('#import-file', fixPath);
+    await page.waitForSelector('#load-notice', { timeout: 120000 });
+    const slot = await pickSave(page, /promo-w415|Harbor City/);
+    await page.click(`#load-${slot}`);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playOfficeWeek(page);
+    await page.click('#confirm-owner');
+    await untilResults(page);
+    const wk416 = (await saved(page)).world.week;
+    const next = (await R.textContent('#results-continue')).replace(/\s+/g, ' ').trim();
+    await R.click('#results-continue');
+    await R.waitForSelector('#year-review', { timeout: 60000 });
+    const review = { title: (await R.textContent('#desk-title')).trim(), next: (await R.textContent('#review-continue')).replace(/\s+/g, ' ').trim(), ahead: !!(await R.$('#play-ahead')) };
+    await R.click('#review-continue');
+    await R.waitForSelector('#promotion-close', { timeout: 60000 });
+    const closeState = () => R.evaluate(() => ({
+      title: document.getElementById('desk-title')?.textContent ?? '', date: document.getElementById('close-date')?.textContent ?? '',
+      years: [...document.querySelectorAll('#close-years li')].map((l) => l.textContent), earned: [...document.querySelectorAll('#close-earned li')].map((l) => l.textContent),
+      buttons: ['close-archive', 'close-export', 'close-new'].map((id) => document.getElementById(id)?.textContent ?? null),
+      review: !!document.getElementById('year-review'), ahead: !!document.getElementById('play-ahead'), text: document.body.innerText }));
+    const fin = await closeState();
+    const g1 = await saved(page);
+    const wins1 = await R.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('payoff-wins')).wins).sort().join());
+    check(wk416 === 416 && /^Review 1959/.test(next) && review.title === '1959 in review' && review.next === 'On to the close ▶' && !review.ahead
+      && fin.title === 'Harbor City Wrestling' && fin.date === 'January 1, 1960' && fin.years.length === 8 && fin.years[0].startsWith('1952 · ') && fin.years[7].startsWith('1959 · ')
+      && fin.years.every((y) => / · cash [−$]/.test(y) && / · the Classic: / .test(y) && / · champion /.test(y)) && fin.earned.length === 1 && /^The First Champion · won /.test(fin.earned[0])
+      && fin.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && !fin.review && !fin.ahead && !/Week 417|Play ahead/.test(fin.text)
+      && g1.world.week === 416 && g1.lastReviewedYear === 8 && g1.verdict?.finished === true && !g1.award && wins1 === 'first-champion,road' && errors.length === 0,
+      `Week 416 leads to the 1959 review, then January 1, 1960 with eight year lines, the wins since it began and three buttons; no Week 417, no grant (${JSON.stringify({ wk416, next, review, fin: { ...fin, text: undefined }, wins1, errors })})`);
+    // Reload: Continue offers the closed promotion, and the final screen comes back without the review.
+    await page.reload();
+    await continueRun(page);
+    await R.waitForSelector('#promotion-close', { timeout: 60000 });
+    const again = await closeState();
+    check(!again.review && again.date === 'January 1, 1960' && again.years.join('|') === fin.years.join('|') && again.earned.length === 1 && errors.length === 0,
+      `a reload lands on the same final screen and the review is not shown again (${JSON.stringify({ review: again.review, date: again.date, years: again.years.length, errors })})`);
+    // The three buttons: the archive opens the files (Home brings the close back), Export career downloads this save, Start a new promotion opens New Game.
+    await R.click('#close-archive');
+    await R.waitForSelector('#tab-books[aria-pressed="true"]', { timeout: 30000 });
+    const archive = { books: !!(await R.$('#tab-books[aria-pressed="true"]')), close: !!(await R.$('#promotion-close')) };
+    await R.click('#tab-home');
+    await R.waitForSelector('#promotion-close', { timeout: 30000 });
+    const [dl] = await Promise.all([page.waitForEvent('download'), R.click('#close-export')]);
+    const exported = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    await R.click('#close-new');
+    await R.waitForSelector('#start-promotion', { timeout: 30000 });
+    const setupTitle = await R.textContent('#scenario-title');
+    check(archive.books && !archive.close && exported.scenario.id === 'promotion-1952' && exported.world.week === 416 && setupTitle === 'Promotion Mode' && errors.length === 0,
+      `Browse the archive opens the files and Home returns to the close; Export career gives this save; Start a new promotion opens New Game (${JSON.stringify({ archive, week: exported.world.week, setupTitle, errors })})`);
+    await ctx.close();
+    // A fold: the same screen with the fold title, "<Name> closed its doors in <Month Year>", and the three buttons.
+    const f = await fresh(browser);
+    const FR = { ...f.page.raw, evaluate: (fn) => f.page.evaluate(fn) };
+    await scratchRun(f.page);
+    await f.page.evaluate(() => { const k = localStorage.getItem('payoff-last'); const v = localStorage.getItem(k); const at = v.indexOf('\n') + 1; const s = JSON.parse(window.__payoffUnpack(v.slice(at))); s.world.promotion.cash = -50000000; localStorage.setItem(k, v.slice(0, at) + JSON.stringify(s)); });
+    await f.page.reload();
+    await continueRun(f.page);
+    await f.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await f.page.$('#intro-close')) await f.page.click('#intro-close');
+    for (let k = 0; k < 12 && !(await FR.$('#promotion-close')); k++) {
+      if (await FR.$('#results-continue')) await FR.click('#results-continue');
+      else await f.page.click('#delegate-run');
+      await FR.waitForSelector('#confirm-owner, #results-continue, #plan-ask, #promotion-close', { timeout: 60000 });
+      if (await FR.$('#plan-anyway')) await FR.click('#plan-anyway');
+    }
+    const folded = await FR.evaluate(() => ({ title: document.getElementById('desk-title')?.textContent ?? '', date: document.getElementById('close-date')?.textContent ?? '', years: document.getElementById('close-years')?.textContent ?? '',
+      buttons: ['close-archive', 'close-export', 'close-new'].map((id) => document.getElementById(id)?.textContent ?? null), earned: document.getElementById('close-earned')?.textContent ?? '' }));
+    const gf = await saved(f.page);
+    await f.ctx.close();
+    check(/^.+ closed its doors in (January|February|March) 1952$/.test(folded.title) && / 1952$/.test(folded.date) && /No year closed/.test(folded.years) && /No wins earned since/.test(folded.earned)
+      && folded.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && gf.world.status === 'folded' && !gf.award && f.errors.length === 0,
+      `a folded promotion closes with its own title and the same three buttons (${JSON.stringify({ folded, errors: f.errors })})`);
   }
   await browser.close();
   server.close();

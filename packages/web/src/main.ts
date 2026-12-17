@@ -66,8 +66,9 @@ import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdv
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
-import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord } from './wins';
+import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
 import { verdictBand } from './verdict-band';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
@@ -215,6 +216,13 @@ const spanOf = (week: number): string => weekSpan(week, calendarWeek(week).quiet
 const scorecard = (): boolean => runDef().goals === 'scorecard';
 /** The First Champion (D168): a run that announces, crowns and defends its promotion's first belt. */
 const champRun = (): boolean => game?.scenario.id === FIRST_CHAMPION.id;
+/** A promotion (Promotion Mode): eight seasons that close on January 1, 1960, or earlier on a fold. */
+const promoRun = (): boolean => game?.scenario.id === PROMOTION.id;
+/** A promotion's last year review still to be read: the close waits for it (§5.8), the finale's page stands aside. */
+const reviewFirst = (): boolean => screen === 'end' && promoRun() && !!dueReview();
+/** Browse the archive, from the close: the files' tabs are shown until Home brings the close back. */
+let closeBrowse = false;
+const browsingClose = (): boolean => screen === 'end' && promoRun() && closeBrowse && view !== 'home' && !lastPaperDue() && !dueReview();
 /** The office's proposed commission this week (D168): the First Champion's announcement, at the April Saturday, while there's no belt. */
 const commissionDue = (world: World): boolean => champRun() ? !world.promotion?.title && world.week + 1 === FIRST_CHAMPION.announceWeek : proposalNow(world) === 'full';
 /** An earned promotion's belt (Promotion Mode §5.3): its proposal, crowning and defense run on First Champion's page flow. */
@@ -1888,6 +1896,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
 /** A new campaign starts with no views, names or estimates from the last one (I114). */
 function resetViews(): void {
   viewNames.clear();
+  closeBrowse = false;
   // A paper reopened in one run doesn't open in the next (Codex R12).
   resultsOpen = false;
   decemberAsked = null;
@@ -2780,7 +2789,7 @@ function renderScreen(): void {
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   // A panel whose call is gone closes before anything is drawn (hub T5, A3).
   if (panel && game && (screen === 'play' || screen === 'end')) settlePanel();
-  const content = screen === 'title' ? titleScreen() : screen === 'settings' ? settingsScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen();
+  const content = screen === 'title' ? titleScreen() : screen === 'settings' ? settingsScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() || reviewFirst() || browsingClose() ? playScreen() : endScreen()) : playScreen();
   // In a game, the frame goes around the page (hub T4): built after it, from the state the page has just settled.
   frameContent = game && (screen === 'play' || screen === 'end') ? content : null;
   // The panel's nodes are built after the page's, from the same state; refreshFrame reuses them.
@@ -2916,7 +2925,7 @@ function resumableSave(inPlay = false, from: () => string | null = readAuto): { 
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return null; }
   const info = infoOf(parsed);
-  return (info.status === 'ok' || info.status === 'rebuild') && (!info.finished || (!inPlay && info.paperDue)) ? { text, info } : null;
+  return (info.status === 'ok' || info.status === 'rebuild') && (!info.finished || (!inPlay && (info.paperDue || info.scenarioId === PROMOTION.id))) ? { text, info } : null;
 }
 /** Why the autosave can't be continued, if it can't: shown on the title with Discard (which backs it up first). */
 function autosaveProblem(): string | null {
@@ -4073,7 +4082,8 @@ function weekFacts(): WeekFacts {
     broadcastLater: (before || at === 'cards' || at === 'refusal') && !g.answers.broadcast && onAir(w.tv, wk),
     results,
     review: !results && !!dueReview(),
-    finished: screen === 'end',
+    finished: screen === 'end' && !reviewFirst(),
+    closing: screen === 'end',
     resultsNext: results && last ? resultsNextOf(last) : null,
     planAsk: !!planAsk && s?.kind === 'done' && planAsk.key === planKey(s.result),
     // The card rules' own refusal, as #card-status says it: only while no call or build holds the card (they say so themselves).
@@ -4420,7 +4430,7 @@ function frameProps(): FrameProps {
   const week = weekAction(wf, calls);
   const fm = frameModel(frameFacts(wf, calls));
   // A finished run's finale stands alone: no tabs, the menu still there.
-  const finale = screen === 'end' && !lastPaperDue();
+  const finale = screen === 'end' && !lastPaperDue() && !reviewFirst() && !browsingClose();
   const home = screen === 'play' && view === 'home' && !wf.results && !wf.review;
   return {
     frame: finale ? { ...fm, tabsHidden: true } : fm,
@@ -15104,6 +15114,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
 const lastPaperDue = () => !!game && game.resultsDue !== undefined && game.reports.at(-1)?.week === game.resultsDue;
 /** Where Continue on a paper leads: the finale (a fold's or the season's verdict), the year's review, back, or the next week. */
 function resultsNextOf(r: WeekReport): NonNullable<WeekFacts['resultsNext']> {
+  if (screen === 'end' && reviewFirst()) return { kind: 'review', name: yearName(dueReview()!.year) };
   if (screen === 'end') return { kind: game!.world.status === 'folded' || !game!.world.promotion ? 'ended' : 'verdict', name: '' };
   if (game!.resultsDue === r.week && scorecard() && closesYear(r.week)) return { kind: 'review', name: yearName(calendarWeek(r.week).year) };
   if (resultsOpen && game!.resultsDue !== r.week) return { kind: 'back', name: '' };
@@ -15249,6 +15260,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
 
 /** The end (D119 item 14): the deciding match, the house and the money first, then the goals and the tentpole week. */
 function endScreen(): HTMLElement[] {
+  if (promoRun()) return closeEnd();
   if (scorecard()) return sandboxEnd();
   if (champRun()) return championEnd();
   if (beltRun()) return beltEnd();
@@ -15535,6 +15547,37 @@ function tvEnd(): HTMLElement[] {
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
         feedbackLink('feedback-end', `Payoff feedback: ${CHANNEL_SIX.title}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
+}
+
+/**
+ * A promotion's close (Promotion Mode §5.8): after the last year's review, the promotion's name and January 1, 1960 (a
+ * fold: its own title and date), a line for each closed year, the wins earned since it began, and the three ways on.
+ * It never awards a win: a promotion's close is not a story.
+ */
+function closeEnd(): HTMLElement[] {
+  const g = game!, last = g.reports.at(-1), seed = g.world.identity.seed;
+  const folded = g.world.status === 'folded' || !g.world.promotion;
+  const begun = g.promo?.begun;
+  const winsSince = begun === undefined ? [] : Object.values(winsNow().wins).filter((w): w is Win => !!w && w.at > begun).sort((a, b) => a.at - b.at);
+  const c = closeLines({ name: g.world.promotion?.name ?? profile().shortName, reviews: g.reviews ?? [], ...(folded ? { folded: { week: Math.max(1, last?.week ?? g.world.week) } } : {}), winsSince,
+    difficultyName: (d) => DIFFICULTIES.find((x) => x.id === d)?.title.split(' · ')[0] ?? Cap(d) });
+  return [
+    storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
+      h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
+    h('section', { class: 'panel desk', id: 'promotion-close', 'aria-labelledby': 'desk-title' },
+      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${folded ? 'lost' : 'won'}` }, c.title),
+      h('p', { class: 'event-title', id: 'close-date' }, c.dateLine),
+      c.years.length ? h('ol', { class: 'plain', id: 'close-years' }, c.years.map((y) => h('li', {}, y))) : h('p', { class: 'note', id: 'close-years' }, 'No year closed before the doors did.'),
+      h('div', { id: 'close-earned' }, h('p', { class: 'label' }, 'Earned since this promotion began'),
+        c.earned.length ? h('ul', { class: 'plain' }, c.earned.map((e) => h('li', {}, e))) : h('p', { class: 'note' }, 'No wins earned since this promotion began.')),
+      unsavedPanel(),
+      h('div', { class: 'row' },
+        h('button', { id: 'close-archive', onclick: () => { closeBrowse = true; openFile('books'); } }, 'Browse the archive'),
+        h('button', { id: 'close-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export career'),
+        h('button', { class: 'primary', id: 'close-new', onclick: () => leaveFinale(() => { game = null; goSetup(); }) }, 'Start a new promotion')),
+      storageWarning && !finaleLeave ? null : h('p', { class: 'note', id: 'finale-export-status', role: 'status' }),
+      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
+        feedbackLink('feedback-end', `Payoff feedback: promotion, territory ${seed}, ${DIFFICULTIES.find((y) => y.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${folded ? 'folded' : 'finished'}`), '.'))].filter((x): x is HTMLElement => x !== null);
 }
 
 /** A sandbox run ends only by folding (D135): when, the year so far, the years before, and a new run. */
