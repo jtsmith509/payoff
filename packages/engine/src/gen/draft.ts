@@ -40,7 +40,7 @@ import { chargeFor, tierOf, type DraftTier } from '../econ/allowance';
 import { divisionOf, type Alignment, type Allowance, type Character, type Division, type PoolEntry, type Promotion, type WrestlerState } from '../model/types';
 import type { EstimateEntry } from '../core/belief';
 import type { RunIdentity } from '../model/run-identity';
-import { createWorld, type Divisions, type Economy, type World } from '../model/world';
+import { createWorld, type CareerOpening, type Divisions, type Economy, type World } from '../model/world';
 import { ageAt, characterId, generateCharacter, uniform } from './character';
 import { deriveAnnouncer, deriveBooker, deriveOwner, deriveWrestler } from './derive';
 import { drawName, drawWomanName } from './names';
@@ -494,12 +494,12 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; career?: CareerOpening } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
   if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
-  const world = withStyle(withEconomy(assemble(pool.identity, c, pool, [...picks].sort(), true, opts.title ?? true), opts.economy), opts.style);
+  const world = withStyle(withEconomy(assemble(pool.identity, c, pool, [...picks].sort(), true, opts.career ? false : opts.title ?? true), opts.economy), opts.style);
   // The premise rules (D178), with the style rules; the Presence rules (slice 2) for the station that may come.
   const premised0 = opts.premises ? withPremises(world) : world;
   // The town rules (D182 release 2), with them.
@@ -521,7 +521,8 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   const premised9 = opts.promos ? withPromos(premised8) : premised8;
   // The promo ends (D218), with them.
   const premised = opts.promoEnds ? withPromoEnds(premised9) : premised9;
-  return opts.presence ? withPresence(premised) : premised;
+  const presented = opts.presence ? withPresence(premised) : premised;
+  return opts.career ? Object.freeze({ ...presented, career: opts.career }) : presented;
 }
 
 /**

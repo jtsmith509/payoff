@@ -9,12 +9,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, officeDraft, tick,
+  DEFAULT_HOOKS, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, officeDraft, tick,
   startChannelSix, startFirstChampion, startRoadToDecember, startThreeSaturdays, startTelevisionBids, startVacantBelt, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
-const identity = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
+// The identity pins the version the digests were recorded on: they must not move when the version string does.
+const identity = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: '0.67.0', rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
 const OPTS = { halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true };
 const WEEKS = 8;
 const FIXTURE = join(__dirname, 'fixtures', 'storyline-digests.json');
