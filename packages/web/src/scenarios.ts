@@ -10,12 +10,12 @@ import {
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays,
   TV_BIDS, judgeTelevisionBids, startTelevisionBids, OFFER_TERMS, SLOTS, MARKET_TOWN,
-  type DraftPool, type Economy, type CareerFeature, careerOpening, CAREER_LAST_TURN, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate, type SettledTune,
+  type DraftPool, type Economy, type CareerFeature, type CareerOpening, careerOpening, CAREER_LAST_TURN, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate, type SettledTune,
 } from '@payoff/engine';
 import { yearName } from './civil';
 
 /** A sandbox run's draft, kept in its save (D135 S2). */
-export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true; /** The run opened with a vacant championship (D138, engine 0.19.0); runs drafted before it rebuild without one. */ title?: true; /** A Promotion Mode run's earned features, kept in its save so a rebuild never changes them. */ career?: CareerFeature[] }
+export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true; /** The run opened with a vacant championship (D138, engine 0.19.0); runs drafted before it rebuild without one. */ title?: true; /** A promotion's career record as it was created (Promotion Mode, D236): features, last turn and story window, kept in its save so a rebuild never changes them (decision 4, §6.4). */ careerRecord?: CareerOpening; /** Saves from release 1's earlier builds kept only the earned features: read as release 1's opening (`releaseOneOpening`). */ career?: CareerFeature[] }
 
 export interface ScenarioDef {
   readonly id: string;
@@ -294,7 +294,7 @@ const SANDBOX_HORIZON = 5200;
  * (Promotion Mode: no vacant title at the opening, features from the wins record). `career` absent is the sandbox,
  * byte-for-byte what it was.
  */
-function draftStart(def: ScenarioDef, seed: number, c: Constants, saved: { drafted?: Drafted } | undefined, opts: StartOptions | undefined, career?: readonly CareerFeature[]): { world: World; scenario: ScenarioState; drafted: Drafted } {
+function draftStart(def: ScenarioDef, seed: number, c: Constants, saved: { drafted?: Drafted } | undefined, opts: StartOptions | undefined, career?: CareerOpening): { world: World; scenario: ScenarioState; drafted: Drafted } {
   const d = saved?.drafted;
   const pool = savedPool(seed, c, d);
   const why = saved ? savedDraftProblem(seed, c, d) : null;
@@ -302,11 +302,11 @@ function draftStart(def: ScenarioDef, seed: number, c: Constants, saved: { draft
   const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
   // A new run opens with a vacant championship (D138); a rebuild follows its own record. A career opens without one.
   const title = career ? false : d ? d.title === true : true;
-  const drafted = createDraftWorld(pool, picks, c, { title, ...(career ? { career: careerOpening(career) } : {}), ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
+  const drafted = createDraftWorld(pool, picks, c, { title, ...(career ? { career } : {}), ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
   const world = opts?.tvOffers ? withTvMarket(drafted) : drafted;
   return {
     world, scenario: { id: def.id, seed, startWeek: 1, endWeek: career ? CAREER_LAST_TURN : SANDBOX_HORIZON, startCash: world.promotion!.cash },
-    drafted: { picks, poolVersion: pool.version, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}), ...(title ? { title: true as const } : {}), ...(career ? { career: [...career] } : {}) },
+    drafted: { picks, poolVersion: pool.version, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}), ...(title ? { title: true as const } : {}), ...(career ? { careerRecord: career } : {}) },
   };
 }
 
@@ -340,6 +340,19 @@ export const SANDBOX: ScenarioDef = {
 };
 
 /**
+ * Release 1's opening record, written out (Promotion Mode, D236): what a promotion begun in release 1 was born with. A save
+ * from this release's earlier builds kept only its earned features, and reads as this, whatever a later release opens with.
+ */
+export function releaseOneOpening(earned: readonly CareerFeature[]): CareerOpening {
+  const features = Object.freeze([...new Set<CareerFeature>([...earned, 'touring', 'flagshipPlanning', 'localTV'])].sort());
+  const window = Object.freeze({ story: 'first-champion' as const, feature: 'championships' as const, introduction: 2,
+    beats: Object.freeze([{ key: 'announce' as const, week: 4 }, { key: 'crown' as const, week: 8 }, { key: 'defend' as const, week: 12 }]) });
+  return Object.freeze({ mode: 'promotion-1952-v1' as const, features, lastTurn: 416 as const, window });
+}
+/** The career record a saved draft carries: its own, else a bare earned list read as release 1's, else none. */
+const savedCareer = (d: Drafted | undefined): CareerOpening | undefined => d?.careerRecord ?? (d?.career ? releaseOneOpening(d.career) : undefined);
+
+/**
  * Promotion Mode (release 1): the full game, eight seasons from Tuesday, January 1, 1952 to January 1, 1960. The same
  * draft as the sandbox, but the championship is not there to start: a promotion earns the right to titles by winning
  * The First Champion standalone, and the record of it lives outside every save.
@@ -360,7 +373,7 @@ export const PROMOTION: ScenarioDef = {
   guide: true,
   drafts: true,
   rebuildProblem: (seed, c, saved) => savedDraftProblem(seed, c, saved.drafted),
-  start: (seed, c, saved, opts) => draftStart(PROMOTION, seed, c, saved, opts, saved?.drafted?.career ?? opts?.career ?? []),
+  start: (seed, c, saved, opts) => draftStart(PROMOTION, seed, c, saved, opts, savedCareer(saved?.drafted) ?? careerOpening(opts?.career ?? [])),
   horizon: (_scenario, now) => Math.min(yearEnd(now), CAREER_LAST_TURN),
   over: (_scenario, world) => world.status === 'folded' || !world.promotion || world.week >= CAREER_LAST_TURN,
   judge: (scenario, world, events) => (world.status === 'folded' || !world.promotion ? SANDBOX.judge(scenario, world, events) : { finished: true, won: false, goals: [] }),

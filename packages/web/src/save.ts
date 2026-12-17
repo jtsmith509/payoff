@@ -14,7 +14,7 @@ import { validPayBook, type PayBook } from './paper';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { PromoDraft } from './promos';
-import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
+import type { CareerFeature, CareerOpening, ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import { ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
@@ -438,7 +438,14 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
 /** One logged week turn (D167 slice 2). */
 export const validTurn = (x: unknown): x is NonNullable<Save['turns']>[number] => isObj(x) && isInt(x.week) && (x.kind === 'road' || x.kind === 'program') && (x.who === undefined || isStr(x.who));
 /** A sandbox draft's shape (D135 S2). Whether its pool still matches is checked when the run is rebuilt. */
-const validDrafted = (x: unknown): x is Drafted => isObj(x) && isArr(x.picks) && x.picks.every(isStr) && isInt(x.poolVersion) && isStr(x.fingerprint) && (x.title === undefined || x.title === true);
+const validDrafted = (x: unknown): x is Drafted => isObj(x) && isArr(x.picks) && x.picks.every(isStr) && isInt(x.poolVersion) && isStr(x.fingerprint) && (x.title === undefined || x.title === true)
+  && (x.career === undefined || validFeatures(x.career)) && (x.careerRecord === undefined || validCareerRecord(x.careerRecord));
+const FEATURES: readonly string[] = ['championships', 'succession', 'touring', 'flagshipPlanning', 'localTV', 'rights'] satisfies readonly CareerFeature[];
+const validFeatures = (x: unknown): x is CareerFeature[] => isArr(x) && x.every((f) => FEATURES.includes(f as string));
+/** A promotion's stored career record (D236): the mode, its features, the last turn and the story window, each as release 1 writes them. */
+const validCareerRecord = (x: unknown): x is CareerOpening => isObj(x) && x.mode === 'promotion-1952-v1' && validFeatures(x.features) && x.lastTurn === 416 && isObj(x.window)
+  && x.window.story === 'first-champion' && x.window.feature === 'championships' && isInt(x.window.introduction)
+  && isArr(x.window.beats) && x.window.beats.every((b) => isObj(b) && (b.key === 'announce' || b.key === 'crown' || b.key === 'defend') && isInt(b.week));
 const validLog = (x: unknown): boolean => isArr(x) && x.every((e) => isObj(e) && isNum(e.week) && isObj(e.answers) && (e.pick === undefined || (isObj(e.pick) && PLAN_IDS.includes(e.pick.plan as string))));
 /**
  * A log that can rebuild the run (Codex, I141): one entry for each played week, in order, from the scenario's first week
