@@ -12236,7 +12236,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const desk = { turn: await box('#week-turn'), last: await box('#last-week-line'), folds: await page.$$eval('.fold-line', (es) => es.filter((e) => e.offsetParent && e.getBoundingClientRect().height > 0).length) };
     await ctx.close();
     const r = { turnKind, phone, opened, desk, errors };
-    const turnOk = turnKind === 'road' ? phone.turn === null && phone.turnFull?.shown && phone.turnFull.h <= 170
+    const turnOk = turnKind === 'road' ? phone.turn === null && phone.turnFull?.shown && phone.turnFull.h <= 190
       : phone.turn?.shown && phone.turn.h <= 48 && phone.turn.expanded === 'false' && !phone.turnFull?.shown && opened.fold?.expanded === 'true' && opened.full?.shown;
     check(turnOk && phone.last?.shown && phone.last.h <= 48
       && /^Week \d+: .+ · [+−]\$[\d,]+ · Open$/.test(phone.last.text ?? '') && !phone.lastFull?.shown
@@ -19756,9 +19756,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const onRoster = await warnNotice();
     await old.page.click('#tab-home');
     const home = await warnNotice();
+    // Dismissed on Roster, a tab whose heading took no focus before (the final review's I1): focus still lands on a heading.
+    await old.page.click('#tab-roster');
     await old.page.click('#notice-dismiss');
     await old.page.waitForTimeout(200);
-    const gone = await warnNotice(), focus = await old.page.evaluate(() => document.activeElement?.tagName ?? null);
+    const gone = await warnNotice(), focus = await old.page.evaluate(() => { const e = document.activeElement; return e && e.checkVisibility() && /talent/i.test(e.id + e.textContent) ? e.tagName : `${e?.tagName}#${e?.id}`; });
     await old.ctx.close();
     check(/rebuilt on this version/.test(loaded?.text ?? '') && loaded.kind === 'warning' && loaded.dismiss && /rebuilt on this version/.test(onRoster?.text ?? '') && /rebuilt on this version/.test(home?.text ?? '')
       && gone === null && focus === 'H2' && old.errors.length === 0,
@@ -19784,6 +19786,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (!(await page.$('#home'))) await page.click('#tab-home');
     await page.waitForSelector('#home', { timeout: 15000 });
     const home = await homeState(page), marks = await tabMarks(page);
+    // The memo paper is always light: its words stay readable in a dark colour scheme too (the final review's C1).
+    const ink = async (scheme) => { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(100); return page.evaluate(() => {
+      const rgb = (c) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const t = document.getElementById('tile-letter'); if (!t) return null;
+      const bg = lum(rgb(getComputedStyle(t).backgroundColor));
+      return Object.fromEntries(['.tile-head', '.tile-name', '.tile-act', '.tile-envelope'].map((q) => { const e = t.querySelector(q); if (!e) return [q, 0]; const fg = lum(rgb(getComputedStyle(e).color)); return [q, Math.round(((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)) * 10) / 10]; }));
+    }); };
+    const contrast = { dark: await ink('dark'), light: await ink('light') };
+    await page.emulateMedia({ colorScheme: null });
+    const readable = ['dark', 'light'].every((m) => contrast[m] && Object.values(contrast[m]).every((c) => c >= 4.5));
     await page.click('#tile-letter');
     await page.waitForSelector('#belt-actions', { timeout: 15000 });
     await page.waitForTimeout(200);
@@ -19794,8 +19807,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#home', { timeout: 15000 });
     const after = await homeState(page), marksAfter = await tabMarks(page);
     check(home.visible && home.inTiles && /A letter from \w+.*A belt for .+\?.*Read it/i.test(home.text ?? '') && !home.feud && home.weekFree && marks === marksAfter
-      && marks.split('|').every((m) => m.startsWith('tab-home:') || m.endsWith(':')) && inbox.invited && inbox.actions && inbox.focus && seen === 'seen' && !after.tile && errors.length === 0,
-      `Week 2's Home shows the belt letter in the feud tile's place, holds nothing, and opens it once (${JSON.stringify({ home, marks, marksAfter, inbox, seen, after, errors })})`);
+      && marks.split('|').every((m) => m.startsWith('tab-home:') || m.endsWith(':')) && inbox.invited && inbox.actions && inbox.focus && seen === 'seen' && !after.tile && readable && errors.length === 0,
+      `Week 2's Home shows the belt letter in the feud tile's place, readable in either colour scheme, holds nothing, and opens it once (${JSON.stringify({ home, contrast, marks, marksAfter, inbox, seen, after, errors })})`);
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -19860,13 +19873,22 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     const at = {};
     for (const w of [320, 390, 430, 1100]) { await page.setViewportSize({ width: w, height: w > 600 ? 900 : 800 }); await page.waitForTimeout(250); at[w] = await look(); }
+    // The longest hall the bill can name, at 320 px: the night line wraps whole, never cut off (the final review's M1).
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.waitForTimeout(250);
+    const long = await page.evaluate(() => {
+      const turn = document.getElementById('week-turn'), b = turn?.querySelector('figcaption b');
+      if (!b) return null;
+      b.textContent = 'Thurs. Oct. 16: Springfield Municipal Auditorium, Springfield';
+      return { clipped: b.scrollWidth > b.clientWidth + 1, h: Math.round(turn.getBoundingClientRect().height) };
+    });
     await ctx.close();
     const ok = (x, phone) => !!x && x.words.length === 3 && x.words.every((t) => t.inside && t.text === t.text.toUpperCase())
       && new RegExp(`^On the road: \\w+ in (.+), (.+)$`).test(x.label ?? '') && x.words[1].text === x.label.match(/ in (.+), (.+)$/)[1].toUpperCase() && x.words[2].text === x.label.match(/ in (.+), (.+)$/)[2].toUpperCase()
       && /^On the road · Week \d+ · (Mon|Tue|Wed|Thu|Fri)(–(Mon|Tue|Wed|Thu|Fri))? · \d+ towns?$/.test(x.caption ?? '')
-      && /^(Mon|Tues|Wed|Thurs|Fri)\. \w+\.? \d+: .+/.test(x.night ?? '') && x.night.toUpperCase().includes(x.words[2].text) && !x.fold && (!phone || (x.h <= 170 && x.primaries.length === 1));
-    check(kind === 'road' && ok(at[320], true) && ok(at[390], true) && ok(at[430], true) && ok(at[1100], false) && errors.length === 0,
-      `the painted road sign names day, town and hall inside the picture at every width, under its caption and one primary action (${JSON.stringify({ kind, at, errors })})`);
+      && /^(Mon|Tues|Wed|Thurs|Fri)\. \w+\.? \d+: .+/.test(x.night ?? '') && x.night.toUpperCase().includes(x.words[2].text) && !x.fold && (!phone || (x.h <= 190 && x.primaries.length === 1));
+    check(kind === 'road' && !!long && !long.clipped && long.h <= 190 && ok(at[320], true) && ok(at[390], true) && ok(at[430], true) && ok(at[1100], false) && errors.length === 0,
+      `the painted road sign names day, town and hall inside the picture at every width, under its caption and one primary action, the longest night line whole at 320 px (${JSON.stringify({ kind, at, long, errors })})`);
   }
   // 312. Tap areas, focus and zoom on Home and the card (Ringside A06). On a phone (320, 390 and 430 px, with touch),
   // every control on Home, in the Office panel and on the card being built answers a tap anywhere in the 44×44 square
@@ -19921,6 +19943,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.click('#home-first');
     await page.raw.waitForSelector('dialog.panel[open]');
     await sweep('office', ['dialog.panel[open]']);
+    // The Office's Delegate… menu with Play ahead open: its select and its pause box (the final review's I2).
+    await page.evaluate(() => { const m = document.getElementById('delegate-menu'); if (m) m.open = true; });
+    await page.waitForTimeout(250);
+    await page.evaluate(() => { const p = document.getElementById('play-ahead'); if (p) p.open = true; });
+    await page.waitForTimeout(250);
+    const pauseShown = await page.evaluate(() => !!document.getElementById('play-pause')?.checkVisibility());
+    await sweep('delegate', ['#delegate-menu[open] .dm-panel']);
+    await page.evaluate(() => { const m = document.getElementById('delegate-menu'); if (m) m.open = false; });
+    await page.waitForTimeout(250);
     await page.raw.click('#confirm-owner');
     await page.raw.waitForSelector('#card-tab-big, #call-lock, #call-book-all, #bout-title', { timeout: 60000 }).catch(() => {});
     if (await page.raw.$('#call-book-all')) await page.raw.click('#call-book-all');
@@ -19947,16 +19978,20 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await sweepOn(page2, 'road-office', ['dialog.panel[open]']);
     await page2.click('#confirm-owner');
     await runCards(page2);
+    // The week's results, where Your calls carries the Open bout links (the final review's I3).
+    await page2.raw.waitForSelector('#results-continue', { timeout: 120000 }).catch(() => {});
+    const bouts = await page2.evaluate(() => document.querySelectorAll('.open-bout').length);
+    await sweepOn(page2, 'results', ['.layout[data-view="week"] main', '#action-bar']);
+    await page2.raw.click('#results-continue').catch(() => {});
     await page2.waitForSelector('#week-review', { timeout: 120000 }).catch(() => {});
     await toWeek(page2);
     await sweepOn(page2, 'review', HOME);
-    const bouts = await page2.evaluate(() => document.querySelectorAll('#home .open-bout').length);
     errors.push(...r.errors);
     await r.ctx.close();
     const fails = Object.entries(states).flatMap(([s, ws]) => Object.entries(ws).flatMap(([w, x]) => [...x.out.map((o) => `${s}@${w}: ${o}`), ...(x.scroll > 0 ? [`${s}@${w}: scrolls ${x.scroll}px`] : [])]));
     const seen = Object.fromEntries(Object.entries(states).map(([s, ws]) => [s, ws[390].n]));
-    const cardShown = Object.values(seen).every((n) => n > 0);
-    check(fails.length === 0 && cardShown && errors.length === 0, `every control on Home, the Office panel and the card answers a 44×44 tap at 320, 390 and 430 px, with no sideways scroll (${JSON.stringify({ fails, seen, bouts, errors })})`);
+    const cardShown = Object.values(seen).every((n) => n > 0) && pauseShown;
+    check(fails.length === 0 && cardShown && errors.length === 0, `every control on Home, the Office panel and the card answers a 44×44 tap at 320, 390 and 430 px, with no sideways scroll (${JSON.stringify({ fails, seen, pauseShown, bouts, errors })})`);
 
     // The desk: focus rings, 200% zoom, focus handed back.
     const d = await fresh(browser);

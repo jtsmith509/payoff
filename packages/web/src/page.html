@@ -2388,7 +2388,9 @@ button:disabled .kbd-hint { opacity: .5; }
   .week-turn.turn-road { padding: 6px 8px; }
   .week-turn.turn-road .venue-pic { overflow: hidden; }
   .week-turn.turn-road .venue-pic .road-scene { width: 100%; height: 96px; margin-left: 0; }
-  .week-turn.turn-road figcaption .label, .week-turn.turn-road figcaption b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .week-turn.turn-road figcaption .label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* The first night and its hall wrap rather than cut off: on a phone the caption is where the hall is read. */
+  .week-turn.turn-road figcaption b { overflow-wrap: anywhere; }
   .week-turn.turn-road figcaption b { font-size: 15px; }
 }
 .week-turn.turn-program { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 16px; background: #ede3cf; color: #22211f;
@@ -3164,15 +3166,21 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
    44×44 tap. Buttons, summaries, selects and fields grow to 44 px; an inline link keeps its text where it is and grows an
    invisible hit area around it. */
 @media (max-width: 640px) {
-  :is(#home, #view-card, dialog.panel, #action-bar) :is(button:not(.link, .name), select, input:not([type=checkbox], [type=radio], [type=hidden])) { min-height: 44px; }
-  :is(#home, #view-card, dialog.panel, #action-bar) button:not(.link, .name) { min-width: 44px; }
-  :is(#home, #view-card, dialog.panel, #action-bar) summary { min-height: 44px; align-content: center; }
-  :is(#home, #view-card, dialog.panel, #action-bar) button:is(.link, .name), #next-show { position: relative; }
-  :is(#home, #view-card, dialog.panel, #action-bar) button:is(.link, .name)::after, #next-show::after {
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) :is(button:not(.link, .name), select, input:not([type=checkbox], [type=radio], [type=hidden])) { min-height: 44px; }
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) button:not(.link, .name) { min-width: 44px; }
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) summary { min-height: 44px; align-content: center; }
+  /* A box or a radio: its whole label row is the target, 44 px tall, reaching 14 px to the left of the box itself. */
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) label:has(> input:is([type=checkbox], [type=radio])) {
+    display: flex; align-items: center; gap: 6px; min-height: 44px; margin-inline-start: -14px; padding-inline-start: 14px;
+  }
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) button:is(.link, .name), #next-show { position: relative; }
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) button:is(.link, .name)::after, #next-show::after {
     content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) min(-4px, calc((100% - 44px) / 2));
   }
   /* The heat chip's figure is a link: room under it, so its hit area stays off Other ways. */
   #home .big-chips:has(#chip-heat) { margin-bottom: 10px; }
+  /* Likewise the week's lever and the folded "What that means" under it. */
+  #lead-take-why { margin-top: 12px; }
 }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>

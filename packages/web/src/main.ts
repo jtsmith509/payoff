@@ -4053,8 +4053,19 @@ function noticeLine(): HTMLElement | null {
     shown.kind === 'warning' ? h('button', { class: 'link', id: 'notice-dismiss', onclick: () => {
       startNotice = null;
       render();
-      (document.querySelector<HTMLElement>('#app h2[tabindex="-1"]') ?? document.getElementById('app'))?.focus();
+      focusScreenHeading();
     } }, 'Dismiss') : null);
+}
+/**
+ * Focus the screen's heading (A03's Dismiss): the first visible h1 or h2 of the page's content (not the top bar, the dock,
+ * the banners or a dialog), a focusable one first; one that takes no focus is given tabindex -1.
+ */
+function focusScreenHeading(): void {
+  const heads = [...document.querySelectorAll<HTMLElement>('#app :is(h1, h2)')].filter((e) => e.checkVisibility() && !e.closest('.topbar, .week-dock, .frame-banners, dialog'));
+  const head = heads.find((e) => e.getAttribute('tabindex') === '-1') ?? heads[0];
+  if (!head) return;
+  if (!head.hasAttribute('tabindex')) head.setAttribute('tabindex', '-1');
+  head.focus();
 }
 /** Whether this week's desk is on screen (its steps go above it): on Home, or on the Card or Office tab at their step. */
 function deskOnScreen(): boolean {
