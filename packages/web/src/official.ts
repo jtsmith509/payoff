@@ -1,6 +1,6 @@
 /** The house record (I367). A scene version fixes the action, the actors' roles and what the referee saw.
  * Names come from the resolved bout, even when a substitute worked. No reconstruction for earlier shows. */
-import { moveDef, STIPULATION_RULES, type FinishType } from '@payoff/engine';
+import { moveDef, STIPULATION_RULES, type FallScore, type FinishType } from '@payoff/engine';
 import { keptFalls } from './finish-words';
 import type { MatchLine } from './report';
 
@@ -69,15 +69,17 @@ function method(m: MatchLine, press: boolean): string {
   return '';
 }
 
+export const FALL_WORDS: Record<FallScore, string> = { '2-1': '2–1', '2-0': '2–0 · straight falls', '1-1': '1–1 · on time' };
+
 /** The ring can announce the ruling. Only a reporter can describe a foul the referee missed. */
-export function officialResult(m: MatchLine, voice: 'ring' | 'press' = 'ring'): string {
+export function officialResult(m: MatchLine, voice: 'ring' | 'press' = 'ring', context = ''): string {
   const score = m.broken ? null : keptFalls({ winner: m.winner, finish: m.finish as FinishType, falls: m.falls });
   const loser = opponent(m);
   const decision = m.winner === null
     ? `${m.a} and ${m.b} · ${m.finish === 'draw' ? 'draw' : 'no contest'}`
     : `${m.winner} beat ${loser}${method(m, voice === 'press')}`;
-  const format = score ? score.replace('-', '–') : m.stip && STIPULATION_RULES[m.stip]?.name;
-  const line = [decision, format, `${m.minutes} min.`].filter(Boolean).join(' · ');
+  const format = score ? FALL_WORDS[score] : m.stip && STIPULATION_RULES[m.stip]?.name;
+  const line = [decision + context, format, `${m.minutes} min.`].filter(Boolean).join(' · ');
   const cause = m.scene === 'break-1' && sceneFor(m) === m.scene ? `${loser} refused to break.` : '';
   return [line, cause, m.belt && beltDecision(m.belt)].filter(Boolean).join(' ');
 }

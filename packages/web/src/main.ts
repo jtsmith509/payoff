@@ -78,7 +78,7 @@ import { admission, billChanges, billFromReport, billOf, type BillBout, type Bil
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
-import { beltDecision, crewLine, officialResult } from './official';
+import { beltDecision, crewLine, FALL_WORDS, officialResult } from './official';
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
@@ -1466,7 +1466,6 @@ function plannedWords(m: Pick<MatchBooking, 'plannedWinner' | 'finish' | 'minute
   if (score) return `${nameOf(m.plannedWinner)} wins ${score === '2-0' ? 'in straight falls' : 'two falls to one'}${m.finish === 'clean' ? '' : ` (${FINISH_WORDS[m.finish]})`}`;
   return m.stip ? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish} · ${STIPULATION_RULES[m.stip].name.toLowerCase()}` : null;
 }
-const FALL_WORDS: Record<FallScore, string> = { '2-1': '2–1', '2-0': '2–0 · straight falls', '1-1': '1–1 · on time' };
 const pairKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 /** The promotion's identity (D128 H1); older saves get the standard loop's profile. */
 const profile = () => promotionProfile(game?.world.promotion);
@@ -14305,7 +14304,8 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
     h('p', { class: 'sf-clip-head' }, frontHeadline(r)),
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f!.m.a} and ${f!.m.b}`), 'sf-clip-pic') : null,
-    h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : weekHeadline(r, forecastMisses(r))));
+    h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : weekHeadline(r, forecastMisses(r))),
+    night.crew && f?.stole ? h('p', {}, 'Main event · ', officialResult(night.matches.at(-1)!, 'press')) : null);
 }
 /**
  * A big night's Show File (I202): its bill as a wall poster or a handbill, from the same booking; after the night, any
@@ -15170,7 +15170,8 @@ function weekHeadline(r: WeekReport, misses: number | null): string {
     const house = big.attendance >= big.capacity ? 'a sold-out house' : `${big.attendance.toLocaleString('en-US')} (${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}% full)`;
     const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
     if (main && big.crew) {
-      say.push(`${title} drew ${house}. ${officialResult(main, 'press')}${main.blowoff ? ' That ends their feud.' : ''}`);
+      const context = ` in the main event${main.critic !== null ? ` (${starText(main.critic)} critic)` : ''}${main.blowoff ? ', ending their feud' : ''}, before ${house}`;
+      say.push(`${title}: ${officialResult(main, 'press', context)}`);
     } else if (main) {
       const loser = main.winner === main.a ? main.b : main.a;
       const wd = worded(main);
