@@ -21343,6 +21343,58 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `Normal reads a town from its fourth completed night and Hard leaves it to Stan (${JSON.stringify({ normal, hard, errors })})`);
     await ctx.close();
   }
+  // 334. The two breaks and the decision at a best-of-three main event each get their own bell.
+  {
+    const { ctx, page, errors } = await toFallsShow(browser, { viewport: { width: 390, height: 844 } });
+    await toLastBout(page);
+    await resultsTop(page, 60000);
+    const ids = await page.evaluate(() => window.__soundLog.map(x => x.id));
+    const bells = ids.slice(ids.lastIndexOf('bell-open')).filter(id => id.startsWith('bell-'));
+    check(bells.join() === 'bell-open,bell-fall,bell-fall,bell-finish' && !errors.length,
+      `the timekeeper opens the main, rings once between falls and closes it once (${JSON.stringify({ ids, errors })})`);
+    await ctx.close();
+  }
+  // 335. Cut real Web Audio sources on Sound off, Next bout and Show results now.
+  for (const width of [320, 430]) {
+    const { ctx, page, errors } = await toShowRun(browser, { viewport: { width, height: 800 } });
+    await showUp(page);
+    await page.emulateMedia({ colorScheme: width === 320 ? 'dark' : 'light' });
+    const fits = await page.evaluate(() => {
+      window.__active = new Set();
+      const p = window.AudioBufferSourceNode.prototype, start = p.start, stop = p.stop;
+      p.start = function (...args) {
+        window.__active.add(this);
+        this.addEventListener('ended', () => window.__active.delete(this));
+        return start.apply(this, args);
+      };
+      p.stop = function (at) { if (!at || at <= this.context.currentTime) window.__active.delete(this); return stop.call(this, at); };
+      return document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.ms-bar button')].every(b => {
+        const r = b.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth;
+      });
+    });
+    await page.waitForFunction(() => [...window.__active].some(s => !s.loop), null, { timeout: 20000 });
+    const cut = await page.evaluate(() => {
+      document.querySelector('#ms-sound').click();
+      const quiet = !window.__active.size;
+      document.querySelector('#ms-sound').click();
+      return quiet;
+    });
+    await page.waitForFunction(() => [...window.__active].some(s => !s.loop), null, { timeout: 20000 });
+    const stopped = await page.evaluate(() => {
+      document.querySelector('#ms-next').click();
+      const quiet = ![...window.__active].some(s => !s.loop);
+      window.__soundLog = [];
+      document.querySelector('#ms-skip').click();
+      return quiet && !window.__active.size;
+    });
+    await resultsTop(page);
+    await page.waitForTimeout(600);
+    const late = await page.evaluate(() => window.__soundLog.map(x => x.id));
+    check(fits && cut && stopped && !late.length && !errors.length,
+      `Sound off and the two ways out cut the show immediately at ${width} px (${JSON.stringify({ fits, cut, stopped, late, errors })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

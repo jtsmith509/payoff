@@ -4,6 +4,7 @@ import { fallOrder, isFallsBout } from './fall-slip';
 import type { FlashId } from './flash-index';
 import { actionCaption, sceneFor } from './official';
 import { winnerIdOf } from './moment';
+import { endingFor, type Ending, type Sides } from './show-cues';
 import type { MatchLine, NightLine } from './report';
 
 export const OPEN_MS = 1000;
@@ -30,7 +31,7 @@ export const THIN_GAIN = 0.5;
 
 export interface ShowInput {
   night: NightLine; nightIndex: number; week: number;
-  sides: (id: string) => 'face' | 'heel';
+  sides: Sides;
   canDraw: (frame: FlashId, a: string, b: string) => boolean;
   finishBout: number | null;
   sellout: boolean;
@@ -44,17 +45,18 @@ export interface Cue { at: number; sound: string; quiet?: boolean }
 /** A pencil check on the falls slip: the fall, its taker, and `at` ms from the frame's start. */
 export interface SlipMark { fall: 1 | 2 | 3; id: string; at: number }
 /** When a frame carries `cues`, its own `sound` is null: the timeline plays them. */
-export interface ShowFrame { frame: FlashId; a: string; b: string; ms: number; sound: string | null; quiet?: true; cues?: Cue[]; words?: string; mark?: SlipMark }
+export interface ShowFrame { frame: FlashId; a: string; b: string; ms: number; sound: string | null; quiet?: true; cues?: Cue[]; words?: string; mark?: SlipMark; rulingAt?: number }
 /** The crowd's own sounds: a thin house plays every one of them at THIN_GAIN, not only the cover's. */
-export const CROWD_SOUNDS: ReadonlySet<string> = new Set(['pop', 'hush', 'groan', 'boos']);
+export const CROWD_SOUNDS: ReadonlySet<string> = new Set(['pop', 'hush', 'groan', 'boos', 'protest', 'murmur']);
 export interface ShowBout {
+  ending: Ending;
   caption?: string;
   captionAtBell?: boolean;
   index: number; ids: [string, string]; title: string; frames: ShowFrame[]; finish: boolean; result: string;
   /** A falls bout's slip: the takers in fall order (null when the report can't say) and whether it went to time. */
   slip: { order: string[] | null; time: boolean } | null;
 }
-export interface ShowPlan { bouts: ShowBout[]; /** A light house: the player's own crowd pop plays at THIN_GAIN too. */ thin?: boolean }
+export interface ShowPlan { bouts: ShowBout[]; thin?: boolean; soundSeed?: number }
 export type Beat = { at: number; kind: 'open' } | { at: number; kind: 'bout'; bout: number } | { at: number; kind: 'frame'; bout: number; frame: number } | { at: number; kind: 'finish'; bout: number } | { at: number; kind: 'result'; bout: number } | { at: number; kind: 'end' };
 
 const WIDE = new Set<FlashId>(['lockup', 'strike', 'hold', 'nearfall', 'comeback', 'cheat']);
@@ -80,7 +82,7 @@ function mulberry32(seed: number): () => number {
 interface Beat3 { frame: FlashId; a: string; b: string }
 
 /** One bout's frames before the drawable filter. `n` is the count after `bell`, the ending included (a floor applies where the result needs more). */
-function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'under', finish: boolean, sellout: boolean, rnd: () => number): { beats: Beat3[]; crowdOk: boolean } {
+function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'under', finish: boolean, sellout: boolean, rnd: () => number, pin: boolean): { beats: Beat3[]; crowdOk: boolean } {
   const stars = m.critic ?? m.official ?? 0;
   const hot = stars >= 3;
   const close = hot || m.minutes > 12;
@@ -89,7 +91,6 @@ function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'u
   const other = (x: string) => (ids[0] === x ? ids[1] : ids[0]);
   const L = W === null ? ids[1] : other(W);
   const lead = W === null ? ids[0] : L; // who has the upper hand first
-  const pin = W !== null && !m.broken && m.finish === 'clean' && m.fall === 'slam_and_press';
   const scene = W !== null && m.scene === sceneFor(m) ? m.scene : undefined;
   const dirty = scene === 'blind-1', dq = scene === 'break-1';
   const falls = m.stip === 'falls' || m.falls !== undefined;
@@ -169,6 +170,8 @@ const WORDS = {
   hush: ['In the stands, the crowd leans in over the count.', 'In a thin house, the two regulars lean in over the count.'],
   groanNear: ['In the stands, the crowd groans: two, not three.', 'In a thin house, the two regulars groan: two, not three.'],
   groanPin: ['In the stands, the crowd groans: three.', 'In a thin house, the two regulars groan: three.'],
+  groanFall: ['In the stands, the crowd groans at the bell.', 'In a thin house, the two regulars groan at the bell.'],
+  fall: ['In the stands, the crowd leans in.', 'In a thin house, the two regulars lean in.'],
   cheer: ['In the stands, the crowd is on its feet.', 'In a thin house, the two regulars are on their feet.'],
 } as const;
 
@@ -185,7 +188,7 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
   const falls = isFallsBout(m);
   let frames = kept.map((f) => ({ ...f }));
   const qualifies = c.tier === 'main' || (m.blowoff && c.crowdOk);
-  const read = (a: string, b: string) => input.sides(a) !== input.sides(b);
+  const read = (a: string, b: string) => input.sides(a) && input.sides(b) && input.sides(a) !== input.sides(b);
   let cover: { i: number; near: boolean; replace: boolean; ends: boolean } | null = null;
   if (qualifies) {
     const nf = frames.findIndex((f) => f.frame === 'nearfall' && read(f.a, f.b));
@@ -202,14 +205,19 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
     if (input.canDraw('crowd-hush', coverer, covered) && input.canDraw(reaction, coverer, covered)) {
       const msOfAll = (fs: ShowFrame[]) => fs.reduce((t, f) => t + f.ms, 0);
       const before = msOfAll(frames);
+      const earlyFall = !cover.near && !cover.ends;
       const hush: ShowFrame = {
         frame: 'crowd-hush', a: coverer, b: covered, ms: cover.near ? COVER.hushNear : COVER.hushPin, sound: null,
-        cues: [q({ at: 0, sound: 'hush' }), { at: 0, sound: cover.near ? 'count-2' : 'count' }], words: words(WORDS.hush),
+        cues: [q({ at: 0, sound: 'hush' }), ...(earlyFall ? [] : [{ at: 0, sound: cover.near ? 'count-2' : 'count' }])],
+        words: words(earlyFall ? WORDS.fall : WORDS.hush),
       };
       const react: ShowFrame = {
         frame: reaction, a: coverer, b: covered, ms: cover.near ? COVER.reactNear : COVER.reactPin, sound: null,
-        cues: [q({ at: COVER.react, sound: reaction === 'crowd' ? 'pop' : 'groan' }), ...(cover.ends ? [{ at: COVER.bell, sound: 'bell-finish' }] : [])],
-        words: words(reaction === 'crowd' ? WORDS.cheer : cover.near ? WORDS.groanNear : WORDS.groanPin),
+        ...(cover.ends ? { rulingAt: COVER.bell } : {
+          cues: [...(earlyFall ? [{ at: COVER.bell, sound: 'bell-fall' }] : []),
+            q({ at: earlyFall ? COVER.bell + 320 : COVER.react, sound: reaction === 'crowd' ? 'pop' : 'groan' })],
+        }),
+        words: words(reaction === 'crowd' ? WORDS.cheer : cover.near ? WORDS.groanNear : earlyFall ? WORDS.groanFall : WORDS.groanPin),
       };
       const coverFrame = frames[cover.i]!;
       if (cover.replace) frames.splice(cover.i, 1, hush, react);
@@ -233,7 +241,7 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
     } else cover = null;
   }
   // the falls slip's marks, from the result only
-  const order = falls ? fallOrder(m) : null;
+  const order = falls && !m.broken ? fallOrder(m) : null;
   if (order) {
     const hitAt = (f: ShowFrame) => Math.round(f.ms * (input.hits?.[f.frame] ?? 0.5));
     const put = (i: number, fall: 1 | 2 | 3, at: number, bell: boolean) => {
@@ -249,7 +257,7 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
     let after = -1;
     if (nf >= 0) {
       const r = onCover(nf);
-      if (r >= 0) put(r, 1, COVER.pencil, false); else put(nf, 1, hitAt(frames[nf]!), false);
+      if (r >= 0) put(r, 1, COVER.pencil, false); else put(nf, 1, hitAt(frames[nf]!), true);
       after = r >= 0 ? r : nf;
     }
     const decided = m.falls !== '1-1';
@@ -272,6 +280,11 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
       }
     }
   }
+  // Ordinary counts must fit inside their own pictures. The Regulars have their own longer sequence.
+  frames.forEach((f, i) => {
+    const near = f.frame === 'nearfall' && !f.mark && frames[i + 1]?.frame !== 'crowd-hush';
+    if (near || f.frame === 'count') f.cues = [{ at: 0, sound: near ? 'count-2' : 'count-fast' }, ...(f.cues ?? [])];
+  });
   return frames;
 }
 
@@ -285,9 +298,10 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
     const finish = input.finishBout === index;
     const tier = index === last || finish ? 'main' : index === last - 1 ? 'semi' : 'under';
     const rnd = mulberry32(fnv1a(`${week}:${nightIndex}:${index}`));
-    const { beats: story, crowdOk } = storyOf(m, ids, tier, finish, input.sellout, rnd);
     const winnerId = m.winner === null ? null : winnerIdOf(m);
     const W = winnerId !== null && ids.includes(winnerId) ? winnerId : null;
+    const ending = endingFor(m, W, input.sides);
+    const { beats: story, crowdOk } = storyOf(m, ids, tier, finish, input.sellout, rnd, ending.pin);
     let kept: Beat3[] = [{ frame: 'bell' as FlashId, a: ids[0], b: ids[1] }, ...story].filter((f) => input.canDraw(f.frame, f.a, f.b));
     // The disqualified wrestler holds on at the bell. Protect that picture through trimming.
     const witnessed = m.scene === 'break-1' && m.scene === sceneFor(m) && kept.at(-1)?.frame === 'hold' && kept.at(-1)?.a !== W;
@@ -300,18 +314,20 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
       }
     }
     const plain = kept.map((f): ShowFrame => {
-      const sound = sounds[f.frame] ?? null;
+      // Counts start with the picture. A crowd insert alone never decides the house's response.
+      const sound = f.frame === 'nearfall' || f.frame === 'count' || f.frame === 'crowd' ? null
+        : f.frame === 'lockup' ? 'effort' : f.frame === 'comeback' ? 'rope' : sounds[f.frame] ?? null;
       return { frame: f.frame, a: f.a, b: f.b, ms: msOf(f.frame), sound, ...(input.thin && sound && CROWD_SOUNDS.has(sound) ? { quiet: true as const } : {}) };
     });
     bouts.push({
-      index, ids,
+      index, ids, ending,
       title: index === last ? 'Main event' : `Bout ${index + 1} of ${night.matches.length}`,
       frames: coverPass(plain, { m, ids, W, tier, crowdOk, finish, input, sounds }),
       finish, result: resultLine(m), caption: actionCaption(m), captionAtBell: m.scene === 'decision-1',
       slip: isFallsBout(m) && !m.broken ? { order: fallOrder(m), time: m.falls === '1-1' } : null,
     });
   });
-  return { bouts, thin: input.thin };
+  return { bouts, thin: input.thin, soundSeed: fnv1a(`${week}:${nightIndex}:sound`) };
 }
 
 export function showTimeline(plan: ShowPlan, finishMs: number): Beat[] {

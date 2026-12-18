@@ -6608,7 +6608,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
   const sounds = Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.sound])) as Record<FlashId, string>;
   const plan = planShow({
     night: big, nightIndex: r.nights.indexOf(big), week: r.week,
-    sides: (id) => world.wrestlers[id]?.alignment ?? 'face',
+    sides: (id) => world.wrestlers[id]?.alignment,
     canDraw: (id, a, b) => flash(id, a, b, false).ok,
     finishBout: finishAt >= 0 ? finishAt : null,
     sellout: state === 'sellout',

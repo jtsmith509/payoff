@@ -1,0 +1,19 @@
+import { sceneFor } from './official';
+import type { MatchLine } from './report';
+
+export type Sides = (id: string) => 'face' | 'heel' | undefined;
+export interface Ending {
+  pin: boolean;
+  reaction: 'pop' | 'boos' | 'protest' | 'groan' | 'murmur' | null;
+}
+
+/** A score alone doesn't tell us how a fall was taken. A saved scene can tell us what the house saw. */
+export function endingFor(m: MatchLine, winner: string | null, sides: Sides): Ending {
+  if (m.finish === 'draw' || m.falls === '1-1') return { pin: false, reaction: 'groan' };
+  if (m.finish === 'no_contest') return { pin: false, reaction: 'murmur' };
+  if (!winner || !m.ids) return { pin: false, reaction: null };
+  if (m.scene === 'blind-1' && sceneFor(m) === m.scene) return { pin: false, reaction: 'protest' };
+  const pin = !m.broken && m.finish === 'clean' && m.fall === 'slam_and_press';
+  const w = sides(winner), l = sides(m.ids[0] === winner ? m.ids[1] : m.ids[0]);
+  return { pin, reaction: !w || !l || w === l ? null : w === 'face' ? 'pop' : 'boos' };
+}

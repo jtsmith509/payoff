@@ -5,6 +5,7 @@ import { loadPinnedConstants } from '@payoff/constants';
 import type { BookerView } from '@payoff/engine';
 import { finishOffer, undoFinish } from '../src/finish-change';
 import { billOf } from '../src/bill';
+import { planShow, type ShowInput } from '../src/show-plan';
 
 // Road to December, Easy, Territory 2. Only the main was recorded before the bell.
 // Keep both constructed drafts alongside the observed result, opener first.
@@ -26,6 +27,22 @@ const surprise: MatchBooking[] = matching.map((m, i) => i === 3 ? { ...m, finish
 const scan = (...fs: string[]) => finishReview(fs.map((finish) => ({ finish, minutes: 10 })));
 
 describe('Harbor City, Oct. 25', () => {
+  it('reads each DQ by the sides in that bout, independent of the two drafts and the streak', () => {
+    const night: ShowInput['night'] = {
+      day: 'Sat', kind: 'big', town: card.town, attendance: card.paid, capacity: 4000, gate: card.paid * card.price,
+      matches: actual.map(({ winner, loser, minutes, stars, finish }) => ({
+        slot: 'x', a: winner, b: loser, winner, winnerId: winner, ids: [winner, loser],
+        finish, minutes, official: stars, critic: stars, blowoff: false, broken: false,
+      })),
+    };
+    const endings = (sides: ShowInput['sides']) => planShow({
+      night, nightIndex: 0, week: card.week, sellout: true, thin: false, finishBout: 5, canDraw: () => true, sides,
+    }, {} as Parameters<typeof planShow>[1], () => '').bouts.slice(3).map(b => b.ending.reaction);
+    // The observed card did not supply roles. Try two sets, then leave the sides unknown.
+    expect(endings(id => ['Lefty Logan', 'Sid Tully', 'Sunny Sam Hale'].includes(id) ? 'face' : 'heel')).toEqual(['pop', 'boos', 'pop']);
+    expect(endings(id => actual.some(r => r.winner === id) ? 'face' : 'heel')).toEqual(['pop', 'pop', 'pop']);
+    expect(endings(() => undefined)).toEqual([null, null, null]);
+  });
   it('leads with Logan and the closing 51 minutes, once', () => {
     const review = finishReview(matching);
     expect(review).toMatchObject({ minutes: 93, counts: { clean: 1, dirty: 2, dq: 3 }, flag: { at: 3, length: 3, minutes: 51, kind: 'dq' } });
