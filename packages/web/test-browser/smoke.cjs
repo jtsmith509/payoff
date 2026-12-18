@@ -21200,7 +21200,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.click('#results-continue');
     await page.raw.waitForSelector('#see-results', { timeout: 60000 });
     await page.raw.click('#see-results');
-    // The action is also announced once to assistive technology. Count the visible words separately.
+    // Frame announces the new action after the button renders. Wait for that update before reading both.
+    await page.waitForFunction(() => document.querySelector('.week-button [role="status"]')?.textContent === 'Back to this week ▶');
     const back = await page.evaluate(() => ({
       button: document.querySelector('button#results-continue')?.textContent,
       paper: /Back to this week/i.test(document.querySelector('#results-screen')?.innerText),
