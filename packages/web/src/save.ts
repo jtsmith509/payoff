@@ -174,6 +174,7 @@ function checkReport(r: unknown, k: number): void {
     if (n.money !== undefined && !(isObj(n.money) && ['concessions', 'payoffs', 'rent', 'travel', 'production', 'fee', 'net'].every((k) => isNum((n.money as Record<string, unknown>)[k])))) throw bad('a show night\'s money');
     if (n.promos !== undefined && !(isArr(n.promos) && n.promos.every(promoNightOk))) throw bad('a show night\'s promos');
     if (n.crew !== undefined && n.crew !== 1) throw bad('a house crew');
+    if (n.buzz !== undefined && !(isObj(n.buzz) && isStr(n.buzz.trend) && ['up', 'down', 'steady'].includes(n.buzz.trend) && typeof n.buzz.finishes === 'boolean')) throw bad('a town’s buzz');
     if (n.closerLift !== undefined && !isNum(n.closerLift)) throw bad('a show night\'s closing promo');
     for (const m of n.matches) {
       if (!isObj(m) || !isStr(m.slot) || !isStr(m.a) || !isStr(m.b) || !isStr(m.finish) || !isNum(m.minutes)) throw bad('a match');
