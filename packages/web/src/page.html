@@ -431,8 +431,8 @@ details.more-details > p { margin: 2px 0; }
 .coach p { margin: 0; }
 .coach-head { justify-content: space-between; gap: 8px; }
 .coach-head .link { font-size: 12.5px; }
-.coach-why { font-size: 13px; }
-.coach .primary { justify-self: start; }
+.check-row.guide-setting { min-height: 44px; align-items: center; }
+.menu .guide-setting { justify-self: center; }
 .coach-target { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .check-row { display: flex; gap: 8px; align-items: baseline; }
 .glossary { padding: 6px 8px; background: var(--accent-soft); border-radius: 4px; }
@@ -1254,7 +1254,8 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   /* One row: Continue, Load Game, New Game (a longer label wraps the row), then Settings & info under it. */
   .title-hero.painted .menu { width: min(100%, 37cqw); display: flex; flex-wrap: wrap; margin: 0; gap: .8cqw; }
   .title-hero.painted .menu > .menu-item { flex: 1 1 auto; }
-  .title-hero.painted .menu > .menu-item:has(#continue), .title-hero.painted .menu > .title-more { flex: 1 0 100%; }
+  .title-hero.painted .menu > .menu-item:has(#continue, .guide-setting), .title-hero.painted .menu > .title-more { flex: 1 0 100%; }
+  .title-hero.painted .menu .guide-setting, .title-hero.painted .menu .guide-setting .note { color: #e4e6eb; }
   .title-hero.painted .menu .continue-what { font-size: max(12px, 1.1cqw); color: rgba(228, 230, 235, .78); }
   .title-hero.painted .menu button { padding: .65cqw 10px; font-size: max(13px, 1.3cqw); white-space: nowrap; }
   .title-hero.painted .menu button:not(.primary, .link) { background: rgba(228, 230, 235, .06); border-color: rgba(228, 230, 235, .4); color: #e4e6eb; box-shadow: none; }
@@ -2791,8 +2792,7 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .coach { background: transparent; border-radius: 0; box-shadow: none; border-left: 3px solid var(--warn); padding: 6px 0 6px 12px; }
 .coach-line { display: block; margin: 8px 0 0; }
 .coach-line p { margin: 0; line-height: 1.6; }
-.coach-line .primary { padding: 3px 12px; font-size: 13px; margin: 0 4px; }
-.coach-note { margin: 0 0 6px; padding-left: 10px; border-left: 3px solid var(--warn); font-size: 13.5px; }
+.coach-line .secondary { padding: 3px 12px; font-size: 13px; margin: 0 4px; }
 .bout-editor .coach { margin-bottom: 4px; }
 /* The Office as one ruled sheet: rows on rules, the budget a compact grid, no rail. */
 .form.sheet { border-top: 1px solid var(--line-2); }
@@ -3184,6 +3184,8 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
   }
   /* The heat chip's figure is a link: room under it, so its hit area stays off Other ways. */
   #home .big-chips:has(#chip-heat) { margin-bottom: 10px; }
+  /* In a guided review Ticket price and Compare visits can wrap onto separate lines. Keep their hit areas apart. */
+  #home #week-review button[id^="take-"] { min-height: 44px; margin-inline: 4px; }
   /* Likewise the week's lever and the folded "What that means" under it. */
   #lead-take-why { margin-top: 12px; }
 }
