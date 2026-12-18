@@ -503,7 +503,7 @@ describe('New Game, copy release 2', () => {
     ]);
     expect(stories.slice(0, 4).every((s) => s.requirement === 'All three.' && s.victory.length === 3)).toBe(true);
     expect(FIRST.schedule).toEqual(['Week 17 · Announce · Sat. April 26', 'Week 21 · Crown · Sat. May 24', 'Week 25 · Defend · Sat. June 21']);
-    expect(CHANNEL6.victory[0]).toContain('20.50 average over the last six broadcasts, Weeks 21–26');
+    expect(CHANNEL6.victory[0]).toContain('20.50 average over the last six broadcasts, Weeks 21–26 (Tues. May 20 to Mon. June 23)');
     expect(SATURDAYS.requirement).toContain('Any one in Week 28');
     expect(BIDS.requirement).toContain('Required in Week 51');
     expect(BIDS.requiredGate).toContain('a full house at the price when the letters came');

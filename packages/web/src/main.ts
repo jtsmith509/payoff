@@ -8,7 +8,7 @@ import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -92,7 +92,7 @@ import { feudsHelp, forecastHelp, talentHelp, type HelpSection } from './help-co
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
-import { bidsNext, championSchedule, goalMoney, milestone, roadGoals, stationNext, VACANT_FINISH } from './story-goals';
+import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, powerAt, roadGoals, stationNext, VACANT_FINISH } from './story-goals';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
@@ -2903,6 +2903,9 @@ function renderScreen(): void {
   }
   if (focusAfter) {
     const at = document.getElementById(focusAfter);
+    // Home rebuilds the review when the Office closes. Reveal the link before giving it focus.
+    const numbers = at?.closest<HTMLDetailsElement>('#week-details');
+    if (numbers && at?.id.startsWith('take-')) numbers.open = true;
     // A step or the feud call is a fieldset: focus lands on its first option, so the next choice is one key away (D133 L2).
     const el = at && at.matches('fieldset, .bout-step') ? at.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? at : at;
     focusAfter = null;
@@ -3999,9 +4002,8 @@ function countdown(): FrameFacts['countdown'] {
   if (satRun()) return to('mast-sat', satNext(w.week + 1));
   if (beltRun()) return to('mast-belt', beltNext(w.week + 1));
   if (champRun()) {
-    const t = titleOf(w);
-    return to('mast-champ', !t ? { label: 'To the announcement', week: Math.max(w.week, FIRST_CHAMPION.announceWeek) }
-      : !t.lineage.length && w.week < (t.crowning ?? FIRST_CHAMPION.crownWeek) ? { label: 'To the crowning', week: t.crowning ?? FIRST_CHAMPION.crownWeek } : { label: 'To the first defense', week: FIRST_CHAMPION.defenseWeek });
+    const next = championCountdown(championTiming());
+    return next ? to('mast-champ', next) : null;
   }
   return to('mast-classic', { label: `To ${classicShort()}`, week: classicWeek() });
 }
@@ -6855,10 +6857,10 @@ function weekFeudPanels(noHeadliner = false): HTMLElement | null {
   return parts.length ? h('section', { class: 'panel week-feuds' }, parts) : null;
 }
 /** The dates still ahead, including an early announcement and a postponed or failed crowning. */
-function championDates(): string[] {
+function championTiming() {
   const g = game!, t = titleOf(g.world);
   const crown = t?.crowning ?? g.answers.owner?.commission?.crowning;
-  return championSchedule({ now: g.world.week + 1, ...(crown ? { crown } : {}), ...(t?.holder ? { holder: nameOf(t.holder) } : {}) });
+  return { now: g.world.week + 1, ...(crown ? { crown } : {}), ...(t?.holder ? { holder: nameOf(t.holder) } : {}) };
 }
 
 /** A decision at the Office takes effect on the call, before it reaches the next week's world. */
@@ -6880,7 +6882,7 @@ function goalLine(): string | null {
   const g = game!, w = g.world, now = w.week + 1;
   if (scorecard()) return yearPanel().querySelector('.goal span')?.textContent ?? null;
   if (champRun()) {
-    const dates = championDates();
+    const dates = championSchedule(championTiming());
     if (titleOf(w)?.holder) return `${dates[0]} · ${barsOf(FIRST_CHAMPION, w).defenseStars} official stars needed`;
     return dates[0] ?? 'No crowning date left.';
   }
@@ -6945,7 +6947,7 @@ function goalsPanel(): HTMLElement {
       h('div', { class: 'goals', id: 'tv-goals' }, answered ? [gate, renewal] : [renewal, gate], cash));
   }
   if (champRun()) {
-    const t = titleOf(w), first = t?.lineage[0], dates = championDates();
+    const t = titleOf(w), first = t?.lineage[0], dates = championSchedule(championTiming());
     return h('section', { class: 'panel' }, title,
       h('div', { class: 'goals', id: 'champion-goals' },
         first ? goalRow(`The first champion: ${nameOf(first.holder)}, crowned Week ${wkNo(first.won)} · ${nightLabel(first.won, first.day)}`, undefined, 'done')
@@ -10057,7 +10059,7 @@ function beltIntro(): HTMLElement {
 function beltGoals(): HTMLElement {
   const holder = titleOf(game!.world)?.holder, x = VACANT_BELT;
   const power = holder ? game!.world.wrestlers[holder]?.starPower : undefined;
-  const now = power === undefined ? '' : ` ${belowLine(power, x.starPower, (n) => String(Math.round(n)), (n) => n.toFixed(1))} now.`;
+  const now = power === undefined ? '' : ` ${powerAt(power, x.starPower)} now.`;
   return h('section', { class: 'panel' }, h('h3', {}, `${x.title} · All three`),
     h('div', { class: 'goals', id: 'belt-goals' },
       goalRow(`Have a champion by the end of the Week ${wkNo(x.endWeek)} show. ${nightLabel(x.endWeek, 'Sat')}${holder ? ` · ${nameOf(holder)} holds the belt` : ''}`, undefined, holder ? 'done' : undefined),
@@ -15868,7 +15870,7 @@ function beltEnd(): HTMLElement[] {
   const may = lastShow(sc.endWeek);
   const before = sc.slip?.at(-1);
   const spRaw = holder ? g.world.wrestlers[holder]?.starPower : undefined;
-  const sp = spRaw === undefined ? null : belowLine(spRaw, VACANT_BELT.starPower, (x) => String(Math.round(x)), (x) => (Math.round(x * 10) / 10).toFixed(1));
+  const sp = spRaw === undefined ? null : powerAt(spRaw, VACANT_BELT.starPower);
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - sc.startCash;
   const met = (id: string) => v.goals.find((x) => x.id === id)?.met ?? false;
   const heading = beltHeading({ won: v.won, folded, crowned: met('crowned'), name: holder ? nameOf(holder) : undefined,
@@ -15888,7 +15890,13 @@ function beltEnd(): HTMLElement[] {
         h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'May\'s Saturday'), may ? [h('b', { class: `num ${met('gate') ? 'good' : 'bad'}` }, amount(may.gate)), h('span', { class: 'note num' }, `${may.attendance.toLocaleString('en-US')} of ${may.capacity.toLocaleString('en-US')}${before ? ` · March's: ${dollars(before.gate)}` : ''}`)] : h('span', { class: 'note' }, may === null ? 'The show didn’t run' : 'Gate unavailable')),
         h('div', { id: 'end-star' }, h('span', { class: 'label' }, 'The champion\'s Star Power'), sp !== null ? [h('b', { class: `num ${met('star') ? 'good' : 'bad'}` }, String(sp)), h('span', { class: 'note num' }, `against ${VACANT_BELT.starPower}`)] : h('span', { class: 'note' }, 'no champion')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(sc.startCash)}`))) : null,
-      finalGoals(v, folded, gained, goal => goal.id === 'gate' && may ? `${amount(may.gate)} from ${may.attendance.toLocaleString('en-US')} paid` : goal.detail),
+      finalGoals(v, folded, gained, goal => {
+        if (goal.id === 'gate' && may) return `${amount(may.gate)} from ${may.attendance.toLocaleString('en-US')} paid`;
+        if (goal.id === 'star' && holder && sp !== null) return `${nameOf(holder)} · ${sp}`;
+        if (goal.id === 'crowned' && t && holder) return t.lineage.filter(r => r.won >= sc.startWeek)
+          .map(r => `${nameOf(r.holder)} · ${nightLabel(r.won, r.day)}`).join(' → ') || nameOf(holder);
+        return goal.detail;
+      }),
       unsavedPanel(),
       replayControls()),
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);

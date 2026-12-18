@@ -1,16 +1,14 @@
 /** Story verdicts. The judge decides the result. Reports and the saved rules supply the facts behind it. */
+import { goalMoney } from './story-goals';
+
 export const FOLDED = 'The promotion went out of business';
 const count = (n: number) => n.toLocaleString('en-US');
 const more = (n: number) => `${count(n)} more ticket${n === 1 ? '' : 's'}`;
 /** Keep fractional points without floating point noise or a gap that rounds to zero. */
 const points = (n: number) => n > 0 && n < 0.01 ? 'less than 0.01' : String(Number(n.toFixed(2))).replace('-', '−');
 
-export function amount(cents: number): string {
-  const c = Math.abs(cents);
-  return `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0 })}`;
-}
-
-export const moneyResult = (n: number) => `${n < 0 ? '−' : ''}${amount(n)}`;
+export const amount = (cents: number) => goalMoney(Math.abs(cents));
+export const moneyResult = goalMoney;
 
 export function cashCell(gained: number, met?: boolean): { text: string; tone: 'good' | 'bad' | 'even' } {
   const text = gained === 0 ? 'Broke even' : `${gained > 0 ? '+' : '−'}${amount(gained)}`;

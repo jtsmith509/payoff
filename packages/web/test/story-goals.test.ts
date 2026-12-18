@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NEW_GAME } from '../src/scenarios';
-import { bidsNext, championSchedule, goalMoney, roadGoals, stationNext, VACANT_FINISH } from '../src/story-goals';
+import { bidsNext, championCountdown, championSchedule, goalMoney, powerAt, roadGoals, stationNext, VACANT_FINISH } from '../src/story-goals';
 
 describe('story goals in play', () => {
   it('reads both December requirements from the run, including a legacy house share', () => {
@@ -21,6 +21,13 @@ describe('story goals in play', () => {
     expect(goalMoney(-1)).toBe('−$0.01');
   });
 
+  it('keeps a narrow Star Power miss below the belt target', () => {
+    expect(powerAt(501, 500)).toBe('501');
+    expect(powerAt(499.6, 500)).toBe('499.6, 0.4 short of 500');
+    expect(powerAt(499.99, 500)).toBe('499.99, 0.01 short of 500');
+    expect(powerAt(499.999, 500)).toBe('Less than 0.01 short of 500');
+  });
+
   it('dates the commission, a chosen crowning and the real defense separately', () => {
     expect(championSchedule({ now: 14 })).toEqual([
       'Week 17 · Announce · Sat. April 26',
@@ -39,11 +46,19 @@ describe('story goals in play', () => {
     expect(championSchedule({ now: 25 })).toEqual([]);
   });
 
+  it('keeps the countdown on the next real championship decision', () => {
+    expect(championCountdown({ now: 14 })).toEqual({ week: 17, label: 'To the announcement' });
+    expect(championCountdown({ now: 14, crown: 17 })).toEqual({ week: 17, label: 'To the crowning' });
+    expect(championCountdown({ now: 22, crown: 21 })).toEqual({ week: 25, label: 'To the crowning' });
+    expect(championCountdown({ now: 22, crown: 21, holder: 'Lee' })).toEqual({ week: 25, label: 'To the first defense' });
+    expect(championCountdown({ now: 25 })).toBeNull();
+  });
+
   it('follows Channel 6 from the letter through the trial to the decision', () => {
     const dates = { offered: 12, from: 14, decide: 26 };
     expect(stationNext(1, dates)).toMatch(/Week 12.*station writes.*March 17/i);
-    expect(stationNext(13, dates)).toMatch(/Week 14.*first broadcast.*April 5/i);
-    expect(stationNext(14, dates)).toMatch(/Ratings start counting in Week 21\. · Sat\. May 24/);
+    expect(stationNext(13, dates)).toMatch(/Week 14.*first broadcast.*Mon\. March 31/i);
+    expect(stationNext(14, dates)).toMatch(/Ratings start counting in Week 21\. Tues\. May 20/);
     expect(stationNext(20, dates)).toContain('Ratings start counting in Week 21.');
     expect(stationNext(21, dates)).toMatch(/Week 26.*renewal.*June 28/i);
     expect(stationNext(21, { ...dates, decide: 27 })).toContain('Week 22');

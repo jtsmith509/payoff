@@ -20020,6 +20020,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.raw.$('dialog.panel[open]')) await page.keyboard.press('Escape');
     const priceBack = await page.evaluate(() => document.activeElement?.id);
     check(price === 'price' && priceBack === 'take-price-lead', `the guided review opens the Office at Ticket price and Escape returns to its link (${price}, ${priceBack})`);
+    await page.raw.click('#week-details > summary');
+    await page.raw.click('#take-price-t0');
+    const fromNumbers = await page.evaluate(() => document.activeElement?.id);
+    await page.keyboard.press('Escape');
+    const numbersBack = await page.evaluate(() => document.activeElement?.id);
+    check(fromNumbers === 'price' && numbersBack === 'take-price-t0', `Escape reopens the week's numbers and returns to its own Ticket price link (${fromNumbers}, ${numbersBack})`);
     await ctx.close();
     // An unguided Road run: the Office with Play ahead open, the results and Home after Continue.
     const r = await fresh(browser, undefined, { touch: true });
@@ -20432,7 +20438,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           await page.setViewportSize({ width, height: 750 });
           const ok = await page.evaluate(s => {
             const r = document.querySelector(s)?.getBoundingClientRect();
-            return r && r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44 && document.documentElement.scrollWidth <= innerWidth;
+            return r && r.left >= 0 && r.right <= window.innerWidth && r.width >= 44 && r.height >= 44 && document.documentElement.scrollWidth <= window.innerWidth;
           }, sel);
           if (!ok) bad.push([sel, width, colorScheme]);
         }
@@ -20526,7 +20532,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (story === 'tv-bids') {
         const intro = await page.evaluate(() => {
           const gate = document.getElementById('intro-classic'), routes = document.getElementById('intro-endings');
-          return { floor: gate?.textContent ?? '', first: !!(gate?.compareDocumentPosition(routes) & Node.DOCUMENT_POSITION_FOLLOWING) };
+          return { floor: gate?.textContent ?? '', first: !!(gate?.compareDocumentPosition(routes) & window.Node.DOCUMENT_POSITION_FOLLOWING) };
         });
         if (!intro.first || !/Required in Week 51.*Dec\. 20.*\$[\d,]+.*full house/.test(intro.floor)) bad.push(['intro', intro]);
       }
@@ -20634,8 +20640,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (const width of [320, 390, 430]) for (const colorScheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme });
       await page.setViewportSize({ width, height: 850 });
-      if (!await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.verdict,#replay,#end-save-as,#main-menu')].every(e =>
-        e.getBoundingClientRect().right <= innerWidth && (e.tagName !== 'BUTTON' || e.offsetHeight >= 44)))) bad.push([width, colorScheme]);
+      if (!await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('.verdict,#replay,#end-save-as,#main-menu')].every(e =>
+        e.getBoundingClientRect().right <= window.innerWidth && (e.tagName !== 'BUTTON' || e.offsetHeight >= 44)))) bad.push([width, colorScheme]);
     }
     champ.world.promotion.cash--;
     champ.verdict.won = champ.verdict.goals[2].met = false;
@@ -20664,6 +20670,34 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await ctx.close();
     check(!bad.length && !errors.length, `the verdict, deciding result and replay details fit on a phone, with the original champion, exact cash and required Classic gate, and no last feedback request (${JSON.stringify({ bad, errors })})`);
+  }
+  // 323. The First Champion countdown follows an early commission and a May crowning that ended without a champion.
+  {
+    const { page, ctx, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-first-champion');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const g = await saved(page);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await deskOpen(page);
+    await page.check('#commission-on');
+    await page.selectOption('#commission-crowning', '17');
+    await page.click('#confirm-owner');
+    await page.raw.waitForSelector('#home', { timeout: 60000 });
+    const early = await page.textContent('#mast-champ');
+    // On a draw or DQ the belt still has its advertised night, but no reign.
+    g.world.week = 21;
+    g.world.promotion.title = { name: 'Harbor City Championship', holder: null, lineage: [], prestige: 0, crowning: 21 };
+    await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+    await page.reload();
+    await page.raw.click('#continue');
+    await page.raw.waitForSelector('#home', { timeout: 60000 });
+    const late = await page.textContent('#mast-champ');
+    const next = await page.textContent('#home');
+    await ctx.close();
+    check(/To the crowning/.test(early) && /To the crowning/.test(late) && /Week 25 · Crown · Sat\. June 21/.test(next) && !errors.length,
+      `the countdown follows the chosen date and never promises a defense of a vacant belt (${early}, ${late}, ${errors})`);
   }
   await browser.close();
   server.close();

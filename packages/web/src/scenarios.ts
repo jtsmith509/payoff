@@ -12,7 +12,8 @@ import {
   TV_BIDS, judgeTelevisionBids, startTelevisionBids, MARKET_TOWN,
   type DraftPool, type Economy, type CareerFeature, type CareerOpening, careerOpening, CAREER_LAST_TURN, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate, type SettledTune,
 } from '@payoff/engine';
-import { dayDate, saturdayOf, yearName } from './civil';
+import { nightLabel, yearName } from './civil';
+import { broadcastDate, championSchedule, goalMoney as money, roadGoals } from './story-goals';
 
 /** A sandbox run's draft, kept in its save (D135 S2). */
 export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true; /** The run opened with a vacant championship (D138, engine 0.19.0); runs drafted before it rebuild without one. */ title?: true; /** A promotion's career record as it was created (Promotion Mode, D236): features, last turn and story window, kept in its save so a rebuild never changes them (decision 4, §6.4). */ careerRecord?: CareerOpening; /** Saves from release 1's earlier builds kept only the earned features: read as release 1's opening (`releaseOneOpening`). */ career?: CareerFeature[] }
@@ -122,12 +123,11 @@ export const runIdentity = (seed: number, c: Constants) => ({ seed, scenarioId: 
 
 /** The bars a new game is judged on: a new game starts under the hall rules (D198), the admission rules (D199), the finishes rules (D207), the feud rules (D209), the promo rules (D211) and the promo ends (D218), so its goals are theirs (I276); the move rules are parked (D203). */
 export const NEW_GAME = { halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true } as const;
-const NEW_ROAD = barsOf(ROAD_TO_DECEMBER, NEW_GAME);
+const NEW_ROAD = roadGoals(NEW_GAME);
 const TOUR = barsOf(THREE_SATURDAYS, NEW_GAME);
 const BIDS_BARS = barsOf(TV_BIDS, NEW_GAME);
-const money = (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0 })}`;
 const count = (n: number) => n === 3 ? 'three' : n === 6 ? 'six' : String(n);
-const saturday = (week: number) => dayDate(saturdayOf(week));
+const saturday = (week: number) => nightLabel(week, 'Sat');
 
 export const ROAD: ScenarioDef = {
   id: ROAD_TO_DECEMBER.id, title: ROAD_TO_DECEMBER.title, badge: 'Beta scenario', era: 'The 1950s', span: 'October to December, year one',
@@ -135,8 +135,8 @@ export const ROAD: ScenarioDef = {
   startLabel: `Start ${ROAD_TO_DECEMBER.title}`,
   requirement: 'All three.',
   victory: [
-    NEW_ROAD.houseShare >= 1 ? `Sell out the Week ${ROAD_TO_DECEMBER.endWeek} Classic (${saturday(ROAD_TO_DECEMBER.endWeek)}).` : `Draw ${Math.round(100 * NEW_ROAD.houseShare)}% of the house at the Classic (${saturday(ROAD_TO_DECEMBER.endWeek)}).`,
-    `Book a feud payoff rated at least ${NEW_ROAD.blowoffStars} official stars on that card.`,
+    `${NEW_ROAD.house} ${saturday(ROAD_TO_DECEMBER.endWeek)}`,
+    NEW_ROAD.payoff,
     'Finish with more cash than you started with.',
   ],
   goals: 'verdict',
@@ -160,11 +160,7 @@ export const FIRST: ScenarioDef = {
   premise: 'Harbor City’s never had a champion. Crown one in May. The first defense is in June.',
   startLabel: `Start ${FIRST_CHAMPION.title}`,
   requirement: 'All three.',
-  schedule: [
-    `Week ${FIRST_CHAMPION.announceWeek} · Announce · ${saturday(FIRST_CHAMPION.announceWeek)}`,
-    `Week ${FIRST_CHAMPION.crownWeek} · Crown · ${saturday(FIRST_CHAMPION.crownWeek)}`,
-    `Week ${FIRST_CHAMPION.defenseWeek} · Defend · ${saturday(FIRST_CHAMPION.defenseWeek)}`,
-  ],
+  schedule: championSchedule({ now: FIRST_CHAMPION.startWeek }),
   victory: [
     'Crown the first champion.',
     `Book a June title defense worth at least ${barsOf(FIRST_CHAMPION, NEW_GAME).defenseStars} official stars. A June title change counts.`,
@@ -188,7 +184,7 @@ export const CHANNEL6: ScenarioDef = {
   startLabel: `Start ${CHANNEL_SIX.title}`,
   requirement: 'All three.',
   victory: [
-    `Earn renewal with a ${RENEW_BAR.toFixed(2)} average over the last ${count(JUDGED_EPISODES)} broadcasts, Weeks ${CHANNEL_SIX.decideWeek - JUDGED_EPISODES + 1}–${CHANNEL_SIX.decideWeek} (${saturday(CHANNEL_SIX.decideWeek - JUDGED_EPISODES + 1)} to ${saturday(CHANNEL_SIX.decideWeek)}).`,
+    `Earn renewal with a ${RENEW_BAR.toFixed(2)} average over the last ${count(JUDGED_EPISODES)} broadcasts, Weeks ${CHANNEL_SIX.decideWeek - JUDGED_EPISODES + 1}–${CHANNEL_SIX.decideWeek} (${broadcastDate(CHANNEL_SIX.decideWeek - JUDGED_EPISODES + 1)} to ${broadcastDate(CHANNEL_SIX.decideWeek)}).`,
     `Gross at least ${money(barsOf(CHANNEL_SIX, NEW_GAME).houseGate)} at the Week ${CHANNEL_SIX.endWeek} show (${saturday(CHANNEL_SIX.endWeek)}).`,
     'Finish above opening cash.',
   ],

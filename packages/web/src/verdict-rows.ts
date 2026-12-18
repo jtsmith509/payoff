@@ -1,7 +1,7 @@
 /**
  * An ending's goal rows (Version 229): a scenario won through one of several routes leads with that route, and the routes it
- * didn't need read as other routes, not failures. A goal every ending needs (the Bids' Classic floor) stands apart. The
- * roles come from the goal ids alone, so verdicts in saves made before this release lay out the same way. Pure, so tested.
+ * didn't need read as other routes, not failures. A goal every ending needs (the Bids' Classic floor) stands apart. A
+ * reached TV target keeps a check even when the required Classic gate blocks a win.
  */
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 
