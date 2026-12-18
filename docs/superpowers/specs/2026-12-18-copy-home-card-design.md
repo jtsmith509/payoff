@@ -85,3 +85,17 @@ is `reasonAdds` as it stands. The idea buttons now apply it too.
 4. **"Choose finish" and "Choose length"** match the deck's "Choose winner", though the deck names only the winner.
 5. **Settle ideas read "{name} ends it clean"**, so the bout's job isn't lost when the pitch title goes.
 6. **The help card for ranges** uses the existing help pattern, not the once-only "Got it" note.
+
+## Folded in from the Ringside audit (owner, December 18)
+
+These three fixes touch the same lines, so they ship in this release.
+
+- **A01, the road's days:** the span comes from the week's actual loop nights, so the opening week reads **Tue–Fri**, an
+  ordinary week **Mon–Fri**, and a one-night loop its one day. Saturday stays separate. The same helper feeds Home's
+  night line and the Office's road price label.
+- **A02, a missing estimate:** the forecast carries the towns it covers. A complete week reads
+  **Forecast for 5 nights · 6,450–7,319 paid**. An incomplete one reads **Forecast for 4 of 5 towns · 1,910–2,780 paid**
+  with **No estimate yet for Harbor City**. An unknown house is never counted as zero, and Hard keeps its words.
+- **A05, the town line counts:** a mark-leaning town with one non-clean finish reads **Harbor City'll take a DQ.**
+  (or **a dirty finish**, or **a draw**). With two or more it reads **Harbor City usually gives us some leeway.** A smart
+  town reads **Millbrook's had enough.** No new penalty, and the existing cost figures are unchanged.

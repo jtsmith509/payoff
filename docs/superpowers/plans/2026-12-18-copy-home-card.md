@@ -176,3 +176,23 @@ break focus.
 - [ ] **Step 2:** units, tsc, `pnpm -s check` (after removing any `zz-*` file). Expected: PASS, clean.
 - [ ] **Step 3:** Full browser suite from a snapshot (`snap-232`). Expected: 0 failed.
 - [ ] **Step 4:** Append I365 (the rulings from the spec) and update BACKLOG 99. Commit "Copy pass release 1: docs".
+
+### Amendment: audit fold-ins A01, A02, A05 (owner: "Fold in, run Native")
+
+- **Task 3 adds:**
+  - `loopSpan(days: readonly string[]): string` in `hub/model.ts`. Tests: `['Mon','Tue','Wed','Thu','Fri']` → `Mon–Fri`, `['Tue','Wed','Thu','Fri']` → `Tue–Fri`, `['Wed']` → `Wed`, `[]` → `''`.
+  - `RoadCrowd` range gains `towns: number` (all loop towns) and `missing: readonly string[]` (names of loop towns with no estimate); `nights` stays the covered count.
+  - `roadChip` tests:
+    - complete (5 covered, no missing) → `{ label: 'Forecast for 5 nights', value: '6,450–7,319 paid' }`;
+    - incomplete (4 of 5, missing `['Harbor City']`) → `{ label: 'Forecast for 4 of 5 towns', value: '1,910–2,780 paid', gap: 'No estimate yet for Harbor City' }`;
+    - two missing → `No estimate yet for Harbor City and Lone Pine`.
+  - The chip type gains an optional `gap`, which Home renders as a note under the chips.
+- **Task 4 adds:**
+  - `hubFacts` builds `night.days` from `loopSpan(weekNights(cal).filter(loop).map(day))`, and the Office's `price-label` note uses the same span.
+  - `cardCrowdRange` returns `towns` and `missing` by comparing `loopTowns(...)` ids with the forecast's town ids. The call's crowd line (`cardCrowd.line`) appends ` No estimate yet for {names}.` when something is missing.
+  - Browser: a new game's Week 1 night line reads `Tue–Fri` (check 222 or the opening check).
+- **Task 5 adds `crowdSay` (replacing the deck-only tests):**
+  - mark, `['dq']` → `Harbor City'll take a DQ.`; `['dirty']` → `…'ll take a dirty finish.`; `['draw']` → `…'ll take a draw.`;
+  - mark, two or more of any → `Harbor City usually gives us some leeway.`;
+  - smart, any → `Millbrook's had enough.`;
+  - ordinary or empty → null, as now.
