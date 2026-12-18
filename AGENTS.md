@@ -85,6 +85,9 @@ pnpm test:web       # builds, then runs the whole browser suite
   before merging, run all of it. A change to copy or layout often moves an older check: update that check to the new
   behaviour and say so in the commit, never delete it.
 - Do not rebuild `dist` while a browser run is reading it.
+- GitHub Actions runs `pnpm check` (job `ci`) and the whole browser suite (job `browser`) on every push. On main's last
+  merge before this file (f4c3650) the `browser` job failed one check, "This Week as one sheet: the Office's grid, bar and
+  Delegate…", which passed in the local run; treat that as a known open problem, not as a reason to skip the suite.
 
 ## Shipping a release
 
@@ -93,7 +96,22 @@ pnpm test:web       # builds, then runs the whole browser suite
 3. Record the release in `docs/DECISIONS.md` (a new `I###` entry: what changed, by audit item, then a *Checks* line
    naming the unit tests and browser checks added or migrated) and update the item's **Status** and **Open** lines in
    `docs/BACKLOG.md`. Page-only releases say so; engine releases bump `ENGINE_VERSION`.
-4. Merge into `main` with `--no-ff`, push, and tell the owner. The owner publishes the build.
+4. Merge into `main` with `--no-ff` and push. **Pushing to `main` is the release**: Cloudflare Workers Builds rebuilds
+   and deploys two Workers from that commit, with nothing else to do (`docs/HOSTING.md`):
+   - `payoff-demo` (`wrangler.demo.jsonc`, built in demo mode): the public site, `https://payoffwrestling.com` and `www`.
+   - `payoff` (`wrangler.jsonc`, with the beta's `/api` Worker and D1): the testers' build at
+     `https://beta.payoffwrestling.com`, behind Cloudflare Access.
+5. Confirm the deploy. On GitHub the merge commit gets the checks `Workers Builds: payoff` and
+   `Workers Builds: payoff-demo`; both must succeed
+   (`gh api repos/jtsmith509/payoff/commits/<sha>/check-runs --jq '.check_runs[] | "\(.name): \(.conclusion)"'`).
+   Then the live page carries the merge commit's short hash:
+   `curl -s https://payoffwrestling.com/ | grep -o '<meta name="payoff-build"[^>]*>'` shows `content="<sha7>"`.
+   The beta sits behind Access, so a script sees its sign-in redirect, not the page; its build check is enough.
+   If a build fails, read its log on the check, fix it on a branch and ship again. Never deploy by hand with Wrangler.
+6. Tell the owner what shipped, the version number, and anything deferred.
+
+Releases are numbered "Version N", one more than the last (the most recent `I###` entry names it). Pushing a branch other
+than `main` only uploads a preview version on Cloudflare; it changes neither site.
 
 ## Git rules
 
