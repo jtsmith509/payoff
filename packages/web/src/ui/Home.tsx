@@ -21,12 +21,11 @@ export const callOpenId = (c: Call): string => (c.key.startsWith('underpaid:') ?
 
 /** A waiting call's line names the call it waits on; the line is a link to that call's button (audit pass 2). The call
  * owed now is the big panel's own button (audit pass 3), so the panel's button stands in when no row carries it. */
-const BLOCKER: Record<string, string> = {
-  'After the office': 'call-open-office', 'After the deals': 'call-open-renewal', 'After the broken finish': 'call-open-recovery',
-  'After the refusal': 'call-open-refusal', 'After the card': 'call-open-call',
+const BLOCKER: Record<NonNullable<Call['after']>, string> = {
+  office: 'call-open-office', deals: 'call-open-renewal', recovery: 'call-open-recovery', refusal: 'call-open-refusal', card: 'call-open-call',
 };
-function toBlocker(line: string): void {
-  const el = [BLOCKER[line] ?? '', 'home-first', 'home-call', 'home-continue'].map((id) => document.getElementById(id)).find(Boolean)
+function toBlocker(after: Call['after']): void {
+  const el = [after ? BLOCKER[after] : '', 'home-first', 'home-call', 'home-continue'].map((id) => document.getElementById(id)).find(Boolean)
     ?? document.querySelector('[data-week-button]');
   (el as HTMLElement | null)?.focus();
 }
@@ -48,7 +47,7 @@ function BusinessRow({ call, face, onCall }: { call: Call; face: Node | null; on
         <Pic call={call} face={face} />
         <span class="business-text">
           <b class="business-title" id={tid}>{call.title}</b>
-          <span class="business-line why" id={`why-call-${tail}`}><button type="button" class="link" onClick={() => toBlocker(call.line)}>{call.line}</button></span>
+          <span class="business-line why" id={`why-call-${tail}`}><button type="button" class="link" onClick={() => toBlocker(call.after)}>{call.line}</button></span>
         </span>
       </li>
     );

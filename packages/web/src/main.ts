@@ -56,6 +56,7 @@ import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from 
 import { REVEALS_KEPT, revealMemory } from './reveal';
 import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satGoalPick, satGoalsLine, fullHouseLine, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
+import { lockTarget, type LockKey, type LockWhy } from './builder-copy';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { asMail, backWeek, biggestPromo, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
@@ -4101,10 +4102,11 @@ function weekFacts(): WeekFacts {
     closing: screen === 'end',
     resultsNext: results && last ? resultsNextOf(last) : null,
     planAsk: !!planAsk && s?.kind === 'done' && planAsk.key === planKey(s.result),
+    planConflict: planAsk && s?.kind === 'done' && planAsk.key === planKey(s.result) && planAsk.conflicts[0] ? planText(planAsk.conflicts[0].plan, planCtx(), showName) : null,
     // The card rules' own refusal, as #card-status says it: only while no call or build holds the card (they say so themselves).
     cardsBlocked: rules && !rules.calling() && !rules.building().length ? rules.problem() : null,
     // In the desk's plain words, its own button's (NAMING.md): the engine's text carries wrestler and card ids.
-    fault: s?.kind === 'invalid' ? { key: s.key, message: changeWords(s.key) } : s?.kind === 'error' ? { key: 'error', message: 'Start the week\'s decisions over' } : null,
+    fault: s?.kind === 'invalid' ? { key: s.key, message: faultReason(s.key, s.message) } : s?.kind === 'error' ? { key: 'error', message: 'Start the week\'s decisions over' } : null,
     officeNext: ahead && ahead !== 'held' ? ahead : null,
     underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id, ...underpaidNow(r, wk) })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
@@ -10586,10 +10588,13 @@ function deskTitle(s: StepResult): string {
 /** A rejection as the owner reads it: without the engine's prefix or a bout's id ("big-3: …"), one sentence a problem. */
 /** What a refused answer asks of the owner, as the desk's Change button words it (the week button's line, NAMING.md). */
 const changeWords = (key: string): string => `Change ${key === 'owner' ? 'your office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'your answer to the refusal' : key.startsWith('renewal') ? 'your offer' : key === 'broadcast' ? 'the broadcast' : 'your answer to the broken finish'}`;
-function invalidPanel(key: string, message: string): HTMLElement {
-  // A refused card names its promos, bouts and wrestlers (the 0.66.0 iPad playtest showed "C5-L-S1 after C5-L-4").
+/** The engine's refusal in plain words: a refused card names its promos, bouts and wrestlers (the 0.66.0 iPad playtest showed "C5-L-S1 after C5-L-4"). */
+function faultReason(key: string, message: string): string {
   const cards = key === 'cards' ? game?.answers.cards : undefined;
-  const why = cards ? cardFaultWords(message, [cards.loop, ...(cards.big ? [cards.big] : [])], (id) => nameOf(id)) : plainRejection(message);
+  return cards ? cardFaultWords(message, [cards.loop, ...(cards.big ? [cards.big] : [])], (id) => nameOf(id)) : plainRejection(message);
+}
+function invalidPanel(key: string, message: string): HTMLElement {
+  const why = faultReason(key, message);
   return h('div', { class: 'stack' }, h('p', { class: 'error' }, why),
     h('button', { id: 'change-decision', onclick: () => changeAnswer(key) }, changeWords(key)));
 }
@@ -12085,47 +12090,47 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       return { end, why };
     };
     /** Why the bout can't be locked yet, or null: the reason sits beside the disabled button. */
-    const whyNot = (): string | null => {
+    const whyNot = (): LockWhy | null => {
+      const r = (key: LockKey, text: string): LockWhy => ({ key, text });
       const s = b.slots[b.active];
-      if (s?.one && !s.wrestlers) return 'Pick an opponent, or let the booker suggest one.';
-      if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return 'Pick a matchup or two wrestlers first.';
+      if (s?.one && !s.wrestlers) return r('pick-one', 'Pick an opponent, or let the booker suggest one.');
+      if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return r('pick-pair', 'Pick a matchup or two wrestlers first.');
       // A call left on a pair that is no longer the main event would lock an illegal card (the 0.66.0 playtest (proposal
       // A)); dropStaleCall reopens it on the new pair, so this is the backstop.
       const main = cardOf(which).matches.at(-1);
-      if (b.call && main && !keepCall(s, main)) return 'The main event changed; call it again.';
+      if (b.call && main && !keepCall(s, main)) return r('stale-call', 'The main event changed; call it again.');
       // A time-limit draw has no winner to choose (the 0.66.0 playtest).
-      if (!s.plannedWinner && s.finish !== 'draw') return 'Choose the winner.';
-      if (!s.finish) return 'Choose the finish.';
-      if (s.minutes === undefined && b.typed?.slot !== b.active) return 'Choose the length.';
-      if (!validMin(s.minutes)) return 'Book it in whole minutes, 1 to 60.';
-      if (s.stip && s.minutes! < STIPULATION_RULES[s.stip].minMinutes) return `${STIPULATION_RULES[s.stip].name} needs ${STIPULATION_RULES[s.stip].minMinutes} minutes.`;
-      if (s.finish === 'draw' && s.minutes! < DRAW_MIN_MINUTES) return `A time-limit draw needs ${DRAW_MIN_MINUTES} minutes.`;
-      if (eligibleOf(s) && s.blowoffBy !== 'owner' && !b.call) return 'Choose whether the feud continues or ends tonight.';
-      if (otherMin + s.minutes! > hardRoom) return `That puts ${otherMin + s.minutes!} minutes in the ring; the show has ${hardRoom}${sure ? ` after the ${sure} promo${sure === 1 ? '' : 's'} already set` : ''}. Shorten this bout or an earlier one.`;
+      if (!s.plannedWinner && s.finish !== 'draw') return r('winner', 'Choose the winner.');
+      if (!s.finish) return r('finish', 'Choose the finish.');
+      if (s.minutes === undefined && b.typed?.slot !== b.active) return r('length', 'Choose the length.');
+      if (!validMin(s.minutes)) return r('minutes', 'Book it in whole minutes, 1 to 60.');
+      if (s.stip && s.minutes! < STIPULATION_RULES[s.stip].minMinutes) return r('stip-min', `${STIPULATION_RULES[s.stip].name} needs ${STIPULATION_RULES[s.stip].minMinutes} minutes.`);
+      if (s.finish === 'draw' && s.minutes! < DRAW_MIN_MINUTES) return r('draw-min', `A time-limit draw needs ${DRAW_MIN_MINUTES} minutes.`);
+      if (eligibleOf(s) && s.blowoffBy !== 'owner' && !b.call) return r('feud-call', 'Choose whether the feud continues or ends tonight.');
+      if (otherMin + s.minutes! > hardRoom) return r('room', `That puts ${otherMin + s.minutes!} minutes in the ring; the show has ${hardRoom}${sure ? ` after the ${sure} promo${sure === 1 ? '' : 's'} already set` : ''}. Shorten this bout or an earlier one.`);
       return null;
     };
-    const why = whyNot();
+    const lockWhy = whyNot(), why = lockWhy?.text ?? null;
     /**
      * The link to what Lock is waiting on, from the same reason Lock gives (Codex R8): a bad or too-long length goes
      * straight to the length field. Null when the steps themselves show it (no pairing yet).
      */
-    const nextTo = (w: string | null): string | null => {
+    const nextTo = (w: LockWhy | null): string | null => {
       if (!w || !live().wrestlers) return null;
-      const to = /^Choose the winner/.test(w) ? 'step-winner' : /^Choose the finish/.test(w) ? 'step-finish' : /^Choose whether the feud/.test(w) ? 'feud-call'
-        : /^(Choose the length|Book it in whole minutes|That puts)/.test(w) || / needs \d+ minutes\.$/.test(w) ? 'length' : null;
+      const to = lockTarget(w.key);
       return to === 'length' ? (document.getElementById('bout-minutes') ? 'bout-minutes' : 'step-minutes') : to;
     };
-    const nextLink = (w: string | null): HTMLElement[] | null => {
+    const nextLink = (w: LockWhy | null): HTMLElement[] | null => {
       const to = nextTo(w);
       if (!w || !to) return null;
-      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = nextTo(w) ?? to; render(); } }, `Next: ${w.replace(/\.$/, '')}`)];
+      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = nextTo(w) ?? to; render(); } }, `Next: ${w.text.replace(/\.$/, '')}`)];
     };
     // A reason the link carries in its own words is read once (sr beside it); one with no link is shown (audit pass 2).
-    const whyClass = (w: string | null) => `${w ? 'note' : 'note good'}${w && nextTo(w) && /^(Choose the (winner|finish|length))/.test(w) ? ' sr' : ''}`;
+    const whyClass = (w: LockWhy | null) => `${w ? 'note' : 'note good'}${w && nextTo(w) && (w.key === 'winner' || w.key === 'finish' || w.key === 'length') ? ' sr' : ''}`;
     /** Lock & next's twin by the booker's ideas, and its reason beside it (audit pass 2). */
-    const ideasLock = (w: string | null) => [
+    const ideasLock = (w: LockWhy | null) => [
       h('button', { class: 'primary', id: 'ideas-lock', disabled: w !== null, ...(w ? { 'aria-describedby': 'why-ideas-lock' } : {}), onclick: lock, title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` }, ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next'),
-      w ? whyNote('ideas-lock', w.replace(/\.$/, ''), nextTo(w) ?? undefined) : null];
+      w ? whyNote('ideas-lock', w.text.replace(/\.$/, ''), nextTo(w) ?? undefined) : null];
     const over = otherMin + minNow() > hardRoom;
     /** Typing a length updates the time and the lock button in place, so the field keeps what's typed. */
     const refreshBout = () => {
@@ -12133,7 +12138,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       if (t) { t.textContent = timeLine(); t.className = `runtime num${t.closest('.tray-line') ? ' sr' : ''} ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
       const ts = document.getElementById(`${which}-time-short`);
       if (ts) { ts.textContent = `${otherMin + minNow()}/${room} min`; ts.className = `runtime-short ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
-      if (y) { y.textContent = ` · ${w ?? readyLine()}`; y.className = whyClass(w); }
+      if (y) { y.textContent = ` · ${w?.text ?? readyLine()}`; y.className = whyClass(w); }
       if (btn) btn.disabled = w !== null;
       document.getElementById('ideas-lock-wrap')?.replaceChildren(...ideasLock(w).filter((x): x is HTMLElement => x !== null));
       document.getElementById('goto-next-wrap')?.replaceChildren(...(nextLink(w) ?? []));
@@ -12147,8 +12152,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       if (back) back.hidden = b.slots[b.active]?.minutesBy !== 'owner';
       const lbl = document.getElementById('bout-minutes-label');
       if (lbl) lbl.textContent = b.slots[b.active]?.minutesBy === 'owner' ? 'Minutes (yours)' : 'Minutes (booker\'s)';
-      document.getElementById('bout-minutes')?.setAttribute('aria-invalid', String(w === 'Book it in whole minutes, 1 to 60.'));
-      const me = document.getElementById('bout-minutes-error'); if (me) me.hidden = w !== 'Book it in whole minutes, 1 to 60.';
+      document.getElementById('bout-minutes')?.setAttribute('aria-invalid', String(w?.key === 'minutes'));
+      const me = document.getElementById('bout-minutes-error'); if (me) me.hidden = w?.key !== 'minutes';
     };
     const base = baseCardOf(d, which);
     /** The booker's forecast for the active bout as it stands: at the owner's length, or at the booker's (D126 F4). */
@@ -12548,7 +12553,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       return h('div', { class: 'booker-ideas', id: 'booker-ideas' },
         // A second Lock & next beside the ideas (D228), so a player who takes one doesn't scroll to the bar: the bar's rules and press.
         h('div', { class: 'ideas-head' }, h('p', { class: 'label' }, 'The booker\'s ideas'),
-          h('span', { class: 'why-pair', id: 'ideas-lock-wrap' }, ideasLock(why))),
+          h('span', { class: 'why-pair', id: 'ideas-lock-wrap' }, ideasLock(lockWhy))),
         h('div', { class: 'idea-options' }, ideas.map((x, k) => {
           const other = ideas[k === 0 ? 1 : 0];
           const minutes = ideaMinutes(x.minutes, squeeze);
@@ -12784,7 +12789,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       };
       builderBar = {
         status: h('p', { class: 'tray-line' }, h('span', { id: 'call-status', class: why ? 'note' : 'note good' }, why ?? 'Ready to lock.',
-          ((to) => (to ? [' ', h('button', { type: 'button', class: 'link', id: 'call-goto', onclick: () => { focusAfter = to; render(); } }, 'Go to it')] : null))(nextTo(why)))),
+          ((to) => (to ? [' ', h('button', { type: 'button', class: 'link', id: 'call-goto', onclick: () => { focusAfter = to; render(); } }, 'Go to it')] : null))(nextTo(lockWhy)))),
         actions: [
           h('button', { id: 'call-book-all', onclick: () => startBuild(which) }, ic('edit', 14), 'Book every bout myself'),
           h('button', { class: 'primary', id: 'call-lock', disabled: why !== null, 'aria-describedby': 'call-status', onclick: callLock }, ic('lock', 14), callButton(!!latest().big, size - 1)),
@@ -12819,8 +12824,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         // What's missing is shown by the controls themselves; a reason they don't show (time, the feud call) stays visible.
         // Lock's reason and, while it's blocked, a link straight to what's missing (D133 L2; audit pass 2), one span Lock points at.
         h('span', { id: 'why-lock-bout', class: 'why' },
-          h('span', { id: 'lock-why', class: choosing ? 'note' : whyClass(why) }, ` · ${choosing ? `Book the ${slotTitle(b.active, size).toLowerCase()}, or let ${bookerName()} finish the card` : why ?? readyLine()}`),
-          choosing ? null : h('span', { id: 'goto-next-wrap' }, nextLink(why)))),
+          h('span', { id: 'lock-why', class: choosing ? 'note' : whyClass(lockWhy) }, ` · ${choosing ? `Book the ${slotTitle(b.active, size).toLowerCase()}, or let ${bookerName()} finish the card` : why ?? readyLine()}`),
+          choosing ? null : h('span', { id: 'goto-next-wrap' }, nextLink(lockWhy)))),
       actions: [
         h('button', { class: 'ghost', id: 'suggest-bout', title: cur.wrestlers ? 'The booker fills in what you haven\'t chosen' : cur.one ? 'The booker finds an opponent' : 'The booker picks a pairing and its details', onclick: () => { const sg = bookersSuggestion(b.active, cur, base.matches.at(-1), (x, y) => !reservedBy.has(x) && !reservedBy.has(y) && roster.some((r) => r.id === x) && roster.some((r) => r.id === y) && canMeet(x, y), (slot) => suggestBout(assist, b.slots.map((y, k) => (k === b.active ? slot : y)), b.active, C)); if (sg) { b.listOpen = false; b.choose = false; focusAfter = nextDecision(sg) ?? 'bout-details'; set(sg, false); b.suggested = [...(b.suggested ?? []), b.active]; save(); render(); } } }, ic('wand', 14), 'Suggest this bout'),
         h('span', { class: 'ab-note', id: 'handoff-line' }, handoffLine()),
@@ -12900,7 +12905,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
               : noFeudLine(cur.wrestlers[0], cur.wrestlers[1]),
               b.pick === 'feuds' && b.listOpen === false ? h('button', { class: 'link', id: 'change-feud', onclick: () => { b.listOpen = true; focusAfter = 'matchups-search'; render(); } }, 'Change matchup') : null)),
           ideasBlock(),
-          ...boutSteps(h('input', { type: 'number', id: 'bout-minutes', min: 1, max: 60, step: 1, inputmode: 'numeric', value: cur.minutes !== undefined && Number.isFinite(cur.minutes) ? cur.minutes : (cur.minutes !== undefined && b.typed?.slot === b.active ? b.typed.text : ''), 'aria-invalid': String(why === 'Book it in whole minutes, 1 to 60.'), 'aria-describedby': 'bout-minutes-error lock-why',
+          ...boutSteps(h('input', { type: 'number', id: 'bout-minutes', min: 1, max: 60, step: 1, inputmode: 'numeric', value: cur.minutes !== undefined && Number.isFinite(cur.minutes) ? cur.minutes : (cur.minutes !== undefined && b.typed?.slot === b.active ? b.typed.text : ''), 'aria-invalid': String(lockWhy?.key === 'minutes'), 'aria-describedby': 'bout-minutes-error lock-why',
               oninput: (e: Event) => {
                 const el = e.target as HTMLInputElement, raw = el.value.trim();
                 // The browser reports text it can't read as a number ("1e") as an empty value with badInput (I121).
@@ -12912,7 +12917,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
                 document.querySelectorAll<HTMLButtonElement>('#step-minutes .step-opt').forEach((x) => { const on = x.id === `minutes-${b.slots[b.active]?.minutes}`; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
                 save(); refreshBout();
               } })),
-          h('p', { class: 'err error', id: 'bout-minutes-error', hidden: why !== 'Book it in whole minutes, 1 to 60.' }, 'Whole minutes, 1 to 60.'),
+          h('p', { class: 'err error', id: 'bout-minutes-error', hidden: lockWhy?.key !== 'minutes' }, 'Whole minutes, 1 to 60.'),
           cur.wrestlers ? h('button', { class: 'link', id: 'minutes-booker', hidden: cur.minutesBy !== 'owner', onclick: () => {
             const mine = { ...live(), minutes: undefined, minutesBy: undefined }, with_ = [...b.slots];
             with_[b.active] = mine;

@@ -19,6 +19,8 @@ export interface WeekFacts {
   /** What the results page continues to (continueLabel's branches); name = the next week, short ("Week 12"), or the year. */
   resultsNext: { kind: 'week' | 'review' | 'verdict' | 'ended' | 'back'; name: string } | null;
   planAsk: boolean;                     // a plan stop is waiting for an answer (#plan-ask)
+  /** The first plan the stop conflicts with, in the plans strip's words, or null (Review plan). */
+  planConflict: string | null;
   cardsBlocked: { reason: string; focus: string } | null; // the card rules refuse the card: #card-status's text, the blocking row's id
   fault: { key: string; message: string } | null; // the engine refused an answer (or the week hit a fault): the desk's plain words, no ids
   officeNext: OfficeReason | null;      // at renewal/recovery: the Office will be owed next (any reason but 'held')
@@ -45,7 +47,7 @@ export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' 
  * One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab);
  * `letter` opens that Inbox letter (audit pass 2: a question someone put to the promoter is answered on its letter).
  */
-export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View; letter?: string; /** The row's own action, where the kind's word would promise more than the letter can do (the underpaid). */ act?: string }
+export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View; letter?: string; /** What a waiting row waits on: Home's link goes to that row. */ after?: 'office' | 'deals' | 'recovery' | 'refusal' | 'card'; /** The row's own action, where the kind's word would promise more than the letter can do (the underpaid). */ act?: string }
 
 export interface NextAction {
   label: string;

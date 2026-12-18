@@ -13,6 +13,20 @@ function resultsAction(r: WeekFacts['resultsNext']): NextAction {
   }
 }
 
+/** The refused step, named on the week button (copy pass release 1): Fix the card, Fix the office, Fix the offer… */
+export function faultLabel(key: string): string {
+  if (key === 'owner') return 'Fix the office';
+  if (key === 'cards') return 'Fix the card';
+  if (key.startsWith('refusal')) return 'Fix the refusal';
+  if (key.startsWith('renewal')) return 'Fix the offer';
+  if (key === 'broadcast') return 'Fix the broadcast';
+  if (key === 'error') return 'Fix the week';
+  return 'Fix the broken finish';
+}
+
+/** Who or what a call is about, for "Answer {name}": the wrestler, else its title with a leading "The" in lower case. */
+const callName = (c: Call): string => c.who ?? c.title.replace(/^The /, 'the ');
+
 /**
  * The week button (spec §4): its label, the line under it saying what pressing does or where it stops, and what it does,
  * in the engine's step order. The main event's own call is not counted as an owed answer; it has its own rows (Call the
@@ -24,7 +38,7 @@ export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | n
   if (f.finished) return null;
   if (f.review) return { label: f.closing ? 'On to the close ▶' : 'On to the new year ▶', sub: null, id: 'review-continue', act: 'review' };
 
-  if (f.fault) return { label: 'Answer: That won\'t work', sub: f.fault.message, id: 'week-answer', act: 'panel', panel: 'step' };
+  if (f.fault) return { label: faultLabel(f.fault.key), sub: f.fault.message, id: 'week-answer', act: 'panel', panel: 'step' };
 
   // A plan stop's owed row (the 0.66.0 playtest (proposal A)) is worded by the planAsk branch below, as the button always
   // said it. Stopgap: proposal B's plan check replaces this.
@@ -34,18 +48,20 @@ export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | n
     // A question someone put to the promoter opens its letter in the Inbox (audit pass 2).
     const go = first.letter ? { act: 'letter' as const, letter: first.letter } : { act: 'panel' as const, panel: first.panel };
     return owed.length === 1
-      ? { label: `Answer: ${first.title}`, sub: first.line, id: 'week-answer', ...go }
-      : { label: `Answer ${owed.length} calls`, sub: `First: ${first.title}`, id: 'week-answer', ...go };
+      ? { label: `Answer ${callName(first)}`, sub: first.line, id: 'week-answer', ...go }
+      : { label: `Answer ${callName(first)}`, sub: `${owed.length} calls waiting`, id: 'week-answer', ...go };
   }
 
   if (f.planAsk && (f.step === 'run' || f.step === 'cards')) {
-    return { label: 'Answer: Your plans', sub: 'A plan needs your answer before the week runs', id: 'week-answer', act: 'panel', panel: 'plans' };
+    return f.planConflict
+      ? { label: 'Review conflict', sub: f.planConflict, id: 'week-answer', act: 'panel', panel: 'plans' }
+      : { label: 'Review plan', sub: null, id: 'week-answer', act: 'panel', panel: 'plans' };
   }
-  if (f.step === 'run') return { label: 'Run the week ▶', sub: 'The week runs to its results', id: 'run-week', act: 'run' };
+  if (f.step === 'run') return { label: 'Run week ▶', sub: null, id: 'run-week', act: 'run' };
   if (f.cardsBlocked) return { label: 'Fix the card', sub: f.cardsBlocked.reason, id: 'week-card', act: 'card', focus: f.cardsBlocked.focus };
   if (f.call === 'open') return { label: 'Call the main event', sub: 'Pick the finish, or book every bout', id: 'week-call', act: 'panel', panel: 'call' };
-  if (f.call === 'building') return { label: 'Finish the card', sub: 'Card in progress', id: 'week-card', act: 'card' };
+  if (f.call === 'building') return { label: 'Finish card', sub: null, id: 'week-card', act: 'card' };
   return f.broadcastLater
-    ? { label: 'Approve the card ▶', sub: 'then the broadcast pick', id: 'approve-run', act: 'approve' }
-    : { label: 'Run the week ▶', sub: 'Approves the card and runs the week', id: 'approve-run', act: 'approve' };
+    ? { label: 'Approve card ▶', sub: 'Broadcast next', id: 'approve-run', act: 'approve' }
+    : { label: 'Approve & run ▶', sub: null, id: 'approve-run', act: 'approve' };
 }

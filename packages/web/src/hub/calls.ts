@@ -55,20 +55,21 @@ export function callsFor(f: WeekFacts): Call[] {
       panel: f.step === 'owner' ? 'step' : 'office',
     });
   } else if (f.officeNext && (f.step === 'renewal' || f.step === 'recovery')) {
-    waiting.push({ key: 'office', kind: 'office', stamp: 'waiting', title: OFFICE_TITLE[f.officeNext], line: f.step === 'renewal' ? 'After the deals' : 'After the broken finish', panel: 'office' });
+    waiting.push({ key: 'office', kind: 'office', stamp: 'waiting', title: OFFICE_TITLE[f.officeNext], line: f.step === 'renewal' ? 'After the deals' : 'After the broken finish', after: f.step === 'renewal' ? 'deals' : 'recovery', panel: 'office' });
   }
   if (f.step === 'cards' && f.call === 'open') {
     owed.push({ key: 'call', kind: 'call', stamp: 'owed', title: 'Call the main event', line: 'Pick the finish, or book every bout yourself', panel: 'call' });
   } else if (f.step === 'cards' && f.call === 'building') {
-    owed.push({ key: 'call', kind: 'call', stamp: 'owed', title: 'Card in progress', line: 'Finish the card', panel: 'step', tab: 'card' });
+    owed.push({ key: 'call', kind: 'call', stamp: 'owed', title: 'Finish card', line: 'The card is started', panel: 'step', tab: 'card' });
   } else if (beforeCards && (f.call === 'open' || f.call === 'building')) {
-    const line = f.step === 'owner' || f.officeNext ? 'After the office' : f.step === 'renewal' ? 'After the deals' : 'After the broken finish';
-    waiting.push({ key: 'call', kind: 'call', stamp: 'waiting', title: 'Call the main event', line, panel: 'call' });
+    const after = f.step === 'owner' || f.officeNext ? 'office' : f.step === 'renewal' ? 'deals' : 'recovery';
+    const line = after === 'office' ? 'After the office' : after === 'deals' ? 'After the deals' : 'After the broken finish';
+    waiting.push({ key: 'call', kind: 'call', stamp: 'waiting', title: 'Call the main event', line, after, panel: 'call' });
   }
   if (f.step === 'broadcast' && own) {
     owed.push({ key: 'broadcast', kind: 'broadcast', stamp: 'owed', title: 'The broadcast pick', line: 'Choose what goes on air', panel: 'step' });
   } else if (f.broadcastLater && f.step !== 'broadcast') {
-    waiting.push({ key: 'broadcast', kind: 'broadcast', stamp: 'waiting', title: 'The broadcast pick', line: f.step === 'refusal' ? 'After the refusal' : 'After the card', panel: 'step' });
+    waiting.push({ key: 'broadcast', kind: 'broadcast', stamp: 'waiting', title: 'The broadcast pick', line: f.step === 'refusal' ? 'After the refusal' : 'After the card', after: f.step === 'refusal' ? 'refusal' : 'card', panel: 'step' });
   }
   if (f.step === 'refusal' && own) {
     owed.push({ key: 'refusal', kind: 'refusal', stamp: 'owed', title: f.who ? `Refusal — ${f.who}` : 'A refusal', line: 'A wrestler turned the booking down', panel: 'step', ...(f.who ? { who: f.who } : {}), ...(f.refusalKey ? { letter: f.refusalKey } : {}) });
