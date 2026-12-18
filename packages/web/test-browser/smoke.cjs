@@ -20789,7 +20789,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const get = (s) => el.querySelector(s)?.textContent ?? '';
         const button = el.querySelector('button').getBoundingClientRect();
         return { date: get('.date-line'), signature: get('.signature'), signer: get('.signer'), salutation: get('.salutation'), body: get('.body'),
-          focus: document.activeElement === el, fits: document.documentElement.scrollWidth <= innerWidth && el.scrollWidth <= el.clientWidth,
+          focus: document.activeElement === el, fits: document.documentElement.scrollWidth <= window.innerWidth && el.scrollWidth <= el.clientWidth,
           target: Math.min(button.width, button.height), cost: get('.raise-cost'), reply: get('.reply-slip') };
       }));
     }
@@ -21028,7 +21028,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.raw.waitForSelector(width < 760 ? '#feuds-board .phone-rows' : '#feuds-board table');
       const row = r => page.$eval((width < 760 ? '#feuds-board-row-' : '#feud-row-') + key(r), el => el.textContent);
       const lines = await Promise.all([ready, future, held, blocked].map(row));
-      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
       await page.click('#feuds-help-open');
       const help = await page.textContent('#feuds-help:popover-open');
       await page.keyboard.press('Escape');
@@ -21118,17 +21118,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return { banner: t('#results-title'), lead: t('#week-headline'), strip: t('#results-money'), rows: t('#fp-nights'), feuds: t('#fp-feuds'),
         cards: [...document.querySelectorAll('#fp-nights .night-link')].map(b => b.getAttribute('aria-label')),
         old: /Open a night for its card|You approved the booker|One visit isn|What that means/.test(t('#results-screen')),
-        wide: document.documentElement.scrollWidth > innerWidth };
+        wide: document.documentElement.scrollWidth > window.innerWidth };
     });
     const facts = await inspect(), problems = [];
     for (const colorScheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme });
       for (const width of [320, 390, 430]) {
         await page.setViewportSize({ width, height: 844 });
-        await page.waitForFunction(() => innerWidth === document.documentElement.clientWidth);
+        await page.waitForFunction(() => window.innerWidth === document.documentElement.clientWidth);
         const bad = await page.evaluate(() => [...document.querySelectorAll('#fp-nights button')].filter(b => {
           const box = b.getBoundingClientRect();
-          return box.width < 44 || box.height < 44 || box.right > innerWidth || box.left < 0;
+          return box.width < 44 || box.height < 44 || box.right > window.innerWidth || box.left < 0;
         }).map(b => b.id));
         if ((await inspect()).wide || bad.length) problems.push([colorScheme, width, bad]);
       }
