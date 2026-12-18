@@ -9045,7 +9045,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#visitor-panel');
     const panel = await page.textContent('#visitor-panel');
     check(/Three Saturdays/.test(ng.title) && ng.victory.length === 3 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. The manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
-      && /^The money: After the visitor’s cut, beat three full Harbor City houses at the original price by at least \$4,500\. Three full houses at \$[\d.]+ net \$[\d,]+\.$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
+      && /^The money: After the visitor’s cut, beat three full Harbor City houses at the original price by at least \$4,500\. Three full houses at \$1\.75 net \$10,535\.67\.$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
       && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from the star\. Whoever shares/.test(start.booker) && seeTerms === 'visitor-counter'
       && start.goals.length === 3 && /To the first date/.test(start.mast) && start.counter && start.dates === 4
       && /· Sat\. June 21/.test(start.slip) && start.slipGo === 'Review terms' && start.slipNote === 'Counter closes Sat. June 21' && start.prioKind !== 'visitor' && slipFocus === 'visitor-counter'

@@ -54,7 +54,7 @@ import { slipStory } from './belt';
 import { moveName } from './moves';
 import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from './plan-draft';
 import { REVEALS_KEPT, revealMemory } from './reveal';
-import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satGoalPick, satGoalsLine, fullHouseLine, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
+import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, leadingLocal, tourSurplus, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satGoalPick, satGoalsLine, fullHouseLine, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaLine, ideaReason, jobTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { guideBout, guideCard, guidePrice, guideResult } from './guide-copy';
 import { handoffLabel, lengthLine, lockTarget, type LockKey, type LockWhy, type PitchNote } from './builder-copy';
@@ -9420,14 +9420,13 @@ function visitorPanel(): HTMLElement | null {
   const worked = new Set(a.worked ?? []);
   const sats = satSaturdays().filter((s) => x.dates.includes(s.week));
   const faced = (a.met ?? []).filter((m) => g.world.promotion?.roster.includes(m.id));
-  const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n)}`;
   return h('section', { class: 'panel headliner', id: 'visitor-panel' },
     h('h3', {}, `${nameOf(id)} in person`),
     h('p', { class: 'note' }, `${Cap(a.hook)}. Star Power ${spOf(id)}. ${worked.size >= x.dates.length ? `${Cap(pro(id).his)} dates are done.` : `${pro(id).He} works ${sats.filter((s) => !worked.has(s.week)).map((s) => `${saturdayWords(s.week)} in ${townAt(s.townIndex)}`).join(', ')}.`}`),
     faced.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-faced', id: 'visitor-faced' },
       h('tr', {}, h('th', {}, `Faced ${pro(id).him}`), h('th', {}, 'First match'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Stars'), h('th', { class: 'r' }, 'Star Power since the takeover')),
       faced.map((m) => h('tr', {}, h('th', { scope: 'row' }, who(m.id)), h('td', {}, `week ${wkNo(m.week)}`), h('td', { class: 'r num' }, m.house.toLocaleString('en-US')), h('td', { class: 'r num' }, starsText(m.stars)),
-        h('td', { class: `r num ${satGain(m.id) >= x.starGain ? 'good' : ''}` }, `${spOf(m.id)} (${signed(satGain(m.id))})`)))))
+        h('td', { class: `r num ${satGain(m.id) >= x.starGain ? 'good' : ''}` }, `${spOf(m.id)} (${gainWords(satGain(m.id), x.starGain)})`)))))
       : h('p', { class: 'note' }, `Nobody has faced the star yet. Whoever does, then headlines week ${wkNo(x.endWeek)}'s Saturday ${x.starGain} Star Power better than at the takeover, is the local star the run is looking for.`),
     a.manager && faced.length ? h('p', { class: 'note' }, managerTerms(a.manager)) : null);
 }
@@ -10102,7 +10101,10 @@ function satMen(): { visitor: string | null; champion: string | null; prospect: 
   return { visitor: on(g.scenario.visitor), champion: on(g.scenario.champion), prospect: on(g.scenario.prospect) };
 }
 /** A wrestler's Star Power gained since the takeover (D192), signed. */
-const satGain = (id: string) => Math.round((game!.world.wrestlers[id]?.starPower ?? 0) - (game!.scenario.takeoverStarPower?.[id] ?? game!.world.wrestlers[id]?.starPower ?? 0));
+function satGain(id: string): number {
+  const now = game!.world.wrestlers[id]?.starPower ?? 0;
+  return now - (game!.scenario.takeoverStarPower?.[id] ?? now);
+}
 /** The money ending's line so far (D192): his dates' net against full houses without him. */
 function satMoney(): { dates: number; net: number; without: number } {
   const g = game!, v = g.scenario.visitor, dates = v ? visitorDates(g.world, v) : [];
@@ -10151,13 +10153,12 @@ function satGoals(): HTMLElement {
   const g = game!, x = barsOf(THREE_SATURDAYS, g.world), second = townAtIndex(g.world, x.townIndex), now = g.world.week + 1;
   const m = satMoney();
   const v = g.scenario.visitor, a = v ? g.world.wrestlers[v]?.attraction : undefined;
-  const best = (a?.met ?? []).filter((f) => g.world.promotion?.roster.includes(f.id)).sort((p, q) => satGain(q.id) - satGain(p.id))[0];
+  const best = leadingLocal((a?.met ?? []).filter((f) => g.world.promotion?.roster.includes(f.id)).map((f) => f.id), satGain);
   const final = satSaturdays().find((s) => s.week === x.endWeek);
   const there = !!second && (visitorDates(g.world, v ?? '').some((d) => d.townId === second.id) || satSaturdays().some((s) => x.dates.includes(s.week) && s.week >= now && s.townIndex === x.townIndex));
-  const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
   const progress: Record<'money' | 'star' | 'town', string | null> = {
-    money: m.dates ? `${signed(m.net - m.without)} after ${m.dates} date${m.dates === 1 ? '' : 's'}` : null,
-    star: best ? `${nameOf(best.id)}: ${gainWords(satGain(best.id))} so far` : null,
+    money: m.dates ? `${tourSurplus(m.net, m.without)} after ${m.dates} date${m.dates === 1 ? '' : 's'}` : null,
+    star: best ? `${nameOf(best.id)}: ${gainWords(best.gain, x.starGain)} so far` : null,
     town: there || final?.townIndex === x.townIndex ? [there ? 'a date there' : null, final?.townIndex === x.townIndex ? `${saturdayWords(x.endWeek)} there` : null].filter(Boolean).join(', ') : null };
   return h('section', { class: 'panel' }, h('h3', {}, `${x.title} · Any one in Week ${wkNo(x.endWeek)} · ${nightLabel(x.endWeek, 'Sat')}`),
     h('div', { class: 'goals', id: 'sat-goals' },
@@ -10305,7 +10306,7 @@ function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: st
     // plan's way there, not the ending (the 0.58.0 review): his refusal closes the clean loss, and the ending still
     // judges the prospect's gain and the Saturday after's house, so both are said either way.
     const gain = fig.prospectGain, needs = fig.prospect
-      ? `${pro} at Star Power +${fig.bars.starGain} on the takeover${gain !== null ? ` (${gainWords(gain)} so far)` : ''}, headlining ${saturdayWords(fig.endWeek)}'s show before ${fig.bars.starHouse.toLocaleString('en-US')} or more` : '';
+      ? `${pro} at Star Power +${fig.bars.starGain} on the takeover${gain !== null ? ` (${gainWords(gain, fig.bars.starGain)} so far)` : ''}, headlining ${saturdayWords(fig.endWeek)}'s show before ${fig.bars.starHouse.toLocaleString('en-US')} or more` : '';
     if (cp.state === 'ahead') return { text: `${pro}'s first match with ${vp.him} rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}: ${vp.his} manager will have ${vp.him} put ${pro} over at the last date.${needs ? ` The ending still needs ${needs}.` : ''}`, fix: null };
     if (cp.state === 'lost') {
       const a = fig.visitor.attraction, met = (a.met ?? []).some((x) => x.id === fig.prospect);
@@ -10318,7 +10319,7 @@ function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: st
     };
   }
   if (cp.metric === 'pace') return {
-    text: cp.now === null ? `Three full houses without ${vp.him} net ${dollars(fig.line * fig.dates.length)}; ${vp.his} dates need ${dollars(fig.bars.money)} over that.` : `${vp.His} dates are on pace for ${dollars(cp.now)}; the ending needs ${dollars(cp.target)}.`,
+    text: cp.now === null ? `Three full houses without ${vp.him} net ${goalMoney(fig.line * fig.dates.length)}; ${vp.his} dates need ${goalMoney(fig.bars.money)} over that.` : `${vp.His} dates are on pace for ${goalMoney(cp.now)}; the ending needs ${goalMoney(cp.target)}.`,
     fix: cp.state === 'behind' ? `Charge ${price(350)} on ${vp.his} dates.` : null,
   };
   return {

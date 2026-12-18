@@ -3,6 +3,7 @@
  * ask, and the lines that say his terms and his manager's answer. Pure, so it can be tested on its own.
  */
 import { attractionDatesLeft, attractionFee, calendarWeek, lossAgreedFor, managerAnswer, managerProblems, type Attraction, type AttractionDeal, type ManagerAnswer, type VisitorAsk } from '@payoff/engine';
+import { goalMoney } from './story-goals';
 
 /** The Office's draft of the owner's word: a town per Saturday moved (week → town index), the counter, a loss asked. */
 export interface VisitorDraft { towns?: Record<string, number>; counter?: boolean; loss?: string }
@@ -107,8 +108,22 @@ export function visitorEventLine(p: { wrestlerId?: string; towns?: readonly Sat[
 export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }, his: string): string =>
   `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; ${his} cut ${dollars(d.fee)}, and the office kept ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} before production and travel.`;
 
-/** A Star Power gain as the page says it: whole points, signed ("+4", "−16"); a gain that rounds to nothing is "+0". */
-export const gainWords = (gain: number): string => { const g = Math.round(gain); return `${g < 0 ? '−' : '+'}${Math.abs(g)}`; };
+/** Rank raw gains, breaking ties by wrestler ID as the final Saturday does. */
+export function leadingLocal(ids: readonly string[], gain: (id: string) => number): { id: string; gain: number } | undefined {
+  return ids.map((id) => ({ id, gain: gain(id) })).sort((a, b) => b.gain - a.gain || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
+}
+
+/** Keep whole signed points except when rounding would turn a miss into a qualifying gain. */
+export function gainWords(gain: number, target?: number): string {
+  const whole = Math.round(gain);
+  if (target !== undefined && gain < target && whole >= target) {
+    const tenth = Math.round(gain * 10) / 10;
+    return tenth < target ? `+${tenth}` : `under +${target}`;
+  }
+  return `${whole < 0 ? '−' : '+'}${Math.abs(whole)}`;
+}
+
+export const tourSurplus = (net: number, without: number): string => `${net < without ? '' : '+'}${goalMoney(net - without)}`;
 
 /** One line of the accountant's settlement: money in is positive, money out negative. */
 export interface SettlementRow { readonly key: string; readonly label: string; readonly cents: number }
@@ -146,10 +161,10 @@ export const courierAfterLine = (who: string, town: string, attendance: number, 
 /** Both money and the takeover price are in cents. Older saves can lack the original ticket price. */
 export interface SatEndingFacts { money: number; hall: string; without3: number | undefined; originalPrice: number | undefined; starGain: number; starHouse: number; town: string; townHouse: number }
 const originalHouses = (f: SatEndingFacts): string => f.without3 === undefined ? ''
-  : ` Three full houses${f.originalPrice ? ` at $${(f.originalPrice / 100).toFixed(2)}` : ''} net ${dollars(f.without3)}.`;
+  : ` Three full houses${f.originalPrice ? ` at $${(f.originalPrice / 100).toFixed(2)}` : ''} net ${goalMoney(f.without3)}.`;
 /** The three endings, written once for the opening and for Goals (TEXT-PLAN §1): title, then the condition. */
 export const satEndings = (f: SatEndingFacts): Array<{ id: 'money' | 'star' | 'town'; title: string; text: string }> => [
-  { id: 'money', title: 'The money', text: `After the visitor’s cut, beat three full ${f.hall} houses at the original price by at least ${dollars(f.money)}.${originalHouses(f)}` },
+  { id: 'money', title: 'The money', text: `After the visitor’s cut, beat three full ${f.hall} houses at the original price by at least ${goalMoney(f.money)}.${originalHouses(f)}` },
   { id: 'star', title: 'A local star', text: `Have a local who faced the visitor gain at least ${f.starGain} Star Power since takeover and headline the return before ${n(f.starHouse)} or more.` },
   { id: 'town', title: f.town, text: `Run one of the visitor’s dates in ${f.town} and draw at least ${n(f.townHouse)} there on the return.` },
 ];

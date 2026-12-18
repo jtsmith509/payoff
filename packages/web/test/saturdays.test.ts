@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { THREE_SATURDAYS, type Attraction } from '@payoff/engine';
 import { SATURDAYS } from '../src/scenarios';
-import { answerFor, cardManagerProblems, counterOpen, gainWords, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, fullHouseLine, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
+import { answerFor, cardManagerProblems, counterOpen, gainWords, leadingLocal, tourSurplus, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, fullHouseLine, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
 
 const C = loadPinnedConstants();
 const { world, scenario } = SATURDAYS.start(2, C, undefined, { economy: { version: 1 } });
@@ -61,6 +61,22 @@ describe('Three Saturdays at the Office', () => {
     expect(gainWords(-16.471518930457194)).toBe('−16');
     expect(gainWords(3.5)).toBe('+4');
     expect(gainWords(-0.2)).toBe('+0');
+  });
+  it('ranks the locals on unrounded gains, then their IDs, and never rounds a miss up to the bar', () => {
+    const gains: Record<string, number> = { a: 9.9, b: 10.1, c: 10.1 };
+    expect(leadingLocal(['a', 'c', 'b'], (id) => gains[id]!)).toEqual({ id: 'b', gain: 10.1 });
+    expect(leadingLocal([], () => 0)).toBeUndefined();
+    expect(gainWords(9.9, 10)).toBe('+9.9');
+    expect(gainWords(9.999, 10)).toBe('under +10');
+    expect(gainWords(10, 10)).toBe('+10');
+    expect(gainWords(11.95, 12)).toBe('under +12');
+  });
+  it('keeps cents on the tour surplus, the original net and the required margin', () => {
+    expect(tourSurplus(1_449_999, 1_000_000)).toBe('+$4,499.99');
+    expect(tourSurplus(1_450_000, 1_000_000)).toBe('+$4,500');
+    expect(tourSurplus(999_999, 1_000_000)).toBe('−$0.01');
+    const [money] = satEndings({ money: 450001, hall: 'Harbor City', without3: 994299, originalPrice: 175, starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 });
+    expect(money?.text).toContain('at least $4,500.01. Three full houses at $1.75 net $9,942.99.');
   });
   it('settles his date as the accountant does: in, out, and what the office kept', () => {
     const d = THREE_SATURDAYS.deal;
