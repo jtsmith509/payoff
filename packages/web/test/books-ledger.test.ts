@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { countLine, currentSection, groupChoices, JUMP_NAMES, type LedgerRow, ledgerRows, shortName } from '../src/books-ledger';
+import { cashSummary, closedWeek, countLine, currentSection, groupChoices, JUMP_NAMES, type LedgerRow, ledgerRows, shortName } from '../src/books-ledger';
+
+describe('the Books at the close of a week', () => {
+  it('dates the closed week, including a crossing of months, a quiet Monday and a later season', () => {
+    expect(closedWeek(40, false, false)).toBe('Week 40 · Sept. 29–Oct. 4');
+    expect(closedWeek(1, true, true)).toBe('Week 1 · Jan. 1–5, 1952');
+    expect(closedWeek(54, false, true)).toBe('Week 2 · Jan. 5–10, 1953');
+  });
+  it('keeps the change apart from the goal and makes a cent in either direction visible', () => {
+    expect(cashSummary(17946900, 17885300, false)).toEqual({ balance: '$179,469', movement: 'Up $616 since takeover' });
+    expect(cashSummary(17885308, 17885308, false).movement).toBe('Unchanged since takeover');
+    expect(cashSummary(17885309, 17885308, false)).toEqual({ balance: '$178,853.09', movement: 'Up $0.01 since takeover' });
+    expect(cashSummary(9999, 10000, true).movement).toBe('Down $0.01 since opening');
+    expect(cashSummary(-40000, 100000, true)).toEqual({ balance: '−$400', movement: 'Down $1,400 since opening' });
+  });
+});
 
 const r = (key: string, group: string, week: number, order: number, values: Record<string, number | null>, label = group): LedgerRow => ({ key, group, label, week, order, values });
 const rows = [

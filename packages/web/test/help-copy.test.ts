@@ -3,7 +3,7 @@
  * screen shows facts and the card says how they work. Pure, so each section's wording is pinned.
  */
 import { describe, expect, it } from 'vitest';
-import { feudsHelp, forecastHelp, talentHelp } from '../src/help-copy';
+import { feudsHelp, fileHelp, forecastHelp, talentHelp } from '../src/help-copy';
 import { ALLOWANCE_RULE } from '../src/allowance-copy';
 
 const turn = { start: 0.5, ramp: 4, cooldown: 8 };
@@ -27,8 +27,11 @@ describe('the Talent help card', () => {
   });
   it('says what a ? and the bold side mean, and what the record words are', () => {
     const s = talentHelp({ allowanceUntil: null, room: false, turn });
-    expect(s[1]!.text).toBe('Ring work, talk and look are your office\'s estimates, not the truth. Face and Heel are the booker\'s read of each side; the side a wrestler works now is in bold. A ? is a grade nobody has read yet.');
+    expect(s[1]!.text).toBe('Ring work, talk and look are your office\'s estimates. Face and Heel are the booker\'s read of each side. The current side is in bold. A ? is a grade nobody has read yet.');
     expect(s[3]!.text).toBe('A wrestler\'s reputation for doing business as booked: Reliable, Mixed or Trouble.');
+  });
+  it('names the wrestler whose Star Power the file shows', () => {
+    expect(fileHelp('The Weasel')[0]?.text).toBe('Star Power measures how much the crowd cares about The Weasel today.');
   });
 });
 

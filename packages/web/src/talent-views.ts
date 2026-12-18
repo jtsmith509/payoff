@@ -4,6 +4,22 @@
  */
 export type TalentView = 'booking' | 'scouting' | 'contracts' | 'performance' | 'all';
 
+/** The whole roster, even when a search or filter hides some wrestlers. A second booking adds no wrestler. */
+export function rosterTotals(rows: ReadonlyArray<{ r: { alignment?: string | null }; slot: string | null }>): string {
+  const side = (label: string) => {
+    const n = rows.filter(x => x.r.alignment === label).length;
+    return `${n} ${label}${n === 1 ? '' : 's'}`;
+  };
+  return `${side('face')} · ${side('heel')} · ${rows.filter(x => x.slot).length} booked`;
+}
+
+/** Radford's program line stands alone. Other combinations from the catalog keep their own second line. */
+export function programCopy(lines: readonly string[]): string {
+  if (lines[0]?.endsWith('picks up the microphone in Harbor City, the beer line stops moving.')
+      && lines[1]?.endsWith('feet and quicker off the top rope.')) return lines[0];
+  return lines.join(' ');
+}
+
 /** The views, in the order the tabs show them. */
 export const TALENT_VIEWS: ReadonlyArray<{ id: TalentView; label: string }> = [
   { id: 'booking', label: 'Booking' },

@@ -1,6 +1,23 @@
 /** Talent's views (audit pass 3, release 2): which columns each view shows, the remembered view, the Underpaid jump. */
 import { describe, expect, it } from 'vitest';
-import { FREE_VIEW_COLUMNS, TALENT_VIEWS, TALENT_VIEW_KEY, VIEW_COLUMNS, SHEET_QUERY, rememberedView, talentPlace, viewForFilters } from '../src/talent-views';
+import { pronouns } from '@payoff/engine';
+import { FREE_VIEW_COLUMNS, TALENT_VIEWS, TALENT_VIEW_KEY, VIEW_COLUMNS, SHEET_QUERY, programCopy, rememberedView, rosterTotals, talentPlace, viewForFilters } from '../src/talent-views';
+
+describe('Talent copy', () => {
+  it('counts booked wrestlers once across cards, regardless of the view', () => {
+    const rows = [{ r: { alignment: 'face' }, slot: 'Loop, Sat' }, { r: { alignment: 'heel' }, slot: null }, { r: { alignment: 'face' }, slot: null }];
+    expect(rosterTotals(rows)).toBe('2 faces · 1 heel · 1 booked');
+    expect(rosterTotals([])).toBe('0 faces · 0 heels · 0 booked');
+  });
+  it('cuts only the repeated style line from the microphone profile and keeps the supplied pronouns', () => {
+    const p = pronouns('women');
+    const lead = `When ${p.he} picks up the microphone in Harbor City, the beer line stops moving.`;
+    const style = `${p.He} is quick on ${p.his} feet and quicker off the top rope.`;
+    expect(programCopy([lead, style])).toBe(lead);
+    expect(programCopy([lead, 'Another line.'])).toBe(lead + ' Another line.');
+    expect(programCopy(['Another line.', style])).toBe('Another line. ' + style);
+  });
+});
 
 describe('Talent\'s views', () => {
   it('lists the views in order: Booking, Scouting, Contracts, Performance, All attributes', () => {

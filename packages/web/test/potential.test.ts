@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { letterBand, type WrestlerState } from '@payoff/engine';
-import { estimatedHeadline, matchesSeen, paceOf, potentialOf, potentialSigma, potentialSortKey, potentialText, progressWord, truePeak } from '../src/potential';
+import { estimatedHeadline, filePotential, matchesSeen, paceOf, potentialOf, potentialSigma, potentialSortKey, potentialText, progressWord, truePeak } from '../src/potential';
 
 const g = (value: number, ceiling: number) => ({ value, floor: 0, ceiling });
 const man = (ceiling: number, careerMatches = 200, sides: [number, number] = [ceiling, 20]): Pick<WrestlerState, 'grades' | 'careerMatches'> => ({
@@ -61,6 +61,13 @@ describe('a veteran from 32', () => {
 
 describe('how it shows', () => {
   const p = read({ own: 40 });
+  it('keeps progress on its own scale in detail and gives each difficulty only its read', () => {
+    const x = { ...p, peak: 62, low: 56, high: 70, progress: 89, progressLow: 82, progressHigh: 98, pace: 'little development ahead', word: 'nearly there' } as const;
+    expect(filePotential(x, 'easy')).toEqual({ line: 'Potential B− · Little room to improve.', detail: 'Progress 89 of 100.' });
+    expect(filePotential(x, 'standard')).toEqual({ line: 'Potential C+ to B · Little room to improve.', detail: 'Progress 82–98 of 100.' });
+    expect(filePotential(x, 'hard').detail).toBe('Progress · Nearly there.');
+    expect(filePotential({ ...x, word: 'developing', pace: 'should improve quickly' }, 'hard')).toEqual({ line: 'Potential B− · Should improve quickly.', detail: 'Progress · Developing.' });
+  });
   it('Easy: the likeliest grade and progress', () => {
     expect(potentialText(p, 'easy')).toEqual({ grade: letterBand(p.peak), progress: String(Math.round(p.progress)) });
   });

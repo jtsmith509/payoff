@@ -2210,7 +2210,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const both = await page.textContent('#roster-board-count');
     await page.fill('#roster-board-search', 'zeller');
     const found = await page.$$eval('#roster-board tbody tr', (rs) => rs.map((r) => r.textContent));
-    check(byName && /^(\d+) of \1$/.test(total) && faces !== total && both === total && found.length === 1 && /Mike Zeller/.test(found[0]) && errors.length === 0,
+    check(byName && /^Showing (\d+) of \1$/.test(total) && faces !== total && both === total && found.length === 1 && /Mike Zeller/.test(found[0]) && errors.length === 0,
       `the Roster board filters by side (either side widens), searches real and ring names, and counts (${total} → ${faces} → ${both}; ${found.length} found)`);
     await ctx.close();
   }
@@ -4743,8 +4743,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const name = await page.$eval('#view-roster button.name', (b) => b.textContent);
     await page.click('#view-roster button.name');
     const file = await page.textContent('#file-potential');
+    await page.click('#file-potential');
+    const progress = await page.textContent('#file-progress');
     check(draftPots.length === 28 && draftPots.every((t) => /^[A-F][+-]?( to [A-F][+-]?)? · (\d+(–\d+)?|near his peak|past his peak)$/.test(t)) && sorted.length === 28
-      && /Potential/.test(roster) && /Progress/.test(roster) && /^Potential [A-F][+-]?( to [A-F][+-]?)? · (progress \d+(–\d+)?|near his peak|past his peak) · (should improve quickly|should improve steadily|little development ahead)$/.test(file.trim()) && errors.length === 0,
+      && /Potential/.test(roster) && /Progress/.test(roster) && /^Potential [A-F][+−]?( to [A-F][+−]?)? · (Should improve quickly|Should improve steadily|Little room to improve)\.$/.test(file.trim())
+      && /^Progress (?:\d+(–\d+)? of 100|· (Near|Past) \w+ peak)\.$/.test(progress) && await page.isVisible('#file-progress') && errors.length === 0,
       `the draft, the Roster and ${name}'s file show potential and progress (${draftPots[0]}; ${file.trim()})`);
     await ctx.close();
   }
@@ -6102,7 +6105,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tops: [...document.querySelectorAll('#books-summary .ledger-figure')].map((e) => Math.round(e.getBoundingClientRect().top)) }));
     const ids = panels.map((x) => x[0]).filter((x) => x !== 'books-visits' && x !== 'books-tv' && x !== 'books-draws').join(), money = panels.find((x) => x[0] === 'books-money') ?? ['', ''];
-    check(tiles.join('|') === 'Cash on hand|Week\'s net|1952\'s gate' && ids === 'books-money,books-crowds,books-records,books-title' && /^Fullest house last week .+, \d+%/.test(fullest)
+    check(tiles.join('|') === 'Cash|Week\'s net|1952\'s gate' && ids === 'books-money,books-crowds,books-records,books-title' && /^Fullest house last week .+, \d+%/.test(fullest)
       && /^Weekly accounts$/i.test(money[1]) && (panels[0][0] === 'books-visits' || panels[0][0] === 'books-money') && sheet === 'rgb(237, 227, 207)' && colours.gate !== colours.crowd && !rulesOpen && loss.every(([t]) => /^−\$/.test(t))
       && feudBoxes.join() === 'feuds-board-panel' && phone.wide <= 390 && phone.tops[1] === phone.tops[2] && phone.tops[1] > phone.tops[0] && errors.length === 0,
       `the Books are one ledger: cash on hand first, the week's net and the gate beside it, then Weekly accounts, Crowds (with the fullest house), the Records and the championship under rules, money and crowds apart in colour, the title's rules folded; on a phone the cash spans the sheet (${JSON.stringify({ tiles, panels, fullest, sheet, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
@@ -6558,6 +6561,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const loop = rows.find((r) => r.querySelector('details') && /Loop · \d nights/.test(r.textContent));
       return { focus: document.activeElement?.id, tab: q('#card-tab').textContent, name: q('#dialog-title').textContent,
         fields: [...document.querySelectorAll('#card-billing dt')].map((d) => d.textContent), record: [...document.querySelectorAll('#card-file dt')].map((d) => d.textContent),
+        power: q('#card-file #card-sp')?.textContent,
         scout: [...document.querySelectorAll('#card-scouting .tf-grade')].map((g) => [g.querySelector('.tf-k').textContent, g.querySelector('.tf-v').textContent]),
         loop: loop ? { text: loop.querySelector('summary').textContent, nights: loop.querySelectorAll('.tf-nights li').length } : null,
         loopsSayBig: rows.filter((r) => /Loop ·/.test(r.textContent) && /Big show|Classic/.test(r.querySelector('.tf-when').textContent)).length };
@@ -6567,7 +6571,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForTimeout(50);
     const back = await page.evaluate(() => ({ id: document.activeElement?.dataset?.wrestler ?? null, search: document.querySelector('#roster-board-search')?.value ?? null }));
     check(file.focus === 'dialog-title' && file.tab === 'HCW · Talent File' && file.name === name && file.fields.join('|') === 'Billed from|Height|Weight'
-      && file.record.slice(0, 4).join('|') === 'Legal name|Age|Alignment|Record' && file.scout.map((x) => x[0]).slice(0, 4).join('|') === 'Ring|Talk|Look|Star Power'
+      && file.record.slice(0, 5).join('|') === 'Legal name|Age|Alignment|Record|Star Power' && /^\d+$/.test(file.power) && file.scout.map((x) => x[0]).slice(0, 3).join('|') === 'Ring|Talk|Look' && !file.scout.some(([k]) => k === 'Star Power')
       && file.scout.every(([, v]) => /^([A-F][+−-]?( to [A-F][+−-]?)?|\d+)$/.test(v)) && file.loop && file.loop.nights >= 2 && new RegExp(`${file.loop.nights} nights`).test(file.loop.text) && file.loopsSayBig === 0
       && back.id === id && back.search === name.slice(0, 5).toLowerCase() && errors.length === 0,
       `a name opens his talent file on its heading: billing, office record, a scouting strip, the loop folded into one row; Escape goes back to the same name (${JSON.stringify({ file, back })})`);
@@ -7516,7 +7520,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await ctx.close();
     const ink = (x) => x.color === 'rgb(36, 35, 35)' && x.line === 'rgb(116, 47, 53)' && x.other !== x.color;
-    check(/^Last closed week\s*Week \d+/.test(books.week)
+    check(/^Week \d+ · \w+\.? \d+–(?:\w+\.? )?\d+$/.test(books.week)
       && /^.+ ((each )?(gained|lost) \d+ percentage points? on the visit before|drew the same house as the visit before|sold out)/.test(books.said) && /lightest house|sold out/.test(books.said)
       && (books.said.match(/\d+%/g) ?? []).length <= 1 && (books.said.match(/\. /g) ?? []).length <= 1
       && justEnded.length >= 1 && restart.length >= 1 && restart.every((x) => /Cooling down: only you can start it/.test(x.text) && /\d\.\d\d/.test(x.text))
@@ -7647,7 +7651,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       history: document.querySelector('#promo-history').textContent, best: document.querySelector('#promo-best')?.textContent ?? '' }));
     await page.click('#promo-circuit');
     await page.waitForSelector('#circuit-card');
-    const route = await page.$$eval('.wc-stop', (ss) => ss.map((s) => [s.querySelector('.wc-day').firstChild.textContent, s.querySelector('.wc-town b').textContent, s.querySelector('.wc-seats').firstChild.textContent]));
+    const route = await page.$$eval('.wc-stop', (ss) => ss.map((s) => [s.querySelector('.wc-day').textContent, s.querySelector('.wc-town').textContent, s.querySelector('.wc-seats').firstChild.textContent]));
     const towns = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.towns.map((t) => [t.id, t.name, t.capacity]));
     const sheets = [];
     for (const [id] of towns) {
@@ -7670,9 +7674,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#venue-card');
     const reportSheet = await page.textContent('#dialog-title');
     await page.click('#dialog-close');
-    const DAYS = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays'];
+    const DAYS = ['Mondays and big Saturdays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays'];
     check(/HCW · Letterhead/.test(promo.tab) && promo.founded === '1946' && /Long-running grudges/.test(promo.known) && /Lamplight Classic/.test(promo.history) && / vs /.test(promo.best)
-      && route.length === 5 && route.every(([d, n, s], k) => d === DAYS[k] && n === towns[k][1] && s === `${towns[k][2].toLocaleString('en-US')} seats`)
+      && route.length === 5 && route.every(([d, n, s], k) => d === DAYS[k] && n.split(towns[k][1]).length === 2 && s === `${towns[k][2].toLocaleString('en-US')} seats`)
       && sheets.every((x, k) => x.cap === towns[k][2] && x.art && /: (Loop card|Big show|.*Classic)/.test(x.next) && x.shows > 0 && /Booking Sheet/.test(x.tab)) && crestBack === 'mast-crest'
       && !!fromReport && reportSheet === fromReport && errors.length === 0,
       `the world cards: the letterhead, the itinerary's five stops, each building's sheet, and a report's night opening its building (${JSON.stringify({ promo, route, sheets, crestBack, fromReport, reportSheet, errors })})`);
@@ -8617,7 +8621,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click(`button.name[data-wrestler="${who}"]`);
       await page.waitForSelector('#card-pay-last');
       await page.click('#card-pay-last summary');
-      file = await page.evaluate(() => ({ open: !!document.querySelector('#card-pay-last[open] .pp-check'), kept: document.querySelector('#card-keepsakes')?.textContent ?? '' }));
+      file = await page.evaluate(() => ({ open: !!document.querySelector('#card-pay-last[open] .pp-check'), kept: document.querySelector('#card-pay-last summary')?.textContent ?? '', count: document.querySelectorAll('#card-pay .pp-check').length }));
       await page.click('#dialog-close');
       await page.click('#tab-books');
       await page.click('[id^="books-week-"]');
@@ -8626,7 +8630,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     check(!!top && /Pay Envelope/.test(paper.tab) && paper.no >= 1001 && paper.figure === paper.total && paper.sum === paper.total && Math.abs(paper.total / 100 - top.v) <= 0.5
       && paper.phone && /\d\d\/100/.test(paper.words) && paper.payee.length > 0 && /Circuit, week ending /.test(paper.week) && paper.rows.some(([k]) => /^(GUARANTEE|RETAINER)/.test(k)) && paper.rows.some(([k]) => /^PAYOFF/.test(k))
-      && back === top.id && file.open && /largest check/i.test(file.kept) && week.items >= 2 && /checks, No\. 1001–\d+, \$[\d,]+\.\d\d in all/.test(week.note) && errors.length === 0,
+      && back === top.id && file.open && file.count === 1 && file.kept.includes('Latest and largest · ' + paper.amount) && file.kept.includes('No. ' + paper.no) && week.items >= 2 && /checks, No\. 1001–\d+, \$[\d,]+\.\d\d in all/.test(week.note) && errors.length === 0,
       `the office's paper: last week's Pay/wk opens the check and the pay envelope (numbered, in words and figures, the slip summing to the total), closes back to the figure, and the Talent File and the week's file keep it (${JSON.stringify({ top, paper, back, file, week })})`);
     await ctx.close();
   }
@@ -15630,7 +15634,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && opens.every((ids) => new Set(ids).size === ids.length) && grouped.every((c) => c.open === 'call-open-underpaid' && /^[A-Z][a-z]+ wrestlers want more money$/.test(c.name))
       && seen.every((w) => w.calls.filter((c) => c.key.startsWith('underpaid')).length <= 2)
       && seen.every((w) => !w.office.some((n) => /visitor/i.test(n)) || w.sats.some((x) => x >= w.ww + 1)) && seen.some((w) => w.office.some((n) => /visitor/i.test(n)))
-      && words.feuds.length > 0 && !/December/.test(words.feuds) && !!words.cash && !/you need more than/.test(words.cash) && errors.length === 0,
+      && words.feuds.length > 0 && !/December/.test(words.feuds) && !!words.cash && !/you need more than|Finish above/.test(words.cash) && errors.length === 0,
       `Three Saturdays' Home: a Saturday's house and gate, the road apart over its 4 nights, one call for the underpaid, no visitor call after his dates, no December (${JSON.stringify({ words: { cash: words.cash, len: words.feuds.length, dec: words.feuds.match(/.{0,80}December.{0,80}/g) }, seen, errors }).slice(0, 2400)})`);
   }
   // 220. The call follows the card (the 0.66.0 playtest (proposal A)): a headliner pinned from the shortlist, a pairing
@@ -17628,7 +17632,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     const picked = out.picked.title === 'The Weasel' && out.picked.live.length > 0;
     const hidden = out.hidden.title !== 'The Weasel' && out.hidden.live.length === 0 && /No wrestlers match/.test(out.none.note) && out.none.clear;
-    const cleared = out.cleared.rows > 1 && out.cleared.focus === 'roster-board-search' && out.cleared.q === '' && out.cleared.title === 'Pick a wrestler';
+    const cleared = out.cleared.rows > 1 && out.cleared.focus === 'roster-board-search' && out.cleared.q === '' && out.cleared.title === 'Select a wrestler.';
     const rest = out.filtered.title !== 'The Weasel' && out.filtered.live.length === 0 && out.sorted.title === 'The Weasel' && out.legal && out.free.title !== 'The Weasel' && out.free.live.length === 0;
     check(!!id && picked && hidden && cleared && rest && out.errors.length === 0,
       `roster actions follow the visible selection: picked ${picked}, hidden by a search ${hidden}, Clear filters ${cleared}, filter, sort, legal name and Free agents ${rest} (${JSON.stringify({ id, side, ...out })})`);
@@ -20752,6 +20756,79 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     check(/To the crowning/.test(early) && /To the crowning/.test(late) && /Week 25 · Crown · Sat\. June 21/.test(next) && !errors.length,
       `the countdown follows the chosen date and never promises a defense of a vacant belt (${early}, ${late}, ${errors})`);
+  }
+  // 326. The first closed week in Road. Keep all 13 wrestlers in the totals with just Radford shown. The same
+  // payment is the latest and the largest. The five stops and the best matches name their own towns and dates.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const goal = await goalsRead(page, () => document.querySelector('#road-goals')?.textContent, '.goals');
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-free');
+    const agent = await page.$eval('#free-agents tr[data-id]', tr => tr.dataset.id);
+    await talentRow(page, agent);
+    const sign = await page.evaluate(id => document.querySelector('#talent-panel #sign-' + id)?.textContent, agent);
+    await toWeek(page);
+    await playAheadTo(page, 'Week 41', '#recap');
+    const save = await saved(page);
+    const id = save.scenario.specialist, rep = save.reports.at(-1);
+    const pay = save.pay.weeks.at(-1).checks.find(c => c.id === id);
+    const best = Math.max(...rep.nights.flatMap(n => n.matches.map(m => m.official)));
+    const bad = [];
+    const fit = async place => {
+      const wide = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('#file-dialog, #talent-screen, #circuit-card, #books-summary, #books-records')]
+        .filter(x => x.scrollWidth > x.clientWidth + 1).map(x => [x.id, x.scrollWidth, x.clientWidth]));
+      if (wide.length) bad.push([place, wide]);
+    };
+    for (const width of [1100, 430, 390, 320]) {
+      await page.emulateMedia({ colorScheme: width === 320 || width === 430 ? 'dark' : 'light' });
+      await page.setViewportSize({ width, height: 800 });
+      await page.click('#tab-roster');
+      await page.click('#talent-tab-roster');
+      await page.fill('#roster-board-search', 'Radford');
+      const roster = await page.evaluate(() => ['roster-board-count', 'talent-panel-summary', 'talent-panel-title'].map(k => document.getElementById(k)?.textContent));
+      if (roster[0] !== 'Showing 1 of 13' || roster[1] !== '8 faces · 5 heels · 12 booked' || (width > 1000 && roster[2] !== 'Select a wrestler.')) bad.push([width, roster]);
+      await fit('roster');
+      await page.click('#roster-board button.name');
+      if (await page.raw.$('summary#file-potential')) await page.raw.click('#file-potential');
+      await page.raw.click('#card-pay-last summary');
+      const file = await page.evaluate(() => {
+        const t = s => document.querySelector(s)?.textContent ?? '';
+        return { name: t('#dialog-title'), profile: t('#card-program .tf-blurb'), sp: t('#card-file #card-sp'), scout: t('#card-scouting-h'),
+          help: t('#file-help'), line: t('#file-potential'), progress: t('#file-progress'), slip: t('#card-pay-last summary'),
+          no: Number(t('#card-pay-last[open] .pp-no b')), checks: document.querySelectorAll('#card-pay .pp-check').length };
+      });
+      if (!file.profile.endsWith('the beer line stops moving.') || !/^\d+$/.test(file.sp) || file.scout !== 'Scouting estimates'
+        || !file.help.includes('Star Power measures how much the crowd cares about ' + file.name + ' today.')
+        || !file.line.endsWith(' · Little room to improve.') || !/^Progress \d+–\d+ of 100\.$/.test(file.progress)
+        || !file.slip.includes('Latest and largest · $' + (pay.total / 100).toFixed(2)) || file.no !== pay.no || file.checks !== 1) bad.push([width, file]);
+      await fit('file');
+      await page.click('#dialog-close');
+      await page.click('#tab-circuit');
+      const circuit = await page.textContent('#circuit-card');
+      if (!circuit.includes('Harbor City Memorial Hall · Mondays and big Saturdays') || !circuit.includes('Out on Route 9, past the fairgrounds.')
+        || /big building|open a building/.test(circuit) || !rep.nights.every(n => circuit.includes('last: ' + n.attendance.toLocaleString('en-US') + ','))) bad.push([width, circuit]);
+      await fit('circuit');
+      await page.click('#tab-books');
+      const books = await page.evaluate(() => {
+        const t = s => document.querySelector(s)?.textContent ?? '';
+        return { when: t('#ledger-week'), cash: t('#fig-cash'), heading: t('#rec-matches-h'), best: t('#rec-match-0 .rec-value'),
+          shows: [...document.querySelectorAll('#rec-matches .rec-when')].map(x => x.textContent), empty: !!document.querySelector('#rec-premises') };
+      });
+      if (books.when !== 'Week 40 · Sept. 29–Oct. 4' || !books.cash.includes('Up $' + Math.round((rep.cashAfter - save.scenario.startCash) / 100) + ' since takeover')
+        || /finish|need more/i.test(books.cash) || books.heading !== 'Best matches · Official ratings' || parseFloat(books.best) !== best || books.empty
+        || books.shows.length !== 5 || !books.shows.every(s => /(?:Sept\.|Oct\.) \d+ · /.test(s) && rep.nights.some(n => s.endsWith(n.town)))) bad.push([width, books]);
+      await fit('books');
+      await page.click('#rec-match-0-show');
+      await page.raw.waitForSelector('#file-dialog details.night[open].flash', { timeout: 10000 });
+      await page.click('#dialog-close');
+      await page.waitForFunction(() => document.activeElement?.id === 'rec-match-0-show', null, { timeout: 5000 });
+    }
+    await ctx.close();
+    check(goal.includes('Finish above $178,853.08.') && /^Sign/.test(sign) && save.world.premises && !bad.length && !errors.length,
+      'Roster totals survive filtering, Sign stays available, the file explains Star Power and opens one check, and the circuit and closed Books keep their dates, crowds and official ratings ' + JSON.stringify({ goal, sign, bad, errors }));
   }
   // 327. Feud timing and the Classic (copy deck §7). In the same October save one feud is ready, another needs
   // three more weeks, a third is held on its first eligible date, and a fourth can't start until a wrestler is free.

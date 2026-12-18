@@ -982,6 +982,7 @@ legend { padding: 0 0 6px; }
 .pp-item > summary { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; cursor: pointer; }
 .pp-item[open] > summary { margin-bottom: 8px; }
 .pp-item[open] > .pay-paper { margin-bottom: 12px; }
+#card-pay .pp-item small { display: block; }
 .pay-week { display: grid; gap: 4px; }
 .pay-week h3 { font-size: 15px; }
 .pay-sheet { gap: 16px; }
@@ -1032,12 +1033,12 @@ button.pay-open { font-variant-numeric: tabular-nums; }
 .tf-record { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 30px; }
 .tf-record .tf-field { grid-template-columns: 8em minmax(0, 1fr); align-items: baseline; padding: 5px 0; border-bottom: 1px dotted var(--tf-rule); }
 .tf-record .tf-field dd { font-size: 14.5px; }
-.tf-scout { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--tf-rule); border: 1px solid var(--tf-rule); }
+.tf-scout { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; background: var(--tf-rule); border: 1px solid var(--tf-rule); }
 .tf-grade { display: grid; justify-items: center; align-content: start; gap: 3px; padding: 9px 4px 10px; background: var(--tf-paper); text-align: center; }
 .tf-grade.best { background: #e0d0b8; box-shadow: inset 0 -3px 0 var(--tf-ox); }
 .tf-k { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--tf-muted); }
 .tf-v { font-family: var(--display); font-weight: 800; font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; }
-#card-potential .tf-v { font-size: clamp(20px, 3.6vw, 36px); }
+#card-file .help { --help: #4b45a1; --help-bg: #efeef9; --help-ink: #fff; }
 .tf-best { font-size: 11px; font-style: italic; color: var(--tf-ox); }
 .tf-note { margin: 0; font-size: 12.5px; color: var(--tf-muted); }
 .tf-program { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
@@ -1062,9 +1063,9 @@ details[open] > summary.tf-line .tf-when::before { content: "▾"; }
 .wc-tagline { margin: 0 0 10px; font-family: var(--serif); font-style: italic; font-size: 15px; color: var(--ink-2); }
 .wc-known { margin: 0; font-size: 16px; font-weight: 650; }
 .wc-route { margin: 0; padding: 0; list-style: none; counter-reset: stop; }
-.wc-stop { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 8px 0; border-bottom: 1px dotted var(--tf-rule); font-size: 14px; }
+.wc-stop { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 8px 0; border-bottom: 1px dotted var(--tf-rule); font-size: 14px; }
 .wc-stop small { display: block; font-size: 12px; font-weight: 400; color: var(--tf-muted); }
-.wc-day { font-family: var(--display); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.wc-day { font-weight: 600; }
 .wc-seats { text-align: right; white-space: nowrap; font-weight: 650; }
 .wc-building { margin: -6px -10px 0; padding: 0; line-height: 0; }
 .wc-building .wc-pic svg { display: block; width: 100%; height: auto; aspect-ratio: 280 / 90; border: 1px solid var(--tf-rule); image-rendering: pixelated; }
@@ -1077,12 +1078,16 @@ button.crest { border: 0; cursor: pointer; }
 button.crest:hover { filter: brightness(1.12); }
 button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 640px) {
-  .wc-stop { grid-template-columns: minmax(0, 1fr) auto; } .wc-day { grid-column: 1 / -1; }
+  .wc-stop { grid-template-columns: minmax(0, 1fr); }
+  .wc-seats { text-align: left; white-space: normal; }
+  .wc-seats small { display: inline; margin-left: 8px; }
+  #card-potential > summary, #card-pay summary, #card-file .help-btn, #card-file .help-close, .wc-stop .venue-link { min-height: 44px; }
+  #card-file .help-close { min-width: 44px; }
   .wc-letterhead { grid-template-columns: minmax(0, 1fr); }
 }
 /* ---- the Records (D162 part 2) ---- */
 .rec-tabs { display: flex; gap: 4px; }
-.rec-boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px 24px; }
+.rec-boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 14px 24px; min-width: 0; }
 .pc-card { display: block; line-height: 0; }
 .pc-card svg { display: block; width: 128px; height: 176px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
 .pc-small svg { width: 96px; height: 132px; }
@@ -1140,7 +1145,7 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .tf-fields { grid-template-columns: repeat(2, auto); gap: 6px 20px; }
   .tf-fields .tf-field:first-child { grid-column: 1 / -1; }
   .tf-record { grid-template-columns: minmax(0, 1fr); }
-  .tf-scout { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tf-scout { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tf-grade:last-child:nth-child(3n + 2) { grid-column: span 2; }
   .tf-grade:last-child:nth-child(3n + 1) { grid-column: span 3; }
   .tf-v { font-size: 30px; }
@@ -1497,8 +1502,7 @@ dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
 .ledger-head > div, .ledger-week { margin: 0; }
 .ledger-promo { margin: 0; font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .ledger-title { margin: 0; font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: .03em; text-transform: uppercase; }
-.ledger-week { display: grid; justify-items: end; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
-.ledger-week span + span { color: var(--muted); font-size: 13px; }
+.ledger-week { text-align: right; text-wrap: balance; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
 .ledger-totals { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0; }
 .ledger-figure { display: grid; gap: 2px; align-content: start; padding: 0 16px; border-left: 1px solid var(--line-2); min-width: 0; }
 .ledger-figure:first-child { padding-left: 0; border-left: 0; }

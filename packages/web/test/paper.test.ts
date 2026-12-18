@@ -7,7 +7,25 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, cents, startChannelSix, tick, type LedgerEntry, type SimEvent, type World,
 } from '@payoff/engine';
-import { FIRST_CHECK, PAY_WEEKS, amountWords, checksOf, keepWhy, recordPay, validPayBook, type PayBook, type PayCheck } from '../src/paper';
+import { FIRST_CHECK, PAY_WEEKS, amountWords, checksOf, fileChecks, keepWhy, recordPay, validPayBook, type PayBook, type PayCheck } from '../src/paper';
+
+describe('the checks in the Talent File', () => {
+  const check = { id: 'A', week: 40, no: 1011, total: 80457, guarantee: 80457, retainer: 0, nights: [] };
+  const kept = { check, why: ['largest', 'first-main', 'classic'] as const };
+  const pay = (latest: PayCheck): PayBook => ({ next: latest.no + 1, weeks: [{ week: latest.week, checks: [latest] }], keep: { A: [kept] } });
+
+  it('combines the same payment after a reload and keeps all its distinctions', () => {
+    expect(fileChecks(JSON.parse(JSON.stringify(pay(check))), 'A')).toEqual({ latest: kept, kept: [] });
+  });
+  it('leaves the earlier largest check in the file when a different check pays the same amount', () => {
+    const next = { ...check, no: 1024, week: 41 };
+    expect(fileChecks(pay(next), 'A')).toEqual({ latest: { check: next, why: [] }, kept: [kept] });
+  });
+  it('keeps an older payment after the weekly checks expire, and tolerates a missing book', () => {
+    expect(fileChecks({ ...pay(check), weeks: [] }, 'A')).toEqual({ latest: null, kept: [kept] });
+    expect(fileChecks(undefined, 'A')).toEqual({ latest: null, kept: [] });
+  });
+});
 
 const C = loadPinnedConstants();
 const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) });

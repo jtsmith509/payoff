@@ -7,6 +7,14 @@ import { ALLOWANCE_RULE, ROOM_WEEKS } from './allowance-copy';
 /** One titled paragraph of a help card. */
 export interface HelpSection { readonly title: string; readonly text: string }
 
+/** Star Power is part of the office record. The grades are scouting estimates. */
+export function fileHelp(name: string): HelpSection[] {
+  return [
+    { title: 'Star Power', text: `Star Power measures how much the crowd cares about ${name} today.` },
+    { title: 'Potential', text: 'The booker estimates how good a wrestler can become. Progress measures how close they are to that peak, with 100 at the peak.' },
+  ];
+}
+
 /** The Talent screen's card: signing, the money for it (the allowance while open, else the room to hire), grades, turns, record. */
 export function talentHelp(o: { allowanceUntil: string | null; room: boolean; turn: { start: number; ramp: number; cooldown: number } }): HelpSection[] {
   const money: HelpSection[] = o.allowanceUntil
@@ -15,7 +23,7 @@ export function talentHelp(o: { allowanceUntil: string | null; room: boolean; tu
   return [
     { title: 'Signing and releasing', text: 'One signing and one release a week. They take effect when you confirm the office. A wrestler can\'t be turned and released in the same week.' },
     ...money,
-    { title: 'The grades', text: 'Ring work, talk and look are your office\'s estimates, not the truth. Face and Heel are the booker\'s read of each side; the side a wrestler works now is in bold. A ? is a grade nobody has read yet.' },
+    { title: 'The grades', text: 'Ring work, talk and look are your office\'s estimates. Face and Heel are the booker\'s read of each side. The current side is in bold. A ? is a grade nobody has read yet.' },
     { title: 'Turns', text: `A turn counts on this week's cards. A turned wrestler starts the new side at ${Math.round(100 * o.turn.start)}% of it, comes round over ${o.turn.ramp} weeks, and can't turn again for ${o.turn.cooldown} weeks.` },
     { title: 'Record', text: 'A wrestler\'s reputation for doing business as booked: Reliable, Mixed or Trouble.' },
   ];
