@@ -2,6 +2,7 @@
 // choice comes from a stream keyed by the bout's key, never Math.random. It only reads the report; the result always wins.
 import { fallOrder, isFallsBout } from './fall-slip';
 import type { FlashId } from './flash-index';
+import { actionCaption, sceneFor } from './official';
 import { winnerIdOf } from './moment';
 import type { MatchLine, NightLine } from './report';
 
@@ -47,6 +48,8 @@ export interface ShowFrame { frame: FlashId; a: string; b: string; ms: number; s
 /** The crowd's own sounds: a thin house plays every one of them at THIN_GAIN, not only the cover's. */
 export const CROWD_SOUNDS: ReadonlySet<string> = new Set(['pop', 'hush', 'groan', 'boos']);
 export interface ShowBout {
+  caption?: string;
+  captionAtBell?: boolean;
   index: number; ids: [string, string]; title: string; frames: ShowFrame[]; finish: boolean; result: string;
   /** A falls bout's slip: the takers in fall order (null when the report can't say) and whether it went to time. */
   slip: { order: string[] | null; time: boolean } | null;
@@ -86,9 +89,9 @@ function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'u
   const other = (x: string) => (ids[0] === x ? ids[1] : ids[0]);
   const L = W === null ? ids[1] : other(W);
   const lead = W === null ? ids[0] : L; // who has the upper hand first
-  const pin = W !== null && !m.broken && (m.finish === 'clean' || m.finish === 'dirty');
-  const dirty = pin && m.finish === 'dirty';
-  const dq = W !== null && !m.broken && m.finish === 'dq';
+  const pin = W !== null && !m.broken && m.finish === 'clean' && m.fall === 'slam_and_press';
+  const scene = W !== null && m.scene === sceneFor(m) ? m.scene : undefined;
+  const dirty = scene === 'blind-1', dq = scene === 'break-1';
   const falls = m.stip === 'falls' || m.falls !== undefined;
   const take = (r: number, lo: number, hi: number) => lo + Math.floor(r * (hi - lo + 1));
   const n = (tier === 'main' ? take(rnd(), 6, 8) : tier === 'semi' ? take(rnd(), 3, 4) : take(rnd(), 2, 3)) + (hot ? 1 : 0);
@@ -101,19 +104,20 @@ function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'u
   const wides: Beat3[] = [];
   let ending: FlashId[] = [];
   if (tier === 'main') wides.push(mk('lockup', lead));
-  wides.push(dq ? mk('cheat', L) : mk(rnd() < 0.5 ? 'hold' : 'strike', lead));
+  wides.push(mk(dq || rnd() < 0.5 ? 'strike' : 'hold', lead));
   if (falls) {
     const first = m.firstFall === undefined ? W : m.firstFall === m.a && m.a !== m.b ? ids[0] : m.firstFall === m.b && m.a !== m.b ? ids[1] : W;
     wides.push(mk('nearfall', first ?? lead));
   } else if (close) wides.push(mk('nearfall', lead));
   let loserEnd = wides.length; // extra loser-phase beats go here, before the winner's turn
   if (W !== null) {
-    if (!dirty || m.upset || n >= 4) wides.push(mk('comeback', W));
+    if ((!dirty && !dq) || m.upset || n >= 4) wides.push(mk('comeback', W));
+    if (dq) wides.push(mk('hold', L));
     if (dirty) wides.push(mk('cheat', W));
   } else wides.push(mk('strike', ids[1]));
 
   // a pinfall ends on count, or on mat then count when the count has room for both
-  ending = finish ? [] : pin ? (matThenCount && wides.length + 2 <= n ? ['mat', 'count'] : ['count']) : ['crowd'];
+  ending = finish || (scene && !pin) ? [] : pin ? (matThenCount && wides.length + 2 <= n ? ['mat', 'count'] : ['count']) : ['crowd'];
   const slots = new Map<number, FlashId[]>();
   // Fill to the target. Layout is kept as a list of wides and the inserts cut after them; gap inserts keep wide runs at two.
   const layout = (): Array<{ f: FlashId; w: number | null; from: number }> => {
@@ -186,7 +190,7 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
   if (qualifies) {
     const nf = frames.findIndex((f) => f.frame === 'nearfall' && read(f.a, f.b));
     const last = frames.length - 1;
-    if (nf >= 0) cover = { i: nf, near: !falls, replace: false, ends: false };
+    if (nf >= 0) cover = { i: nf, near: !falls || m.broken || !fallOrder(m), replace: false, ends: false };
     else if (last > 0 && frames[last]!.frame === 'count' && !c.finish && read(frames[last]!.a, frames[last]!.b)) cover = { i: last, near: false, replace: true, ends: true };
   }
   let hushAt = -1, reactAt = -1;
@@ -285,8 +289,9 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
     const winnerId = m.winner === null ? null : winnerIdOf(m);
     const W = winnerId !== null && ids.includes(winnerId) ? winnerId : null;
     let kept: Beat3[] = [{ frame: 'bell' as FlashId, a: ids[0], b: ids[1] }, ...story].filter((f) => input.canDraw(f.frame, f.a, f.b));
-    // Dropping an undrawable beat must not leave the loser's beat last: trim trailing wide beats the winner doesn't hold.
-    if (W !== null) {
+    // The disqualified wrestler holds on at the bell. Protect that picture through trimming.
+    const witnessed = m.scene === 'break-1' && m.scene === sceneFor(m) && kept.at(-1)?.frame === 'hold' && kept.at(-1)?.a !== W;
+    if (W !== null && !witnessed) {
       for (;;) {
         let i = kept.length - 1;
         while (i >= 0 && !isWide(kept[i]!.frame)) i--;
@@ -302,8 +307,8 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
       index, ids,
       title: index === last ? 'Main event' : `Bout ${index + 1} of ${night.matches.length}`,
       frames: coverPass(plain, { m, ids, W, tier, crowdOk, finish, input, sounds }),
-      finish, result: resultLine(m),
-      slip: isFallsBout(m) ? { order: fallOrder(m), time: m.falls === '1-1' } : null,
+      finish, result: resultLine(m), caption: actionCaption(m), captionAtBell: m.scene === 'decision-1',
+      slip: isFallsBout(m) && !m.broken ? { order: fallOrder(m), time: m.falls === '1-1' } : null,
     });
   });
   return { bouts, thin: input.thin };

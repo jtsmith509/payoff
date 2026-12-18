@@ -11,7 +11,7 @@ const bout = (i: number, o: Partial<MatchLine> = {}) => line({ id: `M${i}`, a: `
 // five bouts: a clean undercard, a dirty win, a DQ, a draw, and a main event upset (3 stars, blowoff)
 const night = (extra: Partial<MatchLine>[] = []): NightLine => ({
   day: 'Sat', town: 'T', kind: 'big', attendance: 10, capacity: 10, gate: 1,
-  matches: [bout(0), bout(1, { finish: 'dirty' }), bout(2, { finish: 'dq' }), bout(3, { winner: null, finish: 'draw' }), bout(4, { upset: true, critic: 3, blowoff: true, minutes: 15 }), ...extra.map((e, i) => bout(5 + i, e))],
+  matches: [bout(0, { fall: 'slam_and_press' }), bout(1, { finish: 'dirty', scene: 'blind-1' }), bout(2, { finish: 'dq' }), bout(3, { winner: null, finish: 'draw' }), bout(4, { upset: true, critic: 3, blowoff: true, minutes: 15 }), ...extra.map((e, i) => bout(5 + i, e))],
 });
 const input = (o: Partial<ShowInput> = {}): ShowInput => ({ night: night(), nightIndex: 0, week: 40, sides: () => 'face', canDraw: () => true, finishBout: null, sellout: false, thin: false, ...o });
 const plan = (o: Partial<ShowInput> = {}) => planShow(input(o), sounds, (m) => `result ${m.id}`);
@@ -70,12 +70,12 @@ describe('planShow', () => {
   it('a dirty win gets cheat with the winner as a, as its last wide beat', () => {
     for (let week = 1; week <= 20; week++) { const w = lastWide(plan({ week }).bouts[1]!)!; expect(w.frame).toBe('cheat'); expect(w.a).toBe('a1'); }
   });
-  it('a DQ gets cheat with the loser as a mid-bout and ends on crowd', () => {
+  it('an older DQ has no guessed offense and ends on crowd', () => {
     for (let week = 1; week <= 20; week++) {
       const b = plan({ week }).bouts[2]!;
       const i = b.frames.findIndex((f) => f.frame === 'cheat');
-      expect(i).toBeGreaterThan(0); expect(i).toBeLessThan(b.frames.length - 1);
-      expect(b.frames[i]!.a).toBe('b2');
+      expect(i).toBe(-1);
+      expect(b.caption).toBeUndefined();
       expect(b.frames.at(-1)!.frame).toBe('crowd');
     }
   });
@@ -207,7 +207,7 @@ describe('the cover\'s second ending (The Regulars)', () => {
   const REG: FlashId[] = ['crowd-hush', 'crowd-two'];
   const aFace = (id: string) => (id.startsWith('a') ? 'face' : 'heel') as 'face' | 'heel';
   const bFace = (id: string) => (id.startsWith('b') ? 'face' : 'heel') as 'face' | 'heel';
-  const withMain = (o: Partial<MatchLine>) => { const n = night(); n.matches[4] = bout(4, o); return n; };
+  const withMain = (o: Partial<MatchLine>) => { const n = night(); n.matches[4] = bout(4, { fall: 'slam_and_press', ...o }); return n; };
   const hotMain = withMain({ critic: 3, official: 3, minutes: 15 }); // close: a near fall by the loser (b4)
   const plainMain = withMain({ critic: 2, official: 2, minutes: 8 }); // no near fall: the winner's pin (a4)
   const main = (o: Partial<ShowInput>) => plan(o).bouts.at(-1)!;
@@ -396,4 +396,44 @@ describe('the cover\'s second ending (The Regulars)', () => {
     expect(words.length).toBeGreaterThan(8);
     for (const w of words) expect(w).not.toMatch(/\b(his|her|him|himself|herself)\b/i);
   });
+});
+
+describe('the closing action and the decision', () => {
+  const staged = () => {
+    const n = night();
+    n.matches[0] = bout(0, { scene: 'decision-1' });
+    n.matches[1] = bout(1, { finish: 'dirty', scene: 'blind-1' });
+    n.matches[2] = bout(2, { finish: 'dq', scene: 'break-1' });
+    return n;
+  };
+  it('closes on the witnessed hold, the unseen foul or the clean signal with no invented pin', () => {
+    for (let week = 1; week <= 25; week++) {
+      const [clean, dirty, dq] = plan({ week, night: staged() }).bouts;
+      expect(dq!.frames.some((f) => f.frame === 'cheat')).toBe(false);
+      expect(dq!.frames.at(-1)).toMatchObject({ frame: 'hold', a: 'b2' });
+      expect(dq!.caption).toMatch(/Keene.*B2.*break/);
+      expect(dirty!.frames.at(-1)).toMatchObject({ frame: 'cheat', a: 'a1' });
+      expect(dirty!.caption).toMatch(/A1.*rope.*Keene.*away/);
+      expect(clean!.caption).toMatch(/Keene.*A0/);
+      for (const b of [dirty!, clean!]) expect(b.frames.some((f) => f.frame === 'count')).toBe(false);
+    }
+  });
+  it('keeps the words if the action cannot be drawn, with no incident for an older report', () => {
+    const p = plan({ night: staged(), canDraw: () => false });
+    expect(p.bouts[2]!.caption).toMatch(/Keene.*B2/);
+    expect(p.bouts[1]!.caption).toMatch(/A1.*rope/);
+    expect(p.bouts[0]!.result).toBe('result M0');
+    const old = plan({ night: night([{ finish: 'dq' }]) }).bouts.at(-1)!;
+    expect(old.caption).toBeUndefined();
+    expect(old.frames.some((f) => f.frame === 'cheat')).toBe(false);
+  });
+});
+
+it('keeps the count at two without awarding a fall when a falls bout breaks down', () => {
+  const n = night([{ stip: 'falls', broken: true, finish: 'no_contest', winner: null, winnerId: undefined }]);
+  const b = plan({ night: n, sides: (id) => id.startsWith('a') ? 'heel' : 'face' }).bouts.at(-1)!;
+  const sounds = b.frames.flatMap((f) => f.cues?.map((c) => c.sound) ?? []);
+  expect(sounds).not.toContain('count');
+  expect(sounds).toContain('count-2');
+  expect(b.slip).toBeNull();
 });

@@ -133,7 +133,7 @@ export function tvOk(t: unknown): t is WeekTv {
   if (!isObj(t) || !isStr(t.station)) return false;
   const e = t.episode, r = t.review;
   if (e !== undefined) {
-    if (!isObj(e) || !isStr(e.day) || !isStr(e.town) || (e.pickedBy !== 'owner' && e.pickedBy !== 'booker') || !isNum(e.audience) || !isNum(e.production) || !isNum(e.rights)) return false;
+    if (!isObj(e) || (e.commentator !== undefined && !isStr(e.commentator)) || !isStr(e.day) || !isStr(e.town) || (e.pickedBy !== 'owner' && e.pickedBy !== 'booker') || !isNum(e.audience) || !isNum(e.production) || !isNum(e.rights)) return false;
     const b = e.bout, i = e.interview;
     if (!(b === null || (isObj(b) && isStr(b.a) && isStr(b.b) && (b.winner === null || isStr(b.winner)) && isStr(b.finish) && (b.stars === null || isNum(b.stars)) && typeof b.decisive === 'boolean'))) return false;
     if (!(i === null || (isObj(i) && isStr(i.name) && isNum(i.talk)))) return false;
@@ -183,7 +183,7 @@ export function archiveWeek(rep: WeekReport): ArchivedWeek {
   const { items: _items, forecast: _forecast, ...rest } = rep;
   return {
     ...rest, items: [], archived: true,
-    nights: rep.nights.map((n) => ({ ...n, matches: n.matches.map(({ id: _id, tiredAfter: _t, ...m }) => m) })),
+    nights: rep.nights.map((n) => ({ ...n, matches: n.matches.map(({ id, tiredAfter: _t, ...m }) => n.crew && n.kind !== 'loop' && id ? { ...m, id } : m) })),
   };
 }
 /** The reports with all but the last FULL_WEEKS archived. */
@@ -213,12 +213,12 @@ export interface PackedWeek {
    * official, a's ID and b's ID (indexes into `ids`)?]. Money (the 0.53.0 review) is [concessions, payoffs, rent, travel,
    * production, fee, net], kept only beside a town ID.
    */
-  nights: Array<[string, string, string, number, number, number, Array<PackedBout>, string?, PackedMoney?]>;
+  nights: Array<[string, string, string, number, number, number, Array<PackedBout>, string?, PackedMoney?, 1?]>;
 }
 type PackedMoney = [number, number, number, number, number, number, number];
 /** After the wrestler IDs, a stipulation's bout (D207): [stipulation, fall score or '', first fall's name index or -1]. */
 type PackedStip = [string, string, number];
-type PackedBout = [string, number, number, number, string, number, 0 | 1, number, number | null, number | null, number?, number?, PackedStip?];
+type PackedBout = [string, number, number, number, string, number, 0 | 1, number, number | null, number | null, number?, number?, PackedStip?, Pick<MatchLine, 'id' | 'fall' | 'scene' | 'belt'>?];
 export function packWeek(r: WeekReport): PackedWeek {
   const names: string[] = [], at = new Map<string, number>(), ids: string[] = [], idAt = new Map<string, number>();
   const ix = (n: string) => { let k = at.get(n); if (k === undefined) { k = names.length; names.push(n); at.set(n, k); } return k; };
@@ -231,6 +231,7 @@ export function packWeek(r: WeekReport): PackedWeek {
         b.push(iy(m.ids[0]), iy(m.ids[1]));
         if (m.stip) b.push([m.stip, m.falls ?? '', m.firstFall !== undefined ? ix(m.firstFall) : -1]);
       }
+      if (n.crew && n.kind !== 'loop') b[13] = { id: m.id, fall: m.fall, scene: m.scene, belt: m.belt };
       return b;
     });
     const night: PackedWeek['nights'][number] = [n.day, n.town, n.kind, n.attendance, n.capacity, n.gate, bouts];
@@ -238,6 +239,7 @@ export function packWeek(r: WeekReport): PackedWeek {
       night.push(n.townId);
       if (n.money) night.push([n.money.concessions, n.money.payoffs, n.money.rent, n.money.travel, n.money.production, n.money.fee, n.money.net]);
     }
+    if (n.crew) night[9] = n.crew;
     return night;
   });
   return {
@@ -251,13 +253,18 @@ export function unpackWeek(p: PackedWeek): ArchivedWeek {
   return {
     week: p.week, label: p.label, cashBefore: p.cashBefore, cashAfter: p.cashAfter, folded: p.folded, budget: p.budget, cancelled: p.cancelled, items: [],
     feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), ...(p.champ ? { champ: p.champ } : {}), ...(p.payroll ? { payroll: p.payroll } : {}), ...(p.tv ? { tv: p.tv } : {}), archived: true,
-    nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts, townId, money]) => ({
-      day, town, ...(townId !== undefined ? { townId } : {}), kind, attendance, capacity, gate,
+    nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts, townId, money, crew]) => ({
+      ...(crew !== undefined ? { crew } : {}),
+      day, town, ...(townId != null ? { townId } : {}), kind, attendance, capacity, gate,
       ...(money ? { money: { concessions: money[0], payoffs: money[1], rent: money[2], travel: money[3], production: money[4], fee: money[5], net: money[6] } } : {}),
-      matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib, st]) => ({
+      matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib, st, extra]) => ({
+        ...(extra?.id !== undefined ? { id: extra.id } : {}),
+        ...(extra?.fall !== undefined ? { fall: extra.fall } : {}),
+        ...(extra?.scene !== undefined ? { scene: extra.scene } : {}),
+        ...(extra?.belt !== undefined ? { belt: extra.belt } : {}),
         slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: (broken & 1) === 1, critic, official,
         ...((broken & 2) !== 0 ? { upset: true as const } : {}),
-        ...(ia !== undefined && ib !== undefined ? { ids: [id(ia), id(ib)] as [string, string], ...((broken & 4) !== 0 ? { winnerId: id(ia) } : (broken & 8) !== 0 ? { winnerId: id(ib) } : {}) } : {}),
+        ...(ia != null && ib != null ? { ids: [id(ia), id(ib)] as [string, string], ...((broken & 4) !== 0 ? { winnerId: id(ia) } : (broken & 8) !== 0 ? { winnerId: id(ib) } : {}) } : {}),
         ...(st ? { stip: st[0] as StipulationKind, ...(st[1] ? { falls: st[1] as FallScore } : {}), ...(st[2] >= 0 ? { firstFall: nm(st[2]) } : {}) } : {}),
       })),
     })),

@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import type { MatchBooking, WeekCards } from '@payoff/engine';
+import { finishReview, omissions } from '../src/running-order';
+import { billOf } from '../src/bill';
+
+// Road to December, Easy, Territory 2. Only the main was recorded before the bell.
+// Keep both constructed drafts alongside the observed result, opener first.
+const card = {
+  week: 43, date: '1952-10-25', town: 'Harbor City', hall: 'Memorial Hall', paid: 4000, price: 225,
+  results: [
+    ['Rocky Oakes', 'Professor Kruger', 'clean', 11, 2],
+    ['Phantom Terror', 'Flash Earl Radford', 'dirty', 16, 2.25],
+    ['The Weasel', 'Steady Sam Calder', 'dirty', 15, 2],
+    ['Lefty Logan', 'Otto Rourke', 'dq', 16, 1.75],
+    ['The Midnight Condor', 'Sid Tully', 'dq', 18, 3],
+    ['Sunny Sam Hale', 'Red Gil Boyle', 'dq', 17, 2.75],
+  ] as const,
+};
+const actual = card.results.map(([winner, loser, finish, minutes, stars]) => ({ winner, loser, finish, minutes, stars }));
+const matching: MatchBooking[] = actual.map(({ winner, loser, finish, minutes }, i) =>
+  ({ id: 'S' + i, wrestlers: [winner, loser], plannedWinner: winner, finish, minutes }));
+const surprise: MatchBooking[] = matching.map((m, i) => i === 3 ? { ...m, finish: 'clean' } : m);
+const scan = (...fs: string[]) => finishReview(fs.map((finish) => ({ finish, minutes: 10 })));
+
+describe('Harbor City, Oct. 25', () => {
+  it('leads with Logan and the closing 51 minutes, once', () => {
+    const review = finishReview(matching);
+    expect(review).toMatchObject({ minutes: 93, counts: { clean: 1, dirty: 2, dq: 3 }, flag: { at: 3, length: 3, minutes: 51, kind: 'dq' } });
+    expect(card.price * card.paid).toBe(900000);
+  });
+  it('the fourth changes in the ring without changing the warning, lock or public proof', () => {
+    const source = { week: 43, town: card.town, townId: 'T-A', price: 225, capacity: 4000, kind: 'big' as const, promotion: 'Harbor City Wrestling', short: 'HCW', name: String, title: () => undefined, attraction: () => false };
+    const proof = billOf(surprise, source);
+    expect(proof).toMatchObject({ date: card.date, venue: { name: `${card.town} ${card.hall}` } });
+    expect(finishReview(surprise).flag?.kind).toBe('mixed');
+    expect(finishReview(actual)).toEqual(finishReview(matching));
+    expect(finishReview(surprise).flag?.kind).toBe('mixed');
+    expect(proof).toEqual(billOf(matching, source));
+    expect(JSON.stringify(proof)).not.toMatch(/plannedWinner|finish|minutes/);
+    expect(surprise.at(-1)).toMatchObject({ plannedWinner: 'Sunny Sam Hale', minutes: 17, finish: 'dq' });
+    expect(surprise.at(-1)?.blowoff).toBeUndefined();
+  });
+  it('counts only dirty wins and DQs in a full five, keeping draws and no contests distinct', () => {
+    expect(scan('dirty', 'dq', 'draw', 'dq', 'dirty').flag?.kind).toBe('mixed');
+    expect(scan('dirty', 'dirty', 'dirty', 'dirty').flag).toBeNull();
+    expect(scan('dq', 'dq', 'draw', 'dq', 'no_contest')).toMatchObject({ flag: null, counts: { draw: 1, no_contest: 1, dq: 3 } });
+    expect(scan('dq', 'dq', 'dq', 'clean', 'dq', 'dq', 'dq', 'dq').flag).toMatchObject({ at: 4, length: 4 });
+    expect(scan('clean', 'clean', 'clean').flag).toBeNull();
+  });
+  it('checks both cards and targeted promos, keeping uncertain endings distinct from drops', () => {
+    const cards: WeekCards = { loop: { id: 'L', kind: 'loop', matches: [matching[0]!], segments: [{ id: 'P', wrestlerId: 'B', targetId: 'A' }] },
+      big: { id: 'S', kind: 'big', matches: matching.slice(3) }, feuds: { drop: [{ a: 'E', b: 'F', by: 'booker' }] } };
+    const active = [...matching.map((m) => m.wrestlers), ['A', 'B'] as const, ['E', 'F'] as const].map(([a, b]) => ({ a, b }));
+    expect(omissions(cards, active)).toEqual([
+      { a: 'Phantom Terror', b: 'Flash Earl Radford', ends: false },
+      { a: 'The Weasel', b: 'Steady Sam Calder', ends: false },
+      { a: 'E', b: 'F', ends: true },
+    ]);
+  });
+});

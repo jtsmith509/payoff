@@ -43,6 +43,7 @@ export interface BillBout {
 }
 /** A Saturday's bill as the promotion put it out. */
 export interface ShowBill {
+  crew?: 1;
   v: 1;
   week: number;
   kind: 'big' | 'tentpole';
@@ -87,7 +88,7 @@ export interface BillSource {
 export function billOf(matches: readonly Pick<MatchBooking, 'id' | 'wrestlers' | 'title' | 'stip'>[], src: BillSource, advertised = true): ShowBill {
   const used = new Set<string>();
   return {
-    v: 1, week: src.week, kind: src.kind, date: isoDay(saturdayOf(src.week)), townId: src.townId, town: src.town, venue: venueOf(src.townId, src.town), capacity: src.capacity,
+    v: 1, crew: 1, week: src.week, kind: src.kind, date: isoDay(saturdayOf(src.week)), townId: src.townId, town: src.town, venue: venueOf(src.townId, src.town), capacity: src.capacity,
     price: src.price, promotion: src.promotion, short: src.short, ...(src.event ? { event: src.event } : {}), ...(src.slogan ? { slogan: src.slogan } : {}), advertised,
     bouts: matches.slice().reverse().map((m) => {
       const title = src.title(m as MatchBooking), premise = src.premise?.(m.wrestlers[0], m.wrestlers[1])?.find((l) => !used.has(l));
@@ -132,7 +133,7 @@ export function billFromReport(rep: WeekReport, base: Omit<ShowBill, 'v' | 'week
   const townId = night.townId ?? '';
   return {
     v: 1, week: rep.week, kind: night.kind === 'tentpole' ? 'tentpole' : 'big', townId, town: night.town, venue: venueOf(townId, night.town), capacity: night.capacity,
-    ...base, advertised: false,
+    ...base, ...(night.crew ? { crew: night.crew } : {}), advertised: false,
     bouts: night.matches.slice().reverse().map((m, k) => ({ id: m.id ?? `m${k}`, a: m.a, b: m.b, ids: m.ids ?? ['', ''] })),
   };
 }
@@ -141,7 +142,7 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 const isStr = (x: unknown): x is string => typeof x === 'string';
 /** A saved bill, kept only if whole. */
 export function validShowBill(x: unknown): x is ShowBill {
-  if (!isObj(x) || x.v !== 1 || !Number.isInteger(x.week) || (x.kind !== 'big' && x.kind !== 'tentpole') || !isStr(x.date) || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return false;
+  if (!isObj(x) || x.v !== 1 || (x.crew !== undefined && x.crew !== 1) || !Number.isInteger(x.week) || (x.kind !== 'big' && x.kind !== 'tentpole') || !isStr(x.date) || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return false;
   if (!isStr(x.townId) || !isStr(x.town) || !Number.isInteger(x.capacity) || !Number.isInteger(x.price) || !isStr(x.promotion) || !isStr(x.short) || typeof x.advertised !== 'boolean') return false;
   const v = x.venue;
   if (!isObj(v) || !isStr(v.name) || !isStr(v.street) || !isStr(v.bell) || !isStr(v.doors)) return false;

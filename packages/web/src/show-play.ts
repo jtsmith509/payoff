@@ -17,6 +17,8 @@ export interface PlayOpts {
   plan: ShowPlan; nightLine: string;
   frame: (bout: number, frame: number) => FlashPlan;
   finish: ((ctx: CanvasRenderingContext2D, which: 'moment' | 'result') => boolean) | null;
+  /** A clean undercard decision, painted in the result's own time. */
+  decision?: (ctx: CanvasRenderingContext2D, index: number) => boolean;
   images: (files: readonly string[]) => Map<string, CanvasImageSource> | null;
   mixer: Mixer; bed: string | null; soundOn: boolean; onSound: (on: boolean) => void;
   onEnd: (r: { skipped: boolean; finishShown: boolean }) => void;
@@ -162,6 +164,8 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (!d || !ctx) return 0;
     try { paper(); drawPainting(ctx, d.fp.plan, d.images, { react: 1 }); } catch { return 0; }
     canvas.setAttribute('data-frame', f.frame);
+    const bt = o.plan.bouts[bout]!;
+    if (bt.caption && !bt.captionAtBell && frame === bt.frames.length - 1) boutLine.textContent = bt.caption;
     const at = Math.max(0, Math.min(1, d.fp.hit ?? DEFAULT_HIT)) * f.ms;
     if (f.words) live.textContent = f.words;
     // the plan's timed sounds; each fires once, never after Next bout, skip or the end (cleared), never with Sound off
@@ -229,8 +233,12 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
       }
       case 'result': {
         const bt = o.plan.bouts[b.bout]!;
+        if (ctx && bt.captionAtBell && !bt.finish && o.decision) {
+          try { o.decision(ctx, bt.index); } catch { /* the decision still reads without the picture */ }
+        }
+        if (bt.caption) boutLine.textContent = bt.caption;
         result.textContent = bt.result;
-        live.textContent = bt.result;
+        live.textContent = bt.caption ? `${bt.caption} ${bt.result}` : bt.result;
         // a deciding fall no frame marked (a DQ, a painted finish) gets its pencil here; Next bout settled quietly first
         if (settleSlip(b.bout) > 0 && sound) o.mixer.play('pencil-tick');
         go(RESULT_MS);
