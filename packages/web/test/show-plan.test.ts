@@ -18,6 +18,12 @@ const plan = (o: Partial<ShowInput> = {}) => planShow(input(o), sounds, (m) => `
 const lastWide = (b: { frames: { frame: FlashId; a: string }[] }) => [...b.frames].reverse().find((f) => WIDE.includes(f.frame));
 
 describe('planShow', () => {
+  it('leaves the crowd response to the decision when the house sees the foul', () => {
+    const b = planShow(input(), { ...sounds, cheat: 'boos' }, () => '').bouts[1]!;
+    expect(b.frames.find(f => f.frame === 'cheat')!.sound).toBe('rope');
+    expect(b.frames.find(f => f.frame === 'comeback')?.sound ?? null).toBeNull();
+    expect(b.ending.reaction).toBe('protest');
+  });
   it('scores the ruling from the recorded finish, evidence and sides', () => {
     const sides = (id: string) => id.startsWith('a') ? 'face' as const : 'heel' as const;
     const endings = plan({ sides, night: night([
@@ -177,7 +183,7 @@ describe('planShow', () => {
   it('times and sounds follow the frame kinds', () => {
     const f = plan().bouts.flatMap((b) => b.frames);
     for (const x of f) {
-      const overrides = new Map([['nearfall', null], ['count', null], ['crowd', null], ['comeback', 'rope'], ['lockup', 'effort']]);
+      const overrides = new Map([['nearfall', null], ['count', null], ['crowd', null], ['cheat', 'rope'], ['comeback', 'rope'], ['lockup', 'effort']]);
       expect(x.sound).toBe(overrides.has(x.frame) ? overrides.get(x.frame) : `snd-${x.frame}`);
       if (x.frame === 'count') expect(x.cues).toEqual([{ at: 0, sound: 'count-fast' }]);
       expect(x.ms).toBe(!WIDE.includes(x.frame) ? INSERT_MS : x.frame === 'hold' || x.frame === 'nearfall' ? HELD_MS : WIDE_MS);
@@ -402,6 +408,21 @@ describe('the cover\'s second ending (The Regulars)', () => {
     const marks = b.frames.flatMap((f) => (f.mark ? [f.mark] : []));
     expect(marks.map((m) => m.fall)).toEqual([1, 2]);
     expect(b.frames.flatMap((f) => f.cues ?? []).filter((c) => c.sound === 'bell-fall')).toHaveLength(1);
+  });
+  it('puts the deciding mark and pencil after the third slap even when the picture hits early', () => {
+    for (const falls of ['2-0', '2-1'] as const) {
+      const b = main({ night: withMain({ stip: 'falls', falls, firstFall: 'A4' }), hits: { count: .19 } });
+      const last = b.frames.at(-1)!;
+      expect(last.frame).toBe('count');
+      expect(last.mark!.at).toBeGreaterThan(908);
+      expect(last.mark!.at).toBeLessThan(last.ms);
+      expect(last.cues).toContainEqual({ at: last.mark!.at, sound: 'pencil-tick' });
+    }
+  });
+  it('ignores a discarded time score after a no contest', () => {
+    const b = main({ night: withMain({ stip: 'falls', falls: '1-1', firstFall: 'A4', finish: 'no_contest', winner: null, broken: true }) });
+    expect(b.ending.reaction).toBe('murmur');
+    expect(b.frames.flatMap(cueIds)).not.toContain('bell-fall');
   });
   it('rings twice between falls before time with no assumed pin on either fall', () => {
     const n = withMain({ stip: 'falls', falls: '1-1', firstFall: 'B4', winner: null, finish: 'draw' });

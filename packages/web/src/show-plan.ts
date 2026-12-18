@@ -276,7 +276,8 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
       const fall = deciding as 2 | 3;
       if (last > after && !f.mark) {
         if (cover?.replace && last === reactAt) put(last, fall, COVER.pencil, false);
-        else if (f.frame === 'count') put(last, fall, hitAt(f), false);
+        // The short count hits at 98, 503 and 908 ms. The picture's own hit is only 228 ms.
+        else if (f.frame === 'count') put(last, fall, 1020, false);
       }
     }
   }
@@ -313,10 +314,12 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
         kept = kept.filter((_, j) => j !== i);
       }
     }
+    const foul = kept.some(f => f.frame === 'cheat');
     const plain = kept.map((f): ShowFrame => {
       // Counts start with the picture. A crowd insert alone never decides the house's response.
       const sound = f.frame === 'nearfall' || f.frame === 'count' || f.frame === 'crowd' ? null
-        : f.frame === 'lockup' ? 'effort' : f.frame === 'comeback' ? 'rope' : sounds[f.frame] ?? null;
+        : f.frame === 'lockup' ? 'effort' : f.frame === 'cheat' ? 'rope'
+          : f.frame === 'comeback' ? (foul ? null : 'rope') : sounds[f.frame] ?? null;
       return { frame: f.frame, a: f.a, b: f.b, ms: msOf(f.frame), sound, ...(input.thin && sound && CROWD_SOUNDS.has(sound) ? { quiet: true as const } : {}) };
     });
     bouts.push({

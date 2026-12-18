@@ -137,13 +137,16 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   let opened = -1, ruled = -1;
   const audible = (stamp: number) => !ended && sound && stamp === generation;
   // A deciding cover, painted decision and written result can all describe the same finish.
-  const rule = (bout: number, stamp: number) => {
+  const rule = (bout: number, stamp: number, lead = 0) => {
     if (ruled === bout) return;
     ruled = bout;
     if (!audible(stamp)) return;
-    o.mixer.play('bell-finish');
+    const left = lead + RESULT_MS;
+    o.mixer.play('bell-finish', 1, left);
     const reaction = takes.get(o.plan.bouts[bout]!);
-    if (reaction) later(() => { if (audible(stamp)) playQuiet(reaction, o.plan.thin); }, RESPONSE_MS);
+    if (reaction) later(() => {
+      if (audible(stamp)) o.mixer.play(reaction, o.plan.thin ? THIN_GAIN : 1, left - RESPONSE_MS);
+    }, RESPONSE_MS);
   };
   const clearTimers = (): void => { timers.forEach((t) => cancel(t)); timers = []; };
 
@@ -190,7 +193,8 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (f.words) live.textContent = f.words;
     // the plan's timed sounds; each fires once, never after Next bout, skip or the end (cleared), never with Sound off
     for (const c of f.cues ?? []) later(() => { if (audible(stamp)) o.mixer.play(takes.get(c)!, c.quiet ? THIN_GAIN : 1); }, c.at);
-    if (f.rulingAt !== undefined) later(() => rule(bout, stamp), f.rulingAt);
+    const ruling = f.rulingAt;
+    if (ruling !== undefined) later(() => rule(bout, stamp, f.ms - ruling), ruling);
     if (f.mark) { const mk = f.mark; later(() => markFall(mk, true), mk.at); }
     later(() => {
       const burst = d.fp.burst;
@@ -249,7 +253,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         later(() => {
           if (ended) return;
           const shown = tryFinish(fin, ctx, 'result');
-          if (shown) { finishShown = true; rule(b.bout, stamp); }
+          if (shown) { finishShown = true; rule(b.bout, stamp, FINISH_MS / 2); }
         }, FINISH_MS / 2);
         go(FINISH_MS);
         return;

@@ -34,8 +34,8 @@ export interface Mixer {
   /** Changes each time the current scene is silenced, even if sound comes straight back on. */
   readonly generation?: number;
   ready(ids: readonly string[]): Promise<void>;
-  /** Plays a one-shot at `gain` (default 1) times the shots' level. */
-  play(id: string, gain?: number): void;
+  /** A one-shot at the shots' level times gain. Fade an overlong tail by the next bout. */
+  play(id: string, gain?: number, limitMs?: number): void;
   bed(id: string | null): void;
   mute(on: boolean): void;
   stop(): void;
@@ -77,7 +77,11 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
   }
   let shots: GainNode | null = null, bedOut: GainNode | null = null;
   let bedNow: { id: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
-  try { shots = audio.createGain(); const level = audio.createGain(); level.gain.value = SHOW_GAIN; level.connect(audio.destination); shots.connect(level); } catch { shots = null; }
+  try {
+    shots = audio.createGain();
+    shots.gain.value = SHOW_GAIN;
+    shots.connect(audio.destination);
+  } catch { shots = null; }
   try { bedOut = audio.createGain(); bedOut.connect(audio.destination); } catch { bedOut = null; }
 
   function load(id: string): Promise<void> {
@@ -108,7 +112,7 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
   return {
     get generation() { return generation; },
     async ready(ids) { try { await Promise.all(ids.map(load)); } catch { /* silent */ } },
-    play(id, gain = 1) {
+    play(id, gain = 1, limitMs) {
       logSound(id, gain);
       try {
         const buf = buffers.get(id);
@@ -116,14 +120,20 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
         resume();
         const src = audio.createBufferSource();
         src.buffer = buf;
+        const until = limitMs !== undefined && buf.duration * 1000 > limitMs ? audio.currentTime + limitMs / 1000 : null;
         if (id === 'turnstile' || id === 'wire-desk') src.connect(audio.destination);
-        else if (gain !== 1) {
+        else if (gain !== 1 || until !== null) {
           const level = audio.createGain();
           level.gain.value = gain;
+          if (until !== null) {
+            level.gain.setValueAtTime(gain, Math.max(audio.currentTime, until - .28));
+            level.gain.linearRampToValueAtTime(0, until);
+          }
           level.connect(shots);
           src.connect(level);
         } else src.connect(shots);
         start(src);
+        if (until !== null) src.stop(until);
       } catch { /* silent */ }
     },
     bed(id) {

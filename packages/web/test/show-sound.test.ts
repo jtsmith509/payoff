@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { flashBase } from '../src/flash-index';
-import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn } from '../src/show-sound';
+import { SHOW_GAIN, SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn } from '../src/show-sound';
 
 describe('soundOn / setSound', () => {
   it('defaults to on, and reads off and on', () => {
@@ -109,6 +109,24 @@ describe('the Regulars\' sounds', () => {
 });
 
 describe('the mixer\'s level and the test log', () => {
+  it('fades the long cheer to silence by the next bout and cuts it earlier on skip', async () => {
+    const ramp = vi.fn(), stop = vi.fn();
+    const ctx = {
+      currentTime: 10, state: 'running', destination: {},
+      createGain: () => ({ gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime: ramp }, connect() {} }),
+      createBufferSource: () => ({ connect() {}, start() {}, stop }), decodeAudioData: async () => ({ duration: 4 }),
+    } as unknown as AudioContext;
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) }));
+    try {
+      const m = makeMixer('/', ctx);
+      await m.ready(['pop']);
+      m.play('pop', .5, 1980);
+      expect(ramp).toHaveBeenCalledWith(0, 11.98);
+      expect(stop).toHaveBeenCalledWith(11.98);
+      m.stop();
+      expect(stop).toHaveBeenLastCalledWith();
+    } finally { vi.unstubAllGlobals(); }
+  });
   const fakeCtx = (gains: { value: number }[]) => {
     const node = () => { const g = { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} }, connect() {}, disconnect() {} }; gains.push(g.gain); return g; };
     return {
@@ -186,7 +204,7 @@ describe('playDesk', () => {
       m.mute(true);
       await playDesk(m, 'turnstile');
       expect(started).toHaveLength(1);
-      expect(gains[0]!.gain.value).toBe(1);
+      expect(gains[0]!.gain.value).toBe(SHOW_GAIN);
     } finally { vi.unstubAllGlobals(); }
   });
 });
