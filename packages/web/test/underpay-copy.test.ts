@@ -17,6 +17,13 @@ describe('which fix the Underpaid mark offers', () => {
     expect(underpayFix({ ...base, atOffice: false, endsWeek: 16 })).toBe('next-week');
     expect(underpayFix({ ...base, endsWeek: 15 })).toBe('raise');
   });
+  it('a closed Office can reopen even on the last possible week for a raise', () => {
+    expect(underpayFix({ ...base, atOffice: false, canReopen: true, endsWeek: 15 })).toBe('raise');
+    expect(underpayFix({ ...base, atOffice: false, beforeOffice: true, endsWeek: 15 })).toBe('before-office');
+    expect(underpayFix({ ...base, atOffice: false, canReopen: true, endsWeek: 14 })).toBe('renewal');
+    expect(underpayFix({ ...base, atOffice: false, canReopen: true, leaving: true, raising: true })).toBeNull();
+    expect(underpayFix({ ...base, endsWeek: 10 })).toBeNull(); // today's renewal has its own memo
+  });
   it('no promise when the Office can\'t raise him now', () => {
     expect(underpayFix({ ...base, canRaise: false })).toBeNull();
   });
@@ -25,7 +32,7 @@ describe('which fix the Underpaid mark offers', () => {
     expect(underpayFix({ ...base, atOffice: false, payAbove: false })).toBeNull();
   });
   it('raising once the Office has gone in with his raise', () => {
-    expect(underpayFix({ ...base, atOffice: false, canRaise: false, raising: true })).toBe('raising');
+    expect(underpayFix({ ...base, atOffice: false, canRaise: false, raising: true })).toBe('raised');
   });
   it('nothing for a wrestler away or leaving', () => {
     expect(underpayFix({ ...base, active: false, canRaise: false })).toBeNull();
@@ -41,9 +48,12 @@ describe('what a raise adds to the payroll', () => {
 });
 
 describe('the fix line when there is no button', () => {
-  it('raising', () => expect(fixLine('raising', { him: 'him', His: 'His' }, 30)).toBe('Raising him this week: the new deal starts when the week runs.'));
-  it('next week', () => expect(fixLine('next-week', { him: 'him', His: 'His' }, 30)).toBe('You can raise him at the Office, at the start of next week.'));
-  it('the renewal', () => expect(fixLine('renewal', { him: 'him', His: 'His' }, 30)).toBe('His deal comes up in week 30: settle it at the renewal.'));
+  it('keeps approval, waiting and the civil renewal date distinct', () => {
+    expect(fixLine('raised', '')).toBe('Raise approved · Starts when the week runs');
+    expect(fixLine('next-week', '')).toBe('Revisit next week');
+    expect(fixLine('before-office', '')).toBe('At the Office after the first decisions');
+    expect(fixLine('renewal', '45 · Mon. Nov. 3')).toBe('Renewal in Week 45 · Mon. Nov. 3');
+  });
 });
 
 it('the help card explains a raise', () => {

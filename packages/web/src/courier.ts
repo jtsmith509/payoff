@@ -1,0 +1,73 @@
+/** The paper uses only the facts a reader could have known that week. */
+import type { BillChange } from './bill';
+import type { MatchLine, NightLine, WeekReport } from './report';
+
+const count = (n: number) => n.toLocaleString('en-US');
+const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const words = ['no', 'one', 'two', 'three', 'four', 'five'];
+const short = (name: string) => /^The /.test(name) ? name : name.split(' ').at(-1) || name;
+
+export function business(nights: readonly NightLine[], net: number): string {
+  const paid = nights.reduce((a, n) => a + n.attendance, 0);
+  const gate = nights.reduce((a, n) => a + n.gate, 0);
+  const dollars = (n: number) => Math.abs(n) < 100 && n !== 0 ? (Math.abs(n) / 100).toFixed(2) : count(Math.round(Math.abs(n) / 100));
+  return `${count(paid)} paid · $${dollars(gate)} gate · ${net < 0 ? '−' : '+'}$${dollars(net)} net`;
+}
+
+/** A change of bill proves a substitution or a missing match, but never its cause. */
+export function majorNews(r: Pick<WeekReport, 'champ' | 'title' | 'cancelled' | 'injured'>, change: BillChange | null): string | null {
+  if (r.champ) return r.champ.kind === 'new' ? `${r.champ.name} is champion` : `${r.champ.title} vacant`;
+  // Before 0.19.2 only the title lines were saved.
+  const crowned = (r.title ?? []).map(t => /^(.+?) (?:won the vacant|beat .+ and won)/.exec(t)?.[1]).find(Boolean);
+  if (crowned) return `${crowned} is champion`;
+  const sat = r.cancelled.find(c => c.startsWith('Sat'));
+  if (sat) return `Saturday show off in ${sat.replace(/^Sat · /, '')}`;
+  if (r.injured) return `${r.injured} injured in the ring`;
+  if (change) return `${change.was[0]}–${change.was[1]} off the bill`;
+  return null;
+}
+
+/** A repeated match ID can stand for several different pairings after a substitution. */
+export function samePair(a: MatchLine, b: MatchLine): boolean {
+  const flip = a.a === b.b && a.b === b.a;
+  if (!flip && (a.a !== b.a || a.b !== b.b)) return false;
+  return !a.ids || !b.ids || (a.ids[0] === b.ids[flip ? 1 : 0] && a.ids[1] === b.ids[flip ? 0 : 1]);
+}
+
+export function sameResult(a: MatchLine, b: MatchLine): boolean {
+  if (a.winner !== b.winner || a.finish !== b.finish || a.stip !== b.stip || a.falls !== b.falls || a.broken || b.broken) return false;
+  if (a.winnerId && b.winnerId && a.winnerId !== b.winnerId) return false;
+  return samePair(a, b);
+}
+
+export function seriesOf(loop: readonly NightLine[]): { main: MatchLine; critic: string | null } | null {
+  const first = loop[0], main = first?.matches.at(-1);
+  if (!first || !main || loop.length < 2 || main.slot !== 'main') return null;
+  const start = days.indexOf(first.day);
+  if (start < 0) return null;
+  let stars = 0, rated = 0;
+  for (const [i, night] of loop.entries()) {
+    const m = night.matches.at(-1);
+    if (night.kind !== 'loop' || night.day !== days[start + i] || !m || m.slot !== 'main' || !sameResult(main, m)) return null;
+    if (m.critic !== null) { stars += m.critic; rated++; }
+  }
+  const avg = rated ? Math.round(stars / rated * 4) / 4 : null;
+  return { main, critic: avg === null ? null : `Critic · ${avg} star${avg === 1 ? '' : 's'}${rated > 1 ? ' on average' : ''}` };
+}
+
+export function loopLead(nights: readonly NightLine[]): { headline: string; lead: string } | null {
+  const s = seriesOf(nights);
+  if (!s) return null;
+  const { a, b, winner, finish } = s.main;
+  const span = `${words[nights.length]} nights running`;
+  if (winner === null) return finish === 'draw' ? { headline: `${short(a)} and ${short(b)} draw ${span}`, lead: `Neither ${a} nor ${b} could settle it.` } : null;
+  if (winner !== a && winner !== b) return null;
+  const loser = winner === a ? b : a;
+  const headline = finish === 'dq' ? `${short(loser)} disqualified ${span}` : `${short(winner)} sweeps the loop`;
+  const sold = nights.find(n => n.capacity > 0 && n.capacity === n.attendance);
+  const light = nights.filter(n => n.capacity > 0 && n.attendance * 3 < n.capacity).sort((x, y) => x.attendance - y.attendance)[0];
+  const contrast = sold && light && sold.town !== light.town && sold.attendance > light.attendance
+    ? ` All ${count(sold.capacity)} seats were full in ${sold.town}, but only ${count(light.attendance)} ${light.attendance === 1 ? 'fan' : 'fans'} came out in ${light.town}.` : '';
+  const lead = finish === 'dq' ? `${winner} took the whole series.` : `${loser} went home without a win in ${words[nights.length]} tries.`;
+  return { headline, lead: lead + contrast };
+}

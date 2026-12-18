@@ -1,6 +1,6 @@
 /**
  * The desk's letters (audit pass 2): when someone puts a question to the promoter, it arrives in the Inbox as paper, and
- * the reply goes on that paper. Made here from the owed call, like the station bids; nothing is saved. Pure.
+ * the reply goes on that paper. Made here from the owed call, like the station bids. Pure.
  */
 import type { Paper } from '@payoff/media';
 import type { RefusalResponse, RenewalAnswer, StoryWindow } from '@payoff/engine';
@@ -66,10 +66,7 @@ function memo(x: DeskInput, re: string, paragraphs: string[]): Paper {
 export function deskLetters(x: DeskInput, money?: (cents: number) => string): DeskLetter[] {
   const out: DeskLetter[] = [];
   for (const r of x.renewals) {
-    const re = `${r.name}'s contract is up`;
-    const paper = memo(x, re, [
-      `${r.name}'s contract is up this week. The ask and my advice are on the slip below.`,
-    ]);
+    const paper = memo(x, `${r.name} · Contract up this week`, []);
     const stamp = r.answer ? dated(replyStamp('renewal', r.answer, money), x) : null;
     out.push({ key: r.key, kind: 'renewal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
   }
@@ -83,23 +80,11 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
     out.push({ key: r.key, kind: 'refusal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
   }
   for (const u of x.underpaid) {
-    const many = u.names.length > 1;
-    const from = many ? 'The dressing room' : u.names[0]?.name ?? 'The dressing room';
-    const subject = many ? 'About our pay' : 'About my pay';
-    const who = u.names.map((n) => n.name);
-    const body = many
-      ? [`${listOf(who)} are working for less than the going rate, and the room knows it. A raise would settle it.`]
-      : ['I am working for less than the going rate for what I draw. A raise would settle it.'];
-    const paper: Paper = {
-      kind: 'letter', date: x.date, subject, from,
-      letterhead: { name: from, sub: '', address: '' }, inside: [x.promoter, x.office], salutation: 'Dear Sir or Madam:',
-      paragraphs: body, close: 'Yours truly,', signature: from, signer: from, title: '', initials: '',
-    };
-    const open = u.names.filter((n) => n.raisable && !n.raised);
-    const raisedAny = u.names.some((n) => n.raised);
-    const anyRaisable = u.names.some((n) => n.raisable);
-    const stamp = anyRaisable && open.length === 0 && raisedAny ? replyStamp('underpaid', 'raised') : null;
-    out.push({ key: u.key, kind: 'underpaid', paper, waiting: open.length > 0, owed: false, stamp });
+    const paper = complaintPaper(x.date, u.names.map((n) => n.name));
+    const waiting = u.names.some((n) => n.raisable && !n.raised);
+    const raised = u.names.filter((n) => n.raised).length;
+    const stamp = waiting || !raised ? null : raised === u.names.length ? replyStamp('underpaid', 'raised') : `${raised} RAISED`;
+    out.push({ key: u.key, kind: 'underpaid', paper, waiting, owed: false, stamp });
   }
   if (x.prices) {
     const p = x.prices;
@@ -108,6 +93,19 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
     out.push({ key: p.key, kind: 'prices', paper, waiting: stamp === null, owed: false, stamp });
   }
   return out;
+}
+
+/** The words on the dated paper do not change when the reply goes in. */
+export function complaintPaper(date: string, names: readonly string[]): Paper {
+  const many = names.length > 1;
+  const from = many ? 'The dressing room' : names[0]!;
+  const body = many ? `${listOf(names)} are working below the going rate.`
+    : from === 'The Weasel' ? 'You know what I draw. I want a raise.' : 'I want a raise.';
+  return {
+    kind: 'letter', date, subject: many ? 'About our pay' : 'About my pay', from,
+    letterhead: { name: '', sub: '', address: '' }, inside: [], salutation: many ? '' : 'Boss,',
+    paragraphs: [body], close: '', signature: from, signer: '', title: '', initials: '',
+  };
 }
 
 function listOf(names: readonly string[]): string {

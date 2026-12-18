@@ -187,6 +187,8 @@ function checkReport(r: unknown, k: number): void {
     }
   }
   // An item's paper (Parking lot 73) is optional (older reports have only the text) but must be whole when present.
+  if (r.payLetters !== undefined && !(isArr(r.payLetters) && r.payLetters.every((group) => isArr(group) && group.length
+    && group.every((p) => isObj(p) && isStr(p.id) && isStr(p.name) && typeof p.raised === 'boolean')))) throw bad('a pay letter');
   for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body) || (it.paper !== undefined && !isPaper(it.paper))) throw bad('an inbox item');
   for (const c of r.cancelled as unknown[]) if (!isStr(c)) throw bad('a cancelled show');
   for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || !FEUD_END_HOWS.includes(f.how as never)) throw bad('an ended feud');
@@ -195,6 +197,7 @@ function checkReport(r: unknown, k: number): void {
   if (r.premises !== undefined && !(isArr(r.premises) && r.premises.every((x) => isObj(x) && isStr(x.a) && isStr(x.b) && isArr(x.ids) && x.ids.length === 2 && x.ids.every(isStr)
     && kinds.includes(x.kind) && (x.verdict === 'route' || x.verdict === 'stall' || x.verdict === 'neither') && (x.opened === undefined || x.opened === true) && (x.paidOff === undefined || typeof x.paidOff === 'boolean')))) throw bad('the week\'s premises');
   if (r.title !== undefined && !(isArr(r.title) && r.title.every(isStr))) throw bad('the championship\'s lines');
+  if (r.injured !== undefined && !isStr(r.injured)) throw bad('the injury report');
   const c = r.champ;
   if (c !== undefined && !(isObj(c) && (c.kind === 'new' || c.kind === 'vacant') && (c.name === null || isStr(c.name)) && isStr(c.title))) throw bad('the championship\'s news');
   if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');

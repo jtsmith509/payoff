@@ -4,6 +4,27 @@
  * and count the rows, and never change a total.
  */
 
+import { calendarWeek } from '@payoff/engine';
+import { weekSpan } from './civil';
+import { goalMoney } from './story-goals';
+
+/** The closed week belongs to the report, one behind the masthead. Keep the year on long runs. */
+export function closedWeek(week: number, quietMonday: boolean, withYear: boolean): string {
+  const dates = weekSpan(week, quietMonday);
+  const full = withYear || /, \d{4}–/.test(dates);
+  return `Week ${calendarWeek(week).weekOfYear} · ${full ? dates : dates.replace(/, \d{4}$/, '')}`;
+}
+
+/** Keep the ledger's whole dollars unless rounding would lose the direction of a change. */
+export function cashSummary(cash: number, start: number, opened: boolean): { balance: string; movement: string } {
+  const change = cash - start;
+  const round = (value: number) => Math.round(value / 100) * 100;
+  const exact = round(cash) === round(start) || !round(Math.abs(change)) || !round(cash);
+  const money = (value: number) => goalMoney(exact ? value : round(value));
+  const movement = !change ? 'Unchanged' : `${change > 0 ? 'Up' : 'Down'} ${money(Math.abs(change))}`;
+  return { balance: money(cash), movement: `${movement} since ${opened ? 'opening' : 'takeover'}` };
+}
+
 /** Rows a long list shows before "Show all N". */
 export const LEDGER_PAGE = 10;
 

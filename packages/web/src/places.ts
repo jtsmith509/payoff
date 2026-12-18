@@ -10,32 +10,35 @@ import { HARBOR_CITY_PROFILE, type PromotionProfile } from '@payoff/engine';
 /** A building's card: the detail to remember, a short passage, and its stop's line on the circuit's itinerary. */
 export interface Building { detail: string; passage: string; stop: string }
 
+/** Keep the town on the route when it isn't part of the building's name. */
+export const townPrefix = (town: string, venue: string): string => venue.includes(town) ? '' : `${town} · `;
+
 /** The Harbor Circuit's five buildings, by their stable town IDs (the names and streets are `VENUES` in bill.ts). */
 export const BUILDINGS: Readonly<Record<string, Building>> = Object.freeze({
   'T-A': {
     detail: 'The marquee over Water Street, and a balcony that hangs over the ring.',
     passage: 'The city put it up as a war memorial and built it big enough for prizefights. The promotion runs its loop card here on Mondays and moves to Saturday for the big shows and the Classic, when the marquee carries the main event and the line for the booth runs down the block.',
-    stop: 'The city\'s big building: the loop card on Mondays, and Saturday when a big show comes to town.',
+    stop: '',
   },
   'T-B': {
     detail: 'A drill floor under a steel truss, between two crenellated towers.',
     passage: 'The Guard drills here the rest of the week. On wrestling nights the folding chairs go down on the boards in rows, the ring goes up under the truss, and the sound carries to the rafters.',
-    stop: 'The mill town\'s armory on Tuesdays, the circuit\'s second-biggest room.',
+    stop: 'The circuit\'s second-biggest room.',
   },
   'T-C': {
     detail: 'A Quonset roof, and the letter board out front still advertising Sunday skating.',
     passage: 'A war-surplus hut on Route 9 by the fairgrounds, with a plank front built on. Roller skating fills it on the off nights; on Wednesdays the rink rail comes down and the ring goes in the middle of the floor.',
-    stop: 'Wednesday night out on Route 9, past the fairgrounds.',
+    stop: 'Out on Route 9, past the fairgrounds.',
   },
   'T-D': {
     detail: 'A low ceiling, and the post\'s flag on its pole by the walk.',
     passage: 'The veterans\' post rents its hall out on Thursdays. The ceiling is low enough that a man on the top rope can nearly touch it, the ringside rows are close, and the bar in the back room stays open until the main event.',
-    stop: 'Thursday in the veterans\' hall at Main and Third.',
+    stop: 'At Main and Third.',
   },
   'T-E': {
     detail: 'A wood stove in the corner, and benches instead of seats.',
     passage: 'A timber hall out on County Road 4, the smallest room on the circuit. Farm families drive in on Friday nights, the stove is lit from October on, and six hundred makes it a full house.',
-    stop: 'Friday at the end of the road: the circuit\'s smallest room.',
+    stop: 'The circuit\'s smallest room.',
   },
 });
 
@@ -46,7 +49,7 @@ export function buildingOf(townId: string | undefined, town: string, capacity: n
   return {
     detail: capacity >= 2500 ? 'A big municipal floor.' : capacity >= 1200 ? 'A mid-sized auditorium.' : 'A small hall.',
     passage: `${town}'s auditorium, rented by the night.`,
-    stop: `${town}, rented by the night.`,
+    stop: '',
   };
 }
 

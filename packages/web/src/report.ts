@@ -94,10 +94,14 @@ export function newestFirst<T extends { paper: { date: string } }>(mail: readonl
 }
 
 export interface WeekReport {
+  /** Public injury in the ring serious enough to interrupt the run. Older papers have no such record. */
+  injured?: string;
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
   budget: { production: number; promotion: number; /** The week changed a committed budget (D127 G4); the figures are the new totals. */ adjusted?: boolean } | null; folded: boolean;
   /** The inbox items delivered this week; `id` (from 0.15.0 saves on) lets a broken finish's evidence link to its item. */
   items: MailItem[];
+  /** The writers of each pay letter as grouped on the desk and the raises actually made. Inbox only. */
+  payLetters?: Array<Array<{ id: string; name: string; raised: boolean }>>;
   /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
   feudsEnded: Array<{ a: string; b: string; how: FeudEndHow; /** The premise it was sold on (D178), and whether its blowoff was the payoff the crowd wanted. */ premise?: PremiseKind; paidOff?: boolean }>;
   /** The week's premise feuds (D178): how each week went against its premise, by name. */
@@ -363,7 +367,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
   // The Television Bids (D197): the counter, the answers and the new market's Saturday, in the order they happened.
   const offerOf = (id: string) => after.bids?.offers.find((o) => o.id === id);
   const bids = r.events.filter((e) => e.type.startsWith('tv_bid_')).map((e) => bidsEventLine(e.type, e.payload, (id) => offerOf(id)?.name ?? id,
-    (offer, term) => offerOf(offer)?.counters.find((c) => c.id === term)?.label ?? term, after.market?.name ?? 'the new market', (wk) => `week ${calendarWeek(wk).weekOfYear}`)).filter((x): x is string => !!x);
+    (offer, term) => offerOf(offer)?.counters.find((c) => c.id === term)?.label ?? term, after.market?.name ?? 'the new market', (wk) => `week ${calendarWeek(wk).weekOfYear}`, after.bids?.deadline)).filter((x): x is string => !!x);
   const last = r.events.filter((e) => e.type === 'title_change' || e.type === 'title_vacated').at(-1);
   const champ = !last ? undefined : { kind: last.type === 'title_change' ? 'new' as const : 'vacant' as const, name: last.type === 'title_change' ? nameIn(after, String(last.payload.to)) : null, title: String(last.payload.title ?? 'championship') };
   const titleChanges: TitleChange[] = r.events.filter((e) => e.type === 'title_change' && typeof e.payload.to === 'string' && e.payload.matchId !== undefined)
@@ -387,7 +391,10 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     }),
   } : undefined;
   const tv = tvOf(after, r.events, mode);
+  // Only the name goes to print. A minor knock or a change of opponents alone is no injury story.
+  const injury = r.events.find(e => e.type === 'injury' && e.participants[0] && e.payload.unavailableRestOfWeek === true);
   return {
+    ...(injury ? { injured: nameIn(after, injury.participants[0]) } : {}),
     ...(title.length ? { title } : {}),
     ...(visitor.length ? { visitor } : {}),
     ...(bids.length ? { bids } : {}),

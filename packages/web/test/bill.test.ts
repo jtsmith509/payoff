@@ -46,6 +46,9 @@ describe('the show bill', () => {
     const b = billOf(CARD, src());
     const asBilled = [line('C47-B-1', 'Rocky Oakes', 'Otto Rourke', ['e', 'f']), line('C47-B-2', 'Lefty Logan', 'Professor Kruger', ['c', 'd']), line('C47-B-3', 'Sid Tully', 'The Midnight Condor', ['b', 'a'])];
     expect(billChanges(b, report(asBilled))).toEqual([]);
+    const archived = asBilled.map(m => { const copy = { ...m }; delete copy.id; return copy; });
+    expect(billChanges(b, report(archived))).toEqual([]);
+    expect(billChanges(b, report([archived[0]!, ...asBilled.slice(1)]))).toEqual([]);
     const sub = [asBilled[0]!, asBilled[1]!, line('C47-B-3', 'Red Dalton', 'The Midnight Condor', ['g', 'b'])];
     expect(billChanges(b, report(sub))).toEqual([{ id: 'C47-B-3', was: ['Sid Tully', 'The Midnight Condor'], now: ['Red Dalton', 'The Midnight Condor'] }]);
     expect(billChanges(b, report(asBilled.slice(1)))).toEqual([{ id: 'C47-B-1', was: ['Rocky Oakes', 'Otto Rourke'], now: null }]);

@@ -5,12 +5,18 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { HARBOR_CITY_PROFILE, STANDARD_LOOP } from '@payoff/engine';
-import { BUILDINGS, buildingOf, companyOf } from '../src/places';
+import { BUILDINGS, buildingOf, companyOf, townPrefix } from '../src/places';
 import { VENUES } from '../src/bill';
 import { buildingSvg, setSceneSource } from '../src/art';
 import { fakeSource } from './scene-fixture';
 
 describe('the circuit\'s buildings', () => {
+  it('names a town once and keeps the directions at Fairview', () => {
+    expect(townPrefix('Harbor City', 'Harbor City Memorial Hall')).toBe('');
+    expect(townPrefix('Port Adair', 'Memorial Hall')).toBe('Port Adair · ');
+    expect(BUILDINGS['T-A']?.stop).toBe('');
+    expect(BUILDINGS['T-C']?.stop).toBe('Out on Route 9, past the fairgrounds.');
+  });
   it('has a hand-written card for each of the five, by the same IDs as their halls', () => {
     expect(Object.keys(BUILDINGS).sort()).toEqual(STANDARD_LOOP.map((t) => t.id).sort());
     expect(Object.keys(VENUES).sort()).toEqual(Object.keys(BUILDINGS).sort());

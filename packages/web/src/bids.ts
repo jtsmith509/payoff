@@ -4,8 +4,8 @@
  * away, and the lines the week's results tell. Pure, so it can be tested on its own.
  */
 import {
-  MARKET, bidsProblems, counterScore, givenKey, givenSince, guaranteedAfter, marketHouse, offerTerms, reachesMarket,
-  type AddedSaturday, type BidsDecision, type Cents, type BidsState, type CounterId, type NetworkOffer, type OfferId, type Television,
+  GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, MARKET, bidsProblems, calendarWeek, counterScore, givenKey, givenSince, guaranteedAfter, marketHouse, offerTerms, reachesMarket,
+  type AddedSaturday, type BidsDecision, type Cents, type BidsState, type CounterId, type FinishType, type NetworkOffer, type OfferId, type Television,
 } from '@payoff/engine';
 
 /** The Office's draft of the owner's word on the bids: an answer, a counter (instead of an answer), the new market's Saturday. */
@@ -90,6 +90,30 @@ export function reachOf(offer: Pick<NetworkOffer, 'stations'>): Record<string, n
   return out;
 }
 
+export const slotHours = (label: string): string => label.replace(/^Saturday /, '').replace(/:00\b/g, '');
+export const slotLimit = (bouts: number): string => `${bouts === 2 ? 'Two bouts' : 'One bout'} and one interview`;
+
+/** Pass the offer as it stands after the network's answer, never a proposed change. */
+export function offerSummary(o: NetworkOffer, market?: { id: string; name: string }) {
+  const count = o.stations.length;
+  const extra = market && (reachOf(o)[market.id] ?? 0) > 0 ? `, including ${market.name}` : '';
+  return {
+    name: o.name.replace(/^the /i, '').replace(/ (Television Network|Broadcasting Company)$/, ''),
+    slot: slotHours(o.slot.label), limit: slotLimit(o.slot.bouts),
+    reach: `${count} station${count === 1 ? '' : 's'}${extra}`, weeks: `${o.weeks} week${o.weeks === 1 ? '' : 's'}`, fee: dollars(o.fee),
+  };
+}
+
+/** The complete term stays beside the selector, including on a narrow phone. */
+export function counterLabel(o: NetworkOffer, c: NetworkOffer['counters'][number]): string {
+  const { slot, weeks, fee, stations } = c.terms;
+  const term = slot ? slotHours(slot.label) : weeks ? `${weeks} weeks` : fee ? `${dollars(fee)}/week` : stations?.at(-1)?.name ?? c.label;
+  return `${offerSummary(o).name} · ${term}`;
+}
+
+export const originalOffer = (deadline: number): string =>
+  `The original offer stands through Week ${calendarWeek(deadline).weekOfYear}.`;
+
 /** A reach in a word, as the letters put it: "strong", "fair", "weak". */
 export const reachWord = (r: number): string => (r >= 0.75 ? 'strong' : r >= 0.4 ? 'fair' : 'weak');
 
@@ -135,6 +159,19 @@ export function givenAway(tv: Television | undefined, letters: number, week: num
   return tv ? givenSince(tv, letters, week)[givenKey(a, b)] ?? 0 : 0;
 }
 
+export const lossPct = (share: number): string => `${Math.round(share * 100_000) / 1_000}%`;
+
+/** The Classic takes its own cut of this pairing's draw, separate from a rematch in the next two weeks. */
+export function classicLoss(share: number, finish: FinishType, reach: number): string | null {
+  if (!reach || (finish !== 'clean' && finish !== 'dirty')) return null;
+  const next = Math.min(GIVEN_CAP, share + (finish === 'clean' ? GIVEN_CLEAN : GIVEN_DIRTY));
+  const before = share > 0 && share < next ? `${lossPct(share * reach)} → ` : '';
+  return `${before}${lossPct(next * reach)} less draw at the Classic${share >= GIVEN_CAP ? ' (at the cap)' : ''}`;
+}
+
+export const classicRules = (reach: number): string =>
+  `A clean win costs that pairing ${lossPct(GIVEN_CLEAN)} of its Classic draw, a dirty win ${lossPct(GIVEN_DIRTY)}. The cap is ${lossPct(GIVEN_CAP)} before reach. At ${lossPct(reach)} reach in the Classic’s town the most it can lose is ${lossPct(GIVEN_CAP * reach)}. A draw or disqualification adds nothing to the loss.`;
+
 /** Every pairing the air has given away since the letters, most first: [a, b, share]. */
 export function givenList(tv: Television | undefined, letters: number, week: number): Array<{ a: string; b: string; share: number }> {
   if (!tv) return [];
@@ -147,15 +184,15 @@ export function givenList(tv: Television | undefined, letters: number, week: num
 export const marketEstimate = (capacity: number, card: ReadonlyArray<{ readonly wrestlers: readonly [string, string] }>, known: (id: string) => number): number => marketHouse(capacity, card, known);
 
 /** The week's word on the bids, as the results tell it (the tv_bid_* events). */
-export function bidsEventLine(type: string, p: Record<string, unknown>, offerName: (id: string) => string, term: (offer: string, id: string) => string, marketName: string, weekLabel: (wk: number) => string): string | null {
+export function bidsEventLine(type: string, p: Record<string, unknown>, offerName: (id: string) => string, term: (offer: string, id: string) => string, marketName: string, weekLabel: (wk: number) => string, deadline?: number): string | null {
   const Name = (id: string) => offerName(id).replace(/^./, (x) => x.toUpperCase());
   // A term that ends in "p.m." ends the sentence itself.
   const stop = (s: string) => (s.endsWith('.') ? s : `${s}.`);
   switch (type) {
     case 'tv_bid_counter': return stop(`The office countered ${offerName(String(p.offer))}, asking for ${term(String(p.offer), String(p.term))}`);
     case 'tv_bid_answer': return p.agreed
-      ? `${Name(String(p.offer))} agreed to ${term(String(p.offer), String(p.term))}: Channel 6's audience since the letters averaged ${Number(p.score).toFixed(2)}, over the ${Number(p.bar).toFixed(1)} it wanted.`
-      : `${Name(String(p.offer))} turned the counter down: Channel 6's audience since the letters averaged ${Number(p.score).toFixed(2)}, under the ${Number(p.bar).toFixed(1)} it wanted. Its letter's terms still stand.`;
+      ? `${Name(String(p.offer))} agreed to ${term(String(p.offer), String(p.term))}: Channel 6's audience since the letters averaged ${Number(p.score).toFixed(2)}, ${p.score === p.bar ? 'matching' : 'over'} the ${Number(p.bar).toFixed(1)} it wanted.`
+      : `${Name(String(p.offer))} turned the counter down: Channel 6's audience since the letters averaged ${Number(p.score).toFixed(2)}, under the ${Number(p.bar).toFixed(1)} it wanted. ${deadline ? originalOffer(deadline) : "The original offer stands."}`;
     case 'tv_bid_choice': return p.offer === 'local'
       ? (p.answered ? 'The office stayed with Channel 6.' : 'The deadline passed without an answer: the office stays with Channel 6.')
       : `The office took ${offerName(String(p.offer))}'s offer: its first broadcast is ${weekLabel(Number(p.from))}, and Channel 6's broadcast this week was the last.`;

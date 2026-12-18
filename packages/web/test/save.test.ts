@@ -46,6 +46,13 @@ describe('checking a save', () => {
     const bad = whole(); bad.feudDesk = { week: 9, declare: [{ a: 'x' }], drop: [] };
     expect((checkSave(bad, id) as { feudDesk?: unknown }).feudDesk).toBeUndefined();
   });
+  it('accepts dated pay correspondence from a closed week and rejects a damaged writer', () => {
+    const r = whole();
+    r.reports[0].payLetters = [[{ id: 'w', name: 'The Weasel', raised: true }]];
+    expect(typeof checkSave(r, id)).not.toBe('string');
+    r.reports[0].payLetters[0][0].name = null;
+    expect(checkSave(r, id)).toMatch(/pay letter/);
+  });
   it('turns away a damaged report or verdict with a reason', () => {
     const r = whole(); r.reports = [{}];
     expect(checkSave(r, id)).toMatch(/week report 1 is damaged/);

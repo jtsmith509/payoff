@@ -180,7 +180,7 @@ export const FULL_WEEKS = 8;
 export type ArchivedWeek = WeekReport & { archived: true };
 /** A full week's report, archived. */
 export function archiveWeek(rep: WeekReport): ArchivedWeek {
-  const { items: _items, forecast: _forecast, ...rest } = rep;
+  const { items: _items, payLetters: _payLetters, forecast: _forecast, ...rest } = rep;
   return {
     ...rest, items: [], archived: true,
     nights: rep.nights.map((n) => ({ ...n, matches: n.matches.map(({ id, tiredAfter: _t, ...m }) => n.crew && n.kind !== 'loop' && id ? { ...m, id } : m) })),
@@ -198,6 +198,7 @@ export function compactReports(reports: readonly WeekReport[]): WeekReport[] {
  */
 export interface PackedWeek {
   packed: 1;
+  injured?: string;
   week: number; label: string; cashBefore: number; cashAfter: number; folded: boolean; budget: WeekReport['budget'];
   cancelled: string[]; feudsEnded: WeekReport['feudsEnded']; plans?: WeekReport['plans']; decisions?: WeekReport['decisions']; title?: WeekReport['title']; champ?: WeekReport['champ'];
   payroll?: WeekReport['payroll'];
@@ -244,6 +245,7 @@ export function packWeek(r: WeekReport): PackedWeek {
   });
   return {
     packed: 1, week: r.week, label: r.label, cashBefore: r.cashBefore, cashAfter: r.cashAfter, folded: r.folded, budget: r.budget, cancelled: r.cancelled,
+    ...(r.injured ? { injured: r.injured } : {}),
     feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), ...(r.champ ? { champ: r.champ } : {}), ...(r.payroll ? { payroll: r.payroll } : {}), ...(r.tv ? { tv: r.tv } : {}), names, ...(ids.length ? { ids } : {}), nights,
   };
 }
@@ -252,6 +254,7 @@ export function unpackWeek(p: PackedWeek): ArchivedWeek {
   const id = (k: number) => { const n = p.ids?.[k]; if (n === undefined) throw new Error('a packed week names a wrestler it doesn\'t list'); return n; };
   return {
     week: p.week, label: p.label, cashBefore: p.cashBefore, cashAfter: p.cashAfter, folded: p.folded, budget: p.budget, cancelled: p.cancelled, items: [],
+    ...(p.injured ? { injured: p.injured } : {}),
     feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), ...(p.champ ? { champ: p.champ } : {}), ...(p.payroll ? { payroll: p.payroll } : {}), ...(p.tv ? { tv: p.tv } : {}), archived: true,
     nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts, townId, money, crew]) => ({
       ...(crew !== undefined ? { crew } : {}),

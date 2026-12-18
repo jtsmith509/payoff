@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { THREE_SATURDAYS, type Attraction } from '@payoff/engine';
 import { SATURDAYS } from '../src/scenarios';
-import { answerFor, cardManagerProblems, counterOpen, gainWords, leadingLocal, tourSurplus, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, fullHouseLine, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
+import { answerFor, cardManagerProblems, counterOpen, gainWords, leadingLocal, tourSurplus, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, fullHouseLine, settlementRows, managerTerms, bookingTerms, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
 
 const C = loadPinnedConstants();
 const { world, scenario } = SATURDAYS.start(2, C, undefined, { economy: { version: 1 } });
@@ -15,9 +15,17 @@ const a = world.wrestlers[v]!.attraction!;
 
 describe('Three Saturdays at the Office', () => {
   it('says his terms and what a gate pays him', () => {
-    expect(termsText(THREE_SATURDAYS.deal)).toBe('$1,000 a date, plus 15% of each gate over $7,000');
+    expect(termsText(THREE_SATURDAYS.deal)).toBe('$1,000 a date plus 15% of each gate above $7,000');
     expect(feeFor(THREE_SATURDAYS.deal, 1_400_000)).toBe(100_000 + 105_000);
     expect(feeFor(THREE_SATURDAYS.deal, 500_000)).toBe(100_000);
+  });
+  it('prices the booking on the agreed split, even before a first-date counter is run', () => {
+    expect(bookingTerms(a, false)).toBe('$1,000 a date plus 15% of each gate above $7,000');
+    expect(bookingTerms(a, true)).toBe('$250 a date plus 30% above $7,000');
+    expect(bookingTerms({ ...a, countered: true, deal: a.counter! }, false)).toBe('$250 a date plus 30% above $7,000');
+    expect(bookingTerms({ ...a, worked: [25] }, true)).toBe(bookingTerms(a, false));
+    expect(managerTerms(a.manager!)).toMatch(/last date.*\$500.*3,500.*1\.6★/);
+    expect(feeFor(a.counter!, 1_400_000)).toBe(235_000);
   });
   it('asks only for what the draft changes, and Change reopens it', () => {
     const sats = world.saturdays!;
@@ -52,7 +60,7 @@ describe('Three Saturdays at the Office', () => {
   it('tells the results what was done and what his date took', () => {
     const name = (id: string) => (id === v ? 'Vane' : 'Pat');
     expect(visitorEventLine({ wrestlerId: v, towns: [{ week: 27, townIndex: 1 }], counter: true, deal: THREE_SATURDAYS.counter }, name, () => 'Millbrook'))
-      .toBe('Week 27\'s Saturday moved to Millbrook. The office took Vane\'s counteroffer: $250 a date, plus 30% of each gate over $7,000.');
+      .toBe('Week 27\'s Saturday moved to Millbrook. The office took Vane\'s counteroffer: $250 a date plus 30% above $7,000.');
     expect(visitorEventLine({ wrestlerId: v, local: 'p', agreed: true, fee: 50_000 }, name, () => '')).toBe('Vane\'s manager agreed to put Pat over, for $500.');
     expect(visitorDateLine('Vane', { townName: 'Harbor City', attendance: 4000, gate: 1_400_000, fee: 205_000, net: -10_000 }, 'her'))
       .toBe('Vane in Harbor City: 4,000 paid $14,000; her cut $2,050, and the office kept −$100 before production and travel.');

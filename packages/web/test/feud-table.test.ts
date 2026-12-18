@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Relationship, WeekCards } from '@payoff/engine';
-import { blockedStarts, startedThisWeek, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, validFeudDesk } from '../src/feud-table';
+import { classicField, classicNotice, needsEveryWeek, blockedStarts, startedThisWeek, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, validFeudDesk } from '../src/feud-table';
 import type { FeudScript } from '../src/plans';
 
 const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship => ({
@@ -205,14 +205,47 @@ describe('the Feuds screen when it has little to show (audit pass 2)', () => {
     expect(feudsEmpty({ running: 0, ended: 2, candidates: 3 })).toBe('ended-only');
     expect(feudsEmpty({ running: 1, ended: 0, candidates: 0 })).toBe('table');
   });
-  it('a feud eligible before the Classic names its date; at the Classic, or with no date, it says by December', () => {
-    const d = (wk: number) => (wk === 8 ? 'Feb. 23' : `wk ${wk}`);
-    expect(statusWords('december', 8, 48, d, 'by December')).toEqual(['Eligible Feb. 23', 'fresh-ok']);
-    expect(statusWords('december', 48, 48, d, 'by December')).toEqual(['Eligible by December', 'fresh-ok']);
-    expect(statusWords('december', null, 48, d, 'by December')).toEqual(['Eligible by December', 'fresh-ok']);
-    expect(statusWords('now', 8, 48, d, 'by December')).toEqual(['Eligible for a payoff', 'ready']);
-    expect(statusWords('late', 8, 48, d, 'by December')).toEqual(['Not eligible by December', 'stale']);
-    expect(statusWords('hold', 8, 48, d, 'by December')).toEqual(['On hold', 'peaking']);
+  const date = (wk: number) => wk === 43 ? 'Oct. 25' : 'Dec. 20';
+  it('names the first eligible show once, including the Classic, and distinguishes a feud ready today', () => {
+    expect(statusWords('december', 43, 51, date, 'by December')).toEqual(['First eligible Oct. 25', 'fresh-ok']);
+    expect(statusWords('december', 51, 51, date, 'by December')).toEqual(['First eligible Dec. 20', 'fresh-ok']);
+    expect(statusWords('now', 43, 51, date, 'by December')).toEqual(['Ready now · Next show Oct. 25', 'ready']);
+  });
+  it('gives holds, blocks and missed dates priority and invents no show', () => {
+    expect(statusWords('hold', 43, 51, date, 'by December')).toEqual(['On hold', 'peaking']);
+    expect(statusWords('blocked', 43, 51, date, 'by December')).toEqual(["Can't start yet", 'stale']);
+    expect(statusWords('late', 43, 51, date, 'by December')).toEqual(['Not eligible by December', 'stale']);
+    expect(statusWords('december', null, 51, date, 'by December')).toEqual(['Eligible by December', 'fresh-ok']);
+    expect(statusWords('now', null, 51, date, 'by December')).toEqual(['Ready now', 'ready']);
+    expect(statusWords('now', 51, 43, date, 'by the last show')).toEqual(['Ready now', 'ready']);
+  });
+});
+
+describe('the Classic shortlist', () => {
+  it('judges freshness at the show, ignoring a held or ineligible pair, an earlier show and a missing projection', () => {
+    const row = (stale: boolean, canEnd = true, status = 'now') => ({ status, path: [
+      { week: 47, canEnd: true, stale: false }, { week: 51, canEnd, stale },
+    ] });
+    const hot = row(false), late = row(true);
+    expect(classicField([hot, late, row(false, false), row(false, true, 'hold'), { status: 'now', path: [] }], 51))
+      .toEqual({ eligible: [hot, late], fresh: [hot], stale: [late] });
+  });
+  it('offers a start through its last possible week, only with a free pair, and dates the deadline from the minimum', () => {
+    const line = (now: number, minWeeks: number, canStart = true, fresh = 0) =>
+      classicNotice({ now, end: 51, minWeeks, canStart, fresh }, (wk) => `Week ${wk}`);
+    const none = 'No eligible feud will be fresh in December.';
+    expect(line(47, 4)).toBe(`${none} Start one by Week 47.`);
+    expect(line(47, 3)).toBe(`${none} Start one by Week 48.`);
+    expect(line(47, 4, false)).toBe(none);
+    expect(line(48, 4)).toBe(`${none} Too late to start a new feud for the Classic.`);
+    expect(line(48, 4, false, 1)).toBeNull();
+  });
+  it('asks for weekly booking only if qualification needs every remaining week', () => {
+    expect(needsEveryWeek({ start: 47, end: 51, built: 0, minWeeks: 4 })).toBe(true);
+    expect(needsEveryWeek({ start: 46, end: 51, built: 0, minWeeks: 4 })).toBe(false);
+    expect(needsEveryWeek({ start: 50, end: 51, built: 3, minWeeks: 4 })).toBe(true);
+    expect(needsEveryWeek({ start: 50, end: 51, built: 4, minWeeks: 4 })).toBe(false);
+    expect(needsEveryWeek({ start: 50, end: 51, built: 2, minWeeks: 4 })).toBe(false);
   });
 });
 

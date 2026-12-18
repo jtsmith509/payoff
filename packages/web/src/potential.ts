@@ -129,6 +129,17 @@ export function potentialText(x: Potential, level: Level, division?: Division): 
   return { grade: lo === hi ? lo : `${lo} to ${hi}`, progress: x.past || x.near ? word : a === b ? String(a) : `${a}–${b}` };
 }
 
+/** The Talent File gives the same read as the table. Keep progress in detail and label its 0–100 scale. */
+export function filePotential(p: Potential, level: Level, division?: Division): { line: string; detail: string } {
+  const { grade, progress } = potentialText(p, level, division);
+  const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+  const outlook = p.pace === 'little development ahead' ? 'Little room to improve' : cap(p.pace);
+  return {
+    line: `Potential ${grade.replaceAll('-', '−')} · ${outlook}.`,
+    detail: /^\d/.test(progress) ? `Progress ${progress} of 100.` : `Progress · ${cap(progress)}.`,
+  };
+}
+
 /** A sort key that follows what's shown: Hard sorts by the letter band only, so a tie inside a band leaks nothing. */
 export function potentialSortKey(x: Potential, level: Level, which: 'grade' | 'progress'): number {
   if (which === 'grade') return level === 'hard' ? bandRank(letterBand(x.peak)) : x.peak;

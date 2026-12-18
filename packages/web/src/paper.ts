@@ -125,6 +125,14 @@ export function latestCheck(book: PayBook | undefined, id: string): PayCheck | n
   return null;
 }
 
+/** After a reload the same numbered check is two objects. Keep its reasons, and any other checks, even on a tie. */
+export function fileChecks(book: PayBook | undefined, id: string): { latest: Keepsake | null; kept: readonly Keepsake[] } {
+  const check = latestCheck(book, id), kept = book?.keep[id] ?? [];
+  if (!check) return { latest: null, kept };
+  const same = kept.find(k => k.check.no === check.no && k.check.week === check.week && k.check.id === id);
+  return { latest: { check, why: same?.why ?? [] }, kept: kept.filter(k => k !== same) };
+}
+
 const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 function under1000(n: number): string {
