@@ -8630,13 +8630,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const kept = slot.length === 2 && pair.includes(slot[0]) && pair.includes(slot[1]);
     await page.click('#delegate-menu > summary');
     const opened = await page.isVisible('#complete-delegate');
+    // Wait for each layout before crossing back. Read the closed menu without the
+    // navigation shim, which can open the desk when a selector no longer matches.
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.raw.waitForSelector('.week-dock', { timeout: 5000 });
     const phone = await page.evaluate(() => document.scrollingElement.scrollWidth <= 390);
     await page.setViewportSize({ width: 1100, height: 900 });
-    // Crossing the phone width re-renders the page; Escape pressed before that settles lands on the page, not the menu.
-    await page.waitForTimeout(400);
+    await page.raw.waitForSelector('.week-dock', { state: 'detached', timeout: 5000 });
+    await page.raw.waitForSelector('#delegate-menu[open] > summary', { timeout: 5000 });
     await page.keyboard.press('Escape');
-    const escClosed = !(await page.$('#delegate-menu[open]')) && (await page.evaluate(() => document.activeElement?.classList.contains('dm-summary')));
+    const escClosed = await page.evaluate(() => !document.querySelector('#delegate-menu[open]') && document.activeElement?.classList.contains('dm-summary'));
     await page.click('#complete-delegate');
     await page.waitForSelector('#run-week', { timeout: 60000 });
     await page.click('#run-week');
@@ -14787,13 +14790,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await talentRow(page, first);
     const tall = await page.$eval(`#talent-sheet #turn-${first}`, (b) => Math.round(b.getBoundingClientRect().height)).catch(() => 0);
     const opened = { sheet: !!(await page.raw.$('dialog#talent-sheet[open]')), turn: await page.isVisible(`#turn-${first}`), rel: await page.isVisible(`#release-${first}`) };
+    // The native close event restores the row and returns focus on the next render.
+    const sheetClosed = () => page.raw.waitForSelector('#talent-sheet', { state: 'detached', timeout: 5000 });
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(200);
+    await sheetClosed();
     const esc = { sheet: !!(await page.raw.$('dialog#talent-sheet[open]')), focus: await page.evaluate(() => document.activeElement?.id) };
     await talentRow(page, first);
     await page.click(`#turn-${first}`);
     const turnedIn = { sheet: !!(await page.raw.$('dialog#talent-sheet[open]')), label: await page.textContent(`#turn-${first}`) };
     await page.click('#talent-sheet-close');
+    await sheetClosed();
     const turned = { ...turnedIn, line: await page.textContent(`#roster-board-row-${first} .pr-line`), focus: await page.evaluate(() => document.activeElement?.id) };
     // Underpaid on: the deal leads line 2; Raise is in the sheet.
     let under = null;
