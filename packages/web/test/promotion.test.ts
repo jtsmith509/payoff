@@ -80,8 +80,8 @@ describe('Promotion Mode', () => {
     expect(PROMOTION.over(a.scenario, { ...a.world, status: 'folded' } as World)).toBe(true);
     expect(PROMOTION.judge(a.scenario, { ...a.world, week: 416 } as World, [])).toMatchObject({ finished: true, won: false, goals: [] });
   });
-  it('is defined as the brief fixes it', () => {
-    expect(PROMOTION).toMatchObject({ id: 'promotion-1952', title: 'Promotion Mode', badge: 'Career', span: 'January 1, 1952 to January 1, 1960 · 416 weeks', pitch: 'The full game: build a territory from 1952 to 1960.', goals: 'scorecard', firstWeek: 1, lastWeek: 416, guide: true, drafts: true });
+  it('names the draft and keeps the eight-season Promotion Mode rules', () => {
+    expect(PROMOTION).toMatchObject({ id: 'promotion-1952', title: 'Promotion Mode', badge: 'Career', span: 'January 1, 1952 to January 1, 1960 · 416 weeks', premise: 'Pick your roster or take Stan’s picks. Build the territory over eight seasons.', startLabel: 'Go to the draft', goals: 'scorecard', firstWeek: 1, lastWeek: 416, guide: true, drafts: true });
   });
   it('lists Promotion Mode first in the Storylines menu and leaves the sandbox out', () => {
     const menu = SCENARIOS.filter(menuListed);
