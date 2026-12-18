@@ -1235,7 +1235,16 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 The owner copyedited the live game (the six storyline introductions, the eight tabs, booking, correspondence, the Courier and the endings). The main finding: the game often explains what the player can already see. Direction: a terse interface, an opinionated booker, personal letters and lively sportswriting.
 
-**Status:** §1, the six misleading lines, fixed in Version 231 (I364).
+**Status:** §1, the six misleading lines, fixed in Version 231 (I364). §2 (Home) and §5 (the card and the booker) done in Version 232 (I365), with the Ringside audit's A01, A02 and A05 (BACKLOG 100).
 
-**Open:** §2–9, the copy pass, planned with the owner in about three releases: Home and the card builder; the front door, story introductions, goals and endings; then letters and TV, the Roster, Feuds and Books, and the Courier. Wrestler copy keeps the pronoun rule (`pro(id)` or no pronoun).
+**Open:** release 2 is §3, §4 and §9 (the front door, story introductions, goals and endings; drop "How did that feel?", keep Send feedback in Settings); release 3 is §6, §7 and §8 (letters and TV, the Roster, Feuds and Books, the Courier). Wrestler copy keeps the pronoun rule (`pro(id)` or no pronoun).
 
+## 100. The Ringside audit: the next round (raised 2026-12-18)
+
+The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game simulates promoting wrestling far more completely than it simulates experiencing it. Its list runs A (small obstacles), B (one complete Saturday), C (complete the show), D (let an ending create the next decision) and E (larger bets, tag teams first).
+
+**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365).
+
+**Open, in the owner's order:** the rest of A (A03 Save As feedback scoped to the action, A04 the belt letter on Home, A06 the painted road sign and its tap areas); then B01–B03 and B05–B07 on the October card, then B04; B08, C, D and E after.
+
+**Regression case:** the October 25 card, which closed on three straight DQs. Keep it as a saved test for B01 and B02 (a quiet flag at 3 consecutive DQs, or 4 dirty wins and DQs in a five-bout span).
