@@ -16,6 +16,11 @@ export function renewalLine(r: RenewalCount): string {
   return `${current} · ${r.toCome === 1 ? 'Tonight needs' : `Last ${r.toCome} need to average`} ${need.toFixed(2)}${verdict}`;
 }
 
+/** An hour can run its second bout even when the first slot is empty. */
+export function airedBouts<T>(e: { bout: T | null; second?: T | null }): T[] {
+  return [e.bout, e.second].filter((m): m is T => m != null);
+}
+
 export type Finish = 'clean' | 'dirty' | 'dq' | 'draw';
 
 // Dropping the first bout still leaves the chosen interview and, on an hour, any second bout.

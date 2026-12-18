@@ -98,7 +98,7 @@ import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
 import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
-import { airNote, airSlot, LOCAL_SLOT_LABEL, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
+import { airedBouts, airNote, airSlot, LOCAL_SLOT_LABEL, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
 import { audienceText, recapNotes } from './recap-notes';
 import { signedFixed } from './signed';
@@ -2494,15 +2494,29 @@ function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
 function boutOutcome(rep: WeekReport, id: string, nm: (id: string) => string = nameOf): string | null {
   const ms = rep.nights.flatMap((n) => n.matches.filter((m) => m.id === id));
   if (!ms.length) return null;
+  const groups: MatchLine[][] = [];
+  for (const m of ms) {
+    const group = groups.find(runs => samePair(runs[0]!, m));
+    if (group) group.push(m);
+    else groups.push([m]);
+  }
+  return groups.map(group => pairOutcome(group, rep, id, nm, groups.length === 1)).join('. ');
+}
+
+/** One result and critic average per actual pairing. A substitution never inherits the original estimate. */
+function pairOutcome(ms: MatchLine[], rep: WeekReport, id: string, nm: (id: string) => string, onePair: boolean): string {
   const words = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
   const by = new Map<string, number>();
-  for (const m of ms) by.set(m.winner ?? '', (by.get(m.winner ?? '') ?? 0) + 1);
+  for (const m of ms) {
+    const result = m.winner ?? (m.finish === 'draw' ? 'draw' : 'no contest');
+    by.set(result, (by.get(result) ?? 0) + 1);
+  }
   const crit = ms.map((m) => m.critic).filter((x): x is number => x !== null);
   // The critic's stars and the booker's forecast, each named, so the two sources don't read as one (D159), and set
   // against each other on one basis (I207): the critic's average over the nights the bout ran, beside the booker's
   // pre-show range widened for how far a critic's stars swing over that many nights, with where the result landed.
   const fc = rep.forecast?.bouts?.[id], m1 = ms[0]!;
-  const sameBout = !!fc && (!fc.pair || [nm(fc.pair[0]), nm(fc.pair[1])].sort().join('|') === [m1.a, m1.b].sort().join('|'));
+  const sameBout = !!fc && (!fc.pair ? onePair : [nm(fc.pair[0]), nm(fc.pair[1])].sort().join('|') === [m1.a, m1.b].sort().join('|'));
   const avg = crit.length ? q4(crit.reduce((x, y) => x + y, 0) / crit.length) : 0;
   const cr = fc && sameBout && !blind() && crit.length ? criticRange(fc, crit.length) : null;
   // The recap gives the critic's stars, and the booker's estimate only when the result fell outside it (the owner's
@@ -2524,7 +2538,7 @@ function boutOutcome(rep: WeekReport, id: string, nm: (id: string) => string = n
     const fin = m0.finish === 'clean' ? 'clean' : m0.finish === 'dq' ? 'by DQ' : m0.finish === 'dirty' ? 'with a dirty finish' : m0.finish;
     return `${w} beat ${w === m0.a ? m0.b : m0.a} ${fin}${all}${stars}`;
   }
-  return `${[...by].map(([w, k]) => `${w || 'no contest'} ${k} of ${ms.length}`).join(', ')}${stars}`;
+  return `${m0.a} vs ${m0.b} · ${[...by].map(([w, k]) => `${w} ${k} of ${ms.length}`).join(', ')}${stars}`;
 }
 /**
  * One line for each owner decision that changed something this week (D133 L3), in the order they matter: a refusal's
@@ -2597,7 +2611,11 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
   const roster = calls ? rosterCallText({ hired: calls.hire ? [name(calls.hire)] : [], released: calls.release ? [name(calls.release)] : [] }) : null;
   if (roster) out.push({ kind: 'call', text: roster });
   const ep = rep.tv?.episode;
-  if (ep?.pickedBy === 'owner') out.push({ kind: 'call', text: `Channel 6: you aired ${ep.bout ? `${ep.bout.a} vs ${ep.bout.b}` : 'an interview only'} over the booker's pick.` });
+  if (ep?.pickedBy === 'owner' && rep.tv) {
+    const bouts = airedBouts(ep).map(m => `${m.a} vs ${m.b}`);
+    const picks = ep.interview ? [...bouts, `an interview with ${ep.interview.name}`] : bouts;
+    out.push({ kind: 'call', text: `${rep.tv.station} · You chose ${picks.length ? listNames(picks) : 'no bout or interview'}.` });
+  }
   const v = calls?.visitor ? own?.visitor : undefined;
   if (v?.counter) out.push({ kind: 'call', text: 'You took the manager\'s counter.' });
   for (const t of v?.towns ?? []) out.push({ kind: 'call', text: `You moved the week ${wkNo(t.week)} date to ${townAt(t.townIndex)}.` });
@@ -9764,15 +9782,16 @@ const airName = (tv: Television): string => tv.network?.name ?? tv.station.name;
 function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
   const e = t?.episode;
   if (!t || !e) return null;
-  const b = e.bout;
-  const boutText = b ? `${b.winner ? `${b.winner} over ${b.winner === b.a ? b.b : b.a}` : `${b.a} vs ${b.b}`}, ${FINISH_TEXT[b.finish] ?? b.finish}` : null;
-  const s2 = e.second, secondText = s2 ? `${s2.winner ? `${s2.winner} over ${s2.winner === s2.a ? s2.b : s2.a}` : `${s2.a} vs ${s2.b}`}, ${FINISH_TEXT[s2.finish] ?? s2.finish}` : null;
-  const aired = boutText ? `${boutText}${secondText ? `; ${secondText}` : ''}${e.interview ? `, and ${e.interview.name} talking` : ''}` : e.interview ? `no bout, an interview with ${e.interview.name}` : 'no bout and no interview';
+  const bouts = airedBouts(e);
+  const results = bouts.map(b => `${b.winner ? `${b.winner} over ${b.winner === b.a ? b.b : b.a}` : `${b.a} vs ${b.b}`}, ${FINISH_TEXT[b.finish] ?? b.finish}`);
+  const aired = results.length ? `${results.join(' · ')}${e.interview ? `, and ${e.interview.name} talking` : ''}`
+    : e.interview ? `no bout, an interview with ${e.interview.name}` : 'no bout and no interview';
+  const effect = bouts.length === 1 ? bouts[0]!.decisive ? ' · settled on the air' : ' · it builds' : '';
   // The Channel 6 review: what aired, how it drew against the station's bar, and one reason, before the money.
   return h('p', { class: 'tv-line', id }, ic('tv', 14), ' ', h('b', {}, `${t.station} aired ${aired}. `),
     // One flex item, so the colon stays with the audience on a wrapped line (Version 225).
     h('span', { class: 'tv-audience' }, h('span', { class: 'num' }, `Audience ${t.network ? e.audience.toFixed(1) : audienceText(e.audience, RENEW_BAR)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `),
-    h('span', { class: 'note' }, `${airNote(t.slot ?? airSlot(t.network ? game?.world.tv?.network?.slot.label : null, !!game?.world.bids), e.day, e.town)}${e.commentator ? ` · Commentator ${e.commentator}` : ''}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
+    h('span', { class: 'note' }, `${airNote(t.slot ?? airSlot(t.network ? game?.world.tv?.network?.slot.label : null, !!game?.world.bids), e.day, e.town)}${e.commentator ? ` · Commentator ${e.commentator}` : ''}${effect} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
 }
 /**
  * The week's station line, with the couple at home before it on a first broadcast or a slot's first interview (the
@@ -9795,6 +9814,11 @@ function tvWithParlor(r: WeekReport, prefix: string): HTMLElement | null {
 }
 /** The one reason an episode drew what it did (the Channel 6 review), from the station's own sum (D166). */
 function tvReason(e: NonNullable<WeekTv['episode']>): string {
+  if (e.second) {
+    const points = SECOND_BOUT * AUDIENCE.perStar * Math.max(0, e.second.stars ?? 0);
+    return `the second slot added ${Number(points.toFixed(2))} audience point${points === 1 ? '' : 's'} for ${starText(e.second.stars)}.`;
+  }
+  if (!e.bout && !e.interview) return 'neither a bout nor an interview aired.';
   const b = e.bout, star = b ? AUDIENCE.perStar * Math.max(0, b.stars ?? 0) : 0, talk = e.interview ? AUDIENCE.talk * e.interview.talk : 0;
   if (e.audience >= RENEW_BAR) {
     if (b && star >= talk) return `mostly the bout's ${starText(b.stars)} (${AUDIENCE.perStar} points a star).`;
@@ -11176,8 +11200,13 @@ function receipt(): ReceiptRow[] {
   const ownIds = g.mine?.week === g.world.week + 1 ? g.mine.ids : null;
   if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: ownIds ? ownIds.length > 0 : mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top${ownIds ? (ownIds.includes(cd.matches.at(-1)!.id) ? ' (you booked it)' : ' (the booker\'s, approved)') : ''}${((p) => (p ? `, ${p}` : ''))(plannedWords(cd.matches.at(-1)!))}, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`).join(' · ') });
   if (a.broadcast && g.world.tv) {
-    const b = a.broadcast, m = a.cards?.loop.matches.find((x) => x.id === b.matchId);
-    rows.push({ what: `${g.world.tv.station.name}`, key: 'broadcast', mine: mine('broadcast', b), detail: [m ? `air ${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}` : 'no bout', b.interview ? `${nameOf(b.interview)} talks` : 'no interview'].join(' · ') });
+    const b = a.broadcast;
+    const bouts = airedBouts({ bout: b.matchId, second: b.second ?? null }).flatMap(id => {
+      const m = a.cards?.loop.matches.find(x => x.id === id);
+      return m ? [`${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`] : [];
+    });
+    rows.push({ what: Cap(airName(g.world.tv)), key: 'broadcast', mine: mine('broadcast', b),
+      detail: [bouts.length ? `air ${listNames(bouts)}` : 'no bout', b.interview ? `${nameOf(b.interview)} talks` : 'no interview'].join(' · ') });
   }
   for (const [key, r] of Object.entries(a.refusals ?? {})) rows.push({ what: `Refusal by ${nameOf(key.split(':')[2])}`, key, mine: mine(key, r), detail: REFUSAL_WORDS(pro(key.split(':')[2] ?? ''))[r] ?? r });
   for (const [key, p] of Object.entries(a.recoveries ?? {})) rows.push({ what: 'Broken finish', key, mine: mine(key, p), detail: p.verify ? 'look into it first' : [p.storyAngle && 'story angle', p.suspendWeeks > 0 && `suspend ${p.suspendWeeks} weeks`, p.makeItRight && 'make it right with the town', p.fire && 'fire'].filter(Boolean).join(', ') || 'nothing' });
@@ -15508,7 +15537,8 @@ function boutFile(week: number, id: string, day?: string): HTMLElement {
   const final = !!game!.verdict && r === game!.reports.at(-1) && !r.folded;
   const decision = selected && !samePair(selected, all[0]!.m) ? undefined : r.decisions?.find(x => x.bout === id);
   const pick = decision?.kind === 'booker';
-  const call = pick ? null : decision?.text;
+  // Older saves can have one combined call for a match ID with a substitution.
+  const call = pick || runs.length !== all.length ? null : decision?.text;
   const same = runs.every(({ m }) => sameResult(m, first));
   const fin = (f: string) => FINISH_WORDS[f] ?? f;
   const nights = runs.length === 1 ? '' : runs.length < COUNT_WORDS.length ? ` on all ${COUNT_WORDS[runs.length]} nights` : ` on all ${runs.length} nights`;
@@ -16663,7 +16693,10 @@ function bidsPanel(): HTMLElement | null {
   const g = game!, w = g.world, b = w.bids, tv = w.tv, now = w.week + 1, mk = w.market;
   if (!b || screen !== 'play' || now > TV_BIDS.endWeek) return null;
   const net = tv?.network, ch = b.chosen;
-  const status = !ch ? `Sign by Week ${wkNo(b.deadline)} or stay with Channel 6. Deadline ${nightLabel(b.deadline, 'Sat')}.`
+  const pending = !ch && g.answers.owner?.bids?.accept;
+  const status = pending === 'local' ? 'You chose to stay with Channel 6.'
+    : pending ? `${Cap(offerName(pending))} · Starts ${weekLabel(now + 1, false)}`
+    : !ch ? `Sign by Week ${wkNo(b.deadline)} or stay with Channel 6. Deadline ${nightLabel(b.deadline, 'Sat')}.`
     : ch.offer === 'local' ? `${ch.answered ? 'You stayed' : 'The deadline passed, so you stayed'} with Channel 6: ${tv ? moneyText({ fee: tv.fee, production: tv.production }) : ''}.`
     : net && now >= (tv?.from ?? 0) ? `On ${net.name}: ${net.slot.label}, ${net.stations.length} stations, guaranteed to ${wkDated(tv!.until)}.`
     : `You took ${offerName(ch.offer)}'s offer: its first broadcast is week ${wkNo(ch.week + 1)}.`;

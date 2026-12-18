@@ -13192,7 +13192,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await continueRun(page);
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       await page.click('#delegate-run');
-      await page.waitForSelector('#results-next', { timeout: 120000 });
+      await page.waitForSelector('#results-screen', { timeout: 120000 });
       const prestige = await page.evaluate(() => (document.querySelector('header.topbar [data-stat="prestige"]')?.textContent ?? '').replace(/\s+/g, ' ').trim());
       return { wb: await weekButton(page), prestige };
     });
@@ -21151,6 +21151,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.click('#series-Wed');
     const substitute = await page.textContent('#bout-file #dialog-title');
     await page.keyboard.press('Escape');
+    // An older owner's saved recap covered all five nights under one ID, including Wednesday's substitute.
+    r.decisions = [{ kind: 'call', bout: r.nights[0].matches.at(-1).id, text: 'Your loop main event: Lefty Logan 5 of 5. Critic 3★ average.' }];
+    await load();
+    await page.raw.click('#series-Mon');
+    const original = await page.textContent('#bout-file');
+    await page.keyboard.press('Escape');
+    check(original.includes('4 nights') && !/5 of 5|Critic 3★/.test(original), 'a pair’s detail leaves the substitute out of the count and critic average');
     r.nights.pop();
     for (const n of r.nights.slice(2)) Object.assign(n.matches.at(-1), { b: 'Otto Rourke', ids: ['L', 'R'], winner: 'Otto Rourke', winnerId: 'R' });
     await load();
@@ -21202,6 +21209,63 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!first.compare && /Tickets \$[\d.]+ → \$[\d.]+ · [\d,]+ paid/.test(first.call) && /Week 41/.test(first.next)
       && second.compare === 'Compare visits' && / · [\d,]+ of [\d,]+/.test(second.review) && /Week 42/.test(second.next) && back.button === 'Back to this week ▶' && !back.paper && back.said === back.button && !errors.length,
       `price changes carry the crowd, Compare visits appears with history and the paper has one way back (${JSON.stringify({ first, second, back, errors })})`);
+    await ctx.close();
+  }
+  // 330. On Keystone the owner can drop the first bout and the interview and still air the second bout.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('label[for="bids-challenger"]');
+    await page.click('#confirm-owner');
+    await page.toStep('#bids-panel');
+    const accepted = await page.evaluate(() => document.querySelector('#bids-status')?.textContent ?? '');
+    check(accepted.includes('Keystone') && accepted.includes('Week 41') && !accepted.includes('Sign by'),
+      `after confirming Keystone, the networks panel gives its start without asking again (${accepted})`);
+    if (await page.raw.$('dialog.panel[open]')) await page.keyboard.press('Escape');
+    await toWeek(page);
+    await finishWeek(page);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#broadcast-second', { timeout: 60000 });
+    await page.click('#broadcast-second input:not(#bc-second-none)');
+    await page.click('#bc-speaker-none');
+    if (!await page.$eval('#broadcast-more', e => e.open)) await page.click('#broadcast-more summary');
+    await page.click('#bc-bout-none');
+    await page.click('#broadcast-air');
+    await page.waitForSelector('#run-week, #results-continue', { timeout: 60000 });
+    if (await page.raw.$('#run-week')) await page.click('#run-week');
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const tv = (await saved(page)).reports.at(-1).tv, ep = tv.episode;
+    const show = await page.evaluate(() => ({ call: document.querySelector('#fp-calls')?.textContent, results: document.querySelector('.tv-line')?.textContent }));
+    check(!ep.bout && ep.second && !ep.interview && /Keystone/.test(tv.station) && [show.call, show.results].every(text =>
+      text?.includes(tv.station) && text.includes(ep.second.a) && text.includes(ep.second.b) && !/no bout|an interview only/.test(text)) && !errors.length,
+      `the owner's calls and the rundown name Keystone and the second bout that actually aired (${JSON.stringify({ show, errors })})`);
+    await ctx.close();
+  }
+  // 331. Before the crew was kept, archived nights kept names but lost the match IDs. There is no evidence of a substitution.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#load-game');
+    await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures', 'promo-w415.json'));
+    await page.waitForSelector('#load-notice', { timeout: 120000 });
+    const slot = await pickSave(page, /promo-w415|Harbor City/);
+    await page.click(`#load-${slot}`);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-books');
+    await page.click('#books-bill-402');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const facts = await page.evaluate(() => ({
+      headline: document.querySelector('#sf-clip .sf-clip-head')?.textContent,
+      caption: document.querySelector('#sf-clip figcaption')?.textContent,
+      changes: document.querySelector('#sf-changes')?.textContent ?? '',
+    }));
+    check(facts.headline && !/off the bill/.test(facts.headline) && /Ray Zane/.test(facts.caption) && /Russ Jansen/.test(facts.caption) && !facts.changes && !errors.length,
+      `an archived paper with no bout IDs keeps Zane and Jansen on the bill (${JSON.stringify({ facts, errors })})`);
     await ctx.close();
   }
   await browser.close();

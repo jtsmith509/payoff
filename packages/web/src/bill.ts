@@ -113,10 +113,12 @@ export interface BillChange { id: string; was: [string, string]; now: [string, s
 export function billChanges(bill: ShowBill, rep: WeekReport | undefined): BillChange[] {
   const night = rep?.nights.find((n) => n.kind !== 'loop');
   if (!night || !bill.advertised) return [];
+  // Older packed reports kept the wrestlers but dropped bout IDs. A missing ID cannot prove a cancellation.
+  const keyed = night.matches.every(m => !!m.id);
   const out: BillChange[] = [];
   for (const b of bill.bouts) {
     const ran = night.matches.find((m) => m.id === b.id);
-    if (!ran) { out.push({ id: b.id, was: [b.a, b.b], now: null }); continue; }
+    if (!ran) { if (keyed) out.push({ id: b.id, was: [b.a, b.b], now: null }); continue; }
     const same = ran.ids ? ran.ids.every((x) => b.ids.includes(x)) : ran.a === b.a && ran.b === b.b || ran.a === b.b && ran.b === b.a;
     if (!same) out.push({ id: b.id, was: [b.a, b.b], now: [ran.a, ran.b] });
   }

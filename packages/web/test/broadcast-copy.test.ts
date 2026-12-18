@@ -1,13 +1,17 @@
 /** The broadcast desk's words (the text pilot, TEXT-PLAN §4): choices named by what they do, audiences against a target. */
 import { describe, expect, it } from 'vitest';
-import { type Episode, type Television, renewalCount } from '@payoff/engine';
-import { airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, LOCAL_SLOT_LABEL, reachText } from '../src/broadcast-copy';
+import { cents, type Episode, type Television, renewalCount } from '@payoff/engine';
+import { airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, LOCAL_SLOT_LABEL, reachText } from '../src/broadcast-copy';
 import { LOCAL_SLOT, slotStart } from '../src/bidspaper';
 
 describe('the broadcast desk', () => {
   it('keeps the trials out of the average and labels the target separately from the remaining need', () => {
     const episodes = [20, 21, 22, 23, 24, 25].map(week => ({ week, audience: week === 20 ? 8 : 21 } as Episode));
-    const tv = { status: 'pilot', from: 20, decide: 26, episodes } as Television;
+    const tv: Television = {
+      status: 'pilot', station: { name: 'Channel 6', callSign: 'WHCT', reach: {} }, offered: 19,
+      from: 20, review: 23, decide: 26, until: 52, production: cents(100), pilotFee: cents(50), fee: cents(125),
+      episodes, reviews: [], recognition: {},
+    };
     const count = (now: number) => renewalCount(tv, now)!;
     expect(trialLine(count(20))).toBe('Trial broadcast 1 · Ratings count from Week 21.');
     const renewed = renewalCount({ ...tv, status: 'renewed', rolling: true, reviews: [], until: 52 }, 40)!;
@@ -69,5 +73,14 @@ describe('the broadcast desk', () => {
     expect(counterLead({ recordWeek: true, accepted: true, counterOut: false })).toBeNull();
     expect(counterLead({ recordWeek: true, accepted: false, counterOut: true })).toBe('Your counter needs');
     expect(counterLead({ recordWeek: true, accepted: false, counterOut: false })).toBe('A counteroffer needs an audience of');
+  });
+});
+
+describe('the broadcast as aired', () => {
+  it('keeps both slots in order, including a second bout on its own', () => {
+    const a = { a: 'Sam Hale', b: 'Gil Boyle' }, b = { a: 'Logan', b: 'Rourke' };
+    expect(airedBouts({ bout: a, second: b })).toEqual([a, b]);
+    expect(airedBouts({ bout: null, second: b })).toEqual([b]);
+    expect(airedBouts({ bout: null })).toEqual([]);
   });
 });
