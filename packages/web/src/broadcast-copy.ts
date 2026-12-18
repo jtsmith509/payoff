@@ -1,9 +1,29 @@
 /** The broadcast desk's words (the text pilot, TEXT-PLAN §4). Pure, so the wording can be tested on its own. */
+import { AUDIENCE, JUDGED_EPISODES, RENEW_BAR, calendarWeek, type RenewalCount } from '@payoff/engine';
+
+/** A trial belongs to this pilot or season. The six counted broadcasts have their own average. */
+export const trialLine = (r: RenewalCount): string =>
+  `Trial broadcast ${r.auditions.length + 1} · Ratings count from Week ${calendarWeek(r.first).weekOfYear}.`;
+
+const AUDIENCE_MOST = AUDIENCE.base + AUDIENCE.perStar * 5 + AUDIENCE.decisive + AUDIENCE.talk + AUDIENCE.familiar;
+
+/** The station's renewal target stays fixed. What the broadcasts left must average can change every week. */
+export function renewalLine(r: RenewalCount): string {
+  const current = `${r.counted.length} of ${JUDGED_EPISODES} counted · Average ${r.average?.toFixed(2) ?? '—'} · Need ${RENEW_BAR.toFixed(2)}`;
+  if (r.need === null || !r.counted.length) return current;
+  const need = Math.max(0, r.need);
+  const verdict = need > AUDIENCE_MOST ? ' (out of reach)' : need <= AUDIENCE.base ? ' (only a collapse misses it)' : '';
+  return `${current} · ${r.toCome === 1 ? 'Tonight needs' : `Last ${r.toCome} need to average`} ${need.toFixed(2)}${verdict}`;
+}
+
 export type Finish = 'clean' | 'dirty' | 'dq' | 'draw';
 
-/** A choice named by what it does: a result on the air settles a pairing; a DQ or a draw keeps the rematch open. */
-export const choiceTitle = (finish: Finish | null): 'Settles a pairing' | 'Keeps the rematch open' | 'Interview only' =>
-  finish === null ? 'Interview only' : finish === 'clean' || finish === 'dirty' ? 'Settles a pairing' : 'Keeps the rematch open';
+// Dropping the first bout still leaves the chosen interview and, on an hour, any second bout.
+export function choiceTitle(finish: Finish | null, pick?: { interview: string | null; second?: string | null }): string {
+  if (finish) return finish === 'clean' || finish === 'dirty' ? 'Settles a pairing' : 'Keeps the rematch open';
+  if (pick?.second) return pick.interview ? 'Second bout and interview' : 'Second bout only';
+  return pick?.interview === null ? 'No bout or interview' : 'Interview only';
+}
 
 /** An audience range, and whether it reaches the counter week's target when there is one: short of, can reach, clears. */
 export function reachText(range: { low: number; high: number }, target: number | null): string {
@@ -17,11 +37,8 @@ export function reachText(range: { low: number; high: number }, target: number |
  * When the broadcast goes out (the TV audit): a station's goes out live on the loop card's night; a network's airs in its
  * Saturday slot, filmed on that night (kinescope: videotape came in 1956). `slot` is the network slot's label, null for a station's deal.
  */
-export const airWhen = (slot: string | null, day: string, town: string | null): string =>
-  slot ? `goes out ${slot}, filmed ${day}${town ? ` in ${town}` : ''}` : `goes out live ${day}${town ? ` from ${town}` : ''}`;
-/** The same in a week's results: "Live Mon from Harbor City", or "Filmed Mon in Harbor City for Saturday 7:00–8:00 p.m.". */
-export const airNote = (slot: string | null, day: string, town: string): string =>
-  slot ? `Filmed ${day} in ${town} for ${slot}` : `Live ${day} from ${town}`;
+export const airNote = (slot: string | null, day: string, town: string | null): string =>
+  slot ? `Filmed ${day}${town ? ` in ${town}` : ''} for ${slot}` : `Live ${day}${town ? ` from ${town}` : ''}`;
 
 /**
  * The counter week's target on the desk (the TV audit): none once the owner has taken an offer outright this week (the
@@ -29,12 +46,12 @@ export const airNote = (slot: string | null, day: string, town: string): string 
  */
 export function counterTarget(o: { recordWeek: boolean; accepted: boolean; counterOut: boolean }, bar: number): string | null {
   const lead = counterLead(o);
-  return lead ? `${lead}: ${bar.toFixed(1)} or better.` : null;
+  return lead ? `${lead} ${bar.toFixed(1)}${o.counterOut ? '' : ' or higher'} this week.` : null;
 }
 /** The counter's words without the bar, for the desk's target and Easy's plan alike: null outside a week that goes on the record. */
 export function counterLead(o: { recordWeek: boolean; accepted: boolean; counterOut: boolean }): string | null {
   if (!o.recordWeek || o.accepted) return null;
-  return o.counterOut ? 'This week\'s audience answers your counter' : 'This week\'s audience goes on the record a counter is judged by';
+  return o.counterOut ? 'Your counter needs' : 'A counteroffer needs an audience of';
 }
 
 /** The home station's slot in the Television Bids: the Courier lists it Saturday at 6:30 (bidspaper's LOCAL_SLOT). */

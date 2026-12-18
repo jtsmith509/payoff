@@ -159,7 +159,7 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .bc-stakes p + p { margin-top: 6px; }
 .bc-phase { display: grid; gap: 4px; }
 .bc-phase p { margin: 0; }
-#broadcast-status .label { display: inline; }
+.bc-risk { display: block; color: var(--ink); margin-top: 3px; }
 #broadcast-target { font-weight: 600; }
 details#broadcast-stakes > summary { cursor: pointer; font-weight: 600; }
 details#broadcast-stakes[open] > summary { margin-bottom: 6px; }
@@ -1932,7 +1932,16 @@ body:has(.settings) { background: #142337; }
 #visitor-dates th details { display: inline-block; font-weight: 400; }
 #visitor-dates th summary { list-style: none; cursor: pointer; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
 #visitor-dates th summary::-webkit-details-marker { display: none; }
-@media (max-width: 640px) { #visitor-dates th summary { width: 32px; height: 32px; } }
+@media (max-width: 640px) {
+  #visitor-dates th summary { width: 44px; height: 44px; }
+  #visitor-dates, #visitor-dates tbody { display: block; width: 100%; }
+  #visitor-dates tr { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: center; }
+  #visitor-dates tr:first-child th:last-child { grid-column: 2; }
+  #visitor-dates tr:first-child th:empty { display: none; }
+  #visitor-dates td:last-child { grid-column: 1 / -1; }
+  #visitor-dates select { width: 100%; min-width: 0; }
+  .bid-letter .link { min-height: 44px; }
+}
 #visitor-dates th details[open] { display: block; max-width: 28ch; }
 .plans-head { gap: 8px; align-items: baseline; }
 .plan-ask { display: grid; gap: 6px; }
@@ -2226,7 +2235,7 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 /* The price's note carries the numbers the price is set by (the target, the road's last visits, the hall's break-even
    house): it shows in full, and its row grows to fit (I287). */
 /* Saturday's price row and the new market's (the 0.57.0 review): each figure on its own line, never clipped. */
-.form-row > #price-now, .form-row > #sat-now, .form-row > #bids-market-help, .form-row > #bids-market-floor, .form-row > #bids-market-draw, .form-row > #bids-market-plan { display: block; -webkit-line-clamp: none; overflow: visible; }
+.form-row > #price-now, .form-row > #sat-now, .form-row > #bids-counter-help, .form-row > #bids-market-help, .form-row > #bids-market-floor, .form-row > #bids-market-draw, .form-row > #bids-market-plan { display: block; -webkit-line-clamp: none; overflow: visible; }
 #sat-details summary, #price-assumptions summary { cursor: pointer; }
 /* The new market's lines under its control (the 0.58.0 review): across the control's and the help's columns, not
    squeezed into the label's and the select's. */

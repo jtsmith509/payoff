@@ -46,8 +46,14 @@ export const visitorDraftOf = (ask: VisitorAsk): VisitorDraft => ({
   ...(ask.counter ? { counter: true } : {}), ...(ask.loss ? { loss: ask.loss.local } : {}),
 });
 
-/** His terms in one line: "$1,000 a date, plus 15% of each gate over $7,000". */
-export const termsText = (d: AttractionDeal): string => `${dollars(d.guarantee)} a date, plus ${Math.round(d.share * 100)}% of each gate over ${dollars(d.over)}`;
+export const termsText = (d: AttractionDeal, counter = false): string =>
+  `${dollars(d.guarantee)} a date plus ${Math.round(d.share * 100)}%${counter ? '' : ' of each gate'} above ${dollars(d.over)}`;
+
+/** The Cards see the Office's answer before the world records it, including on the first date itself. */
+export function bookingTerms(a: Attraction, takeCounter: boolean): string {
+  const changed = takeCounter && counterOpen(a);
+  return termsText(changed ? a.counter! : a.deal!, changed || a.countered);
+}
 
 /** What a gate pays him under these terms. */
 export const feeFor = (d: AttractionDeal, gate: number): number => attractionFee(d, gate as never);
@@ -98,7 +104,7 @@ export function visitorEventLine(p: { wrestlerId?: string; towns?: readonly Sat[
   const who = name(p.wrestlerId ?? '');
   const out: string[] = [];
   for (const t of p.towns ?? []) out.push(`Week ${calendarWeek(t.week).weekOfYear}'s Saturday moved to ${town(t.townIndex)}.`);
-  if (p.counter && p.deal) out.push(`The office took ${who}'s counteroffer: ${termsText(p.deal)}.`);
+  if (p.counter && p.deal) out.push(`The office took ${who}'s counteroffer: ${termsText(p.deal, true)}.`);
   if (p.local !== undefined) out.push(p.agreed ? `${who}'s manager agreed to put ${name(p.local)} over, for ${dollars(p.fee ?? 0)}.` : `${who}'s manager wouldn't put ${name(p.local)} over.`);
   return out.join(' ');
 }

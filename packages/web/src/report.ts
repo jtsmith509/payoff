@@ -367,7 +367,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
   // The Television Bids (D197): the counter, the answers and the new market's Saturday, in the order they happened.
   const offerOf = (id: string) => after.bids?.offers.find((o) => o.id === id);
   const bids = r.events.filter((e) => e.type.startsWith('tv_bid_')).map((e) => bidsEventLine(e.type, e.payload, (id) => offerOf(id)?.name ?? id,
-    (offer, term) => offerOf(offer)?.counters.find((c) => c.id === term)?.label ?? term, after.market?.name ?? 'the new market', (wk) => `week ${calendarWeek(wk).weekOfYear}`)).filter((x): x is string => !!x);
+    (offer, term) => offerOf(offer)?.counters.find((c) => c.id === term)?.label ?? term, after.market?.name ?? 'the new market', (wk) => `week ${calendarWeek(wk).weekOfYear}`, after.bids?.deadline)).filter((x): x is string => !!x);
   const last = r.events.filter((e) => e.type === 'title_change' || e.type === 'title_vacated').at(-1);
   const champ = !last ? undefined : { kind: last.type === 'title_change' ? 'new' as const : 'vacant' as const, name: last.type === 'title_change' ? nameIn(after, String(last.payload.to)) : null, title: String(last.payload.title ?? 'championship') };
   const titleChanges: TitleChange[] = r.events.filter((e) => e.type === 'title_change' && typeof e.payload.to === 'string' && e.payload.matchId !== undefined)
