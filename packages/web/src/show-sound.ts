@@ -14,8 +14,8 @@ export function setSound(on: boolean, store: Pick<Storage, 'setItem'> | null = t
   try { store?.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* this session only */ }
 }
 
-/** What the Sound switch in Settings covers (Small fixes 224): the match show's sounds and the desk's own. */
-export const SOUND_SETTING_TEXT = 'The bell, the crowd and the cues in the match show; the turnstile at the box office and the wire desk on a telegram.';
+/** The single switch for both the match show and the desk. */
+export const SOUND_SETTING_TEXT = 'Sound';
 
 /** A desk sound once a week's file, per game (Small fixes 224): true the first time this run and week are seen. */
 export function firstForWeek(seen: Set<string>, run: string, week: number): boolean {

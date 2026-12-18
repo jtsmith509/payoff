@@ -15,8 +15,8 @@ describe('the front end (BACKLOG 94 pass 1)', () => {
     }
   });
   it('names what Continue resumes', () => {
-    expect(continueLine('Harbor City Wrestling', 'Week 40, 1952', false)).toBe('Harbor City Wrestling — Week 40, 1952');
-    expect(continueLine('Harbor City Wrestling', 'Week 52, 1952', true)).toBe('Harbor City Wrestling — the final paper');
+    expect(continueLine('Harbor City Wrestling', 'Week 40, 1952', false)).toBe('Harbor City Wrestling · Week 40, 1952');
+    expect(continueLine('Harbor City Wrestling', 'Week 52, 1952', true)).toBe('Harbor City Wrestling · the final paper');
     expect(continueLine('Harbor City Wrestling', null, false)).toBe('Harbor City Wrestling');
   });
   it('lists this career\'s saves, newest first, slots only', () => {

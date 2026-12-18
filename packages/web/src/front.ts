@@ -12,8 +12,8 @@ export function campaignLength(firstWeek: number, lastWeek: number | undefined):
 
 /** The line under the title's Continue: the promotion and where the game stands. */
 export function continueLine(promotion: string, when: string | null, finished: boolean): string {
-  if (finished) return `${promotion} — the final paper`;
-  return when ? `${promotion} — ${when}` : promotion;
+  if (finished) return `${promotion} · the final paper`;
+  return when ? `${promotion} · ${when}` : promotion;
 }
 
 /** The saved slots of the running game (`current`, its run id), newest first; none when the game can't be told. */

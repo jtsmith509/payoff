@@ -151,11 +151,9 @@ describe('playDesk', () => {
   });
 });
 
-describe('the Sound setting (Small fixes 224)', () => {
-  it('names the desk\'s own sounds as well as the match show\'s', () => {
-    expect(SOUND_SETTING_TEXT).toMatch(/match show/);
-    expect(SOUND_SETTING_TEXT).toMatch(/turnstile/);
-    expect(SOUND_SETTING_TEXT).toMatch(/wire desk/);
+describe('the Sound setting (copy release 2)', () => {
+  it('labels the one switch for the match show and the desk without listing cues', () => {
+    expect(SOUND_SETTING_TEXT).toBe('Sound');
   });
 });
 

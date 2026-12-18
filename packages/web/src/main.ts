@@ -304,9 +304,9 @@ const dueReview = (): YearReview | null => (game ? reviewDue(game.reviews, game.
  */
 interface DifficultyEntry { id: Difficulty; title: string; description: string }
 const DIFFICULTIES: readonly DifficultyEntry[] = [
-  { id: 'easy', title: 'Easy · open books', description: 'Every projection, with its likeliest value and the money behind it. Good for learning.' },
-  { id: 'standard', title: 'Normal', description: 'Projections as ranges, only as sharp as your staff.' },
-  { id: 'hard', title: 'Hard · gut feel', description: 'No projections: letter grades, the booker\'s word and the results. You judge the rest.' },
+  { id: 'easy', title: 'Easy', description: 'Full forecasts and costs' },
+  { id: 'standard', title: 'Normal', description: 'Staff estimates in ranges' },
+  { id: 'hard', title: 'Hard', description: 'Grades and advice only' },
 ];
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
 const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
@@ -2999,7 +2999,7 @@ function goSetup(): void { startGate = ''; roomShort = false; chooseScenario(PRO
 /**
  * The title (D120, D217, D222): the painting with the cover on its plain right side, and the menu under PAYOFF in that
  * column; on a phone, a narrow window or over the flat art, painting, cover and menu stacked. Continue leads when there is
- * a game to resume and opens its card; nothing is printed under a button, and the fine print is behind Settings & info.
+ * a game to resume. Its save line sits just below the button. Settings holds the fine print.
  */
 function titleScreen(): HTMLElement[] {
   const saved = rejectedSave === null ? resumableSave() : null;
@@ -3028,26 +3028,24 @@ function titleScreen(): HTMLElement[] {
       h('div', { class: 'cover-col' },
         h('div', { class: 'cover' },
           h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
-          h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
-          h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.')),
+          h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff')),
         h('nav', { class: 'menu', 'aria-label': 'Main menu' },
           // The public demo (D176 B4): one action into a game, until there's one to continue.
           SITE_MODE === 'demo' && !saved ? h('div', { class: 'menu-item lead' },
             h('button', { class: 'primary', id: 'play-demo', title: `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`, onclick: playDemo }, ic('play', 16), 'Play Demo')) : null,
           saved ? h('div', { class: 'menu-item lead' },
             // Continue resumes at once (BACKLOG 94); only a save to rebuild on this version opens its card first.
-            h('button', { class: 'primary', id: 'continue', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue')) : null,
+            h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-what', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue'),
+            h('p', { class: 'note continue-what', id: 'continue-what' }, continueLine(infoParts(saved.info).promotion, whenText(saved.info), !!saved.info.finished))) : null,
           // The promotion a detour left (Promotion Mode §5.4), while Continue resumes something else.
           ((rp) => (rp && autosaveKey() !== PROMO_PREFIX + rp.id ? h('div', { class: 'menu-item lead' }, h('button', { id: 'return-promotion', onclick: () => backToPromotion(rp) }, ic('back', 16), `Back to ${rp.name} · Week ${rp.week}`)) : null))(returnPoint()),
           // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
           draft ? h('div', { class: 'menu-item lead' },
-            h('button', { class: saved ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draft.left >= 0 ? `${dollars(draft.left)} left` : `${dollars(-draft.left)} over`} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
+            h('button', { class: saved || SITE_MODE === 'demo' ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draft.left >= 0 ? `${dollars(draft.left)} left` : `${dollars(-draft.left)} over`} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
           // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
           h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: goLoad }, 'Load Game')),
           h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || draft ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
-          h('div', { class: 'menu-item title-more' }, h('button', { class: 'link', id: 'title-info', onclick: goSettings }, 'Settings')),
-          // The game Continue resumes, named under the menu (BACKLOG 94).
-          saved ? h('p', { class: 'note continue-what', id: 'continue-what' }, continueLine(infoParts(saved.info).promotion, whenText(saved.info), !!saved.info.finished)) : null))),
+          h('div', { class: 'menu-item title-more' }, h('button', { class: 'link', id: 'title-info', onclick: goSettings }, 'Settings'))))),
     rare.length ? h('div', { class: 'title-rare' }, rare) : null,
     // Beta testers' playtests and replies stay below the title.
     beta.length ? h('div', { class: 'title-beta' }, beta) : null)];
@@ -3066,14 +3064,14 @@ function settingsScreen(): HTMLElement[] {
     e.preventDefault();
     pick(SETTINGS_TABS[to]![0]);
   };
-  const sw = (id: string, name: string, on: boolean, note: string, flip: () => void) => h('div', { class: 'set-row' },
-    h('div', { class: 'set-text' }, h('span', { class: 'set-name', id: `${id}-name` }, name), h('span', { class: 'note', id: `${id}-note` }, note)),
-    h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': `${id}-note`, onclick: () => { flip(); focusAfter = id; render(); } },
+  const sw = (id: string, name: string, on: boolean, note: string | null, flip: () => void) => h('div', { class: 'set-row' },
+    h('div', { class: 'set-text' }, h('span', { class: 'set-name', id: `${id}-name` }, name), note ? h('span', { class: 'note', id: `${id}-note` }, note) : null),
+    h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': note ? `${id}-note` : null, onclick: () => { flip(); focusAfter = id; render(); } },
       h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
   const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
-    sw('sound-toggle', 'Sound', soundOn(), SOUND_SETTING_TEXT, () => setSound(!soundOn())),
+    sw('sound-toggle', SOUND_SETTING_TEXT, soundOn(), null, () => setSound(!soundOn())),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
-    h('p', { class: 'note' }, 'Kept in this browser.')]
+    h('p', { class: 'note' }, 'Saved in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
@@ -3085,7 +3083,7 @@ function settingsScreen(): HTMLElement[] {
     : settingsTab === 'credits' ? [h('div', { id: 'credits' },
       h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1.'),
       h('p', {}, 'Every name, promotion and event in the game is invented.'))]
-    : [h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')])];
+    : [h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Send feedback') : feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback', 'Send feedback'))];
   return [h('section', { class: 'settings', id: 'settings', 'aria-labelledby': 'settings-title' },
     h('div', { class: 'settings-head' },
       h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'settings-title', tabindex: -1 }, 'Settings'),
@@ -3184,7 +3182,7 @@ function infoLine(i: SaveInfo): string {
 }
 /** The facts infoLine joins, for the title's card (D222), which sets them out a line or two at a time. */
 function infoParts(i: SaveInfo): { promotion: string; scenario: string; difficulty: string; when: string | null; stage: string | null; territory: string | null } {
-  return { promotion: i.promotion ?? 'A promotion', scenario: scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', difficulty: DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal',
+  return { promotion: i.promotion ?? 'A promotion', scenario: scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', difficulty: DIFFICULTIES.find((x) => x.id === i.difficulty)?.title ?? 'Normal',
     when: whenText(i), stage: i.stage, territory: i.territory !== null ? `Territory ${i.territory}` : null };
 }
 /**
@@ -3443,7 +3441,7 @@ function saveAsDialog(): HTMLElement {
   const i = infoOf(parsed), p = infoParts(i), now = Date.now();
   const prof = src ? promotionProfile((parsed as { world?: { promotion?: Parameters<typeof promotionProfile>[0] } }).world?.promotion) : profile();
   const lvl = src ? ((parsed as { difficulty?: string }).difficulty ?? 'standard') : level();
-  const def = `${prof.shortName} · ${DIFFICULTIES.find((x) => x.id === lvl)?.title.split(' · ')[0] ?? 'Normal'} · ${whenText(i) ?? ''}`;
+  const def = `${prof.shortName} · ${DIFFICULTIES.find((x) => x.id === lvl)?.title ?? 'Normal'} · ${whenText(i) ?? ''}`;
   const typed = () => saveTyped ?? def;
   const noRoom = 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
   const done = (notice: string, saved = false) => {
@@ -3695,6 +3693,7 @@ const draftDivision = (pool: DraftPool, id: string) => divisionOf(pool.character
 
 function draftScreen(): HTMLElement[] {
   const d = drafting!, pool = d.pool, picks = [...d.picks].sort();
+  const drafter = pool.characters.find((c) => c.id === pool.staff.booker.id);
   const mixed = isMixed(pool);
   const { spent, left } = draftSpend(pool, picks);
   const problem = draftProblem(pool, picks);
@@ -3750,7 +3749,7 @@ function draftScreen(): HTMLElement[] {
       problem ? h('p', { class: 'msg bad', id: 'draft-problem' }, `${Cap(problem)}.`) : null,
       warnings.map((w) => h('p', { class: 'msg warn' }, w))) : null,
     h('div', { class: 'row draft-actions' },
-      h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker')); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), 'Booker\'s picks'),
+      h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker')); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
       h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
     h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table' },
       h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
@@ -3797,9 +3796,9 @@ function styleSetting(sc: ScenarioDef): HTMLElement {
   const choice = <T extends string>(id: string, legend: string, order: readonly T[], words: Readonly<Record<T, StyleWords>>, chosen: T, pick: (v: T) => void) =>
     h('fieldset', { class: 'setting style-choice' }, h('legend', { class: 'label' }, legend),
       h('div', { class: 'segmented seg-wrap', id }, order.map((x) => h('label', { class: `seg${chosen === x ? ' selected' : ''}`, for: `${id}-${x}` },
-        h('input', { type: 'radio', name: id, id: `${id}-${x}`, value: x, checked: chosen === x, 'aria-describedby': `${id}-what`, onchange: () => { pick(x); focusAfter = `${id}-${x}`; render(); } }),
+        h('input', { type: 'radio', name: id, id: `${id}-${x}`, value: x, checked: chosen === x, 'aria-describedby': words[chosen].what ? `${id}-what` : null, onchange: () => { pick(x); focusAfter = `${id}-${x}`; render(); } }),
         h('span', {}, words[x].name)))),
-      h('p', { class: 'note', id: `${id}-what` }, words[chosen].what));
+      words[chosen].what ? h('p', { class: 'note', id: `${id}-what` }, words[chosen].what) : null);
   return h('div', { class: 'stack style-setting', id: 'style-setting' },
     choice('feature-style', 'What you feature', FEATURE_ORDER, FEATURE_WORDS, setup.style.featureStyle, (v) => { setup.style = { ...setup.style, featureStyle: v }; }),
     choice('roster-style', 'How you build the roster', ROSTER_ORDER, ROSTER_WORDS, setup.style.rosterStyle, (v) => { setup.style = { ...setup.style, rosterStyle: v }; }));
@@ -3812,8 +3811,8 @@ function chooseScenario(x: ScenarioDef): void {
   if (!x.style) setup.style = x.defaultStyle ?? { featureStyle: 'balanced', rosterStyle: 'mixed' };
 }
 /**
- * New Game's catalog (BACKLOG 94 pass 1): every campaign as a numbered row, A year from scratch first and the storylines
- * under one "· Beta" label, each with its length. The rows are plain radios, so the arrows choose as radios do. The chosen
+ * New Game's catalog (BACKLOG 94 pass 1): every campaign as a numbered row, Promotion Mode first and the storylines
+ * under one label, each with its length. The rows are plain radios, so the arrows choose as radios do. The chosen
  * campaign's detail sits right after its row: beside the list from 900px up, under its row on a phone (as Load Game's poster).
  */
 function campaignCatalog(sc: ScenarioDef, detail: HTMLElement): HTMLElement {
@@ -3824,11 +3823,11 @@ function campaignCatalog(sc: ScenarioDef, detail: HTMLElement): HTMLElement {
     h('span', { class: 'cg-num', 'aria-hidden': 'true' }, String(n).padStart(2, '0')),
     h('span', { class: 't' }, x.title),
     h('span', { class: 'cg-len' }, campaignLength(x.firstWeek, x.lastWeek)),
-    h('span', { class: 'pitch' }, gate ?? x.pitch)); };
+    gate ? h('span', { class: 'pitch' }, gate) : null); };
   const order = SCENARIOS.filter(menuListed);
   const items: HTMLElement[] = [];
   order.forEach((x, i) => {
-    if (i === 1) items.push(h('p', { class: 'label cg-sub' }, 'Or start from a storyline · Beta'));
+    if (i === 1) items.push(h('p', { class: 'label cg-sub' }, 'Storylines'));
     items.push(row(x, i + 1));
     if (x.id === sc.id) items.push(detail);
   });
@@ -3837,7 +3836,7 @@ function campaignCatalog(sc: ScenarioDef, detail: HTMLElement): HTMLElement {
 }
 /** Promotion Mode's feature list (spec §5.1): what this promotion opens with, earned and not. Each row is a glyph and words, never colour alone. */
 function featureList(): HTMLElement {
-  const rows = featureRows(winsNow(), (d) => DIFFICULTIES.find((x) => x.id === d)?.title.split(' · ')[0] ?? Cap(d));
+  const rows = featureRows(winsNow(), (d) => DIFFICULTIES.find((x) => x.id === d)?.title ?? Cap(d));
   return h('section', { class: 'feature-list', 'aria-labelledby': 'feature-list-title' },
     h('h4', { class: 'label', id: 'feature-list-title' }, 'This promotion opens with'),
     h('ul', { id: 'feature-list' }, rows.map((r) => h('li', { class: r.ok ? 'ok' : 'no' },
@@ -3855,8 +3854,12 @@ function setupScreen(): HTMLElement[] {
   const custom = setup.seedText.trim() !== '';
   const last = lastTerritory();
   const sc = SCENARIOS.find((x) => x.id === setup.scenarioId) ?? SCENARIOS[0]!;
+  // Stan books the standard territory. Use the role until a custom draft exists to avoid generating a roster per keystroke.
+  const introduction = () => sc.drafts && chosenTerritory() !== CHALLENGE_TERRITORY ? sc.premise.replace('Stan’s', 'the booker’s') : sc.premise;
+  const premise = h('p', { class: 'lead' }, introduction());
   const onSeed = (e: Event) => {
     setup.seedText = (e.target as HTMLInputElement).value;
+    premise.textContent = introduction();
     setupError = '';
     const err = document.getElementById('seed-error'), line = document.getElementById('territory-choice');
     if (err) { err.hidden = true; err.textContent = ''; }
@@ -3878,22 +3881,25 @@ function setupScreen(): HTMLElement[] {
       raw(scenarioScene(sc), `feature-art${firstReveal(`newgame:${sc.id}`) ? ' pv-anim' : ''}`),
       h('div', { class: 'feature-copy' },
         h('p', { class: 'label', id: 'scenario-badge' }, sc.era),
-        h('h3', { class: 'event-title', id: 'scenario-title', tabindex: -1 }, sc.title),
-        h('p', { class: 'challenge' }, sc.challenge))),
+        h('h3', { class: 'event-title', id: 'scenario-title', tabindex: -1 }, sc.title))),
     h('div', { class: 'feature-body' },
-      h('p', { class: 'lead' }, sc.description),
+      premise,
       h('p', { class: 'note span' }, Cap(sc.span)),
       sc.id === PROMOTION.id ? featureList() : null,
-      h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
+      h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'),
+        sc.requirement ? h('p', {}, h('b', {}, sc.requirement)) : null,
+        sc.requiredGate ? [h('p', {}, sc.requiredGate), h('p', {}, h('b', {}, 'Also meet one target'), ' by the Classic.')] : null,
+        sc.goals === 'scorecard' ? sc.victory.map((v) => h('p', {}, v)) : h('ul', {}, sc.victory.map((v) => h('li', {}, v))),
+        sc.schedule ? h('div', { class: 'note' }, sc.schedule.map((line) => h('div', {}, line))) : null)),
     h('div', { class: 'ng-setup' },
-      // Career setup, always in view: the level (its meaning for screen readers only), the philosophy, the guide.
+      // Career setup, always in view: the level (the chosen explanation visible), the philosophy, the guide.
       h('section', { class: 'career-setup stack', 'aria-labelledby': 'career-setup-title' },
         h('h4', { class: 'label', id: 'career-setup-title' }, 'Career setup'),
         h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
           h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
             h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
-            h('span', {}, x.title.split(' · ')[0]!)))),
-          DIFFICULTIES.map((x) => h('span', { class: 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title}. ${x.description}`))),
+            h('span', {}, x.title)))),
+          DIFFICULTIES.map((x) => h('span', { class: x.id === setup.difficulty ? 'note level-description' : 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title} · ${x.description}`))),
         STYLE_ON ? styleSetting(sc) : null,
         h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
           h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time')))),
@@ -4906,7 +4912,7 @@ function feedbackContext(): FeedbackContext {
     : view === 'home' && step?.kind === 'decision' ? `home/${step.decision.kind}` : view;
   return { build: BUILD_STAMP, scenario: g?.scenario.id ?? null, difficulty: g ? level() : null, seed: g?.world.identity.seed ?? null, week: g ? g.world.week + 1 : null, screen: where, assignment: testId };
 }
-const contextLine = (c: FeedbackContext): string => [`build ${c.build}`, c.scenario ? scenarioTitle(c.scenario) ?? c.scenario : null, c.difficulty ? DIFFICULTIES.find((x) => x.id === c.difficulty)?.title.split(' · ')[0] ?? c.difficulty : null,
+const contextLine = (c: FeedbackContext): string => [`build ${c.build}`, c.scenario ? scenarioTitle(c.scenario) ?? c.scenario : null, c.difficulty ? DIFFICULTIES.find((x) => x.id === c.difficulty)?.title ?? c.difficulty : null,
   c.seed !== null ? `territory ${c.seed}` : null, c.week !== null ? `week ${c.week}` : null, c.screen, c.assignment ? `playtest ${c.assignment}` : null].filter(Boolean).join(' · ');
 /** The feedback form, while it's open: what's typed survives redraws. */
 let feedback: { text: string; attach: boolean; status: 'idle' | 'sending' | 'sent' | 'failed'; error?: string; ctx: FeedbackContext; question?: string; back: string } | null = null;

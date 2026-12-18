@@ -812,7 +812,7 @@ async function scratchRun(page) {
 }
 async function newRun(page, territory) {
   await page.click('#new-game');
-  // New Game opens on A year from scratch (D225): these checks play Road to December, so they choose it from the menu.
+  // New Game opens on Promotion Mode (D236): these checks play Road to December, so they choose it from the menu.
   await page.click('#scenario-road-to-december');
   if (territory !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(territory)); }
   await page.click('#start-scenario, #start-promotion');
@@ -1606,15 +1606,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#new-game');
     const fresh0 = { cont: !!(await page.$('#continue')), primary: await page.getAttribute('#new-game', 'class'), text: await page.textContent('.title-screen'),
       inView: await page.$eval('#new-game', (b) => b.getBoundingClientRect().bottom <= window.innerHeight), width: await page.evaluate(() => document.documentElement.scrollWidth) };
-    check(!fresh0.cont && /primary/.test(fresh0.primary) && /Every feud\. Every card\. Every crowd\./.test(fresh0.text) && !/1950/.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
-      `${scheme}: a fresh launch shows PAYOFF, the line, and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
+    check(!fresh0.cont && /primary/.test(fresh0.primary) && /Payoff/.test(fresh0.text) && !/Every feud\./.test(fresh0.text) && !/1950/.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
+      `${scheme}: a fresh launch shows PAYOFF and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
     await page.click('#new-game');
     const setup = { focus: await page.evaluate(() => document.activeElement?.id), opens: (await page.isChecked('#scenario-promotion-1952')) && (await page.$$('#campaigns label.campaign')).length === 7, checked: (await page.click('#scenario-road-to-december'), await page.isChecked('#scenario-road-to-december') && (await page.textContent('#scenario-title')) === 'Road to December'), territory: await page.textContent('#territory-choice'),
       badge: await page.textContent('.cg-sub'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
     await page.click('.victory summary');
     const victory = await page.$$eval('.victory li', (els) => els.length);
-    check(setup.focus === 'setup-title' && setup.opens && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta/.test(setup.badge) && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
-      `${scheme}: New Game focuses its heading, opens on A year from scratch and offers Road to December among the storylines (Beta) with territory 2 and Normal of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
+    check(setup.focus === 'setup-title' && setup.opens && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && setup.badge === 'Storylines' && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
+      `${scheme}: New Game focuses its heading, opens on Promotion Mode and offers Road to December among the storylines with territory 2 and Normal of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
     await page.click('#advanced summary');
     await page.fill('#seed', '9');
     await page.click('#back-to-title');
@@ -5666,7 +5666,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `a Harbor City Saturday: the arena before the show beside a bill with both faces, then inside it a sold-out house, every seat filled and a row standing at the rail, against the hall's seats; a dated photo; a still for reduced motion, and a still after a reload (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still, again })})`);
     await ctx.close();
   }
-  // 73. New Game (D154): each scenario shows its picture once, as one scene with its title over it; the challenge is up
+  // 73. New Game (D154): each scenario shows one scene and its title, in the selected row on phones; the premise is up
   // front; Start says where it goes; the difficulty is one row with the chosen level explained under it, and each level
   // carries its own description; the scene is drawn at a whole number of screen pixels per scene pixel; the text over the
   // art keeps at least 4.5:1 against every pixel behind it; the bulbs come up and the snow settles once, and a redraw
@@ -5702,15 +5702,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const art = document.querySelector('.detail .feature-art svg'), title = document.getElementById('scenario-title'), start = document.querySelector('#start-scenario, #start-promotion');
       const sr = r(start), hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
       return { pictures: document.querySelectorAll('.setup svg[role="img"]').length, listArt: document.querySelectorAll('#campaigns label.campaign svg').length,
-        title: title.textContent, challenge: document.querySelector('.feature-copy .challenge')?.textContent, start: start.textContent,
+        title: title.textContent, premise: document.querySelector('.feature-body .lead')?.textContent, start: start.textContent,
         overlap: r(title).top < r(art).bottom && r(title).bottom > r(art).top, startInView: sr.top >= 0 && sr.bottom <= window.innerHeight && !!hit && start.contains(hit),
-        pitches: [...document.querySelectorAll('.campaign .pitch')].map((e) => e.textContent), note: !!document.getElementById('difficulty-note'), level: document.querySelector('#difficulty input:checked')?.value,
+        lengths: [...document.querySelectorAll('.campaign .cg-len')].map((e) => e.textContent), note: document.querySelector('.level-description')?.innerText, level: document.querySelector('#difficulty input:checked')?.value,
         described: [...document.querySelectorAll('#difficulty input')].map((i) => document.getElementById(i.getAttribute('aria-describedby'))?.textContent ?? ''),
         segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, scale: r(art).width / art.viewBox.baseVal.width, artH: r(art).height,
         snow: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationName, snowRuns: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationIterationCount,
         snowSecs: parseFloat(window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationDuration), width: document.documentElement.scrollWidth };
     });
-    const contrast = async () => ({ title: await worstContrast(page, '#scenario-title'), challenge: await worstContrast(page, '.feature-copy .challenge'), badge: await worstContrast(page, '#scenario-badge') });
+    const contrast = async () => ({ title: await worstContrast(page, tag === 'phone' ? '.campaign.selected .t' : '#scenario-title'),
+      premise: await worstContrast(page, '.feature-body .lead'), badge: await worstContrast(page, tag === 'phone' ? '.campaign.selected .cg-len' : '#scenario-badge') });
     // The sandbox is what New Game opens on (D225): its scene is the one revealed first.
     const sandbox0 = { ...(await look()), contrast: await contrast() };
     await page.click('#scenario-road-to-december');
@@ -5735,14 +5736,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 7
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.lengths.length === 7 && x.lengths.every((l) => /^\d+ weeks$/.test(l))
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
-    check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 3.25★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
-      && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && !road.note && !sandbox.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.snow === 'none'
-      && sandbox.title === 'Promotion Mode' && /Start promotion/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-promotion-1952' && road.pitches.some((x) => /December closing in/.test(x))
+    check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /The Lamplight Classic is in December\. You need a feud that can fill the hall\./.test(road.premise) && /Start Road to December/.test(road.start)
+      && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && road.note === 'Normal · Staff estimates in ranges' && sandbox.note === road.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.snow === 'none'
+      && sandbox.title === 'Promotion Mode' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-promotion-1952' && /Pick your roster or take Stan’s picks/.test(sandbox.premise)
       && field.ok && still === 'none' && errors.length === 0,
-      `${tag}: New Game shows one scene per scenario, title over it in readable contrast, the challenge up front, Start in view and named for where it goes, levels in one row with no visible description (described for screen readers), motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
+      `${tag}: New Game shows one scene per scenario, the title and premise in readable contrast, Start in view and named for where it goes, levels in one row with the selected description visible, motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
     await ctx.close();
   }
   // 74. Personal deals (D156, D157; salary step 2), on personal deals (the default since D175): Road to December under economy 1 holds one authored
@@ -8373,7 +8374,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       house: document.querySelector('#end-house')?.textContent ?? '', star: document.querySelector('#end-star')?.textContent ?? '', champ: document.querySelector('#end-champion')?.textContent ?? '' }));
     await ctx.close();
     const vetName = (start.vet.match(/^(.+) is the veteran/) ?? [])[1] ?? '?', proName = (start.pro.match(/^(.+) is the newcomer/) ?? [])[1] ?? '?';
-    check(ng.title === 'The Vacant Belt' && ng.feature === 'feud' && ng.roster === 'mixed' && sandbox === 'balanced' && ng.victory.length === 3 && /\$7,000/.test(ng.victory[1]) && /Star Power 500/.test(ng.victory[2])
+    check(ng.title === 'The Vacant Belt' && ng.feature === 'feud' && ng.roster === 'mixed' && sandbox === 'balanced' && ng.victory.length === 3 && /\$7,000/.test(ng.victory[1]) && /500 Star Power/.test(ng.victory[2])
       && /^.+ has gone to the .+ office, and the Heavyweight Championship is vacant\./.test(start.belt) && /The books: January's sold out at \$1\.50 for \$6,000; February's sold out at \$1\.25 for \$5,000; and March's sold out at \$1\.00 for \$4,000\./.test(start.belt) && /each cut took less money for the same house/.test(start.belt)
       && /is the veteran who does business, Star Power \d+/.test(start.vet) && /is the newcomer worth building, Star Power \d+/.test(start.pro)
       && start.goals.length === 3 && /Crown a new champion/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /Star Power 500/.test(start.goals[2]) && /^To April's Saturday ?4 wk$/.test(start.mast) && /Feud-first/.test(start.style)
@@ -9034,7 +9035,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toWeek(page);
     await page.waitForSelector('#visitor-panel');
     const panel = await page.textContent('#visitor-panel');
-    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. The manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
+    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 3 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. The manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
       && /^The money: \$[\d,]+ over three full Harbor City houses without the star \(\$[\d,]+\)$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
       && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from the star\. Whoever shares/.test(start.booker) && seeTerms === 'visitor-counter'
       && start.goals.length === 3 && /To the first date/.test(start.mast) && start.counter && start.dates === 4
@@ -9350,7 +9351,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const mail42 = await page.$$eval('[id^="inbox-bids-"]', (es) => es.map((e) => e.id));
       await toWeek(page);
       const s = await saved(page);
-      check(/Two networks want your telecast/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
+      check(/The Television Bids/.test(entry) && /12 weeks/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
         && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && /Port Adair not reached/.test(office.market[0]) && /Port Adair, \w+: its Saturday can be booked once you sign/.test(office.market[1]) && /Port Adair not reached/.test(office.market[2]) && office.prio === 'bids'
         && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Money: \$26,500 net/.test(office.money)
         && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
@@ -14344,7 +14345,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const hero = document.querySelector('.title-hero .title-art-wrap svg');
       return {
         w: window.innerWidth, sw: document.documentElement.scrollWidth, h1s: document.querySelectorAll('h1').length,
-        hero: r(hero), text: ['.kicker', '#title-word', '.tagline'].map((s) => text(document.querySelector(`.title-hero ${s}`))),
+        hero: r(hero), text: ['.kicker', '#title-word'].map((s) => text(document.querySelector(`.title-hero ${s}`))),
         h1: r(document.getElementById('title-word')),
         load: r(document.getElementById('load-game')).bottom, ng: r(document.getElementById('new-game')).bottom,
         first: r(document.querySelector('.menu button')).bottom,
@@ -15242,8 +15243,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(phone.below && phone.beforeNext && phone.width <= 390 && errors.length === 0, `at 390 px the poster opens under its row (${JSON.stringify(phone)})`);
     await ctx.close();
   }
-  // 247. New Game as a campaign catalog (BACKLOG 94 pass 1): seven numbered rows, A year from scratch first, the storylines
-  // under one "Or start from a storyline · Beta" label, each with its length; the arrows choose a row as radios do;
+  // 247. New Game as a campaign catalog (BACKLOG 94 pass 1): seven numbered rows, Promotion Mode first, the storylines
+  // under one "Storylines" label, each with its length; the arrows choose a row as radios do;
   // Advanced is closed until a bad territory number opens it; a game in progress still asks before it's replaced; and on
   // a phone the chosen campaign opens under its row with nothing scrolling sideways.
   {
@@ -15258,7 +15259,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         road: len('road-to-december'), sandbox: len('promotion-1952'), menu: !!document.getElementById('story-menu'), advancedOpen: document.getElementById('advanced')?.open ?? null,
         kicker: document.getElementById('scenario-badge')?.textContent ?? '', cols: (() => { const d = document.getElementById('campaign-detail')?.getBoundingClientRect(); const r = rows[0]?.getBoundingClientRect(); return !!d && !!r && d.left >= r.right; })() };
     });
-    check(cat.radios === 7 && /^promotion mode$/i.test(cat.first) && cat.nums === '01 02 03 04 05 06 07' && cat.sub === 1 && /Or start from a storyline · Beta/.test(cat.subText) && !cat.beta
+    check(cat.radios === 7 && /^promotion mode$/i.test(cat.first) && cat.nums === '01 02 03 04 05 06 07' && cat.sub === 1 && /Storylines/.test(cat.subText) && !cat.beta
       && /^\d+ weeks$/.test(cat.road) && cat.sandbox === '416 weeks' && !cat.menu && cat.advancedOpen === false && cat.kicker === 'The 1950s' && cat.cols && errors.length === 0,
       `New Game lists seven numbered campaigns beside the chosen one, the storylines under one label (${JSON.stringify(cat)})`);
     // Start, the one primary, is in the window on a laptop without scrolling (the final review: a detail that clipped
@@ -15350,9 +15351,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(phone.sw <= phone.cw && back.focus === 'title-info' && !back.settings && !back.dialog && errors.length === 0, `Back returns to the title's Settings link; no sideways scroll at 390 px (${JSON.stringify({ phone, back })})`);
     await ctx.close();
   }
-  // 249. Continue resumes at once (BACKLOG 94 pass 1): the title names the game under the menu ("Harbor City Wrestling —
+  // 249. Continue resumes at once (BACKLOG 94 pass 1): the title names the game under Continue ("Harbor City Wrestling ·
   // Week N, 1952"), one click on Continue reaches Home with no card ever opened, and only a save that must be rebuilt on
-  // this version opens the card, with its rebuild note. The menu and the line under it carry no dotted strings.
+  // this version opens the card, with its rebuild note. Only the save line uses a middle dot.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
@@ -15360,7 +15361,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.reload();
     await page.waitForSelector('#continue');
     const what = ((await page.$eval('#continue-what', (e) => e.textContent).catch(() => '')) ?? '').trim();
-    const dots = await page.evaluate(() => [...document.querySelectorAll('.title-screen .menu, #continue-what')].map((e) => e.textContent).filter((t) => t.includes(' · ')));
+    const together = await page.$eval('#continue', (b) => b.nextElementSibling?.id === 'continue-what' && b.getAttribute('aria-describedby') === 'continue-what');
+    const dots = await page.evaluate(() => [...document.querySelectorAll('.title-screen .menu button')].map((e) => e.textContent).filter((t) => t.includes(' · ')));
     const popup = await page.getAttribute('#continue', 'aria-haspopup');
     await page.evaluate(() => { window.__cardSeen = false; new window.MutationObserver(() => { if (document.getElementById('continue-menu')) window.__cardSeen = true; }).observe(document.body, { childList: true, subtree: true }); });
     await page.click('#continue');
@@ -15375,8 +15377,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const rebuild = card && await page.isVisible('#continue-rebuild');
     const cardDots = card ? await page.$eval('#continue-menu-detail', (e) => [...e.querySelectorAll('p')].map((p) => p.textContent).filter((t) => t.includes(' · '))) : ['no card'];
     await ctx.close();
-    check(/^Harbor City Wrestling — Week \d+, 1952$/.test(what) && dots.length === 0 && popup === null && home && !cardSeen && card && rebuild && cardDots.length === 0 && errors.length === 0,
-      `Continue resumes at once with the game named under the menu, and only a save to rebuild opens its card (${JSON.stringify({ what, dots, popup, home, cardSeen, card, rebuild, cardDots, errors })})`);
+    check(/^Harbor City Wrestling · Week \d+, 1952$/.test(what) && together && dots.length === 0 && popup === null && home && !cardSeen && card && rebuild && cardDots.length === 1 && cardDots[0] === what && errors.length === 0,
+      `Continue resumes at once with the game named under the button, and only a save to rebuild opens its card (${JSON.stringify({ what, together, dots, popup, home, cardSeen, card, rebuild, cardDots, errors })})`);
   }
   // 250. Save As as a save screen (BACKLOG 94 pass 1): a small poster of the game, New save, and this career's saves to save
   // over (newest first; another game's saves never listed), asking first; Replace keeps the slot's name, and a browser
@@ -15500,7 +15502,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the home screen on a laptop: calls and tiles beside the night, all on the first screen; the takeover one strip; the main event's call only on the big panel (at 900 px and on a phone too) (${JSON.stringify({ at1440, opened, at1280, at900, phoneWhere, phoneRow, errors })})`);
   }
   // 226. New Game opens on Promotion Mode (D225, kept by BACKLOG 94 pass 1, Promotion Mode release 1): it is chosen, its Start
-  // reading "Start promotion"; every press of New Game opens on it again; the booking style follows the scenario (The Vacant
+  // reading "Go to the draft"; every press of New Game opens on it again; the booking style follows the scenario (The Vacant
   // Belt is open here because the record holds a First Champion win); and on a phone no campaign scrolls sideways.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -15527,7 +15529,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const phone = [];
     for (const id of ids) { await page.click(`#${id}`); const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })); if (w.sw > w.iw + 1) phone.push({ id, ...w }); }
     await ctx.close();
-    check(first.title === 'Promotion Mode' && first.start === 'Start promotion' && first.checked === 'scenario-promotion-1952' && ids.length === 7 && ids[0] === 'scenario-promotion-1952'
+    check(first.title === 'Promotion Mode' && first.start === 'Go to the draft' && first.checked === 'scenario-promotion-1952' && ids.length === 7 && ids[0] === 'scenario-promotion-1952'
       && again.title === 'Promotion Mode' && again.checked === 'scenario-promotion-1952' && style.ok && phone.length === 0 && errors.length === 0,
       `New Game opens on Promotion Mode every time, the style follows the scenario, and no campaign scrolls sideways on a phone (${JSON.stringify({ first, ids, again, style, phone, errors })})`);
   }
@@ -18733,7 +18735,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const detour = { checked: await page.$eval('input[name="scenario"]:checked', (i) => i.id), title: await page.textContent('#scenario-title'), noList: !(await page.$('#feature-list')) };
     check(/✓ Television, touring stars, the December budget · open to every promotion for now/.test(zero.list) && /✗ Championships · Win The First Champion to bring titles to your next promotion/.test(zero.list)
       && zero.footer === 'Wins after today apply to your next promotion.' && zero.first === 'Promotion Mode' && zero.title === 'Promotion Mode' && !zero.sandboxRow
-      && zero.beltAria === 'true' && zero.beltDisabled && /Needs a win in The First Champion/.test(zero.beltText) && zero.start === 'Start promotion' && zero.storyline === 'Play a storyline first'
+      && zero.beltAria === 'true' && zero.beltDisabled && /Needs a win in The First Champion/.test(zero.beltText) && zero.start === 'Go to the draft' && zero.storyline === 'Play a storyline first'
       && detour.checked === 'scenario-road-to-december' && detour.title === 'Road to December' && detour.noList && errors.length === 0,
       `New Game opens on Promotion Mode with the feature list, Championships not yet open, The Vacant Belt locked (${JSON.stringify({ zero, detour, errors })})`);
     // A First Champion win in the record: the row reads earned, and The Vacant Belt can be chosen and started.
@@ -18799,7 +18801,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // 301. Each promotion keeps its own autosave (Promotion Mode release 1). A sandbox autosave in the story's key moves beside
   // the promotions at boot and plays on its own rules; starting a promotion touches no other key; a second promotion is
   // listed beside the first, and Continue opens the one last played; a second tab on a promotion gets the other-tab
-  // refusal; with storage full, Start promotion says there is no room and nothing is deleted.
+  // refusal; with storage full, Go to the draft says there is no room and nothing is deleted.
   {
     const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'sandbox-year-0.68.0.json'), 'utf8');
     // The story's own key, passed in (a check's reads of it by name follow the game last played, see shimResults).
@@ -18896,7 +18898,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const otherOk = !(await other.$('#reload-tab'));
     check(weekNow > 0 && otherOk && errors.length === 0, `a second tab on one promotion stops the tab left behind with Reload, and the newer week stands (week index ${weekNow})`);
     await other.close();
-    // 5. Storage full: Start promotion says there is no room, offers Export and Load Game, and no key is removed.
+    // 5. Storage full: Go to the draft says there is no room, offers Export and Load Game, and no key is removed.
     const full = await fresh(browser);
     await full.page.evaluate(([k, text]) => localStorage.setItem(k, text), [STORY, fixture]);
     await full.page.reload();
@@ -18916,7 +18918,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const stillListed = await full.page.$$eval('#slot-list .save-row', (rows) => rows.length);
     await full.ctx.close();
     check(/There isn't room in this browser for a new promotion\./.test(room.text) && room.title === 'New game' && !room.draft && room.exportBtn && room.loadBtn && JSON.stringify(keysBefore) === JSON.stringify(keysAfter) && !!download && stillListed === 1 && full.errors.length === 0,
-      `with storage full, Start promotion stays on New Game with the room message, Export and Load Game, and removes no key (${JSON.stringify({ room, kept: keysBefore.length === keysAfter.length, download: !!download, stillListed, errors: full.errors })})`);
+      `with storage full, Go to the draft stays on New Game with the room message, Export and Load Game, and removes no key (${JSON.stringify({ room, kept: keysBefore.length === keysAfter.length, download: !!download, stillListed, errors: full.errors })})`);
     // 6. The room asked for is small now: a promotion starts beside a Road autosave that holds three backups.
     const road = await fresh(browser);
     await newRun(road.page);
@@ -20313,6 +20315,64 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await ctx.close();
     check(!bad.length && !errors.length, `the clean finish counts as yours only when you keep it on delegation (${JSON.stringify(bad)}, ${errors})`);
+  }
+  // 319. Copy release 2. The title, Settings, the career and one introduction for each story, in both schemes.
+  for (const scheme of ['light', 'dark']) {
+    const { page, ctx, errors } = await fresh(browser);
+    const bad = [];
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 320, height: 760 });
+    if (await page.$('.tagline')) bad.push('tagline');
+    await page.click('#title-info');
+    const options = await page.innerText('#settings-options');
+    if (!/Saved in this browser\./.test(options) || await page.$('#sound-toggle-note')) bad.push('options');
+    await page.click('#tab-feedback');
+    if ((await page.textContent('#feedback-title')) !== 'Send feedback' || !(await page.getAttribute('#feedback-title', 'href'))?.startsWith('mailto:')) bad.push('feedback');
+    await page.click('#settings-back');
+    await page.click('#new-game');
+    if (!await page.isChecked('#scenario-promotion-1952') || !await page.isDisabled('#scenario-vacant-belt') ||
+      !/1952 to January 1, 1960/.test(await page.innerText('#campaign-detail')) || !/Booker’s choice/.test(await page.innerText('#feature-style')) ||
+      /thumb on the scale|belt is vacant/.test(await page.innerText('#campaign-detail'))) bad.push('career');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '9');
+    if (/Stan/.test(await page.innerText('.feature-body .lead'))) bad.push('wrong booker');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-booker', { timeout: 60000 });
+    if ((await page.textContent('#draft-booker')).trim() !== 'Otto’s picks') bad.push('draft booker');
+    await page.click('#draft-back');
+    await page.click('#seed-clear');
+    if (!/Stan’s picks/.test(await page.innerText('.feature-body .lead'))) bad.push('standard booker');
+    for (const [id, copy] of [['easy', 'Easy · Full forecasts and costs'], ['hard', 'Hard · Grades and advice only'], ['standard', 'Normal · Staff estimates in ranges']]) {
+      await page.click(`#difficulty-${id}`);
+      if (!(await page.innerText('.setting.level')).includes(copy)) bad.push(id);
+    }
+    await page.click('#feature-style-feud');
+    if (!/feud/.test((await page.$eval('#feature-style-what', (e) => e.textContent).catch(() => '')))) bad.push('style');
+    await page.evaluate(() => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: { 'first-champion': { story: 'first-champion', at: Date.UTC(2026, 11, 17), difficulty: 'standard', rulesVersion: 'x' } } })));
+    await page.reload();
+    await page.click('#new-game');
+    const stories = ['road-to-december', 'first-champion', 'channel-6', 'vacant-belt', 'three-saturdays', 'tv-bids'];
+    for (const width of [320, 390, 430, 1100]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [index, id] of stories.entries()) {
+        await page.click(`#scenario-${id}`);
+        if (!(await page.$eval('.victory', (e) => e.open))) await page.click('.victory summary');
+        const story = await page.evaluate(() => {
+          const q = (s) => document.querySelector(s);
+          const premise = q('.feature-body .lead')?.textContent;
+          return { len: q('.campaign.selected .cg-len').textContent, rules: q('.victory').innerText,
+            titles: [...document.querySelectorAll('.campaign.selected .t, #scenario-title')].filter((e) => e.getBoundingClientRect().width > 1).length,
+            one: !!premise && q('#campaigns').textContent.split(premise).length === 2 && !q('.feature-copy .challenge'),
+            fits: document.documentElement.scrollWidth <= window.innerWidth && document.querySelectorAll('#campaign-detail button.primary').length === 1 &&
+              [...document.querySelectorAll('.campaign')].every((e) => e.getBoundingClientRect().height >= 44) };
+        });
+        if (!story.one || !story.fits || story.titles !== (width < 900 ? 1 : 2) || story.len !== [12, 12, 38, 8, 6, 12][index] + ' weeks' ||
+          !story.rules.includes(index < 4 ? 'All three.' : index === 4 ? 'Any one in Week 28' : 'Required in Week 51') ||
+          (id === 'tv-bids' && !/full house[\s\S]+Also meet one target[\s\S]+\$26,500/.test(story.rules))) bad.push([id, width, story]);
+      }
+    }
+    await ctx.close();
+    check(!bad.length && !errors.length, `${scheme}: Settings keeps Send feedback, Promotion Mode keeps its locks and each story gives its premise once with the rules before Start (${JSON.stringify(bad.slice(0, 3))}, ${errors})`);
   }
   await browser.close();
   server.close();

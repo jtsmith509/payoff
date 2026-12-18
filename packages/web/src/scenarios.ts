@@ -9,10 +9,10 @@ import {
   CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix, withTvMarket,
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays,
-  TV_BIDS, judgeTelevisionBids, startTelevisionBids, OFFER_TERMS, SLOTS, MARKET_TOWN,
+  TV_BIDS, judgeTelevisionBids, startTelevisionBids, MARKET_TOWN,
   type DraftPool, type Economy, type CareerFeature, type CareerOpening, careerOpening, CAREER_LAST_TURN, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate, type SettledTune,
 } from '@payoff/engine';
-import { yearName } from './civil';
+import { dayDate, saturdayOf, yearName } from './civil';
 
 /** A sandbox run's draft, kept in its save (D135 S2). */
 export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true; /** The run opened with a vacant championship (D138, engine 0.19.0); runs drafted before it rebuild without one. */ title?: true; /** A promotion's career record as it was created (Promotion Mode, D236): features, last turn and story window, kept in its save so a rebuild never changes them (decision 4, §6.4). */ careerRecord?: CareerOpening; /** Saves from release 1's earlier builds kept only the earned features: read as release 1's opening (`releaseOneOpening`). */ career?: CareerFeature[] }
@@ -23,11 +23,12 @@ export interface ScenarioDef {
   readonly badge: string;
   readonly era: string;
   readonly span: string;
-  readonly description: string;
-  /** One line under the scenario's name in New Game's list: what you're taking on (D154). */
-  readonly pitch: string;
-  /** The challenge in one line, up front on the feature; the exact terms stay under "Victory conditions" (D154). */
-  readonly challenge: string;
+  /** One introduction on the selected story, with the exact terms under Victory conditions. */
+  readonly premise: string;
+  readonly requirement?: string;
+  readonly schedule?: readonly string[];
+  /** The Classic has to clear this gate as well as one of the listed targets. */
+  readonly requiredGate?: string;
   /** What the start button says (D154): "Start Road to December", or "Go to the draft" when the run opens with one. */
   readonly startLabel: string;
   /** What New Game screen lists under "Victory conditions" (a scorecard's scenario lists what it scores). */
@@ -122,17 +123,21 @@ export const runIdentity = (seed: number, c: Constants) => ({ seed, scenarioId: 
 /** The bars a new game is judged on: a new game starts under the hall rules (D198), the admission rules (D199), the finishes rules (D207), the feud rules (D209), the promo rules (D211) and the promo ends (D218), so its goals are theirs (I276); the move rules are parked (D203). */
 export const NEW_GAME = { halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true } as const;
 const NEW_ROAD = barsOf(ROAD_TO_DECEMBER, NEW_GAME);
+const TOUR = barsOf(THREE_SATURDAYS, NEW_GAME);
+const BIDS_BARS = barsOf(TV_BIDS, NEW_GAME);
+const money = (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0 })}`;
+const count = (n: number) => n === 3 ? 'three' : n === 6 ? 'six' : String(n);
+const saturday = (week: number) => dayDate(saturdayOf(week));
 
 export const ROAD: ScenarioDef = {
   id: ROAD_TO_DECEMBER.id, title: ROAD_TO_DECEMBER.title, badge: 'Beta scenario', era: 'The 1950s', span: 'October to December, year one',
-  description: 'Take over a territory in October. Build toward December\'s biggest show and finish the year ahead.',
-  pitch: 'Take over an established territory with December closing in.',
-  challenge: `Fill the hall. Deliver a ${NEW_ROAD.blowoffStars}★ feud payoff. Finish ahead.`,
+  premise: 'The Lamplight Classic is in December. You need a feud that can fill the hall.',
   startLabel: `Start ${ROAD_TO_DECEMBER.title}`,
+  requirement: 'All three.',
   victory: [
-    `Blow off a feud at the December tentpole (week 51) in a match rated ${NEW_ROAD.blowoffStars}★ or better. The official rating counts, not the critic's.`,
-    NEW_ROAD.houseShare >= 1 ? 'Sell out the tentpole.' : `Draw ${Math.round(100 * NEW_ROAD.houseShare)}% of the house at the tentpole.`,
-    'End the year with more cash than you started with.',
+    NEW_ROAD.houseShare >= 1 ? `Sell out the Week ${ROAD_TO_DECEMBER.endWeek} Classic (${saturday(ROAD_TO_DECEMBER.endWeek)}).` : `Draw ${Math.round(100 * NEW_ROAD.houseShare)}% of the house at the Classic (${saturday(ROAD_TO_DECEMBER.endWeek)}).`,
+    `Book a feud payoff rated at least ${NEW_ROAD.blowoffStars} official stars on that card.`,
+    'Finish with more cash than you started with.',
   ],
   goals: 'verdict',
   firstWeek: ROAD_TO_DECEMBER.startWeek,
@@ -152,14 +157,18 @@ export const ROAD: ScenarioDef = {
  */
 export const FIRST: ScenarioDef = {
   id: FIRST_CHAMPION.id, title: FIRST_CHAMPION.title, badge: 'Beta scenario', era: 'The 1950s', span: 'April to June, year one',
-  description: 'Take over a territory in April that sells tickets but has never had a champion. Announce a belt at the April Saturday, crown its first champion in May, and in June put it on the line in a first defense worth the name.',
-  pitch: 'Found a championship and crown its first champion.',
-  challenge: 'Announce the belt. Crown a champion. Deliver the first defense.',
+  premise: 'Harbor City’s never had a champion. Crown one in May. The first defense is in June.',
   startLabel: `Start ${FIRST_CHAMPION.title}`,
+  requirement: 'All three.',
+  schedule: [
+    `Week ${FIRST_CHAMPION.announceWeek} · Announce · ${saturday(FIRST_CHAMPION.announceWeek)}`,
+    `Week ${FIRST_CHAMPION.crownWeek} · Crown · ${saturday(FIRST_CHAMPION.crownWeek)}`,
+    `Week ${FIRST_CHAMPION.defenseWeek} · Defend · ${saturday(FIRST_CHAMPION.defenseWeek)}`,
+  ],
   victory: [
-    'Crown the first champion. A title is won only on a clean or a dirty finish: a DQ, a draw or a no contest leaves it vacant.',
-    `On the June Saturday (week ${FIRST_CHAMPION.defenseWeek}), put the title on the line in a match rated ${barsOf(FIRST_CHAMPION, NEW_GAME).defenseStars}★ or better. A new champion that night counts, if the match delivers.`,
-    'End with more cash than you started with.',
+    'Crown the first champion.',
+    `Book a June title defense worth at least ${barsOf(FIRST_CHAMPION, NEW_GAME).defenseStars} official stars. A June title change counts.`,
+    'Finish above opening cash.',
   ],
   goals: 'verdict',
   firstWeek: FIRST_CHAMPION.startWeek,
@@ -175,14 +184,13 @@ export const FIRST: ScenarioDef = {
 /** Wrestling on Channel 6 (D166, D172): a television pilot on Harbor City's circuit, January to September. */
 export const CHANNEL6: ScenarioDef = {
   id: CHANNEL_SIX.id, title: CHANNEL_SIX.title, badge: 'Beta scenario', era: 'The 1950s', span: 'January to September, year one',
-  description: `Run a territory on live gates until Channel 6 offers a weekly pilot in March. From April it carries one bout and one interview live from your loop card each week, free to every home its signal reaches. It renews on its audience at the end of June, or it passes. Either way, September's big show still has to sell.`,
-  pitch: 'Put wrestling on television without giving the house away.',
-  challenge: 'Win the station. Keep the cash. Sell the September big show.',
+  premise: 'Channel 6 wants a match and an interview every week. Give away too much and September’s gate could suffer.',
   startLabel: `Start ${CHANNEL_SIX.title}`,
+  requirement: 'All three.',
   victory: [
-    `Earn Channel 6's renewal. At the end of June (week ${CHANNEL_SIX.decideWeek}) it judges the pilot's last ${JUDGED_EPISODES} broadcasts: an average audience of ${RENEW_BAR} or better renews it.`,
-    `The September big show (week ${CHANNEL_SIX.endWeek}) grosses $${(barsOf(CHANNEL_SIX, NEW_GAME).houseGate / 100).toLocaleString('en-US')} or more.`,
-    'End with more cash than you started with.',
+    `Earn renewal with a ${RENEW_BAR.toFixed(2)} average over the last ${count(JUDGED_EPISODES)} broadcasts, Weeks ${CHANNEL_SIX.decideWeek - JUDGED_EPISODES + 1}–${CHANNEL_SIX.decideWeek} (${saturday(CHANNEL_SIX.decideWeek - JUDGED_EPISODES + 1)} to ${saturday(CHANNEL_SIX.decideWeek)}).`,
+    `Gross at least ${money(barsOf(CHANNEL_SIX, NEW_GAME).houseGate)} at the Week ${CHANNEL_SIX.endWeek} show (${saturday(CHANNEL_SIX.endWeek)}).`,
+    'Finish above opening cash.',
   ],
   goals: 'verdict',
   firstWeek: CHANNEL_SIX.startWeek,
@@ -200,17 +208,15 @@ export const CHANNEL6: ScenarioDef = {
  * belt vacant after three Saturdays at falling prices. Two Saturdays to crown a champion the crowd will pay to see: a
  * reliable veteran, or a prospect worth building. The booking philosophy is the player's, Harbor City's own to start.
  */
-const money = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
 export const VACANT: ScenarioDef = {
   id: VACANT_BELT.id, title: VACANT_BELT.title, badge: 'Beta scenario', era: 'The 1950s', span: 'April and May, year one',
-  description: 'Take over a territory in April whose champion just jumped to another office, leaving the belt vacant. The office has been cutting the Saturday price to fill the hall. You have a veteran who does business and a prospect worth building: crown one of them, or someone else, by May\'s Saturday, and make the crowd pay to see him.',
-  pitch: 'Crown a new champion and stop the Saturday slide.',
-  challenge: 'Crown a champion. Stop the slide. Make the champion a star.',
+  premise: 'Your champion left for another promotion. You’ve been cutting ticket prices to fill the hall. Who can bring the gate back up?',
   startLabel: `Start ${VACANT_BELT.title}`,
+  requirement: 'All three.',
   victory: [
-    `Crown a new champion by May's Saturday (week ${VACANT_BELT.endWeek}). A title is won only on a clean or a dirty finish: a DQ, a draw or a no contest leaves it vacant.`,
-    `May's Saturday grosses ${money(VACANT_BELT.houseGate)} or more.`,
-    `The champion has Star Power ${VACANT_BELT.starPower} or more after May's Saturday.`,
+    `Have a champion by the end of the Week ${VACANT_BELT.endWeek} show (${saturday(VACANT_BELT.endWeek)}).`,
+    `Take at least ${money(VACANT_BELT.houseGate)} at that gate.`,
+    `Finish the show with a champion at ${VACANT_BELT.starPower} Star Power or higher.`,
   ],
   goals: 'verdict',
   firstWeek: VACANT_BELT.startWeek,
@@ -228,18 +234,15 @@ export const VACANT: ScenarioDef = {
  * offering three Saturdays in a row for a guarantee and a share of the gate. Decide what the territory has when he
  * leaves: money, a local star, or a second Saturday town. Judged on the Saturday after his last date.
  */
-const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const SATURDAYS: ScenarioDef = {
   id: THREE_SATURDAYS.id, title: THREE_SATURDAYS.title, badge: 'Beta scenario', era: 'The 1950s', span: 'June and July, year one',
-  description: `Take over Harbor City in June. A nationally known wrestler's tour has a gap, and the star's manager offers three Saturdays in a row: ${money(THREE_SATURDAYS.deal.guarantee)} a date plus ${pct(THREE_SATURDAYS.deal.share)} of the gate over ${money(THREE_SATURDAYS.deal.over)}. The name alone fills a hall. Decide what the territory should have when the tour moves on: more money, a local star, or a second Saturday town. One Saturday after his last date settles it.`,
-  pitch: 'A national star for three Saturdays. What stays behind?',
-  challenge: 'Cash in, build a local, or open a town.',
+  premise: 'A national star has three Saturdays free. Who’ll draw a crowd on the fourth?',
   startLabel: `Start ${THREE_SATURDAYS.title}`,
+  requirement: `Any one in Week ${THREE_SATURDAYS.endWeek} · ${saturday(THREE_SATURDAYS.endWeek)}`,
   victory: [
-    `Any one of three, judged on the Saturday after the tour (week ${THREE_SATURDAYS.endWeek}):`,
-    `Money: the star's dates net ${money(barsOf(THREE_SATURDAYS, NEW_GAME).money)} more after the star's cut than ${THREE_SATURDAYS.dates.length} full Harbor City houses at the old price.`,
-    `A local star: a local who faced the star on one of the tour dates headlines that Saturday, ${barsOf(THREE_SATURDAYS, NEW_GAME).starGain} Star Power up on the takeover, before ${barsOf(THREE_SATURDAYS, NEW_GAME).starHouse.toLocaleString('en-US')} or more.`,
-    `A town: one of the tour dates was in Millbrook, and that Saturday runs there before ${barsOf(THREE_SATURDAYS, NEW_GAME).townHouse.toLocaleString('en-US')} or more.`,
+    `After the visitor’s cut, beat ${count(THREE_SATURDAYS.dates.length)} full Harbor City houses at the original price by at least ${money(TOUR.money)}.`,
+    `Or have a local who faced the visitor gain at least ${TOUR.starGain} Star Power since takeover and headline the return before ${TOUR.starHouse.toLocaleString('en-US')} or more.`,
+    `Or run one of the visitor’s dates in Millbrook and draw at least ${TOUR.townHouse.toLocaleString('en-US')} there on the return.`,
   ],
   goals: 'verdict',
   firstWeek: THREE_SATURDAYS.startWeek,
@@ -260,16 +263,14 @@ export const SATURDAYS: ScenarioDef = {
  */
 export const BIDS: ScenarioDef = {
   id: TV_BIDS.id, title: TV_BIDS.title, badge: 'Beta scenario', era: 'The 1950s', span: 'October to December, year one',
-  description: `Channel 6 has renewed your Saturday telecast, and in October two networks write for it. ${OFFER_TERMS.challenger.name.replace(/^the /, 'The ')} offers an early hour (${SLOTS.hour.label}) on three stations in your towns, ${OFFER_TERMS.challenger.weeks} weeks guaranteed. ${OFFER_TERMS.network.name.replace(/^the /, 'The ')} offers a late half-hour (${SLOTS.late.label}) on a dozen stations, ${OFFER_TERMS.network.weeks} weeks, and one of them reaches ${MARKET_TOWN.name}, a city where you've never run. Take one, counter one term first, or stay local. What you put on the air decides as much as which letter you sign, and the December Classic still has to sell.`,
-  pitch: 'Two networks want your telecast. Sign one, or stay local.',
-  challenge: 'Choose the deal. Choose what airs. Keep the Classic\'s gate.',
+  premise: 'Keystone offers a full hour on three stations. Meridian offers half an hour on twelve. Or you can stick with Channel 6.',
   startLabel: `Start ${TV_BIDS.title}`,
+  requirement: `Required in Week ${TV_BIDS.endWeek} · ${saturday(TV_BIDS.endWeek)}`,
+  requiredGate: 'Match or beat the gate from a full house at the price when the letters came.',
   victory: [
-    `Any one of three, judged at the December Classic (week ${TV_BIDS.endWeek}):`,
-    `Money: the office nets ${money(barsOf(TV_BIDS, NEW_GAME).money)} or more over the run, counting the deal's guaranteed weeks after it.`,
-    `A face across the towns: one wrestler at ${Math.round(barsOf(TV_BIDS, NEW_GAME).faceRecognition * 100)}% recognition in ${barsOf(TV_BIDS, NEW_GAME).faceTowns} towns besides Harbor City.`,
-    `A new market: a Saturday in ${MARKET_TOWN.name} draws ${barsOf(TV_BIDS, NEW_GAME).marketHouse.toLocaleString('en-US')} or more.`,
-    'Every ending also needs the Classic to gross at least a full house at the price when the letters came. What the air gives away of the Classic\'s main event costs that gate.',
+    `Net at least ${money(BIDS_BARS.money)} including the net from guaranteed future weeks.`,
+    `Get one wrestler to ${Math.round(BIDS_BARS.faceRecognition * 100)}% recognition in ${count(BIDS_BARS.faceTowns)} other towns.`,
+    `Draw at least ${BIDS_BARS.marketHouse.toLocaleString('en-US')} on a Saturday in ${MARKET_TOWN.name}.`,
   ],
   goals: 'verdict',
   firstWeek: TV_BIDS.startWeek,
@@ -316,15 +317,10 @@ function draftStart(def: ScenarioDef, seed: number, c: Constants, saved: { draft
  * each December against the year before. No win or loss: folding ends the run.
  */
 export const SANDBOX: ScenarioDef = {
-  id: 'sandbox-year', title: 'A year from scratch', badge: 'Sandbox', era: 'The 1950s', span: 'January onward, year after year',
-  description: 'Open a new territory in January with a roster your booker drafts. No feuds are running, and the championship is vacant: start the feuds, pay them off, crown a champion at a big show and build the reign. Each December closes the year with a review against the one before.',
-  pitch: 'Draft a roster and build a promotion from opening night.',
-  challenge: 'Draft a roster. Crown a first champion. Beat last year.',
+  id: 'sandbox-year', title: 'A year from scratch', badge: 'Sandbox', era: 'The 1950s', span: 'January 1952 onward',
+  premise: 'Pick your roster or take Stan’s picks. The belt is vacant.',
   startLabel: 'Go to the draft',
-  victory: [
-    'No win or loss: each year ends with a review of its best match, its biggest crowd, the Classic, the championship, your plans, the cash and Prestige, against the year before.',
-    'Folding ends the run.',
-  ],
+  victory: ['Each December, compare your year with the last. The run ends if the promotion folds.'],
   goals: 'scorecard',
   firstWeek: 1,
   guide: true,
@@ -359,14 +355,9 @@ const savedCareer = (d: Drafted | undefined): CareerOpening | undefined => d?.ca
  */
 export const PROMOTION: ScenarioDef = {
   id: 'promotion-1952', title: 'Promotion Mode', badge: 'Career', era: 'The 1950s', span: 'January 1, 1952 to January 1, 1960 · 416 weeks',
-  description: 'Open a territory on January 1, 1952 with a roster your booker drafts, and build it for eight seasons. Television, touring stars and the December budget are open to every promotion. Championships come to a promotion once you have won The First Champion. Each December closes the year with a review against the one before.',
-  pitch: 'The full game: build a territory from 1952 to 1960.',
-  challenge: 'Draft a roster. Build the territory. Make it to 1960.',
-  startLabel: 'Start promotion',
-  victory: [
-    'No win or loss: each year ends with a review against the year before, and the last closes on January 1, 1960.',
-    'Folding ends the run.',
-  ],
+  premise: 'Pick your roster or take Stan’s picks. Build the territory over eight seasons.',
+  startLabel: 'Go to the draft',
+  victory: ['Each December, compare your year with the last. The run ends on January 1, 1960, or earlier if the promotion folds.'],
   goals: 'scorecard',
   firstWeek: 1,
   lastWeek: CAREER_LAST_TURN,
