@@ -1,9 +1,9 @@
 /** The broadcast desk's words (the text pilot, TEXT-PLAN §4). Pure, so the wording can be tested on its own. */
 import { AUDIENCE, JUDGED_EPISODES, RENEW_BAR, calendarWeek, type RenewalCount } from '@payoff/engine';
 
-/** A trial belongs to this pilot or season. The six counted broadcasts have their own average. */
+/** A trial belongs to the pilot. A renewed season keeps its name. The six counted broadcasts have their own average. */
 export const trialLine = (r: RenewalCount): string =>
-  `Trial broadcast ${r.auditions.length + 1} · Ratings count from Week ${calendarWeek(r.first).weekOfYear}.`;
+  `${r.season ? 'Renewed season' : `Trial broadcast ${r.auditions.length + 1}`} · Ratings count from Week ${calendarWeek(r.first).weekOfYear}.`;
 
 const AUDIENCE_MOST = AUDIENCE.base + AUDIENCE.perStar * 5 + AUDIENCE.decisive + AUDIENCE.talk + AUDIENCE.familiar;
 

@@ -10,6 +10,8 @@ describe('the broadcast desk', () => {
     const tv = { status: 'pilot', from: 20, decide: 26, episodes } as Television;
     const count = (now: number) => renewalCount(tv, now)!;
     expect(trialLine(count(20))).toBe('Trial broadcast 1 · Ratings count from Week 21.');
+    const renewed = renewalCount({ ...tv, status: 'renewed', rolling: true, reviews: [], until: 52 }, 40)!;
+    expect(trialLine(renewed)).toBe('Renewed season · Ratings count from Week 47.');
     expect(renewalLine(count(21))).toBe('0 of 6 counted · Average — · Need 20.50');
     expect(renewalLine(count(23))).toBe('2 of 6 counted · Average 21.00 · Need 20.50 · Last 4 need to average 20.25');
     expect(renewalLine(count(26))).toBe('5 of 6 counted · Average 21.00 · Need 20.50 · Tonight needs 18.00');

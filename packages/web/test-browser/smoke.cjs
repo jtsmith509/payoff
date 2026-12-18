@@ -9081,7 +9081,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
       }
       seen.reply ||= await (await page.$('#manager-reply'))?.textContent() ?? '';
-      const line = await (await page.$('.attraction-line, #attraction-line'))?.textContent() ?? '';
+      const line = (await page.textContent('.attraction-line, #attraction-line').catch(() => '')) ?? '';
       if (/^In person: /.test(line)) seen.lines.push(line);
       await page.click((await page.isVisible('#approve-run')) ? '#approve-run' : '#run-booker');
       await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
