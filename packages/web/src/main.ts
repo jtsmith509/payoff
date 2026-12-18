@@ -79,6 +79,7 @@ import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from 
 import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { beltDecision, crewLine, FALL_WORDS, officialResult } from './official';
+import { finishOffer, reviewBooking, undoFinish } from './finish-change';
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
@@ -731,7 +732,7 @@ let callNote = '';
  * Saturday's on a big week. Only while nothing is called this week, no build is open and his cards are untouched.
  */
 function openCall(d: CardsDecision): void {
-  if (!game || game.called?.week === game.world.week + 1 || builds.loop || builds.big) return;
+  if (!game || game.called?.week === game.world.week + 1 || game.draft?.finishEdit || builds.loop || builds.big) return;
   if (game.draft?.key === d.key && JSON.stringify(game.draft.value) !== JSON.stringify(d.proposal)) return;
   const which = d.proposal.big ? 'big' : 'loop';
   const card = which === 'big' ? d.proposal.big! : d.proposal.loop;
@@ -2215,7 +2216,7 @@ function noteMine(at: StepResult | null, cards: WeekCards | undefined = game?.an
   const owned = (m: MatchBooking) => filled.owned?.[m.id] === bookingSig(m);
   const same = (x: MatchBooking, y?: MatchBooking) => !!y && bookingSig(x) === bookingSig(y);
   const call = callRecordOf(at.decision, cards, wk);
-  game.mine = { week: wk, ids: [...cards.loop.matches, ...(cards.big?.matches ?? [])].filter((m) => owned(m) || (!same(m, pm.get(m.id)) && !his(m))).map((m) => m.id), ...(approvingCards ? { approved: true } : {}), ...(call ? { call } : {}) };
+  game.mine = { week: wk, ids: [...cards.loop.matches, ...(cards.big?.matches ?? [])].filter((m) => owned(m) || game!.draft?.finishEdit?.id === m.id || (!same(m, pm.get(m.id)) && !his(m))).map((m) => m.id), ...(approvingCards ? { approved: true } : {}), ...(call ? { call } : {}) };
 }
 /**
  * The main event the owner called this week (BACKLOG 78), as the cards will run it, with the forecast going in: the
@@ -2776,7 +2777,9 @@ function commitWeek(result: TickResult): void {
 
 function setDraft(key: string, value: unknown, rerender = true): void {
   if (!game) return;
-  game.draft = { key, week: game.world.week + 1, value };
+  const week = game.world.week + 1, edit = game.draft?.finishEdit;
+  const keep = key === 'cards' && edit && undoFinish(value as WeekCards, edit, week);
+  game.draft = { key, week, value, ...(keep ? { finishEdit: edit } : {}) };
   save();
   if (rerender) render();
 }
@@ -4520,18 +4523,92 @@ function saturdayReview(week: NextAction | null): HTMLElement | null {
   } }, h('b', {}, 'Review Saturday'), warning ? h('span', {}, warning) : null);
 }
 
+/** Only offer a finish on a verified booker row. A call, a locked slot or an owner's
+ * edit takes priority even when it happens to match the original proposal. */
+function saturdayCredit(m: MatchBooking, proposal: Card | undefined): 'locked' | 'mine' | 'booker' {
+  const g = game!, week = g.world.week + 1;
+  const filled = g.filled?.week === week ? g.filled : undefined;
+  if ((g.called?.week === week && g.called.which === 'big' && g.called.id === m.id) || filled?.owned?.[m.id] === bookingSig(m)) return 'locked';
+  if (g.draft?.finishEdit?.id === m.id || (g.mine?.week === week && g.mine.ids.includes(m.id))) return 'mine';
+  const sig = filled?.bouts[m.id];
+  if (sig) return sig === bookingSig(m) ? 'booker' : 'mine';
+  const base = proposal?.matches.find(x => x.id === m.id);
+  return !proposal || (base && JSON.stringify(base) === JSON.stringify(m)) ? 'booker' : 'mine';
+}
+
+function saturdayOffer(cards: WeekCards) {
+  const g = game!, booking = reviewBooking(g.world, g.answers, C);
+  if (!booking) return { reason: 'rules' as const };
+  const decision = step?.kind === 'decision' && step.decision.kind === 'cards' ? step.decision : null;
+  if (decision && cardsRules(decision).blocked()) return { reason: 'rules' as const };
+  const proposal = decision?.proposal.big ?? booking.proposal.big;
+  return finishOffer(cards, { ...booking, plans: g.plans, scripts: g.scripts, refusals: g.answers.refusals,
+    booker: m => saturdayCredit(m, proposal) === 'booker' }, C);
+}
+
+const finishBlocked = {
+  locked: 'These finishes are yours or locked.',
+  script: 'The finish is in your feud plan.',
+  unavailable: 'A wrestler is unavailable this week.',
+  title: 'A clean win would change who holds the belt.',
+  protected: 'The loser is protected against a clean loss.',
+  refusal: 'The terms of the loss are already settled.',
+  manager: 'The manager hasn’t agreed to a loss.',
+  risk: 'The loser’s record shows a risk of refusal.',
+  rules: 'The booking rules rule out that change.',
+};
+
+function finishChoice(cards: WeekCards, flagged: boolean): HTMLElement | null {
+  const g = game!, week = g.world.week + 1, edit = g.draft?.finishEdit;
+  const box = (...children: HTMLElement[]) => h('div', { id: 'finish-choice' }, ...children);
+  const redraw = (focus: string) => { dialogFocus = focus; save(); render(); };
+  if (edit && undoFinish(cards, edit, week)) {
+    const m = cards.big!.matches.find(b => b.id === edit.id)!;
+    return box(h('b', {}, `${m.wrestlers.map(shortName).join('–')} · ${boutResult(m, shortName)}`),
+      h('button', { id: 'undo-finish', onclick: () => {
+        const now = weekCardsNow();
+        const original = now && g.draft?.finishEdit === edit && undoFinish(now, edit, g.world.week + 1);
+        if (!original) { render(); return; }
+        if (edit.ready === JSON.stringify(original)) {
+          g.answers = { ...g.answers, cards: original };
+          g.draft = null;
+          afterChange();
+        } else g.draft = { key: 'cards', week, value: original };
+        redraw('apply-finish');
+      } }, 'Undo finish'));
+  }
+  if (!flagged) return null;
+  const offer = saturdayOffer(cards);
+  if (!offer) return null;
+  if ('reason' in offer) return box(h('b', {}, 'No clean finish available.'), h('span', {}, finishBlocked[offer.reason]));
+  const m = cards.big!.matches[offer.index]!, pair = m.wrestlers.map(shortName).join('–');
+  const before = offer.edit.from === 'dq' ? 'by DQ' : 'dirty', winner = shortName(m.plannedWinner);
+  const tail = offer.closing > 1 ? `The last ${countWord(offer.closing)} bouts still end in a DQ.`
+    : offer.closing ? 'The main event still ends in a DQ.' : '';
+  return box(h('b', {}, `Bout ${offer.index + 1} · ${pair} · ${m.minutes} min`),
+    h('span', {}, `${winner} ${before} → ${winner} clean.${tail ? ' ' + tail : ''}`),
+    h('button', { id: 'apply-finish', onclick: () => {
+      const now = weekCardsNow(), fresh = now && saturdayOffer(now);
+      // Never silently take a different suggestion, even if the first choice has become illegal.
+      if (!fresh || 'reason' in fresh || fresh.index !== offer.index || JSON.stringify(fresh.edit) !== JSON.stringify(offer.edit)) { render(); return; }
+      const ready = g.answers.cards;
+      const finishEdit = ready ? { ...fresh.edit, ready: JSON.stringify(ready) } : fresh.edit;
+      g.draft = { key: 'cards', week, value: fresh.cards, finishEdit };
+      planAsk = null;
+      if (ready) {
+        // Ready is still unsubmitted. Reopen the draft before a new finish could trigger a refusal.
+        g.answers = clearKey(g.answers, 'cards');
+        afterChange();
+      }
+      redraw('undo-finish');
+    } }, 'Apply finish'));
+}
+
 function saturdayOrder(): HTMLElement {
   const g = game!, cards = weekCardsNow()!, ms = cards.big!.matches, wk = g.world.week + 1;
   const { minutes, flag } = finishReview(ms);
-  const filled = g.filled?.week === wk ? g.filled : undefined;
   const proposed = step?.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.big : undefined;
-  const by = bookerShort(bookerName());
-  const credit = (m: MatchBooking): string => {
-    if ((g.called?.week === wk && g.called.which === 'big' && g.called.id === m.id) || filled?.owned?.[m.id] === bookingSig(m)) return 'Locked by you';
-    if (filled?.bouts[m.id] === bookingSig(m)) return by;
-    const base = proposed?.matches.find(x => x.id === m.id);
-    return (base && bookingSig(base) !== bookingSig(m)) || (g.mine?.week === wk && g.mine.ids.includes(m.id)) ? 'Yours' : by;
-  };
+  const labels = { locked: 'Locked by you', mine: 'Yours', booker: bookerShort(bookerName()) };
   const review = (m: MatchBooking) => () => {
     dialogFor = null;
     if (g.answers.cards) changeAnswer('cards', true);
@@ -4547,10 +4624,11 @@ function saturdayOrder(): HTMLElement {
     first && flag ? h('div', { class: 'row' },
       h('b', {}, flag.kind === 'dq' ? `${flag.length} DQs in a row · ${flag.minutes} min` : `Dirty wins and DQs · Bouts ${flag.at + 1}–${flag.at + flag.length}`),
       h('button', { id: 'review-run-start', onclick: review(first) }, `Review ${first.wrestlers.map(shortName).join('–')}`)) : null,
+    finishChoice(cards, !!flag),
     h('ol', {}, ms.map((m, i) => h('li', {}, h('button', { 'data-bout': m.id, onclick: review(m) },
       h('span', {}, `${i + 1}. ${m.wrestlers.map(nameOf).join(' vs ')}`),
       h('b', { class: 'num' }, boutResult(m, shortName)),
-      h('span', { class: 'note' }, credit(m)))))),
+      h('span', { class: 'note' }, labels[saturdayCredit(m, proposed)]))))),
     left.length ? [h('h3', {}, 'Feuds left out this week'), h('ul', {}, left.map(({ a, b, ends }) =>
       h('li', {}, `${nameOf(a)}–${nameOf(b)} · ${ends || !g.world.feuds ? 'Ends this week' : 'At risk'}`)))] : null);
 }

@@ -314,6 +314,8 @@ dialog.panel::backdrop { background: rgba(5, 8, 15, .5); }
 #review-saturday:focus-visible { outline: 3px solid #f2c46b; outline-offset: 2px; }
 .week-dock #review-saturday { width: 100%; margin-bottom: 6px; }
 .week-dock #review-saturday span { max-width: none; }
+#finish-choice { display: grid; justify-items: start; gap: 6px; margin: 10px 0; padding: 10px 0; border-block: 1px solid currentColor; overflow-wrap: anywhere; }
+#finish-choice button { min-width: 44px; max-width: 100%; }
 #saturday-order ol { list-style: none; margin: 12px 0; padding: 0; }
 #saturday-order button, #saturday-order button span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 #saturday-order button { min-height: 44px; }

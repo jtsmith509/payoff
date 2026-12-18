@@ -12,6 +12,7 @@ import { validDesk, type PremiseDesk } from './premise';
 import { validFeudDesk, type FeudDesk } from './feud-table';
 import { validPayBook, type PayBook } from './paper';
 import type { BoutPlan } from '@payoff/engine';
+import type { FinishEdit } from './finish-change';
 import type { WeekForecast } from './report';
 import type { PromoDraft } from './promos';
 import type { CareerFeature, CareerOpening, ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
@@ -26,7 +27,7 @@ import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './
 import { fitHeldPromos } from './held-cards';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
-export interface Draft { key: string; week: number; value: unknown }
+export interface Draft { key: string; week: number; value: unknown; finishEdit?: FinishEdit }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
 export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean; /** A size chosen by the owner (I138). */ resized?: boolean; /** Slots holding the booker's suggestion as he made it (D166 polish 2): his, not the owner's, unless locked. */ suggested?: number[]; /** The call of the main event (BACKLOG 78): the builder in its compact mode on the main event. */ call?: true }
@@ -360,7 +361,14 @@ export function rulesProblem(world: unknown): string | null {
 
 /** The save, if it is whole and from this build; otherwise the reason it can't be used. */
 /** An unsaved edit of the Cards, its promos fitted like the answers' (I340); any other edit as it is. */
-const fitHeldDraft = (d: Draft): Draft => (d.key === 'cards' && isObj(d.value) && isObj((d.value as { loop?: unknown }).loop) ? { ...d, value: fitHeldPromos({ cards: d.value as unknown as NonNullable<WeekAnswers['cards']> }).cards } : d);
+function fitHeldDraft(d: Draft): Draft {
+  const { finishEdit: edit, ...draft } = d;
+  if (d.key !== 'cards' || !isObj(d.value) || !isObj(d.value.loop)) return draft;
+  const valid = edit && edit.week === d.week && isStr(edit.id) && isStr(edit.clean) &&
+    (edit.from === 'dq' || edit.from === 'dirty') && (edit.ready === undefined || isStr(edit.ready));
+  const value = fitHeldPromos({ cards: d.value as unknown as NonNullable<WeekAnswers['cards']> }).cards;
+  return { ...draft, value, ...(valid ? { finishEdit: edit } : {}) };
+}
 
 export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
   try {

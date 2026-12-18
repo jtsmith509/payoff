@@ -847,6 +847,39 @@ async function settingsBack(page) {
   await page.waitForSelector('#title-info');
 }
 /** A week that opens on the call (BACKLOG 78) folds the Office to one line: its Change reopens the Office. */
+/** The October run on the active roster. As in 313, only the main was actually called.
+ * Put Logan–Rourke fourth and record the other five as a constructed booker fill. */
+async function octoberReview(browser) {
+  const tab = await fresh(browser), { page } = tab;
+  await newRun(page, 2);
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.$eval('#intro-close', b => b.click());
+  await page.click('#play-ahead summary');
+  await page.click('#play-go');
+  await page.waitForSelector('#recap', { timeout: 120000 });
+  if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+  await page.waitForSelector('#call', { timeout: 60000 });
+  await page.click('#step-winner .step-opt:has(.booker-call)');
+  await page.click('#finish-dq');
+  await page.click('#call-lock');
+  await page.waitForSelector('#approve-run:not([hidden])');
+  const g = await saved(page), cards = g.draft.value, ms = cards.big.matches, week = g.world.week + 1;
+  [ms[2], ms[3]] = [ms[3], ms[2]];
+  g.filled = { week, bouts: {} };
+  for (const [i, m] of ms.slice(0, -1).entries()) {
+    delete m.stip; delete m.falls;
+    m.finish = ['clean', 'dirty', 'dirty', 'dq', 'dq'][i];
+    m.minutes = [11, 16, 15, 16, 18][i];
+    g.filled.bouts[m.id] = [...m.wrestlers].sort().join('|') + '|' + [m.plannedWinner, m.finish, m.minutes, m.blowoff ? 'b' : ''].join('|');
+  }
+  const open = async save => {
+    await page.evaluate(data => localStorage.setItem('payoff-road-to-december', JSON.stringify(data)), save);
+    await page.reload(); await continueRun(page);
+    await page.raw.click('#review-saturday');
+  };
+  return { ...tab, g, cards, open };
+}
+
 async function openOffice(page) {
   if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
 }
@@ -20182,6 +20215,73 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     check(verdict.painted && /Keene/.test(verdict.action) && verdict.result === line && !/choke/.test(line) && verdict.live === verdict.action + ' ' + line && verdict.fits && !errors.length,
       `muted at 320 px, the closing action and the saved ruling stay legible when stepping to the result (${JSON.stringify({ verdict, line, errors })})`);
+  }
+  // 316. A clean fourth leaves two DQs. Try it on the phone, close, reload and undo the exact card.
+  {
+    const { ctx, page, errors, g, cards, open } = await octoberReview(browser);
+    await open(g);
+    const bad = [];
+    for (const width of [320, 390, 430]) for (const colorScheme of ['dark', 'light']) {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 800 });
+      const ok = await page.evaluate(() => {
+        const b = document.getElementById('apply-finish'), box = document.getElementById('finish-choice');
+        const t = box?.innerText ?? '';
+        return b && b.offsetHeight >= 44 && b.offsetWidth >= 44 && /Logan.*Rourke/s.test(t) && /DQ.*[Cc]lean/s.test(t)
+          && /16 min/.test(t) && /two.*DQ/i.test(t) && box.scrollWidth <= box.clientWidth && box.getBoundingClientRect().right <= innerWidth;
+      });
+      if (!ok) bad.push(width + ' ' + colorScheme);
+    }
+    if (await page.raw.$('#apply-finish')) {
+      const expected = structuredClone(cards);
+      expected.big.matches[3].finish = 'clean';
+      await page.raw.click('#apply-finish');
+      if (JSON.stringify((await saved(page)).draft.value) !== JSON.stringify(expected) ||
+          !(await page.raw.$('#undo-finish:focus')) || await page.raw.$('#apply-finish') ||
+          !/four of five/i.test(await page.textContent('#review-saturday'))) bad.push('apply');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.activeElement.id === 'review-saturday', null, { timeout: 3000 });
+      await page.reload(); await continueRun(page);
+      await page.raw.click('#review-saturday');
+      if (!await page.raw.$('#undo-finish')) bad.push('reload');
+      else {
+        await page.raw.click('#undo-finish');
+        const restored = await saved(page);
+        if (JSON.stringify(restored.draft.value) !== JSON.stringify(cards) || JSON.stringify(restored.called) !== JSON.stringify(g.called)
+          || JSON.stringify(restored.filled) !== JSON.stringify(g.filled) || !await page.raw.$('#apply-finish:focus')
+          || !/three.*DQ/i.test(await page.textContent('#review-saturday'))) bad.push('undo');
+      }
+    }
+    await ctx.close();
+    check(!bad.length && !errors.length, `Saturday offers Logan a clean fourth, keeps the locked main and restores every bout and promo after reload (${bad}, ${errors})`);
+  }
+
+  // 317. No editable bout means a reason and an unchanged Run. A delegated Saturday can return to Ready.
+  {
+    const { ctx, page, errors, g, cards, open } = await octoberReview(browser);
+    const locked = structuredClone(g);
+    locked.filled.owned = locked.filled.bouts; locked.filled.bouts = {};
+    await open(locked);
+    const held = !await page.raw.$('#apply-finish') && /lock|your own/i.test(await page.evaluate(() => document.querySelector('#finish-choice')?.textContent ?? ''))
+      && JSON.stringify((await saved(page)).draft.value) === JSON.stringify(cards);
+    await page.keyboard.press('Escape');
+    const run = await page.raw.$('#approve-run:not([disabled])');
+    delete g.called;
+    g.answers.cards = cards; g.draft = null;
+    await open(g);
+    const ready = !!await page.raw.$('#run-week');
+    let back = false;
+    if (await page.raw.$('#apply-finish')) {
+      await page.raw.click('#apply-finish');
+      const draft = await saved(page);
+      if (!draft.answers.cards && draft.draft?.value.big.matches[3].finish === 'clean' && await page.raw.$('#undo-finish')) {
+        await page.raw.click('#undo-finish');
+        const restored = await saved(page);
+        back = !!await page.raw.$('#run-week') && JSON.stringify(restored.answers) === JSON.stringify(g.answers) && !restored.draft;
+      }
+    }
+    await ctx.close();
+    check(held && run && ready && back && !errors.length, `a locked finish stays put with a reason, and Undo returns a delegated card to Ready (${held}, ${!!run}, ${ready}, ${back}, ${errors})`);
   }
   await browser.close();
   server.close();
