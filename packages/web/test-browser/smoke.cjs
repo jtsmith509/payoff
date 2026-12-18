@@ -21269,6 +21269,80 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `an archived paper with no bout IDs keeps Zane and Jansen on the bill (${JSON.stringify({ facts, errors })})`);
     await ctx.close();
   }
+  // 332. Easy, Road, territory 2. The paper's Tuesday link opens Millbrook's own result beneath the paid house.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('#difficulty-easy');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    const read = async () => {
+      await page.raw.waitForSelector('#fp-night-Tue', { timeout: 60000 });
+      await page.raw.click('#fp-night-Tue');
+      return page.evaluate(() => ({
+        focus: document.activeElement?.matches('#night-40-Tue[open] > summary'),
+        lines: [...document.querySelectorAll('#night-40-Tue .night-house + .night-buzz')].map(e => e.textContent),
+        local: [...document.querySelectorAll('details.night')].every(n => {
+          const lines = n.querySelectorAll('.night-buzz');
+          return lines.length === 1 && lines[0].textContent.includes(n.querySelector('summary b').textContent.split(' · ').at(-1));
+        }),
+        duplicate: !!document.querySelector('#front-page .night-buzz'),
+      }));
+    };
+    const first = await read(), bad = [];
+    for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 430]) {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 844 });
+      if (!await page.evaluate(() => {
+        const line = document.querySelector('#night-40-Tue .night-buzz'), r = line?.getBoundingClientRect();
+        return r && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth && line.scrollWidth <= line.clientWidth
+          && document.documentElement.scrollWidth <= window.innerWidth;
+      })) bad.push([width, colorScheme]);
+    }
+    await page.reload(); await continueRun(page);
+    const back = await read();
+    check(first.focus && first.local && !first.duplicate && first.lines[0] === 'The finishes hurt, and Millbrook lost ground this week.'
+      && JSON.stringify(first) === JSON.stringify(back) && !bad.length && !errors.length,
+      `each town has one local result below its house, still there after a reload (${JSON.stringify({ first, back, bad, errors })})`);
+    await ctx.close();
+  }
+  // 333. After three loops the fourth night is readable on Normal. Fairview missed one date. Hard keeps Stan alone.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const start = await saved(page);
+    const old = start.reports.at(-1);
+    old.nights = old.nights.filter(n => n.town !== 'Fairview');
+    old.cancelled.push('Wed · Fairview');
+    const run = async difficulty => {
+      await page.evaluate(g => localStorage.setItem('payoff-road-to-december', JSON.stringify(g)), { ...start, difficulty });
+      await page.reload(); await continueRun(page);
+      await page.waitForSelector('#confirm-owner, #call', { timeout: 60000 });
+      if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+      await runCards(page);
+      await page.waitForSelector('#front-page', { timeout: 60000 });
+      const g = await saved(page);
+      return {
+        earlier: g.reports.slice(0, -1).some(r => r.nights.some(n => n.buzz)),
+        current: g.reports.at(-1).nights.filter(n => n.buzz).map(n => n.town),
+        shown: await page.evaluate(() => [...document.querySelectorAll('.night-buzz')].map(n => n.textContent)),
+      };
+    };
+    const normal = await run('standard'), hard = await run('hard');
+    check(!normal.earlier && normal.current.length === 4 && !normal.current.includes('Fairview')
+      && normal.shown.length === 4 && normal.shown.some(s => s.includes('Millbrook')) && normal.shown.some(s => s.includes('Harbor City'))
+      && !hard.earlier && !hard.current.length && !hard.shown.length && !errors.length,
+      `Normal reads a town from its fourth completed night and Hard leaves it to Stan (${JSON.stringify({ normal, hard, errors })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

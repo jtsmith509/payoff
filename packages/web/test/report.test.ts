@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { UPSET_SHARE, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type WeekReport } from '../src/report';
+import { UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type WeekReport } from '../src/report';
 import type { LetterPaper } from '@payoff/media';
 import { dateFull, dateShort, nightDate } from '../src/civil';
 import { compactReports, packReports, tvOk, unpackReports } from '../src/year';
@@ -217,6 +217,18 @@ describe('the town after the show (Ringside B08)', () => {
     expect(normal.nights.filter(n => n.buzz).map(n => n.town)).toEqual(['Millbrook']);
     const hard = weekReport(start, loop, 'live', { ...easy, difficulty: 'hard', priorNights: () => 40 });
     expect(hard.nights.some(n => n.buzz)).toBe(false);
+  });
+
+  it('reports only the local outcome, distinguishing a finish cost from a loss on the week', () => {
+    const n = millbrook(loop);
+    expect(buzzLine(n, 'easy')).toBe('The finishes cost Millbrook some buzz, but interest still rose for the week.');
+    expect(buzzLine(n, 'hard')).toBeNull();
+    expect(buzzLine({ ...n, buzz: undefined }, 'easy')).toBeNull();
+    expect(buzzLine({ ...n, buzz: { trend: 'down', finishes: true } }, 'standard')).toBe('The finishes hurt, and Millbrook lost ground this week.');
+    expect(buzzLine({ ...n, buzz: { trend: 'steady', finishes: true } }, 'easy')).toBe('The finishes hurt, but interest in Millbrook held steady this week.');
+    for (const [trend, word] of [['steady', 'held steady'], ['up', 'rose'], ['down', 'fell']] as const) {
+      expect(buzzLine({ ...n, buzz: { trend, finishes: false } }, 'easy')).toBe(`Interest in Millbrook ${word} this week.`);
+    }
   });
 });
 

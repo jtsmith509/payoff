@@ -35,6 +35,16 @@ export interface NightLine {
   /** The promo ends (D218): the share a closing promo on the town's last show added to this night's crowd (absent when none did). */
   closerLift?: number;
 }
+/** Read just what this night kept, even after the owner has learned more about the town. */
+export function buzzLine(n: NightLine, level: Difficulty): string | null {
+  if (!n.buzz || level === 'hard') return null;
+  const { trend, finishes } = n.buzz;
+  if (!finishes) return `Interest in ${n.town} ${trend === 'up' ? 'rose' : trend === 'down' ? 'fell' : 'held steady'} this week.`;
+  if (trend === 'up') return `The finishes cost ${n.town} some buzz, but interest still rose for the week.`;
+  if (trend === 'down') return `The finishes hurt, and ${n.town} lost ground this week.`;
+  return `The finishes hurt, but interest in ${n.town} held steady this week.`;
+}
+
 /**
  * A promo on a night (D211): what it did over the week (the engine sums a promo over the nights it ran), whether it went
  * on that night, and its speaker's and target's names as they were.
