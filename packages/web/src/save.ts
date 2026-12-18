@@ -195,6 +195,7 @@ function checkReport(r: unknown, k: number): void {
   if (r.premises !== undefined && !(isArr(r.premises) && r.premises.every((x) => isObj(x) && isStr(x.a) && isStr(x.b) && isArr(x.ids) && x.ids.length === 2 && x.ids.every(isStr)
     && kinds.includes(x.kind) && (x.verdict === 'route' || x.verdict === 'stall' || x.verdict === 'neither') && (x.opened === undefined || x.opened === true) && (x.paidOff === undefined || typeof x.paidOff === 'boolean')))) throw bad('the week\'s premises');
   if (r.title !== undefined && !(isArr(r.title) && r.title.every(isStr))) throw bad('the championship\'s lines');
+  if (r.injured !== undefined && !isStr(r.injured)) throw bad('the injury report');
   const c = r.champ;
   if (c !== undefined && !(isObj(c) && (c.kind === 'new' || c.kind === 'vacant') && (c.name === null || isStr(c.name)) && isStr(c.title))) throw bad('the championship\'s news');
   if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');

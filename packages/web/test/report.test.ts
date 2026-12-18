@@ -403,3 +403,16 @@ it('rebuilding a logged Saturday keeps its DQ without staging a new offense or s
   }
   throw new Error('Expected a big Saturday');
 });
+
+describe('the Courier injury lead', () => {
+  it('retains only the public name on a consequential injury, including in an archived report', () => {
+    const result = play(start);
+    const m = result.events.find(e => e.type === 'match_result')!;
+    const report = (out: boolean) => weekReport(start, { ...result, events: [...result.events,
+      { ...m, participants: [m.participants[0]!], type: 'injury', payload: { matchId: m.payload.matchId, unavailableRestOfWeek: out } }] });
+    const hurt = report(true);
+    expect(hurt.injured).toBe(nameIn(result.world, m.participants[0]));
+    expect(report(false).injured).toBeUndefined();
+    expect(unpackReports(packReports([{ ...hurt, archived: true }]))[0]).toMatchObject({ injured: hurt.injured });
+  });
+});

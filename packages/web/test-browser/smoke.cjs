@@ -2693,7 +2693,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       else break;
     }
     const h44 = await page.textContent('#week-headline');
-    check(/(sold out|came through the loop|under a third full)/.test(h41) && /estimate/.test(h41) && closed && !/No forecast saved/.test(review) && folded
+    check(/(took the whole series|went home without a win|could settle it|drew [\d,]+ on Monday)/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
       && /^Saturday in Harbor City: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
       `ordinary weeks read as one headline (${h41.trim()}); the recap stands above last week's line; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
@@ -4830,7 +4830,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const banner = await page.textContent('#results-title');
     const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
     const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' ');
-    const nights = await page.$$eval('#fp-nights li', (ls) => ls.length);
+    const nights = await page.$$eval('#fp-nights .night-link', (ls) => ls.length);
     const foot = (await page.textContent('#results-screen .ab-next')).trim();
     await page.reload();
     await continueRun(page);
@@ -4849,11 +4849,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const office = !!(await page.$('#confirm-owner, #call'));
     await page.click('#see-results');
     await page.waitForSelector('#results-screen');
-    const back = await page.textContent('#results-next');
+    const back = await page.textContent('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner');
-    check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
-      && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && foot === 'Open a night for its card.' && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
+    check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights === (await saved(page)).reports.at(-1).nights.length && nights >= 2
+      && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /^Week \d+ · \w+\.? \d+/.test(foot) && !/Open a night for its card/.test(screen) && /night by night/i.test(screen) && /[\d,]+ paid · \$[\d,]+ gate · [+−]\$[\d,]+ net/.test(screen)
       && kept === banner && /is champion.*[\d,]+ paid · [+−]\$[\d,]+ net/.test(line) && !/See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
       `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; the foot says "${foot}"; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
     await ctx.close();
@@ -4883,7 +4883,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await playAheadTo(page, 'Week 51', '#recap');
     await page.click('#delegate-run');
     await page.waitForSelector('#results-screen', { timeout: 120000 });
-    const label = await page.textContent('#results-next');
+    const label = await page.textContent('#results-continue');
     const noVerdictYet = (await page.$$('.verdict')).length === 0; // $$ reads without the results shim
     await page.click('#results-continue');
     await page.waitForSelector('.verdict', { timeout: 60000 });
@@ -4903,7 +4903,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await runCards(page);
     await page.waitForSelector('#results-screen', { timeout: 120000 });
-    const label = await page.textContent('#results-next');
+    const label = await page.textContent('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('#year-review', { timeout: 60000 });
     check(/Review 1952/.test(label) && errors.length === 0, `the sandbox's week 52 paper leads to the year's review, and says so (${label.trim()})`);
@@ -4962,10 +4962,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const resumeLabel = label;
     await continueRun(page);
     await page.waitForSelector('#results-screen', { timeout: 60000 });
-    // The hint names the thin town's house (the text pilot): "Try this week: Lone Pine: 1 of 600, …".
-    const takeaway = /Try this week: [^:·]+?:? [\d,]+ of [\d,]+/.test(await page.textContent('#lead-take').catch(() => ''));
+    // A thin town's actual paid attendance and house size.
+    const takeaway = /^[^·]+ · [\d,]+ of [\d,]+/.test(await page.textContent('#lead-take').catch(() => ''));
     const links = (await page.$$('#results-screen button.link:text-is("Ticket price")')).length;
-    const onward = await page.textContent('#results-next');
+    const onward = await page.textContent('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('.verdict', { timeout: 60000 });
     check(/Read the final paper/.test(label) && /Read the final paper/.test(resumeLabel) && /Final paper unread/.test(detail) && /See the season's verdict/.test(onward) && takeaway && links === 0 && errors.length === 0,
@@ -6905,7 +6905,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       out.calls = await page.$$eval('#fp-calls li', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
       out.nights = (await page.textContent('#fp-nights')).replace(/\s+/g, ' ');
       // The bout's record reads its call from the saved report (boutFile): the approval stays there, as the booker's.
-      out.approved = ((await saved(page)).reports.at(-1).decisions ?? []).filter((d) => d.kind === 'booker').map((d) => d.text);
+      const report = (await saved(page)).reports.at(-1);
+      out.approved = (report.decisions ?? []).filter((d) => d.kind === 'booker').map((d) => d.text);
+      const main = report.nights[0].matches.at(-1);
+      out.match = `${main.a} vs ${main.b}`;
+      out.links = await page.$$eval('#fp-nights .open-bout', ls => ls.map(b => b.textContent));
       out.errors = errors.length;
       await ctx.close();
       return out;
@@ -6914,16 +6918,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!lock.ways
       && /^Let \w+ book all 6$/.test(lock.before ?? '') && /^Let \w+ book the other 5$/.test(lock.line ?? '') && /^Press Let \w+ book the other 5 in the bar below, or book the .+ yourself\.$/.test((lock.bar ?? '').trim())
       && /on top \(you booked it\)/.test(lock.receipt) && /^Your loop main event: /.test(lock.calls[0] ?? '')
-      && /on top \(the booker's, approved\)/.test(took.receipt) && took.calls.length === 0 && /^You approved the booker's loop main event: /.test(took.approved[0] ?? '')
-      && booker.calls.length === 0 && /^You approved the booker's loop main event: /.test(booker.approved[0] ?? '')
-      // The nights line names the same result: "A beat B", or a falls bout's "A won two falls to one" (D207).
-      && [took, booker].every((x) => { const m = /main event: (.+?) (beat (.+?)(,| with | by | on all | in )|won )/.exec(x.approved[0] ?? ''); return !!m && x.nights.split(m[3] ? `${m[1]} beat ${m[3]}` : `${m[1]} won `).length === 2; })
+      && /on top \(the booker's, approved\)/.test(took.receipt) && took.calls.length === 0 && booker.calls.length === 0
+      && [took, booker].every(x => x.approved[0] === 'Stan’s pick' && !/You approved/.test(x.nights)
+        && x.links.filter(label => label === x.match).length === 1)
       && lock.errors + took.errors + booker.errors === 0,
       `the hand-off is the routine week's default; the paper's Your calls are the owner's alone, the approval kept on the bout (${JSON.stringify({ lock, took: { receipt: took.receipt, calls: took.calls, approved: took.approved, nights: took.nights }, booker: { calls: booker.calls, approved: booker.approved, nights: booker.nights } })})`);
   }
   // 95. Results that teach (D166 polish 3, I207). At a top ticket price the loop runs thin: the takeaway says why as far as
   // the office's forecast can tell, and offers the price and the towns' visits; the review names whose stars are whose and
-  // sets them on one basis. Compare their visits opens the Books on those towns, focused, with a row a visit; a second thin
+  // sets them on one basis. Open the Books shows the first visit on those towns, focused, with a row a visit; a second thin
   // week's Office priority lands there too, with the visit before beside it; Show all the circuit widens to last week's towns.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -6937,8 +6940,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const take = await page.textContent('#lead-take').catch(() => '');
     const key = await page.textContent('#review-stars-key').catch(() => '');
     const rows = await page.$$eval('.review-bouts li', (els) => els.map((e) => e.textContent));
-    const visits = await page.$('#take-visits-lead');
-    if (visits) await visits.click();
+    const visits = await page.raw.$('#take-visits-lead');
+    if (visits) await visits.click(); else await page.raw.click('#results-books');
     await page.waitForSelector('#books-visits', { timeout: 10000 }).catch(() => {});
     const first = {
       take: take.trim(), key: key.trim(), row: rows.find((t) => /booker's range/.test(t)) ?? null,
@@ -6972,12 +6975,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       second.gone = await page.evaluate(() => !document.querySelector('#books-visits-all') && !!document.querySelector('#books-summary')) && second.all > second.picked;
     }
     await ctx.close();
-    check(/^Try this week: ([^:·]+?: [\d,]+ of [\d,]+(, (under the forecast|about what the office forecast|partly foreseen by the office))?|[^:·]+? [\d,]+ of [\d,]+( · [^:·]+? [\d,]+ of [\d,]+)+(: (under the forecast|about what the office forecast|partly foreseen by the office))?)\./.test(first.take)
+    check(!visits && /^[^·]+ · [\d,]+ of [\d,]+/.test(first.take) && !/One visit|partly foreseen|Compare visits/.test(first.take)
       && /Stars are the critic's, averaged over the nights a bout ran\. The booker's range is his forecast before the week/.test(first.key)
       && /booker's range [\d.]+–[\d.]+★: (within|under|over)/.test(first.row ?? '')
       && /^Circuit returns/.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2 && /^.+ (drew (below|above) the office's forecast|drew as the office forecast|sold out)/.test(first.said) && /drew the lightest house|sold out/.test(first.said) && !/\d+%.*\d+%.*\d+%/.test(first.said)
-      && (second.prio.kind !== 'thin' || /^Compare (.+'s|their) visits$/.test(second.prio.go)) && /^.+ ((each )?(gained|lost) \d+ percentage points? on the visit before|drew the same house as the visit before|sold out)/.test(second.line ?? '') && !/Against the visit before/.test(second.line ?? '') && second.history >= 1 && second.expanded === 'true' && second.gone && errors.length === 0,
-      `a thin crowd's takeaway explains it and opens the towns' visits in the Books; the stars are labelled on one basis (${JSON.stringify({ first, second })})`);
+      && (second.prio.kind !== 'thin' || second.prio.go === 'See the gate') && /^.+ ((each )?(gained|lost) \d+ percentage points? on the visit before|drew the same house as the visit before|sold out)/.test(second.line ?? '') && !/Against the visit before/.test(second.line ?? '') && second.history >= 1 && second.expanded === 'true' && second.gone && errors.length === 0,
+      `the review reports each thin house and offers comparisons on returning to town; the stars are labelled on one basis (${JSON.stringify({ first, second })})`);
   }
   // 96. The house you drew (D167 slice 1): the arena preview draws one shot at three houses with the numbers hidden. The
   // light house leaves the far stand's back rows empty and the sellout fills every seat and stands a row at the rail;
@@ -10647,7 +10650,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /Counter closes Sat\. June 21/.test(slip) && champ
       && / paid/.test(satEst.expected) && satEst.tip === null && /^(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(satEst.why) && inPerson.includes('“He can have the Saturdays. He doesn\'t get near the belt.”')
       && !!desk && desk.target === 'This week\'s audience answers your counter: 22.5 or better.' && desk.outs.length > 0 && desk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
-      && !booker.calls && raised.calls.length >= 1 && /^Road price \$\d\.\d\d → \$\d\.\d\d: [\d,]+ paid on the loop\.$/.test(raised.calls[0] ?? '') && raised.foot === 'Open a night for its card.'
+      && !booker.calls && raised.calls.length >= 1 && /^Tickets \$\d\.\d\d → \$\d\.\d\d · [\d,]+ paid on the loop\.$/.test(raised.calls[0] ?? '') && /^Week \d+ · \w+\.? \d+/.test(raised.foot)
       && sat.errors.length === 0 && bids.errors.length === 0 && road.errors.length === 0,
       `the pilot's screens answer their questions: his terms and deadline with the way to them, three endings, the history behind the crest, the slip, the champion's word; the counter week's target; Your calls only for the owner's price (${JSON.stringify({ callGoal, satEst, open: { ...open, intro: open.intro.slice(0, 80) }, history: history.slice(0, 60), slip, champ, inPerson, desk, booker, raised, errors: [...sat.errors, ...bids.errors, ...road.errors] })})`);
   }
@@ -13042,8 +13045,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#approve-run');
     await page.waitForSelector('#results-continue', { timeout: 120000 });
     labels.push(await wb());
-    // The results page's own line: "Next: Continue to <week>."
-    const named = (await page.textContent('#results-next')).trim().replace(/^Next: Continue to /, '').replace(/\.$/, '');
+    // The results bar dates the week named on the button.
+    const named = (await page.textContent('#results-next')).trim();
     await page.click('#results-continue');
     await page.waitForSelector('#tab-home[aria-pressed="true"]', { timeout: 60000 });
     const home = !(await page.$('#results-continue'));
@@ -17448,9 +17451,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 275. The week's review remembers (Version 225, BACKLOG 95: the weekly reports repeated the same lines). A genuine
   // 0.53.0 Television Bids save played eight weeks as the office books them: Harbor City sells out most weeks at one
-  // price. A sell-out after one on the visit before says "again" in the headline and the takeaway; the takeaway never
-  // reads word for word as the week before, and a repeat at an unchanged price isn't the week's lead while another takeaway
-  // stands. The broadcast line keeps its audience and the reason after it together (the colon sat apart).
+  // price. A returning sellout stays on the nightly row, with a fresh line for a streak or price change.
+  // No repeated advice. The broadcast line keeps its audience and the reason after it together (the colon sat apart).
   {
     const { ctx, page, errors } = await fresh(browser);
     const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.53.0.json'), 'utf8');
@@ -17474,12 +17476,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (!(await page.raw.$('#results-continue'))) break;
       weeks.push(await page.evaluate(() => {
         const t = (e) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
-        const takes = [...document.querySelectorAll('#week-review li, #week-review p')].map(t).filter((x) => /sold out/.test(x) && !/^Try this week/.test(x));
+        const takes = [...document.querySelectorAll('#week-review .takeaways li')].map(t);
         const lead = t(document.querySelector('#lead-take'));
-        const m = /(?:^|\. )([^.:]*?) sold out( again)?(?: on the loop)?\./.exec(t(document.querySelector('#week-headline')));
-        const full = m ? m[1].split(/, | and /) : [];
+        const soldRows = [...document.querySelectorAll('#fp-nights .night-link:not(#fp-night-Sat)')].filter(b => /sold out/.test(t(b)));
+        const full = soldRows.map(b => b.getAttribute('aria-label').split(' in ')[1]);
+        const priced = soldRows.every(b => /sold out · \$[\d.]+/.test(t(b)));
         const aud = [...document.querySelectorAll('.tv-line')].map((l) => { const a = [...l.querySelectorAll('*')].find((e) => /^Audience [\d.]+/.test(t(e))); return a ? t(a) : null; }).filter(Boolean);
-        return { headline: t(document.querySelector('#week-headline')), lead, sold: [lead, ...takes].find((x) => /sold out/.test(x ?? '')) ?? null, full, aud };
+        return { headline: t(document.querySelector('#week-headline')), lead, sold: [lead, ...takes].find(x => /sold out at|sellout/.test(x ?? '')) ?? null, full, priced, aud };
       }));
       await page.click('#results-continue');
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
@@ -17493,12 +17496,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     // Pairs of weeks where every town sold out this week had sold out the week before too.
     const pairs = weeks.slice(1).map((w, i) => ({ a: weeks[i], b: w })).filter((p) => p.b.full.length > 0 && p.b.full.every((x) => p.a.full.includes(x)));
-    const sameSentence = weeks.slice(1).some((w, i) => w.sold && w.sold.replace(/^Try this week: /, '') === (weeks[i].sold ?? '').replace(/^Try this week: /, ''));
-    const againOk = pairs.length > 0 && pairs.every((p) => /sold out again/.test(p.b.headline) && /sold out again at \$/.test(p.b.sold ?? ''));
+    const sameSentence = weeks.slice(1).some((w, i) => w.sold && w.sold === weeks[i].sold);
+    const againOk = pairs.every(p => p.b.priced && (!p.b.sold || /straight sellout|Another sellout/.test(p.b.sold)));
     const auds = weeks.flatMap((w) => w.aud);
     const sameLead = weeks.slice(1).some((w, i) => !!w.lead && w.lead === weeks[i].lead);
-    check(weeks.length >= 6 && pairs.length >= 2 && againOk && !sameSentence && !sameLead && weeks.some((w) => /sold out/.test(w.lead)) && auds.length > 0 && auds.every((a) => /^Audience [\d.]+[:,] \S/.test(a)) && errors.length === 0,
-      `the week's review remembers a sell-out ("again", never the same sentence twice running) and the broadcast line keeps its reason with the audience (${JSON.stringify({ n: weeks.length, pairs: pairs.length, againOk, sameSentence, sameLead, weeks, errors })})`);
+    check(weeks.length >= 6 && pairs.length >= 2 && againOk && !sameSentence && !sameLead && weeks.some(w => /straight sellout|Another sellout/.test(w.sold ?? '')) && auds.length > 0 && auds.every((a) => /^Audience [\d.]+[:,] \S/.test(a)) && errors.length === 0,
+      `a returning sellout carries the price on its own row, with a fresh line for a streak or price change and the broadcast line keeps its reason with the audience (${JSON.stringify({ n: weeks.length, pairs: pairs.length, againOk, sameSentence, sameLead, weeks, errors })})`);
   }
 
   // 276. Play Ahead tells the television (Version 225, BACKLOG 95: it said nothing of the TV market when it skipped
@@ -20749,6 +20752,123 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     check(/To the crowning/.test(early) && /To the crowning/.test(late) && /Week 25 · Crown · Sat\. June 21/.test(next) && !errors.length,
       `the countdown follows the chosen date and never promises a defense of a vacant belt (${early}, ${late}, ${errors})`);
+  }
+  // 328. The Courier reads the actual five nights, even after a reload. A substitute breaks the streak.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), r = g.reports.at(-1);
+    const load = async () => {
+      await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload(); await continueRun(page);
+      await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    };
+    // Use the deck's example without depending on future changes in the booker's card.
+    r.cashAfter = r.cashBefore + 61600;
+    delete r.injured; delete r.call;
+    r.feudsEnded = [{ a: 'Hale', b: 'Boyle', how: 'apart' }];
+    r.nights.forEach((n, k) => {
+      n.attendance = [4000, 1308, 800, 398, 142][k]; n.capacity = [4000, 2400, 1600, 1200, 600][k]; n.gate = 225 * n.attendance;
+      n.town = ['Harbor City', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'][k];
+      const m = n.matches.at(-1); delete m.stip; delete m.falls; delete m.firstFall;
+      Object.assign(n.matches.at(-1), { a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', winnerId: 'L', ids: ['L', 'R'], finish: 'dq', broken: false, critic: 2.5 });
+    });
+    r.decisions = [{ kind: 'booker', bout: r.nights[0].matches.at(-1).id, text: "You approved the booker's loop main event: Logan won." }];
+    await load();
+    const inspect = () => page.evaluate(() => {
+      const t = s => document.querySelector(s)?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+      return { banner: t('#results-title'), lead: t('#week-headline'), strip: t('#results-money'), rows: t('#fp-nights'), feuds: t('#fp-feuds'),
+        cards: [...document.querySelectorAll('#fp-nights .night-link')].map(b => b.getAttribute('aria-label')),
+        old: /Open a night for its card|You approved the booker|One visit isn|What that means/.test(t('#results-screen')),
+        wide: document.documentElement.scrollWidth > innerWidth };
+    });
+    const facts = await inspect(), problems = [];
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForFunction(() => innerWidth === document.documentElement.clientWidth);
+        const bad = await page.evaluate(() => [...document.querySelectorAll('#fp-nights button')].filter(b => {
+          const box = b.getBoundingClientRect();
+          return box.width < 44 || box.height < 44 || box.right > innerWidth || box.left < 0;
+        }).map(b => b.id));
+        if ((await inspect()).wide || bad.length) problems.push([colorScheme, width, bad]);
+      }
+    }
+    let focus = false, credit = '', night = false;
+    if (await page.raw.$('#fp-nights .open-bout')) {
+      await page.raw.click('#fp-nights .open-bout');
+      await page.raw.waitForSelector('#bout-file');
+      credit = await page.textContent('#bout-file');
+      await page.keyboard.press('Escape');
+      focus = !!(await page.waitForFunction(() => document.activeElement?.matches('#fp-nights .open-bout'), null, { timeout: 3000 }).catch(() => null));
+    }
+    if (facts.cards.length) {
+      await page.raw.click('#fp-nights .night-link');
+      night = await page.evaluate(() => document.activeElement?.matches('#night-40-Mon[open] > summary'));
+    }
+    Object.assign(r.nights[2].matches.at(-1), { b: 'Sam Hale', ids: ['L', 'S'] });
+    await load();
+    const sub = await inspect();
+    await page.raw.click('#series-Wed');
+    const substitute = await page.textContent('#bout-file #dialog-title');
+    await page.keyboard.press('Escape');
+    r.nights.pop();
+    for (const n of r.nights.slice(2)) Object.assign(n.matches.at(-1), { b: 'Otto Rourke', ids: ['L', 'R'], winner: 'Otto Rourke', winnerId: 'R' });
+    await load();
+    const tied = await inspect();
+    r.injured = 'Sam Hale';
+    await load();
+    const injury = await inspect();
+    check(substitute === 'Lefty Logan vs Sam Hale' && tied.banner === 'Wrestling on the loop' && injury.banner === 'Sam Hale injured in the ring' && !injury.lead.includes(injury.banner),
+      `a replacement opens the right bout, tied results have no leader and an injury gets the headline once (${JSON.stringify({ substitute, tie: tied.banner, injury: injury.banner })})`);
+    check(facts.banner.toUpperCase() === 'ROURKE DISQUALIFIED FIVE NIGHTS RUNNING'
+      && facts.lead === 'Lefty Logan took the whole series. All 4,000 seats were full in Harbor City, but only 142 fans came out in Lone Pine.'
+      && facts.strip === '6,648 paid · $14,958 gate · +$616 net' && facts.rows.includes('Critic · 2.5 stars on average')
+      && facts.feuds.includes('Feuds ended') && facts.feuds.includes('Hale and Boyle stopped working together.')
+      && facts.cards.length === 5 && facts.cards[0] === 'Open Monday’s card in Harbor City' && night && focus && credit.includes('Stan’s pick') && !credit.includes('You approved')
+      && !facts.old && !/five nights running|whole series/i.test(sub.banner + sub.lead) && !problems.length && !errors.length,
+      `the Courier gives the real series, money and critic once, links every night and bout, and drops the streak for a substitute (${JSON.stringify({ facts, problems, night, focus, credit: credit.slice(0, 140), sub: sub.banner, errors })})`);
+    await ctx.close();
+  }
+  // 329. The first visit has no comparison. A changed price and the next visit belong to the right week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    const run = async () => {
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await openOffice(page);
+      const top = (await priceListOf(page, '#price')).at(-1);
+      await pickPrice(page, '#price', top);
+      await page.click('#confirm-owner'); await runCards(page);
+      await page.raw.waitForSelector('#results-screen', { timeout: 60000 });
+      return page.evaluate(() => ({
+        call: document.querySelector('#fp-calls')?.textContent ?? '',
+        compare: document.querySelector('#take-visits-lead')?.textContent ?? '',
+        review: document.querySelector('#lead-take')?.textContent ?? '',
+        next: document.querySelector('#results-continue')?.textContent ?? '',
+      }));
+    };
+    const first = await run();
+    await page.raw.click('#results-continue');
+    const second = await run();
+    await page.raw.click('#results-continue');
+    await page.raw.waitForSelector('#see-results', { timeout: 60000 });
+    await page.raw.click('#see-results');
+    // The action is also announced once to assistive technology. Count the visible words separately.
+    const back = await page.evaluate(() => ({
+      button: document.querySelector('button#results-continue')?.textContent,
+      paper: /Back to this week/i.test(document.querySelector('#results-screen')?.innerText),
+      said: document.querySelector('.week-button [role="status"]')?.textContent,
+    }));
+    check(!first.compare && /Tickets \$[\d.]+ → \$[\d.]+ · [\d,]+ paid/.test(first.call) && /Week 41/.test(first.next)
+      && second.compare === 'Compare visits' && / · [\d,]+ of [\d,]+/.test(second.review) && /Week 42/.test(second.next) && back.button === 'Back to this week ▶' && !back.paper && back.said === back.button && !errors.length,
+      `price changes carry the crowd, Compare visits appears with history and the paper has one way back (${JSON.stringify({ first, second, back, errors })})`);
+    await ctx.close();
   }
   await browser.close();
   server.close();
