@@ -332,6 +332,15 @@ describe('a wrestler who can\'t work (Codex R10)', () => {
 
 // The 0.66.0 playtest (proposal A): "Headliner chosen" stood over a plan whose wrestler had left; a week out hurt is
 // still the headliner, so only a departure says so.
+describe('departedOf', () => {
+  it('names only those who have left or are leaving, never one out for the week (final review M4)', async () => {
+    const { departedOf } = await import('../src/plans');
+    const why = (m: Record<string, string>) => (id: string) => m[id] ?? null;
+    expect(departedOf(['b', 'h'], why({ b: 'has left the promotion', h: 'isn\'t fit to work this week' }))).toEqual(['b']);
+    expect(departedOf(['b', 'h'], why({ b: 'has left the promotion', h: 'has retired' }))).toEqual(['b', 'h']);
+    expect(departedOf(['b', 'h'], why({ h: 'is suspended' }))).toEqual([]);
+  });
+});
 describe('headlinerOut', () => {
   it('a departure, done or under way, names the wrestler; a week out names no one', async () => {
     const { headlinerOut } = await import('../src/plans');

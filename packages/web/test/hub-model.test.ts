@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { feudGrade } from '@payoff/engine';
-import { HARD_HEAT_WIDTHS, changeMark, callAction, frameModel, heatShown, homeLists, hubModel, prestigeText } from '../src/hub/model';
+import { HARD_HEAT_WIDTHS, bookerShort, changeMark, callAction, frameModel, heatShown, homeLists, hubModel, loopSpan, prestigeText, tileFeud } from '../src/hub/model';
 import type { BigState } from '../src/hub/model';
 import type { FrameFacts, HubFacts } from '../src/hub/facts';
 import type { Call } from '../src/hub/facts';
@@ -79,7 +79,7 @@ const hf: HubFacts = {
   called: null, bookerName: 'Stan', goal: null, plannedEnd: null,
   star: { id: 's', name: 'Condor', power: 71 },
   feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 } },
-  gate: { lately: 410000, weeks: [300000, 350000, 410000] },
+  gate: { lately: 410000, weeks: [300000, 350000, 410000], n: 4 },
   date: { label: 'The Classic', weeks: 6, classic: true, headliner: false, headlinerOut: null, carry: 2, where: null },
   courier: true,
 };
@@ -110,12 +110,33 @@ describe('heatShown (B2)', () => {
 
 describe('hubModel', () => {
   const big = (o: Partial<HubFacts>) => hubModel({ ...hf, ...o }, []).big;
-  it('labels the face-off by where its pair comes from (copy audit §1, Version 231)', () => {
-    expect(big({ pairBy: 'booker' }).pairLabel).toBe("Stan's pick");
-    expect(big({ pairBy: 'editing', call: 'building' }).pairLabel).toBe('Editing');
-    expect(big({ pairBy: 'locked', call: 'building' }).pairLabel).toBe('Locked');
-    expect(big({ pairBy: null, call: 'called' }).pairLabel).toBeNull();
-    expect(big({ pairBy: 'booker', step: 'owner' }).pairLabel).toBeNull();
+  const loop = { kind: 'loop' as const, days: 'Mon–Fri', towns: 5 };
+  it('the night line leads with where the pair comes from (copy pass release 1)', () => {
+    expect(big({ pairBy: 'booker', night: loop }).night).toBe("Stan's pick · Mon–Fri · 5 towns");
+    expect(big({ pairBy: 'booker', bookerName: 'Stan Colter', night: loop }).night).toBe("Stan's pick · Mon–Fri · 5 towns");
+    expect(big({ pairBy: 'booker', night: { ...loop, towns: 1 } }).night).toBe("Stan's pick · Mon–Fri · 1 town");
+    expect(big({ pairBy: 'booker' }).night).toBe("Stan's pick · Saturday night · Oct. 4 · Harbor City · 4,000 seats");
+    expect(big({ pairBy: 'editing', call: 'building', night: loop }).night).toBe('Editing · Mon–Fri · 5 towns');
+    expect(big({ pairBy: 'locked', call: 'building', night: loop }).night).toBe('Locked · Mon–Fri · 5 towns');
+    expect(big({ pairBy: null, call: 'called', night: loop }).night).toBe('Mon–Fri · 5 towns');
+    expect(big({ pairBy: 'booker', step: 'owner', night: loop }).night).toBe('Mon–Fri · 5 towns');
+    expect(big({ pairBy: 'booker', pair: null, night: loop }).night).toBe('Mon–Fri · 5 towns');
+  });
+  it('bookerShort: the first word of the booker\'s name', () => {
+    expect(bookerShort('Stan Colter')).toBe('Stan');
+    expect(bookerShort('Stan')).toBe('Stan');
+  });
+  it('loopSpan: the first and last loop night (audit A01)', () => {
+    expect(loopSpan(['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])).toBe('Mon–Fri');
+    expect(loopSpan(['Tue', 'Wed', 'Thu', 'Fri'])).toBe('Tue–Fri');
+    expect(loopSpan(['Wed'])).toBe('Wed');
+    expect(loopSpan([])).toBe('');
+  });
+  it('tileFeud: the hottest feud that isn\'t the hero\'s own pair', () => {
+    const x = { a: 'x', b: 'y' }, p = { a: 'p', b: 'q' };
+    expect(tileFeud([x, p], ['y', 'x'])).toBe(p);
+    expect(tileFeud([x], ['x', 'y'])).toBeNull();
+    expect(tileFeud([x, p], null)).toBe(x);
   });
   it('big panel state follows the step and the call', () => {
     const st = (o: Partial<HubFacts>) => big(o).state;
@@ -133,14 +154,14 @@ describe('hubModel', () => {
   it('the night: a Saturday, the Classic, or the loop (B4)', () => {
     expect(big({}).night).toBe('Saturday night · Oct. 4 · Harbor City · 4,000 seats');
     expect(big({ night: { kind: 'tentpole', label: 'The Lamplight Classic', date: 'Dec. 20', town: 'Harbor City', seats: null } }).night).toBe('The Lamplight Classic · Dec. 20 · Harbor City');
-    expect(big({ night: { kind: 'loop', days: 'Mon–Fri', towns: 5 } }).night).toBe('The loop · Mon–Fri · 5 towns');
+    expect(big({ night: { kind: 'loop', days: 'Mon–Fri', towns: 5 } }).night).toBe('Mon–Fri · 5 towns');
     expect(big({ night: null }).night).toBeNull();
   });
   it('the line, by state (B4)', () => {
     expect(big({ step: 'owner', owedTitle: 'Opening prices' }).line).toBe('First: Opening prices');
     expect(big({ step: 'renewal', owedTitle: null }).line).toBeNull();
     expect(big({}).line).toBeNull();
-    expect(big({ call: 'building' }).line).toBe('Card in progress');
+    expect(big({ call: 'building' }).line).toBeNull();
     expect(big({ call: 'called', called: { a: 'Condor', b: 'Tully', winner: 'Tully', finish: 'by pinfall' } }).line).toBe('Your call: Tully over Condor by pinfall');
     expect(big({ call: 'called', called: { a: 'Condor', b: 'Tully', winner: null, finish: 'to a draw' } }).line).toBe('Your call: Condor and Tully to a draw');
     expect(big({ call: 'mine' }).line).toBe('Your card');
@@ -160,30 +181,30 @@ describe('hubModel', () => {
     expect(b.night).not.toBeNull();
   });
   it('chips: heat, tickets and the road\'s crowd, each only when known', () => {
-    expect(big({}).chips.map((c) => [c.key, c.value])).toEqual([['heat', '1.56'], ['price', '$1.75'], ['crowd', '2,754–3,100 · 4 nights']]);
+    expect(big({}).chips.map((c) => [c.key, c.label, c.value])).toEqual([['heat', 'Heat', '1.56'], ['price', 'Tickets', '$1.75'], ['crowd', 'Forecast for 4 nights', '2,754–3,100 paid']]);
     expect(big({ heat: null, road: null }).chips.map((c) => c.key)).toEqual(['price']);
   });
   it('a Saturday shows its own house and gate, and the road apart with its nights (the 0.66.0 playtest (proposal A))', () => {
     const b = big({ house: '3,500–4,000 of 4,000', take: '$10,500–$12,000', road: { kind: 'range', lo: 3215, hi: 4415, nights: 4 } });
     expect(b.chips.map((c) => [c.key, c.label, c.value])).toEqual([
-      ['heat', 'Feud heat', '1.56'], ['price', 'Tickets', '$1.75'], ['house', 'Saturday house', '3,500–4,000 of 4,000'],
-      ['take', 'Gate', '$10,500–$12,000'], ['crowd', 'Road crowd', '3,215–4,415 · 4 nights']]);
+      ['heat', 'Heat', '1.56'], ['price', 'Tickets', '$1.75'], ['house', 'Saturday house', '3,500–4,000 of 4,000'],
+      ['take', 'Gate', '$10,500–$12,000'], ['crowd', 'Forecast for 4 nights', '3,215–4,415 paid']]);
   });
   it('a loop week\'s crowd is the road week\'s, with its nights, never "a night" (the 0.66.0 playtest (proposal A))', () => {
     const b = big({ night: { kind: 'loop', days: 'Mon–Fri', towns: 5 }, road: { kind: 'range', lo: 6345, hi: 7495, nights: 5 } });
-    expect(b.chips.find((c) => c.key === 'crowd')).toEqual({ key: 'crowd', label: 'Road crowd', value: '6,345–7,495 · 5 nights' });
+    expect(b.chips.find((c) => c.key === 'crowd')).toEqual({ key: 'crowd', label: 'Forecast for 5 nights', value: '6,345–7,495 paid' });
     expect(b.chips.some((c) => /a night/i.test(`${c.label} ${c.value}`))).toBe(false);
   });
   it('on Hard the road\'s crowd is words', () => {
     const b = big({ road: { kind: 'words', text: 'A smaller draw than his card' } });
-    expect(b.chips.find((c) => c.key === 'crowd')).toEqual({ key: 'crowd', label: 'Road crowd', value: 'A smaller draw than his card' });
+    expect(b.chips.find((c) => c.key === 'crowd')).toEqual({ key: 'crowd', label: 'Forecast', value: 'A smaller draw than his card' });
   });
   it('the Classic: its seats and the gate at a sellout, no house estimate (the 0.66.0 playtest (proposal A))', () => {
     const b = big({ night: { kind: 'tentpole', label: 'The Lamplight Classic', date: 'Dec. 20', town: 'Harbor City', seats: 4000 },
       classic: { seats: '4,000 seats', take: '$7,000 at a sellout' }, house: '3,500–4,000 of 4,000', take: '$10,500–$12,000' });
     expect(b.chips.map((c) => [c.key, c.label, c.value])).toEqual([
-      ['heat', 'Feud heat', '1.56'], ['price', 'Tickets', '$1.75'], ['seats', 'Seats', '4,000 seats'],
-      ['sellout', 'At a sellout', '$7,000 at a sellout'], ['crowd', 'Road crowd', '2,754–3,100 · 4 nights']]);
+      ['heat', 'Heat', '1.56'], ['price', 'Tickets', '$1.75'], ['seats', 'Seats', '4,000 seats'],
+      ['sellout', 'At a sellout', '$7,000 at a sellout'], ['crowd', 'Forecast for 4 nights', '2,754–3,100 paid']]);
   });
   it('empty line', () => {
     expect(hubModel(hf, []).empty).toBe('Nothing needs you this week. The office has it in hand.');
@@ -203,8 +224,14 @@ describe('hubModel', () => {
   it('no tile carries a change figure (B1)', () => {
     for (const t of hubModel(hf, []).tiles) expect('change' in t).toBe(false);
   });
-  it('the gate tile: the figure lately, in whole dollars', () => {
-    expect(hubModel(hf, []).tiles.find((t) => t.kind === 'gate')).toMatchObject({ figure: '$4,100', weeks: [300000, 350000, 410000] });
+  it('the gate tile: the figure lately, in whole dollars, headed by the weeks it averages', () => {
+    expect(hubModel(hf, []).tiles.find((t) => t.kind === 'gate')).toMatchObject({ head: 'Avg. weekly gate · 4 weeks', figure: '$4,100', weeks: [300000, 350000, 410000] });
+    expect(hubModel({ ...hf, gate: { ...hf.gate!, n: 1 } }, []).tiles.find((t) => t.kind === 'gate')).toMatchObject({ head: 'Last week\'s gate' });
+  });
+  it('a headliner row takes the date tile\'s place (copy pass release 1)', () => {
+    const row: Call = { key: 'headliner', kind: 'headliner', stamp: 'optional', title: 'Lamplight Classic', line: '11 weeks away', panel: 'headliner' };
+    expect(hubModel(hf, [row]).tiles.map((t) => t.kind)).toEqual(['star', 'feud', 'gate', 'courier']);
+    expect(hubModel(hf, []).tiles.map((t) => t.kind)).toContain('date');
   });
   it('the big date: the headliner shortlist\'s count, and where it opens (B3)', () => {
     const d = (o: Partial<NonNullable<HubFacts['date']>>) => hubModel({ ...hf, date: { ...hf.date!, ...o } }, []).tiles.find((t) => t.kind === 'date');
@@ -282,7 +309,8 @@ describe('callAction', () => {
     expect(callAction(mk('underpaid', { key: 'underpaid:w1', stamp: 'optional' }))).toBe('Offer raise');
     expect(callAction(mk('underpaid', { key: 'underpaid', stamp: 'optional', act: 'Read letter' }))).toBe('Read letter');
     expect(callAction(mk('prices', { stamp: 'optional' }))).toBe('Compare prices');
-    expect(callAction(mk('headliner', { stamp: 'optional' }))).toBe('Choose a headliner');
+    expect(callAction(mk('headliner', { stamp: 'optional' }))).toBe('Choose headliner');
+    expect(callAction(mk('headliner', { stamp: 'optional', act: 'Replace headliner' }))).toBe('Replace headliner');
     expect(callAction(mk('plans'))).toBe('Check your plans');
     expect(callAction(mk('fault'))).toBe('Fix it');
   });

@@ -10,7 +10,7 @@ export const handoffAlert = (message: string): string => {
   return `${/[.!?]$/.test(why) ? why : `${why}.`} Nothing was handed off; your cards are as you left them.`;
 };
 
-interface FaultCard { readonly id: string; readonly matches: readonly { readonly id: string; readonly wrestlers: readonly string[] }[]; readonly segments?: readonly { readonly id: string; readonly wrestlerId: string }[] }
+interface FaultCard { readonly id: string; readonly matches: readonly { readonly id: string; readonly wrestlers: readonly string[]; readonly plannedWinner?: string }[]; readonly segments?: readonly { readonly id: string; readonly wrestlerId: string }[] }
 
 /**
  * A refused card in the desk's words (the 0.66.0 iPad playtest: "Illegal card C5-L: C5-L: promo C5-L-S1 after C5-L-4 …"):
@@ -20,7 +20,11 @@ interface FaultCard { readonly id: string; readonly matches: readonly { readonly
 export function cardFaultWords(message: string, cards: readonly FaultCard[], name: (id: string) => string): string {
   const words = new Map<string, string>();
   for (const c of cards) {
-    for (const m of c.matches) { words.set(m.id, `${name(m.wrestlers[0]!)} vs ${name(m.wrestlers[1]!)}`); for (const w of m.wrestlers) words.set(w, name(w)); }
+    for (const m of c.matches) {
+      words.set(m.id, `${name(m.wrestlers[0]!)} vs ${name(m.wrestlers[1]!)}`);
+      // The planned winner by name even when no longer in the bout: the engine's refusal names it.
+      for (const w of [...m.wrestlers, ...(m.plannedWinner ? [m.plannedWinner] : [])]) words.set(w, name(w));
+    }
     for (const s of c.segments ?? []) { words.set(`promo ${s.id}`, `${name(s.wrestlerId)}'s promo`); words.set(s.wrestlerId, name(s.wrestlerId)); }
   }
   let t = message.replace(/^tick: /, '').replace(/^illegal card [\w-]+: /i, '');

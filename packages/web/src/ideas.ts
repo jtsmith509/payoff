@@ -7,8 +7,8 @@ import type { BoutIdea, BoutJob, IdeaWhy, Pronouns } from '@payoff/engine';
 
 export type IdeaLevel = 'easy' | 'standard' | 'hard';
 
-const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
-const count = (n: number) => COUNT[n] ?? String(n);
+const TIMES = ['no times', 'once', 'twice', 'three times', 'four times', 'five times', 'six times'];
+const times = (n: number) => TIMES[n] ?? `${n} times`;
 
 /** The job's heading. */
 export function jobTitle(job: BoutJob, winner: string): string {
@@ -38,6 +38,19 @@ export function pitchTitle(idea: BoutIdea, other: BoutIdea | undefined, name: (i
   }
 }
 
+const SETTLES = new Set<IdeaWhy['code']>(['settle_payback', 'settle_best', 'settle_upset']);
+/**
+ * An idea as its button says it (the copy deck §5): the winner, the finish and the minutes, "Hale wins clean · 14 min";
+ * a settling idea "ends it". The decision is the line; the reason shows only when it adds something (`reasonAdds`).
+ */
+export function ideaLine(idea: BoutIdea, minutes: number, name: (id: string) => string): string {
+  const w = name(idea.winner);
+  const how = idea.finish === 'clean' ? 'clean' : idea.finish === 'dq' ? 'by DQ' : idea.finish === 'dirty' ? 'dirty' : 'a draw';
+  const what = idea.finish === 'draw' ? `${w} and ${name(idea.why.loser)} go to a draw`
+    : SETTLES.has(idea.why.code) ? `${w} ends it ${how}` : idea.finish === 'dq' ? `${w} by DQ` : `${w} wins ${how}`;
+  return `${what} · ${minutes} min`;
+}
+
 /**
  * Whether the reason tells the player more than the bout's winner and finish already do (D183): "wins, but not cleanly:
  * the feud stays unresolved" restates a dirty finish, while evidence (last week's result, a run of escapes), a star's
@@ -57,7 +70,8 @@ export function reasonAdds(why: IdeaWhy): boolean {
 export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: string) => string, pro: (id: string) => Pronouns, level: IdeaLevel): string {
   const w = name(why.winner), l = name(why.loser), wp = pro(why.winner), lp = pro(why.loser);
   const n = why.escapes ?? 0;
-  const escaped = level === 'hard' || n < 2 ? `${l} keeps escaping` : `${l} has escaped the last ${count(n)} weeks`;
+  // The evidence in the booker's voice (the copy deck §5), in the loser's own pronouns; Hard keeps the count off.
+  const escaped = level === 'hard' || n < 2 ? `${l} keeps slipping away` : `That's ${times(n)} ${lp.he}'s slipped away`;
   const how = finish === 'clean' ? 'clean' : finish === 'dq' ? 'by DQ' : 'with a dirty finish';
   // A visiting star's manager (D192): the reason is his terms, whatever the bout's job would have said.
   if (why.manager) return `${w}'s manager hasn't agreed to a loss: ${wp.he} wins ${how}.`;

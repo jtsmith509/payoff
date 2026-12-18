@@ -122,6 +122,10 @@ export function unavailableConflict(p: Plan, ctx: Pick<PlanContext, 'name' | 'un
  * booked"). A week out (hurt, suspended, away) is no reason: the plan still stands. The 0.66.0 playtest (proposal A): the
  * tile said "Headliner chosen" over a plan whose wrestler had left. Stopgap: proposal B's plan check replaces this.
  */
+/** The wrestlers of a pair who have left or are leaving; a week out (hurt, suspended, away) is not one (final review M4). */
+export function departedOf(who: readonly string[], unavailable: (id: string) => string | null): string[] {
+  return who.filter((id) => DEPARTED.test(unavailable(id) ?? ''));
+}
 export function headlinerOut(who: readonly string[], name: (id: string) => string, unavailable: (id: string) => string | null): string | null {
   const gone = who.map((id) => [id, unavailable(id)] as const).filter((x): x is readonly [string, string] => x[1] !== null && DEPARTED.test(x[1]));
   if (!gone.length) return null;

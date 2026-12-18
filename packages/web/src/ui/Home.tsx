@@ -21,12 +21,11 @@ export const callOpenId = (c: Call): string => (c.key.startsWith('underpaid:') ?
 
 /** A waiting call's line names the call it waits on; the line is a link to that call's button (audit pass 2). The call
  * owed now is the big panel's own button (audit pass 3), so the panel's button stands in when no row carries it. */
-const BLOCKER: Record<string, string> = {
-  'After the office': 'call-open-office', 'After the deals': 'call-open-renewal', 'After the broken finish': 'call-open-recovery',
-  'After the refusal': 'call-open-refusal', 'After the card': 'call-open-call',
+const BLOCKER: Record<NonNullable<Call['after']>, string> = {
+  office: 'call-open-office', deals: 'call-open-renewal', recovery: 'call-open-recovery', refusal: 'call-open-refusal', card: 'call-open-call',
 };
-function toBlocker(line: string): void {
-  const el = [BLOCKER[line] ?? '', 'home-first', 'home-call', 'home-continue'].map((id) => document.getElementById(id)).find(Boolean)
+function toBlocker(after: Call['after']): void {
+  const el = [after ? BLOCKER[after] : '', 'home-first', 'home-call', 'home-continue'].map((id) => document.getElementById(id)).find(Boolean)
     ?? document.querySelector('[data-week-button]');
   (el as HTMLElement | null)?.focus();
 }
@@ -48,7 +47,7 @@ function BusinessRow({ call, face, onCall }: { call: Call; face: Node | null; on
         <Pic call={call} face={face} />
         <span class="business-text">
           <b class="business-title" id={tid}>{call.title}</b>
-          <span class="business-line why" id={`why-call-${tail}`}><button type="button" class="link" onClick={() => toBlocker(call.line)}>{call.line}</button></span>
+          <span class="business-line why" id={`why-call-${tail}`}><button type="button" class="link" onClick={() => toBlocker(call.after)}>{call.line}</button></span>
         </span>
       </li>
     );
@@ -106,7 +105,7 @@ function AlsoOwed({ calls, lead, onCall }: { calls: readonly Call[]; lead: strin
 }
 
 /** What a big-panel button does (main.ts carries it out). */
-export type BigAct = 'first' | 'call' | 'book-all' | 'pairing' | 'continue' | 'change-card' | 'take-back' | 'keep';
+export type BigAct = 'first' | 'call' | 'book-all' | 'pairing' | 'continue' | 'change-card' | 'take-back' | 'keep' | 'feud';
 
 /** What main.ts builds for Home: today's elements, hosted as they are, and the pictures. */
 export interface HomeNodes {
@@ -169,8 +168,10 @@ function BigActions({ state, phone, nodes, canChange, decision, onBig }: { state
   switch (state) {
     // The panel carries the step holding up the week (audit pass 3): the answer owed first, named by what it does.
     case 'office-first': { const act = decision ? callAction(decision) : null; return act ? <Act id="home-first" act="first" onBig={onBig}>{`${act} ›`}</Act> : null; }
-    case 'call': return <><Act id="home-call" act="call" onBig={onBig}>{phone ? 'Call the main event ›' : 'Call the finish'}</Act><OtherWays phone={phone} nodes={nodes} onBig={onBig} /></>;
-    case 'building': return <><Act id="home-continue" act="continue" onBig={onBig}>Continue</Act>{nodes.delegate ? <span class="big-delegate"><Legacy nodes={[nodes.delegate]} /></span> : null}</>;
+    // On a phone the dock carries Call the main event (the copy deck §2): the panel keeps only Other ways.
+    case 'call': return <>{phone ? null : <Act id="home-call" act="call" onBig={onBig}>Call the finish</Act>}<OtherWays phone={phone} nodes={nodes} onBig={onBig} /></>;
+    // The week button reads Finish card (the copy deck §2): the panel keeps only Delegate…, never a second Continue.
+    case 'building': return nodes.delegate ? <span class="big-delegate"><Legacy nodes={[nodes.delegate]} /></span> : null;
     case 'locked': case 'mine': return canChange ? <Act id="home-change-card" act="change-card" onBig={onBig}>Change the card</Act> : null;
     case 'booker': return canChange ? <Act id="home-take-back" act="take-back" onBig={onBig}>Take it back</Act> : null;
   }
@@ -182,7 +183,6 @@ function BigPanel({ model, nodes, phone, canChange, decision, onBig }: { model: 
   return (
     <section class={`big-panel big-${model.state}`} aria-labelledby="big-night" style={nodes.art ? { '--big-art': `url("${nodes.art}")` } : undefined}>
       <p class="big-night" id="big-night">{model.night}</p>
-      {a && b && nodes.busts && model.pairLabel ? <p class="fo-label" id="fo-label">{model.pairLabel}</p> : null}
       {a && b && nodes.busts ? (
         <div class="face-off" role="group" aria-label={`${a.name} against ${b.name}`} data-a={a.id} data-b={b.id}>
           <figure class="fo-side">
@@ -199,9 +199,13 @@ function BigPanel({ model, nodes, phone, canChange, decision, onBig }: { model: 
       <div class="big-foot">
         {model.chips.length ? (
           <dl class="big-chips">
-            {model.chips.map((c) => <div class="big-chip" data-chip={c.key} key={c.key}><dt>{c.label}</dt><dd>{c.value}</dd></div>)}
+            {model.chips.map((c) => <div class="big-chip" data-chip={c.key} key={c.key}><dt>{c.label}</dt>
+              {/* The heat is the pair's Feuds row (the copy deck §2): its figure opens Feuds. */}
+              <dd>{c.key === 'heat' ? <button type="button" class="link" id="chip-heat" onClick={() => onBig('feud')}>{c.value}</button> : c.value}</dd></div>)}
           </dl>
         ) : null}
+        {/* The towns the road's forecast has no estimate for yet (audit A02), named rather than counted as empty. */}
+        {model.chips.map((c) => c.gap ? <p class="big-gap note" id="big-gap" key="gap">{c.gap}</p> : null)}
         {model.line ? <p class="big-line" id="big-line">{model.line}</p> : null}
         {/* A feud's planned end (spec §2), as the call says it: Keep it going keeps it going in the call. */}
         {model.end ? <p class="big-end" id="big-end">{model.end} · <button type="button" class="link" id="home-keep" onClick={() => onBig('keep')}>Keep it going</button></p> : null}
@@ -240,8 +244,8 @@ function TileBody({ t, nodes }: { t: Tile; nodes: HomeNodes }) {
       <small>Heat <span class="tile-heat">{t.heat.text}</span></small>
     </>;
     case 'gate': return <>
-      <span class="tile-head">The gate</span>
-      <span class="tile-figure">{t.figure}</span><small>a week at the gate, lately</small>
+      <span class="tile-head">{t.head}</span>
+      <span class="tile-figure">{t.figure}</span>
       <Columns weeks={t.weeks} />
     </>;
     case 'date': return <>
@@ -288,7 +292,7 @@ export function Home({ home, calls, face, onCall, promotion, phone }: CallListPr
       {n.turn || n.strips.length ? <div class="home-strips"><Legacy nodes={[...(n.turn ? [n.turn] : []), ...n.strips]} /></div> : null}
       <div class="home-grid">
         <div class="home-main" data-kind={lists.decision?.kind} data-key={lists.decision?.key}>
-          <h3 class="home-head" id="decision-title">Your decision</h3>
+          <h3 class="home-head visually-hidden" id="decision-title">The main event</h3>
           <BigPanel model={home.big} nodes={n} phone={phone} canChange={home.canChange} decision={lists.decision} onBig={home.onBig} />
           <AlsoOwed calls={lists.alsoOwed} lead={lists.owedLead} onCall={onCall} />
         </div>
