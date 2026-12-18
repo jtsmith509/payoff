@@ -21,6 +21,7 @@ export interface FrameProps {
   brand: FrameBrand;
   /** The week button: never disabled (a blocked card reads Fix the card and goes there). */
   week: NextAction | null;
+  order?: Node | null;
   onWeek: () => void;
   onTab: (v: View) => void;
   /** The storage warning, the unsaved finale, the playtest banner and the start notice, above the page. */
@@ -174,6 +175,7 @@ function TopBar(p: FrameProps & { phone: boolean }) {
           the two wrap together when the bar runs to two rows. */}
       {p.phone ? null : (
         <div class="tb-act">
+          {p.order ? <Legacy nodes={[p.order]} /> : null}
           {p.week ? <WeekButton week={p.week} onWeek={p.onWeek} guard={p.guard} /> : null}
           <Sheet id="tb-menu" buttonId="menu-open" sheetId="menu-sheet" label="Menu" summary={<><span aria-hidden="true">☰</span><span class="tb-menu-word">Menu</span></>}>
             <Legacy nodes={p.brand.menu} />
@@ -196,6 +198,7 @@ function BottomBar(p: FrameProps) {
   const more = p.frame.more.map(tab);
   return (
     <div class="week-dock" ref={dock}>
+      {p.order ? <Legacy nodes={[p.order]} /> : null}
       {p.week ? <WeekButton week={p.week} onWeek={p.onWeek} guard={p.guard} /> : null}
       <nav class="bottombar" aria-label="Views">
         {p.frame.tabsHidden ? null : p.frame.phoneTabs.map((v) => <TabButton key={v} tab={tab(v)} onTab={p.onTab} />)}

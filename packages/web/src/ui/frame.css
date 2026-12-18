@@ -307,3 +307,15 @@ dialog.panel::backdrop { background: rgba(5, 8, 15, .5); }
   :root[data-motion="on"] dialog.panel[open] { animation-name: sheet-up; }
 }
 @media (prefers-reduced-motion: reduce) { dialog.panel { animation: none !important; } }
+
+/* The private Saturday sheet shares the week action's band on every tab. */
+#review-saturday { display: grid; gap: 2px; min-height: 44px; padding: 5px 10px; align-content: center; background: var(--p-band); color: var(--p-on-band); border: 1px solid currentColor; line-height: 1.2; white-space: normal; }
+#review-saturday span { font-size: 13px; color: var(--p-gold); max-width: 24ch; }
+#review-saturday:focus-visible { outline: 3px solid #f2c46b; outline-offset: 2px; }
+.week-dock #review-saturday { width: 100%; margin-bottom: 6px; }
+.week-dock #review-saturday span { max-width: none; }
+#saturday-order ol { list-style: none; margin: 12px 0; padding: 0; }
+#saturday-order button, #saturday-order button span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+#saturday-order button { min-height: 44px; }
+#saturday-order [data-bout] { display: grid; width: 100%; gap: 4px 12px; align-items: center; text-align: left; padding: 10px; margin-bottom: 4px; }
+@media (min-width: 761px) { #saturday-order [data-bout] { grid-template-columns: 1fr auto auto; } }

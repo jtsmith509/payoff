@@ -78,7 +78,7 @@ import { admission, billChanges, billFromReport, billOf, type BillBout, type Bil
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
-import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
+import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
@@ -767,7 +767,7 @@ function backToCall(): void {
   if (builds.loop?.call || builds.big?.call) focusAfter = 'call-title';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'detour' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; back?: string } | WorldCard | null = null;
+let dialogFor: { kind: 'order'; back: string } | { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'detour' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; back?: string } | WorldCard | null = null;
 /** The world cards (D161 second slice): the promotion's letterhead, the circuit's itinerary, a building's booking sheet. */
 type WorldCard = { kind: 'promotion'; back?: string } | { kind: 'circuit'; back?: string } | { kind: 'venue'; townId: string; back?: string };
 /** The Show File's printed piece on view (I202): the wall poster or the handbill. */
@@ -2894,7 +2894,7 @@ function renderScreen(): void {
     if (el) { el.scrollIntoView({ block: at && at !== el ? 'center' : 'nearest' }); return; }
   }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
-    const back = dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' || dialogFor.kind === 'show' || dialogFor.kind === 'pay' || dialogFor.kind === 'bout' || isWorldCard(dialogFor) ? dialogFor.back : undefined;
+    const back = dialogFor.kind === 'order' || dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' || dialogFor.kind === 'show' || dialogFor.kind === 'pay' || dialogFor.kind === 'bout' || isWorldCard(dialogFor) ? dialogFor.back : undefined;
     const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null, world = isWorldCard(dialogFor) ? dialogFor : null, pay = dialogFor.kind === 'pay' ? dialogFor : null;
     const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : show ? 'file-dialog show-file' : pay ? 'file-dialog show-file pay-file' : world ? `file-dialog talent-file world-card wc-${world.kind}` : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
@@ -2914,14 +2914,14 @@ function renderScreen(): void {
     } },
       file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
         h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 13), 'Close')) :
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
-      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id) : null) as HTMLDialogElement;
+      dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id) : null) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
     // A talent file opens on its heading, so nothing on the sheet is outlined before it's read (I201).
-    else if (file || show || world || pay) document.getElementById('dialog-title')?.focus();
+    else if (file || show || world || pay || dialogFor.kind === 'order') document.getElementById('dialog-title')?.focus();
     if (dialogFor.kind === 'week' && dialogFor.night) {
       const n = document.getElementById(`past-${dialogFor.week}-${dialogFor.night}`) as HTMLDetailsElement | null;
       if (n) { n.open = true; n.scrollIntoView({ block: 'start' }); n.querySelector('summary')?.focus({ preventScroll: true }); n.classList.add('flash'); }
@@ -4505,6 +4505,54 @@ function runNext(a: NextAction): void {
   if (c) { openCallCard(c); return; }
   toStepDesk();
 }
+/** The optional private order belongs beside the shared approval, including on Home after a fill. */
+function saturdayReview(week: NextAction | null): HTMLElement | null {
+  if (week?.act !== 'approve' && week?.act !== 'run') return null;
+  const card = weekCardsNow()?.big;
+  if (!card) return null;
+  const { flag } = finishReview(card.matches);
+  const warning = flag?.kind === 'mixed' ? 'Dirty wins or DQs in at least four of five bouts.'
+    : flag ? (flag.at + flag.length === card.matches.length ? `Last ${countWord(flag.length)} bouts end in a DQ.` : `${Cap(countWord(flag.length))} DQs in a row.`) : '';
+  return h('button', { type: 'button', id: 'review-saturday', 'aria-haspopup': 'dialog', onclick: () => {
+    dialogFor = { kind: 'order', back: 'review-saturday' }; render();
+  } }, h('b', {}, 'Review Saturday'), warning ? h('span', {}, warning) : null);
+}
+
+function saturdayOrder(): HTMLElement {
+  const g = game!, cards = weekCardsNow()!, ms = cards.big!.matches, wk = g.world.week + 1;
+  const { minutes, flag } = finishReview(ms);
+  const filled = g.filled?.week === wk ? g.filled : undefined;
+  const proposed = step?.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.big : undefined;
+  const by = bookerShort(bookerName());
+  const credit = (m: MatchBooking): string => {
+    if ((g.called?.week === wk && g.called.which === 'big' && g.called.id === m.id) || filled?.owned?.[m.id] === bookingSig(m)) return 'Locked by you';
+    if (filled?.bouts[m.id] === bookingSig(m)) return by;
+    const base = proposed?.matches.find(x => x.id === m.id);
+    return (base && bookingSig(base) !== bookingSig(m)) || (g.mine?.week === wk && g.mine.ids.includes(m.id)) ? 'Yours' : by;
+  };
+  const review = (m: MatchBooking) => () => {
+    dialogFor = null;
+    if (g.answers.cards) changeAnswer('cards');
+    if (!atCardsStep()) return;
+    openRow = { which: 'big', key: m.id }; rowChange = null;
+    toCardControl('big', () => document.getElementById(`big-${m.id}-row`));
+  };
+  const first = flag && ms[flag.at];
+  const left = omissions(cards, g.world.relationships.filter(r => r.program));
+  return h('section', { id: 'saturday-order' },
+    h('h2', { id: 'dialog-title', tabindex: -1 }, `${nightLabel(wk, 'Sat')} · Running order`),
+    h('p', { class: 'note num' }, `${ms.length} bouts · ${minutes} min in the ring`),
+    first && flag ? h('div', { class: 'row' },
+      h('b', {}, flag.kind === 'dq' ? `${flag.length} DQs in a row · ${flag.minutes} min` : `Dirty wins and DQs · Bouts ${flag.at + 1}–${flag.at + flag.length}`),
+      h('button', { id: 'review-run-start', onclick: review(first) }, `Review ${first.wrestlers.map(shortName).join('–')}`)) : null,
+    h('ol', {}, ms.map((m, i) => h('li', {}, h('button', { 'data-bout': m.id, onclick: review(m) },
+      h('span', {}, `${i + 1}. ${m.wrestlers.map(nameOf).join(' vs ')}`),
+      h('b', { class: 'num' }, boutResult(m, shortName)),
+      h('span', { class: 'note' }, credit(m)))))),
+    left.length ? [h('h3', {}, 'Feuds left out this week'), h('ul', {}, left.map(({ a, b, ends }) =>
+      h('li', {}, `${nameOf(a)}–${nameOf(b)} · ${ends || !g.world.feuds ? 'Ends this week' : 'At risk'}`)))] : null);
+}
+
 /** The frame around the page (hub T4): the view models, today's top-bar elements, the week button, Home's calls and the panel. */
 function frameProps(): FrameProps {
   const wf = weekFacts(), calls = callsFor(wf);
@@ -4517,6 +4565,7 @@ function frameProps(): FrameProps {
     frame: finale ? { ...fm, tabsHidden: true } : fm,
     brand: frameBrand(),
     week,
+    order: saturdayReview(week),
     onWeek: () => { if (week) runNext(week); },
     onTab: (v) => openFile(v),
     banners: finale ? [] : banners(),

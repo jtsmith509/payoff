@@ -2,7 +2,7 @@
  * The running order's rows (audit pass 3), pure. The page shows the card main event first, the way a bill reads; the
  * night still runs opener first, so each displayed row keeps its index in the night for adding and moving promos.
  */
-import type { BookingWarning, FinishType } from '@payoff/engine';
+import { pairKey, type WeekCards, type BookingWarning, type FinishType } from '@payoff/engine';
 import type { OrderRow, PromoDraft } from './promos';
 
 /** The rows main event first, each with its index in the night. */
@@ -66,4 +66,36 @@ export function promoMoves(p: PromoDraft, rows: readonly OrderRow[]): { up: bool
   const k = rows.findIndex((r) => r.kind === 'promo' && r.id === p.id);
   const placed = !!p.at && !promoAnchorMissing(p, rows);
   return { up: !(placed && k >= rows.length - 1), down: k > 0 };
+}
+
+type RunFlag = { kind: 'dq' | 'mixed'; at: number; length: number; minutes: number };
+/** Read only the finishes on this card, in the order the house will see them. A longer run
+ * replaces its shorter prefix. Prefer the latest DQ run over any overlapping five-bout flag. */
+export function finishReview(bouts: readonly { finish: string; minutes: number }[]) {
+  const counts = { clean: 0, dirty: 0, dq: 0, draw: 0, no_contest: 0 };
+  let minutes = 0, streak = 0, flag: RunFlag | null = null;
+  const span = (at: number, length: number, kind: RunFlag['kind']): RunFlag =>
+    ({ kind, at, length, minutes: bouts.slice(at, at + length).reduce((sum, b) => sum + b.minutes, 0) });
+  for (const [i, bout] of bouts.entries()) {
+    minutes += bout.minutes;
+    if (Object.hasOwn(counts, bout.finish)) counts[bout.finish as keyof typeof counts]++;
+    streak = bout.finish === 'dq' ? streak + 1 : 0;
+    if (streak >= 3) flag = span(i + 1 - streak, streak, 'dq');
+    else if (flag?.kind !== 'dq' && i >= 4 && bouts.slice(i - 4, i + 1).filter(b => b.finish === 'dirty' || b.finish === 'dq').length >= 4)
+      flag = span(i - 4, 5, 'mixed');
+  }
+  return { minutes, counts, flag };
+}
+
+/** Working together on the loop or in a targeted promo counts for the week. A booked
+ * drop is certain. Absence alone can depend on availability, heat or a paused lapse. */
+export function omissions(cards: WeekCards, active: readonly { a: string; b: string }[]) {
+  const worked = new Set<string>();
+  for (const card of [cards.loop, cards.big]) {
+    if (!card) continue;
+    for (const m of card.matches) worked.add(pairKey(...m.wrestlers));
+    for (const p of card.segments ?? []) if (p.targetId) worked.add(pairKey(p.wrestlerId, p.targetId));
+  }
+  const dropped = new Set(cards.feuds?.drop?.map(({ a, b }) => pairKey(a, b)));
+  return active.filter(({ a, b }) => !worked.has(pairKey(a, b))).map(({ a, b }) => ({ a, b, ends: dropped.has(pairKey(a, b)) }));
 }
