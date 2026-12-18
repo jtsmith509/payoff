@@ -3160,6 +3160,20 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 .fp-col .paper { margin-bottom: 12px; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 .evidence .paper { margin: 4px 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 /* UI */
+/* Tap areas on phones (Ringside A06): every control on Home, the card, the Office panel and the action bar answers a
+   44×44 tap. Buttons, summaries, selects and fields grow to 44 px; an inline link keeps its text where it is and grows an
+   invisible hit area around it. */
+@media (max-width: 640px) {
+  :is(#home, #view-card, dialog.panel, #action-bar) :is(button:not(.link, .name), select, input:not([type=checkbox], [type=radio], [type=hidden])) { min-height: 44px; }
+  :is(#home, #view-card, dialog.panel, #action-bar) button:not(.link, .name) { min-width: 44px; }
+  :is(#home, #view-card, dialog.panel, #action-bar) summary { min-height: 44px; align-content: center; }
+  :is(#home, #view-card, dialog.panel, #action-bar) button:is(.link, .name), #next-show { position: relative; }
+  :is(#home, #view-card, dialog.panel, #action-bar) button:is(.link, .name)::after, #next-show::after {
+    content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) min(-4px, calc((100% - 44px) / 2));
+  }
+  /* The heat chip's figure is a link: room under it, so its hit area stays off Other ways. */
+  #home .big-chips:has(#chip-heat) { margin-bottom: 10px; }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

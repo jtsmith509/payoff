@@ -19868,6 +19868,147 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(kind === 'road' && ok(at[320], true) && ok(at[390], true) && ok(at[430], true) && ok(at[1100], false) && errors.length === 0,
       `the painted road sign names day, town and hall inside the picture at every width, under its caption and one primary action (${JSON.stringify({ kind, at, errors })})`);
   }
+  // 312. Tap areas, focus and zoom on Home and the card (Ringside A06). On a phone (320, 390 and 430 px, with touch),
+  // every control on Home, in the Office panel and on the card being built answers a tap anywhere in the 44×44 square
+  // centred on it (a 5×5 grid of elementFromPoint, a label counting for its own input), with no horizontal scroll; at
+  // 1100 px each of the first 20 Tab stops shows a focus ring; at 200% zoom Home has no horizontal scroll, the road or
+  // program caption isn't clipped and no two controls overlap; and the wrestler file, the Office panel and a date or goal
+  // tile each hand the focus back to the control that opened them.
+  {
+    const TAPS = (scopes) => {
+      const sel = 'button, a[href], summary, select, input:not([type=hidden]), [role=button]';
+      const out = [], seen = new Set();
+      for (const s of scopes) for (const root of document.querySelectorAll(s)) for (const el of [root, ...root.querySelectorAll(sel)]) {
+        if (!el.matches(sel) || seen.has(el)) continue;
+        seen.add(el);
+        if (el.disabled || el.closest('.visually-hidden, .sr-only') || !el.checkVisibility({ visibilityProperty: true })) continue;
+        if (el.getBoundingClientRect().width === 0) continue;
+        el.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const x0 = Math.max(0, cx - 21), x1 = Math.min(innerWidth - 1, cx + 21), y0 = Math.max(0, cy - 21), y1 = Math.min(innerHeight - 1, cy + 21);
+        let bad = 0, first = '';
+        for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+          const px = x0 + ((x1 - x0) * i) / 4, py = y0 + ((y1 - y0) * j) / 4;
+          // A rounded corner of the control's own 44 px box shows its parent: that point is still the control's.
+          const hit = document.elementFromPoint(px, py);
+          const corner = hit && hit.contains(el) && px >= r.left && px <= r.right && py >= r.top && py <= r.bottom;
+          if (!hit || !(el.contains(hit) || hit.closest('label')?.control === el || corner)) { bad++; first ||= hit ? `${hit.tagName.toLowerCase()}${hit.id ? `#${hit.id}` : ''}.${[...hit.classList].join('.')}` : 'none'; }
+        }
+        if (bad) out.push(`${el.id ? `#${el.id}` : (el.textContent || el.getAttribute('aria-label') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 28)} ${Math.round(r.width)}×${Math.round(r.height)} (${bad}/25, ${first})`);
+      }
+      return { out, n: seen.size, scroll: document.documentElement.scrollWidth - innerWidth };
+    };
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true, newcomer: true });
+    await scratchRun(page);
+    await toWeek(page);
+    await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 5000 }).catch(() => {});
+    const states = {};
+    const sweep = async (name, scopes) => {
+      states[name] = {};
+      for (const w of [320, 390, 430]) {
+        await page.setViewportSize({ width: w, height: { 320: 640, 390: 844, 430: 932 }[w] });
+        await page.waitForTimeout(250);
+        states[name][w] = await page.evaluate(TAPS, scopes);
+      }
+    };
+    const HOME = ['#home', '#view-card', '#action-bar', '#next-show'];
+    await sweep('home', HOME);
+    // The card's tab while the week's step is the Office: its way there.
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#card-elsewhere-go', { timeout: 10000 }).catch(() => {});
+    await sweep('elsewhere', HOME);
+    await toWeek(page);
+    await page.raw.click('#home-first');
+    await page.raw.waitForSelector('dialog.panel[open]');
+    await sweep('office', ['dialog.panel[open]']);
+    await page.raw.click('#confirm-owner');
+    await page.raw.waitForSelector('#card-tab-big, #call-lock, #call-book-all, #bout-title', { timeout: 60000 }).catch(() => {});
+    if (await page.raw.$('#call-book-all')) await page.raw.click('#call-book-all');
+    await page.raw.waitForSelector('#bout-title', { timeout: 30000 }).catch(() => {});
+    await sweep('card', HOME);
+    await ctx.close();
+    // A Road run: its Office with Play ahead open, then the week in review on Home with its Open bout links.
+    const r = await fresh(browser, undefined, { touch: true });
+    const page2 = r.page;
+    await newRun(page2);
+    await page2.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page2.evaluate(() => document.getElementById('intro-close')?.click());
+    if (!(await page2.raw.$('dialog.panel[open]'))) { await toWeek(page2); await page2.raw.click('#home-first'); }
+    await page2.raw.waitForSelector('dialog.panel[open] #play-ahead', { timeout: 30000 }).catch(() => {});
+    await page2.evaluate(() => { const d = document.getElementById('play-ahead'); if (d) d.open = true; });
+    const sweepOn = async (pg, name, scopes) => {
+      states[name] = {};
+      for (const w of [320, 390, 430]) {
+        await pg.setViewportSize({ width: w, height: { 320: 640, 390: 844, 430: 932 }[w] });
+        await pg.waitForTimeout(250);
+        states[name][w] = await pg.evaluate(TAPS, scopes);
+      }
+    };
+    await sweepOn(page2, 'road-office', ['dialog.panel[open]']);
+    await page2.click('#confirm-owner');
+    await runCards(page2);
+    await page2.waitForSelector('#week-review', { timeout: 120000 }).catch(() => {});
+    await toWeek(page2);
+    await sweepOn(page2, 'review', HOME);
+    const bouts = await page2.evaluate(() => document.querySelectorAll('#home .open-bout').length);
+    errors.push(...r.errors);
+    await r.ctx.close();
+    const fails = Object.entries(states).flatMap(([s, ws]) => Object.entries(ws).flatMap(([w, x]) => [...x.out.map((o) => `${s}@${w}: ${o}`), ...(x.scroll > 0 ? [`${s}@${w}: scrolls ${x.scroll}px`] : [])]));
+    const seen = Object.fromEntries(Object.entries(states).map(([s, ws]) => [s, ws[390].n]));
+    const cardShown = Object.values(seen).every((n) => n > 0);
+    check(fails.length === 0 && cardShown && errors.length === 0, `every control on Home, the Office panel and the card answers a 44×44 tap at 320, 390 and 430 px, with no sideways scroll (${JSON.stringify({ fails, seen, bouts, errors })})`);
+
+    // The desk: focus rings, 200% zoom, focus handed back.
+    const d = await fresh(browser);
+    await scratchRun(d.page);
+    await toWeek(d.page);
+    await d.page.focus('#mast-week').catch(() => {});
+    await d.page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+    const rings = [];
+    for (let k = 0; k < 20; k++) {
+      await d.page.keyboard.press('Tab');
+      rings.push(await d.page.evaluate(() => {
+        const e = document.activeElement;
+        if (!e || e === document.body) return null;
+        const cs = getComputedStyle(e);
+        const ring = (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none';
+        return { id: e.id || e.textContent.trim().slice(0, 24), ring };
+      }));
+    }
+    const ringless = rings.filter((x) => x && !x.ring).map((x) => x.id);
+    const opened = {};
+    for (const [id, close] of [['tile-star', 'Escape'], ['home-first', '#panel-close'], ['tile-date', '#panel-close'], ['tile-goal', '#panel-close']]) {
+      if (!(await d.page.raw.$(`#${id}`))) continue;
+      if (id === 'tile-goal' && 'tile-date' in opened) continue;
+      await d.page.raw.click(`#${id}`);
+      await d.page.waitForTimeout(400);
+      if (close === 'Escape') await d.page.keyboard.press('Escape'); else await d.page.raw.click(close);
+      await d.page.waitForTimeout(400);
+      opened[id] = await d.page.evaluate(() => document.activeElement?.id ?? null);
+    }
+    const back = Object.entries(opened).every(([id, f]) => id === f) && 'tile-star' in opened && 'home-first' in opened && ('tile-date' in opened || 'tile-goal' in opened);
+    const zoom = await d.page.evaluate(() => {
+      document.body.style.zoom = '2';
+      const cap = document.querySelector('#week-turn figcaption');
+      const sel = '#home :is(button, a[href], summary, select, input:not([type=hidden]), [role=button])';
+      const boxes = [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility() && !e.closest('.visually-hidden, .sr-only')).map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 0);
+      const hits = [];
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+        const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), hh = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+        if (w > 1 && hh > 1) hits.push(`${a.e.id || a.e.textContent.trim().slice(0, 16)} / ${b.e.id || b.e.textContent.trim().slice(0, 16)}`);
+      }
+      const clipped = cap ? [cap, ...cap.children].some((c) => c.scrollWidth > c.clientWidth + 1) : null;
+      const out = { scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, clipped, hits };
+      document.body.style.zoom = '';
+      return out;
+    });
+    const dErrors = d.errors;
+    await d.ctx.close();
+    check(rings.filter(Boolean).length >= 10 && ringless.length === 0 && back && zoom.scroll <= 0 && zoom.clipped !== true && zoom.hits.length === 0 && dErrors.length === 0,
+      `at 1100 px each Tab stop on Home shows a focus ring, 200% zoom keeps Home whole, and closing a file or panel gives the focus back (${JSON.stringify({ ringless, rings: rings.filter(Boolean).length, opened, zoom, dErrors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
