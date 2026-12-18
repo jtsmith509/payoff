@@ -25,6 +25,13 @@ describe('checking a save', () => {
     expect(s.draft.value.loop.segments[0]!.at).toEqual({ after: 'm1' });
     expect(s.answers.cards.loop.matches).toEqual(stuck.loop.matches);
   });
+  it('drops a finish change attached to a different bout without losing the draft', () => {
+    const r = whole(), week = world.week + 1;
+    const bout = { ...cardsVal.loop.matches[0], id: 'S1', minutes: 16 };
+    const value = { ...cardsVal, big: { kind: 'big', id: 'S', matches: [bout] } };
+    r.draft = { key: 'cards', week, value, finishEdit: { week, id: 'S1', from: 'dq', clean: JSON.stringify({ ...bout, minutes: 17 }) } };
+    expect((checkSave(r, id) as { draft: unknown }).draft).toEqual({ key: 'cards', week, value });
+  });
   it('keeps a seen belt letter', () => {
     const r = whole(); r.promo = { id: 'p-a1', begun: 1, letter: 'seen' };
     expect((checkSave(r, id) as { promo?: { letter?: string } }).promo?.letter).toBe('seen');

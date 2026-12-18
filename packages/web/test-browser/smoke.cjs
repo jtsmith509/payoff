@@ -20228,12 +20228,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const b = document.getElementById('apply-finish'), box = document.getElementById('finish-choice');
         const t = box?.innerText ?? '';
         return b && b.offsetHeight >= 44 && b.offsetWidth >= 44 && /Logan.*Rourke/s.test(t) && /DQ.*[Cc]lean/s.test(t)
-          && /16 min/.test(t) && /two.*DQ/i.test(t) && box.scrollWidth <= box.clientWidth && box.getBoundingClientRect().right <= innerWidth;
+          && /16 min/.test(t) && /two.*DQ/i.test(t) && /four of five/i.test(t) && box.scrollWidth <= box.clientWidth && box.getBoundingClientRect().right <= window.innerWidth;
       });
       if (!ok) bad.push(width + ' ' + colorScheme);
     }
     if (await page.raw.$('#apply-finish')) {
-      const expected = structuredClone(cards);
+      const expected = JSON.parse(JSON.stringify(cards));
       expected.big.matches[3].finish = 'clean';
       await page.raw.click('#apply-finish');
       if (JSON.stringify((await saved(page)).draft.value) !== JSON.stringify(expected) ||
@@ -20259,14 +20259,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // 317. No editable bout means a reason and an unchanged Run. A delegated Saturday can return to Ready.
   {
     const { ctx, page, errors, g, cards, open } = await octoberReview(browser);
-    const locked = structuredClone(g);
+    const locked = JSON.parse(JSON.stringify(g));
     locked.filled.owned = locked.filled.bouts; locked.filled.bouts = {};
     await open(locked);
     const held = !await page.raw.$('#apply-finish') && /lock|your own/i.test(await page.evaluate(() => document.querySelector('#finish-choice')?.textContent ?? ''))
       && JSON.stringify((await saved(page)).draft.value) === JSON.stringify(cards);
     await page.keyboard.press('Escape');
     const run = await page.raw.$('#approve-run:not([disabled])');
-    delete g.called;
+    // An unedited delegated proposal records ownership on submission, with no builder fill.
+    delete g.called; delete g.filled;
+    g.mine = { week: g.world.week + 1, ids: [] };
     g.answers.cards = cards; g.draft = null;
     await open(g);
     const ready = !!await page.raw.$('#run-week');
@@ -20282,6 +20284,35 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await ctx.close();
     check(held && run && ready && back && !errors.length, `a locked finish stays put with a reason, and Undo returns a delegated card to Ready (${held}, ${!!run}, ${ready}, ${back}, ${errors})`);
+  }
+  // 318. Credit follows the submission. Keeping the change makes it yours, taking the proposal drops it.
+  {
+    const { ctx, page, errors, g, cards, open } = await octoberReview(browser);
+    const id = cards.big.matches[3].id, bad = [];
+    for (const keep of [true, false]) {
+      await open(g);
+      await page.raw.click('#apply-finish');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.activeElement.id === 'review-saturday', null, { timeout: 3000 });
+      await page.raw.click('#tab-card');
+      if (keep) {
+        await page.click('#office-change, #change-office');
+        await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+        await page.click('#confirm-owner');
+        await page.raw.click('#review-saturday');
+        if (!await page.raw.$('#undo-finish')) bad.push('Office dropped Undo');
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => document.activeElement.id === 'review-saturday', null, { timeout: 3000 });
+        await page.raw.click('#tab-card');
+      }
+      await page.click(keep ? '#keep-delegate' : '#accept-rest');
+      await page.raw.waitForSelector('#run-week');
+      const done = await saved(page);
+      if (done.draft?.finishEdit || !!done.mine?.ids.includes(id) !== keep ||
+        (keep && done.answers.cards.big.matches.find(m => m.id === id).finish !== 'clean')) bad.push([keep, done.mine?.ids]);
+    }
+    await ctx.close();
+    check(!bad.length && !errors.length, `the clean finish counts as yours only when you keep it on delegation (${JSON.stringify(bad)}, ${errors})`);
   }
   await browser.close();
   server.close();

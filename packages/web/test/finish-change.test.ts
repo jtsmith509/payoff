@@ -8,7 +8,7 @@ const matches: MatchBooking[] = ['X', 'Y', 'Z', 'A', 'B', 'C'].map((id, i) => ({
   id, wrestlers: [id, id + '2'], plannedWinner: id, finish: i < 3 ? 'clean' : 'dq', minutes: 12,
 }));
 const view = { calendar: { week: 43 }, roster: matches.flatMap(m => m.wrestlers).map((id, i) =>
-  ({ id, name: id, starPower: 100 - i, doBusiness: 70 })) } as BookerView;
+  ({ id, name: id, starPower: 100 - i, doBusiness: 70 })) } as unknown as BookerView;
 const cards: WeekCards = { loop: { id: 'L', kind: 'loop', matches: [] }, big: { id: 'S', kind: 'big', matches } };
 const change = (patch: Partial<MatchBooking>): WeekCards => ({ ...cards, big: { ...cards.big!, matches: matches.map(m => m.id === 'A' ? { ...m, ...patch } : m) } });
 const onlyA = (m: MatchBooking) => m.id === 'A';

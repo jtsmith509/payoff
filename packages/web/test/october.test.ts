@@ -53,7 +53,7 @@ describe('Harbor City, Oct. 25', () => {
     };
     const original = structuredClone(cards);
     const view = { calendar: { week: card.week }, roster: matching.flatMap(m => m.wrestlers).map((id, i) =>
-      ({ id, starPower: 100 - i, doBusiness: 75 })) } as BookerView;
+      ({ id, starPower: 100 - i, doBusiness: 75 })) } as unknown as BookerView;
     const offer = finishOffer(cards, { view, check: () => {}, booker: m => m.id !== 'S5' }, loadPinnedConstants());
     if (!offer || 'reason' in offer) throw new Error('expected one clean alternative');
     expect(offer).toMatchObject({ index: 3, closing: 2, edit: { id: 'S3', from: 'dq' } });

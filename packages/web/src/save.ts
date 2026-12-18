@@ -12,7 +12,7 @@ import { validDesk, type PremiseDesk } from './premise';
 import { validFeudDesk, type FeudDesk } from './feud-table';
 import { validPayBook, type PayBook } from './paper';
 import type { BoutPlan } from '@payoff/engine';
-import type { FinishEdit } from './finish-change';
+import { undoFinish, type FinishEdit } from './finish-change';
 import type { WeekForecast } from './report';
 import type { PromoDraft } from './promos';
 import type { CareerFeature, CareerOpening, ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
@@ -367,7 +367,7 @@ function fitHeldDraft(d: Draft): Draft {
   const valid = edit && edit.week === d.week && isStr(edit.id) && isStr(edit.clean) &&
     (edit.from === 'dq' || edit.from === 'dirty') && (edit.ready === undefined || isStr(edit.ready));
   const value = fitHeldPromos({ cards: d.value as unknown as NonNullable<WeekAnswers['cards']> }).cards;
-  return { ...draft, value, ...(valid ? { finishEdit: edit } : {}) };
+  return { ...draft, value, ...(valid && value && undoFinish(value, edit, d.week) ? { finishEdit: edit } : {}) };
 }
 
 export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
