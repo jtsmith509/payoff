@@ -124,7 +124,7 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { crowningChoices, proposalDue, proposalLetter, SUGGESTED_CROWNING } from './belt-proposal';
 import { addWarning, noticeShown, type Notice } from './notice';
-import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
+import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, letterSeen, type DeskInput, type DeskLetter } from './desk-letters';
 import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
 import { countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
@@ -4639,6 +4639,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
     gate: hist.length ? { lately: last4.reduce((a, x) => a + gateOf(x), 0) / Math.max(1, last4.length), weeks: hist.slice(-8).map(gateOf), n: last4.length } : null,
     date,
     courier: !!g.reports.at(-1) && !guideReview,
+    letter: beltOnHome(),
   };
 }
 /** A wrestler's bust for the face-off: the painted one where the page carries it, else the drawn portrait. */
@@ -4701,6 +4702,8 @@ function homeProps(): HomeProps {
   };
   const onTile = (t: Tile): void => {
     if (t.kind === 'star') { dialogFor = { kind: 'wrestler', id: t.id, back: 'tile-star' }; render(); return; }
+    // The belt letter (Ringside A04): seen once opened, so the tile goes; the Inbox opens on it, focus on the paper.
+    if (t.kind === 'letter') { markBeltSeen(false); openLetter('belt'); return; }
     if (t.kind === 'feud') { openFile('feuds'); return; }
     if (t.kind === 'gate') { openFile('books'); return; }
     if (t.kind === 'date') { openPanel(t.opens, 'tile-date', null, 'panel-title'); return; }
@@ -7735,22 +7738,25 @@ function inboxFile(): HTMLElement {
     .filter(({ it }) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
   const mail: InboxEntry[] = newestFirst(entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week, firstNight(week)) })));
   const letters = deskLettersNow();
-  const { waiting, earlier } = inboxGroups(mail, letters);
+  const { waiting, invites, earlier } = inboxGroups(mail, letters);
   const asEntry = (x: InboxEntry | DeskLetter): InboxEntry => ('kind' in x && 'waiting' in x ? { key: x.key, paper: x.paper, letter: x } : x as InboxEntry);
-  const top: InboxEntry[] = waiting.map(asEntry), rest: InboxEntry[] = earlier.map(asEntry), all = [...top, ...rest];
+  const top: InboxEntry[] = waiting.map(asEntry), inv: InboxEntry[] = invites.map(asEntry), rest: InboxEntry[] = earlier.map(asEntry), all = [...top, ...inv, ...rest];
   const mast = inboxMasthead();
   if (!all.length) {
     const sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
     return h('div', { class: 'stack inbox-desk' }, mast,
       h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))));
   }
-  const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? all[0]!;
+  const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? inv[0] ?? all[0]!;
   inboxOpen = open.key;
+  // The belt letter lying open is seen (Ringside A04): Home's envelope tile goes.
+  if (open.key === 'belt') markBeltSeen(false);
   // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to that file (D181).
   const dealOf = (it: MailItem | undefined) => (it ? ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1)) : null);
   const pick = (key: string) => {
     if (key !== inboxOpen && all.find((m) => m.key === key)?.paper.kind === 'wire') uiSound('wire-desk');
     inboxOpen = key;
+    if (key === 'belt') markBeltSeen(false);
     for (const m of all) {
       const on = m.key === key;
       document.getElementById(`inbox-row-${domId(m.key)}`)?.setAttribute('aria-current', String(on));
@@ -7775,7 +7781,8 @@ function inboxFile(): HTMLElement {
     h('h3', { class: 'label', id: `${id}-title` }, title), h('ul', { class: 'mail-rows' }, xs.map(row))) : null;
   return h('div', { class: 'stack inbox-desk' }, mast,
     h('div', { class: 'pile', id: 'inbox-pile' },
-      h('div', { class: 'mail-list', id: 'inbox-rows' }, group('inbox-waiting', 'Needs your answer', top), group('inbox-earlier', top.length ? 'Earlier' : 'Your mail', rest)),
+      h('div', { class: 'mail-list', id: 'inbox-rows' }, group('inbox-waiting', 'Needs your answer', top), group('inbox-invites', 'Invitations', inv),
+        group('inbox-earlier', top.length || inv.length ? 'Earlier' : 'Your mail', rest)),
       h('div', { class: 'mail-desk', id: 'inbox-desk' }, all.map((m, k) => {
         const link = ((id) => (id ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`)) : null))(dealOf(m.it));
         const el = paperEl(m.paper, { id: `inbox-${domId(m.key)}`, ...(m.it?.channel ? { channel: m.it.channel } : {}), ...(m.it ? { photo: clipPhoto(m.it) } : {}), extra: m.letter ? replySlip(m.letter) : link });
@@ -7978,6 +7985,21 @@ function detourDialog(): HTMLElement {
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'detour-go', onclick: detourGo }, 'Play The First Champion · 12 weeks'),
       h('button', { class: 'ghost', id: 'detour-cancel', onclick: detourCancel }, 'Not now')));
+}
+/** The belt letter on Home (Ringside A04): Stan's envelope tile while the letter waits unopened, never once seen or filed. */
+function beltOnHome(): { from: string; heading: string } | null {
+  const l = beltNow(), rec = game?.promo?.letter;
+  return l && l.waiting && l.heading && rec !== 'seen' && rec !== 'filed' ? { from: Cap(bookerShort(bookerName())), heading: l.heading } : null;
+}
+/** The belt letter has been seen (Ringside A04): saved once, so the tile stays gone across a reload; filed stays filed. */
+function markBeltSeen(redraw = true): void {
+  const g = game;
+  if (!g?.promo) return;
+  const next = letterSeen(g.promo.letter);
+  if (g.promo.letter === next) return;
+  g.promo = { ...g.promo, letter: next };
+  save();
+  if (redraw) render();
 }
 /** Carry on: the letter is filed, and costs nothing (page state only). */
 function fileBelt(): void {

@@ -67,6 +67,7 @@ export function frameModel(f: FrameFacts): FrameModel {
 export type BigState = 'office-first' | 'call' | 'building' | 'locked' | 'mine' | 'booker';
 export type Tile =
   | { kind: 'star'; id: string; name: string; power: string }
+  | { kind: 'letter'; from: string; heading: string }
   | { kind: 'feud'; aId: string; bId: string; aName: string; bName: string; heat: HeatShown }
   | { kind: 'gate'; head: string; figure: string; weeks: readonly number[] }
   /** `where`: the line is the next big show's night and town, which the top bar shows on a wide screen. */
@@ -202,7 +203,8 @@ export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
   }
   const tiles: Tile[] = [];
   if (f.star) tiles.push({ kind: 'star', id: f.star.id, name: f.star.name, power: String(Math.round(f.star.power)) });
-  if (f.feud) tiles.push({ kind: 'feud', ...f.feud });
+  if (f.letter) tiles.push({ kind: 'letter', ...f.letter });
+  else if (f.feud) tiles.push({ kind: 'feud', ...f.feud });
   if (f.gate) tiles.push({ kind: 'gate', head: f.gate.n <= 1 ? 'Last week\'s gate' : `Avg. weekly gate · ${f.gate.n} weeks`, figure: dollars(f.gate.lately), weeks: f.gate.weeks });
   if (f.goal) tiles.push({ kind: 'goal', line: f.goal.line });
   // The headliner row says the Classic and its weeks (copy pass release 1): no date tile repeating it.

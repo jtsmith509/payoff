@@ -19023,7 +19023,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     fs.rmSync(dl302, { recursive: true, force: true });
   }
   // 303. Stan's belt letter (Promotion Mode release 1, Task 7). On a zero-win promotion Week 1 has no letter; Week 2's Inbox
-  // holds it, waiting, with both buttons and its heading from the promotion's own town. Carry on files it and costs nothing
+  // holds it under Invitations (Ringside A04: opening it marks it seen), with both buttons and its heading from the promotion's own town. Carry on files it and costs nothing
   // (the world, the answers and the draft are as they were); the filed letter keeps both buttons, across a reload. Play ahead
   // six weeks never stops for it and its summary says "Stan's belt letter: filed" with a link that opens it.
   {
@@ -19038,7 +19038,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#tab-inbox');
     const letter = () => page.evaluate(() => {
       const art = document.getElementById('belt-actions')?.closest('article.paper');
-      return { text: art?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`), waiting: !!document.querySelector('#inbox-waiting #inbox-row-belt, #inbox-waiting [id^="inbox-row-belt"]'), stamp: art?.querySelector('.reply-stamp')?.textContent ?? null };
+      return { text: art?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`), invited: !!document.querySelector('#inbox-invites #inbox-row-belt'), waiting: !!document.querySelector('#inbox-waiting #inbox-row-belt'), stamp: art?.querySelector('.reply-stamp')?.textContent ?? null };
     });
     const week2 = await letter();
     const before = await saved(page);
@@ -19048,8 +19048,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The week's card proposal is written on any save (the draft); the letter changes none of the world, the answers or the Office's own draft.
     const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
     check(!wk1.letter && week2.buttons.join('|') === 'belt-play:Play The First Champion · 12 weeks|belt-carry:Carry on' && /A belt for Harbor City\?/.test(week2.text ?? '')
-      && /Stan has sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.waiting
-      && after.promo.letter === 'filed' && !before.promo.letter && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && !filed.waiting && errors.length === 0,
+      && /Stan has sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.invited && !week2.waiting
+      && after.promo.letter === 'filed' && before.promo.letter === 'seen' && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && filed.invited && errors.length === 0,
       `Week 1 has no belt letter; Week 2's Inbox holds it with both buttons, and Carry on files it at no cost (${JSON.stringify({ wk1, week2, filed, same: strip(before) === strip(after), errors })})`);
     // The filed letter survives a reload.
     await page.reload();
@@ -19058,7 +19058,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#tab-inbox');
     const reloaded = await letter();
-    check(reloaded.buttons.length === 2 && !reloaded.waiting && reloaded.stamp === 'FILED' && errors.length === 0, `the filed letter is still filed after a reload, with both buttons (${JSON.stringify(reloaded)})`);
+    check(reloaded.buttons.length === 2 && reloaded.invited && !reloaded.waiting && reloaded.stamp === 'FILED' && errors.length === 0, `the filed letter is still filed after a reload, with both buttons (${JSON.stringify(reloaded)})`);
     // Play ahead six weeks.
     await page.click('#tab-home');
     await page.click('#play-ahead summary');
@@ -19759,6 +19759,74 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(/rebuilt on this version/.test(loaded?.text ?? '') && loaded.kind === 'warning' && loaded.dismiss && /rebuilt on this version/.test(onRoster?.text ?? '') && /rebuilt on this version/.test(home?.text ?? '')
       && gone === null && focus === 'H2' && old.errors.length === 0,
       `a rebuilt save's warning follows the player across tabs until Dismiss, which leaves focus on a heading (${JSON.stringify({ loaded, onRoster, home, gone, focus, errors: old.errors })})`);
+  }
+  // 310. The belt letter on Home, once (Ringside A04). On a phone, Week 2's Home shows Stan's envelope tile in the Hottest
+  // feud tile's place, with no count on any tab and the week button free. Tapping it opens the Inbox on the letter under
+  // Invitations, focus on the paper, and the save holds it seen: the tile is gone, across a reload. Carry on files it and the
+  // letter stays under Invitations, the world and answers as they were. A fresh run with the letter unopened runs its week.
+  {
+    const tabMarks = (page) => page.evaluate(() => [...document.querySelectorAll('[id^="tab-"]')].map((t) => `${t.id}:${t.querySelector('.mark-due')?.textContent.trim() ?? ''}`).join('|'));
+    const homeState = (page) => page.evaluate(() => {
+      const t = document.getElementById('tile-letter');
+      const wb = document.querySelector('[data-week-button]');
+      return { tile: !!t, visible: !!t?.checkVisibility(), inTiles: !!t?.closest('.home-tiles'), text: t?.innerText.replace(/\s+/g, ' ').trim() ?? null,
+        feud: !!document.getElementById('tile-feud'), weekFree: !!wb && !wb.disabled && wb.getAttribute('aria-disabled') !== 'true' };
+    });
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    if (!(await page.$('#home'))) await page.click('#tab-home');
+    await page.waitForSelector('#home', { timeout: 15000 });
+    const home = await homeState(page), marks = await tabMarks(page);
+    await page.click('#tile-letter');
+    await page.waitForSelector('#belt-actions', { timeout: 15000 });
+    await page.waitForTimeout(200);
+    const inbox = await page.evaluate(() => ({ invited: !!document.querySelector('#inbox-invites #inbox-row-belt'), actions: !!document.getElementById('belt-actions')?.checkVisibility(),
+      focus: !!document.activeElement?.closest('#inbox-belt') }));
+    const seen = (await saved(page)).promo?.letter;
+    await page.click('#tab-home');
+    await page.waitForSelector('#home', { timeout: 15000 });
+    const after = await homeState(page), marksAfter = await tabMarks(page);
+    check(home.visible && home.inTiles && /A letter from \w+.*A belt for .+\?.*Read it/i.test(home.text ?? '') && !home.feud && home.weekFree && marks === marksAfter
+      && marks.split('|').every((m) => m.startsWith('tab-home:') || m.endsWith(':')) && inbox.invited && inbox.actions && inbox.focus && seen === 'seen' && !after.tile && errors.length === 0,
+      `Week 2's Home shows the belt letter in the feud tile's place, holds nothing, and opens it once (${JSON.stringify({ home, marks, marksAfter, inbox, seen, after, errors })})`);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    if (!(await page.$('#home'))) await page.click('#tab-home');
+    await page.waitForSelector('#home', { timeout: 15000 });
+    const reloaded = await homeState(page);
+    await page.click('#tab-inbox');
+    await page.waitForSelector('#belt-actions', { timeout: 15000 });
+    const before = await saved(page);
+    await page.click('#belt-carry');
+    await page.click('#tab-home');
+    await page.click('#tab-inbox');
+    await page.click('#inbox-row-belt');
+    const filed = await page.evaluate(() => ({ invited: !!document.querySelector('#inbox-invites #inbox-row-belt'), stamp: document.querySelector('#inbox-belt .reply-stamp')?.textContent ?? null }));
+    const afterFile = await saved(page);
+    const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
+    check(!reloaded.tile && afterFile.promo?.letter === 'filed' && filed.invited && filed.stamp === 'FILED' && strip(before) === strip(afterFile) && errors.length === 0,
+      `the seen letter stays off Home after a reload, and Carry on files it under Invitations at no cost (${JSON.stringify({ reloaded, filed, letter: afterFile.promo?.letter, same: strip(before) === strip(afterFile), errors })})`);
+    await ctx.close();
+    // A fresh run with the letter never opened: the week runs from Home, and nothing stops for the letter.
+    const two = await fresh(browser, undefined, { touch: true });
+    await scratchRun(two.page);
+    await two.page.click('#delegate-run');
+    await two.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await two.page.$('#intro-close')) await two.page.click('#intro-close');
+    const wk = (await saved(two.page)).world.week;
+    const shown = await homeState(two.page);
+    await two.page.click('#delegate-run');
+    await two.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await two.page.$('#intro-close')) await two.page.click('#intro-close');
+    const g2 = await saved(two.page);
+    check(shown.tile && g2.world.week === wk + 1 && !g2.promo?.letter && two.errors.length === 0,
+      `an unopened belt letter never holds the week (${JSON.stringify({ shown, from: wk, to: g2.world.week, letter: g2.promo?.letter ?? null, errors: two.errors })})`);
+    await two.ctx.close();
   }
   await browser.close();
   server.close();

@@ -211,6 +211,11 @@ button.business-row:hover .business-act, button.business-row:focus-visible .busi
   background: var(--p-card); border: 2px solid var(--p-ink); box-shadow: 4px 4px 0 var(--p-ink); outline: 1px solid var(--p-ink); outline-offset: -7px; border-radius: 0; cursor: pointer; }
 button.tile:hover { background: var(--p-paper); }
 .tile-courier { cursor: auto; }
+/* The belt letter's tile (Ringside A04): memo paper, so it reads as mail. */
+.tile-letter { background: #f4efe0; font-family: var(--courier); }
+button.tile-letter:hover { background: #ece4cf; }
+.tile-envelope { display: block; margin: 4px 0 6px; color: var(--p-ink); }
+.tile-letter .tile-act { margin-top: auto; color: var(--p-ink); font-weight: 700; text-decoration: underline; }
 .tile-head { display: block; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--p-ink); color: var(--p-red); font-family: var(--display); font-weight: 800; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
 .tile-name { display: block; font-family: var(--display); font-size: 18px; line-height: 1.05; text-transform: uppercase; overflow-wrap: anywhere; }
 .tile-figure { display: block; font-family: var(--display); font-weight: 800; font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; }

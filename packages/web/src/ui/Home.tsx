@@ -236,6 +236,17 @@ function TileBody({ t, nodes }: { t: Tile; nodes: HomeNodes }) {
       <span class="tile-row">{nodes.starFace ? <span class="tile-face" aria-hidden="true"><Legacy nodes={[nodes.starFace]} /></span> : null}
         <span><b class="tile-name">{t.name}</b><span class="tile-figure">{t.power}</span><small>Star Power</small></span></span>
     </>;
+    // The belt letter (Ringside A04): an envelope from the booker, while it waits unopened.
+    case 'letter': return <>
+      <span class="tile-head">A letter from {t.from}</span>
+      <svg class="tile-envelope" viewBox="0 0 40 28" width={40} height={28} aria-hidden="true">
+        <rect x="1" y="1" width="38" height="26" fill="none" stroke="currentColor" stroke-width="2" />
+        <path d="M1 1 L20 16 L39 1" fill="none" stroke="currentColor" stroke-width="2" />
+        <path d="M1 27 L15 12 M39 27 L25 12" fill="none" stroke="currentColor" stroke-width="1.5" />
+      </svg>
+      <b class="tile-name">{t.heading}</b>
+      <small class="tile-act">Read it</small>
+    </>;
     case 'feud': return <>
       <span class="tile-head">Hottest feud</span>
       {nodes.feudFaces ? <span class="tile-pair" aria-hidden="true"><Legacy nodes={[nodes.feudFaces[0]]} /><i>vs</i><Legacy nodes={[nodes.feudFaces[1]]} /></span> : null}

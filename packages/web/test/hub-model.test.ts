@@ -81,7 +81,7 @@ const hf: HubFacts = {
   feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 } },
   gate: { lately: 410000, weeks: [300000, 350000, 410000], n: 4 },
   date: { label: 'The Classic', weeks: 6, classic: true, headliner: false, headlinerOut: null, carry: 2, where: null },
-  courier: true,
+  courier: true, letter: null,
 };
 const call: Call = { key: 'k', kind: 'call', stamp: 'owed', title: 't', line: '', panel: 'call' };
 
@@ -212,6 +212,12 @@ describe('hubModel', () => {
   });
   it('tiles: five kinds in order', () => {
     expect(hubModel(hf, []).tiles.map((t) => t.kind)).toEqual(['star', 'feud', 'gate', 'date', 'courier']);
+  });
+  it('an unopened letter takes the Hottest feud tile\'s place', () => {
+    const m = hubModel({ ...hf, letter: { from: 'Stan', heading: 'A belt for Harbor City?' } }, []);
+    expect(m.tiles.map((t) => t.kind)).toEqual(['star', 'letter', 'gate', 'date', 'courier']);
+    expect(m.tiles[1]).toMatchObject({ kind: 'letter', from: 'Stan', heading: 'A belt for Harbor City?' });
+    expect(hubModel({ ...hf, letter: null }, []).tiles.map((t) => t.kind)).toEqual(['star', 'feud', 'gate', 'date', 'courier']);
   });
   it('a scenario goal replaces the date tile', () => {
     const m = hubModel({ ...hf, goal: { line: 'Reach Prestige 2,000 by week 52' } }, []);

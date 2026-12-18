@@ -32,5 +32,5 @@ export function proposalLetter(o: { career?: CareerOpening; hasTitle: boolean; w
   const body = `Stan's proposal is on file: a Heavyweight Championship${crowning === undefined ? '' : `, its first champion crowned at Week ${calendarWeek(crowning).weekOfYear}`}. It comes back to the Office at each month's show.`;
   const booker = o.booker ?? 'Stan Colter';
   const paper: Paper = { kind: 'memo', date: o.date ?? '', subject: heading, from: booker, office: o.office ?? '', to: o.promoter ?? 'The Boss', fromName: booker, re: heading, paragraphs: [body], initial: 'S.' };
-  return { key: 'proposal', kind: 'proposal', paper, waiting: false, owed: false, stamp: 'FILED', heading, body, actions: [{ id: 'open', label: 'Open the proposal' }] };
+  return { key: 'proposal', kind: 'proposal', paper, waiting: false, owed: false, invite: true, stamp: 'FILED', heading, body, actions: [{ id: 'open', label: 'Open the proposal' }] };
 }
