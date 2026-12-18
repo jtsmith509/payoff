@@ -1,5 +1,8 @@
 # Flash brief (BACKLOG 83, the big Saturday played out)
 
+> **Current art direction (D237).** Use the [four approved paintings](README.md) for all new and revised art.
+> They supersede earlier style examples. The technical requirements below still apply.
+
 The brief for the **flashes**: painted frames from the middle of a match, shown one after another while a big Saturday's
 bouts play out, before the painted finish lands. The images are generated outside this repo (by Codex) and delivered
 here; the game code that shows them is written separately. This file is the contract between the two: what each frame

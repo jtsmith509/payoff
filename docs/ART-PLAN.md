@@ -1,5 +1,8 @@
 # Pixel art that shows time passing and decisions landing (plan, D167)
 
+> **Current art direction (D237).** Use the [four approved paintings](art/README.md) for all new and revised art.
+> They supersede earlier style examples. The technical requirements below still apply.
+
 **Status (2026-12-04):** slice 1, the Harbor City arena's interior crowd reveal, is built (I209), with the reveal
 recorded in the save, the Motion setting and the `?arena` preview. Slice 2's road scene and program page are built
 (I210); its office, paper and Saturday scenes are still to come. Slice 3's marquee substitution is built, with the

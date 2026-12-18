@@ -58,6 +58,13 @@ These hold in every string the player can see, including tests that assert on co
 - Sentence case for buttons and headings; buttons name what they do ("Read it", "Carry on").
 - Never use real wrestlers, promoters, promotions or named arenas. Invented ones are fine; real cities may be used.
 
+## Artwork
+
+Before making, revising or reviewing any Payoff artwork, open the [art direction guide](docs/art/README.md)
+and look at all four approved paintings (D237). Use them as visual references, including for animation.
+They take precedence over older style examples. Keep the relevant brief's technical requirements.
+The full-size pictures in `docs/art/references/` are for comparison and stay out of the game build.
+
 ## How the page looks and behaves
 
 - Follow the existing kinds of control (I311 and its spec, `2026-12-12-ui-polish-design.md`): one primary action per

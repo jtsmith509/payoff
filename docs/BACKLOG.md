@@ -1257,9 +1257,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 101. Art direction for the whole game (raised 2026-12-18)
 
-**Status:** raised by the owner. Some pictures look artificial, with every colour competing for attention and the finish of a cheap generated flyer. This applies to existing art and to the new concepts. See 76, 90, 93 and 110–113.
+**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. See 76, 90, 93 and 110–113.
 
-**Open:** Review the existing pictures at game size. Pick what to keep, what needs a new colour or print treatment and what to redraw. Try subdued inks, credible lighting, varied compositions and period photography. Review the first examples with the owner before making sets. The bright Millbrook and strike concepts remain sketches.
+**Open:** Compare the existing pictures with the approved paintings at playing size. Decide what to keep, adjust or redraw. Review the first in-game examples with the owner, including motion where it applies, before making sets.
 
 ## 102. Close a file from anywhere in it (raised 2026-12-18)
 
@@ -1311,19 +1311,19 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** raised. In Bill Stroud vs. Jake Slade, the striker looks at the camera. The portrait's shading, expression and angle make the head look pasted onto the moving body. See D213 and 93.
+**Status:** the owner approved the two Stroud–Slade studies under 101. In the game the striker still looks at the camera. The portrait's shading, expression and angle make the head look pasted onto the moving body. See D213, D237 and 93.
 
 **Open:** Try illustrated faces drawn for each pose, with the gaze, expression, light and neck following the action. Preserve each wrestler's likeness, mask and build. Review a strike, a hold and a celebration in motion under 101 before committing to a whole library.
 
 ## 111. A Circuit worth revisiting (raised 2026-12-18)
 
-**Status:** raised. The owner wants more pictures, local writing and memorabilia for each stop. The five booking sheets already have venue details and house records. See 41, 44, 53, 99 and 100.
+**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. The five booking sheets already have venue details and house records. See 41, 44, 53, 99 and 100.
 
 **Open:** Give each stop a distinctive street scene, interior, local voices and a reason to remember the building. Keep practical booking details near the top. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
 
 ## 112. A different picture for every New Game choice (raised 2026-12-18)
 
-**Status:** raised. Road to December, The First Champion and Wrestling on Channel 6 look almost identical at a glance. Snow and a change of marquee lettering do little to tell the stories apart.
+**Status:** the Channel 6 interview is approved as a visual reference under 101. In the game, Road to December, The First Champion and Wrestling on Channel 6 still look almost identical at a glance. Snow and a change of marquee lettering do little to tell the stories apart.
 
 **Open:** Give Promotion Mode and each of the six storylines a distinct subject, composition and brief movement. The still alone should identify the choice. Keep the menu responsive and honour reduced motion. See 98, 101 and 110.
 

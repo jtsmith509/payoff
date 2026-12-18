@@ -4,7 +4,7 @@
 
 [Backlog](../../BACKLOG.md#101-art-direction-for-the-whole-game-raised-2026-12-18) 101–113, plus 89 and 100. Main is at Version 238 (I371). Version 239 has its own branch and listening set. All later numbers are provisional. Each release still needs its own design and approval before code.
 
-**First, let the player make a decision and see what it did.** Fix the controls, put the undercard in the paper and give the promoter a running picture of the roster. Those improvements will help a player judge the cost and value of new signings. Start the art review immediately so the next batch of pictures shares a direction the owner has seen in the game.
+**First, let the player make a decision and see what it did.** Fix the controls, put the undercard in the paper and give the promoter a running picture of the roster. Those improvements will help a player judge the cost and value of new signings. Review the existing art alongside that work using the approved direction below.
 
 ## Recommended order
 
@@ -25,12 +25,12 @@ The first three releases after sound are the firmest recommendation. If art need
 
 **Playtest after 242.** Draft a roster by keyboard, catch the two-faces warning, run the loop and pick a rematch from the paper. Ask the player which pairing drew interest and what kind of wrestler the roster needs. If the paper or the profile cannot answer, fix that before asking the player to spend more money on the answer.
 
-## Start the art review alongside 240
+## Apply the approved art direction alongside 240
 
-The owner finds the colour too bright and uniform, the pictures too artificial. The earlier Millbrook and strike mockups help with layout and pose. Both need another pass on colour and finish.
+The owner approved [four reference paintings](../../art/README.md) on December 18 (D237). Use Millbrook Armory, both Stroud–Slade strikes and Wrestling on Channel 6 for all future art. The remaining review concerns how the pictures work in play.
 
 1. **Look at the game at playing size.** Put the current title, seven New Game pictures, five halls, portraits, paper and representative bouts on one sheet. Mark each *keep*, *adjust* or *redraw*. Check on a laptop and phone. A repeated viewpoint, implausible hand or wandering gaze needs a new drawing.
-2. **Bring back three comparisons.** Show the original beside the new version in the actual frame. Use a Stroud–Slade forearm for faces and contact, Millbrook for place and print, and Channel 6 for an immediately recognizable story. Include the still and a short moving example where the player sees motion.
+2. **Check the adaptations.** Compare each first in-game example with its approved reference in the actual frame. Include the still and a short moving example where the player sees motion.
 3. **Use 1952 source material.** Start from local sports pages, wire photographs, boxing and wrestling programs and ordinary street photographs. Record sources and rights. Try charcoal on warm grey paper, muted navy, worn brick and one spot ink. Let a lamp light a face or a ticket window. Leave the rest of the room quieter. Keep natural skin tones and strong silhouettes, including dark skin against the stands.
 4. **Reject the flyer look.** Watch for glossy faces, orange highlights against electric blue shadows, glowing edges, identical crowds, theatrical skies everywhere and artificial wear on every surface. Vary framing, posture and light. Set legible names, dates and prices in the game. Keep UI contrast independent of the quieter artwork.
 
