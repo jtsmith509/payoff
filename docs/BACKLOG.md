@@ -1235,16 +1235,16 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 The owner copyedited the live game (the six storyline introductions, the eight tabs, booking, correspondence, the Courier and the endings). The main finding: the game often explains what the player can already see. Direction: a terse interface, an opinionated booker, personal letters and lively sportswriting.
 
-**Status:** §1, the six misleading lines, fixed in Version 231 (I364). §2 (Home) and §5 (the card and the booker) done in Version 232 (I365), with the Ringside audit’s A01, A02 and A05 (BACKLOG 100). Copy release 2 shipped in Version 236 (I369). It covers §§3, 4 and 9, from New Game and the optional guide through the six sets of goals and the final papers. Send feedback stays in Settings.
+**Status:** §1, the six misleading lines, fixed in Version 231 (I364). §2 (Home) and §5 (the card and the booker) done in Version 232 (I365), with the Ringside audit’s A01, A02 and A05 (BACKLOG 100). Copy release 2 shipped in Version 236 (I369). It covers §§3, 4 and 9, from New Game and the optional guide through the six sets of goals and the final papers. Send feedback stays in Settings. Copy release 3 shipped in Version 237 (I370). It covers §§6–8, the Office and television, the Roster, Feuds, Circuit, Books and the Courier.
 
-**Open:** Copy release 3 covers §§6, 7 and 8 (letters and TV, the Roster, Feuds and Books, the Courier). Wrestler copy keeps the pronoun rule (`pro(id)` or no pronoun).
+**Open:** None from the three copy releases. Keep the pronoun rule and civil dates in later copy.
 
 ## 100. The Ringside audit: the next round (raised 2026-12-18)
 
 The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game simulates promoting wrestling far more completely than it simulates experiencing it. Its list runs A (small obstacles), B (one complete Saturday), C (complete the show), D (let an ending create the next decision) and E (larger bets, tag teams first).
 
-**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) follows with copy release 2 and keeps the October 25 regression.
+**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) and Version 237 (I370) complete copy releases 2 and 3 and keep the October 25 regression.
 
-**Open, in the owner's order:** Copy release 3 (BACKLOG 99) is next. B08, C, D and E remain open.
+**Open:** B08, C, D and E remain open.
 
 **Regression case:** the October 25 card, which closed on three straight DQs. Keep it as a saved test for B01 and B02 (a quiet flag at 3 consecutive DQs, or 4 dirty wins and DQs in a five-bout span). B04 tests a clean fourth, the two closing DQs that remain, the locked main and Undo.
