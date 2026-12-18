@@ -21368,9 +21368,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         return start.apply(this, args);
       };
       p.stop = function (at) { if (!at || at <= this.context.currentTime) window.__active.delete(this); return stop.call(this, at); };
-      return document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.ms-bar button')].every(b => {
+      return document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('.ms-bar button')].every(b => {
         const r = b.getBoundingClientRect();
-        return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth;
+        return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= window.innerWidth;
       });
     });
     await page.waitForFunction(() => [...window.__active].some(s => !s.loop), null, { timeout: 20000 });
