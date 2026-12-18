@@ -9562,10 +9562,9 @@ function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
   const aired = boutText ? `${boutText}${secondText ? `; ${secondText}` : ''}${e.interview ? `, and ${e.interview.name} talking` : ''}` : e.interview ? `no bout, an interview with ${e.interview.name}` : 'no bout and no interview';
   // The Channel 6 review: what aired, how it drew against the station's bar, and one reason, before the money.
   return h('p', { class: 'tv-line', id }, ic('tv', 14), ' ', h('b', {}, `${t.station} aired ${aired}. `),
-    e.commentator ? h('span', { class: 'note' }, `Commentator ${e.commentator}`) : null,
     // One flex item, so the colon stays with the audience on a wrapped line (Version 225).
     h('span', { class: 'tv-audience' }, h('span', { class: 'num' }, `Audience ${t.network ? e.audience.toFixed(1) : audienceText(e.audience, RENEW_BAR)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `),
-    h('span', { class: 'note' }, `${airNote(t.slot ?? airSlot(t.network ? game?.world.tv?.network?.slot.label : null, !!game?.world.bids), e.day, e.town)}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
+    h('span', { class: 'note' }, `${airNote(t.slot ?? airSlot(t.network ? game?.world.tv?.network?.slot.label : null, !!game?.world.bids), e.day, e.town)}${e.commentator ? ` · Commentator ${e.commentator}` : ''}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
 }
 /**
  * The week's station line, with the couple at home before it on a first broadcast or a slot's first interview (the
