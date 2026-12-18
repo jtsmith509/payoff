@@ -13863,7 +13863,6 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && !!n.c?.text && n.c.text === n.c.feuds;
     const ok2 = !!hd?.t && !!hd.t.feud && hd.t.heatWords.every((w) => !/\d/.test(w)) && hd.t.feud.heat === hd.p.feud?.text && HARD.includes(hd.t.feud.width) && hd.p.feud?.width === hd.t.feud.width && !hd.t.marks
       && !!hd.c?.text && hd.c.words.length > 0 && hd.c.words.every((w) => !/\d/.test(w)) && hd.c.text === hd.c.feuds;
-    const COUNT = ['No', 'One', 'Two', 'Three'];
     // The count is its page's (B3): the running feuds on the shortlist the tile opens. Normal and Hard reach the same
     // game state and the shortlist is the same on every level (D216): the same pairs, in the same order, with the same
     // tags, and the tile's line equal on both. Hard still shows no figure: no star figure or heat decimal in a row or
