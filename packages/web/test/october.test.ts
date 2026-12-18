@@ -29,8 +29,9 @@ describe('Harbor City, Oct. 25', () => {
     expect(card.price * card.paid).toBe(900000);
   });
   it('the fourth changes in the ring without changing the warning, lock or public proof', () => {
-    const source = { week: 43, town: card.town, townId: 'harbor', price: 225, capacity: 4000, kind: 'big' as const, promotion: 'Harbor City Wrestling', short: 'HCW', name: String, title: () => undefined, attraction: () => false };
+    const source = { week: 43, town: card.town, townId: 'T-A', price: 225, capacity: 4000, kind: 'big' as const, promotion: 'Harbor City Wrestling', short: 'HCW', name: String, title: () => undefined, attraction: () => false };
     const proof = billOf(surprise, source);
+    expect(proof).toMatchObject({ date: card.date, venue: { name: `${card.town} ${card.hall}` } });
     expect(finishReview(surprise).flag?.kind).toBe('mixed');
     expect(finishReview(actual)).toEqual(finishReview(matching));
     expect(finishReview(surprise).flag?.kind).toBe('mixed');

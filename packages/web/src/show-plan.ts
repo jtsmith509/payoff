@@ -49,6 +49,7 @@ export interface ShowFrame { frame: FlashId; a: string; b: string; ms: number; s
 export const CROWD_SOUNDS: ReadonlySet<string> = new Set(['pop', 'hush', 'groan', 'boos']);
 export interface ShowBout {
   caption?: string;
+  captionAtBell?: boolean;
   index: number; ids: [string, string]; title: string; frames: ShowFrame[]; finish: boolean; result: string;
   /** A falls bout's slip: the takers in fall order (null when the report can't say) and whether it went to time. */
   slip: { order: string[] | null; time: boolean } | null;
@@ -189,7 +190,7 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
   if (qualifies) {
     const nf = frames.findIndex((f) => f.frame === 'nearfall' && read(f.a, f.b));
     const last = frames.length - 1;
-    if (nf >= 0) cover = { i: nf, near: !falls, replace: false, ends: false };
+    if (nf >= 0) cover = { i: nf, near: !falls || m.broken || !fallOrder(m), replace: false, ends: false };
     else if (last > 0 && frames[last]!.frame === 'count' && !c.finish && read(frames[last]!.a, frames[last]!.b)) cover = { i: last, near: false, replace: true, ends: true };
   }
   let hushAt = -1, reactAt = -1;
@@ -306,8 +307,8 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
       index, ids,
       title: index === last ? 'Main event' : `Bout ${index + 1} of ${night.matches.length}`,
       frames: coverPass(plain, { m, ids, W, tier, crowdOk, finish, input, sounds }),
-      finish, result: resultLine(m), caption: actionCaption(m),
-      slip: isFallsBout(m) ? { order: fallOrder(m), time: m.falls === '1-1' } : null,
+      finish, result: resultLine(m), caption: actionCaption(m), captionAtBell: m.scene === 'decision-1',
+      slip: isFallsBout(m) && !m.broken ? { order: fallOrder(m), time: m.falls === '1-1' } : null,
     });
   });
   return { bouts, thin: input.thin };

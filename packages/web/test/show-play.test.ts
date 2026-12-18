@@ -542,3 +542,18 @@ it('keeps a missed foul separate from the decision on mute, stepping past a miss
   expect(id(doc, 'ms-result').text).toBe('Result 0');
   expect(id(doc, 'ms-live').text).toBe(caption + ' Result 0');
 });
+
+it('waits until the decision to show the clean signal and paints it even in the opener', async () => {
+  const { doc, root } = setup();
+  const caption = 'Keene raises A0’s hand.';
+  const decision = vi.fn(() => true);
+  const { o } = opts({ decision, plan: { bouts: [bout(0, 2, { caption, captionAtBell: true })] } });
+  playShow(root as unknown as HTMLElement, o);
+  await vi.advanceTimersByTimeAsync(OPEN_MS + WIDE_MS + 1);
+  expect(id(doc, 'ms-bout').text).not.toContain(caption);
+  expect(decision).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(WIDE_MS);
+  expect(decision).toHaveBeenCalledTimes(1);
+  expect(id(doc, 'ms-bout').text).toBe(caption);
+  expect(id(doc, 'ms-result').text).toBe('Result 0');
+});

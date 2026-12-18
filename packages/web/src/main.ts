@@ -6478,11 +6478,33 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
   load(boutFiles(0));
   if (fin?.ok) prefetch(fin.files, finBase);
   for (let i = 1; i < plan.bouts.length; i++) load(boutFiles(i));
+  // A clean win below the featured bout needs a signal too. Use the existing raised-hand
+  // picture on the decision beat, with no extra time or effect on the featured reveal.
+  const decisions = new Map<number, { files: string[]; result: PaintingPlan }>();
+  for (const bt of plan.bouts) {
+    if (bt.finish || !bt.captionAtBell || !bt.caption) continue;
+    const line = big.matches[bt.index]!, winner = line.winnerId;
+    if (!winner || !bt.ids.includes(winner)) continue;
+    const a = fighter(winner), b = fighter(bt.ids[0] === winner ? bt.ids[1] : bt.ids[0]);
+    if (!a || !b) continue;
+    const p = planFinish({ kind: 'decisive', a, b, house: state, cage: line.stip === 'cage' }, finIdx);
+    if (!p.ok) continue;
+    decisions.set(bt.index, p);
+    prefetch(p.files, finBase);
+  }
   const ringKey = fin?.ok && m ? ringRevealKey(m) : null;
   return {
     plan,
     nightLine: `${big.kind === 'tentpole' ? classic() : dayName(nightDate(r.week, big.day as Weekday))} · ${big.town} · ${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`,
     frame: frameAt,
+    decision: (ctx, index) => {
+      const p = decisions.get(index);
+      if (!p) return false;
+      const images = loadedImages(p.files, finBase);
+      if (!images) return false;
+      drawPainting(ctx, p.result, images, { react: 1 });
+      return true;
+    },
     finish: fin?.ok ? (ctx, which) => {
       const images = loadedImages(fin.files, finBase);
       if (!images) return false;
@@ -14283,7 +14305,7 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
     h('p', { class: 'sf-clip-head' }, frontHeadline(r)),
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f!.m.a} and ${f!.m.b}`), 'sf-clip-pic') : null,
-    h('figcaption', {}, night.crew && night.matches.length ? officialResult(night.matches.at(-1)!, 'press') : weekHeadline(r, forecastMisses(r))));
+    h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : weekHeadline(r, forecastMisses(r))));
 }
 /**
  * A big night's Show File (I202): its bill as a wall poster or a handbill, from the same booking; after the night, any

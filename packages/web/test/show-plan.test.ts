@@ -428,3 +428,12 @@ describe('the closing action and the decision', () => {
     expect(old.frames.some((f) => f.frame === 'cheat')).toBe(false);
   });
 });
+
+it('keeps the count at two without awarding a fall when a falls bout breaks down', () => {
+  const n = night([{ stip: 'falls', broken: true, finish: 'no_contest', winner: null, winnerId: undefined }]);
+  const b = plan({ night: n, sides: (id) => id.startsWith('a') ? 'heel' : 'face' }).bouts.at(-1)!;
+  const sounds = b.frames.flatMap((f) => f.cues?.map((c) => c.sound) ?? []);
+  expect(sounds).not.toContain('count');
+  expect(sounds).toContain('count-2');
+  expect(b.slip).toBeNull();
+});

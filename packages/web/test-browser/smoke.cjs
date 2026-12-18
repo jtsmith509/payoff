@@ -14621,6 +14621,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.raw.click('#ms-next');
       await page.waitForFunction((n) => new RegExp(`^Bout ${n + 1} of`).test(document.querySelector('#ms-live')?.textContent ?? ''), n, { timeout: 15000 });
     }
+    // Earlier bouts now paint decisions too. Observe the featured finish from here.
+    await page.evaluate(() => { window.__finishAt = null; });
     await page.waitForFunction(() => window.__finishAt !== null, null, { timeout: 60000 });
     const top = await resultsTop(page, 60000);
     const shown = await page.evaluate(() => ({ show: !!document.querySelector('#match-show'), stored: (JSON.parse(localStorage.getItem('payoff-road-to-december')).revealed ?? []).filter((k) => k.startsWith('ring:')).length }));
@@ -14644,6 +14646,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.raw.click('#ms-next');
       await page.waitForFunction((n) => new RegExp(`^Bout ${n + 1} of`).test(document.querySelector('#ms-live')?.textContent ?? ''), n, { timeout: 15000 });
     }
+    await page.evaluate(() => { window.__finishAt = null; });
     await page.waitForFunction(() => window.__finishAt !== null, null, { timeout: 60000 });
     await page.waitForTimeout(300);
     await page.raw.click('#ms-skip');
@@ -20049,6 +20052,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#recap', { timeout: 120000 });
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#call', { timeout: 60000 });
+    const untouched = await saved(page);
     await page.click('#step-winner .step-opt:has(.booker-call)');
     await page.click('#finish-dq');
     await page.click('#call-lock');
@@ -20063,6 +20067,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.reload(); await continueRun(page);
     const bad = [];
     for (const width of [320, 390, 430, 1280]) {
+      await page.emulateMedia({ colorScheme: width === 390 || width === 1280 ? 'dark' : 'light' });
       await page.setViewportSize({ width, height: 810 });
       if (!await page.raw.waitForSelector('#review-saturday', { timeout: 3000 }).catch(() => null)) { bad.push('missing ' + width); continue; }
       if (!/three.*DQ/i.test(await page.textContent('#review-saturday'))) bad.push('flag');
@@ -20070,7 +20075,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const fits = await page.evaluate((ids) => {
         const rows = [...document.querySelectorAll('#saturday-order button[data-bout]')];
         return rows.length === ids.length && rows.every((b, i) => b.dataset.bout === ids[i] && b.offsetHeight >= 44 &&
-          b.getBoundingClientRect().right <= innerWidth) && /locked/i.test(rows.at(-1).innerText) && document.documentElement.scrollWidth <= innerWidth;
+          b.getBoundingClientRect().right <= window.innerWidth) && /locked/i.test(rows.at(-1).innerText) && document.documentElement.scrollWidth <= window.innerWidth;
       }, ms.map((m) => m.id));
       if (!fits) bad.push('order ' + width);
       if (width !== 1280) {
@@ -20082,6 +20087,20 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
             JSON.stringify((await saved(page)).draft.value.big.matches.at(-1)) !== main) bad.push('wrong bout or lost lock');
       }
     }
+    // Delegate the original proposal unchanged, take it to Ready, then review a row from Home.
+    await page.evaluate((g) => localStorage.setItem('payoff-road-to-december', JSON.stringify(g)), untouched);
+    await page.reload(); await continueRun(page);
+    if (!await page.raw.$('#home .big-panel')) await page.raw.click('#tab-home');
+    if (await page.raw.$('#home-other:not([open])')) await page.raw.click('#home-other > summary');
+    await page.raw.click('#home .big-panel #delegate-menu > summary');
+    await page.raw.click('#home .big-panel #accept-rest');
+    await page.raw.waitForSelector('#run-week');
+    const approved = (await saved(page)).answers.cards;
+    await page.raw.click('#review-saturday');
+    const id = approved.big.matches[3].id;
+    await page.raw.click('#saturday-order [data-bout="' + id + '"]');
+    if (!await page.raw.$('#big-' + id + '-row[aria-expanded=true]') ||
+        JSON.stringify((await saved(page)).draft?.value?.big) !== JSON.stringify(approved.big)) bad.push('delegated card');
     await ctx.close();
     check(!bad.length && !errors.length, `Saturday's private review follows the call, opens the first of three DQs and keeps the main locked (${bad}, ${errors})`);
   }
@@ -20093,19 +20112,51 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await R.waitForSelector('#sf-continue', { timeout: 120000 });
     await R.click('#sf-program-tab');
     const crew = await page.evaluate(() => document.querySelector('#sf-program').textContent);
+    const bad = [];
+    const fit = async (id) => {
+      for (const width of [320, 390, 430]) {
+        await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' });
+        await page.setViewportSize({ width, height: 810 });
+        const size = await page.evaluate((id) => {
+          const el = document.querySelector(id);
+          el.open = true;
+          const r = el.querySelector('summary').getBoundingClientRect();
+          return [r.height, r.width, el.scrollWidth - el.clientWidth, (el.closest('dialog') ?? document.documentElement).scrollWidth - window.innerWidth];
+        }, id);
+        if (size[0] < 44 || size[1] < 44 || size[2] > 1 || size[3] > 1) bad.push([id, width, size]);
+      }
+    };
+    await fit('#sf-rulings');
     const file = await page.$$eval('#sf-rulings li', rows => rows.map(r => r.textContent));
+    const checkPhoto = async () => {
+      const photo = await page.evaluate(() => {
+        const names = document.querySelector('#sf-clip .courier-photo')?.getAttribute('aria-label').replace(/^Photograph: /, '').split(' and ');
+        const caption = document.querySelector('#sf-clip figcaption').textContent;
+        return { names, caption };
+      });
+      if (!photo.names?.every(name => photo.caption.includes(name))) bad.push(photo);
+    };
+    await checkPhoto();
     await R.click('#sf-continue');
     await R.waitForSelector('#results-title');
     const read = () => page.$$eval('#results-screen .night[open] .official-ruling', rows => rows.map(r => r.textContent));
     const live = await read();
+    await fit('#results-screen .night[open] details[id$="-rulings"]');
+    // Give the opener the photograph, leaving every decision as it was.
+    const copy = await saved(page);
+    const bouts = copy.reports.at(-1).nights.find(n => n.kind !== 'loop').matches;
+    bouts[0].critic = 5; bouts.at(-1).critic = 1;
+    await page.evaluate(g => localStorage.setItem('payoff-road-to-december', JSON.stringify(g)), copy);
     await page.reload(); await continueRun(page);
     await R.waitForSelector('#results-title');
     const again = await read();
     const credits = await page.evaluate(() => document.querySelector('#results-screen').textContent);
+    await R.click('#results-bill');
+    await checkPhoto();
     await ctx.close();
-    check([crew, credits].every(t => /Lou Mercer.*Ed Keene.*Ruth Bell/s.test(t)) && !/Commentator/.test(credits) &&
-      file.length >= 4 && file.every((line, i) => line.includes(' min') && live.includes(line) && again.includes(line)) && !errors.length,
-      `the house crew stays on the program and results, with matching decisions after reload and no station call (${file.length}, ${live.length}, ${again.length}, ${errors})`);
+    check(!bad.length && [crew, credits].every(t => /Lou Mercer.*Ed Keene.*Ruth Bell/s.test(t)) && !/Commentator/.test(credits) &&
+      file.length >= 4 && file.every((line) => line.includes(' min') && live.includes(line) && again.includes(line)) && !errors.length,
+      `the house crew stays on the program and results, with matching decisions after reload and no station call (${file.length}, ${live.length}, ${again.length}, ${JSON.stringify(bad)}, ${errors})`);
   }
 
   // 315. On mute, stepping to the decision keeps the closing action separate from the official's words.
@@ -20117,13 +20168,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.click('#ms-next');
     const verdict = await page.evaluate(() => {
       const d = document.querySelector('#match-show'), t = s => d.querySelector(s).textContent;
-      return { action: t('#ms-bout'), result: t('#ms-result'), live: t('#ms-live'), fits: d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight };
+      return { painted: window.__finishAt !== null, action: t('#ms-bout'), result: t('#ms-result'), live: t('#ms-live'), fits: d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight };
     });
     await page.raw.click('#ms-skip');
     await page.raw.waitForSelector('#results-title');
     const line = await page.evaluate(() => document.querySelector('#results-screen .official-ruling')?.textContent);
     await ctx.close();
-    check(/Keene/.test(verdict.action) && verdict.result === line && !/choke/.test(line) && verdict.live === verdict.action + ' ' + line && verdict.fits && !errors.length,
+    check(verdict.painted && /Keene/.test(verdict.action) && verdict.result === line && !/choke/.test(line) && verdict.live === verdict.action + ' ' + line && verdict.fits && !errors.length,
       `muted at 320 px, the closing action and the saved ruling stay legible when stepping to the result (${JSON.stringify({ verdict, line, errors })})`);
   }
   await browser.close();
