@@ -20467,6 +20467,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await lesson('Choose a winner.', 'step-winner');
       await page.click('#call-book-all');
       await lesson('Pick two wrestlers.', 'pick-wrestlers');
+      await page.click('#pick-wrestlers');
+      await lesson('Pick two wrestlers.', 'bout-a');
+      const first = await page.$$eval('#bout-a option', os => os.find(o => o.value && !o.disabled).value);
+      await page.selectOption('#bout-a', first);
+      await lesson('Pick an opponent.', 'bout-b');
+      await page.click('#pick-feuds');
+      await lesson('Pick an opponent.', 'pick-wrestlers');
       await page.click('#quick-picks button[id^="quick-book-"]');
       await lesson('Choose a winner.', 'step-winner');
       await page.click('#finish-draw');

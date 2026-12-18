@@ -10683,7 +10683,8 @@ function boutCoach(why: LockWhy | null): HTMLElement | null {
   if (!game?.guide || b?.active !== 0) return null;
   const key = why?.key ?? null;
   const to = key && lockTarget(key);
-  const target = key === 'pick-pair' ? b.pick === 'wrestlers' ? 'bout-a' : 'pick-wrestlers'
+  const target = b.pick === 'feuds' && (key === 'pick-pair' || key === 'pick-one') ? 'pick-wrestlers'
+    : key === 'pick-pair' ? 'bout-a'
     : key === 'pick-one' ? 'bout-b'
     : to === 'length' ? key === 'length' ? 'step-minutes' : 'bout-minutes'
     : to ?? (b.call ? 'call-lock' : 'lock-bout');
