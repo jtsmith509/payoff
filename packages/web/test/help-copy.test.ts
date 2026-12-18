@@ -3,7 +3,7 @@
  * screen shows facts and the card says how they work. Pure, so each section's wording is pinned.
  */
 import { describe, expect, it } from 'vitest';
-import { feudsHelp, talentHelp } from '../src/help-copy';
+import { feudsHelp, forecastHelp, talentHelp } from '../src/help-copy';
 import { ALLOWANCE_RULE } from '../src/allowance-copy';
 
 const turn = { start: 0.5, ramp: 4, cooldown: 8 };
@@ -40,5 +40,15 @@ describe('the Feuds help card (audit pass 2)', () => {
     expect(text).toMatch(/stale past 10 weeks/);
     expect(text).toMatch(/Heat is the booker's estimate/);
     expect(text).not.toMatch(/\b(his|her|him|He|She)\b/);
+  });
+});
+
+describe('the forecast help card (the copy deck §5)', () => {
+  const text = (s: ReadonlyArray<{ text: string }>) => s.map((x) => x.text).join(' ');
+  it('says whose estimate it is, and that official stars decide a star goal', () => {
+    expect(text(forecastHelp('Stan', true))).toBe('Stan estimates the match. The critic\'s score can differ. Official stars decide the goal.');
+  });
+  it('leaves the goal out of a run without a star goal', () => {
+    expect(text(forecastHelp('Stan', false))).toBe('Stan estimates the match. The critic\'s score can differ.');
   });
 });

@@ -30,3 +30,11 @@ export function feudsHelp(o: { minWeeks: number; staleWeeks: number }): HelpSect
     { title: 'How a feud starts and ends', text: 'A feud is declared, by you or the booker, or grows from the matches. It ends at its payoff, when it\'s dropped, or when it goes unbooked too long.' },
   ];
 }
+
+/**
+ * The forecast's help card (the copy deck §5): whose estimate the stars are, and, in a run with a star goal, what decides
+ * it. `starGoal` is true in Road to December and The First Champion.
+ */
+export function forecastHelp(booker: string, starGoal: boolean): HelpSection[] {
+  return [{ title: 'The forecast', text: `${booker} estimates the match. The critic's score can differ.${starGoal ? ' Official stars decide the goal.' : ''}` }];
+}

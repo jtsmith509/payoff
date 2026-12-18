@@ -30,7 +30,7 @@ const callName = (c: Call): string => c.who ?? c.title.replace(/^The /, 'the ');
 /**
  * The week button (spec §4): its label, the line under it saying what pressing does or where it stops, and what it does,
  * in the engine's step order. The main event's own call is not counted as an owed answer; it has its own rows (Call the
- * main event, Finish the card, Approve the card, Run the week). No state leaves it disabled: a blocked card says why
+ * main event, Finish card, Approve card, Run week). No state leaves it disabled: a blocked card says why
  * and goes there.
  */
 export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | null {

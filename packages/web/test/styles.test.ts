@@ -28,9 +28,14 @@ describe('a crowd\'s taste', () => {
     expect(crowdHeard('hard', 0)).toBe(true);
   });
   it('puts the booker\'s judgment in a short line a town', () => {
-    expect(crowdSay('Millbrook', 75, ['dirty', 'dq'])).toBe('Millbrook\'s tired of finishes that settle nothing. It won\'t stand for a DQ.');
-    expect(crowdSay('Millbrook', 75, ['dirty'])).toBe('Millbrook\'s tired of finishes that settle nothing. It wants a decision.');
-    expect(crowdSay('Harbor City', 35, ['dq'])).toBe('Harbor City will forgive one on the way to the rematch.');
+    // The copy deck §5 and audit A05: a mark town takes one screwy finish by name, two or more on its patience.
+    expect(crowdSay('Harbor City', 35, ['dq'])).toBe('Harbor City\'ll take a DQ.');
+    expect(crowdSay('Harbor City', 35, ['dirty'])).toBe('Harbor City\'ll take a dirty finish.');
+    expect(crowdSay('Harbor City', 35, ['draw'])).toBe('Harbor City\'ll take a draw.');
+    expect(crowdSay('Harbor City', 35, ['dirty', 'dq'])).toBe('Harbor City usually gives us some leeway.');
+    expect(crowdSay('Harbor City', 35, ['dirty', 'dirty'])).toBe('Harbor City usually gives us some leeway.');
+    expect(crowdSay('Millbrook', 75, ['dirty', 'dq'])).toBe('Millbrook\'s had enough.');
+    expect(crowdSay('Millbrook', 75, ['dirty'])).toBe('Millbrook\'s had enough.');
     expect(crowdSay('Ashford', 50, ['dq'])).toBeNull();
     expect(crowdSay('Millbrook', 75, [])).toBeNull();
   });

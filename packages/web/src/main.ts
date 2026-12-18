@@ -42,7 +42,7 @@ import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed,
 import { readSceneData, type SceneEntry } from './scenes';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
-import { classicChips } from './crowd-scope';
+import { classicChips, forecastGap } from './crowd-scope';
 import { weekMoneyLine } from './week-money';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
 import { strayPress, type BarPress } from './tapguard';
@@ -55,8 +55,8 @@ import { moveName } from './moves';
 import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from './plan-draft';
 import { REVEALS_KEPT, revealMemory } from './reveal';
 import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satGoalPick, satGoalsLine, fullHouseLine, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
-import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
-import { lockTarget, type LockKey, type LockWhy } from './builder-copy';
+import { ideaLine, ideaReason, jobTitle, reasonAdds, type IdeaLevel } from './ideas';
+import { handoffLabel, lengthLine, lockTarget, type LockKey, type LockWhy } from './builder-copy';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { asMail, backWeek, biggestPromo, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
@@ -85,7 +85,7 @@ import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, 
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
-import { feudsHelp, talentHelp, type HelpSection } from './help-copy';
+import { feudsHelp, forecastHelp, talentHelp, type HelpSection } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
@@ -129,7 +129,7 @@ import { nextAction } from './hub/next';
 import { countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
 import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
-import { frameModel, heatShown, hubModel, tileFeud, type Tile } from './hub/model';
+import { bookerShort, frameModel, heatShown, hubModel, loopSpan, tileFeud, type Tile } from './hub/model';
 
 const C = loadPinnedConstants();
 /**
@@ -218,6 +218,8 @@ const spanOf = (week: number): string => weekSpan(week, calendarWeek(week).quiet
 const scorecard = (): boolean => runDef().goals === 'scorecard';
 /** The First Champion (D168): a run that announces, crowns and defends its promotion's first belt. */
 const champRun = (): boolean => game?.scenario.id === FIRST_CHAMPION.id;
+/** A run whose goal is judged in official stars (the copy deck §5): Road to December and The First Champion. */
+const starGoalRun = (): boolean => game?.scenario.id === ROAD_TO_DECEMBER.id || champRun();
 /** A promotion (Promotion Mode): eight seasons that close on January 1, 1960, or earlier on a fold. */
 const promoRun = (): boolean => game?.scenario.id === PROMOTION.id;
 /** A promotion's last year review still to be read: the close waits for it (§5.8), the finale's page stands aside. */
@@ -304,7 +306,7 @@ const DIFFICULTIES: readonly DifficultyEntry[] = [
   { id: 'hard', title: 'Hard · gut feel', description: 'No projections: letter grades, the booker\'s word and the results. You judge the rest.' },
 ];
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
-const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff', RANGE_KEY = 'payoff-seen-range';
+const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
 const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 const setFlag = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* a convenience only */ } };
 const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean; /** Disclosures the player opened, kept through redraws (D154). */ open: Set<string>; /** The sandbox's booking philosophy under the style rules (D158). */ style: StyleChoice; /** The territory Random territory last picked, so the line can say so (D189). */ rolled?: string } = { scenarioId: PROMOTION.id, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY), open: new Set(), style: { featureStyle: 'balanced', rosterStyle: 'mixed' } };
@@ -990,12 +992,24 @@ function cardCrowd(d: CardsDecision, mine: Card): { line: string; short: string 
  * nights it sums: the loop towns the forecast reads, this week's loop once each has a crowd on the books. For Home's
  * Road crowd chip and the call's line, which name those nights (the 0.66.0 playtest (proposal A)). Null on Hard.
  */
-function cardCrowdRange(d: CardsDecision, mine: Card): { lo: number; hi: number; nights: number } | null {
+function cardCrowdRange(d: CardsDecision, mine: Card): { lo: number; hi: number; nights: number; towns: number; missing: string[] } | null {
   const x = blind() ? null : cardForecasts(d, mine), sc = x ? shownCrowd(x) : null;
   if (!sc) return null;
+  // The towns the forecast covers against the week's loop (audit A02): a town with no estimate yet is named, never
+  // counted as an empty house.
+  const f = sc.alike ? sc.fBase : sc.fMine, got = new Set(f.towns.map((t) => t.townId));
+  const all = lastOwnerView ? loopTowns(lastOwnerView.calendar) : [];
+  const missing = all.filter((id) => !got.has(id)).map((id) => townById(id)?.name ?? id);
   const [lo, hi] = level() === 'easy' ? easyBand(sc.crowd) : [Math.round(sc.crowd.low), Math.round(sc.crowd.high)];
-  return { lo, hi, nights: (sc.alike ? sc.fBase : sc.fMine).towns.length };
+  return { lo, hi, nights: got.size, towns: Math.max(all.length, got.size), missing };
 }
+/** What a road forecast covers (audit A02): "5 nights", or "4 of 5 towns · No estimate yet for Harbor City". */
+function roadCover(r: { nights: number; towns?: number; missing?: readonly string[] }): string {
+  const gap = forecastGap(r.missing);
+  return gap ? `${r.nights} of ${r.towns ?? r.nights} towns · ${gap}` : `${r.nights} ${r.nights === 1 ? 'night' : 'nights'}`;
+}
+/** The road's days this week, from its first loop night to its last (audit A01): "Mon–Fri", "Tue–Fri". */
+const loopDaysOf = (cal: Parameters<typeof weekNights>[0]): string => loopSpan(weekNights(cal).filter((n) => n.card === 'loop').map((n) => n.day));
 /**
  * The scenario's gate goal beside the ticket price, in its big show's own week (the Channel 6 playtest, D184): what a full
  * hall grosses at this price against the target, and the paid house it takes. The office's forecast covers the loop,
@@ -4436,7 +4450,8 @@ function runNext(a: NextAction): void {
   // The results and the year's review lead Home from whichever tab the press came from (spec §4, §5).
   if (a.act === 'continue') { continueFromResults(); return; }
   if (a.act === 'review') { continueReview(); return; }
-  if (a.act === 'card') { if (a.focus) toBlockingRow(a.focus); else toCard(); return; }
+  // Finish card (the copy deck §2) is Home's one way back into a build: it goes where the big panel's Continue went.
+  if (a.act === 'card') { if (a.focus) toBlockingRow(a.focus); else continueCard(); return; }
   if (a.act === 'letter' && a.letter) { openLetter(a.letter); return; }
   const calls = callsFor(weekFacts());
   if (a.panel === 'plans') { openPanel('plans', a.id, null, planAsk ? 'plan-ask' : 'panel-title'); return; }
@@ -4532,7 +4547,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const town = sat ? townAtIndex(w, sat.townIndex) : undefined;
   const night: HubFacts['night'] = which === 'big' && sat
     ? { kind: cal.isTentpole ? 'tentpole' : 'big', label: cal.isTentpole ? classic() : 'Saturday night', date: dateShort(nightDate(wk, 'Sat')), town: town?.name ?? '', seats: town?.capacity ?? null }
-    : { kind: 'loop', days: cal.isBigShowWeek ? 'Tue–Fri' : 'Mon–Fri', towns: nights.filter((n) => n.card === 'loop').length };
+    : { kind: 'loop', days: loopDaysOf(cal), towns: nights.filter((n) => n.card === 'loop').length };
   // The main event: the call's pairing while it is open, else the bout the player locked as the main event in a build,
   // else the card's last bout. A build numbers its slots from the main event down (`slotTitle`: slot 0 is the main event).
   // The 0.66.0 playtest (proposal A): Home pictured the booker's pair over the main event the player had locked.
@@ -4649,6 +4664,8 @@ function homeProps(): HomeProps {
     if (a === 'book-all') { if (d && which) startBuildOf(d, which); return; }
     if (a === 'pairing') { if (which) changePairing(which); return; }
     if (a === 'continue') { continueCard(); return; }
+    // The heat chip is the pair's Feuds row (the copy deck §2): it opens the Feuds file, as the Hottest feud tile does.
+    if (a === 'feud') { openFile('feuds'); return; }
     // Keep it going (spec §2): the call's own Keep it going, in the call's panel, where its End it tonight undoes it.
     if (a === 'keep') {
       openPanel('call', 'home-keep', now.find((x) => x.kind === 'call') ?? null, 'call-keep');
@@ -10064,8 +10081,18 @@ function satPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: bo
           h('li', {}, h('span', { class: 'label' }, 'The manager '), word ?? 'nothing this week'),
           sat ? h('li', {}, h('span', { class: 'label' }, 'Main event '), satBoutText(p.bout)) : null,
           ck ? h('li', { id: `sat-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
-        p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: 'secondary', id: `sat-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => setPlan(id, satPlanMoves(p, o), o, set) }, 'Set this week as this plan does')) : null);
+        p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: 'secondary', id: `sat-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => setPlan(id, satPlanMoves(p, o), o, set) }, 'Use this week\'s picks'),
+          ((t) => t ? h('span', { class: 'note', id: `sat-plan-${id}-moves` }, t) : null)(satPlanChanges(p))) : null);
     }));
+}
+/** What Use this week's picks changes (the copy deck §5), joined with " · ": "Port Adair price → $2.50", "Vane's terms". */
+function satPlanChanges(p: SaturdaysPlanAdvice): string | null {
+  const w = game!.world, admission = !!w.admission;
+  const town = admission ? townAtIndex(w, weekNights(calendarWeek(w.week + 1)).find((x) => x.card === 'big')?.townIndex ?? 0)?.name ?? 'Saturday' : 'Road';
+  return [
+    p.price !== null ? `${town} price → ${price(p.price)}` : admission ? `${town} price → the Office's` : null,
+    p.ask ? `${nameOf(p.ask.id)}'s terms` : null,
+  ].filter(Boolean).join(' · ') || null;
 }
 /** The best man left on Saturday's card for the plan's final main event: not the prospect, by Star Power. */
 function satBestLeft(pro: string): string | null {
@@ -10166,7 +10193,7 @@ function careerDefense(t: NonNullable<ReturnType<typeof titleOf>>): { week: numb
  * then December's headliner while the shortlist is open (the line takes the December nudge's place). Only facts the
  * page already shows, at the reader's level. Not during the guide. A refusal or a renewal takes the whole desk.
  */
-interface Priority { tier: 1 | 2 | 3 | 4; kind: string; icon: string; text: string; /** A status mark beside the line (spec §7). */ mark?: HTMLElement; /** The Cards' line (D191): "Vacant title · April 26". */ short?: string; go?: { id: string; label: string; to: () => void } }
+interface Priority { tier: 1 | 2 | 3 | 4; kind: string; icon: string; text: string; /** A second fact after the line (the deal's estimate). */ note?: string; /** A status mark beside the line (spec §7). */ mark?: HTMLElement; /** The Cards' line (D191): "Vacant title · April 26". */ short?: string; go?: { id: string; label: string; to: () => void } }
 /** A Saturday as the Cards' line says it: "April 26". */
 const saturdayWords = (wk: number) => dateFull(saturdayOf(wk)).replace(/, \d{4}$/, '');
 function officePriorities(): Priority[] {
@@ -10202,8 +10229,10 @@ function officePriorities(): Priority[] {
   const ending = (v?.roster ?? []).filter((r) => r.status === 'active' && r.deal && r.deal.endsWeek > now && r.deal.endsWeek <= now + 4)
     .sort((x, y) => x.deal!.endsWeek - y.deal!.endsWeek)[0];
   if (ending) {
-    const n = ending.deal!.endsWeek - now;
-    out.push({ tier: 2, kind: 'deal', icon: 'memo', mark: mark('contract', { week: wkNo(ending.deal!.endsWeek) }), text: `${nameOf(ending.id)}'s deal runs out in week ${wkNo(ending.deal!.endsWeek)}, ${n === 1 ? 'next week' : `in ${n} weeks`}: ${worthText(ending.deal!, ending.id)}.`,
+    // The copy deck §5: the name and the week, then the estimate at the levels that show one; no countdown, and nothing
+    // that reads as the wrestler's own ask.
+    const est = dealEstimate(ending.deal!);
+    out.push({ tier: 2, kind: 'deal', icon: 'memo', mark: mark('contract', { week: wkNo(ending.deal!.endsWeek) }), text: `${nameOf(ending.id)} · Deal ends Week ${wkNo(ending.deal!.endsWeek)}`, ...(est ? { note: est } : {}),
       // A link from a contract opens that wrestler's file (D181), and closes back to it.
       go: { id: 'priority-go', label: `Open ${nameOf(ending.id)}'s file`, to: () => { dialogFor = { kind: 'wrestler', id: ending.id, back: 'priority-go' }; render(); } } });
   }
@@ -10238,7 +10267,8 @@ function officePriority(): HTMLElement | null {
   if (!g || g.guide || step?.kind !== 'decision' || (step.decision.kind !== 'owner' && step.decision.kind !== 'cards')) return null;
   const p = officePriorities()[0];
   if (!p) return null;
-  return h('p', { class: `office-priority tier-${p.tier}`, id: 'office-priority', 'data-kind': p.kind }, ic(p.icon, 14), h('span', {}, p.tier === 1 ? h('b', {}, 'This week · ') : p.tier === 2 ? h('b', {}, 'Coming up · ') : p.tier === 3 ? h('b', {}, 'Heads up · ') : null, p.text),
+  return h('p', { class: `office-priority tier-${p.tier}`, id: 'office-priority', 'data-kind': p.kind }, ic(p.icon, 14), h('span', {}, p.tier === 1 ? h('b', {}, 'This week · ') : p.tier === 2 && p.kind !== 'deal' ? h('b', {}, 'Coming up · ') : p.tier === 3 ? h('b', {}, 'Heads up · ') : null, p.text),
+    p.note ? [' ', h('span', { class: 'note', id: 'priority-note' }, p.note)] : null,
     p.mark ? [' ', p.mark] : null, p.go ? [' ', h('button', { class: 'link', id: p.go.id, onclick: p.go.to }, p.go.label)] : null);
 }
 
@@ -10381,11 +10411,13 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
     why = `The main event draws the crowd and carries the most production, so it's where your choices move the most. ${Cap(bookerName())}'s calls are marked: he usually puts the bigger draw over, and a dirty finish keeps a young feud's heat building.`;
   } else if (g.step === 'finish' && at === 'cards' && !builds.loop && !builds.big) {
     // The card is set (the 0.64.0 playtest: the step still asked for Booker finishes card): what's left is the run.
-    title = 'Step 3 of 4 · Run the week';
-    text = 'The card is set: your main event and the booker\'s undercard. Press Run the week.';
+    title = 'Step 3 of 4 · Run week';
+    text = 'The card is set: your main event and the booker\'s undercard. Press Run week.';
   } else if (g.step === 'finish' && at === 'cards') {
     title = 'Step 3 of 4 · Let the booker do the rest';
-    text = 'That\'s your main event. Press Booker finishes card in the bar below, and he fills the card around it; then run the week.';
+    // The guide names the bar's button as it reads (the copy deck §5).
+    const bd = builds.loop ?? builds.big, open = bd ? bd.slots.filter((x) => !x?.locked).length : 0;
+    text = `That's your main event. Press ${handoffLabel(open, bd?.slots.length ?? 0, bookerShort(bookerName()))} in the bar below, and he fills the card around it; then run the week.`;
     why = 'The booker fills the undercard to his own plan, keeping running feuds on the card so they don\'t end.';
   } else if (g.step === 'result' && at === 'owner') {
     title = 'Step 4 of 4 · How it went';
@@ -10830,7 +10862,7 @@ const REFUSAL_WORDS = (x: Pronouns): Record<string, string> => ({ pay: `pay ${x.
 function runWeekPanel(r: TickResult): HTMLElement {
   const rows = receipt();
   // Run the week is the frame's week button (hub T4): it runs this result.
-  deskBar = { where: 'run', status: h('p', { class: 'ab-next' }, 'Nothing runs until you press ', h('b', {}, 'Run the week'), '.'), actions: [
+  deskBar = { where: 'run', status: h('p', { class: 'ab-next' }, 'Nothing runs until you press ', h('b', {}, 'Run week'), '.'), actions: [
       h('button', { class: 'ghost', id: 'restart-week', onclick: () => answer(() => ({})) }, 'Start the week\'s decisions over')] };
   return h('div', { class: 'stack' },
     h('p', {}, `Everything for ${weekLabel(r.summary.calendar.week).replace(/^Year \d+ · /, '')} is decided. The shows run ${loopDays(r.summary.calendar.week)}${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
@@ -11192,7 +11224,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       // The road price and what it does on one line (the text pilot, TEXT-PLAN §3): the control, then the consequence;
       // what the consequence rests on, and the rent, one click away.
       ((gl, rows, warns, assume, road, change, strips) => h('div', { class: 'form-row', id: 'price-row' },
-        h('span', { class: 'label', id: 'price-label' }, adm ? 'Road price' : 'Ticket price', adm ? h('span', { class: 'note' }, ' · Mon–Fri') : null),
+        h('span', { class: 'label', id: 'price-label' }, adm ? 'Road price' : 'Ticket price', adm ? h('span', { class: 'note' }, ` · ${loopDaysOf(calendarWeek(game!.world.week + 1))}`) : null),
         priceStepper('price', prices, o.price, adm ? 'Road price' : 'Ticket price', (p) => set({ price: p }),
           { downId: 'price-down', upId: 'price-up', downLabel: 'Lower the road price', upLabel: 'Raise the road price' }),
         // The forecast as an output, then the change against the price in force (spec §3).
@@ -11662,7 +11694,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   // It says what it covers, as the call's line does (final review of the trust pass): "6,345–7,495 expected · 5 nights".
   const expectShort = () => {
     const short = cardCrowd(d, cardOf('loop')).short.replace(/ \([^()]*\)$/, ''), r = cardCrowdRange(d, cardOf('loop'));
-    return short && r ? `${short} · ${r.nights} ${r.nights === 1 ? 'night' : 'nights'}` : short;
+    return short && r ? `${short} · ${roadCover(r)}` : short;
   };
   /** Easy's precise forecast for a bout, in its Edit panel (D183): the row keeps the range. */
   const centreLine = (which: 'loop' | 'big', i: number): string => {
@@ -12115,9 +12147,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const main = cardOf(which).matches.at(-1);
       if (b.call && main && !keepCall(s, main)) return r('stale-call', 'The main event changed; call it again.');
       // A time-limit draw has no winner to choose (the 0.66.0 playtest).
-      if (!s.plannedWinner && s.finish !== 'draw') return r('winner', 'Choose the winner.');
-      if (!s.finish) return r('finish', 'Choose the finish.');
-      if (s.minutes === undefined && b.typed?.slot !== b.active) return r('length', 'Choose the length.');
+      if (!s.plannedWinner && s.finish !== 'draw') return r('winner', 'Choose winner.');
+      if (!s.finish) return r('finish', 'Choose finish.');
+      if (s.minutes === undefined && b.typed?.slot !== b.active) return r('length', 'Choose length.');
       if (!validMin(s.minutes)) return r('minutes', 'Book it in whole minutes, 1 to 60.');
       if (s.stip && s.minutes! < STIPULATION_RULES[s.stip].minMinutes) return r('stip-min', `${STIPULATION_RULES[s.stip].name} needs ${STIPULATION_RULES[s.stip].minMinutes} minutes.`);
       if (s.finish === 'draw' && s.minutes! < DRAW_MIN_MINUTES) return r('draw-min', `A time-limit draw needs ${DRAW_MIN_MINUTES} minutes.`);
@@ -12138,7 +12170,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const nextLink = (w: LockWhy | null): HTMLElement[] | null => {
       const to = nextTo(w);
       if (!w || !to) return null;
-      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = nextTo(w) ?? to; render(); } }, `Next: ${w.text.replace(/\.$/, '')}`)];
+      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = nextTo(w) ?? to; render(); } }, w.text.replace(/\.$/, ''))];
     };
     // A reason the link carries in its own words is read once (sr beside it); one with no link is shown (audit pass 2).
     const whyClass = (w: LockWhy | null) => `${w ? 'note' : 'note good'}${w && nextTo(w) && (w.key === 'winner' || w.key === 'finish' || w.key === 'length') ? ' sr' : ''}`;
@@ -12495,7 +12527,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       });
       const minWhy = s.finish === 'draw' ? `A draw goes to the time limit: ${drawMinutes(base.kind).join(', ')} minutes on this card.`
         : floorMin > rec && stipIn ? `${STIPULATION_RULES[stipIn].name} needs ${floorMin} minutes or more; this pair would go about ${rec} in a single fall and tire after about ${stamina}.`
-        : `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
+        : lengthLine(rec, stamina);
       // The Stipulation step (D207), after the winner: folded, showing the booker's pick, opened by the owner's own.
       const sopts = stipOptions(base.kind, s, rules);
       const stipName = (k: StipulationKind | null | undefined) => (k ? STIPULATION_RULES[k].name : 'None');
@@ -12570,13 +12602,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('div', { class: 'ideas-head' }, h('p', { class: 'label' }, 'The booker\'s ideas'),
           h('span', { class: 'why-pair', id: 'ideas-lock-wrap' }, ideasLock(lockWhy))),
         h('div', { class: 'idea-options' }, ideas.map((x, k) => {
-          const other = ideas[k === 0 ? 1 : 0];
           const minutes = ideaMinutes(x.minutes, squeeze);
           const on = s.plannedWinner === x.winner && s.finish === x.finish && s.minutes === minutes;
           return h('button', { class: `step-opt idea${on ? ' on' : ''}`, id: `idea-${k}`, 'aria-pressed': String(on), onclick: () => { delete b.typed; focusAfter = `idea-${k}`; set({ ...live(), plannedWinner: x.winner, finish: x.finish, minutes, minutesBy: 'booker' }); } },
-            h('span', { class: 'so-top' }, h('b', {}, pitchTitle(x, other, name)), k === 0 ? h('span', { class: 'badge booker-call' }, 'Booker\'s pick') : h('span', { class: 'note idea-alt' }, 'Alternative')),
-            h('span', { class: 'idea-booking num' }, `${name(x.winner)} wins · ${FINISH_WORDS[x.finish]} · ${minutes} min`),
-            h('span', { class: 'note idea-why' }, ideaReason(x.why, x.finish, name, pro, lvl)));
+            // One line per idea (the copy deck §5): the decision itself; the booker's own pick badged; the reason only when it adds.
+            h('span', { class: 'so-top' }, h('b', { class: 'num' }, ideaLine(x, minutes, name)), k === 0 ? h('span', { class: 'badge booker-call' }, `${bookerShort(bookerName())}'s pick`) : null),
+            reasonAdds(x.why) ? h('span', { class: 'note idea-why' }, ideaReason(x.why, x.finish, name, pro, lvl)) : null);
         })));
     };
     /** When the length booked is one of his pitches and not the pair's ideal, why it differs (the desk review): two facts, not one. */
@@ -12616,12 +12647,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         fit ? h('p', { class: 'note', id: 'bout-fit' }, ic('spark', 12), ` ${fitLine(fit, minutes, name)}`) : null,
         blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heatLine(hf) ? `; ${heatLine(hf)}` : ''}.`)
           : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
-        // Said once, where a forecast is first used to book (the owner's review of the paper), not under every result.
-        blind() || flag(RANGE_KEY) ? null : h('p', { class: 'note glossary', id: 'range-explain' }, h('b', {}, 'Ranges: '),
-          'the booker gives a range, not a number, because a match can go better or worse than he reads it. The paper sets the critic\'s stars against it, a little wider, since one critic on one night can be off by half a star. ',
-          h('button', { class: 'link', id: 'range-got-it', onclick: () => { setFlag(RANGE_KEY); refreshBout(); } }, 'Got it')),
-        h('p', { class: 'note', id: 'forecast-length' }, `This pair's ideal length is about ${f.recommended} minutes; they tire after about ${Math.floor(f.stamina)}.`,
-          pitchLength(minutes, f.recommended)),
+        // How the forecast works is the help card's (the copy deck §5), not a note under the figure.
+        helpCard('forecast-help', 'About the forecast', forecastHelp(bookerShort(bookerName()), starGoalRun())),
+        h('p', { class: 'note', id: 'forecast-length' }, lengthLine(f.recommended, Math.floor(f.stamina)), pitchLength(minutes, f.recommended)),
         advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
       ];
     };
@@ -12660,11 +12688,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     };
     const lockedCount = b.slots.filter((s) => s?.locked).length;
     /** What stays the owner's and what the booker fills (D166 polish 2): "Your main event is locked. The booker fills five bouts." */
-    /** What Booker finishes card commits (D181), beside it: the bouts it keeps and the ones the booker fills. */
-    const handoffLine = (): string => {
-      const ks = b.slots.flatMap((x, k) => (x?.locked ? [k] : [])), rest = size - ks.length, bk = bookerName();
-      return !ks.length ? `${bk} books all ${size}.` : `Keeps your ${ks.length} locked bout${ks.length === 1 ? '' : 's'}.${rest ? ` ${bk} fills the other ${rest}.` : ''}`;
-    };
+    /** The hand-off button says what it commits (the copy deck §5): "Let Stan book the other 5", counted from the locks. */
+    const handoff = handoffLabel(size - lockedCount, size, bookerShort(bookerName()));
     /** The phone's one-line running order: the top locked slot and how many of the card are locked ("Main event locked · 1 of 6"). */
     const orderSummary = ((ks: number[]) => (ks.length ? `${slotTitle(ks[0]!, size)}${ks.length > 1 ? ` and ${ks.length - 1} more` : ''} locked · ${ks.length} of ${size}` : `Nothing locked yet · 0 of ${size}`))(b.slots.flatMap((x, k) => (x?.locked ? [k] : [])))
       + ((n) => (n ? ` · ${n} promo${n === 1 ? '' : 's'}` : ''))(promoRules ? draftsOf(which).length : 0);
@@ -12765,7 +12790,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const callTown = which === 'big' && callNight ? townAtIndex(game!.world, callNight.townIndex) : undefined;
       const satPrice = satPriceOf(game!.answers.owner, game!.world.promotion);
       const crowd = which === 'loop'
-        ? ((short, r) => (short && r ? `${short} · ${r.nights} ${r.nights === 1 ? 'night' : 'nights'}` : short))(cardCrowd(d, cardOf('loop')).short.replace(/^ · /, ''), cardCrowdRange(d, cardOf('loop')))
+        ? ((short, r) => (short && r ? `${short} · ${roadCover(r)}` : short))(cardCrowd(d, cardOf('loop')).short.replace(/^ · /, ''), cardCrowdRange(d, cardOf('loop')))
         : !callTown ? ''
         : base.kind === 'tentpole' ? ((c) => `${c.seats} · ${c.take}`)(classicChips(callTown.capacity, satPrice))
         : ((sh) => (sh ? `${sh.house} expected` : ''))(saturdayHouse(callTown, satPrice));
@@ -12843,8 +12868,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           choosing ? null : h('span', { id: 'goto-next-wrap' }, nextLink(lockWhy)))),
       actions: [
         h('button', { class: 'ghost', id: 'suggest-bout', title: cur.wrestlers ? 'The booker fills in what you haven\'t chosen' : cur.one ? 'The booker finds an opponent' : 'The booker picks a pairing and its details', onclick: () => { const sg = bookersSuggestion(b.active, cur, base.matches.at(-1), (x, y) => !reservedBy.has(x) && !reservedBy.has(y) && roster.some((r) => r.id === x) && roster.some((r) => r.id === y) && canMeet(x, y), (slot) => suggestBout(assist, b.slots.map((y, k) => (k === b.active ? slot : y)), b.active, C)); if (sg) { b.listOpen = false; b.choose = false; focusAfter = nextDecision(sg) ?? 'bout-details'; set(sg, false); b.suggested = [...(b.suggested ?? []), b.active]; save(); render(); } } }, ic('wand', 14), 'Suggest this bout'),
-        h('span', { class: 'ab-note', id: 'handoff-line' }, handoffLine()),
-        h('button', { class: choosing ? 'primary' : '', id: 'complete-card', onclick: complete, 'aria-describedby': 'handoff-line' }, ic('list', 14), 'Booker finishes card'),
+        h('button', { class: choosing ? 'primary' : '', id: 'complete-card', onclick: complete }, ic('list', 14), handoff),
         h('button', { class: 'primary', id: 'lock-bout', hidden: choosing, disabled: choosing || why !== null, 'aria-describedby': 'why-lock-bout', onclick: lock, 'aria-keyshortcuts': 'Control+Enter Meta+Enter', title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` },
           ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next', h('kbd', { class: 'kbd-hint', 'aria-hidden': 'true' }, LOCK_KEY)),
       ],
@@ -12867,7 +12891,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         ic('list', 14), h('span', { class: 'ot-text' }, orderSummary), h('span', { class: 'ot-act', 'aria-hidden': 'true' }, orderOpen ? 'Hide card' : 'Show card')),
       h('div', { class: 'card-head' },
         h('div', {}, baseCardOf(d, which).kind === 'loop' ? h('h3', {}, `Loop card · ${loopDays(game!.world.week + 1)}`) : h('h3', { class: 'bill' }, baseCardOf(d, which).kind === 'tentpole' ? `${classic()} · Saturday` : 'Big show · Saturday'),
-          h('p', { class: 'card-note' }, `Running order, main event first · ${lockedCount} of ${size} locked`))),
+          h('p', { class: 'card-note' }, `${lockedCount} of ${size} locked`))),
       // The compact lineup: locked, draft (unlocked but holding wrestlers and time), open, and the one being booked now.
       h('ol', { class: 'slots', 'aria-label': 'The card so far' }, b.slots.map((s, k) => {
         const state = k === b.active ? 'active' : s?.locked ? 'locked' : s && (s.wrestlers || s.one) ? 'draft' : 'open';
@@ -12895,7 +12919,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
         offScriptLine(cur),
         b.choose && !cur.wrestlers && !cur.one ? h('div', { class: 'next-step', id: 'next-step' },
-          lockedCount ? [h('p', { id: 'handoff-body' }, h('b', {}, handoffLine())), h('p', { class: 'note' }, `Press Booker finishes card in the bar below, or book the ${slotTitle(b.active, size).toLowerCase()} yourself.`)]
+          lockedCount ? h('p', { class: 'note', id: 'handoff-body' }, `Press ${handoff} in the bar below, or book the ${slotTitle(b.active, size).toLowerCase()} yourself.`)
             : h('p', {}, `The ${slotTitle(b.active, size).toLowerCase()} is next. Book it yourself, or let the booker finish the card from the bar below.`),
           h('div', { class: 'row' },
             h('button', { id: 'book-next', onclick: () => { b.choose = false; focusAfter = 'bout-title'; render(); } }, ic('edit', 14), `Book the ${slotTitle(b.active, size).toLowerCase()}`))) : null,
@@ -13145,7 +13169,6 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     premiseDeskBox(d),
     ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
     satPlanCard(),
-    (builds.loop || builds.big) && !callShown ? h('p', { class: 'note' }, 'Build from the main event down, or let the booker finish the card.') : null,
     // His proposal breaks a rule (I245): the week stays open, so the owner builds or changes the cards.
     d.fault ? h('div', { class: 'msg bad', id: 'cards-fault', role: 'alert' }, `${Cap(bookerName())} couldn't book cards the rules allow this week, so his proposal can't run as it stands. Change the cards until they can: build the card yourself, or add a bout.`, h('span', { class: 'note num' }, ` (${d.fault})`)) : null,
     tabs,
@@ -14207,10 +14230,18 @@ const pointsText = (p: number) => offerablePoints(p).toFixed(2);
 const MOOD_WORDS: Record<Mood, string> = { content: 'content here', steady: 'steady, neither happy nor sour', sour: 'sour on the promotion' };
 type DealView = NonNullable<OwnerRosterEntry['deal']>;
 /** His worth, by level (D157): Easy a figure, Normal a range to the nearest $5, Hard the booker's word. */
+/** Normal's worth range: 85% to 115% of the worth, to the nearest $500 (never under $100). */
+const worthRange = (dl: DealView): [number, number] => [Math.max(100, Math.round((dl.worth * 0.85) / 500) * 500), Math.round((dl.worth * 1.15) / 500) * 500];
+/** The Office slip's estimate (the copy deck §5): Easy the figure, Normal the range, Hard none. */
+function dealEstimate(dl: DealView): string | null {
+  if (level() === 'easy') return `Estimated value · ${dollars(dl.worth)}/week`;
+  if (level() === 'standard') { const [lo, hi] = worthRange(dl); return `Estimated value · ${dollars(lo)}–${dollars(hi)}/week`; }
+  return null;
+}
 function worthText(dl: DealView, id: string): string {
   const x = pro(id), r = dl.worth / dl.guarantee;
   if (level() === 'easy') return `worth about ${dollars(dl.worth)} a week`;
-  if (level() === 'standard') return `worth ${dollars(Math.max(100, Math.round((dl.worth * 0.85) / 500) * 500))}–${dollars(Math.round((dl.worth * 1.15) / 500) * 500)} a week`;
+  if (level() === 'standard') { const [lo, hi] = worthRange(dl); return `worth ${dollars(lo)}–${dollars(hi)} a week`; }
   return r > Math.exp(PAYROLL[1].UNDERPAY_U0) ? `the booker says ${x.he}'s underpaid` : r < 0.9 ? `the booker says ${x.he}'s well paid` : `the booker says ${x.his} pay is about right`;
 }
 /** Whether he's materially short, and whether it has started to tell on him (past the grace period). */
@@ -15254,9 +15285,10 @@ function lastWeekLine(r: WeekReport): HTMLElement {
   const thin = r.nights.filter((n) => n.kind === 'loop' && n.capacity > 0 && n.attendance * 3 < n.capacity);
   const open = (n: Night) => () => { resultsOpen = true; render(); showNight(nightId(r, n.day)); };
   return h('section', { class: 'last-week-line', id: 'last-week-line', 'aria-label': 'Last week',
-    'data-fold': `${weekLabel(r.week, false).split(' · ')[0]}: ${resultsHeadline(r)} · ${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))} · See the results` },
-    h('p', { class: 'lw-head' }, h('span', { class: 'label' }, weekLabel(r.week, false)), ' ', h('b', { id: 'lw-headline' }, resultsHeadline(r)), ' ',
-      h('button', { class: 'link', id: 'see-results', onclick: () => { resultsOpen = true; render(); window.scrollTo({ top: 0 }); } }, 'See the results')),
+    'data-fold': `${weekLabel(r.week, false).split(' · ')[0]}: ${resultsHeadline(r)} · ${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}` },
+    // The headline is the way to the results (the copy deck §2): no separate See the results.
+    h('p', { class: 'lw-head' }, h('span', { class: 'label' }, `${weekLabel(r.week, false).split(' · ')[0]} · `),
+      h('button', { class: 'link', id: 'see-results', onclick: () => { resultsOpen = true; render(); window.scrollTo({ top: 0 }); } }, h('b', { id: 'lw-headline' }, resultsHeadline(r)))),
     h('p', { class: 'lw-figures num', id: 'lw-figures' }, `${paid.toLocaleString('en-US')} paid · `, h('b', { class: net >= 0 ? '' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))} net`)),
     thin.length ? h('ul', { class: 'lw-towns', id: 'lw-towns' }, thin.map((n) => h('li', {},
       h('span', { class: 'num' }, `${n.town} · ${n.attendance.toLocaleString('en-US')} paid · ${Math.round((100 * n.attendance) / n.capacity)}% full`), ' ',
@@ -16157,7 +16189,7 @@ function bidsPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: b
           h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}: a bout and an interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
           ck ? h('li', { id: `bids-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
         // The plan's answer is its Deal line above; only the new market's booking, which no line above says, keeps its note.
-        dec ? h('div', { class: 'row' }, p.decision!.market !== undefined ? h('span', { class: 'note' }, dec) : null, h('button', { class: 'secondary', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => setPlan(id, bidsPlanMoves(p.decision!), o, set) }, game!.world.bids?.chosen ? 'Set this week as this plan does' : 'Use this plan\'s answer this week')) : null);
+        dec ? h('div', { class: 'row' }, p.decision!.market !== undefined ? h('span', { class: 'note' }, dec) : null, h('button', { class: 'secondary', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => setPlan(id, bidsPlanMoves(p.decision!), o, set) }, 'Use this week\'s picks')) : null);
     }));
 }
 

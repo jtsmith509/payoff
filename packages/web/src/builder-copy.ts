@@ -17,3 +17,18 @@ export function lockTarget(key: LockKey): 'step-winner' | 'step-finish' | 'feud-
     default: return null;
   }
 }
+
+/**
+ * The hand-off button (the copy deck §5): what the booker books, counted from the bouts still open. With none open it is
+ * the card's own Finish card.
+ */
+export function handoffLabel(open: number, size: number, booker: string): string {
+  if (open <= 0) return 'Finish card';
+  if (open >= size) return `Let ${booker} book all ${size}`;
+  return open === 1 ? `Let ${booker} book the last bout` : `Let ${booker} book the other ${open}`;
+}
+
+/** A bout's length advice in one line (the copy deck §5): "Best around 16 min · Fatigue after about 21". */
+export function lengthLine(best: number, tire: number): string {
+  return `Best around ${best} min · Fatigue after about ${tire}`;
+}
