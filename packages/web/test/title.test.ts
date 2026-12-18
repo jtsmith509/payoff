@@ -122,6 +122,7 @@ describe('the results and the review', () => {
     expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', winnerId: 'A', finish: 'dq' }))).toMatch(/kept the Heavyweight Championship, beating .+ by disqualification/);
     // a 0.19.0 event without the winner doesn't guess
     expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', finish: 'dq' }))).toMatch(/ended in a disqualification, and a title doesn't change hands on a DQ/);
+    expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', finish: 'draw' }))).toMatch(/draw.*still champion/);
     expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', finish: 'no_contest' }))).toMatch(/ended in a no contest: .+ is still champion/);
     expect(titleLine(world, at('title_defense', { holder: null, challenger: null, finish: 'dq' }))).toMatch(/^The Heavyweight Championship is still vacant/);
     expect(titleLine(world, at('title_vacated', { holder: 'A', reason: 'departed' }, ['A']))).toMatch(/left the promotion: the Heavyweight Championship is vacant/);

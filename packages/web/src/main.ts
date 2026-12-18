@@ -78,6 +78,7 @@ import { admission, billChanges, billFromReport, billOf, type BillBout, type Bil
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { joinSaid, keptFalls, lineWords, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
+import { beltDecision, crewLine, officialResult } from './official';
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
@@ -2231,7 +2232,7 @@ function callRecordOf(d: CardsDecision | null, cards: WeekCards, wk: number): Ca
   return { week: wk, which: c.which, a: nameOf(x), b: nameOf(y), winner: m.finish === 'draw' || !m.plannedWinner ? null : nameOf(m.plannedWinner), finish: m.finish ?? 'clean',
     crowd: c.which === 'loop' && d ? cardCrowdFigures(d, card) : null, heatBefore: bookerOf(game!.world)?.pairs.get(pairKeyOf(x, y))?.estHeat ?? null, level: lv === 'standard' ? 'normal' : lv };
 }
-const CALL_FINISH: Record<string, string> = { clean: 'by pinfall', dirty: 'with a dirty finish', dq: 'by DQ', draw: 'to a draw', no_contest: 'to a no contest' };
+const CALL_FINISH: Record<string, string> = { clean: 'clean', dirty: 'with a dirty finish', dq: 'by DQ', draw: 'to a draw', no_contest: 'to a no contest' };
 /**
  * The Courier's lead for a called main event (BACKLOG 78): the call against the main event as it ran on the called
  * card's nights (a night that went otherwise is the one told), the card's average house, and the pair's heat after the
@@ -2244,16 +2245,16 @@ function callLeadOf(call: CallRecord, rep: WeekReport, world: World, used: WeekA
   const nights = rep.nights.filter((n) => (call.which === 'loop' ? n.kind === 'loop' : n.kind !== 'loop'));
   const lines = nights.flatMap((n) => n.matches.filter((x) => x.id === m.id || (x.ids && pairKeyOf(x.ids[0], x.ids[1]) === key)));
   if (!lines.length) return null;
-  const ran = lines.find((x) => x.winner !== call.winner) ?? lines[0]!;
+  const ran = lines.find((x) => x.winner !== call.winner || x.finish !== call.finish) ?? lines[0]!;
   const names = new Set([call.a, call.b]);
   const ended = (rep.feudsEnded ?? []).some((f) => names.has(f.a) && names.has(f.b));
   const crowd = nights.length ? nights.reduce((t, n) => t + n.attendance, 0) / nights.length : null;
   const heatAfter = bookerOf(world)?.pairs.get(key)?.estHeat ?? null;
-  const lead = callLead(call, { winner: ran.winner, finish: ran.finish as FinishType, crowd, heatAfter, ended }, { finish: (f) => CALL_FINISH[f] ?? f });
+  const lead = callLead(call, { winner: ran.winner, finish: ran.finish as FinishType | 'no_contest', crowd, heatAfter, ended }, { finish: (f) => CALL_FINISH[f] ?? f });
   // The headliner plan's next milestone: its blowoff, when that is next week's.
   const head = (game!.plans ?? []).find((p) => p.headliner && pairKeyOf(p.who[0]!, p.who[1]!) === key && p.until === rep.week + 1);
   const built = world.relationships.find((r) => pairKey(r.a, r.b) === key)?.program?.weeks ?? 0;
-  const next = nextCall({ a: call.a, b: call.b, winner: ran.winner ?? call.winner, ended, ready: built >= C.BLOWOFF_MIN_WEEKS, need: head ? `the blowoff at ${showWords(head.until)}` : null });
+  const next = nextCall({ a: call.a, b: call.b, winner: ran.winner, ended, ready: built >= C.BLOWOFF_MIN_WEEKS, need: head ? `the blowoff at ${showWords(head.until)}` : null });
   return { lead, next };
 }
 /** A booking as the owner sees it: the pair, the winner, the finish, the length and the blowoff call. */
@@ -6283,6 +6284,10 @@ function ringScene(r: WeekReport): HTMLElement | null {
   // A stipulation or a draw says what happened (D207): the fall score, the time limit, the cage.
   const wd = worded(b);
   if (wd) line = `${Cap(wd.long)}${b.finish === 'draw' ? '.' : `, ${min}`}`;
+  if (m.night.crew) {
+    if (m.kind !== 'belt') head = 'Official decision';
+    line = officialResult(b);
+  }
   const look = (id: string) => lookOf(id, portraitOpts(id));
   const [wid, lid] = m.winner ? [m.winner, m.loser] : [m.ids[0], m.ids[1]];
   // The painted finish (I323) where its two wrestlers are painted and its files load; otherwise the pixel shot.
@@ -6412,8 +6417,14 @@ function uiSound(id: 'turnstile' | 'wire-desk'): void {
 const turnstiled = new Set<string>();
 /** A bout's result line on the show, in the results table's words: who beat whom, the finish, the minutes. */
 function showResultLine(m: MatchLine): string {
-  const who = m.winner ? `${m.winner} beat ${m.winner === m.a ? m.b : m.a}` : `${m.a} and ${m.b}`;
-  return `${who} · ${m.broken ? 'the finish broke down' : finishCell(m)}, ${m.minutes} min.`;
+  return officialResult(m);
+}
+
+function decisionsOf(n: Night, id: string): HTMLElement {
+  return detailsBox(id, 'Official decisions', [
+    n.crew ? h('p', {}, crewLine(n.crew)) : null,
+    h('ol', {}, n.matches.map((m) => h('li', { class: 'official-ruling' }, officialResult(m)))),
+  ]);
 }
 /**
  * The match show for a week just run (the match-show plan, Task 6): the big night's plan, each frame's painting, the
@@ -9528,6 +9539,7 @@ function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
   const aired = boutText ? `${boutText}${secondText ? `; ${secondText}` : ''}${e.interview ? `, and ${e.interview.name} talking` : ''}` : e.interview ? `no bout, an interview with ${e.interview.name}` : 'no bout and no interview';
   // The Channel 6 review: what aired, how it drew against the station's bar, and one reason, before the money.
   return h('p', { class: 'tv-line', id }, ic('tv', 14), ' ', h('b', {}, `${t.station} aired ${aired}. `),
+    e.commentator ? h('span', { class: 'note' }, `Commentator ${e.commentator}`) : null,
     // One flex item, so the colon stays with the audience on a wrapped line (Version 225).
     h('span', { class: 'tv-audience' }, h('span', { class: 'num' }, `Audience ${t.network ? e.audience.toFixed(1) : audienceText(e.audience, RENEW_BAR)}`), t.network ? `: ${tvReason(e)} ` : `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `),
     h('span', { class: 'note' }, `${airNote(t.slot ?? airSlot(t.network ? game?.world.tv?.network?.slot.label : null, !!game?.world.bids), e.day, e.town)}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
@@ -13323,7 +13335,7 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 const LETTER_RANK = (l: string) => 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' || l[1] === '−' ? -1 : 0);
 
 /** One row of a wrestler's results ledger: a week's loop bouts with one opponent, or one bout on a big night. */
-interface LedgerRow { key: string; week: number; kind: string; opp: string; bouts: Array<{ day: string; town: string; result: 'won' | 'lost' | 'none'; finish: string; minutes: number; critic: number | null; blowoff: boolean; title: boolean; stip?: MatchLine['stip']; falls?: MatchLine['falls'] }> }
+interface LedgerRow { key: string; week: number; kind: string; opp: string; bouts: Array<{ day: string; town: string; result: 'won' | 'lost' | 'none'; finish: string; minutes: number; critic: number | null; blowoff: boolean; title: boolean; belt?: MatchLine['belt']; stip?: MatchLine['stip']; falls?: MatchLine['falls'] }> }
 /**
  * The results ledger on a wrestler's file (newest first): a week's loop nights against the same opponent fold into one
  * row; a big night's bout keeps its own. Each night's show type is read from that night, not the week's label.
@@ -13336,8 +13348,8 @@ function ledgerOf(id: string): LedgerRow[] {
         const k = m.ids ? m.ids.indexOf(id) : m.a === name ? 0 : m.b === name ? 1 : -1;
         if (k < 0) continue;
         const me = k === 0 ? m.a : m.b, opp = k === 0 ? m.b : m.a;
-        const title = n.kind !== 'loop' && !!rep.title?.some((t) => t.includes(me) && t.includes(opp) && t.includes(n.town));
-        const bout = { day: n.day, town: n.town, result: m.winner === null ? 'none' as const : m.winner === me ? 'won' as const : 'lost' as const, finish: m.finish, minutes: m.minutes, critic: m.critic, blowoff: m.blowoff, title, ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}) };
+        const title = n.crew ? !!m.belt : n.kind !== 'loop' && !!rep.title?.some((t) => t.includes(me) && t.includes(opp) && t.includes(n.town));
+        const bout = { day: n.day, town: n.town, result: m.winner === null ? 'none' as const : (m.winnerId ? m.winnerId === id : m.winner === me) ? 'won' as const : 'lost' as const, finish: m.finish, minutes: m.minutes, critic: m.critic, blowoff: m.blowoff, title, belt: m.belt, ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}) };
         const key = n.kind === 'loop' ? `${rep.week}|loop|${opp}` : `${rep.week}|${n.day}|${opp}`;
         const row = byKey.get(key);
         if (row) row.bouts.push(bout);
@@ -13351,14 +13363,17 @@ function ledgerOf(id: string): LedgerRow[] {
 /** A ledger bout's finish (D207): the fall score as the result kept it, or the finish beside its stipulation. */
 function ledgerFinish(x: LedgerRow['bouts'][number]): string {
   const score = keptFalls({ winner: x.result === 'none' ? null : 'x', finish: x.finish as FinishType, ...(x.falls ? { falls: x.falls } : {}) });
-  if (score) return `${STIPULATION_RULES.falls.name.toLowerCase()}, ${score.replace('-', '–')}`;
+  if (score) return `${STIPULATION_RULES.falls.name.toLowerCase()}, ${score.replace('-', '–')}${decidingFinish(x.finish)}`;
   const f = FINISH_WORDS[x.finish] ?? x.finish;
   return x.stip ? `${f}, ${STIPULATION_RULES[x.stip].name.toLowerCase()}` : f;
 }
 /** A results table's finish cell (D207): the fall score as the result kept it, or the finish and its stipulation. */
+function decidingFinish(finish: string): string {
+  return finish === 'dirty' || finish === 'dq' ? ` · ${FINISH_WORDS[finish]}` : '';
+}
 function finishCell(m: Pick<MatchLine, 'winner' | 'finish' | 'stip' | 'falls' | 'broken'>): string {
   const score = m.broken ? null : keptFalls({ winner: m.winner, finish: m.finish as FinishType, ...(m.falls ? { falls: m.falls } : {}) });
-  if (score) return FALL_WORDS[score];
+  if (score) return FALL_WORDS[score] + decidingFinish(m.finish);
   const f = FINISH_WORDS[m.finish] ?? m.finish;
   return m.stip && !m.broken ? `${f} · ${STIPULATION_RULES[m.stip].name.toLowerCase()}` : f;
 }
@@ -13377,7 +13392,7 @@ function ledgerRow(r: LedgerRow, k: number): HTMLElement {
   const line = [
     h('span', { class: 'tf-when' }, when, h('small', {}, where)),
     h('span', { class: 'tf-opp' }, 'vs. ', whoByName(r.opp), ...marks),
-    h('span', { class: 'tf-rec' }, record, h('small', {}, `${finish}${one ? ` · ${one.minutes} min` : ''}`)),
+    h('span', { class: 'tf-rec' }, record, h('small', {}, `${finish}${one ? ` · ${one.minutes} min` : ''}${one?.belt ? ` · ${beltDecision(one.belt)}` : ''}`)),
     h('span', { class: 'tf-stars num' }, ledgerStars(b.map((x) => x.critic))),
   ];
   const cls = `tf-row${r.kind !== 'loop' ? ' big' : ''}`;
@@ -14061,6 +14076,7 @@ function programSheet(b: ShowBill): HTMLElement {
       b.event ? h('p', { class: 'sf-p-event' }, b.event) : h('p', { class: 'sf-p-word' }, 'Wrestling'),
       h('p', { class: 'sf-p-when' }, `${dayName(d)}, ${dateFull(d)}`),
       h('p', { class: 'sf-p-where' }, `${b.venue.name} · ${b.town}`),
+      b.crew ? h('p', { class: 'sf-p-crew' }, crewLine(b.crew)) : null,
       h('p', { class: 'sf-p-price', id: 'sf-p-price' }, classicNight ? '25¢' : '10¢'),
       classicNight ? raw(classicSkylineSvg(), 'sf-d-skyline') : null),
     h('div', { class: 'sf-p-spread' },
@@ -14265,7 +14281,7 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
     h('p', { class: 'sf-clip-head' }, frontHeadline(r)),
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f!.m.a} and ${f!.m.b}`), 'sf-clip-pic') : null,
-    h('figcaption', {}, weekHeadline(r, forecastMisses(r))));
+    h('figcaption', {}, night.crew && night.matches.length ? officialResult(night.matches.at(-1)!, 'press') : weekHeadline(r, forecastMisses(r))));
 }
 /**
  * A big night's Show File (I202): its bill as a wall poster or a handbill, from the same booking; after the night, any
@@ -14296,7 +14312,7 @@ function showFile(week: number): HTMLElement {
       h('p', { class: 'sf-slip-lede' }, 'The management announces these changes to the card as advertised.'),
       h('ul', { class: 'plain' }, changes.map((x) => h('li', {}, x))),
       r ? marqueeSwapArt(r, true, 'sf-marquee') : null) : null,
-    r && night ? h('div', { class: 'sf-after' }, boxOffice(r, night, bill), settlementSlip(week), clipping(r, night)) : null,
+    r && night ? h('div', { class: 'sf-after' }, decisionsOf(night, 'sf-rulings'), boxOffice(r, night, bill), settlementSlip(week), clipping(r, night)) : null,
     r ? ((x) => (x ? h('figure', { class: 'sf-champ', id: 'sf-champ' }, championPhoto(x, false, 'sf-champ-pic'),
       h('figcaption', {}, h('span', { class: 'label' }, 'On the office wall'), h('b', {}, `${nameOf(x.holder)}, ${titleOf(game!.world)!.name}`), h('span', { class: 'note' }, wonLine(x)))) : null))(reignOf(r)) : null,
     // After a big show (I225): the way on to the results, and whether the file opens by itself next time.
@@ -15129,7 +15145,9 @@ function weekHeadline(r: WeekReport, misses: number | null): string {
     const main = big.matches.at(-1);
     const house = big.attendance >= big.capacity ? 'a sold-out house' : `${big.attendance.toLocaleString('en-US')} (${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}% full)`;
     const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
-    if (main) {
+    if (main && big.crew) {
+      say.push(`${title} drew ${house}. ${officialResult(main, 'press')}${main.blowoff ? ' That ends their feud.' : ''}`);
+    } else if (main) {
       const loser = main.winner === main.a ? main.b : main.a;
       const wd = worded(main);
       const how = wd ? `${main.winner ?? `${main.a} and ${main.b}`} ${wd.long}` : main.winner === null ? `${main.a} and ${main.b} went to no contest` : `${main.winner} beat ${loser}${main.finish === 'clean' ? '' : main.finish === 'dq' ? ' by DQ' : ', dirty'}`;
@@ -15461,6 +15479,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
             // saved before it keeps the hall's rent beside the gate under the hall rules (D198), marked when the gate fell short.
             n.money ? h('span', { class: `note night-net${n.money.net < 0 ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-net`, title: 'The night\'s profit or loss: open the night for its working' }, ` · ${signedDollars(n.money.net)} on the night`)
               : game!.world.halls ? ((hr) => h('span', { class: `note night-rent${n.gate < hr ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-rent` }, ` · hall ${dollars(hr)}`))(nightRent(r.week, n)) : null)),
+        n.kind !== 'loop' ? decisionsOf(n, `${nightId(r, n.day, prefix)}-rulings`) : n.crew ? h('p', { class: 'note' }, crewLine(n.crew)) : null,
         // The night's house as a strip (spec §4): the actual fill, never a bracket.
         n.capacity > 0 ? h('p', { class: 'night-house' }, fillStrip(n.capacity, n.attendance, null, stripLabel(n.attendance, n.capacity), r.week)) : null,
         // The promo ends (D218): the crowd a closing promo on the town's last show brought in.

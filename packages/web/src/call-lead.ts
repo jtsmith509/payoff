@@ -24,7 +24,7 @@ export interface CallRecord {
 /** What happened: the main event's result, the card's average paid a night, and the pair's heat after the week. */
 export interface CallOutcome {
   winner: string | null;
-  finish: FinishType;
+  finish: FinishType | 'no_contest';
   crowd: number | null;
   heatAfter: number | null;
   ended: boolean;
@@ -37,7 +37,10 @@ export function callLead(r: CallRecord, o: CallOutcome, words: { finish: (f: Fin
   const out: string[] = [];
   const called = r.winner === null ? `You called a draw between ${r.a} and ${r.b}.` : `You called ${r.winner} over ${r.winner === r.a ? r.b : r.a} ${words.finish(r.finish)}.`;
   const same = o.winner === r.winner;
-  const result = o.winner === null ? (same ? 'It went to the time limit.' : 'It went to a draw instead.') : same ? `${o.winner} won.` : `${o.winner} won instead.`;
+  const result = o.finish === 'no_contest' ? 'It ended in a no contest.'
+    : o.winner === null ? (same ? 'It ended in a draw.' : 'It went to a draw instead.')
+    : o.finish !== r.finish ? `${o.winner} won ${words.finish(o.finish)} instead.`
+    : same ? `${o.winner} won.` : `${o.winner} won instead.`;
   out.push(`${called} ${result}`);
   if (r.level !== 'hard' && o.crowd !== null) {
     out.push(r.crowd ? `Forecast ${n(r.crowd.lo)}–${n(r.crowd.hi)} a night; they drew ${n(o.crowd)}.` : `They drew ${n(o.crowd)} a night.`);

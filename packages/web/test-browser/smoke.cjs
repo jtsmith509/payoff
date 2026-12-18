@@ -9943,7 +9943,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await rm.ctx.close();
       const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
       check(behind.there && !behind.anim && shot.kind === 'belt' && /^\d+:Sat:/.test(shot.key) && shot.anim && shot.poses === 3 && shot.continueOn && !waiting
-        && /holds the Heavyweight Championship overhead while the referee raises the winner's hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^Won the vacant title against .+, clean, \d+ min\.$/.test(shot.line)
+        && /holds the Heavyweight Championship overhead while the referee raises the winner's hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^.+ beat .+ · \d+ min\. .+ wins the Heavyweight Championship as first champion\.$/.test(shot.line)
         && only(frames.start.poses, 0) && frames.start.arms === 0 && frames.start.glint === 0 && only(frames.raise.poses, 1) && frames.raise.arms > 0 && frames.raise.glint === 0 && only(frames.aloft.poses, 2) && frames.aloft.glint === 1 && only(frames.held.poses, 2) && frames.held.glint === 0 && frames.held.arms === 1
         && settled.anim === 0 && only(settled.poses, 2) && again.anim === 0 && again.final === 1 && rec.some((k) => k.startsWith(`ring:${shot.key}:`))
         && still.motion === 'off' && still.running === 0 && only(still.poses, 2) && errors.length === 0 && rm.errors.length === 0,
@@ -10001,7 +10001,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await ctx.close();
       const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
       check(shot.kind === 'called_off' && champ === null && shot.poses === 3 && shot.fists > 0 && /^Saturday's main event$/.test(shot.lab)
-        && / and /.test(shot.head) && !/ beat /.test(shot.head) && /won by disqualification, \d+ min\.$|^A disqualification, \d+ min\.$/.test(shot.line)
+        && shot.head === 'Official decision' && /^.+ beat .+ by disqualification · \d+ min\. .+ refused to break\. The Heavyweight Championship is still vacant\.$/.test(shot.line)
         && /the referee steps between .+ and .+ and waves it off; no one's hand is raised/.test(shot.label) && /burst/.test(shot.label)
         && only(shot.early, 0) && only(shot.later, 1) && only(shot.held, 2) && shot.fits && shot.artWidth >= 320 && shot.continueOn && errors.length === 0,
         `a DQ keeps the belt vacant and the ring shows the referee calling it off, no one raised, the house in bursts, at a phone's width (${JSON.stringify({ shot, champ, errors })})`);
@@ -13697,7 +13697,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && a.buttons.some((b) => b.id === 'home-call' && b.text === 'Call the finish') && a.buttons.some((b) => b.id === 'call-book-all-home' && b.text === 'Book every bout myself')
       && a.buttons.some((b) => b.text === 'Other ways') && ['call-change-home', 'delegate-menu'].every((x) => a.other?.ids.includes(x)) && a.buttons.every((b) => !b.primary)
       && a.primaries.length === 1 && a.primaries[0] === 'week' && a.callPanel && a.bookAll.tab && a.bookAll.builder;
-    const FIN = /^Your call: (.+) over (.+) (by pinfall|with a dirty finish|by DQ)$/;
+    const FIN = /^Your call: (.+) over (.+) (clean|with a dirty finish|by DQ)$/;
     const ok3 = !!l?.locked && FIN.test(l.locked.line ?? '') && l.locked.sides.length === 2
       && l.ready.line === l.locked.line && l.ready.receipt && l.ready.revise.includes('revise-cards') && l.ready.revise.includes('revise-owner') && l.ready.restart
       && l.ready.wb?.id === 'run-week' && l.ready.ran && l.ready.dup.length === 0;
@@ -20091,6 +20091,28 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await ctx.close();
     check(!bad.length && !errors.length, `Saturday's private review follows the call, opens the first of three DQs and keeps the main locked (${bad}, ${errors})`);
+  }
+
+  // 314. The program credits the crew. At the bell, the Show File and saved results carry the same rulings.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { motionOff: true, viewport: { width: 390, height: 840 } });
+    const R = page.raw;
+    await R.waitForSelector('#sf-continue', { timeout: 120000 });
+    await R.click('#sf-program-tab');
+    const crew = await page.evaluate(() => document.querySelector('#sf-program').textContent);
+    const file = await page.$$eval('#sf-rulings li', rows => rows.map(r => r.textContent));
+    await R.click('#sf-continue');
+    await R.waitForSelector('#results-title');
+    const read = () => page.$$eval('#results-screen .night[open] .official-ruling', rows => rows.map(r => r.textContent));
+    const live = await read();
+    await page.reload(); await continueRun(page);
+    await R.waitForSelector('#results-title');
+    const again = await read();
+    const credits = await page.evaluate(() => document.querySelector('#results-screen').textContent);
+    await ctx.close();
+    check([crew, credits].every(t => /Lou Mercer.*Ed Keene.*Ruth Bell/s.test(t)) && !/Commentator/.test(credits) &&
+      file.length >= 4 && file.every((line, i) => line.includes(' min') && live.includes(line) && again.includes(line)) && !errors.length,
+      `the house crew stays on the program and results, with matching decisions after reload and no station call (${file.length}, ${live.length}, ${again.length}, ${errors})`);
   }
   await browser.close();
   server.close();

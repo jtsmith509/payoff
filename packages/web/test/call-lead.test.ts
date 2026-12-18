@@ -6,14 +6,14 @@ import { describe, expect, it } from 'vitest';
 import type { FinishType } from '@payoff/engine';
 import { callLead, nextCall, type CallOutcome, type CallRecord } from '../src/call-lead';
 
-const words = { finish: (f: FinishType) => ({ clean: 'by pinfall', dirty: 'with a dirty finish', dq: 'by DQ', draw: 'to a draw' } as Record<string, string>)[f] ?? f };
+const words = { finish: (f: FinishType) => ({ clean: 'clean', dirty: 'with a dirty finish', dq: 'by DQ', draw: 'to a draw' } as Record<string, string>)[f] ?? f };
 const rec: CallRecord = { week: 2, which: 'loop', a: 'Condor', b: 'Tully', winner: 'Condor', finish: 'clean', crowd: { lo: 1900, hi: 2300 }, heatBefore: 1.2, level: 'easy' };
 const out: CallOutcome = { winner: 'Condor', finish: 'clean', crowd: 2140, heatAfter: 1.6, ended: false };
 
 describe('callLead', () => {
   it('says the call, the result, the forecast against the house and the heat on Easy', () => {
     expect(callLead(rec, out, words)).toEqual([
-      'You called Condor over Tully by pinfall. Condor won.',
+      'You called Condor over Tully clean. Condor won.',
       'Forecast 1,900–2,300 a night; they drew 2,140.',
       'Their feud\'s heat went from 1.20 to 1.60.',
     ]);
@@ -46,4 +46,9 @@ describe('nextCall', () => {
   it('keeps building otherwise', () => {
     expect(nextCall(base)).toBe('Next week: keep building Condor–Tully.');
   });
+});
+
+it('distinguishes a no contest from a draw and a changed finish from a matching winner', () => {
+  expect(callLead(rec, { ...out, winner: null, finish: 'no_contest' }, words)[0]).toMatch(/no contest/i);
+  expect(callLead(rec, { ...out, finish: 'dq' }, words)[0]).toMatch(/Condor won by DQ/);
 });

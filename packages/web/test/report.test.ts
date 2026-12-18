@@ -164,6 +164,7 @@ describe('Channel 6 in the week report (D172)', () => {
       for (const it of rep.items) if (it.channel === 'tv_letter') { letters[it.id!] = rep.week; bodies[it.id!] = it.body ?? ''; papers[it.id!] = it.paper as LetterPaper; }
       if (rep.tv?.episode) {
         aired.push(rep.week);
+        expect(rep.tv.episode.commentator).toBe(nameIn(world, world.promotion!.staff.announcer.id));
         expect(rep.tv.episode.audience).toBeGreaterThan(0);
         expect(rep.tv.episode.pickedBy).toBe('booker');
         expect(rep.tv.episode.town).not.toMatch(/^town/);
@@ -202,6 +203,7 @@ describe('the station\'s offer on paper (Parking lot 73)', () => {
     const reach = Object.fromEntries(world.towns.slice(0, 3).map((t, k) => [t.id, 0.5 - k * 0.1]));
     const ev = { type: 'tv_offer', week: 12, payload: { station: 'Channel 6', reach, offered: 12, from: 14, review: 20, decide: 26, until: 26, production: 60_000, pilotFee: 30_000, fee: 90_000 } } as unknown as SimEvent;
     const t = tvOf(world, [ev])!;
+    expect(t.week.episode).toBeUndefined();
     const p = t.letters[0]!.paper as LetterPaper;
     expect(p.kind).toBe('letter');
     const text = p.paragraphs.join(' ');
@@ -262,7 +264,8 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
     expect(recovered.length).toBe(11 - money(old).n);
     for (const r of recovered) {
       const was = reports.find((x) => x.week === r.week)!.tv!.episode!;
-      expect(r.tv!.episode).toEqual({ ...was, recovered: true });
+      expect(r.tv!.episode).toEqual({ ...was, commentator: undefined, recovered: true });
+      expect(r.tv!.episode!.commentator).toBeUndefined();
     }
     // The review in week 20 comes back too; a week that kept its own is left alone.
     expect(loaded.reports.find((r) => r.week === 20)?.tv?.review).toEqual(reports.find((r) => r.week === 20)?.tv?.review);
