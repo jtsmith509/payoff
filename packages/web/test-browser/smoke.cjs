@@ -1474,7 +1474,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = shimResults(await ctx.newPage());
     await page.goto(PAGE);
-    await newRun(page);
+    // The guide keeps the first review on Home beside the Office. Without it the Courier carries the review.
+    await newRun(page, undefined, { guide: true });
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const widths = [await page.evaluate(() => document.documentElement.scrollWidth)];
     await page.click('#confirm-owner');
@@ -11560,7 +11561,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         return { n: hrefs.length, bad: ok.filter((x) => !x).length };
       });
       await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !document.querySelector('#file-dialog[open]'));
+      // Escape clears [open] before the close event returns focus. Let the file finish closing before the width change redraws the Roster.
+      await page.waitForFunction(() => !document.querySelector('#file-dialog[open]') &&
+        document.activeElement?.matches('#roster-board button.name[data-wrestler="C0004"]'));
       await page.setViewportSize({ width: 390, height: 844 });
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
       await page.setViewportSize({ width: 1100, height: 900 });
