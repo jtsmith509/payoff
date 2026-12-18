@@ -5,7 +5,7 @@
  * has seen it (`lastReviewedYear`). Pure: no DOM or storage, tested directly.
  */
 import { calendarWeek, type FallScore, type StipulationKind, type World } from '@payoff/engine';
-import { nameIn, type MatchLine, type WeekPayroll, type WeekReport, type WeekTv } from './report';
+import { nameIn, type MatchLine, type NightLine, type WeekPayroll, type WeekReport, type WeekTv } from './report';
 
 /** A match worth remembering: who, the result and its official rating. */
 export interface FactMatch { week: number; a: string; b: string; winner: string | null; finish: string; official: number; blowoff: boolean }
@@ -208,13 +208,13 @@ export interface PackedWeek {
   /** The wrestler IDs the bouts name (D162; absent in weeks packed before it). */
   ids?: string[];
   /**
-   * [day, town, kind, attendance, capacity, gate, bouts, town ID?, money?]; each bout [slot, a, b, winner (a name's index or
+   * [day, town, kind, attendance, capacity, gate, bouts, town ID?, money?, crew?, buzz?]; each bout [slot, a, b, winner (a name's index or
    * -1), finish, minutes, blowoff, flags (1 broken, 2 an upset: D182, so a week packed before it reads 0 or 1; 4 or 8 the
    * winner's ID is a's or b's: the 0.57.0 review, read from the names in a week packed before it), critic,
    * official, a's ID and b's ID (indexes into `ids`)?]. Money (the 0.53.0 review) is [concessions, payoffs, rent, travel,
    * production, fee, net], kept only beside a town ID.
    */
-  nights: Array<[string, string, string, number, number, number, Array<PackedBout>, string?, PackedMoney?, 1?]>;
+  nights: Array<[string, string, string, number, number, number, Array<PackedBout>, string?, PackedMoney?, 1?, NightLine['buzz']?]>;
 }
 type PackedMoney = [number, number, number, number, number, number, number];
 /** After the wrestler IDs, a stipulation's bout (D207): [stipulation, fall score or '', first fall's name index or -1]. */
@@ -241,6 +241,7 @@ export function packWeek(r: WeekReport): PackedWeek {
       if (n.money) night.push([n.money.concessions, n.money.payoffs, n.money.rent, n.money.travel, n.money.production, n.money.fee, n.money.net]);
     }
     if (n.crew) night[9] = n.crew;
+    if (n.buzz) night[10] = n.buzz;
     return night;
   });
   return {
@@ -256,8 +257,9 @@ export function unpackWeek(p: PackedWeek): ArchivedWeek {
     week: p.week, label: p.label, cashBefore: p.cashBefore, cashAfter: p.cashAfter, folded: p.folded, budget: p.budget, cancelled: p.cancelled, items: [],
     ...(p.injured ? { injured: p.injured } : {}),
     feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), ...(p.champ ? { champ: p.champ } : {}), ...(p.payroll ? { payroll: p.payroll } : {}), ...(p.tv ? { tv: p.tv } : {}), archived: true,
-    nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts, townId, money, crew]) => ({
-      ...(crew !== undefined ? { crew } : {}),
+    nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts, townId, money, crew, buzz]) => ({
+      ...(crew != null ? { crew } : {}),
+      ...(buzz !== undefined ? { buzz } : {}),
       day, town, ...(townId != null ? { townId } : {}), kind, attendance, capacity, gate,
       ...(money ? { money: { concessions: money[0], payoffs: money[1], rent: money[2], travel: money[3], production: money[4], fee: money[5], net: money[6] } } : {}),
       matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib, st, extra]) => ({

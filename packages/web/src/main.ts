@@ -60,7 +60,7 @@ import { guideBout, guideCard, guidePrice, guideResult } from './guide-copy';
 import { handoffLabel, lengthLine, lockTarget, type LockKey, type LockWhy, type PitchNote } from './builder-copy';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, classicLoss, classicRules, counterLabel, givenList, lossPct, offerSummary, originalOffer, slotHours, slotLimit, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
-import { asMail, backWeek, biggestPromo, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
+import { asMail, backWeek, biggestPromo, buzzLine, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
 import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type StipulationKind } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
@@ -2701,7 +2701,10 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   else if (g.guide) g.guide = { step: 'result' };
   const forecast = g.forecast?.week === g.world.week + 1 ? g.forecast.value : undefined;
   delete g.forecast;
-  const rep: WeekReport = { ...weekReport(g.world, result, rebuilding ? 'rebuild' : 'live'), ...(forecast ? { forecast } : {}) };
+  const rep = weekReport(g.world, result, rebuilding ? 'rebuild' : 'live', {
+    difficulty: level(), priorNights: id => townNights(id).length, constants: C,
+  });
+  if (forecast) rep.forecast = forecast;
   // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.
   const letters = underpaidGroups(payWriters(rep.week)).map(({ people }) => people.map(({ id, name }) => ({ id, name, raised: used.owner?.raises?.includes(id) === true })));
   if (letters.length) rep.payLetters = letters;
@@ -15726,6 +15729,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
       const broken = n.matches.some((m) => m.broken);
       const sold = n.capacity > 0 && n.attendance >= n.capacity;
+      const buzz = buzzLine(n, level());
       return h('details', { class: 'night', id: nightId(r, n.day, prefix), open: n.kind !== 'loop' || broken },
         h('summary', {}, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${nightLabel(r.week, n.day as Weekday)} · ${n.town}`), ' ', venueLink(n.townId, n.town, `${nightId(r, n.day, prefix)}-venue`, true), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: 17px; margin-left: 8px' }, n.kind === 'tentpole' ? classic() : 'Big show') : null,
           broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null),
@@ -15738,6 +15742,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
         n.kind !== 'loop' ? decisionsOf(n, `${nightId(r, n.day, prefix)}-rulings`) : n.crew ? h('p', { class: 'note' }, crewLine(n.crew)) : null,
         // The night's house as a strip (spec §4): the actual fill, never a bracket.
         n.capacity > 0 ? h('p', { class: 'night-house' }, fillStrip(n.capacity, n.attendance, null, stripLabel(n.attendance, n.capacity), r.week)) : null,
+        buzz ? h('p', { class: 'note night-buzz' }, buzz) : null,
         // The promo ends (D218): the crowd a closing promo on the town's last show brought in.
         n.closerLift !== undefined ? h('p', { class: 'note night-closer', id: `${nightId(r, n.day, prefix)}-closer` }, `${closerNightLine(n.closerLift, level(), n.attendance, n.capacity)}.`) : null,
         n.money ? nightBooks(n, `${nightId(r, n.day, prefix)}-books`) : null,
