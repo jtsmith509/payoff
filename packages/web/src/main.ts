@@ -129,7 +129,7 @@ import { nextAction } from './hub/next';
 import { countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
 import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
-import { frameModel, heatShown, hubModel, type Tile } from './hub/model';
+import { frameModel, heatShown, hubModel, tileFeud, type Tile } from './hub/model';
 
 const C = loadPinnedConstants();
 /**
@@ -4111,7 +4111,7 @@ function weekFacts(): WeekFacts {
     underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id, ...underpaidNow(r, wk) })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
     pricesKept: !!pricesAnswer()?.kept,
-    headliner: !champRun() && !beltRun() && !tvRun() && !satRun() && wk <= classicWeek() && decemberOpen() && !headlinerPlan(),
+    headliner: headlinerRow(),
     planWarnings: new Set(planClashes().map((c) => c.plan.id)).size,
     officeAnswered: !!g.answers.owner,
     bookerName: bookerName(),
@@ -4563,7 +4563,8 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const rec = cards && g.called?.week === wk ? callRecordOf(d, cards, wk) : null;
   // The tiles: the Roster's Star Power, the Feuds view's heat, the Office's gate lately.
   const star = (rosterRows() ?? []).filter((x) => !x.out).sort((x, y) => y.r.starPower - x.r.starPower)[0];
-  const hot = fr.find((r) => r.heat !== null && !droppedNow(r.a, r.b));
+  // The Hottest feud tile skips the face-off's own pair (copy pass release 1): no tile when it is the only feud.
+  const hot = tileFeud(fr.filter((r) => r.heat !== null && !droppedNow(r.a, r.b)), ids ? [ids[0], ids[1]] : null);
   const hist = lastOwnerView?.history ?? [], gateOf = (x: (typeof hist)[number]) => x.shows.reduce((a, sh) => a + sh.gate, 0);
   const last4 = hist.slice(-4);
   // The big date: the Classic once December's plan is open (or a headliner is set), else the next big show.
@@ -4597,7 +4598,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
     goal: gl ? { line: gl } : null,
     star: star ? { id: star.r.id, name: star.name, power: star.r.starPower } : null,
     feud: hot ? { aId: hot.a, bId: hot.b, aName: nameOf(hot.a), bName: nameOf(hot.b), heat: heatShown(hot.heat!, hot.prev, hard) } : null,
-    gate: hist.length ? { lately: last4.reduce((a, x) => a + gateOf(x), 0) / Math.max(1, last4.length), weeks: hist.slice(-8).map(gateOf) } : null,
+    gate: hist.length ? { lately: last4.reduce((a, x) => a + gateOf(x), 0) / Math.max(1, last4.length), weeks: hist.slice(-8).map(gateOf), n: last4.length } : null,
     date,
     courier: !!g.reports.at(-1) && !guideReview,
   };
@@ -9009,6 +9010,20 @@ function headlinerCandidates(): Headliner[] {
 }
 /** The headliner plan, if one is running. */
 const headlinerPlan = (): Plan | undefined => game?.plans?.find((p) => p.headliner && !p.result && p.until >= game!.world.week + 1);
+/**
+ * Home's one row for the Classic (copy pass release 1): week 40 on with no headliner plan, or the plan's wrestler gone
+ * (`out`: their name, as the row says "Hale is out").
+ */
+function headlinerRow(): WeekFacts['headliner'] {
+  const w = game!.world, wk = w.week + 1;
+  if (champRun() || beltRun() || tvRun() || satRun() || wk > classicWeek() || !decemberOpen()) return null;
+  const p = headlinerPlan(), weeks = Math.max(0, classicWeek() - w.week);
+  if (!p) return { label: classic(), weeks, out: null };
+  if (!headlinerOutOf(p)) return null;
+  const why = planCtx().unavailable;
+  const gone = p.who.filter((id) => (why?.(id) ?? null) !== null);
+  return { label: classic(), weeks, out: (gone.length ? gone : p.who).map(nameOf).join(' and ') };
+}
 /** Why the headliner plan can't run, as the big-date tile says it (`headlinerOut`): a departure only, not a week out. */
 function headlinerOutOf(p: Plan | undefined): string | null {
   if (!p) return null;

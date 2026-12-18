@@ -100,7 +100,10 @@ export function callsFor(f: WeekFacts): Call[] {
     optional.push({ key: 'prices', kind: 'prices', stamp: 'optional', title: 'Ticket prices', line: `${f.bookerName} suggests a different price`, panel: 'office', letter: 'prices' });
   }
   if (f.headliner) {
-    optional.push({ key: 'headliner', kind: 'headliner', stamp: 'optional', title: 'December headliner', line: 'No headliner plan yet', panel: 'headliner' });
+    // One row for the Classic (copy pass release 1): the weeks to it, or the planned headliner who is out.
+    const h = f.headliner;
+    const line = h.out ? `${h.out} ${/ and /.test(h.out) ? 'are' : 'is'} out` : h.weeks <= 0 ? 'This week' : `${h.weeks} week${h.weeks === 1 ? '' : 's'} away`;
+    optional.push({ key: 'headliner', kind: 'headliner', stamp: 'optional', title: h.label, line, panel: 'headliner', act: h.out ? 'Replace headliner' : 'Choose headliner' });
   }
   // A Play ahead stop on a plan is owed, as the week button says (the 0.66.0 playtest (proposal A): the list called it
   // optional). Stopgap: proposal B's plan check replaces this.

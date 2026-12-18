@@ -33,7 +33,8 @@ export interface WeekFacts {
   underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean; state?: 'raise' | 'raised' | 'renewal' | 'none'; renewalWeek?: string }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
   pricesKept: boolean;                  // the promoter answered the price letter with Keep: no call for it (final review)
-  headliner: boolean;                   // week 40+ and no headliner plan yet
+  /** The Classic's headliner row: week 40+ with no plan, or the plan's wrestler out (`out`, their name). */
+  headliner: { label: string; weeks: number; out: string | null } | null;
   planWarnings: number;                 // plans with a warning or a fix
   officeAnswered: boolean;
   bookerName: string;
@@ -122,7 +123,7 @@ export interface HubFacts {
   star: { id: string; name: string; power: number } | null;
   feud: { aId: string; bId: string; aName: string; bName: string; heat: HeatShown } | null;
   /** The gate lately, in cents, as the Office's status line has it, and recent weeks' gates for the columns. */
-  gate: { lately: number; weeks: readonly number[] } | null;
+  gate: { lately: number; weeks: readonly number[]; /** Weeks averaged into `lately`. */ n: number } | null;
   /** The Classic (with its headliner and the feuds that could carry it) or the next big show, and the weeks to it. */
   /** The big date: the Classic, or the next big show (`where` its night and town, as the top bar's next show says it).
    * `headlinerOut`: why the headliner plan can't run ("Hale has left"), so it isn't "chosen" (the 0.66.0 playtest

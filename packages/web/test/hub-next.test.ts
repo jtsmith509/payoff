@@ -6,7 +6,7 @@ import type { Call, WeekFacts } from '../src/hub/facts';
 const base: WeekFacts = {
   step: 'cards', office: null, who: null, call: 'open', broadcastLater: false,
   results: false, review: false, finished: false, resultsNext: null, planAsk: false, cardsBlocked: null, fault: null, officeNext: null,
-  underpaid: [], pricesDiffer: false, pricesKept: false, headliner: false, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
+  underpaid: [], pricesDiffer: false, pricesKept: false, headliner: null, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
   renewalKey: null, refusalKey: null, planConflict: null,
 };
 const next = (o: Partial<WeekFacts>) => { const f = { ...base, ...o }; return nextAction(f, callsFor(f)); };

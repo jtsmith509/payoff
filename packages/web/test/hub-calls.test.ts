@@ -6,7 +6,7 @@ import type { OfficeReason, WeekFacts } from '../src/hub/facts';
 const base: WeekFacts = {
   step: 'cards', office: null, who: null, call: 'open', broadcastLater: false,
   results: false, review: false, finished: false, resultsNext: null, planAsk: false, cardsBlocked: null, fault: null, officeNext: null,
-  underpaid: [], pricesDiffer: false, pricesKept: false, headliner: false, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
+  underpaid: [], pricesDiffer: false, pricesKept: false, headliner: null, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
   renewalKey: null, refusalKey: null, planConflict: null,
 };
 const f = (o: Partial<WeekFacts>): WeekFacts => ({ ...base, ...o });
@@ -115,7 +115,7 @@ describe('callsFor', () => {
     const c = callsFor(f({
       step: 'run', call: 'called',
       underpaid: [{ id: 'a', name: 'Ann', sore: false, champ: false }],
-      pricesDiffer: true, headliner: true, planWarnings: 2,
+      pricesDiffer: true, headliner: { label: 'Lamplight Classic', weeks: 11, out: null }, planWarnings: 2,
     }));
     expect(c.map((x) => x.key)).toEqual(['underpaid:a', 'prices', 'headliner', 'plans']);
     expect(c.every((x) => x.stamp === 'optional')).toBe(true);
@@ -188,6 +188,14 @@ describe('callsFor', () => {
     expect(callsFor(f({ step: 'recovery', officeNext: 'budget' })).find((x) => x.kind === 'office')).toMatchObject({ stamp: 'waiting', after: 'recovery' });
     expect(callsFor(f({ step: 'cards', broadcastLater: true })).find((x) => x.kind === 'broadcast')).toMatchObject({ stamp: 'waiting', after: 'card' });
     expect(callsFor(f({ step: 'refusal', broadcastLater: true })).find((x) => x.kind === 'broadcast')).toMatchObject({ stamp: 'waiting', after: 'refusal' });
+  });
+
+  it('the headliner row: the Classic, the weeks to it, and what to do', () => {
+    const row = (h: WeekFacts['headliner']) => callsFor(f({ headliner: h })).find((x) => x.kind === 'headliner')!;
+    expect(row({ label: 'Lamplight Classic', weeks: 11, out: null })).toMatchObject({ title: 'Lamplight Classic', line: '11 weeks away', act: 'Choose headliner' });
+    expect(row({ label: 'Lamplight Classic', weeks: 1, out: null }).line).toBe('1 week away');
+    expect(row({ label: 'Lamplight Classic', weeks: 0, out: null }).line).toBe('This week');
+    expect(row({ label: 'Lamplight Classic', weeks: 6, out: 'Hale' })).toMatchObject({ line: 'Hale is out', act: 'Replace headliner' });
   });
 
   it('nothing at run with no optional: empty list', () => {
