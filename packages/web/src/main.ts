@@ -123,6 +123,7 @@ import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Ho
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
 import { callsFor, underpaidGroups } from './hub/calls';
 import { crowningChoices, proposalDue, proposalLetter, SUGGESTED_CROWNING } from './belt-proposal';
+import { addWarning, noticeShown, type Notice } from './notice';
 import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
 import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
@@ -792,7 +793,14 @@ let lastOwnerView: OwnerView | null = null;
 let lastBookerView: { week: number; view: BookerView } | null = null;
 /** Names known from the decision views (a prospect who arrived this week isn't in the committed world yet). */
 const viewNames = new Map<string, string>();
-let startNotice = '';
+/** The notice above the page (Ringside A03): a success for its screen and week, a warning until dismissed or the week runs. */
+let startNotice: Notice | null = null;
+/** The notice is new: the next render says it once, from #announcer. */
+let noticeFresh = false;
+const noticePlace = (): string => `${screen}:${view}`;
+const noticeWeek = (): number => game?.world.week ?? 0;
+/** A warning added to the notice, for the given week (a load's own, before the game is set). */
+function warn(text: string, week = noticeWeek()): void { startNotice = addWarning(startNotice, text, noticePlace(), week); noticeFresh = true; }
 let storageWarning = '';
 let rejectedSave: string | null = null;
 let cardsNotice = '';
@@ -1860,8 +1868,8 @@ const reentryWord = (key: string) => (key === 'owner' ? 'the office decisions' :
 function resume(saved: Save & { dropped?: Dropped }): void {
   try {
     resetViews();
-    if (saved.dropped) startNotice = droppedNotice(saved.dropped);
-    if (saved.rebuilt && !saved.rebuilt.seen) { startNotice = [startNotice, `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`].filter(Boolean).join(' '); if (saved.rebuilt.kept) startNotice += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) startNotice += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; saved.rebuilt.seen = true; }
+    if (saved.dropped) warn(droppedNotice(saved.dropped), saved.world.week);
+    if (saved.rebuilt && !saved.rebuilt.seen) { let rb = `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`; if (saved.rebuilt.kept) rb += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) rb += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; warn(rb, saved.world.week); saved.rebuilt.seen = true; }
     game = saved;
     // A win the page closed on before it was handed to the record is granted now, once (Promotion Mode §7.3).
     try { settleLoad(saved, inTestNow(), localStorage); } catch { /* tried again next load */ }
@@ -1887,7 +1895,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
         const onCard = (game!.draft?.key === 'cards' ? (game!.draft.value as WeekCards)[which] : undefined) ?? d.proposal[which], callMain = onCard?.matches.at(-1);
         const problem = which === 'big' && !d.proposal.big ? 'there is no Saturday card this week'
           : b.call && b.slots[0] && callMain && !keepCall(b.slots[0], callMain) ? 'its main event changed' : buildProblem(assistOf(d, which), b.slots, C);
-        if (problem) { delete builds[which]; dropped = true; startNotice = [startNotice, `The ${which === 'loop' ? 'loop' : 'Saturday'} card you were building couldn't be restored (${problem.replace(/\.$/, '')}), so it starts again from the booker's proposal.`].filter(Boolean).join(' '); }
+        if (problem) { delete builds[which]; dropped = true; warn(`The ${which === 'loop' ? 'loop' : 'Saturday'} card you were building couldn't be restored (${problem.replace(/\.$/, '')}), so it starts again from the booker's proposal.`); }
       }
       // A dropped build leaves the booker's cards, so the week opens on the call again (the final review).
       if (dropped) openCall(d);
@@ -1940,7 +1948,7 @@ function resetViews(): void {
   // or a load into the next career (the 0.66.0 playtest, proposal A). The callers write their own notices after this.
   committed = null;
   callNote = '';
-  startNotice = '';
+  startNotice = null;
   headlinerMemo = null;
   feudOpen = null;
   feudStart = null;
@@ -2010,7 +2018,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
   roomShort = false;
   const economy = inherit === undefined ? NEW_GAME_ECONOMY : inherit.economy;
   screen = 'busy';
-  startNotice = '';
+  startNotice = null;
   setupError = '';
   confirmReplace = false;
   render();
@@ -3426,7 +3434,7 @@ function saveAsDialog(): HTMLElement {
   const typed = () => saveTyped ?? def;
   const noRoom = 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
   const done = (notice: string, saved = false) => {
-    startNotice = notice;
+    if (saved) { startNotice = { text: notice, kind: 'success', place: noticePlace(), week: noticeWeek() }; noticeFresh = true; } else warn(notice);
     // The detour carries on once the story it would put aside is kept under its name.
     const then = saved && src ? src.then : null;
     if (then) saveAsFor = null;
@@ -4029,7 +4037,22 @@ function banners(): HTMLElement[] {
   return [storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
     unsavedPanel(),
     testBanner(),
-    startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null].filter((x): x is HTMLElement => x !== null);
+    game ? noticeLine() : null].filter((x): x is HTMLElement => x !== null);
+}
+/**
+ * The notice above the page (Ringside A03), or null once it has lapsed (and then it never comes back). Said once from
+ * #announcer, so a re-render doesn't say it again; a warning carries Dismiss.
+ */
+function noticeLine(): HTMLElement | null {
+  const shown = noticeShown(startNotice, noticePlace(), noticeWeek());
+  if (!shown) { startNotice = null; noticeFresh = false; return null; }
+  if (noticeFresh) { noticeFresh = false; announce(shown.text); }
+  return h('p', { class: 'msg notice', id: 'start-notice', 'data-kind': shown.kind }, h('span', {}, shown.text),
+    shown.kind === 'warning' ? h('button', { class: 'link', id: 'notice-dismiss', onclick: () => {
+      startNotice = null;
+      render();
+      (document.querySelector<HTMLElement>('#app h2[tabindex="-1"]') ?? document.getElementById('app'))?.focus();
+    } }, 'Dismiss') : null);
 }
 /** Whether this week's desk is on screen (its steps go above it): on Home, or on the Card or Office tab at their step. */
 function deskOnScreen(): boolean {

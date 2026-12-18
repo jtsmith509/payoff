@@ -19702,6 +19702,64 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(wband.n === 2 && wband.inside && wband.scroll && wids === 'band-new-promotion,band-vacant' && reachVacant && reachNew && setupTitle === 'Promotion Mode' && errors.length === 0 && won.errors.length === 0,
       `at 320 × 640 the won verdict band's buttons fit, Tab reaches them and Enter on Start a new promotion opens New Game on Promotion Mode (${JSON.stringify({ wband, wids, reachVacant, reachNew, setupTitle, errors: won.errors })})`);
   }
+  // 309. Save notices scoped to the action (Ringside A03). A Save As success is said once from #announcer (the notice
+  // itself carries no live region), stays through a re-render of its own screen, and is gone on another tab or once the
+  // week runs. A rebuilt save's warning follows the player across tabs until Dismiss, which leaves focus on a heading.
+  {
+    const said = () => { window.__said = []; new MutationObserver((ms) => { for (const m of ms) { const t = m.target.nodeType === 3 ? m.target.parentElement : m.target; if (t && t.id === 'announcer' && t.textContent) window.__said.push(t.textContent); } }).observe(document, { subtree: true, childList: true, characterData: true }); };
+    const { ctx, page, errors } = await fresh(browser, said);
+    await scratchRun(page);
+    const saveAs = async (name) => { await page.click('#save-as'); await page.fill('#save-name', name); await page.click('#save-confirm'); await page.waitForTimeout(300); };
+    const notice = () => page.evaluate(() => { const n = document.getElementById('start-notice'); return n ? { text: n.textContent, kind: n.dataset.kind, role: n.getAttribute('role'), live: n.getAttribute('aria-live') } : null; });
+    const saidSaved = () => page.evaluate(() => window.__said.filter((t) => /Saved as “A03 save”/.test(t)).length);
+    await saveAs('A03 save');
+    const first = await notice(), said1 = await saidSaved();
+    // A re-render on the same screen: the top star's file opens over Home and closes.
+    await page.click('#tile-star');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    const after = await notice(), said2 = await saidSaved();
+    await page.click('#tab-card');
+    const onCard = await notice();
+    await page.click('#tab-home');
+    const backHome = await notice();
+    await saveAs('A03 save');
+    const again = await notice();
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner, #home-first', { timeout: 60000, state: 'attached' });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const nextWeek = await notice();
+    await ctx.close();
+    check(/Saved as “A03 save”/.test(first?.text ?? '') && first.kind === 'success' && first.role === null && first.live === null && said1 === 1
+      && /Saved as/.test(after?.text ?? '') && said2 === 1 && onCard === null && backHome === null && /Saved as/.test(again?.text ?? '') && nextWeek === null && errors.length === 0,
+      `a Save As success is said once, stays through a re-render of its screen, and is gone on another tab and once the week runs (${JSON.stringify({ first, said1, after, said2, onCard, backHome, again, nextWeek, errors })})`);
+    // A rebuilt save's warning: across tabs until Dismiss.
+    const old = await fresh(browser);
+    await newRun(old.page);
+    await old.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await old.page.click('#confirm-owner');
+    await runCards(old.page);
+    await old.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await old.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await old.page.reload();
+    await old.page.waitForSelector('#new-game');
+    await old.page.click('#load-game');
+    await old.page.click('#load-auto');
+    await old.page.waitForSelector('#confirm-owner', { timeout: 60000, state: 'attached' });
+    const warnNotice = () => old.page.evaluate(() => { const n = document.getElementById('start-notice'); return n ? { text: n.textContent, kind: n.dataset.kind, dismiss: !!document.getElementById('notice-dismiss') } : null; });
+    const loaded = await warnNotice();
+    await old.page.click('#tab-roster');
+    const onRoster = await warnNotice();
+    await old.page.click('#tab-home');
+    const home = await warnNotice();
+    await old.page.click('#notice-dismiss');
+    await old.page.waitForTimeout(200);
+    const gone = await warnNotice(), focus = await old.page.evaluate(() => document.activeElement?.tagName ?? null);
+    await old.ctx.close();
+    check(/rebuilt on this version/.test(loaded?.text ?? '') && loaded.kind === 'warning' && loaded.dismiss && /rebuilt on this version/.test(onRoster?.text ?? '') && /rebuilt on this version/.test(home?.text ?? '')
+      && gone === null && focus === 'H2' && old.errors.length === 0,
+      `a rebuilt save's warning follows the player across tabs until Dismiss, which leaves focus on a heading (${JSON.stringify({ loaded, onRoster, home, gone, focus, errors: old.errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
