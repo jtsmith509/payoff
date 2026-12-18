@@ -84,6 +84,20 @@ describe('makeMixer', () => {
 });
 
 describe('the Regulars\' sounds', () => {
+  it('ships distinct ring and house takes with a reproducible source for each', () => {
+    const dir = join(__dirname, '../art/sounds');
+    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { sounds: { id: string; version: string; file: string; master: string }[] };
+    const families = ['pop', 'boos', 'groan', 'chop', 'bump'];
+    const ids = [...families.flatMap(id => [id + '-2', id + '-3']), 'effort', 'effort-2', 'rope', 'rope-2', 'count-fast', 'protest', 'protest-2', 'murmur'];
+    const files = new Set<string>();
+    for (const id of ids) {
+      const file = `b/${id}.mp3`, master = `b/${id}.wav`;
+      expect(manifest.sounds.find(s => s.id === id && s.version === 'B'), id).toMatchObject({ file, master });
+      expect(existsSync(join(dir, master))).toBe(true);
+      files.add(readFileSync(join(dir, file)).toString('base64'));
+    }
+    expect(files.size).toBe(ids.length);
+  });
   it('the five Regulars sounds are in the shipped set', () => {
     const dir = join(__dirname, '../art/sounds');
     const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { sounds: { id: string; version: string; file: string; master: string }[] };
