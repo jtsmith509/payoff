@@ -19710,7 +19710,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // itself carries no live region), stays through a re-render of its own screen, and is gone on another tab or once the
   // week runs. A rebuilt save's warning follows the player across tabs until Dismiss, which leaves focus on a heading.
   {
-    const said = () => { window.__said = []; new MutationObserver((ms) => { for (const m of ms) { const t = m.target.nodeType === 3 ? m.target.parentElement : m.target; if (t && t.id === 'announcer' && t.textContent) window.__said.push(t.textContent); } }).observe(document, { subtree: true, childList: true, characterData: true }); };
+    const said = () => { window.__said = []; new window.MutationObserver((ms) => { for (const m of ms) { const t = m.target.nodeType === 3 ? m.target.parentElement : m.target; if (t && t.id === 'announcer' && t.textContent) window.__said.push(t.textContent); } }).observe(document, { subtree: true, childList: true, characterData: true }); };
     const { ctx, page, errors } = await fresh(browser, said);
     await scratchRun(page);
     const saveAs = async (name) => { await page.click('#save-as'); await page.fill('#save-name', name); await page.click('#save-confirm'); await page.waitForTimeout(300); };
@@ -19907,7 +19907,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         if (el.getBoundingClientRect().width === 0) continue;
         el.scrollIntoView({ block: 'center', inline: 'nearest' });
         const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        const x0 = Math.max(0, cx - 21), x1 = Math.min(innerWidth - 1, cx + 21), y0 = Math.max(0, cy - 21), y1 = Math.min(innerHeight - 1, cy + 21);
+        const x0 = Math.max(0, cx - 21), x1 = Math.min(window.innerWidth - 1, cx + 21), y0 = Math.max(0, cy - 21), y1 = Math.min(window.innerHeight - 1, cy + 21);
         let bad = 0, first = '';
         for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
           const px = x0 + ((x1 - x0) * i) / 4, py = y0 + ((y1 - y0) * j) / 4;
@@ -19918,7 +19918,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         }
         if (bad) out.push(`${el.id ? `#${el.id}` : (el.textContent || el.getAttribute('aria-label') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 28)} ${Math.round(r.width)}×${Math.round(r.height)} (${bad}/25, ${first})`);
       }
-      return { out, n: seen.size, scroll: document.documentElement.scrollWidth - innerWidth };
+      return { out, n: seen.size, scroll: document.documentElement.scrollWidth - window.innerWidth };
     };
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true, newcomer: true });
     await scratchRun(page);
