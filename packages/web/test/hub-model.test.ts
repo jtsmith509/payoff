@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { feudGrade } from '@payoff/engine';
-import { HARD_HEAT_WIDTHS, bookerShort, changeMark, callAction, frameModel, heatShown, homeLists, hubModel, loopSpan, prestigeText, tileFeud } from '../src/hub/model';
+import { HARD_HEAT_WIDTHS, bookerShort, changeMark, callAction, frameModel, heatShown, homeLists, hubModel, loopSpan, prestigeText, roadLine, tileFeud } from '../src/hub/model';
 import type { BigState } from '../src/hub/model';
 import type { FrameFacts, HubFacts } from '../src/hub/facts';
 import type { Call } from '../src/hub/facts';
@@ -81,9 +81,17 @@ const hf: HubFacts = {
   feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 } },
   gate: { lately: 410000, weeks: [300000, 350000, 410000], n: 4 },
   date: { label: 'The Classic', weeks: 6, classic: true, headliner: false, headlinerOut: null, carry: 2, where: null },
-  courier: true,
+  courier: true, letter: null,
 };
 const call: Call = { key: 'k', kind: 'call', stamp: 'owed', title: 't', line: '', panel: 'call' };
+
+describe('roadLine (Ringside A06)', () => {
+  it('the week, its days and its towns, each only when there are some', () => {
+    expect(roadLine(3, ['Tue', 'Wed', 'Thu', 'Fri'], 4)).toBe('On the road · Week 3 · Tue–Fri · 4 towns');
+    expect(roadLine(3, ['Mon'], 1)).toBe('On the road · Week 3 · Mon · 1 town');
+    expect(roadLine(3, [], 0)).toBe('On the road · Week 3');
+  });
+});
 
 describe('heatShown (B2)', () => {
   it('Normal and Easy: the figure, its arrow, the bar across heat 1 to 3', () => {
@@ -212,6 +220,12 @@ describe('hubModel', () => {
   });
   it('tiles: five kinds in order', () => {
     expect(hubModel(hf, []).tiles.map((t) => t.kind)).toEqual(['star', 'feud', 'gate', 'date', 'courier']);
+  });
+  it('an unopened letter takes the Hottest feud tile\'s place', () => {
+    const m = hubModel({ ...hf, letter: { from: 'Stan', heading: 'A belt for Harbor City?' } }, []);
+    expect(m.tiles.map((t) => t.kind)).toEqual(['star', 'letter', 'gate', 'date', 'courier']);
+    expect(m.tiles[1]).toMatchObject({ kind: 'letter', from: 'Stan', heading: 'A belt for Harbor City?' });
+    expect(hubModel({ ...hf, letter: null }, []).tiles.map((t) => t.kind)).toEqual(['star', 'feud', 'gate', 'date', 'courier']);
   });
   it('a scenario goal replaces the date tile', () => {
     const m = hubModel({ ...hf, goal: { line: 'Reach Prestige 2,000 by week 52' } }, []);

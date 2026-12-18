@@ -25,6 +25,10 @@ describe('checking a save', () => {
     expect(s.draft.value.loop.segments[0]!.at).toEqual({ after: 'm1' });
     expect(s.answers.cards.loop.matches).toEqual(stuck.loop.matches);
   });
+  it('keeps a seen belt letter', () => {
+    const r = whole(); r.promo = { id: 'p-a1', begun: 1, letter: 'seen' };
+    expect((checkSave(r, id) as { promo?: { letter?: string } }).promo?.letter).toBe('seen');
+  });
   it('loads a whole save', () => {
     const s = checkSave(whole(), id);
     expect(typeof s).toBe('object');

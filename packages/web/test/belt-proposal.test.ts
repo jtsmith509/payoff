@@ -53,6 +53,7 @@ describe('proposalLetter', () => {
     expect(l?.key).toBe('proposal');
     expect(l?.stamp).toBe('FILED');
     expect(l?.waiting).toBe(false);
+    expect(l?.invite).toBe(true);
     expect(l?.heading).toBe('A belt for Harbor City?');
     expect(l?.body).toMatch(/Week 8/);
     expect(l?.actions?.map((a) => a.id)).toEqual(['open']);

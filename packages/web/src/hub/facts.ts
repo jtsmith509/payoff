@@ -131,4 +131,6 @@ export interface HubFacts {
   date: { label: string; weeks: number; classic: boolean; headliner: boolean; headlinerOut: string | null; carry: number; where: string | null } | null;
   /** Last week's paper, when there is one. */
   courier: boolean;
+  /** The belt letter while it is unopened (Ringside A04): it takes the Hottest feud tile's place. */
+  letter: { from: string; heading: string } | null;
 }

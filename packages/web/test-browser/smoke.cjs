@@ -7010,7 +7010,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const kinds = turns.map((t) => t?.kind ?? null);
     const pages = kinds.map((x, i) => (x === 'program' ? i : -1)).filter((i) => i >= 0);
     const spaced = pages.every((i, k) => k === 0 || i - pages[k - 1] > 2);
-    const roadOk = turns.filter((t) => t?.kind === 'road').every((t) => /^On the road · Week \d+ · .+(Mon|Tues|Wed|Thurs|Fri|Sat)\.? \w+\.? \d+: .+(Hall|Armory|Arena|Auditorium)/.test(t.text));
+    // The painted road sign (Ringside A06): the week's line, then the first night and its hall in words.
+    const roadOk = turns.filter((t) => t?.kind === 'road').every((t) => /^On the road · Week \d+ · (Mon|Tue|Wed|Thu|Fri)(–(Mon|Tue|Wed|Thu|Fri))? · \d+ towns?(Mon|Tues|Wed|Thurs|Fri)\.? \w+\.? \d+: .+$/.test(t.text));
     const pageOk = turns.filter((t) => t?.kind === 'program').every((t) => /^From the program · Week \d+.+(Won the|First|Had the week's best match).+On our cards: \d+ bouts?, \d+ wins?\./.test(t.text));
     check(kinds.every((x) => x === 'road' || x === 'program') && kinds.includes('road') && turns.every((t) => t.anim) && spaced && roadOk && pageOk && (pages.length === 0 || opened === true)
       && skipped === 0 && gone && Array.isArray(log) && log.length === 4 && log.map((x) => x.kind).join() === kinds.join() && errors.length === 0,
@@ -12226,16 +12227,19 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toWeek(page);
     await page.waitForSelector('#call', { timeout: 60000 });
     const box = (sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { h: Math.round(r.height), shown: !!e.offsetParent && r.height > 0, text: e.textContent.replace(/\s+/g, ' ').trim(), expanded: e.getAttribute('aria-expanded') }; }).catch(() => null);
+    // The road turn is never folded (Ringside A06): a banner under 140 px; a page from the program still folds.
+    const turnKind = await page.$eval('#week-turn', (e) => e.dataset.kind).catch(() => null);
     const phone = { turn: await box('#week-turn-fold'), last: await box('#last-week-line-fold'), turnFull: await box('#week-turn'), lastFull: await box('#last-week-line') };
-    await page.click('#week-turn-fold');
+    if (turnKind !== 'road') await page.click('#week-turn-fold');
     const opened = { fold: await box('#week-turn-fold'), full: await box('#week-turn') };
     await page.setViewportSize({ width: 1100, height: 900 });
     const desk = { turn: await box('#week-turn'), last: await box('#last-week-line'), folds: await page.$$eval('.fold-line', (es) => es.filter((e) => e.offsetParent && e.getBoundingClientRect().height > 0).length) };
     await ctx.close();
-    const r = { phone, opened, desk, errors };
-    check(phone.turn?.shown && phone.turn.h <= 48 && phone.last?.shown && phone.last.h <= 48 && phone.turn.expanded === 'false'
-      && /^Week \d+: .+ · [+−]\$[\d,]+ · Open$/.test(phone.last.text ?? '') && !phone.turnFull?.shown && !phone.lastFull?.shown
-      && opened.fold?.expanded === 'true' && opened.full?.shown
+    const r = { turnKind, phone, opened, desk, errors };
+    const turnOk = turnKind === 'road' ? phone.turn === null && phone.turnFull?.shown && phone.turnFull.h <= 190
+      : phone.turn?.shown && phone.turn.h <= 48 && phone.turn.expanded === 'false' && !phone.turnFull?.shown && opened.fold?.expanded === 'true' && opened.full?.shown;
+    check(turnOk && phone.last?.shown && phone.last.h <= 48
+      && /^Week \d+: .+ · [+−]\$[\d,]+ · Open$/.test(phone.last.text ?? '') && !phone.lastFull?.shown
       && desk.turn?.shown && desk.last?.shown && desk.folds === 0 && errors.length === 0,
       `on a phone the week turn and last week fold to one line each and open in place; on a desk both show whole (${JSON.stringify(r)})`);
   }
@@ -19023,7 +19027,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     fs.rmSync(dl302, { recursive: true, force: true });
   }
   // 303. Stan's belt letter (Promotion Mode release 1, Task 7). On a zero-win promotion Week 1 has no letter; Week 2's Inbox
-  // holds it, waiting, with both buttons and its heading from the promotion's own town. Carry on files it and costs nothing
+  // holds it under Invitations (Ringside A04: opening it marks it seen), with both buttons and its heading from the promotion's own town. Carry on files it and costs nothing
   // (the world, the answers and the draft are as they were); the filed letter keeps both buttons, across a reload. Play ahead
   // six weeks never stops for it and its summary says "Stan's belt letter: filed" with a link that opens it.
   {
@@ -19038,7 +19042,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#tab-inbox');
     const letter = () => page.evaluate(() => {
       const art = document.getElementById('belt-actions')?.closest('article.paper');
-      return { text: art?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`), waiting: !!document.querySelector('#inbox-waiting #inbox-row-belt, #inbox-waiting [id^="inbox-row-belt"]'), stamp: art?.querySelector('.reply-stamp')?.textContent ?? null };
+      return { text: art?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`), invited: !!document.querySelector('#inbox-invites #inbox-row-belt'), waiting: !!document.querySelector('#inbox-waiting #inbox-row-belt'), stamp: art?.querySelector('.reply-stamp')?.textContent ?? null };
     });
     const week2 = await letter();
     const before = await saved(page);
@@ -19048,8 +19052,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The week's card proposal is written on any save (the draft); the letter changes none of the world, the answers or the Office's own draft.
     const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
     check(!wk1.letter && week2.buttons.join('|') === 'belt-play:Play The First Champion · 12 weeks|belt-carry:Carry on' && /A belt for Harbor City\?/.test(week2.text ?? '')
-      && /Stan has sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.waiting
-      && after.promo.letter === 'filed' && !before.promo.letter && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && !filed.waiting && errors.length === 0,
+      && /Stan has sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.invited && !week2.waiting
+      && after.promo.letter === 'filed' && before.promo.letter === 'seen' && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && filed.invited && errors.length === 0,
       `Week 1 has no belt letter; Week 2's Inbox holds it with both buttons, and Carry on files it at no cost (${JSON.stringify({ wk1, week2, filed, same: strip(before) === strip(after), errors })})`);
     // The filed letter survives a reload.
     await page.reload();
@@ -19058,7 +19062,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#tab-inbox');
     const reloaded = await letter();
-    check(reloaded.buttons.length === 2 && !reloaded.waiting && reloaded.stamp === 'FILED' && errors.length === 0, `the filed letter is still filed after a reload, with both buttons (${JSON.stringify(reloaded)})`);
+    check(reloaded.buttons.length === 2 && reloaded.invited && !reloaded.waiting && reloaded.stamp === 'FILED' && errors.length === 0, `the filed letter is still filed after a reload, with both buttons (${JSON.stringify(reloaded)})`);
     // Play ahead six weeks.
     await page.click('#tab-home');
     await page.click('#play-ahead summary');
@@ -19701,6 +19705,344 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await won.ctx.close();
     check(wband.n === 2 && wband.inside && wband.scroll && wids === 'band-new-promotion,band-vacant' && reachVacant && reachNew && setupTitle === 'Promotion Mode' && errors.length === 0 && won.errors.length === 0,
       `at 320 × 640 the won verdict band's buttons fit, Tab reaches them and Enter on Start a new promotion opens New Game on Promotion Mode (${JSON.stringify({ wband, wids, reachVacant, reachNew, setupTitle, errors: won.errors })})`);
+  }
+  // 309. Save notices scoped to the action (Ringside A03). A Save As success is said once from #announcer (the notice
+  // itself carries no live region), stays through a re-render of its own screen, and is gone on another tab or once the
+  // week runs. A rebuilt save's warning follows the player across tabs until Dismiss, which leaves focus on a heading.
+  {
+    const said = () => { window.__said = []; new window.MutationObserver((ms) => { for (const m of ms) { const t = m.target.nodeType === 3 ? m.target.parentElement : m.target; if (t && t.id === 'announcer' && t.textContent) window.__said.push(t.textContent); } }).observe(document, { subtree: true, childList: true, characterData: true }); };
+    const { ctx, page, errors } = await fresh(browser, said);
+    await scratchRun(page);
+    const saveAs = async (name) => { await page.click('#save-as'); await page.fill('#save-name', name); await page.click('#save-confirm'); await page.waitForTimeout(300); };
+    const notice = () => page.evaluate(() => { const n = document.getElementById('start-notice'); return n ? { text: n.textContent, kind: n.dataset.kind, role: n.getAttribute('role'), live: n.getAttribute('aria-live') } : null; });
+    const saidSaved = () => page.evaluate(() => window.__said.filter((t) => /Saved as “A03 save”/.test(t)).length);
+    await saveAs('A03 save');
+    const first = await notice(), said1 = await saidSaved();
+    // A re-render on the same screen: the top star's file opens over Home and closes.
+    await page.click('#tile-star');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    const after = await notice(), said2 = await saidSaved();
+    await page.click('#tab-card');
+    const onCard = await notice();
+    await page.click('#tab-home');
+    const backHome = await notice();
+    await saveAs('A03 save');
+    const again = await notice();
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner, #home-first', { timeout: 60000, state: 'attached' });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const nextWeek = await notice();
+    await ctx.close();
+    check(/Saved as “A03 save”/.test(first?.text ?? '') && first.kind === 'success' && first.role === null && first.live === null && said1 === 1
+      && /Saved as/.test(after?.text ?? '') && said2 === 1 && onCard === null && backHome === null && /Saved as/.test(again?.text ?? '') && nextWeek === null && errors.length === 0,
+      `a Save As success is said once, stays through a re-render of its screen, and is gone on another tab and once the week runs (${JSON.stringify({ first, said1, after, said2, onCard, backHome, again, nextWeek, errors })})`);
+    // A rebuilt save's warning: across tabs until Dismiss.
+    const old = await fresh(browser);
+    await newRun(old.page);
+    await old.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await old.page.click('#confirm-owner');
+    await runCards(old.page);
+    await old.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await old.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await old.page.reload();
+    await old.page.waitForSelector('#new-game');
+    await old.page.click('#load-game');
+    await old.page.click('#load-auto');
+    await old.page.waitForSelector('#confirm-owner', { timeout: 60000, state: 'attached' });
+    const warnNotice = () => old.page.evaluate(() => { const n = document.getElementById('start-notice'); return n ? { text: n.textContent, kind: n.dataset.kind, dismiss: !!document.getElementById('notice-dismiss') } : null; });
+    const loaded = await warnNotice();
+    await old.page.click('#tab-roster');
+    const onRoster = await warnNotice();
+    await old.page.click('#tab-home');
+    const home = await warnNotice();
+    // Dismissed on Roster, a tab whose heading took no focus before (the final review's I1): focus still lands on a heading.
+    await old.page.click('#tab-roster');
+    await old.page.click('#notice-dismiss');
+    await old.page.waitForTimeout(200);
+    const gone = await warnNotice(), focus = await old.page.evaluate(() => { const e = document.activeElement; return e && e.checkVisibility() && /talent/i.test(e.id + e.textContent) ? e.tagName : `${e?.tagName}#${e?.id}`; });
+    await old.ctx.close();
+    check(/rebuilt on this version/.test(loaded?.text ?? '') && loaded.kind === 'warning' && loaded.dismiss && /rebuilt on this version/.test(onRoster?.text ?? '') && /rebuilt on this version/.test(home?.text ?? '')
+      && gone === null && focus === 'H2' && old.errors.length === 0,
+      `a rebuilt save's warning follows the player across tabs until Dismiss, which leaves focus on a heading (${JSON.stringify({ loaded, onRoster, home, gone, focus, errors: old.errors })})`);
+  }
+  // 310. The belt letter on Home, once (Ringside A04). On a phone, Week 2's Home shows Stan's envelope tile in the Hottest
+  // feud tile's place, with no count on any tab and the week button free. Tapping it opens the Inbox on the letter under
+  // Invitations, focus on the paper, and the save holds it seen: the tile is gone, across a reload. Carry on files it and the
+  // letter stays under Invitations, the world and answers as they were. A fresh run with the letter unopened runs its week.
+  {
+    const tabMarks = (page) => page.evaluate(() => [...document.querySelectorAll('[id^="tab-"]')].map((t) => `${t.id}:${t.querySelector('.mark-due')?.textContent.trim() ?? ''}`).join('|'));
+    const homeState = (page) => page.evaluate(() => {
+      const t = document.getElementById('tile-letter');
+      const wb = document.querySelector('[data-week-button]');
+      return { tile: !!t, visible: !!t?.checkVisibility(), inTiles: !!t?.closest('.home-tiles'), text: t?.innerText.replace(/\s+/g, ' ').trim() ?? null,
+        feud: !!document.getElementById('tile-feud'), weekFree: !!wb && !wb.disabled && wb.getAttribute('aria-disabled') !== 'true' };
+    });
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    if (!(await page.$('#home'))) await page.click('#tab-home');
+    await page.waitForSelector('#home', { timeout: 15000 });
+    const home = await homeState(page), marks = await tabMarks(page);
+    // The memo paper is always light: its words stay readable in a dark colour scheme too (the final review's C1).
+    const ink = async (scheme) => { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(100); return page.evaluate(() => {
+      const rgb = (c) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const t = document.getElementById('tile-letter'); if (!t) return null;
+      const bg = lum(rgb(getComputedStyle(t).backgroundColor));
+      return Object.fromEntries(['.tile-head', '.tile-name', '.tile-act', '.tile-envelope'].map((q) => { const e = t.querySelector(q); if (!e) return [q, 0]; const fg = lum(rgb(getComputedStyle(e).color)); return [q, Math.round(((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)) * 10) / 10]; }));
+    }); };
+    const contrast = { dark: await ink('dark'), light: await ink('light') };
+    await page.emulateMedia({ colorScheme: null });
+    const readable = ['dark', 'light'].every((m) => contrast[m] && Object.values(contrast[m]).every((c) => c >= 4.5));
+    await page.click('#tile-letter');
+    await page.waitForSelector('#belt-actions', { timeout: 15000 });
+    await page.waitForTimeout(200);
+    const inbox = await page.evaluate(() => ({ invited: !!document.querySelector('#inbox-invites #inbox-row-belt'), actions: !!document.getElementById('belt-actions')?.checkVisibility(),
+      focus: !!document.activeElement?.closest('#inbox-belt') }));
+    const seen = (await saved(page)).promo?.letter;
+    await page.click('#tab-home');
+    await page.waitForSelector('#home', { timeout: 15000 });
+    const after = await homeState(page), marksAfter = await tabMarks(page);
+    check(home.visible && home.inTiles && /A letter from \w+.*A belt for .+\?.*Read it/i.test(home.text ?? '') && !home.feud && home.weekFree && marks === marksAfter
+      && marks.split('|').every((m) => m.startsWith('tab-home:') || m.endsWith(':')) && inbox.invited && inbox.actions && inbox.focus && seen === 'seen' && !after.tile && readable && errors.length === 0,
+      `Week 2's Home shows the belt letter in the feud tile's place, readable in either colour scheme, holds nothing, and opens it once (${JSON.stringify({ home, contrast, marks, marksAfter, inbox, seen, after, errors })})`);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    if (!(await page.$('#home'))) await page.click('#tab-home');
+    await page.waitForSelector('#home', { timeout: 15000 });
+    const reloaded = await homeState(page);
+    await page.click('#tab-inbox');
+    await page.waitForSelector('#belt-actions', { timeout: 15000 });
+    const before = await saved(page);
+    await page.click('#belt-carry');
+    await page.click('#tab-home');
+    await page.click('#tab-inbox');
+    await page.click('#inbox-row-belt');
+    const filed = await page.evaluate(() => ({ invited: !!document.querySelector('#inbox-invites #inbox-row-belt'), stamp: document.querySelector('#inbox-belt .reply-stamp')?.textContent ?? null }));
+    const afterFile = await saved(page);
+    const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
+    check(!reloaded.tile && afterFile.promo?.letter === 'filed' && filed.invited && filed.stamp === 'FILED' && strip(before) === strip(afterFile) && errors.length === 0,
+      `the seen letter stays off Home after a reload, and Carry on files it under Invitations at no cost (${JSON.stringify({ reloaded, filed, letter: afterFile.promo?.letter, same: strip(before) === strip(afterFile), errors })})`);
+    await ctx.close();
+    // A fresh run with the letter never opened: the week runs from Home, and nothing stops for the letter.
+    const two = await fresh(browser, undefined, { touch: true });
+    await scratchRun(two.page);
+    await two.page.click('#delegate-run');
+    await two.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await two.page.$('#intro-close')) await two.page.click('#intro-close');
+    const wk = (await saved(two.page)).world.week;
+    const shown = await homeState(two.page);
+    await two.page.click('#delegate-run');
+    await two.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await two.page.$('#intro-close')) await two.page.click('#intro-close');
+    const g2 = await saved(two.page);
+    check(shown.tile && g2.world.week === wk + 1 && !g2.promo?.letter && two.errors.length === 0,
+      `an unopened belt letter never holds the week (${JSON.stringify({ shown, from: wk, to: g2.world.week, letter: g2.promo?.letter ?? null, errors: two.errors })})`);
+    await two.ctx.close();
+  }
+  // 311. The painted road sign (Ringside A06). On a week whose turn is the road, the painted sign carries the day, the town
+  // and the hall, each inside the picture, at 320, 390 and 430 px and on a desk; the caption is roadLine's line, then the
+  // first night and its hall in words (the sign is small on a phone);
+  // the road turn is never folded; and Home shows one primary action, the week button.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await newRun(page);
+    let kind = null;
+    for (let k = 0; k < 5 && kind !== 'road'; k++) {
+      await page.click('#delegate-run');
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await toWeek(page);
+      kind = await page.$eval('#week-turn', (e) => e.dataset.kind).catch(() => null);
+    }
+    const look = () => page.evaluate(() => {
+      const turn = document.getElementById('week-turn'), svg = turn?.querySelector('svg.road-scene');
+      if (!turn || !svg) return null;
+      const sb = svg.getBoundingClientRect(), pic = svg.parentElement.getBoundingClientRect();
+      const view = { left: Math.max(sb.left, pic.left), right: Math.min(sb.right, pic.right), top: Math.max(sb.top, pic.top), bottom: Math.min(sb.bottom, pic.bottom) };
+      const words = [...svg.querySelectorAll('.scene-words')].map((t) => { const b = t.getBoundingClientRect(); return { text: t.textContent, inside: b.left >= view.left - 1 && b.right <= view.right + 1 && b.top >= view.top - 1 && b.bottom <= view.bottom + 1 }; });
+      const vis = (e) => e.checkVisibility() && !e.closest('dialog') && e.getBoundingClientRect().height > 0;
+      const prim = new Set([...document.querySelectorAll('#home button.primary, #action-bar button.primary, [data-week-button].primary')].filter(vis));
+      return { words, caption: turn.querySelector('figcaption .label')?.textContent ?? null, night: turn.querySelector('figcaption b')?.textContent ?? null, label: svg.getAttribute('aria-label'), h: Math.round(turn.getBoundingClientRect().height),
+        fold: !!document.getElementById('week-turn-fold'), primaries: [...prim].map((b) => b.id || b.textContent.trim()) };
+    });
+    const at = {};
+    for (const w of [320, 390, 430, 1100]) { await page.setViewportSize({ width: w, height: w > 600 ? 900 : 800 }); await page.waitForTimeout(250); at[w] = await look(); }
+    // The longest hall the bill can name, at 320 px: the night line wraps whole, never cut off (the final review's M1).
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.waitForTimeout(250);
+    const long = await page.evaluate(() => {
+      const turn = document.getElementById('week-turn'), b = turn?.querySelector('figcaption b');
+      if (!b) return null;
+      b.textContent = 'Thurs. Oct. 16: Springfield Municipal Auditorium, Springfield';
+      return { clipped: b.scrollWidth > b.clientWidth + 1, h: Math.round(turn.getBoundingClientRect().height) };
+    });
+    await ctx.close();
+    const ok = (x, phone) => !!x && x.words.length === 3 && x.words.every((t) => t.inside && t.text === t.text.toUpperCase())
+      && new RegExp(`^On the road: \\w+ in (.+), (.+)$`).test(x.label ?? '') && x.words[1].text === x.label.match(/ in (.+), (.+)$/)[1].toUpperCase() && x.words[2].text === x.label.match(/ in (.+), (.+)$/)[2].toUpperCase()
+      && /^On the road · Week \d+ · (Mon|Tue|Wed|Thu|Fri)(–(Mon|Tue|Wed|Thu|Fri))? · \d+ towns?$/.test(x.caption ?? '')
+      && /^(Mon|Tues|Wed|Thurs|Fri)\. \w+\.? \d+: .+/.test(x.night ?? '') && x.night.toUpperCase().includes(x.words[2].text) && !x.fold && (!phone || (x.h <= 190 && x.primaries.length === 1));
+    check(kind === 'road' && !!long && !long.clipped && long.h <= 190 && ok(at[320], true) && ok(at[390], true) && ok(at[430], true) && ok(at[1100], false) && errors.length === 0,
+      `the painted road sign names day, town and hall inside the picture at every width, under its caption and one primary action, the longest night line whole at 320 px (${JSON.stringify({ kind, at, long, errors })})`);
+  }
+  // 312. Tap areas, focus and zoom on Home and the card (Ringside A06). On a phone (320, 390 and 430 px, with touch),
+  // every control on Home, in the Office panel and on the card being built answers a tap anywhere in the 44×44 square
+  // centred on it (a 5×5 grid of elementFromPoint, a label counting for its own input), with no horizontal scroll; at
+  // 1100 px each of the first 20 Tab stops shows a focus ring; at 200% zoom Home has no horizontal scroll, the road or
+  // program caption isn't clipped and no two controls overlap; and the wrestler file, the Office panel and a date or goal
+  // tile each hand the focus back to the control that opened them.
+  {
+    const TAPS = (scopes) => {
+      const sel = 'button, a[href], summary, select, input:not([type=hidden]), [role=button]';
+      const out = [], seen = new Set();
+      for (const s of scopes) for (const root of document.querySelectorAll(s)) for (const el of [root, ...root.querySelectorAll(sel)]) {
+        if (!el.matches(sel) || seen.has(el)) continue;
+        seen.add(el);
+        if (el.disabled || el.closest('.visually-hidden, .sr-only') || !el.checkVisibility({ visibilityProperty: true })) continue;
+        if (el.getBoundingClientRect().width === 0) continue;
+        el.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const x0 = Math.max(0, cx - 21), x1 = Math.min(window.innerWidth - 1, cx + 21), y0 = Math.max(0, cy - 21), y1 = Math.min(window.innerHeight - 1, cy + 21);
+        let bad = 0, first = '';
+        for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+          const px = x0 + ((x1 - x0) * i) / 4, py = y0 + ((y1 - y0) * j) / 4;
+          // A rounded corner of the control's own 44 px box shows its parent: that point is still the control's.
+          const hit = document.elementFromPoint(px, py);
+          const corner = hit && hit.contains(el) && px >= r.left && px <= r.right && py >= r.top && py <= r.bottom;
+          if (!hit || !(el.contains(hit) || hit.closest('label')?.control === el || corner)) { bad++; first ||= hit ? `${hit.tagName.toLowerCase()}${hit.id ? `#${hit.id}` : ''}.${[...hit.classList].join('.')}` : 'none'; }
+        }
+        if (bad) out.push(`${el.id ? `#${el.id}` : (el.textContent || el.getAttribute('aria-label') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 28)} ${Math.round(r.width)}×${Math.round(r.height)} (${bad}/25, ${first})`);
+      }
+      return { out, n: seen.size, scroll: document.documentElement.scrollWidth - window.innerWidth };
+    };
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true, newcomer: true });
+    await scratchRun(page);
+    await toWeek(page);
+    await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 5000 }).catch(() => {});
+    const states = {};
+    const sweep = async (name, scopes) => {
+      states[name] = {};
+      for (const w of [320, 390, 430]) {
+        await page.setViewportSize({ width: w, height: { 320: 640, 390: 844, 430: 932 }[w] });
+        await page.waitForTimeout(250);
+        states[name][w] = await page.evaluate(TAPS, scopes);
+      }
+    };
+    const HOME = ['#home', '#view-card', '#action-bar', '#next-show'];
+    await sweep('home', HOME);
+    // The card's tab while the week's step is the Office: its way there.
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#card-elsewhere-go', { timeout: 10000 }).catch(() => {});
+    await sweep('elsewhere', HOME);
+    await toWeek(page);
+    await page.raw.click('#home-first');
+    await page.raw.waitForSelector('dialog.panel[open]');
+    await sweep('office', ['dialog.panel[open]']);
+    // The Office's Delegate… menu with Play ahead open: its select and its pause box (the final review's I2).
+    await page.evaluate(() => { const m = document.getElementById('delegate-menu'); if (m) m.open = true; });
+    await page.waitForTimeout(250);
+    await page.evaluate(() => { const p = document.getElementById('play-ahead'); if (p) p.open = true; });
+    await page.waitForTimeout(250);
+    const pauseShown = await page.evaluate(() => !!document.getElementById('play-pause')?.checkVisibility());
+    await sweep('delegate', ['#delegate-menu[open] .dm-panel']);
+    await page.evaluate(() => { const m = document.getElementById('delegate-menu'); if (m) m.open = false; });
+    await page.waitForTimeout(250);
+    await page.raw.click('#confirm-owner');
+    await page.raw.waitForSelector('#card-tab-big, #call-lock, #call-book-all, #bout-title', { timeout: 60000 }).catch(() => {});
+    if (await page.raw.$('#call-book-all')) await page.raw.click('#call-book-all');
+    await page.raw.waitForSelector('#bout-title', { timeout: 30000 }).catch(() => {});
+    await sweep('card', HOME);
+    await ctx.close();
+    // A Road run: its Office with Play ahead open, then the week in review on Home with its Open bout links.
+    const r = await fresh(browser, undefined, { touch: true });
+    const page2 = r.page;
+    await newRun(page2);
+    await page2.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page2.evaluate(() => document.getElementById('intro-close')?.click());
+    if (!(await page2.raw.$('dialog.panel[open]'))) { await toWeek(page2); await page2.raw.click('#home-first'); }
+    await page2.raw.waitForSelector('dialog.panel[open] #play-ahead', { timeout: 30000 }).catch(() => {});
+    await page2.evaluate(() => { const d = document.getElementById('play-ahead'); if (d) d.open = true; });
+    const sweepOn = async (pg, name, scopes) => {
+      states[name] = {};
+      for (const w of [320, 390, 430]) {
+        await pg.setViewportSize({ width: w, height: { 320: 640, 390: 844, 430: 932 }[w] });
+        await pg.waitForTimeout(250);
+        states[name][w] = await pg.evaluate(TAPS, scopes);
+      }
+    };
+    await sweepOn(page2, 'road-office', ['dialog.panel[open]']);
+    await page2.click('#confirm-owner');
+    await runCards(page2);
+    // The week's results, where Your calls carries the Open bout links (the final review's I3).
+    await page2.raw.waitForSelector('#results-continue', { timeout: 120000 }).catch(() => {});
+    const bouts = await page2.evaluate(() => document.querySelectorAll('.open-bout').length);
+    await sweepOn(page2, 'results', ['.layout[data-view="week"] main', '#action-bar']);
+    await page2.raw.click('#results-continue').catch(() => {});
+    await page2.waitForSelector('#week-review', { timeout: 120000 }).catch(() => {});
+    await toWeek(page2);
+    await sweepOn(page2, 'review', HOME);
+    errors.push(...r.errors);
+    await r.ctx.close();
+    const fails = Object.entries(states).flatMap(([s, ws]) => Object.entries(ws).flatMap(([w, x]) => [...x.out.map((o) => `${s}@${w}: ${o}`), ...(x.scroll > 0 ? [`${s}@${w}: scrolls ${x.scroll}px`] : [])]));
+    const seen = Object.fromEntries(Object.entries(states).map(([s, ws]) => [s, ws[390].n]));
+    const cardShown = Object.values(seen).every((n) => n > 0) && pauseShown;
+    check(fails.length === 0 && cardShown && errors.length === 0, `every control on Home, the Office panel and the card answers a 44×44 tap at 320, 390 and 430 px, with no sideways scroll (${JSON.stringify({ fails, seen, pauseShown, bouts, errors })})`);
+
+    // The desk: focus rings, 200% zoom, focus handed back.
+    const d = await fresh(browser);
+    await scratchRun(d.page);
+    await toWeek(d.page);
+    await d.page.focus('#mast-week').catch(() => {});
+    await d.page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+    const rings = [];
+    for (let k = 0; k < 20; k++) {
+      await d.page.keyboard.press('Tab');
+      rings.push(await d.page.evaluate(() => {
+        const e = document.activeElement;
+        if (!e || e === document.body) return null;
+        const cs = getComputedStyle(e);
+        const ring = (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none';
+        return { id: e.id || e.textContent.trim().slice(0, 24), ring };
+      }));
+    }
+    const ringless = rings.filter((x) => x && !x.ring).map((x) => x.id);
+    const opened = {};
+    for (const [id, close] of [['tile-star', 'Escape'], ['home-first', '#panel-close'], ['tile-date', '#panel-close'], ['tile-goal', '#panel-close']]) {
+      if (!(await d.page.raw.$(`#${id}`))) continue;
+      if (id === 'tile-goal' && 'tile-date' in opened) continue;
+      await d.page.raw.click(`#${id}`);
+      await d.page.waitForTimeout(400);
+      if (close === 'Escape') await d.page.keyboard.press('Escape'); else await d.page.raw.click(close);
+      await d.page.waitForTimeout(400);
+      opened[id] = await d.page.evaluate(() => document.activeElement?.id ?? null);
+    }
+    const back = Object.entries(opened).every(([id, f]) => id === f) && 'tile-star' in opened && 'home-first' in opened && ('tile-date' in opened || 'tile-goal' in opened);
+    const zoom = await d.page.evaluate(() => {
+      document.body.style.zoom = '2';
+      const cap = document.querySelector('#week-turn figcaption');
+      const sel = '#home :is(button, a[href], summary, select, input:not([type=hidden]), [role=button])';
+      const boxes = [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility() && !e.closest('.visually-hidden, .sr-only')).map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 0);
+      const hits = [];
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+        const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), hh = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+        if (w > 1 && hh > 1) hits.push(`${a.e.id || a.e.textContent.trim().slice(0, 16)} / ${b.e.id || b.e.textContent.trim().slice(0, 16)}`);
+      }
+      const clipped = cap ? [cap, ...cap.children].some((c) => c.scrollWidth > c.clientWidth + 1) : null;
+      const out = { scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, clipped, hits };
+      document.body.style.zoom = '';
+      return out;
+    });
+    const dErrors = d.errors;
+    await d.ctx.close();
+    check(rings.filter(Boolean).length >= 10 && ringless.length === 0 && back && zoom.scroll <= 0 && zoom.clipped !== true && zoom.hits.length === 0 && dErrors.length === 0,
+      `at 1100 px each Tab stop on Home shows a focus ring, 200% zoom keeps Home whole, and closing a file or panel gives the focus back (${JSON.stringify({ ringless, rings: rings.filter(Boolean).length, opened, zoom, dErrors })})`);
   }
   await browser.close();
   server.close();

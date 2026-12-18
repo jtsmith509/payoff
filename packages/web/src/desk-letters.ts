@@ -17,6 +17,8 @@ export interface DeskLetter {
   owed: boolean;
   /** The answered stamp, or null while open (or when there is nothing to answer). */
   stamp: string | null;
+  /** An invitation (the belt letter, the filed proposal): it sits under Invitations, never under Needs your answer, and never holds the week. */
+  invite?: boolean;
   /** The belt letter's own words and buttons (Promotion Mode). */
   heading?: string;
   body?: string;
@@ -113,9 +115,14 @@ function listOf(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** The Inbox's two groups: what needs an answer, then everything else (the letters first, then the mail as given, newest first). */
-export function inboxGroups<T extends { key: string }>(mail: readonly T[], letters: readonly DeskLetter[]): { waiting: DeskLetter[]; earlier: Array<T | DeskLetter> } {
-  return { waiting: letters.filter((l) => l.waiting), earlier: [...letters.filter((l) => !l.waiting), ...mail] };
+/** The Inbox's three groups (Ringside A04): what needs an answer, the invitations (waiting or not), then everything else (the letters first, then the mail as given, newest first). */
+export function inboxGroups<T extends { key: string }>(mail: readonly T[], letters: readonly DeskLetter[]): { waiting: DeskLetter[]; invites: DeskLetter[]; earlier: Array<T | DeskLetter> } {
+  return { waiting: letters.filter((l) => l.waiting && !l.invite), invites: letters.filter((l) => l.invite), earlier: [...letters.filter((l) => !l.waiting && !l.invite), ...mail] };
+}
+
+/** The belt letter's record once the promoter has seen it (Ringside A04): a filed letter stays filed. */
+export function letterSeen(prev: 'new' | 'seen' | 'filed' | undefined): 'seen' | 'filed' {
+  return prev === 'filed' ? 'filed' : 'seen';
 }
 
 /** The empty desk's line. */
@@ -134,5 +141,5 @@ export function beltLetter(o: { week: number; window: StoryWindow; earned: boole
   const booker = o.booker ?? 'Stan Colter';
   const paper: Paper = { kind: 'memo', date: o.date ?? '', subject: heading, from: booker, office: o.office ?? '', to: o.promoter ?? 'The Boss', fromName: booker, re: heading, paragraphs: [body], initial: 'S.' };
   const open = !o.earned && !o.filed;
-  return { key: 'belt', kind: 'belt', paper, waiting: open, owed: false, stamp: o.filed && !o.earned ? 'FILED' : null, heading, body, actions };
+  return { key: 'belt', kind: 'belt', paper, waiting: open, owed: false, invite: true, stamp: o.filed && !o.earned ? 'FILED' : null, heading, body, actions };
 }

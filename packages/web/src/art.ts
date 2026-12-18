@@ -940,6 +940,8 @@ export interface RoadSceneInfo {
   /** The route sign's two lines, in capitals the pixel font draws: the day, and the town. */
   day: string;
   town: string;
+  /** The hall, the painted sign's third line (Ringside A06); the pixel sign keeps its two lines. */
+  hall?: string;
   /** What a screen reader hears. */
   label: string;
   /** Snow on the ground and falling (December). */
@@ -955,14 +957,14 @@ export function roadSceneSvg(v: RoadSceneInfo): string {
   const sc = sceneOf('road');
   if (sc) {
     // painted (BACKLOG 76, scenes): the car and its beam drive in together, as the pixels' `rd-car` group does
-    return `<svg class="venue-scene road-scene painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(v.label)}">`
+    return `<svg class="venue-scene road-scene painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="${esc(v.label)}">`
       + sceneImage(v.snow ? sc.variants.snow ?? sc.base : sc.base, sc)
       + `<g class="rd-car">${sceneLayer(sc, 'beam', 'rd-beam')}${sceneLayer(sc, 'car')}</g>`
-      + `${sceneWords(sc, 'route', [v.day, v.town])}</svg>`;
+      + `${sceneWords(sc, 'route', v.hall ? [v.day, v.town, v.hall] : [v.day, v.town])}</svg>`;
   }
   const r = seeded(`road:${v.key}`);
   const W = 200, H = 48;
-  let s = `<svg class="venue-scene road-scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
+  let s = `<svg class="venue-scene road-scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMaxYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
   s += `<rect width="${W}" height="${H}" fill="${RD.sky[0]}"/><rect y="12" width="${W}" height="10" fill="${RD.sky[1]}"/><rect y="22" width="${W}" height="10" fill="${RD.sky[2]}"/>`;
   for (let k = 0; k < 18; k++) s += `<rect x="${Math.floor(r() * W)}" y="${Math.floor(r() * 20)}" width="1" height="1" fill="${RD.star}" opacity="${(0.35 + r() * 0.65).toFixed(2)}"/>`;
   s += `<rect x="24" y="5" width="4" height="4" fill="${RD.moon}"/><rect x="23" y="6" width="1" height="2" fill="${RD.moon}"/><rect x="28" y="6" width="1" height="2" fill="${RD.moon}"/><rect x="25" y="5" width="2" height="1" fill="${RD.sky[0]}"/>`;

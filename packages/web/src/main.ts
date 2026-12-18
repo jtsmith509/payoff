@@ -123,13 +123,14 @@ import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Ho
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
 import { callsFor, underpaidGroups } from './hub/calls';
 import { crowningChoices, proposalDue, proposalLetter, SUGGESTED_CROWNING } from './belt-proposal';
-import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, type DeskInput, type DeskLetter } from './desk-letters';
+import { addWarning, noticeShown, type Notice } from './notice';
+import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, letterSeen, type DeskInput, type DeskLetter } from './desk-letters';
 import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
 import { countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
 import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
-import { bookerShort, frameModel, heatShown, hubModel, loopSpan, tileFeud, type Tile } from './hub/model';
+import { bookerShort, frameModel, heatShown, hubModel, loopSpan, roadLine, tileFeud, type Tile } from './hub/model';
 
 const C = loadPinnedConstants();
 /**
@@ -792,7 +793,14 @@ let lastOwnerView: OwnerView | null = null;
 let lastBookerView: { week: number; view: BookerView } | null = null;
 /** Names known from the decision views (a prospect who arrived this week isn't in the committed world yet). */
 const viewNames = new Map<string, string>();
-let startNotice = '';
+/** The notice above the page (Ringside A03): a success for its screen and week, a warning until dismissed or the week runs. */
+let startNotice: Notice | null = null;
+/** The notice is new: the next render says it once, from #announcer. */
+let noticeFresh = false;
+const noticePlace = (): string => `${screen}:${view}`;
+const noticeWeek = (): number => game?.world.week ?? 0;
+/** A warning added to the notice, for the given week (a load's own, before the game is set). */
+function warn(text: string, week = noticeWeek()): void { startNotice = addWarning(startNotice, text, noticePlace(), week); noticeFresh = true; }
 let storageWarning = '';
 let rejectedSave: string | null = null;
 let cardsNotice = '';
@@ -1009,7 +1017,9 @@ function roadCover(r: { nights: number; towns?: number; missing?: readonly strin
   return gap ? `${r.nights} of ${r.towns ?? r.nights} towns · ${gap}` : `${r.nights} ${r.nights === 1 ? 'night' : 'nights'}`;
 }
 /** The road's days this week, from its first loop night to its last (audit A01): "Mon–Fri", "Tue–Fri". */
-const loopDaysOf = (cal: Parameters<typeof weekNights>[0]): string => loopSpan(weekNights(cal).filter((n) => n.card === 'loop').map((n) => n.day));
+/** The week's loop nights' short day names, in order: Home's night line and the road turn's caption both read them (Ringside A06). */
+const loopNightDays = (cal: Parameters<typeof weekNights>[0]): string[] => weekNights(cal).filter((n) => n.card === 'loop').map((n) => n.day);
+const loopDaysOf = (cal: Parameters<typeof weekNights>[0]): string => loopSpan(loopNightDays(cal));
 /**
  * The scenario's gate goal beside the ticket price, in its big show's own week (the Channel 6 playtest, D184): what a full
  * hall grosses at this price against the target, and the paid house it takes. The office's forecast covers the loop,
@@ -1860,8 +1870,8 @@ const reentryWord = (key: string) => (key === 'owner' ? 'the office decisions' :
 function resume(saved: Save & { dropped?: Dropped }): void {
   try {
     resetViews();
-    if (saved.dropped) startNotice = droppedNotice(saved.dropped);
-    if (saved.rebuilt && !saved.rebuilt.seen) { startNotice = [startNotice, `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`].filter(Boolean).join(' '); if (saved.rebuilt.kept) startNotice += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) startNotice += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; saved.rebuilt.seen = true; }
+    if (saved.dropped) warn(droppedNotice(saved.dropped), saved.world.week);
+    if (saved.rebuilt && !saved.rebuilt.seen) { let rb = `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`; if (saved.rebuilt.kept) rb += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) rb += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; warn(rb, saved.world.week); saved.rebuilt.seen = true; }
     game = saved;
     // A win the page closed on before it was handed to the record is granted now, once (Promotion Mode §7.3).
     try { settleLoad(saved, inTestNow(), localStorage); } catch { /* tried again next load */ }
@@ -1887,7 +1897,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
         const onCard = (game!.draft?.key === 'cards' ? (game!.draft.value as WeekCards)[which] : undefined) ?? d.proposal[which], callMain = onCard?.matches.at(-1);
         const problem = which === 'big' && !d.proposal.big ? 'there is no Saturday card this week'
           : b.call && b.slots[0] && callMain && !keepCall(b.slots[0], callMain) ? 'its main event changed' : buildProblem(assistOf(d, which), b.slots, C);
-        if (problem) { delete builds[which]; dropped = true; startNotice = [startNotice, `The ${which === 'loop' ? 'loop' : 'Saturday'} card you were building couldn't be restored (${problem.replace(/\.$/, '')}), so it starts again from the booker's proposal.`].filter(Boolean).join(' '); }
+        if (problem) { delete builds[which]; dropped = true; warn(`The ${which === 'loop' ? 'loop' : 'Saturday'} card you were building couldn't be restored (${problem.replace(/\.$/, '')}), so it starts again from the booker's proposal.`); }
       }
       // A dropped build leaves the booker's cards, so the week opens on the call again (the final review).
       if (dropped) openCall(d);
@@ -1940,7 +1950,7 @@ function resetViews(): void {
   // or a load into the next career (the 0.66.0 playtest, proposal A). The callers write their own notices after this.
   committed = null;
   callNote = '';
-  startNotice = '';
+  startNotice = null;
   headlinerMemo = null;
   feudOpen = null;
   feudStart = null;
@@ -2010,7 +2020,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
   roomShort = false;
   const economy = inherit === undefined ? NEW_GAME_ECONOMY : inherit.economy;
   screen = 'busy';
-  startNotice = '';
+  startNotice = null;
   setupError = '';
   confirmReplace = false;
   render();
@@ -3426,7 +3436,7 @@ function saveAsDialog(): HTMLElement {
   const typed = () => saveTyped ?? def;
   const noRoom = 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
   const done = (notice: string, saved = false) => {
-    startNotice = notice;
+    if (saved) { startNotice = { text: notice, kind: 'success', place: noticePlace(), week: noticeWeek() }; noticeFresh = true; } else warn(notice);
     // The detour carries on once the story it would put aside is kept under its name.
     const then = saved && src ? src.then : null;
     if (then) saveAsFor = null;
@@ -4029,7 +4039,33 @@ function banners(): HTMLElement[] {
   return [storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
     unsavedPanel(),
     testBanner(),
-    startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null].filter((x): x is HTMLElement => x !== null);
+    game ? noticeLine() : null].filter((x): x is HTMLElement => x !== null);
+}
+/**
+ * The notice above the page (Ringside A03), or null once it has lapsed (and then it never comes back). Said once from
+ * #announcer, so a re-render doesn't say it again; a warning carries Dismiss.
+ */
+function noticeLine(): HTMLElement | null {
+  const shown = noticeShown(startNotice, noticePlace(), noticeWeek());
+  if (!shown) { startNotice = null; noticeFresh = false; return null; }
+  if (noticeFresh) { noticeFresh = false; announce(shown.text); }
+  return h('p', { class: 'msg notice', id: 'start-notice', 'data-kind': shown.kind }, h('span', {}, shown.text),
+    shown.kind === 'warning' ? h('button', { class: 'link', id: 'notice-dismiss', onclick: () => {
+      startNotice = null;
+      render();
+      focusScreenHeading();
+    } }, 'Dismiss') : null);
+}
+/**
+ * Focus the screen's heading (A03's Dismiss): the first visible h1 or h2 of the page's content (not the top bar, the dock,
+ * the banners or a dialog), a focusable one first; one that takes no focus is given tabindex -1.
+ */
+function focusScreenHeading(): void {
+  const heads = [...document.querySelectorAll<HTMLElement>('#app :is(h1, h2)')].filter((e) => e.checkVisibility() && !e.closest('.topbar, .week-dock, .frame-banners, dialog'));
+  const head = heads.find((e) => e.getAttribute('tabindex') === '-1') ?? heads[0];
+  if (!head) return;
+  if (!head.hasAttribute('tabindex')) head.setAttribute('tabindex', '-1');
+  head.focus();
 }
 /** Whether this week's desk is on screen (its steps go above it): on Home, or on the Card or Office tab at their step. */
 function deskOnScreen(): boolean {
@@ -4547,7 +4583,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const town = sat ? townAtIndex(w, sat.townIndex) : undefined;
   const night: HubFacts['night'] = which === 'big' && sat
     ? { kind: cal.isTentpole ? 'tentpole' : 'big', label: cal.isTentpole ? classic() : 'Saturday night', date: dateShort(nightDate(wk, 'Sat')), town: town?.name ?? '', seats: town?.capacity ?? null }
-    : { kind: 'loop', days: loopDaysOf(cal), towns: nights.filter((n) => n.card === 'loop').length };
+    : { kind: 'loop', days: loopDaysOf(cal), towns: loopNightDays(cal).length };
   // The main event: the call's pairing while it is open, else the bout the player locked as the main event in a build,
   // else the card's last bout. A build numbers its slots from the main event down (`slotTitle`: slot 0 is the main event).
   // The 0.66.0 playtest (proposal A): Home pictured the booker's pair over the main event the player had locked.
@@ -4616,6 +4652,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
     gate: hist.length ? { lately: last4.reduce((a, x) => a + gateOf(x), 0) / Math.max(1, last4.length), weeks: hist.slice(-8).map(gateOf), n: last4.length } : null,
     date,
     courier: !!g.reports.at(-1) && !guideReview,
+    letter: beltOnHome(),
   };
 }
 /** A wrestler's bust for the face-off: the painted one where the page carries it, else the drawn portrait. */
@@ -4678,6 +4715,8 @@ function homeProps(): HomeProps {
   };
   const onTile = (t: Tile): void => {
     if (t.kind === 'star') { dialogFor = { kind: 'wrestler', id: t.id, back: 'tile-star' }; render(); return; }
+    // The belt letter (Ringside A04): seen once opened, so the tile goes; the Inbox opens on it, focus on the paper.
+    if (t.kind === 'letter') { markBeltSeen(false); openLetter('belt'); return; }
     if (t.kind === 'feud') { openFile('feuds'); return; }
     if (t.kind === 'gate') { openFile('books'); return; }
     if (t.kind === 'date') { openPanel(t.opens, 'tile-date', null, 'panel-title'); return; }
@@ -5176,14 +5215,18 @@ function weekTurn(): HTMLElement | null {
   }
   const stop = firstStop(t.week);
   if (!stop) return null;
-  const label = `On the road: ${dayName(nightDate(t.week, stop.day))} in ${stop.town}`;
-  const svg = roadSceneSvg({ key: `w${t.week}`, day: dayName(nightDate(t.week, stop.day)), town: stop.town, label, snow: nightDate(t.week, stop.day).getUTCMonth() === 11 });
-  return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', 'data-fold': `${label} · Open`, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+  // The painted road sign (Ringside A06): the day, the town and the hall on the sign, one caption under it, never folded.
+  const day = dayName(nightDate(t.week, stop.day));
+  const label = `On the road: ${day} in ${stop.town}, ${stop.venue}`;
+  const svg = roadSceneSvg({ key: `w${t.week}`, day, town: stop.town, hall: stop.venue, label, snow: nightDate(t.week, stop.day).getUTCMonth() === 11 });
+  const days = loopNightDays(calendarWeek(t.week));
+  return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
     raw(svg, `venue-pic${anim}`),
     h('figcaption', {},
-      h('span', { class: 'label' }, `On the road · ${wk} · ${spanOf(t.week)}`),
-      h('b', {}, `${nightLabel(t.week, stop.day)}: ${stop.venue}`),
-      h('span', { class: 'note' }, [stop.rest.length ? `Then ${listNames(stop.rest)}` : '', stop.big ? `${stop.rest.length ? '; ' : ''}${dayName(nightDate(t.week, stop.big.day))} in ${stop.big.town}` : ''].join('') + '.')));
+      h('span', { class: 'label' }, roadLine(calendarWeek(t.week).weekOfYear, days, days.length)),
+      // The first night in words too (spec: the caption gives day, town and hall): the painted sign is small on a phone,
+      // and plain art's pixel sign has no room for the hall.
+      h('b', {}, `${nightLabel(t.week, stop.day)}: ${stop.venue}${stop.venue.includes(stop.town) ? '' : `, ${stop.town}`}`)));
 }
 
 // ---- feud storylines (D134 M2, D182, D209) ----------------------------------------------------------------------------------
@@ -7712,22 +7755,25 @@ function inboxFile(): HTMLElement {
     .filter(({ it }) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
   const mail: InboxEntry[] = newestFirst(entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week, firstNight(week)) })));
   const letters = deskLettersNow();
-  const { waiting, earlier } = inboxGroups(mail, letters);
+  const { waiting, invites, earlier } = inboxGroups(mail, letters);
   const asEntry = (x: InboxEntry | DeskLetter): InboxEntry => ('kind' in x && 'waiting' in x ? { key: x.key, paper: x.paper, letter: x } : x as InboxEntry);
-  const top: InboxEntry[] = waiting.map(asEntry), rest: InboxEntry[] = earlier.map(asEntry), all = [...top, ...rest];
+  const top: InboxEntry[] = waiting.map(asEntry), inv: InboxEntry[] = invites.map(asEntry), rest: InboxEntry[] = earlier.map(asEntry), all = [...top, ...inv, ...rest];
   const mast = inboxMasthead();
   if (!all.length) {
     const sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
     return h('div', { class: 'stack inbox-desk' }, mast,
       h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))));
   }
-  const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? all[0]!;
+  const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? inv[0] ?? all[0]!;
   inboxOpen = open.key;
+  // The belt letter lying open is seen (Ringside A04): Home's envelope tile goes.
+  if (open.key === 'belt') markBeltSeen(false);
   // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to that file (D181).
   const dealOf = (it: MailItem | undefined) => (it ? ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1)) : null);
   const pick = (key: string) => {
     if (key !== inboxOpen && all.find((m) => m.key === key)?.paper.kind === 'wire') uiSound('wire-desk');
     inboxOpen = key;
+    if (key === 'belt') markBeltSeen(false);
     for (const m of all) {
       const on = m.key === key;
       document.getElementById(`inbox-row-${domId(m.key)}`)?.setAttribute('aria-current', String(on));
@@ -7752,7 +7798,8 @@ function inboxFile(): HTMLElement {
     h('h3', { class: 'label', id: `${id}-title` }, title), h('ul', { class: 'mail-rows' }, xs.map(row))) : null;
   return h('div', { class: 'stack inbox-desk' }, mast,
     h('div', { class: 'pile', id: 'inbox-pile' },
-      h('div', { class: 'mail-list', id: 'inbox-rows' }, group('inbox-waiting', 'Needs your answer', top), group('inbox-earlier', top.length ? 'Earlier' : 'Your mail', rest)),
+      h('div', { class: 'mail-list', id: 'inbox-rows' }, group('inbox-waiting', 'Needs your answer', top), group('inbox-invites', 'Invitations', inv),
+        group('inbox-earlier', top.length || inv.length ? 'Earlier' : 'Your mail', rest)),
       h('div', { class: 'mail-desk', id: 'inbox-desk' }, all.map((m, k) => {
         const link = ((id) => (id ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`)) : null))(dealOf(m.it));
         const el = paperEl(m.paper, { id: `inbox-${domId(m.key)}`, ...(m.it?.channel ? { channel: m.it.channel } : {}), ...(m.it ? { photo: clipPhoto(m.it) } : {}), extra: m.letter ? replySlip(m.letter) : link });
@@ -7955,6 +8002,21 @@ function detourDialog(): HTMLElement {
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'detour-go', onclick: detourGo }, 'Play The First Champion · 12 weeks'),
       h('button', { class: 'ghost', id: 'detour-cancel', onclick: detourCancel }, 'Not now')));
+}
+/** The belt letter on Home (Ringside A04): Stan's envelope tile while the letter waits unopened, never once seen or filed. */
+function beltOnHome(): { from: string; heading: string } | null {
+  const l = beltNow(), rec = game?.promo?.letter;
+  return l && l.waiting && l.heading && rec !== 'seen' && rec !== 'filed' ? { from: Cap(bookerShort(bookerName())), heading: l.heading } : null;
+}
+/** The belt letter has been seen (Ringside A04): saved once, so the tile stays gone across a reload; filed stays filed. */
+function markBeltSeen(redraw = true): void {
+  const g = game;
+  if (!g?.promo) return;
+  const next = letterSeen(g.promo.letter);
+  if (g.promo.letter === next) return;
+  g.promo = { ...g.promo, letter: next };
+  save();
+  if (redraw) render();
 }
 /** Carry on: the letter is filed, and costs nothing (page state only). */
 function fileBelt(): void {

@@ -119,6 +119,11 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .msg.bad { border-color: var(--bad); background: var(--bad-bg); }
 .msg.warn { border-color: var(--warn); background: var(--warn-bg); }
 .msg.ok { border-color: var(--ok); background: var(--ok-bg); }
+/* The notice above the page (Ringside A03): a success for its screen and week; a warning keeps Dismiss at its end. */
+.msg.notice { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.msg.notice > span { flex: 1 1 16em; min-width: 0; }
+.msg.notice[data-kind="warning"] { border-color: var(--warn); background: var(--warn-bg); }
+#notice-dismiss { min-width: 44px; min-height: 44px; flex: none; }
 /* Three Saturdays (D192): the manager's wire, set like a telegram blank. */
 .telegram { font-family: ui-monospace, 'Courier New', monospace; font-size: 0.86rem; letter-spacing: 0.04em; line-height: 1.6; padding: 10px 14px; border: 1px solid #b9a888; border-left: 4px solid var(--warn); background: #efe6d0; color: #1c1a16; max-width: 60ch; }
 /* The opening's facts (the text pilot, TEXT-PLAN §1): label beside value, then the endings and the booker. */
@@ -2377,6 +2382,17 @@ button:disabled .kbd-hint { opacity: .5; }
 .week-turn.turn-road b { font-size: 16px; color: #fff; }
 .venue-pic .road-scene { width: 400px; height: 96px; margin-left: calc((100% - 400px) / 2); }
 @media (max-width: 640px) { .week-turn.turn-road { grid-template-columns: 1fr; gap: 8px; } }
+/* The painted road sign on a phone (Ringside A06): a banner the width of the screen, the sign kept in view at its right
+   (the svg slices from the left), and one caption line under it. */
+@media (max-width: 640px) {
+  .week-turn.turn-road { padding: 6px 8px; }
+  .week-turn.turn-road .venue-pic { overflow: hidden; }
+  .week-turn.turn-road .venue-pic .road-scene { width: 100%; height: 96px; margin-left: 0; }
+  .week-turn.turn-road figcaption .label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* The first night and its hall wrap rather than cut off: on a phone the caption is where the hall is read. */
+  .week-turn.turn-road figcaption b { overflow-wrap: anywhere; }
+  .week-turn.turn-road figcaption b { font-size: 15px; }
+}
 .week-turn.turn-program { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 16px; background: #ede3cf; color: #22211f;
   border-left: 4px solid #742f35; box-shadow: 0 1px 0 rgba(0, 0, 0, .2), 0 6px 14px rgba(0, 0, 0, .12); }
 .week-turn.turn-program .tp-face svg { display: block; width: 72px; height: 72px; border: 2px solid #22211f; }
@@ -3146,6 +3162,26 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 .fp-col .paper { margin-bottom: 12px; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 .evidence .paper { margin: 4px 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 /* UI */
+/* Tap areas on phones (Ringside A06): every control on Home, the card, the Office panel and the action bar answers a
+   44×44 tap. Buttons, summaries, selects and fields grow to 44 px; an inline link keeps its text where it is and grows an
+   invisible hit area around it. */
+@media (max-width: 640px) {
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) :is(button:not(.link, .name), select, input:not([type=checkbox], [type=radio], [type=hidden])) { min-height: 44px; }
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) button:not(.link, .name) { min-width: 44px; }
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) summary { min-height: 44px; align-content: center; }
+  /* A box or a radio: its whole label row is the target, 44 px tall, reaching 14 px to the left of the box itself. */
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) label:has(> input:is([type=checkbox], [type=radio])) {
+    display: flex; align-items: center; gap: 6px; min-height: 44px; margin-inline-start: -14px; padding-inline-start: 14px;
+  }
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) button:is(.link, .name), #next-show { position: relative; }
+  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) button:is(.link, .name)::after, #next-show::after {
+    content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) min(-4px, calc((100% - 44px) / 2));
+  }
+  /* The heat chip's figure is a link: room under it, so its hit area stays off Other ways. */
+  #home .big-chips:has(#chip-heat) { margin-bottom: 10px; }
+  /* Likewise the week's lever and the folded "What that means" under it. */
+  #lead-take-why { margin-top: 12px; }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

@@ -89,11 +89,11 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   turns?: Array<{ week: number; kind: 'road' | 'program'; who?: string }> }
 
 /** A promotion's own record on its save. */
-export interface PromoRecord { id: string; begun: number; letter?: 'new' | 'filed'; proposal?: 'later' }
+export interface PromoRecord { id: string; begun: number; letter?: 'new' | 'seen' | 'filed'; proposal?: 'later' }
 const validPromo = (x: unknown): x is PromoRecord => isObj(x) && isStr(x.id) && x.id.length > 0 && x.id.length <= 64 && /^[A-Za-z0-9_-]+$/.test(x.id) && isNum(x.begun);
 const validStamp = (x: unknown): x is LaunchStamp => isObj(x) && x.release === 'pm1' && isNum(x.at);
 /** The promotion record a save carries, its optional fields kept only when well-formed. */
-const promoOf = (x: PromoRecord): PromoRecord => ({ id: x.id, begun: x.begun, ...(x.letter === 'new' || x.letter === 'filed' ? { letter: x.letter } : {}), ...(x.proposal === 'later' ? { proposal: 'later' as const } : {}) });
+const promoOf = (x: PromoRecord): PromoRecord => ({ id: x.id, begun: x.begun, ...(x.letter === 'new' || x.letter === 'seen' || x.letter === 'filed' ? { letter: x.letter } : {}), ...(x.proposal === 'later' ? { proposal: 'later' as const } : {}) });
 
 /** The promotion record, launch stamp and award a save carries, each kept only when well-formed (a rebuild carries them too). */
 export function careerFields(raw: Record<string, unknown>): Pick<Save, 'promo' | 'stamp' | 'award'> {

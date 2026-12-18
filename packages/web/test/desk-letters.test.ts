@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Paper } from '@payoff/media';
 import { FIRST_CHAMPION_WINDOW } from '@payoff/engine';
-import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, replyStamp, type DeskInput } from '../src/desk-letters';
+import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, letterSeen, replyStamp, type DeskInput } from '../src/desk-letters';
 
 const base: DeskInput = {
   date: 'March 3, 1952', stampDate: 'Mar. 3', booker: 'Stan Colter', promoter: 'The promoter', office: 'Harbor City Wrestling',
@@ -107,6 +107,33 @@ describe('inboxGroups', () => {
     const g = inboxGroups([{ key: 'm1' }, { key: 'm2' }], ls);
     expect(g.waiting.map((l) => l.key)).toEqual(['renewal:k2', 'refusal:r1']);
     expect(g.earlier.map((l) => l.key)).toEqual(['renewal:k1', 'm1', 'm2']);
+  });
+});
+
+describe('the belt letter as an invitation (Ringside A04)', () => {
+  const o = { window: FIRST_CHAMPION_WINDOW, earned: false, filed: false, town: 'Harbor City' };
+  const renewal = () => deskLetters(x({ renewals: [{ key: 'renewal:k2', name: 'B', answer: null, pending: true }] }))[0]!;
+  it('the belt letter is an invitation, never under Needs your answer', () => {
+    const belt = beltLetter({ ...o, week: 10 })!;
+    expect(belt.invite).toBe(true);
+    expect(belt.waiting).toBe(true);
+    const r = renewal();
+    const g = inboxGroups([], [r, belt]);
+    expect(g.waiting).toEqual([r]);
+    expect(g.invites).toEqual([belt]);
+    expect(g.earlier).toEqual([]);
+  });
+  it('a filed belt letter stays under Invitations', () => {
+    const belt = beltLetter({ ...o, week: 10, filed: true })!;
+    const g = inboxGroups([{ key: 'm1' }], [belt]);
+    expect(g.invites).toEqual([belt]);
+    expect(g.earlier.map((l) => l.key)).toEqual(['m1']);
+  });
+  it('letterSeen never unfiles', () => {
+    expect(letterSeen(undefined)).toBe('seen');
+    expect(letterSeen('new')).toBe('seen');
+    expect(letterSeen('seen')).toBe('seen');
+    expect(letterSeen('filed')).toBe('filed');
   });
 });
 

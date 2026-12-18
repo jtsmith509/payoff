@@ -310,6 +310,22 @@ describe('the road and the hall, painted (BACKLOG 76, scenes)', () => {
     expect(road(false)).toContain('href="data:base"');
   });
 
+  it('the painted sign names the day, the town and the hall (Ringside A06)', () => {
+    const boxed = (id: string) => { const sc = fakeSource(id); return sc && id === 'road' ? { ...sc, text: { route: { ...sc.text.route!, box: [0, 0, 40, 30] as [number, number, number, number] } } } : sc; };
+    setSceneSource(boxed);
+    const lines = (svg: string) => [...svg.matchAll(/<text[^>]*class="scene-words[^"]*"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+    const svg = roadSceneSvg({ key: 'w5', day: 'Tuesday', town: 'Ashton', hall: 'Grange Hall', label: 'On the road: Tuesday in Ashton, Grange Hall' });
+    expect(lines(svg)).toEqual(['TUESDAY', 'ASHTON', 'GRANGE HALL']);
+    const long = roadSceneSvg({ key: 'w5', day: 'Tuesday', town: 'Ashton', hall: 'Municipal Auditorium of the Valley', label: 'x' });
+    expect(long).toMatch(/<text[^>]*textLength="[^"]+"[^>]*>MUNICIPAL AUDITORIUM OF THE VALLEY<\/text>/);
+    expect(lines(roadSceneSvg({ key: 'w5', day: 'Tuesday', town: 'Ashton', label: 'x' }))).toEqual(['TUESDAY', 'ASHTON']);
+  });
+
+  it('the pixel road ignores the hall: its sign keeps two lines', () => {
+    const v = { key: 'w5', day: 'Tuesday', town: 'Ashton', label: 'x' };
+    expect(roadSceneSvg({ ...v, hall: 'Grange Hall' })).toBe(roadSceneSvg(v));
+  });
+
   it('puts the civic hall\'s words on its sign and board, snow only in December', () => {
     setSceneSource(fakeSource);
     const svg = hall(true);
