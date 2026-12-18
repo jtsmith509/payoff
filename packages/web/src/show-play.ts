@@ -162,6 +162,8 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (!d || !ctx) return 0;
     try { paper(); drawPainting(ctx, d.fp.plan, d.images, { react: 1 }); } catch { return 0; }
     canvas.setAttribute('data-frame', f.frame);
+    const bt = o.plan.bouts[bout]!;
+    if (bt.caption && frame === bt.frames.length - 1) boutLine.textContent = bt.caption;
     const at = Math.max(0, Math.min(1, d.fp.hit ?? DEFAULT_HIT)) * f.ms;
     if (f.words) live.textContent = f.words;
     // the plan's timed sounds; each fires once, never after Next bout, skip or the end (cleared), never with Sound off
@@ -229,8 +231,9 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
       }
       case 'result': {
         const bt = o.plan.bouts[b.bout]!;
+        if (bt.caption) boutLine.textContent = bt.caption;
         result.textContent = bt.result;
-        live.textContent = bt.result;
+        live.textContent = bt.caption ? `${bt.caption} ${bt.result}` : bt.result;
         // a deciding fall no frame marked (a DQ, a painted finish) gets its pencil here; Next bout settled quietly first
         if (settleSlip(b.bout) > 0 && sound) o.mixer.play('pencil-tick');
         go(RESULT_MS);

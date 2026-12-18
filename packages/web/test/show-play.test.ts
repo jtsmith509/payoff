@@ -529,3 +529,16 @@ describe('the Regulars in the player', () => {
   });
 });
 
+
+it('keeps a missed foul separate from the decision on mute, stepping past a missing picture', async () => {
+  const { doc, root } = setup();
+  const caption = 'A0 chokes B0 on the rope. Keene looks away.';
+  const { o } = opts({ soundOn: false, plan: { bouts: [bout(0, 2, { caption })] },
+    images: (files) => files.includes('f0-1') ? null : new Map(files.map((f) => [f, {} as CanvasImageSource])) });
+  const player = playShow(root as unknown as HTMLElement, o);
+  await vi.advanceTimersByTimeAsync(OPEN_MS + 1);
+  player.next();
+  expect(id(doc, 'ms-bout').text).toContain(caption);
+  expect(id(doc, 'ms-result').text).toBe('Result 0');
+  expect(id(doc, 'ms-live').text).toBe(caption + ' Result 0');
+});

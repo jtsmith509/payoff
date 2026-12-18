@@ -49,6 +49,16 @@ export function opponent(m: MatchLine): string {
   return (m.ids && m.winnerId ? m.winnerId === m.ids[0] : m.winner === m.a) ? m.b : m.a;
 }
 
+/** The spectator's sightline stays separate from the ring announcer's words. */
+export function actionCaption(m: MatchLine): string | undefined {
+  if (!m.scene || sceneFor(m) !== m.scene) return;
+  switch (m.scene) {
+    case 'break-1': return `Keene orders ${opponent(m)} to break. The hold stays on.`;
+    case 'blind-1': return `${m.winner} chokes ${opponent(m)} on the rope. Keene looks away.`;
+    case 'decision-1': return `Keene signals for the bell and raises ${m.winner}’s hand.`;
+  }
+}
+
 function method(m: MatchLine, press: boolean): string {
   if (m.finish === 'dq') return ' by disqualification';
   if (m.finish === 'dirty') return press ? ' with a dirty finish' : '';

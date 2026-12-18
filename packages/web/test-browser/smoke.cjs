@@ -9962,15 +9962,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     try {
       const { ctx, page, errors } = await fresh(browser);
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.click('#new-game');
-      await page.click('#scenario-promotion-1952');
-      await page.click('#start-scenario, #start-promotion');
-      await page.waitForSelector('#draft-start', { timeout: 60000 });
-      await page.click('#draft-start');
-      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-      await page.click('#intro-close');
-      if (!(await page.isVisible('#play-go'))) await page.click('#delegate-menu > summary').catch(() => {});
-      if (!(await page.isVisible('#play-go'))) await page.click('#play-ahead summary');
+      await sandboxRun(page);
+      await page.click('#play-ahead summary');
       await page.click('#play-go');
       await page.waitForSelector('#recap');
       await page.click('#confirm-owner');
@@ -20113,6 +20106,25 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check([crew, credits].every(t => /Lou Mercer.*Ed Keene.*Ruth Bell/s.test(t)) && !/Commentator/.test(credits) &&
       file.length >= 4 && file.every((line, i) => line.includes(' min') && live.includes(line) && again.includes(line)) && !errors.length,
       `the house crew stays on the program and results, with matching decisions after reload and no station call (${file.length}, ${live.length}, ${again.length}, ${errors})`);
+  }
+
+  // 315. On mute, stepping to the decision keeps the closing action separate from the official's words.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { viewport: { width: 320, height: 720 } });
+    await showUp(page);
+    if (await page.evaluate(() => document.querySelector('#ms-sound').getAttribute('aria-pressed') === 'true')) await page.raw.click('#ms-sound');
+    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    await page.raw.click('#ms-next');
+    const verdict = await page.evaluate(() => {
+      const d = document.querySelector('#match-show'), t = s => d.querySelector(s).textContent;
+      return { action: t('#ms-bout'), result: t('#ms-result'), live: t('#ms-live'), fits: d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight };
+    });
+    await page.raw.click('#ms-skip');
+    await page.raw.waitForSelector('#results-title');
+    const line = await page.evaluate(() => document.querySelector('#results-screen .official-ruling')?.textContent);
+    await ctx.close();
+    check(/Keene/.test(verdict.action) && verdict.result === line && !/choke/.test(line) && verdict.live === verdict.action + ' ' + line && verdict.fits && !errors.length,
+      `muted at 320 px, the closing action and the saved ruling stay legible when stepping to the result (${JSON.stringify({ verdict, line, errors })})`);
   }
   await browser.close();
   server.close();
