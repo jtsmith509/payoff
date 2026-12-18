@@ -37,7 +37,7 @@ function Pic({ call, face }: { call: Call; face: Node | null }) {
 }
 
 /**
- * One row of Other business (audit pass 3): the whole row is the button, and it names what it does ("Review pay ›").
+ * One row of Other business (audit pass 3): the whole row is the button, and it names what it does ("Offer raise ›").
  * A waiting row is no button: its line links to the call it waits on, and it has nothing to do yet.
  */
 function BusinessRow({ call, face, onCall }: { call: Call; face: Node | null; onCall: (c: Call) => void }) {
@@ -182,6 +182,7 @@ function BigPanel({ model, nodes, phone, canChange, decision, onBig }: { model: 
   return (
     <section class={`big-panel big-${model.state}`} aria-labelledby="big-night" style={nodes.art ? { '--big-art': `url("${nodes.art}")` } : undefined}>
       <p class="big-night" id="big-night">{model.night}</p>
+      {a && b && nodes.busts && model.pairLabel ? <p class="fo-label" id="fo-label">{model.pairLabel}</p> : null}
       {a && b && nodes.busts ? (
         <div class="face-off" role="group" aria-label={`${a.name} against ${b.name}`} data-a={a.id} data-b={b.id}>
           <figure class="fo-side">

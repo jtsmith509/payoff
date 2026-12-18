@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { callsFor } from '../src/hub/calls';
+import { callAction } from '../src/hub/model';
 import type { OfficeReason, WeekFacts } from '../src/hub/facts';
 
 const base: WeekFacts = {
@@ -86,7 +87,7 @@ describe('callsFor', () => {
     const p = (id: string, sore = false, champ = false) => ({ id, name: id.toUpperCase(), sore, champ });
     const c = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a', true), p('b'), p('c'), p('d', true), p('e'), p('f'), p('g', false, true)] }));
     expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.title, x.line])).toEqual([
-      ['underpaid:g', 'Underpaid — G', 'The champion is short on pay'],
+      ['underpaid:g', 'G wants a raise', 'The champion is short on pay'],
       ['underpaid', 'Six wrestlers want more money', 'Two are sore about it, four are short on pay'],
     ]);
     expect(c.find((x) => x.key === 'underpaid')).toMatchObject({ panel: 'office', stamp: 'optional' });
@@ -95,6 +96,20 @@ describe('callsFor', () => {
   it('one underpaid wrestler keeps a call of his own', () => {
     const c = callsFor(f({ step: 'run', call: 'called', underpaid: [{ id: 'a', name: 'Ann', sore: true, champ: false }] }));
     expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.line])).toEqual([['underpaid:a', 'Sore about the pay']]);
+  });
+  it('an underpaid row says what can be done now (copy audit §1, Version 231)', () => {
+    const one = (state: 'raise' | 'raised' | 'renewal' | 'none') => callsFor(f({ step: 'run', call: 'called', underpaid: [{ id: 'w', name: 'The Weasel', sore: false, champ: false, state, renewalWeek: '45' }] })).filter((x) => x.kind === 'underpaid');
+    expect(one('renewal').map((x) => [x.title, x.line, callAction(x)])).toEqual([['The Weasel wants a raise', 'Renewal in Week 45', 'Read letter']]);
+    expect(one('raise').map((x) => [x.title, x.line, callAction(x)])).toEqual([['The Weasel wants a raise', 'Short on pay', 'Offer raise']]);
+    expect(one('raised').map((x) => [x.title, x.line, callAction(x)])).toEqual([["The Weasel's raise", 'Approved · Starts when the week runs', 'Read letter']]);
+    expect(one('none')).toEqual([]);
+  });
+  it('a group of underpaid offers raises only when one can be given now', () => {
+    const p = (id: string, state: 'raise' | 'renewal' | 'none') => ({ id, name: id.toUpperCase(), sore: false, champ: false, state, renewalWeek: '45' });
+    const grp = (...ps: ReturnType<typeof p>[]) => callsFor(f({ step: 'run', call: 'called', underpaid: ps })).filter((x) => x.kind === 'underpaid');
+    expect(grp(p('a', 'raise'), p('b', 'renewal')).map((x) => [x.key, callAction(x)])).toEqual([['underpaid', 'Offer raises']]);
+    expect(grp(p('a', 'renewal'), p('b', 'renewal')).map((x) => [x.key, callAction(x)])).toEqual([['underpaid', 'Read letter']]);
+    expect(grp(p('a', 'none'), p('b', 'none'))).toEqual([]);
   });
   it('optional cards show only while their condition holds', () => {
     const c = callsFor(f({

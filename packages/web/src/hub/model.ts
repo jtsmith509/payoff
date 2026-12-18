@@ -76,7 +76,7 @@ export type Tile =
 export interface Chip { key: 'heat' | 'price' | 'house' | 'take' | 'seats' | 'sellout' | 'crowd'; label: string; value: string }
 export interface HubModel {
   /** `end`: "<booker> ends the feud tonight" while the call is open on a feud's planned end (spec §2), else null. */
-  big: { state: BigState; night: string | null; line: string | null; pair: readonly [Fighter, Fighter] | null; chips: Chip[]; end: string | null };
+  big: { state: BigState; night: string | null; line: string | null; pair: readonly [Fighter, Fighter] | null; /** Over the face-off: whose pair it is (copy audit §1). */ pairLabel: string | null; chips: Chip[]; end: string | null };
   tiles: Tile[];
   empty: string | null;
 }
@@ -109,6 +109,16 @@ function bigLine(f: HubFacts, state: BigState): string | null {
       if (!c.winner) return `Your call: ${c.a} and ${c.b} ${c.finish}`;
       return `Your call: ${c.winner} over ${c.winner === c.a ? c.b : c.a} ${c.finish}`;
     }
+    default: return null;
+  }
+}
+
+/** The face-off's label (copy audit §1, Version 231: Home pictured the booker's pair over a draft in the editor). */
+function pairLabelOf(f: HubFacts): string | null {
+  switch (f.pairBy) {
+    case 'booker': return `${f.bookerName}'s pick`;
+    case 'editing': return 'Editing';
+    case 'locked': return 'Locked';
     default: return null;
   }
 }
@@ -148,7 +158,7 @@ export function callAction(c: Call): string | null {
     case 'office': return 'Open the Office';
     case 'call': return 'Call the main event';
     case 'broadcast': return 'Pick the broadcast';
-    case 'underpaid': return 'Review pay';
+    case 'underpaid': return c.act ?? 'Offer raise';
     case 'prices': return 'Compare prices';
     case 'headliner': return 'Choose a headliner';
     case 'plans': return 'Check your plans';
@@ -182,7 +192,7 @@ export function hubModel(f: HubFacts, calls: readonly Call[]): HubModel {
   else if (f.date) tiles.push({ kind: 'date', label: f.date.label, weeks: f.date.weeks, line: dateLine(f.date), where: !f.date.classic, opens: f.date.classic && (!f.date.headliner || f.date.headlinerOut) ? 'headliner' : 'goals' });
   if (f.courier) tiles.push({ kind: 'courier' });
   return {
-    big: { state, night: nightLine(f.night), line: bigLine(f, state), pair: state === 'office-first' ? null : f.pair, chips,
+    big: { state, night: nightLine(f.night), line: bigLine(f, state), pair: state === 'office-first' ? null : f.pair, pairLabel: state === 'office-first' || !f.pair ? null : pairLabelOf(f), chips,
       end: f.plannedEnd && (state === 'call' || state === 'building') && f.call === 'open' ? `${f.plannedEnd.booker} ends the feud tonight` : null },
     tiles,
     empty: calls.length === 0 ? 'Nothing needs you this week. The office has it in hand.' : null,

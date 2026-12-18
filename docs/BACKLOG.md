@@ -1230,3 +1230,12 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 - The eight-year ledger.
 - Faster late-career saves: after the final review's fixes a Save As click at Week 415 measures 97 to 119 ms in desktop Chromium (was 196 to 270), most of it the one deflate a new week's save runs (about 66 ms in node); backups, unchanged saves and the slot listing no longer deflate or inflate. Phones will be slower. The rest of the fix is a deferred or batched write, which must keep the crash safety the win grant relies on, and a Load Game that doesn't read every row on each render. (Compacting old weeks is not needed: a Week 415 save packs to 183,508 characters against a 400,000 room check.)
 - Load Game's "Season over" and "Read the final paper" wording for a closed promotion, which should read as the close of January 1, 1960.
+
+## 99. The copy deck: an editing pass over the live game (raised 2026-12-17)
+
+The owner copyedited the live game (the six storyline introductions, the eight tabs, booking, correspondence, the Courier and the endings). The main finding: the game often explains what the player can already see. Direction: a terse interface, an opinionated booker, personal letters and lively sportswriting.
+
+**Status:** §1, the six misleading lines, fixed in Version 231 (I364).
+
+**Open:** §2–9, the copy pass, planned with the owner in about three releases: Home and the card builder; the front door, story introductions, goals and endings; then letters and TV, the Roster, Feuds and Books, and the Courier. Wrestler copy keeps the pronoun rule (`pro(id)` or no pronoun).
+

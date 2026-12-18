@@ -238,7 +238,7 @@ export const SATURDAYS: ScenarioDef = {
   victory: [
     `Any one of three, judged on the Saturday after the tour (week ${THREE_SATURDAYS.endWeek}):`,
     `Money: the star's dates net ${money(barsOf(THREE_SATURDAYS, NEW_GAME).money)} more after the star's cut than ${THREE_SATURDAYS.dates.length} full Harbor City houses at the old price.`,
-    `A local star: a local who faced the star on one of the tour dates headlines that Saturday, ${THREE_SATURDAYS.starGain} Star Power up on the takeover, before ${THREE_SATURDAYS.starHouse.toLocaleString('en-US')} or more.`,
+    `A local star: a local who faced the star on one of the tour dates headlines that Saturday, ${barsOf(THREE_SATURDAYS, NEW_GAME).starGain} Star Power up on the takeover, before ${barsOf(THREE_SATURDAYS, NEW_GAME).starHouse.toLocaleString('en-US')} or more.`,
     `A town: one of the tour dates was in Millbrook, and that Saturday runs there before ${barsOf(THREE_SATURDAYS, NEW_GAME).townHouse.toLocaleString('en-US')} or more.`,
   ],
   goals: 'verdict',
@@ -266,8 +266,8 @@ export const BIDS: ScenarioDef = {
   startLabel: `Start ${TV_BIDS.title}`,
   victory: [
     `Any one of three, judged at the December Classic (week ${TV_BIDS.endWeek}):`,
-    `Money: the office nets ${money(TV_BIDS.money)} or more over the run, counting the deal's guaranteed weeks after it.`,
-    `A face across the towns: one wrestler at ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides Harbor City.`,
+    `Money: the office nets ${money(barsOf(TV_BIDS, NEW_GAME).money)} or more over the run, counting the deal's guaranteed weeks after it.`,
+    `A face across the towns: one wrestler at ${Math.round(barsOf(TV_BIDS, NEW_GAME).faceRecognition * 100)}% recognition in ${barsOf(TV_BIDS, NEW_GAME).faceTowns} towns besides Harbor City.`,
     `A new market: a Saturday in ${MARKET_TOWN.name} draws ${barsOf(TV_BIDS, NEW_GAME).marketHouse.toLocaleString('en-US')} or more.`,
     'Every ending also needs the Classic to gross at least a full house at the price when the letters came. What the air gives away of the Classic\'s main event costs that gate.',
   ],

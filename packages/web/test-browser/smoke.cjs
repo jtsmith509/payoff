@@ -7199,7 +7199,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && ring.kind === 'belt' && ring.label === 'A first champion' && ring.head.startsWith(`${champ}, `) && lineageNight
       && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text === `✓The first champion: ${champ}, crowned week 21` && !crowned.goals[1].done && crowned.goals[1].text.endsWith(`, ${champ} defending`)
       && /Week 25: a title match rated/.test(crowned.tile) && !/Crown the first/.test(crowned.tile)
-      && /^(The territory has its champion|The first defense fell short)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
+      && /^(The territory has its champion|The first defense fell short|No title defense in June|The office broke even|The office lost \$[\d,.]+)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
       `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, crowned, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
   }
   // 101. Wrestling on Channel 6 (D166, D172): New Game offers it; it opens in January with the station's dates in the
@@ -14101,7 +14101,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // stays inside it (or passes to the browser's own controls, never the page behind), and Escape gives the focus back
   // to that row. The panel slides in over 0.18s, and not at all with
   // Motion off or with the system's reduced motion (Motion on). The heat changes, where the frame shows them (the
-  // Feuds), carry ▲ or ▼, and every row of Other business names what it does ("Review pay ›", audit pass 3).
+  // Feuds), carry ▲ or ▼, and every row of Other business names what it does ("Offer raise ›", audit pass 3; copy audit §1).
   {
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
@@ -15758,7 +15758,37 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await toWeek(page);
       await page.raw.waitForSelector('#home .fo-name', { timeout: 10000 });
       const shown = await page.evaluate(() => [...document.querySelectorAll('#home .fo-name')].map((e) => e.textContent.trim()));
-      return { booker, picked: [a, b], locked: slot?.locked ?? false, slot: slot?.wrestlers ?? null, want: slot?.wrestlers ? slot.wrestlers.map(name) : [], shown, delegated: !s1.build?.loop?.slots };
+      const label = await page.evaluate(() => document.querySelector('#home #fo-label')?.textContent.trim() ?? null);
+      return { booker, picked: [a, b], locked: slot?.locked ?? false, slot: slot?.wrestlers ?? null, want: slot?.wrestlers ? slot.wrestlers.map(name) : [], shown, label, delegated: !s1.build?.loop?.slots };
+    });
+    // Copy audit §1 (Version 231): Home pictured the booker's pair while the editor held the player's unlocked draft. The
+    // booker's proposed bout is labelled his pick; a draft in the editor, nothing locked, is the pair pictured, labelled Editing.
+    await part('draft', async (page) => {
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      const s0 = await saved(page), cb = s0.build?.big?.call ? s0.build.big : s0.build?.loop;
+      const booker = [...(cb?.slots?.[0]?.wrestlers ?? [])];
+      const name0 = (id) => s0.world.wrestlers[id]?.ringName ?? s0.world.wrestlers[id]?.name ?? id;
+      await toWeek(page);
+      await page.raw.waitForSelector('#home .fo-name', { timeout: 10000 });
+      const callShown = await page.evaluate(() => ({ names: [...document.querySelectorAll('#home .fo-name')].map((e) => e.textContent.trim()), label: document.querySelector('#home #fo-label')?.textContent.trim() ?? null }));
+      await page.click('#home-call');
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      await buildLoop(page);
+      await page.click('#pick-wrestlers');
+      const a = await page.$$eval('#bout-a option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, booker);
+      await page.selectOption('#bout-a', a);
+      const b = await page.$$eval('#bout-b option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, [...booker, a]);
+      await page.selectOption('#bout-b', b);
+      await page.waitForTimeout(300);
+      const s1 = await saved(page), slot = s1.build?.loop?.slots?.[0] ?? null;
+      await toWeek(page);
+      await page.raw.waitForSelector('#home .fo-name', { timeout: 10000 });
+      const draftShown = await page.evaluate(() => ({ names: [...document.querySelectorAll('#home .fo-name')].map((e) => e.textContent.trim()), label: document.querySelector('#home #fo-label')?.textContent.trim() ?? null }));
+      return { booker, bookerNames: booker.map(name0), callShown, picked: [a, b], pickedNames: [a, b].map(name0), slotLocked: slot?.locked ?? false, draftShown };
     });
     await part('plan', async (page) => {
       await newRun(page);
@@ -15783,14 +15813,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         line: c.textContent.replace(/\s+/g, ' ').trim() })));
       return { calls, button: await weekButton(page) };
     });
-    const { locked: l, plan: p } = out;
+    const { locked: l, plan: p, draft: dr } = out;
     const ok1 = !!l && l.locked && key(l.slot ?? []) === key(l.picked ?? []) && key(l.picked ?? []) !== key(l.booker ?? []) && l.booker.length === 2
-      && l.shown.length === 2 && key(l.shown) === key(l.want) && !l.delegated;
+      && l.shown.length === 2 && key(l.shown) === key(l.want) && !l.delegated && l.label === 'Locked';
+    const ok3 = !!dr && dr.booker.length === 2 && key(dr.callShown?.names ?? []) === key(dr.bookerNames) && /'s pick$/.test(dr.callShown?.label ?? '')
+      && !dr.slotLocked && key(dr.draftShown?.names ?? []) === key(dr.pickedNames) && dr.draftShown?.label === 'Editing';
     const plans = p?.calls?.find((c) => c.key === 'plans');
     const ok2 = !!plans && plans.owed
       && p.button?.label === 'Answer: Your plans' && p.button?.sub === 'A plan needs your answer before the week runs';
-    check(ok1 && ok2 && errs.length === 0,
-      `Home tells the truth about this week: the main event locked by hand is the pair pictured ${ok1}, a plan stop is owed in the list as on the button ${ok2} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+    check(ok1 && ok2 && ok3 && errs.length === 0,
+      `Home tells the truth about this week: the main event locked by hand is the pair pictured ${ok1}, a plan stop is owed in the list as on the button ${ok2}, the booker's pick and an unlocked draft are labelled and pictured as the editor holds them ${ok3} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
   }
   // 223. Notices belong to their career, and small false screens (the 0.66.0 playtest (proposal A)): a New Game in the same
   // tab opens with no green line from the old career; "Lay it out" with a pair chosen doesn't say no pair is free; the Circuit
@@ -16469,7 +16501,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the final review's fixes: a feud started from only ended ones is listed; the report's date is the masthead's; every mail row has its kind; an on-hold feud says why instead of Book this feud (${JSON.stringify({ ended, before, pair, listed, report, mast, kinds, held, hold, errors: [a.errors, b.errors, c.errors] })})`);
   }
   // 259. Your decision and Other business (audit pass 3): the big panel is Your decision; every other call is a row that
-  // names its action ("Review pay ›"), with no stamps and no Open; the main event's call is never also a row, on a phone
+  // names its action ("Offer raise ›" or "Read letter ›", copy audit §1), with no stamps and no Open; the main event's call is never also a row, on a phone
   // too, where the panel carries "Call the main event ›"; a week that opens on the Office gets the panel's own button.
   {
     const seen = {};
@@ -16522,7 +16554,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const w = seen.wide, p = seen.phone;
     const under = w.rows.find((r) => r.kind === 'underpaid'), head = w.rows.find((r) => r.kind === 'headliner');
     check(w.decision === 'Your decision' && w.business === 'Other business' && !w.open && w.stamps === 0 && !w.callRow
-      && !!under && /Review pay ›$/.test(under.text) && !!head && /Choose a headliner ›$/.test(head.text)
+      && !!under && /(Offer raises?|Read letter) ›$/.test(under.text) && (!/Renewal in Week \d+/.test(under.text) || /Read letter ›$/.test(under.text)) && !!head && /Choose a headliner ›$/.test(head.text)
       && w.rows.every((r) => / ›$/.test(r.text))
       && p.homeCall === 'Call the main event ›' && !p.callRow && p.decision === 'Your decision' && seen.narrow
       && seen.first.text === 'Open the Office ›' && !seen.first.office && !seen.first.before && seen.firstOpens
@@ -18866,7 +18898,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const lostActions = await lost.page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
     const rec3 = await wins(lost.page);
     const save3 = await saved(lost.page);
-    check(lostHead === 'The first defense fell short' && lostBand?.startsWith('Championships still need a win.') && lostActions.join() === 'band-retry' && JSON.stringify(rec3) === JSON.stringify(rec1) && !save3.award && lost.errors.length === 0,
+    check(/^(The first defense fell short|No title defense in June|The office broke even|The office lost \$[\d,.]+)$/.test(lostHead ?? '') && lostBand?.startsWith('Championships still need a win.') && lostActions.join() === 'band-retry' && JSON.stringify(rec3) === JSON.stringify(rec1) && !save3.award && lost.errors.length === 0,
       `a lost First Champion says Championships still need a win. and the record is unchanged (${JSON.stringify({ lostHead, lostBand, lostActions, same: JSON.stringify(rec3) === JSON.stringify(rec1), award: save3.award ?? null, errors: lost.errors })})`);
     // Try again goes back to New Game on the same storyline, difficulty kept.
     await lost.page.click('#band-retry');

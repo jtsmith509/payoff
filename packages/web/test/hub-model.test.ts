@@ -110,6 +110,13 @@ describe('heatShown (B2)', () => {
 
 describe('hubModel', () => {
   const big = (o: Partial<HubFacts>) => hubModel({ ...hf, ...o }, []).big;
+  it('labels the face-off by where its pair comes from (copy audit §1, Version 231)', () => {
+    expect(big({ pairBy: 'booker' }).pairLabel).toBe("Stan's pick");
+    expect(big({ pairBy: 'editing', call: 'building' }).pairLabel).toBe('Editing');
+    expect(big({ pairBy: 'locked', call: 'building' }).pairLabel).toBe('Locked');
+    expect(big({ pairBy: null, call: 'called' }).pairLabel).toBeNull();
+    expect(big({ pairBy: 'booker', step: 'owner' }).pairLabel).toBeNull();
+  });
   it('big panel state follows the step and the call', () => {
     const st = (o: Partial<HubFacts>) => big(o).state;
     expect(st({ step: 'owner' })).toBe('office-first');
@@ -272,8 +279,8 @@ describe('callAction', () => {
     expect(callAction(mk('office'))).toBe('Open the Office');
     expect(callAction(mk('call'))).toBe('Call the main event');
     expect(callAction(mk('broadcast'))).toBe('Pick the broadcast');
-    expect(callAction(mk('underpaid', { key: 'underpaid:w1', stamp: 'optional' }))).toBe('Review pay');
-    expect(callAction(mk('underpaid', { key: 'underpaid', stamp: 'optional' }))).toBe('Review pay');
+    expect(callAction(mk('underpaid', { key: 'underpaid:w1', stamp: 'optional' }))).toBe('Offer raise');
+    expect(callAction(mk('underpaid', { key: 'underpaid', stamp: 'optional', act: 'Read letter' }))).toBe('Read letter');
     expect(callAction(mk('prices', { stamp: 'optional' }))).toBe('Compare prices');
     expect(callAction(mk('headliner', { stamp: 'optional' }))).toBe('Choose a headliner');
     expect(callAction(mk('plans'))).toBe('Check your plans');

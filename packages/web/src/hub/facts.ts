@@ -23,7 +23,12 @@ export interface WeekFacts {
   fault: { key: string; message: string } | null; // the engine refused an answer (or the week hit a fault): the desk's plain words, no ids
   officeNext: OfficeReason | null;      // at renewal/recovery: the Office will be owed next (any reason but 'held')
   /** Who is short on pay (`sore`: past the grace weeks, Loyalty slipping), the champion marked. */
-  underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean }>;
+  /**
+   * The underpaid, each with what can be done about it now (copy audit §1, Version 231), as the Inbox letter's slip says it:
+   * a raise at the Office, a raise already drafted, the renewal when the deal ends too soon for a raise, or nothing. Absent
+   * reads as a raise.
+   */
+  underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean; state?: 'raise' | 'raised' | 'renewal' | 'none'; renewalWeek?: string }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
   pricesKept: boolean;                  // the promoter answered the price letter with Keep: no call for it (final review)
   headliner: boolean;                   // week 40+ and no headliner plan yet
@@ -40,7 +45,7 @@ export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' 
  * One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab);
  * `letter` opens that Inbox letter (audit pass 2: a question someone put to the promoter is answered on its letter).
  */
-export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View; letter?: string }
+export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View; letter?: string; /** The row's own action, where the kind's word would promise more than the letter can do (the underpaid). */ act?: string }
 
 export interface NextAction {
   label: string;
@@ -89,6 +94,9 @@ export interface HubFacts {
   night: NightFacts | null;
   /** The main event's pair, from the cards step on. */
   pair: readonly [Fighter, Fighter] | null;
+  /** Where the pair comes from (copy audit §1, Version 231): the booker's proposed bout, the player's draft in the editor,
+   * or a bout the player locked in a build. Null once the card is called or the player's own. */
+  pairBy?: 'booker' | 'editing' | 'locked' | null;
   /** The chips under the face-off: the pair's feud heat, the ticket price, the road's crowd at the player's level. */
   heat: HeatShown | null;
   price: string | null;
