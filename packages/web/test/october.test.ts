@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchBooking, WeekCards } from '@payoff/engine';
 import { finishReview, omissions } from '../src/running-order';
+import { loadPinnedConstants } from '@payoff/constants';
+import type { BookerView } from '@payoff/engine';
+import { finishOffer, undoFinish } from '../src/finish-change';
 import { billOf } from '../src/bill';
 
 // Road to December, Easy, Territory 2. Only the main was recorded before the bell.
@@ -39,6 +42,26 @@ describe('Harbor City, Oct. 25', () => {
     expect(JSON.stringify(proof)).not.toMatch(/plannedWinner|finish|minutes/);
     expect(surprise.at(-1)).toMatchObject({ plannedWinner: 'Sunny Sam Hale', minutes: 17, finish: 'dq' });
     expect(surprise.at(-1)?.blowoff).toBeUndefined();
+  });
+  it('offers Logan over Rourke clean without moving the promos or Hale’s lock, then restores the exact order', () => {
+    const cards: WeekCards = {
+      loop: { id: 'L', kind: 'loop', matches: [] },
+      big: { id: 'S', kind: 'big', matches: matching, segments: [
+        { id: 'P', wrestlerId: 'Lefty Logan', at: { after: 'S3' } },
+        { id: 'Q', wrestlerId: 'Sunny Sam Hale', at: { before: 'S5' } },
+      ] },
+    };
+    const original = structuredClone(cards);
+    const view = { calendar: { week: card.week }, roster: matching.flatMap(m => m.wrestlers).map((id, i) =>
+      ({ id, starPower: 100 - i, doBusiness: 75 })) } as unknown as BookerView;
+    const offer = finishOffer(cards, { view, check: () => {}, booker: m => m.id !== 'S5' }, loadPinnedConstants());
+    if (!offer || 'reason' in offer) throw new Error('expected one clean alternative');
+    expect(offer).toMatchObject({ index: 3, closing: 2, edit: { id: 'S3', from: 'dq' } });
+    expect(offer.cards).toEqual({ ...cards, big: { ...cards.big, matches: surprise } });
+    expect(offer.cards.big!.matches.at(-1)).toBe(matching.at(-1));
+    expect(finishReview(offer.cards.big!.matches)).toMatchObject({ minutes: 93, flag: { kind: 'mixed' } });
+    expect(cards).toEqual(original);
+    expect(undoFinish(offer.cards, offer.edit, card.week)).toEqual(original);
   });
   it('counts only dirty wins and DQs in a full five, keeping draws and no contests distinct', () => {
     expect(scan('dirty', 'dq', 'draw', 'dq', 'dirty').flag?.kind).toBe('mixed');
