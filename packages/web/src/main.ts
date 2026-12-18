@@ -3106,7 +3106,11 @@ function settingsScreen(): HTMLElement[] {
     h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': note ? `${id}-note` : null, onclick: () => { flip(); focusAfter = id; render(); } },
       h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
   const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
-    sw('sound-toggle', SOUND_SETTING_TEXT, soundOn(), null, () => setSound(!soundOn())),
+    sw('sound-toggle', SOUND_SETTING_TEXT, soundOn(), null, () => {
+      const on = !soundOn();
+      setSound(on);
+      showAudio?.mixer.mute(!on);
+    }),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
     h('p', { class: 'note' }, 'Saved in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },

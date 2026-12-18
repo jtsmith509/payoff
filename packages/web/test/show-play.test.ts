@@ -62,6 +62,7 @@ const setup = () => {
 const layer = (file: string) => ({ file, src: { x: 0, y: 0, w: 10, h: 10 }, at: [0, 0] as [number, number] });
 const okPlan = (file: string, burst = false): FlashPlan => ({ ok: true, plan: { id: 'strike', steps: [{ op: 'layer', layer: layer(file) }] }, burst: burst ? layer(`${file}-burst`) : null, files: [file], heads: [], hit: 0.25 } as FlashPlan);
 const bout = (index: number, frames: number, o: Partial<ShowPlan['bouts'][0]> = {}) => ({
+  ending: { pin: false, reaction: 'pop' as const },
   index, ids: [`a${index}`, `b${index}`] as [string, string], title: index === 1 ? 'Main event' : `Bout ${index + 1} of 2`,
   frames: Array.from({ length: frames }, (_, i) => ({ frame: 'strike' as const, a: `a${index}`, b: `b${index}`, ms: WIDE_MS, sound: `snd-${index}-${i}` })),
   finish: false, result: `Result ${index}`, slip: null, ...o,
@@ -88,6 +89,73 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('playShow', () => {
+  it.each(['plain', 'painting', 'cover', 'missing', 'lost result'])('rings once before the house answers a %s ruling', async kind => {
+    const { root } = setup();
+    const b = bout(0, 1, { finish: !['plain', 'cover'].includes(kind), ending: { pin: false, reaction: 'protest' } });
+    if (kind === 'cover') b.frames[0]!.rulingAt = 200;
+    const { o, m } = opts({ plan: { bouts: [b], thin: true }, finish: (_, phase) => kind === 'painting' || (kind === 'lost result' && phase === 'moment') });
+    playShow(root as unknown as HTMLElement, o);
+    const when = OPEN_MS + (kind === 'cover' ? 200 : WIDE_MS) + (kind === 'painting' ? FINISH_MS / 2 : kind === 'lost result' ? FINISH_MS : 0);
+    await vi.advanceTimersByTimeAsync(when + 100);
+    expect(m.play).toHaveBeenCalledWith('bell-finish');
+    expect(m.play).not.toHaveBeenCalledWith('protest', THIN_GAIN);
+    await vi.runAllTimersAsync();
+    expect(m.play.mock.calls.filter(c => c[0] !== 'snd-0-0')).toEqual([['bell-open'], ['bell-finish'], ['protest', THIN_GAIN]]);
+  });
+  it('fits the painted pin before the bell and never revives a muted response', async () => {
+    const { root, doc } = setup();
+    const b = bout(0, 1, { finish: true, ending: { pin: true, reaction: 'boos' } });
+    const { o, m } = opts({ plan: { bouts: [b] }, finish: () => true });
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS + WIDE_MS + FINISH_MS / 2 + 20);
+    expect(m.play.mock.calls.map(c => c[0])).toEqual(['bell-open', 'snd-0-0', 'count-fast', 'bell-finish']);
+    id(doc, 'ms-sound').fire('click');
+    id(doc, 'ms-sound').fire('click');
+    await vi.runAllTimersAsync();
+    expect(m.play.mock.calls).toHaveLength(4);
+  });
+  it('cancels the current hit across a quick mute, then plays a later frame', async () => {
+    const { doc, root } = setup();
+    const { o, m } = opts();
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS + 10);
+    id(doc, 'ms-sound').fire('click');
+    id(doc, 'ms-sound').fire('click');
+    await vi.advanceTimersByTimeAsync(2 * WIDE_MS - 20);
+    expect(m.play.mock.calls).toEqual([['bell-open'], ['snd-0-1']]);
+  });
+  it('steps to a quiet ruling and stops a count when leaving the page', async () => {
+    const { doc, root } = setup();
+    const view = new EventTarget();
+    Object.assign(doc, { defaultView: view });
+    const { o, m, ends } = opts();
+    const player = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS + 500);
+    player.next();
+    expect(m.stop).toHaveBeenCalled();
+    m.play.mockClear();
+    await vi.advanceTimersByTimeAsync(1000);
+    view.dispatchEvent(new Event('pagehide'));
+    await vi.runAllTimersAsync();
+    expect(m.play).not.toHaveBeenCalled();
+    expect(ends).toEqual([{ skipped: true, finishShown: false }]);
+  });
+  it('rotates repeated takes on the same card and loads the exact sounds in advance', async () => {
+    const hear = async () => {
+      const { root } = setup();
+      const b = bout(0, 3);
+      b.frames.forEach(f => { f.sound = 'chop'; });
+      const { o, m } = opts({ plan: { bouts: [b], soundSeed: 43 } });
+      playShow(root as unknown as HTMLElement, o);
+      await vi.runAllTimersAsync();
+      const ids = m.play.mock.calls.map(c => c[0]);
+      expect(m.ready.mock.calls.flat(2)).toEqual(expect.arrayContaining(ids));
+      return ids.filter(id => id.startsWith('chop'));
+    };
+    const a = await hear();
+    expect(new Set(a).size).toBe(3);
+    expect(await hear()).toEqual(a);
+  });
   it('opens the dialog with the night line and starts the bed, then shows the first bout', async () => {
     const { doc, root } = setup();
     const { o, m } = opts();
@@ -148,7 +216,7 @@ describe('playShow', () => {
     const { o, m } = opts();
     playShow(root as unknown as HTMLElement, o);
     await vi.advanceTimersByTimeAsync(OPEN_MS);
-    expect(m.play).not.toHaveBeenCalled();
+    expect(m.play.mock.calls).toEqual([['bell-open']]);
     await vi.advanceTimersByTimeAsync(WIDE_MS * 0.25);
     expect(m.play).toHaveBeenCalledWith('snd-0-0');
     expect(id(doc, 'ms-canvas').hasAttribute('data-hit')).toBe(true);
@@ -348,6 +416,7 @@ describe('the Regulars in the player', () => {
   const falls: MatchLine = { slot: 'main', a: 'Earl Radford', b: 'The Weasel', winner: 'Earl Radford', winnerId: idA, finish: 'clean', minutes: 20, blowoff: false, critic: 3, official: 3, broken: false, ids: [idA, idB], stip: 'falls', falls: '2-1', firstFall: 'The Weasel' };
   // bout 0: a falls bout whose first fall carries the sequence (the Weasel, a face, covers a heel and the pin holds)
   const covered = {
+    ending: { pin: false, reaction: 'boos' as const },
     index: 0, ids: [idA, idB] as [string, string], title: 'Main event', finish: false, result: 'Earl Radford beat The Weasel',
     slip: { order: [idB, idA, idA], time: false },
     frames: [
@@ -396,7 +465,7 @@ describe('the Regulars in the player', () => {
     await vi.advanceTimersByTimeAsync(reactAt + 30);
     m.play.mockClear();
     show.next();
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(RESULT_MS);
     const ids = m.play.mock.calls.map((c) => c[0]);
     for (const s of ['groan', 'pop', 'bell-finish', 'pencil-tick']) expect(ids).not.toContain(s);
   });
@@ -460,7 +529,7 @@ describe('the Regulars in the player', () => {
     m.play.mockClear();
     await vi.advanceTimersByTimeAsync(40);
     expect(cell(doc, idA, '3').text).toBe('✓');
-    expect(m.play.mock.calls.map((c) => c[0])).toEqual(['pencil-tick']);
+    expect(m.play.mock.calls.map((c) => c[0])).toEqual(['bell-finish', 'pencil-tick']);
   });
   it('the result ticks nothing when the frames marked every fall, and nothing with Sound off (Small fixes 224)', async () => {
     const a = setup();

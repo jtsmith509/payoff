@@ -17124,7 +17124,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(ok && out.errors.length === 0, `a phone's Start a feud leaves nothing picked: back on Talent, no sheet (${JSON.stringify(out)})`);
   }
   // 267. The crowd's cover (the Regulars, spec §1): a falls main event between a face and a heel. Its first fall is the
-  // cover: the canvas shows the hush insert and then a reaction (crowd or crowd-two); the sounds go count (the fall's pin)
+  // cover: the canvas shows the hush insert and then a reaction (crowd or crowd-two); the first fall gets one bell
   // then pop or groan, at the level the house calls for (the thin level under two thirds full, as the night line shows).
   // A fresh game's first big Saturday sells out even at the top price, so the thin level itself is pinned by the unit tests.
   {
@@ -17132,16 +17132,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const night = (await page.textContent('#ms-night').catch(() => '')) ?? '';
     await toLastBout(page);
     await page.waitForFunction(() => { const f = window.__frames ?? []; const i = f.indexOf('crowd-hush'); return i >= 0 && f.slice(i + 1).some((x) => x === 'crowd' || x === 'crowd-two'); }, null, { timeout: 60000 }).catch(() => {});
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => { const ids = window.__soundLog.map(x => x.id); return ids.slice(ids.indexOf('bell-fall') + 1).some(id => /^(pop|groan)(-|$)/.test(id)); }, null, { timeout: 5000 }).catch(() => {});
     const seen = await page.evaluate(() => ({ frames: window.__frames.filter((f, i, a) => f !== a[i - 1]), log: window.__soundLog.slice() }));
     await ctx.close();
     const nums = /([\d,]+) \/ ([\d,]+)/.exec(night);
     const fill = nums ? Number(nums[1].replace(/,/g, '')) / Number(nums[2].replace(/,/g, '')) : null;
     const hush = seen.frames.indexOf('crowd-hush'), react = seen.frames.findIndex((f, i) => i > hush && (f === 'crowd' || f === 'crowd-two'));
-    const ids = seen.log.map((x) => x.id), pin = ids.findIndex((x) => x === 'count' || x === 'count-2'), cheer = ids.findIndex((x, i) => i > pin && (x === 'pop' || x === 'groan'));
+    const ids = seen.log.map((x) => x.id), fall = ids.indexOf('bell-fall'), cheer = ids.findIndex((x, i) => i > fall && /^(pop|groan)(-|$)/.test(x));
     const level = fill !== null && fill < 2 / 3 ? 0.5 : 1, cue = seen.log.filter((x) => x.id === 'hush').at(-1);
-    check(!!pair && fill !== null && hush >= 0 && react > hush && pin >= 0 && cheer > pin && cue?.gain === level && seen.log[cheer].gain === level && errors.length === 0,
-      `the crowd's cover: the hush insert then the reaction on the canvas, the pin's count then pop or groan in the sound log, at the house's level (${JSON.stringify({ pair, night, fill, ...seen, errors }).slice(0, 2400)})`);
+    check(!!pair && fill !== null && hush >= 0 && react > hush && fall >= 0 && cheer > fall && !ids.slice(0, fall).includes('count') && cue?.gain === level && seen.log[cheer].gain === level && errors.length === 0,
+      `the crowd's cover: the hush insert then the reaction on the canvas, the first fall’s bell then pop or groan in the sound log, at the house's level (${JSON.stringify({ pair, night, fill, ...seen, errors }).slice(0, 2400)})`);
   }
   // 268. The falls slip (the Regulars, spec §4): a falls main event, two falls to one, on a 390 px phone and a 1280 px
   // screen. The slip comes with its bell, its three marks reach the score and its standing reads the win, it stays through

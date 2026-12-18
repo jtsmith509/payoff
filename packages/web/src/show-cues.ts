@@ -1,10 +1,35 @@
 import { sceneFor } from './official';
 import type { MatchLine } from './report';
+import type { Cue, ShowBout, ShowFrame, ShowPlan } from './show-plan';
 
 export type Sides = (id: string) => 'face' | 'heel' | undefined;
 export interface Ending {
   pin: boolean;
   reaction: 'pop' | 'boos' | 'protest' | 'groan' | 'murmur' | null;
+}
+
+export const RESPONSE_MS = 520;
+const takes = new Map([['pop', 3], ['boos', 3], ['groan', 3], ['chop', 3], ['bump', 3], ['rope', 2], ['effort', 2], ['protest', 2]]);
+
+/** Choose takes before the show so a skipped picture, a slow load or the Sound switch can't change later bouts. */
+export function soundTakes(plan: ShowPlan) {
+  const selected = new Map<ShowBout | ShowFrame | Cue, string>();
+  const next = new Map<string, number>();
+  function choose(key: ShowBout | ShowFrame | Cue, id: string | null) {
+    if (!id) return;
+    const n = takes.get(id) ?? 1;
+    const i = (next.get(id) ?? plan.soundSeed ?? 0) % n;
+    selected.set(key, i ? `${id}-${i + 1}` : id);
+    next.set(id, i + 1);
+  }
+  for (const b of plan.bouts) {
+    for (const f of b.frames) {
+      choose(f, f.sound);
+      for (const c of f.cues ?? []) choose(c, c.sound);
+    }
+    choose(b, b.ending.reaction);
+  }
+  return selected;
 }
 
 /** A score alone doesn't tell us how a fall was taken. A saved scene can tell us what the house saw. */

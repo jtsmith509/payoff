@@ -4,7 +4,7 @@ import { fallOrder, isFallsBout } from './fall-slip';
 import type { FlashId } from './flash-index';
 import { actionCaption, sceneFor } from './official';
 import { winnerIdOf } from './moment';
-import { endingFor, type Ending, type Sides } from './show-cues';
+import { endingFor, RESPONSE_MS, type Ending, type Sides } from './show-cues';
 import type { MatchLine, NightLine } from './report';
 
 export const OPEN_MS = 1000;
@@ -215,7 +215,7 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
         frame: reaction, a: coverer, b: covered, ms: cover.near ? COVER.reactNear : COVER.reactPin, sound: null,
         ...(cover.ends ? { rulingAt: COVER.bell } : {
           cues: [...(earlyFall ? [{ at: COVER.bell, sound: 'bell-fall' }] : []),
-            q({ at: earlyFall ? COVER.bell + 320 : COVER.react, sound: reaction === 'crowd' ? 'pop' : 'groan' })],
+            q({ at: earlyFall ? COVER.bell + RESPONSE_MS : COVER.react, sound: reaction === 'crowd' ? 'pop' : 'groan' })],
         }),
         words: words(reaction === 'crowd' ? WORDS.cheer : cover.near ? WORDS.groanNear : earlyFall ? WORDS.groanFall : WORDS.groanPin),
       };

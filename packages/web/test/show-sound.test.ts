@@ -131,6 +131,32 @@ describe('the mixer\'s level and the test log', () => {
 
 
 describe('playDesk', () => {
+  it('stops one-shots and loops and rejects a late desk load across a mute or stop', async () => {
+    const stop = vi.fn(), start = vi.fn();
+    const ctx = {
+      state: 'running', destination: {}, createGain: () => ({ gain: { value: 1 }, connect() {} }),
+      createBufferSource: () => ({ connect() {}, start, stop }), decodeAudioData: async () => ({}),
+    } as unknown as AudioContext;
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) }));
+    try {
+      const mix = makeMixer('/', ctx);
+      await mix.ready(['count', 'house-light']);
+      mix.bed('house-light'); mix.play('count');
+      const pending = playDesk(mix, 'wire-desk');
+      mix.mute(true); mix.mute(false);
+      await pending;
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(stop).toHaveBeenCalledTimes(2);
+      mix.play('count');
+      const next = playDesk(mix, 'turnstile');
+      mix.stop();
+      await next;
+      expect(start).toHaveBeenCalledTimes(3);
+      expect(stop).toHaveBeenCalledTimes(3);
+      await playDesk(mix, 'turnstile');
+      expect(start).toHaveBeenCalledTimes(4);
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('plays a desk sound on a mixer a muted show left muted (the Regulars, final review)', async () => {
     const gains: { gain: { value: number } }[] = [];
     const started: unknown[] = [];
