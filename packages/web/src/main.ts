@@ -15743,6 +15743,7 @@ function endScreen(): HTMLElement[] {
   const last = g.reports.at(-1);
   const big = lastShow(g.scenario.endWeek, true);
   const { blowoffStars: target, houseShare: share } = barsOf(ROAD_TO_DECEMBER, g.world);
+  const seats = big && `${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}`;
   const blowoffs = big ? big.matches.filter(m => m.blowoff) : [];
   const judged = bestPayoff(blowoffs);
   const deciding = judged ?? big?.matches.at(-1);
@@ -15771,12 +15772,12 @@ function endScreen(): HTMLElement[] {
       deciding ? h('div', { id: 'judged-match' }, h('span', { class: 'label' }, judged ? (blowoffs.length > 1 ? 'The best blowoff, as judged' : 'The blowoff, as judged') : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
         h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)),
         h('span', { class: `note ${judged && judged.official !== null && judged.official >= target ? 'good' : 'bad'}` }, howClose)) : null,
-      h('div', {}, h('span', { class: 'label' }, 'The house'), h('b', { class: 'num' }, `${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}%`), h('span', { class: 'note num' }, `${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}`)),
+      h('div', {}, h('span', { class: 'label' }, 'The house'), h('b', { class: 'num' }, seats), h('span', { class: 'note num' }, `${Math.ceil(share * big.capacity).toLocaleString('en-US')} needed`)),
       h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(g.scenario.startCash)}`))) : null,
     seasonPlans.length ? h('div', { class: 'season-plans', id: 'season-plans' }, h('span', { class: 'label' }, 'Your plans this season'),
       h('ul', { class: 'plain' }, seasonPlans.map((p) => h('li', { class: p.result?.met ? 'met' : p.result ? 'miss' : '' },
         h('i', {}, p.result ? (p.result.met ? '✓' : '✗') : '·'), ' ', planText(p, { name: nameOf }, showName), p.result ? h('span', { class: 'note' }, ` · ${p.result.why}`) : h('span', { class: 'note' }, ' · not settled'))))) : null,
-    finalGoals(v, folded, gained),
+    finalGoals(v, folded, gained, goal => goal.id === 'house' ? seats ?? goal.detail.replace(/ \(\d+%\)$/, '') : goal.detail),
     // Leaving tries the save again; if it still can't be kept, the campaign stays up with Export or an explicit leave (Codex R8).
     unsavedPanel(),
       replayControls()),

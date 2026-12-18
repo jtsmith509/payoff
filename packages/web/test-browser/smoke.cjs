@@ -20654,6 +20654,47 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     champ.verdict.won = champ.verdict.goals[2].met = false;
     const tie = await read(champ);
     if (tie.heading !== 'You lost The office broke even.' || !tie.goals.includes('Broke even') || !await page.raw.$('#end-goals .goal.miss')) bad.push(tie);
+    // A 4★ legacy Road run. Neither the house nor the judge's rounded percentage can turn a near miss into a sellout.
+    const road = fixture('road-0.63.0');
+    road.world.week = 51;
+    road.difficulty = 'standard';
+    const december = road.reports.at(-1);
+    december.week = 51;
+    const classic = { ...december.nights[0], day: 'Sat', kind: 'tentpole', attendance: 3999, capacity: 4000, gate: 899775 };
+    classic.matches = classic.matches.map((m, i) => ({ ...m, blowoff: i === 0, official: i === 0 ? 4 : 4.5 }));
+    december.nights.push(classic);
+    road.world.promotion.cash = road.scenario.startCash + 100;
+    road.verdict = { finished: true, won: false, goals: [goal('blowoff', true, 'best blowoff: 4★'), goal('house', false, '3,999 of 4,000 (100%)'), goal('cash', true)] };
+    const short = await read(road);
+    const stats = await page.textContent('.headline-stats');
+    if (short.heading !== 'You lost The Classic fell 1 seat short.' || !stats.includes('3,999 of 4,000') || !stats.includes('4★ target') ||
+        !short.goals.includes('3,999 of 4,000') || /100%/.test(short.goals + stats)) bad.push([short, stats]);
+
+    // Three profitable home dates and a local who headlined the return. The town route wasn't needed.
+    const tour = fixture('three-saturdays-0.57.0');
+    tour.difficulty = 'standard';
+    tour.world.week = 28;
+    const { visitor, prospect, champion, takeoverStarPower } = tour.scenario;
+    const local = tour.world.wrestlers[prospect];
+    local.starPower = takeoverStarPower[prospect] + 12;
+    local.ringName = 'Bell';
+    const attraction = tour.world.wrestlers[visitor].attraction;
+    attraction.met = [{ id: prospect, week: 25, attendance: 4000, stars: 4 }];
+    attraction.worked = [25, 26, 27];
+    const history = tour.world.history.at(-1);
+    for (const week of attraction.worked) tour.world.history.push({ ...history, week, shows: [
+      { ...history.shows[0], kind: 'big', week, gate: 1600000, price: 400, payoffPool: 630000 }] });
+    const july = tour.reports.at(-1);
+    july.week = 28;
+    const final = { ...july.nights[0], day: 'Sat', kind: 'big', attendance: 3100, gate: 542500 };
+    final.matches = [{ ...final.matches.at(-1), ids: [prospect, champion], a: 'Bell', b: 'Reed', winner: 'Bell', winnerId: prospect }];
+    july.nights.push(final);
+    tour.verdict = { finished: true, won: true, goals: [goal('money', true), goal('star', true), goal('town', false)] };
+    const both = await read(tour);
+    const marks = await page.evaluate(() => [...document.querySelectorAll('#end-goals .goal')].map(e => e.className + e.querySelector('i').textContent));
+    if (both.heading !== 'You won Bell headlined for 3,100.' || both.route !== 'Won through the money and a local star' ||
+        marks.join() !== 'goal met✓,goal met✓,goal other·' || !both.goals.includes('Bell · +12 Star Power') || !both.goals.includes('No tour date in Millbrook.')) bad.push([both, marks]);
+
     const bids = fixture('tv-bids-0.54.0-classic');
     bids.world.week = 51;
     bids.difficulty = 'standard';
@@ -20676,7 +20717,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (id !== 'promotion-1952' && !end.heading.endsWith('The promotion went out of business')) bad.push(end);
     }
     await ctx.close();
-    check(!bad.length && !errors.length, `the verdict, deciding result and replay details fit on a phone, with the original champion, exact cash and required Classic gate, and no last feedback request (${JSON.stringify({ bad, errors })})`);
+    check(!bad.length && !errors.length, `the verdict, deciding result and replay details fit on a phone, with the original champion, exact cash, a one-seat miss, both winning routes, the required Classic gate and no closing feedback request (${JSON.stringify({ bad, errors })})`);
   }
   // 323. The First Champion countdown follows an early commission and a May crowning that ended without a champion.
   {
