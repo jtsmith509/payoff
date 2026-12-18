@@ -89,10 +89,10 @@ describe('Three Saturdays at the Office', () => {
 
 describe('the text pilot: the opening and the slip', () => {
   it('writes the three endings once, for the opening and for Goals', () => {
-    expect(satEndings({ money: 450000, hall: 'Harbor City', without3: 994300, endDate: 'July 12', starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 })).toEqual([
-      { id: 'money', title: 'The money', text: '$4,500 over three full Harbor City houses without the star ($9,943)' },
-      { id: 'star', title: 'A local star', text: 'a local who faced the star headlines July 12, Star Power +10, before 3,000' },
-      { id: 'town', title: 'Millbrook', text: 'one of the star\'s dates there, then July 12 there, 2,350 or more' },
+    expect(satEndings({ money: 450000, hall: 'Harbor City', without3: 994300, originalPrice: 175, starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 })).toEqual([
+      { id: 'money', title: 'The money', text: 'After the visitor’s cut, beat three full Harbor City houses at the original price by at least $4,500. Three full houses at $1.75 net $9,943.' },
+      { id: 'star', title: 'A local star', text: 'Have a local who faced the visitor gain at least 10 Star Power since takeover and headline the return before 3,000 or more.' },
+      { id: 'town', title: 'Millbrook', text: 'Run one of the visitor’s dates in Millbrook and draw at least 2,350 there on the return.' },
     ]);
   });
   it('gives the booker the hedge only on Easy while the star plan is shown, and judgment otherwise', () => {

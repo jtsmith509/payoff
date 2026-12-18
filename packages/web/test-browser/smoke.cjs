@@ -7229,6 +7229,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const crowned = { tile: (await page.textContent('#tile-goal')).replace(/\s+/g, ' ').trim() };
     await page.click('#tile-goal');
     await page.waitForSelector('#champion-goals');
+    crowned.dates = await page.textContent('#champion-schedule');
     crowned.goals = await page.$$eval('#champion-goals .goal', (gs) => gs.map((g) => ({ text: g.textContent, done: g.classList.contains('done') })));
     await toWeek(page);
     await page.click('#play-ahead summary');
@@ -7250,8 +7251,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /championship is announced this week/.test(stop1) && office.on === true && office.name === 'Heavyweight Championship' && office.dates.length >= 2 && office.dates.some((d) => /week 21$/.test(d)) && office.when === '21' && office.prio === 'commission'
       && /no first defense/.test(warn) && /announced the Heavyweight Championship/.test(announced) && cands.length >= 2
       && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && ring.kind === 'belt' && ring.label === 'A first champion' && ring.head.startsWith(`${champ}, `) && lineageNight
-      && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text === `✓The first champion: ${champ}, crowned week 21` && !crowned.goals[1].done && crowned.goals[1].text.endsWith(`, ${champ} defending`)
-      && /Week 25: a title match rated/.test(crowned.tile) && !/Crown the first/.test(crowned.tile)
+      && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text === `✓The first champion: ${champ}, crowned Week 21 · Sat. May 24` && !crowned.goals[1].done && crowned.goals[1].text.includes('3 official stars') && crowned.dates.endsWith(`${champ} defending`)
+      && /Week 25 · Defend · Sat\. June 21.*3 official stars needed/.test(crowned.tile) && !/Crown the first/.test(crowned.tile)
       && /^(You won .+ became Harbor City’s first champion\.|You lost (The defense earned [\d.]+ stars?\. You needed [\d.]+|No title defense in June|The office broke even|The office lost \$[\d,.]+)\.)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
       `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, crowned, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
   }
@@ -7415,7 +7416,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', goals: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
       station: document.querySelector('#end-station')?.textContent ?? '', house: document.querySelector('#end-house')?.textContent ?? '' }));
     await ctx.close();
-    check(/Channel 6 is watching/.test(start.intro) && start.goals.length === 3 && /renewal at week 26/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /To the station's offer/.test(start.mast)
+    check(/Channel 6 is watching/.test(start.intro) && start.goals.length === 3 && /Earn renewal with a 20\.50 average over the last six broadcasts, Weeks 21–26/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /To the station's offer/.test(start.mast)
       && /letter is in the Inbox/.test(stop1) && /we would carry one bout and one interview each week/.test(letter) && /pilot starts in week 14/.test(station)
       && /carries its first broadcast this week/.test(stop2) && prio === 'tv'
       && desk.title === 'Channel 6\'s broadcast' && /goes out live .+ for broadcast 1 of the pilot/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
@@ -8385,7 +8386,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(ng.title === 'The Vacant Belt' && ng.feature === 'feud' && ng.roster === 'mixed' && sandbox === 'balanced' && ng.victory.length === 3 && /\$7,000/.test(ng.victory[1]) && /500 Star Power/.test(ng.victory[2])
       && /^.+ has gone to the .+ office, and the Heavyweight Championship is vacant\./.test(start.belt) && /The books: January's sold out at \$1\.50 for \$6,000; February's sold out at \$1\.25 for \$5,000; and March's sold out at \$1\.00 for \$4,000\./.test(start.belt) && /each cut took less money for the same house/.test(start.belt)
       && /is the veteran who does business, Star Power \d+/.test(start.vet) && /is the newcomer worth building, Star Power \d+/.test(start.pro)
-      && start.goals.length === 3 && /Crown a new champion/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /Star Power 500/.test(start.goals[2]) && /^To April's Saturday ?4 wk$/.test(start.mast) && /Feud-first/.test(start.style)
+      && start.goals.length === 3 && /Have a champion by the end of the Week 21 show\. Sat\. May 24/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /500 Star Power or higher/.test(start.goals[2]) && /^To April's Saturday ?4 wk$/.test(start.mast) && /Feud-first/.test(start.style)
       && panel.head === 'The Heavyweight Championship is vacant' && /took it to the .+ office\. It's won in the main event of a big show: week 17's or week 21's\./.test(panel.lead)
       && panel.vet.includes(vetName) && /the veteran, Star Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Star Power \d+ · a newcomer, \d+ short of the 500 May needs/.test(panel.pro)
       && panel.cands >= 3
@@ -9044,7 +9045,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#visitor-panel');
     const panel = await page.textContent('#visitor-panel');
     check(/Three Saturdays/.test(ng.title) && ng.victory.length === 3 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. The manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
-      && /^The money: \$[\d,]+ over three full Harbor City houses without the star \(\$[\d,]+\)$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
+      && /^The money: After the visitor’s cut, beat three full Harbor City houses at the original price by at least \$4,500\. Three full houses at \$[\d.]+ net \$[\d,]+\.$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
       && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from the star\. Whoever shares/.test(start.booker) && seeTerms === 'visitor-counter'
       && start.goals.length === 3 && /To the first date/.test(start.mast) && start.counter && start.dates === 4
       && /· Sat\. June 21/.test(start.slip) && start.slipGo === 'Review terms' && start.slipNote === 'Counter closes Sat. June 21' && start.prioKind !== 'visitor' && slipFocus === 'visitor-counter'
@@ -9361,7 +9362,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const s = await saved(page);
       check(/The Television Bids/.test(entry) && /12 weeks/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
         && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && /Port Adair not reached/.test(office.market[0]) && /Port Adair, \w+: its Saturday can be booked once you sign/.test(office.market[1]) && /Port Adair not reached/.test(office.market[2]) && office.prio === 'bids'
-        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Money: \$26,500 net/.test(office.money)
+        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Net at least \$26,500 including the net from guaranteed future weeks/.test(office.money)
         && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
         && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)
         && weeks.length > 0 && /Port Adair|never run/.test(mhelp)
@@ -10641,7 +10642,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toPaper();
     const raised = { calls: await road.page.$$eval('#fp-calls li', (ls) => ls.map((l) => l.textContent.trim())), foot: ((await road.page.textContent('#results-screen .ab-next').catch(() => '')) ?? '').trim() };
     await road.ctx.close();
-    check(/^Any one wins: The money · A local star · \S/.test(callGoal ?? '') && /open until Sat\. June 21/.test(open.terms) && open.samePanel && open.endings === 3 && history.length > 20 && !open.intro.includes(history.slice(0, 40))
+    check(/^Week 25 · .+ · Sat\. June 21 · Any one wins: The money · A local star · \S/.test(callGoal ?? '') && /open until Sat\. June 21/.test(open.terms) && open.samePanel && open.endings === 3 && history.length > 20 && !open.intro.includes(history.slice(0, 40))
       && /Counter closes Sat\. June 21/.test(slip) && champ
       && / paid/.test(satEst.expected) && satEst.tip === null && /^(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(satEst.why) && inPerson.includes('“He can have the Saturdays. He doesn\'t get near the belt.”')
       && !!desk && desk.target === 'This week\'s audience answers your counter: 22.5 or better.' && desk.outs.length > 0 && desk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
@@ -20503,6 +20504,92 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await ctx.close();
     demoSite = false;
+  }
+  // 321. In each active story Home dates the next milestone, and Goals shows the whole test. The 0.63.0 Road save
+  // keeps its own rating. A vacant title explains all finishes on the call, the builder and the running order.
+  {
+    const bad = [];
+    for (const story of ['road-to-december', 'legacy', 'first-champion', 'channel-6', 'three-saturdays', 'tv-bids', 'vacant-belt']) {
+      const { ctx, page, errors } = await fresh(browser);
+      if (story === 'legacy') {
+        const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+        await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+        await page.reload();
+        await continueRun(page);
+      } else {
+        if (story === 'vacant-belt') await firstChampionWin(page);
+        await page.click('#new-game');
+        await page.click('#scenario-' + story);
+        await page.click('#start-scenario, #start-promotion');
+      }
+      await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+      if (story === 'tv-bids') {
+        const intro = await page.evaluate(() => {
+          const gate = document.getElementById('intro-classic'), routes = document.getElementById('intro-endings');
+          return { floor: gate?.textContent ?? '', first: !!(gate?.compareDocumentPosition(routes) & Node.DOCUMENT_POSITION_FOLLOWING) };
+        });
+        if (!intro.first || !/Required in Week 51.*Dec\. 20.*\$[\d,]+.*full house/.test(intro.floor)) bad.push(['intro', intro]);
+      }
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      const home = await page.evaluate(() => [...document.querySelectorAll('#tile-goal, #tile-date, #call-open-headliner')].map((n) => n.textContent).join(' '));
+      const opener = (await page.raw.$('#tile-goal')) ? '#tile-goal' : (await page.raw.$('#tile-date')) ? '#tile-date' : '#call-open-headliner';
+      await page.focus(opener);
+      await page.keyboard.press('Enter');
+      await page.raw.waitForSelector('dialog.panel[open] .goals', { timeout: 10000 });
+      const text = await page.evaluate(() => document.querySelector('dialog.panel .goals')?.parentElement?.textContent ?? '');
+      const sc = (await saved(page)).scenario;
+      const wins = {
+        'road-to-december': /Week 51.*Dec\. 20/.test(home) && text.includes('Sell out the Week 51 Classic.') && text.includes('3.25 official stars'),
+        legacy: /Week 51.*Dec\. 20/.test(home) && text.includes('4 official stars') && !text.includes('3.25 official stars'),
+        'first-champion': /Week 17 · Announce · Sat\. April 26/.test(home) && /Week 21 · Crown.*May 24.*Week 25 · Defend.*June 21/.test(text) && text.includes('3 official stars') && text.includes('A June title change counts.'),
+        'channel-6': /Week 12.*March 17/.test(home) && text.includes('20.50 average over the last six broadcasts, Weeks 21–26') && text.includes('$9,500'),
+        'vacant-belt': /Week 17.*April 26/.test(home) && /end of the Week 21 show.*\$7,000.*500 Star Power/.test(text),
+        'three-saturdays': /Week 25.*June 21/.test(home) && /Any one in Week 28.*July 12.*original price.*\$4,500.*10 Star Power since takeover.*3,000 or more.*2,400/.test(text),
+        'tv-bids': /Week 41.*Oct\. 11/.test(home) && /Required in Week 51.*Dec\. 20/.test(text)
+          && text.includes('$' + (sc.classicLine / 100).toLocaleString('en-US')) && /full house.*Also meet one target.*\$26,500.*guaranteed.*45%.*three other towns.*1,300.*Port Adair/.test(text),
+      };
+      if (!wins[story] || (!['three-saturdays', 'tv-bids'].includes(story) && !text.includes('All three'))) bad.push([story, home, text]);
+      for (const width of [1100, 430, 390, 320]) {
+        await page.emulateMedia({ colorScheme: width === 430 || width === 320 ? 'dark' : 'light' });
+        await page.setViewportSize({ width, height: 800 });
+        const fit = await page.evaluate(() => [document.documentElement, document.querySelector('dialog.panel'), document.querySelector('.goals')].every((e) => e && e.scrollWidth <= e.clientWidth + 1));
+        if (!fit) bad.push([story, width]);
+      }
+      await page.keyboard.press('Escape');
+      await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached' });
+      if (await page.evaluate((id) => document.activeElement?.id !== id.slice(1), opener)) bad.push([story, 'focus']);
+      if (story === 'vacant-belt') {
+        await page.click('#play-ahead summary');
+        await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.find((o) => /^Week 17\b/.test(o.textContent)).value));
+        await page.click('#play-go');
+        await page.waitForSelector('#recap', { timeout: 120000 });
+        await page.click('#confirm-owner');
+        await page.waitForSelector('#call #step-finish', { timeout: 60000 });
+        const hint = 'A clean or dirty win takes the belt. A DQ, draw or no contest leaves it vacant.';
+        if (!(await page.textContent('#step-finish')).includes(hint)) bad.push(['call', 'vacancy']);
+        await toWeek(page);
+        await page.waitForSelector('#champion-list [id^="book-title-"]');
+        await page.click('#champion-list [id^="book-title-"]');
+        await page.waitForSelector('#big-card.builder #step-finish');
+        await callFeud(page);
+        await page.click('#finish-draw');
+        const draw = await page.evaluate(() => ({ text: document.querySelector('#step-finish')?.textContent ?? '', winner: !!document.querySelector('#step-winner .step-opt'), fit: document.documentElement.scrollWidth <= window.innerWidth }));
+        if (!draw.text.includes(hint) || draw.winner || !draw.fit) bad.push(['builder', draw]);
+        await page.click('#lock-bout');
+        await page.click('#complete-card');
+        await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+        await page.openRowFor('#big-card .bout.main select');
+        const order = await page.evaluate(() => {
+          const row = document.querySelector('#big-card .bout.main');
+          return { text: row?.querySelector('.bout-body')?.textContent ?? '', drawn: !!row?.querySelector('select[id$="-finish"] option[value="draw"]:checked'),
+            winner: !!row?.querySelector('.mark-winner, select[id$="-winner"]:enabled') };
+        });
+        if (!order.text.includes(hint) || !order.drawn || order.winner) bad.push(['order', order]);
+      }
+      if (errors.length) bad.push([story, errors]);
+      await ctx.close();
+    }
+    check(!bad.length, 'Home dates all six stories, Goals keeps their saved targets and the vacant title explains every finish (' + JSON.stringify(bad).slice(0, 5500) + ')');
   }
   // 322. Finished saves show the result before the fact that decided it. The first champion needn't still have
   // the belt, and a Bids target can't make up a missing cent at the Classic. No closing feedback on any run.

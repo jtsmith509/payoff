@@ -8,7 +8,7 @@ import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -92,6 +92,7 @@ import { feudsHelp, forecastHelp, talentHelp, type HelpSection } from './help-co
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
+import { bidsNext, championSchedule, goalMoney, milestone, roadGoals, stationNext, VACANT_FINISH } from './story-goals';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
@@ -1473,6 +1474,8 @@ const pairKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const profile = () => promotionProfile(game?.world.promotion);
 /** "Harbor City Lamplight Classic" and "the Lamplight Classic", for the December tentpole. */
 const classic = () => profile().tentpoleName;
+/** One date on Home, whether the headliner is waiting for a pick or already chosen. */
+const classicDated = () => scorecard() ? classic() : `${classic()} · Week ${wkNo(classicWeek())} · ${nightLabel(classicWeek(), 'Sat')}`;
 const classicShort = () => { const n = profile().tentpoleName, home = homeTown(); return `the ${home && n.startsWith(`${home} `) ? n.slice(home.length + 1) : n}`; };
 const homeTown = () => game?.world.towns.find((t) => t.id === profile().homeTownId)?.name ?? 'the home town';
 const Cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -4476,7 +4479,7 @@ function panelContent(k: PanelKey): { title: string; nodes: Node[] } {
     // this week's feud panels (the scenario's goal, the Classic strip) and the goals, today's This week content.
     case 'headliner': return { title: t ?? 'December headliner', nodes: some(weekFeudPanels(), goalsPanel()) };
     case 'plans': return { title: 'Your plans', nodes: some(plansStrip(true)) };
-    case 'goals': return { title: 'Goals', nodes: some(weekFeudPanels(), goalsPanel()) };
+    case 'goals': return { title: 'Goals', nodes: some(goalsPanel(), weekFeudPanels()) };
   }
 }
 /** The open panel's props, built with the page in render() and kept for refreshFrame, which redraws the frame alone. */
@@ -4784,11 +4787,11 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const nextTown = nextNight ? townAtIndex(w, nextNight.townIndex)?.name : undefined;
   const tentNext = next <= horizon() && calendarWeek(next).isTentpole;
   const date: HubFacts['date'] = classicOn || tentNext
-    ? { label: classic(), weeks: Math.max(0, end - w.week), classic: true, headliner: !!headlinerPlan(), headlinerOut: headlinerOutOf(headlinerPlan()), where: null,
+    ? { label: classicDated(), weeks: Math.max(0, end - w.week), classic: true, headliner: !!headlinerPlan(), headlinerOut: headlinerOutOf(headlinerPlan()), where: null,
       // B3: the shortlist's feuds that exist on the date and are old enough by then.
       carry: headlinerCandidates().filter((x) => x.running && !droppedNow(x.a, x.b) && x.weeks + (end - wk) >= C.BLOWOFF_MIN_WEEKS).length }
     : next <= horizon() ? { label: 'Next big show', weeks: Math.max(0, next - w.week), classic: false, headliner: false, headlinerOut: null, carry: 0, where: `${next === wk ? 'This Saturday' : nightLabel(next, 'Sat')}${nextTown ? ` · ${nextTown}` : ''}` } : null;
-  const gl = noClassic() ? goalLine() : null;
+  const gl = noClassic() ? goalLine() : bidsRun() ? nextBidDate() : null;
   const guideReview = g.guide?.step === 'result' && s?.kind === 'decision' && s.decision.kind === 'owner';
   return {
     step: wf.step, call: wf.call, started,
@@ -6851,72 +6854,114 @@ function weekFeudPanels(noHeadliner = false): HTMLElement | null {
   const parts = [bidsRun() ? bidsPanel() : null, noHeadliner ? null : headlinerPanel(), classicStrip()].filter((x): x is HTMLElement => x !== null);
   return parts.length ? h('section', { class: 'panel week-feuds' }, parts) : null;
 }
-/** The run's first goal in a line (BACKLOG 78), for the call. */
-function goalLine(): string | null {
-  const panel = goalsPanel();
-  // Three Saturdays: the ending still in play (the 0.66.0 playtest: Home led with the money ending after it was out of
-  // reach). The pinned route at any level; outside Easy, with nothing pinned, every open ending (BACKLOG 95: Normal named
-  // the star plan and Hard the money while the owner played for the town).
-  let live: string | undefined;
-  if (satRun()) {
-    const sa = satAdvice(), plans = sa?.adv.plans;
-    const pick = satGoalPick({ easy: level() === 'easy', chosen: satChosen(), recommended: sa?.adv.recommended ?? null,
-      open: plans ? { money: plans.money.open, star: plans.star.open, town: plans.town.open } : null });
-    if ('all' in pick) {
-      const titles = satEndingList().filter((e) => pick.all.includes(e.id)).map((e) => e.title);
-      return satGoalsLine(titles);
-    }
-    live = pick.one;
-  }
-  // A goal met is behind the player (the 0.67.0 review: the call still said "Crown the first champion" after the crowning).
-  const el = (live ? panel.querySelector(`#sat-goal-${live} > span`) : null) ?? panel.querySelector('.goal:not(.done) span') ?? panel.querySelector('.goal span');
-  return el?.textContent ?? null;
+/** The dates still ahead, including an early announcement and a postponed or failed crowning. */
+function championDates(): string[] {
+  const g = game!, t = titleOf(g.world);
+  const crown = t?.crowning ?? g.answers.owner?.commission?.crowning;
+  return championSchedule({ now: g.world.week + 1, ...(crown ? { crown } : {}), ...(t?.holder ? { holder: nameOf(t.holder) } : {}) });
 }
-/**
- * Channel 6's gate goal (Version 229): up to the end week, the big show's gross against what a sellout grosses at this
- * Saturday price, the paid house that needs and the forecast where the level gives one; after it, the plain goal.
- */
+
+/** A decision at the Office takes effect on the call, before it reaches the next week's world. */
+function nextBidDate(): string | null {
+  const g = game!, b = g.world.bids, answer = g.answers.owner?.bids;
+  if (!b) return null;
+  const deadline = b.chosen || answer?.accept ? null : b.deadline;
+  return bidsNext(g.world.week + 1, deadline, answer?.market ?? b.market?.week ?? null, g.world.market?.name ?? 'The new market');
+}
+
+function nextTourDate(): string {
+  const g = game!, wk = satNext(g.world.week + 1).week, town = satSaturdays().find((s) => s.week === wk);
+  const action = wk === THREE_SATURDAYS.endWeek ? 'The return' : g.scenario.visitor ? nameOf(g.scenario.visitor) : 'The visitor';
+  return milestone(wk, town ? `${action} in ${townAt(town.townIndex)}` : action);
+}
+
+/** The call and Home lead with the next action. The panel keeps the full requirements and progress. */
+function goalLine(): string | null {
+  const g = game!, w = g.world, now = w.week + 1;
+  if (scorecard()) return yearPanel().querySelector('.goal span')?.textContent ?? null;
+  if (champRun()) {
+    const dates = championDates();
+    if (titleOf(w)?.holder) return `${dates[0]} · ${barsOf(FIRST_CHAMPION, w).defenseStars} official stars needed`;
+    return dates[0] ?? 'No crowning date left.';
+  }
+  if (beltRun()) {
+    const wk = beltNext(now).week, holder = titleOf(w)?.holder;
+    return holder ? milestone(wk, `${goalMoney(VACANT_BELT.houseGate)} gate · ${nameOf(holder)} needs ${VACANT_BELT.starPower} Star Power`)
+      : milestone(wk, 'Crown a champion');
+  }
+  if (tvRun()) {
+    const tv = w.tv;
+    if (!tv || tv.status === 'renewed' || tv.status === 'passed') return tvGateText(now);
+    const r = renewalCount(tv, now);
+    return [stationNext(now, tv), r && now >= r.first ? renewalLine(r) : null].filter(Boolean).join(' · ');
+  }
+  if (bidsRun()) return nextBidDate() ?? `${classicDated()} · At least ${goalMoney(classicFloorGate(g.scenario))} at the gate and one TV target`;
+  if (!satRun()) return `${classicDated()} · Feud payoff worth at least ${barsOf(ROAD_TO_DECEMBER, w).blowoffStars} official stars`;
+
+  // Follow a pinned route while open. Outside Easy, without a pick, show all the routes still possible (BACKLOG 95).
+  const sa = satAdvice(), plans = sa?.adv.plans;
+  const pick = satGoalPick({ easy: level() === 'easy', chosen: satChosen(), recommended: sa?.adv.recommended ?? null,
+    open: plans ? { money: plans.money.open, star: plans.star.open, town: plans.town.open } : null });
+  const route = 'all' in pick ? satGoalsLine(satEndingList().filter((e) => pick.all.includes(e.id)).map((e) => e.title))
+    : satGoals().querySelector(`#sat-goal-${pick.one} > span`)?.textContent;
+  return [nextTourDate(), route].filter(Boolean).join(' · ');
+}
+
+/** Keep the sellout ceiling, seats needed and forecast beside Channel 6's September target (I362). */
 function tvGateText(now: number): string {
-  const w = game!.world, goal = barsOf(CHANNEL_SIX, w).houseGate, plain = `Week ${wkNo(CHANNEL_SIX.endWeek)}: the big show grosses ${dollars(goal)} or more`;
+  const w = game!.world, goal = barsOf(CHANNEL_SIX, w).houseGate;
+  const plain = `Gross at least ${goalMoney(goal)} at the Week ${wkNo(CHANNEL_SIX.endWeek)} show. ${nightLabel(CHANNEL_SIX.endWeek, 'Sat')}`;
   if (now > CHANNEL_SIX.endWeek) return plain;
   const night = weekNights(calendarWeek(CHANNEL_SIX.endWeek)).find((x) => x.card === 'big');
   const town = night ? townAtIndex(w, night.townIndex) : undefined;
   if (!town) return plain;
-  const pr = satPriceOf(game!.answers.owner, w.promotion);
-  return gateLead({ week: calendarWeek(CHANNEL_SIX.endWeek).weekOfYear, goal, price: pr, capacity: town.capacity, forecast: saturdayHouse(town, pr)?.house ?? null });
+  const pr = game!.answers.owner ? satPriceOf(game!.answers.owner, w.promotion) : satDraftPrice();
+  return gateLead({ week: CHANNEL_SIX.endWeek, goal, price: pr, capacity: town.capacity, forecast: saturdayHouse(town, pr)?.house ?? null });
 }
+
+function goalRow(text: string, id?: string, state?: 'done' | 'miss'): HTMLElement {
+  return h('div', { class: state === 'miss' ? 'goal miss done' : state ? 'goal done' : 'goal', id },
+    h('i', {}, state === 'miss' ? '✗' : state ? '✓' : '·'), h('span', {}, text));
+}
+
 function goalsPanel(): HTMLElement {
   if (scorecard()) return yearPanel();
-  if (tvRun()) {
-    const tv = game!.world.tv, now = game!.world.week + 1, r = tv ? renewalCount(tv, now) : null;
-    const status = !tv || tv.status === 'pilot' ? (r && tv!.episodes.length ? `: ${renewalStatus(r, now)}` : '') : tv.status === 'renewed' ? ': renewed ✓' : ': it passed ✗';
-    return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
-      h('div', { class: 'goals', id: 'tv-goals' },
-        // Once Channel 6 has answered, the renewal is behind the owner (Version 229): Home and the call lead with the gate.
-        tv?.status === 'renewed' ? h('div', { class: 'goal done', id: 'tv-goal-renewal' }, h('i', {}, '✓'), h('span', {}, 'Channel 6 renewed the show'))
-          : tv?.status === 'passed' ? h('div', { class: 'goal miss done', id: 'tv-goal-renewal' }, h('i', {}, '✗'), h('span', {}, 'Channel 6 passed'))
-          : h('div', { class: 'goal', id: 'tv-goal-renewal' }, h('i', {}, '·'), h('span', {}, `Earn Channel 6's renewal at week ${wkNo(CHANNEL_SIX.decideWeek)}${status}`)),
-        h('div', { class: 'goal', id: 'tv-goal-gate' }, h('i', {}, '·'), h('span', {}, tvGateText(now))),
-        h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `End with more than ${dollars(game!.scenario.startCash)}`))));
-  }
   if (beltRun()) return beltGoals();
   if (satRun()) return satGoals();
   if (bidsRun()) return bidsGoals();
-  if (champRun()) {
-    // Once crowned, the first goal is met and says who; the defense names the champion it's for.
-    const t = titleOf(game!.world), first = t?.lineage[0], holder = t?.holder ?? null;
-    return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
-    h('div', { class: 'goals', id: 'champion-goals' },
-      first ? h('div', { class: 'goal done' }, h('i', {}, '✓'), h('span', {}, `The first champion: ${nameOf(first.holder)}, crowned week ${wkNo(first.won)}`))
-        : h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Crown the first champion (week ${wkNo(FIRST_CHAMPION.crownWeek)}'s show, once the belt is announced)`)),
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Week ${wkNo(FIRST_CHAMPION.defenseWeek)}: a title match rated ${barsOf(FIRST_CHAMPION, game!.world).defenseStars}★ or better (official)${holder ? `, ${nameOf(holder)} defending` : ''}`)),
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `End with more than ${dollars(game!.scenario.startCash)}`))));
+  const g = game!, w = g.world, now = w.week + 1;
+  const title = h('h3', {}, `${runDef().title} · All three`);
+  const cash = goalRow(`Finish above opening cash (${goalMoney(g.scenario.startCash)}).`);
+  if (tvRun()) {
+    const tv = w.tv, r = tv ? renewalCount(tv, now) : null;
+    const by = tv?.decide ?? CHANNEL_SIX.decideWeek, first = by - JUDGED_EPISODES + 1;
+    const goal = `Earn renewal with a ${score2(RENEW_BAR)} average over the last ${countWord(JUDGED_EPISODES)} broadcasts, Weeks ${wkNo(first)}–${wkNo(by)}.`;
+    const answered = tv?.status === 'renewed' || tv?.status === 'passed';
+    const progress = answered ? (tv.status === 'renewed' ? 'Channel 6 renewed the show.' : 'Channel 6 passed.')
+      : r && now >= first ? renewalLine(r) : tv ? stationNext(now, tv) : '';
+    const renewal = goalRow(`${goal} ${progress}`, 'tv-goal-renewal', answered ? (tv.status === 'renewed' ? 'done' : 'miss') : undefined);
+    const gate = goalRow(tvGateText(now), 'tv-goal-gate');
+    return h('section', { class: 'panel' }, title,
+      h('div', { class: 'goals', id: 'tv-goals' }, answered ? [gate, renewal] : [renewal, gate], cash));
   }
-  return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
-    h('div', { class: 'goals' },
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `A blowoff of a feud at ${classicShort()} rated ${barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars}★ or better (the official rating, not the critic's)`)),
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `${Cap(classicShort())} ${houseWords(barsOf(ROAD_TO_DECEMBER, game!.world).houseShare)}`)),
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `End with more than ${dollars(game!.scenario.startCash)}`))));
+  if (champRun()) {
+    const t = titleOf(w), first = t?.lineage[0], dates = championDates();
+    return h('section', { class: 'panel' }, title,
+      h('div', { class: 'goals', id: 'champion-goals' },
+        first ? goalRow(`The first champion: ${nameOf(first.holder)}, crowned Week ${wkNo(first.won)} · ${nightLabel(first.won, first.day)}`, undefined, 'done')
+          : goalRow('Crown the first champion.'),
+        goalRow(`Book a June title defense worth at least ${barsOf(FIRST_CHAMPION, w).defenseStars} official stars. A June title change counts.`),
+        cash),
+      h('ul', { class: 'plain', id: 'champion-schedule' }, dates.map((line) => h('li', {}, line))),
+      !dates.length ? h('p', { class: 'note' }, 'No crowning date left.')
+        : !t?.holder && dates.at(-1) === milestone(FIRST_CHAMPION.defenseWeek, 'Crown') ? h('p', { class: 'note' }, 'No defense after a June crowning.') : null);
+  }
+  const road = roadGoals(w);
+  return h('section', { class: 'panel' }, title,
+    h('div', { class: 'goals', id: 'road-goals' },
+      goalRow(`${road.house} ${nightLabel(ROAD_TO_DECEMBER.endWeek, 'Sat')} · ${classic()}`),
+      goalRow(road.payoff),
+      goalRow(`Finish with more cash than you started with (${goalMoney(g.scenario.startCash)}).`)));
 }
 
 // ---- the year's scorecard (D135 S3) ----------------------------------------------------------------------------------
@@ -9289,11 +9334,11 @@ function headlinerRow(): WeekFacts['headliner'] {
   if (champRun() || beltRun() || tvRun() || satRun() || wk > classicWeek() || !decemberOpen()) return null;
   // Counted as the top bar counts (check 198), except the Classic's own week, which reads This week (final review M3).
   const p = headlinerPlan(), weeks = wk >= classicWeek() ? 0 : classicWeek() - w.week;
-  if (!p) return { label: classic(), weeks, out: null };
+  if (!p) return { label: classicDated(), weeks, out: null };
   if (!headlinerOutOf(p)) return null;
   const why = planCtx().unavailable;
   const gone = why ? departedOf(p.who, why) : [];
-  return { label: classic(), weeks, out: (gone.length ? gone : p.who).map(nameOf).join(' and ') };
+  return { label: classicDated(), weeks, out: (gone.length ? gone : p.who).map(nameOf).join(' and ') };
 }
 /** Why the headliner plan can't run, as the big-date tile says it (`headlinerOut`): a departure only, not a week out. */
 function headlinerOutOf(p: Plan | undefined): string | null {
@@ -9630,13 +9675,14 @@ const knownMark = () => (bidsRun() ? h('p', { class: 'note', id: 'tv-known-mark'
 /** The face goal in one line: who, how many of the towns, the closest short of the mark (Version 226). */
 /** The face goal's name with its mark (Version 226): one wrestler at 45% recognition in 3 towns besides home. */
 function faceGoalName(): string {
-  return `One wrestler at ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}`;
+  const x = barsOf(TV_BIDS, game!.world);
+  return `One wrestler at ${Math.round(x.faceRecognition * 100)}% recognition in ${x.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}`;
 }
 
 function faceGoalLine(): string {
-  const w = game!.world, bar = TV_BIDS.faceRecognition;
+  const w = game!.world, x = barsOf(TV_BIDS, w), bar = x.faceRecognition;
   const p = faceProgress(w.tv?.recognition ?? {}, w.towns.slice(1).map((t) => t.id), bar);
-  return faceLine(p, TV_BIDS.faceTowns, bar, nameOf, (t) => townById(t)?.name ?? t, !blind());
+  return faceLine(p, x.faceTowns, bar, nameOf, (t) => townById(t)?.name ?? t, !blind());
 }
 /** Channel 6's line at the Office (D172): the pilot's start, the station's decision, and the September show. */
 function tvPriorities(): Priority[] {
@@ -10009,12 +10055,14 @@ function beltIntro(): HTMLElement {
 }
 /** The Vacant Belt's goals (D177), each with where it stands. */
 function beltGoals(): HTMLElement {
-  const g = game!, w = g.world, t = titleOf(w), holder = t?.holder ?? null;
-  return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
+  const holder = titleOf(game!.world)?.holder, x = VACANT_BELT;
+  const power = holder ? game!.world.wrestlers[holder]?.starPower : undefined;
+  const now = power === undefined ? '' : ` ${belowLine(power, x.starPower, (n) => String(Math.round(n)), (n) => n.toFixed(1))} now.`;
+  return h('section', { class: 'panel' }, h('h3', {}, `${x.title} · All three`),
     h('div', { class: 'goals', id: 'belt-goals' },
-      h('div', { class: holder ? 'goal done' : 'goal' }, h('i', {}, holder ? '✓' : '·'), h('span', {}, holder ? `A new champion: ${nameOf(holder)}` : `Crown a new champion (April's or May's Saturday, in the main event)`)),
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Week ${wkNo(VACANT_BELT.endWeek)}: May's Saturday grosses ${dollars(VACANT_BELT.houseGate)} or more`)),
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `A champion with Star Power ${VACANT_BELT.starPower} or more${holder ? ` (${nameOf(holder)}: ${spOf(holder)} now)` : ''}`))));
+      goalRow(`Have a champion by the end of the Week ${wkNo(x.endWeek)} show. ${nightLabel(x.endWeek, 'Sat')}${holder ? ` · ${nameOf(holder)} holds the belt` : ''}`, undefined, holder ? 'done' : undefined),
+      goalRow(`Take at least ${goalMoney(x.houseGate)} at that gate.`),
+      goalRow(`Finish the show with a champion at ${x.starPower} Star Power or higher.${now}`)));
 }
 /** The Feuds tab's lead for the Vacant Belt (D177). */
 function beltLead(t: NonNullable<ReturnType<typeof titleOf>>, holder: string | null, now: number): string {
@@ -10061,7 +10109,7 @@ function satMoney(): { dates: number; net: number; without: number } {
 /** The three endings' facts (the text pilot): one source for the opening and for Goals. */
 function satEndingList() {
   const g = game!, x = barsOf(THREE_SATURDAYS, g.world), second = townAtIndex(g.world, x.townIndex);
-  return satEndings({ money: x.money, hall: g.world.towns[0]!.name, without3: (g.scenario.without ?? 0) * 3, endDate: saturdayWords(x.endWeek),
+  return satEndings({ money: x.money, hall: g.world.towns[0]!.name, without3: g.scenario.without === undefined ? undefined : g.scenario.without * x.dates.length, originalPrice: g.scenario.takeoverPrice,
     starGain: x.starGain, starHouse: x.starHouse, town: second?.name ?? 'The second town', townHouse: x.townHouse });
 }
 /** Focus his counter in his block at the Office, as the priority line's link does. */
@@ -10109,11 +10157,10 @@ function satGoals(): HTMLElement {
     money: m.dates ? `${signed(m.net - m.without)} after ${m.dates} date${m.dates === 1 ? '' : 's'}` : null,
     star: best ? `${nameOf(best.id)}: ${gainWords(satGain(best.id))} so far` : null,
     town: there || final?.townIndex === x.townIndex ? [there ? 'a date there' : null, final?.townIndex === x.townIndex ? `${saturdayWords(x.endWeek)} there` : null].filter(Boolean).join(', ') : null };
-  return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
+  return h('section', { class: 'panel' }, h('h3', {}, `${x.title} · Any one in Week ${wkNo(x.endWeek)} · ${nightLabel(x.endWeek, 'Sat')}`),
     h('div', { class: 'goals', id: 'sat-goals' },
       satEndingList().map((e) => h('div', { class: 'goal', id: `sat-goal-${e.id}` }, h('i', {}, '·'),
-        h('span', {}, `${e.title}: ${e.text}`, progress[e.id] ? h('span', { class: 'goal-progress' }, ` (${progress[e.id]})`) : null)))),
-    h('p', { class: 'note' }, 'One is enough.'));
+        h('span', {}, `${e.title}: ${e.text}`, progress[e.id] ? h('span', { class: 'goal-progress' }, ` (${progress[e.id]})`) : null)))));
 }
 /** Three Saturdays' lines at the Office (D192): the counteroffer before his first date, his dates, the last date's ask. */
 /**
@@ -12150,6 +12197,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const rowsNow = orderRows(refsOf(ms), draftsOf(which));
     const boutRow = (m: MatchBooking, i: number): HTMLElement => {
           const slot = positionLabel(i, ms.length);
+          const vacant = belt?.holder === null && carriesTitle(m, belt);
+          const draw = m.finish === 'draw';
           const [a, b] = m.wrestlers;
           const prog = programOf(a, b);
           const canBlow = prog !== null && prog.weeks >= C.BLOWOFF_MIN_WEEKS;
@@ -12168,7 +12217,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
               onclick: () => { openRow = open ? null : { which, key: m.id }; rowChange = null; focusAfter = id('row'); render(); } },
               h('span', { class: 'c-slot slot' }, SLOT_NAMES[slot] ?? slot),
               h('span', { class: 'c-match' },
-                h('span', { class: 'versus' }, name(a), m.plannedWinner === a ? mark('winner', {}, true) : null, h('em', {}, 'vs'), name(b), m.plannedWinner === b ? mark('winner', {}, true) : null),
+                h('span', { class: 'versus' }, name(a), !draw && m.plannedWinner === a ? mark('winner', {}, true) : null, h('em', {}, 'vs'), name(b), !draw && m.plannedWinner === b ? mark('winner', {}, true) : null),
                 // The quiet line: today's badges, the feud, a blowoff in words, and a mark when the warnings above name it.
                 h('span', { class: 'meta' },
                   game!.called?.week === game!.world.week + 1 && game!.called.which === which && game!.called.id === m.id ? h('span', { class: 'badge mine', id: 'call-mark' }, 'your call') : null,
@@ -12191,10 +12240,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
               h('p', { class: 'note bout-files' }, 'Files: ', who(a), ' · ', who(b)),
               h('div', { class: 'bout-fields' },
                 h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
-                  h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
-                    [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
+                  h('select', { id: id('winner'), disabled: draw, 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
+                    draw ? h('option', { value: '' }, 'No winner') : [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
                 h('div', { class: 'c-fin' }, h('label', { class: 'cell-label', for: id('finish') }, 'Finish'),
-              h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => editFinish(x, (e.target as HTMLSelectElement).value as FinishType)) },
+              h('select', { id: id('finish'), 'aria-label': `${label}: finish`, ...(vacant ? { 'aria-describedby': id('vacant-finish') } : {}), onchange: (e: Event) => byId(which, m.id, (x) => editFinish(x, (e.target as HTMLSelectElement).value as FinishType)) },
                 // Under the finishes rules (D207) a time-limit draw too, never on a blowoff; a stipulation keeps its finishes.
                 (game!.world.finishes && !m.blowoff ? ['clean', 'dirty', 'dq', 'draw'] as const : ['clean', 'dirty', 'dq'] as const)
                   .map((f) => ((off) => h('option', { value: f, selected: m.finish === f, disabled: off }, `${f === 'draw' ? 'time-limit draw' : FINISH_WORDS[f]}${off ? ` (not in a ${STIPULATION_RULES[m.stip!].name.toLowerCase()})` : ''}`))(!!m.stip && !STIPULATION_RULES[m.stip].finishes.includes(f))))),
@@ -12214,6 +12263,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
                 h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Title')),
                 off ? whyNote(id('title'), noChamp ? 'Champion isn\'t in this bout' : `Only eligible wrestlers compete for the ${belt.name}`, noChamp ? () => { openRow = { which, key: m.id }; rowChange = id(''); focusAfter = id('swap0'); render(); } : undefined) : null])(
                 !canBeTitleBout(belt, card.kind, m) && !carriesTitle(m, belt), !(belt.eligible && !m.wrestlers.every((x) => belt.eligible!.includes(x)))) : null) : null),
+              vacant ? h('p', { class: 'note', id: id('vacant-finish') }, VACANT_FINISH) : null,
               h('div', { class: 'row bout-acts' },
                 h('button', { class: 'ghost', id: id('change'), 'aria-expanded': String(changing), 'aria-controls': id('extra'), 'aria-label': `${label}: ${changing ? 'close' : 'swap or move'}`,
                   onclick: () => { rowChange = changing ? null : id(''); focusAfter = id('change'); render(); } }, ic(changing ? 'back' : 'edit', 13), changing ? 'Close' : 'Change'),
@@ -12617,6 +12667,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const call = ask(askFor('pairing', s)), minCall = ask(askFor('minutes', s));
       // On the call (BACKLOG 78) the marks are his proposed main event's winner and finish, or the player's own plan.
       const callMain = b.call ? base.matches.at(-1) : undefined, planned = callMain ? planOf(callMain) : null;
+      // The call keeps the title mark on the proposed card. A fresh build gives the vacant belt to its
+      // highest eligible pairing (withTitleMatch). Leave it open while any higher slot is still unknown.
+      const belt = bookingBelt(titleOf(game!.world), d.view);
+      const eligible = (wrestlers: typeof pair) => canBeTitleBout(belt, base.kind, { wrestlers });
+      const vacant = belt?.holder === null && (b.call
+        ? !!callMain && carriesTitle(callMain, belt)
+        : eligible(pair) && b.slots.slice(0, b.active).every((slot) => slot?.wrestlers && !eligible(slot.wrestlers)));
       const markText = !b.call ? 'booker\'s call' : planned ? 'your plan' : `${bookerName()}'s call`;
       // Off the call, the main event's marks are still his call's for the pair he called (audit pass 3).
       const asked = callMain ? null : bookersMarks(b.active, pair as [string, string], base.matches.at(-1), call);
@@ -12795,7 +12852,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         step(1, 'step-winner', 'Winner', s.finish !== 'draw', 'None: a draw goes to the time limit with both still standing.', winnerOpts, winWhy),
         stipStep,
         note ? h('p', { class: 'note pick-note', id: 'pick-note', role: 'status' }, note) : null,
-        h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, stipStep && !b.call ? '3' : '2'), 'Finish'),
+        h('fieldset', { class: 'bout-step', id: 'step-finish', ...(vacant ? { 'aria-describedby': 'vacant-finish' } : {}) }, h('legend', {}, h('span', { class: 'step-n' }, stipStep && !b.call ? '3' : '2'), 'Finish'),
+          vacant ? h('p', { class: 'note', id: 'vacant-finish' }, VACANT_FINISH) : null,
           finishTable, ((u) => (u ? whyNote('step-finish', u[0], u[1]) : null))(fopts.map((o) => (o.enabled || !o.why ? null : unlock(o.why, 'finish'))).find(Boolean) ?? null),
           blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
           ((f) => (f ? h('p', { class: 'note', id: 'fit-finish' }, `${fitWords(f, name)}, whichever finish you choose, if they both work it together.`) : null))(pairFit(d.view, pair))),
@@ -16323,36 +16381,52 @@ function accountantReport(): HTMLElement | null {
     h('p', { class: 'acct-sign' }, 'The accountant'));
 }
 
+/** The gate is measured at the price when the letters came, even if the player has since repriced Saturday. */
+function bidsTargets() {
+  const g = game!, x = barsOf(TV_BIDS, g.world), sc = g.scenario, hall = bidsHall();
+  const at = sc.classicLine && hall ? ` (${hall.capacity.toLocaleString('en-US')} at ${price(sc.classicLine / hall.capacity)})` : '';
+  return {
+    required: `Required in Week ${wkNo(x.endWeek)} · ${nightLabel(x.endWeek, 'Sat')}`,
+    floor: sc.classicLine === undefined ? 'The Classic must run.' : `${goalMoney(classicFloorGate(sc))} · Match or beat the gate from a full house at the price when the letters came${at}.`,
+    also: 'Also meet one target by the Classic',
+    money: `Net at least ${goalMoney(x.money)} including the net from guaranteed future weeks.`,
+    market: `Draw at least ${x.marketHouse.toLocaleString('en-US')} on a Saturday in ${g.world.market?.name ?? 'the new market'}.`,
+  };
+}
+
 /** The takeover's letter (D197): the renewed telecast, the two offers, the endings and the Classic's line. */
 function bidsIntro(): HTMLElement {
-  const g = game!, b = g.world.bids, hall = bidsHall(), mk = g.world.market;
-  const at = classicLine() && hall ? Math.round(classicLine() / hall.capacity) : 0;
+  const g = game!, b = g.world.bids, mk = g.world.market, targets = bidsTargets();
   return h('div', { id: 'intro-bids' },
     h('p', {}, `Channel 6 renewed your Saturday telecast, and it runs on past the Classic. Now two networks have written for it, and their letters are on the desk:`),
     b ? h('ul', { class: 'plain', id: 'intro-offers' }, b.offers.map((o) => h('li', {}, h('b', {}, `${Cap(o.name)}. `),
       `${o.slot.label}, ${o.slot.bouts === 2 ? 'two bouts and an interview' : 'one bout and an interview'}, on ${o.stations.length} stations, ${o.weeks} weeks guaranteed at ${dollars(o.fee)} a week.${o.stations.some((s) => mk && (s.reach[mk.id] ?? 0) > 0) ? ` One of them reaches ${mk!.name}, where you've never run.` : ''}`))) : null,
-    b ? h('p', {}, `Answer by the end of week ${wkNo(b.deadline)}: take one, counter one term on one of them first, or stay with Channel 6. Whoever carries the show, its towns learn the faces on it, and a result settled on the air is a rematch they've seen for free.`) : null,
-    h('p', {}, 'Any one of three endings wins, judged at the Classic:'),
+    b ? h('p', {}, `Answer by the end of Week ${wkNo(b.deadline)} (${nightLabel(b.deadline, 'Sat')}): take one, counter one term on one of them first, or stay with Channel 6. Whoever carries the show, its towns learn the faces on it, and a result settled on the air is a rematch they've seen for free.`) : null,
+    h('p', { id: 'intro-classic' }, h('b', {}, targets.required), ` · ${targets.floor}`),
+    h('p', {}, h('b', {}, targets.also)),
     h('ul', { class: 'plain', id: 'intro-endings' },
-      h('li', {}, h('b', {}, 'Money. '), `The office nets ${dollars(barsOf(TV_BIDS, game!.world).money)} over the run, counting the deal's guaranteed weeks after it.`),
+      h('li', {}, h('b', {}, 'Money. '), targets.money),
       h('li', {}, h('b', {}, 'A face across the towns. '), `${faceGoalName()}.`),
-      h('li', {}, h('b', {}, 'A new market. '), `A Saturday in ${mk?.name ?? 'a new city'} draws ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')}.`)),
-    h('p', { id: 'intro-classic' }, `And every ending needs the Classic to gross ${dollars(classicLine())}: a full ${hall?.name ?? 'home'} house at today's ${price(at)}. Each clean result the air shows of a pairing takes ${Math.round(GIVEN_CLEAN * 100)}% off what it draws at the Classic, a dirty one ${Math.round(GIVEN_DIRTY * 1000) / 10}%, up to ${Math.round(GIVEN_CAP * 100)}%.`),
+      h('li', {}, h('b', {}, 'A new market. '), targets.market)),
+    h('details', {}, h('summary', {}, 'What a rematch on TV costs'), `Each clean result the air shows of a pairing takes ${Math.round(GIVEN_CLEAN * 100)}% off what it draws at the Classic, a dirty one ${Math.round(GIVEN_DIRTY * 1000) / 10}%, up to ${Math.round(GIVEN_CAP * 100)}%.`),
     h('blockquote', { class: 'advice', id: 'intro-booker' }, bookerFace(), h('p', {}, '“The hour has room to bring a new face along. The late show has the city. Whichever you take, don\'t give them December\'s main event for nothing.”'), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)));
 }
 
 /** The bids' goals (D197), each with where it stands. */
 function bidsGoals(): HTMLElement {
-  const g = game!, w = g.world, sc = g.scenario, b = w.bids, mk = w.market;
-  const after = afterRunOf(w.tv, TV_BIDS.endWeek), run = (w.promotion?.cash ?? 0) - sc.startCash, net = run + after.net;
-  const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
-  return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
+  const g = game!, w = g.world, sc = g.scenario, x = barsOf(TV_BIDS, w);
+  const after = afterRunOf(w.tv, x.endWeek), net = (w.promotion?.cash ?? 0) - sc.startCash + after.net;
+  const weeks = after.weeks ? `, including ${after.weeks} guaranteed week${after.weeks === 1 ? '' : 's'}` : '';
+  const played = marketPlayed(), market = g.answers.owner?.bids?.market ?? w.bids?.market?.week;
+  const booked = !market ? 'None booked.' : milestone(market, played ? `Drew ${played.house.toLocaleString('en-US')}` : market <= w.week ? 'No show' : 'Booked');
+  const targets = bidsTargets();
+  return h('section', { class: 'panel' }, h('h3', {}, `${x.title} · ${targets.required}`),
     h('div', { class: 'goals', id: 'bids-goals' },
-      h('div', { class: 'goal', id: 'bids-goal-money' }, h('i', {}, '·'), h('span', {}, `Money: ${dollars(barsOf(TV_BIDS, game!.world).money)} net over the run, guaranteed weeks counted (${signed(net)} so far${after.weeks ? `, ${after.weeks} guaranteed weeks in it` : ''})`)),
-      h('div', { class: 'goal', id: 'bids-goal-face' }, h('i', {}, '·'), h('span', {}, `A face: one wrestler needs ${Math.round(TV_BIDS.faceRecognition * 100)}% recognition in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}. ${faceGoalLine()}`)),
-      h('div', { class: 'goal', id: 'bids-goal-market' }, h('i', {}, '·'), h('span', {}, `A new market: ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')} at a Saturday in ${mk?.name ?? 'the new market'}${b?.market ? ((pl) => (pl ? ` (week ${wkNo(pl.week)}: drew ${pl.house.toLocaleString('en-US')})` : ` (week ${wkNo(b.market!.week)})`))(marketPlayed()) : ' (none booked)'}`)),
-      h('div', { class: 'goal', id: 'bids-goal-house' }, h('i', {}, '·'), h('span', {}, `And for any of them: the Classic grosses ${dollars(classicFloorGate(sc))}`))),
-    h('p', { class: 'note' }, 'One ending is enough, with the Classic\'s gate.'));
+      goalRow(targets.floor, 'bids-goal-house'),
+      h('h4', {}, targets.also),
+      goalRow(`${targets.money} ${net > 0 ? '+' : ''}${goalMoney(net)} so far${weeks}.`, 'bids-goal-money'),
+      goalRow(`Get one wrestler to ${Math.round(x.faceRecognition * 100)}% recognition in ${countWord(x.faceTowns)} other towns outside ${bidsHall()?.name ?? 'home'}. ${faceGoalLine()}`, 'bids-goal-face'),
+      goalRow(`${targets.market} ${booked}`, 'bids-goal-market')));
 }
 
 /**

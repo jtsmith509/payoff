@@ -143,13 +143,15 @@ export const courierVisitorLine = (who: string, k: number, of: number, town: str
 export const courierAfterLine = (who: string, town: string, attendance: number, withHim: number): string =>
   `The first house without ${who}: ${n(attendance)} in ${town}, against ${n(withHim)} a Saturday during the tour.`;
 
-/** The facts the three endings are written from (the text pilot): money in cents, the date as the calendar says it. */
-export interface SatEndingFacts { money: number; hall: string; without3: number; endDate: string; starGain: number; starHouse: number; town: string; townHouse: number }
+/** Both money and the takeover price are in cents. Older saves can lack the original ticket price. */
+export interface SatEndingFacts { money: number; hall: string; without3: number | undefined; originalPrice: number | undefined; starGain: number; starHouse: number; town: string; townHouse: number }
+const originalHouses = (f: SatEndingFacts): string => f.without3 === undefined ? ''
+  : ` Three full houses${f.originalPrice ? ` at $${(f.originalPrice / 100).toFixed(2)}` : ''} net ${dollars(f.without3)}.`;
 /** The three endings, written once for the opening and for Goals (TEXT-PLAN §1): title, then the condition. */
 export const satEndings = (f: SatEndingFacts): Array<{ id: 'money' | 'star' | 'town'; title: string; text: string }> => [
-  { id: 'money', title: 'The money', text: `${dollars(f.money)} over three full ${f.hall} houses without the star (${dollars(f.without3)})` },
-  { id: 'star', title: 'A local star', text: `a local who faced the star headlines ${f.endDate}, Star Power +${f.starGain}, before ${n(f.starHouse)}` },
-  { id: 'town', title: f.town, text: `one of the star's dates there, then ${f.endDate} there, ${n(f.townHouse)} or more` },
+  { id: 'money', title: 'The money', text: `After the visitor’s cut, beat three full ${f.hall} houses at the original price by at least ${dollars(f.money)}.${originalHouses(f)}` },
+  { id: 'star', title: 'A local star', text: `Have a local who faced the visitor gain at least ${f.starGain} Star Power since takeover and headline the return before ${n(f.starHouse)} or more.` },
+  { id: 'town', title: f.town, text: `Run one of the visitor’s dates in ${f.town} and draw at least ${n(f.townHouse)} there on the return.` },
 ];
 
 /**

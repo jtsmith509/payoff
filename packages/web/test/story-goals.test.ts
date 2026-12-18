@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { NEW_GAME } from '../src/scenarios';
+import { bidsNext, championSchedule, goalMoney, roadGoals, stationNext, VACANT_FINISH } from '../src/story-goals';
+
+describe('story goals in play', () => {
+  it('reads both December requirements from the run, including a legacy house share', () => {
+    expect(roadGoals(NEW_GAME)).toEqual({
+      house: 'Sell out the Week 51 Classic.',
+      payoff: 'Book a feud payoff rated at least 3.25 official stars on that card.',
+    });
+    expect(roadGoals({})).toEqual({
+      house: 'Fill at least 90% of the house at the Week 51 Classic.',
+      payoff: 'Book a feud payoff rated at least 4 official stars on that card.',
+    });
+    expect(roadGoals({ halls: true, admission: true }).house).toContain('85%');
+  });
+
+  it('keeps odd cents on cash thresholds and signs losses with the minus sign', () => {
+    expect(goalMoney(123400)).toBe('$1,234');
+    expect(goalMoney(123401)).toBe('$1,234.01');
+    expect(goalMoney(-1)).toBe('−$0.01');
+  });
+
+  it('dates the commission, a chosen crowning and the real defense separately', () => {
+    expect(championSchedule({ now: 14 })).toEqual([
+      'Week 17 · Announce · Sat. April 26',
+      'Week 21 · Crown · Sat. May 24',
+      'Week 25 · Defend · Sat. June 21',
+    ]);
+    expect(championSchedule({ now: 15, crown: 17 })[0]).toBe('Week 17 · Crown · Sat. April 26');
+    expect(championSchedule({ now: 22, crown: 21, holder: 'The Shining Light' }))
+      .toEqual(['Week 25 · Defend · Sat. June 21 · The Shining Light defending']);
+  });
+
+  it('never sends players back to a missed date or promises a defense after a late crowning', () => {
+    expect(championSchedule({ now: 18 })[0]).toMatch(/^Week 18 · Announce/);
+    expect(championSchedule({ now: 22, crown: 21 })).toEqual(['Week 25 · Crown · Sat. June 21']);
+    expect(championSchedule({ now: 18, crown: 25 })).toEqual(['Week 25 · Crown · Sat. June 21']);
+    expect(championSchedule({ now: 25 })).toEqual([]);
+  });
+
+  it('follows Channel 6 from the letter through the trial to the decision', () => {
+    const dates = { offered: 12, from: 14, decide: 26 };
+    expect(stationNext(1, dates)).toMatch(/Week 12.*station writes.*March 17/i);
+    expect(stationNext(13, dates)).toMatch(/Week 14.*first broadcast.*April 5/i);
+    expect(stationNext(14, dates)).toMatch(/Ratings start counting in Week 21\. · Sat\. May 24/);
+    expect(stationNext(20, dates)).toContain('Ratings start counting in Week 21.');
+    expect(stationNext(21, dates)).toMatch(/Week 26.*renewal.*June 28/i);
+    expect(stationNext(21, { ...dates, decide: 27 })).toContain('Week 22');
+  });
+
+  it('moves from the letters to a booked market and then to the mandatory Classic', () => {
+    expect(bidsNext(40, 41, null, 'Port Adair')).toContain('Week 41 · Answer the letters · Sat. Oct. 11');
+    expect(bidsNext(41, null, 45, 'Port Adair')).toBe('Week 45 · Port Adair · Sat. Nov. 8');
+    expect(bidsNext(46, null, 45, 'Port Adair')).toBeNull();
+  });
+
+  it('gives every vacant-title finish, draws included, without naming a loser', () => {
+    expect(VACANT_FINISH).toBe('A clean or dirty win takes the belt. A DQ, draw or no contest leaves it vacant.');
+  });
+});
