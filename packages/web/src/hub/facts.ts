@@ -1,4 +1,5 @@
 /** Plain types the game hub's frame reads. No logic: main.ts gathers these, the view models in this folder decide from them. */
+import type { UnderpayFix } from '../underpay-copy';
 import type { RoadCrowd } from '../crowd-scope';
 
 export type View = 'home' | 'card' | 'roster' | 'feuds' | 'circuit' | 'books' | 'inbox' | 'office';
@@ -27,10 +28,10 @@ export interface WeekFacts {
   /** Who is short on pay (`sore`: past the grace weeks, Loyalty slipping), the champion marked. */
   /**
    * The underpaid, each with what can be done about it now (copy audit §1, Version 231), as the Inbox letter's slip says it:
-   * a raise at the Office, a raise already drafted, the renewal when the deal ends too soon for a raise, or nothing. Absent
+   * a raise now, an approved raise, the next Office or renewal, or nothing. Absent
    * reads as a raise.
    */
-  underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean; state?: 'raise' | 'raised' | 'renewal' | 'none'; renewalWeek?: string }>;
+  underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean; state?: NonNullable<UnderpayFix> | 'none'; renewalWeek?: string }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
   pricesKept: boolean;                  // the promoter answered the price letter with Keep: no call for it (final review)
   /** The Classic's headliner row: week 40+ with no plan, or the plan's wrestler out (`out`, their name). */

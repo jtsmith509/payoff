@@ -22,8 +22,8 @@ describe('deskLetters', () => {
     expect(l).toMatchObject({ key: 'renewal:k1', kind: 'renewal', waiting: true, owed: true, stamp: null });
     // the memo doesn't promise terms it can't keep: renewing is at the wrestler's ask, on the slip below
     expect(JSON.stringify(l!.paper)).not.toMatch(/as it stands/);
-    expect(JSON.stringify(l!.paper)).toMatch(/Sid Tully's contract is up this week\. The ask and my advice are on the slip below\./);
-    expect(l!.paper).toMatchObject({ kind: 'memo', from: 'Stan Colter', re: "Sid Tully's contract is up", date: 'March 3, 1952' });
+    expect(words(l!.paper)).not.toMatch(/The ask and my advice|slip below/);
+    expect(l!.paper).toMatchObject({ kind: 'memo', from: 'Stan Colter', re: 'Sid Tully · Contract up this week', date: 'March 3, 1952' });
   });
 
   it('two renewals: the answered one stamped, the next waiting', () => {
@@ -46,6 +46,13 @@ describe('deskLetters', () => {
     expect(l).toMatchObject({ waiting: false, stamp: 'PAID' });
   });
 
+  it('gives the Weasel a dated personal letter with one signature and no invented demand in dollars', () => {
+    const [l] = deskLetters(x({ underpaid: [{ key: 'underpaid:w1', names: [{ id: 'w1', name: 'The Weasel', raisable: true, raised: false }] }] }));
+    expect(l!.paper).toMatchObject({ kind: 'letter', date: base.date, salutation: 'Boss,', paragraphs: ['You know what I draw. I want a raise.'],
+      signature: 'The Weasel', signer: '', close: '', inside: [], letterhead: { name: '' } });
+    expect(words(l!.paper)).not.toMatch(/\$/);
+  });
+
   it('underpaid optional: waiting until every raisable name is raised', () => {
     const one = (raised: boolean) => deskLetters(x({ underpaid: [{ key: 'underpaid:w1', names: [{ id: 'w1', name: 'Al Vance', raisable: true, raised }] }] }))[0]!;
     expect(one(false)).toMatchObject({ kind: 'underpaid', waiting: true, owed: false, stamp: null });
@@ -60,9 +67,18 @@ describe('deskLetters', () => {
   it('grouped underpaid: one letter from the dressing room', () => {
     const names = ['A', 'B', 'C'].map((n) => ({ id: n, name: n, raisable: true, raised: false }));
     const [l] = deskLetters(x({ underpaid: [{ key: 'underpaid', names }] }));
-    expect(l!.paper).toMatchObject({ kind: 'letter', from: 'The dressing room', subject: 'About our pay' });
+    expect(l!.paper).toMatchObject({ kind: 'letter', from: 'The dressing room', subject: 'About our pay', paragraphs: ['A, B and C are working below the going rate.'] });
     const [s] = deskLetters(x({ underpaid: [{ key: 'underpaid:A', names: names.slice(0, 1) }] }));
-    expect(s!.paper).toMatchObject({ kind: 'letter', from: 'A', subject: 'About my pay' });
+    expect(s!.paper).toMatchObject({ kind: 'letter', from: 'A', subject: 'About my pay', paragraphs: ['I want a raise.'] });
+  });
+
+  it('stamps only the number raised when another member must wait for a renewal', () => {
+    const names = [{ id: 'a', name: 'Ann', raisable: true, raised: true }, { id: 'b', name: 'Bea', raisable: false, raised: false }];
+    const [l] = deskLetters(x({ underpaid: [{ key: 'underpaid', names }] }));
+    expect(l).toMatchObject({ waiting: false, stamp: '1 RAISED' });
+    names[1]!.raisable = true;
+    const [waiting] = deskLetters(x({ underpaid: [{ key: 'underpaid', names }] }));
+    expect(waiting).toMatchObject({ waiting: true, stamp: null });
   });
 
   it('prices: Stan says what he changed; kept and changed stamp it', () => {

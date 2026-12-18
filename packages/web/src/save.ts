@@ -187,6 +187,8 @@ function checkReport(r: unknown, k: number): void {
     }
   }
   // An item's paper (Parking lot 73) is optional (older reports have only the text) but must be whole when present.
+  if (r.payLetters !== undefined && !(isArr(r.payLetters) && r.payLetters.every((group) => isArr(group) && group.length
+    && group.every((p) => isObj(p) && isStr(p.id) && isStr(p.name) && typeof p.raised === 'boolean')))) throw bad('a pay letter');
   for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body) || (it.paper !== undefined && !isPaper(it.paper))) throw bad('an inbox item');
   for (const c of r.cancelled as unknown[]) if (!isStr(c)) throw bad('a cancelled show');
   for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || !FEUD_END_HOWS.includes(f.how as never)) throw bad('an ended feud');

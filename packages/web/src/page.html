@@ -205,6 +205,8 @@ td:first-child, th:first-child { padding-left: 0; } td:last-child, th:last-child
 .field select, .field input[type="number"], .field input[type="search"] { width: 100%; min-width: 0; }
 .fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 ul.plain { padding-left: 18px; display: grid; gap: 3px; }
+.raise-fix button.chip { min-height: 44px; min-width: 44px; max-width: 100%; white-space: normal; }
+.raise-fix, .raise-cost { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 ul.plain.underpaid { list-style: none; padding-left: 0; gap: 6px; }
 
 /* ---- the in-game header: territory, week, next show, cash ---- */

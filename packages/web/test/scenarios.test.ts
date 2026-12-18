@@ -260,7 +260,9 @@ describe('the year\'s facts and the year-end checkpoint (D135 S1)', () => {
   });
   it('archives a week for a long run: every bout\'s result and the money kept, the inbox and forecasts dropped; the last 8 stay whole', () => {
     const full = { ...rep(51, { plans: [{ text: 'p', met: true, why: 'w' }], decisions: [{ text: 'd' }] }), items: [{ masthead: 'm', headline: 'h', body: 'b'.repeat(500) }], forecast: { price: 150 } } as WeekReport;
+    full.payLetters = [[{ id: 'w', name: 'The Weasel', raised: false }]];
     const a = archiveWeek(full);
+    expect(a.payLetters).toBeUndefined();
     expect(a).toMatchObject({ archived: true, week: 51, cashAfter: 5150, items: [], plans: [{ text: 'p' }], decisions: [{ text: 'd' }] });
     expect(a.forecast).toBeUndefined();
     expect(a.nights.map((n) => n.matches.map((m) => [m.a, m.b, m.official]))).toEqual([[['A', 'B', 2.5], ['C', 'D', null]], [['E', 'F', 3], ['G', 'H', 4.25]]]);

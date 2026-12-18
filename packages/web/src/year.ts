@@ -180,7 +180,7 @@ export const FULL_WEEKS = 8;
 export type ArchivedWeek = WeekReport & { archived: true };
 /** A full week's report, archived. */
 export function archiveWeek(rep: WeekReport): ArchivedWeek {
-  const { items: _items, forecast: _forecast, ...rest } = rep;
+  const { items: _items, payLetters: _payLetters, forecast: _forecast, ...rest } = rep;
   return {
     ...rest, items: [], archived: true,
     nights: rep.nights.map((n) => ({ ...n, matches: n.matches.map(({ id, tiredAfter: _t, ...m }) => n.crew && n.kind !== 'loop' && id ? { ...m, id } : m) })),

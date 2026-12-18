@@ -1155,7 +1155,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.keyboard.press('Escape');
     const summary = await page.textContent('#talent-summary');
     const signed = week.match(/sign (.+?)(?: ·|\.$)/)?.[1] ?? '?';
-    const counts0 = /^No roster changes · (\d+ on the roster, \d+ free agents?)$/.exec(none0)?.[1];
+    const counts0 = /^(\d+ on roster · \d+ free agents?)$/.exec(none0)?.[1];
     check(!!counts0 && firstAgent.startsWith('sign-') && summary.startsWith(`Signing ${signed}`) && !/Releasing/.test(summary) && summary.endsWith(` · ${counts0}`) && /scouts/.test(locked) && !(await page.$('#hire-list')),
       `signing on the Talent screen shows in the Office's summary; other promotions are locked (${none0.trim()} | ${summary.trim()})`);
     await toWeek(page);
@@ -5818,7 +5818,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }), fallbacks: s.rebuilt?.fallbacks ?? null, economy: s.world.economy ?? null }; });
-    check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /contract is up/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
+    check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && / · Contract up this week/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
       && panel.help && /^Payroll at the ask: (\$[\d,]+ a week (less|more)|no change)/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
       && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
       && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
@@ -6193,6 +6193,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The next week opens on the call (BACKLOG 78); the roster's deal buttons show with the Office open.
     if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
     const inbox = await viewText(page, 'inbox');
+    const earlier = await page.evaluate(() => [...document.querySelectorAll('#inbox-desk .paper-letter')].filter((p) =>
+      p.querySelector('.date-line')?.textContent === 'September 29, 1952' && p.querySelector('.signature')?.textContent === 'The Weasel' && p.querySelector('.reply-stamp') && !p.querySelector('button')).length);
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
     await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
@@ -6203,7 +6205,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /^Raise to /.test(before?.fold ?? '') && /a week on the payroll, for a year/.test(before?.cost ?? '') && office === 'true'
       && !/raise/i.test(bar0) && pressed === 'true' && /^Raise /.test(bar1)
       && /has a new contract: \$[\d,]+ a week .* up from \$[\d,]+\. That settles/.test(inbox)
-      && after && !after.mark && !after.button && after.release && money(after.deal) > money(before.deal),
+      && earlier === 1 && after && !after.mark && !after.button && after.release && money(after.deal) > money(before.deal),
       `Raise re-signs the stale star at his worth, from the mark's fold (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; office ${office}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new contract[^.]*\./.exec(inbox)?.[0]})`);
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
@@ -8294,7 +8296,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const dev = await develop('develop'), mix = await develop('mixed');
     check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.toUpperCase().includes(`A better-working pair on top: ${ra} and ${rb} should have the best match on the card.`.toUpperCase())
       && ring.run && feud.run
-      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`) && /^No roster changes/.test(mix.summary)
+      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`) && /^\d+ on roster · \d+ free agents?$/.test(mix.summary)
       && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
       && ring.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart 50: an ordinary crowd'
       && [ring, feud, dev, mix].every((r) => r.errors.length === 0),
@@ -11069,7 +11071,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 159. Underpaid settles from the mark (2026-12-11): at the Office the Underpaid list names the stale star with a Raise;
   // raised there and undone from the mark's fold, all three controls agree and the bar has no raise; raised again from
-  // the fold and the Office confirmed, a mark seen during the cards step offers no button: his says he's being raised,
+  // the fold and the Office confirmed, a mark seen during the cards step can edit the approved raise,
   // any other says how it can be settled.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -11102,9 +11104,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
     await allColumns(page);
-    const marks = await page.$$eval('#view-roster details.short-mark', (ds) => ds.map((d) => { d.open = true; return { id: d.id.replace(/^short-/, ''), button: !!d.querySelector('[id^="raise-fold-"]'), text: d.textContent }; }));
-    check(!!who && /Raising/.test(raised) && states.length === 2 && states.every((s) => s === 'false') && officeState === 'false' && !/raise/i.test(bar)
-      && marks.every((m) => !m.button && (m.id === who ? /Raising him this week: the new deal starts when the week runs/ : /at the start of next week|settle it at the renewal/).test(m.text)),
+    const marks = await page.$$eval('#view-roster details.short-mark', (ds) => ds.map((d) => { d.open = true; return { id: d.id.replace(/^short-/, ''), button: !!d.querySelector('[id^="raise-fold-"]'), undo: !!d.querySelector('[id^="raise-undo-"]'), text: d.textContent }; }));
+    check(!!who && /Raise approved · Starts when the week runs/.test(raised) && states.length === 2 && states.every((s) => s === 'false') && officeState === 'false' && !/raise/i.test(bar)
+      && marks.some((m) => m.id === who && m.undo && /Raise approved · Starts when the week runs/.test(m.text))
+      && marks.every((m) => m.undo || m.button || /Revisit next week|Renewal in Week/.test(m.text)),
       `Underpaid settles from the mark (listed ${JSON.stringify(listed)}; raised "${raised.slice(0, 80)}"; after undo ${JSON.stringify(states)} / office ${officeState}; bar "${bar}"; cards-step marks ${JSON.stringify(marks).slice(0, 300)})`);
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
@@ -15631,7 +15634,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const opens = seen.map((w) => w.calls.map((c) => c.open).filter(Boolean));
     const grouped = seen.flatMap((w) => w.calls.filter((c) => c.key === 'underpaid'));
     check(seen.length >= 5 && sats.length >= 1 && sats.every((w) => w.chips.take && /^Forecast for (4 nights|\d of 4 towns)$/.test(w.chips.crowd?.[0] ?? '') && / paid$/.test(w.chips.crowd[1]))
-      && opens.every((ids) => new Set(ids).size === ids.length) && grouped.every((c) => c.open === 'call-open-underpaid' && /^[A-Z][a-z]+ wrestlers want more money$/.test(c.name))
+      && opens.every((ids) => new Set(ids).size === ids.length) && grouped.every((c) => c.open === 'call-open-underpaid' && /^[A-Z][a-z]+ wrestlers below market rate$/.test(c.name))
       && seen.every((w) => w.calls.filter((c) => c.key.startsWith('underpaid')).length <= 2)
       && seen.every((w) => !w.office.some((n) => /visitor/i.test(n)) || w.sats.some((x) => x >= w.ww + 1)) && seen.some((w) => w.office.some((n) => /visitor/i.test(n)))
       && words.feuds.length > 0 && !/December/.test(words.feuds) && !!words.cash && !/you need more than|Finish above/.test(words.cash) && errors.length === 0,
@@ -16300,7 +16303,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await continueRun(page);
     await page.raw.waitForSelector('[data-week-button]', { timeout: 120000 });
     await page.click('#tab-inbox');
-    const after = await page.evaluate(() => [...document.querySelectorAll('#inbox-earlier .mail-row')].map((r) => r.textContent).find((t) => /contract is up/.test(t)) ?? '');
+    const after = await page.evaluate(() => [...document.querySelectorAll('#inbox-earlier .mail-row')].map((r) => r.textContent).find((t) => / · Contract up this week/.test(t)) ?? '');
     await ctx.close();
     // the refusal of check 75's path (Calder's DQ loss in the loop main event, week 43)
     const r = await fresh(browser);
@@ -16313,7 +16316,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await runCards(r.page);
     await r.page.waitForSelector('#refusal-pay', { timeout: 60000 });
     const refusal = await r.page.evaluate(() => ({ slip: !!document.querySelector('#reply-refusal #refusal-pay'), panel: !!document.querySelector('dialog.panel[open] #refusal-pay'), inbox: !!document.querySelector('#view-inbox'),
-      paper: document.querySelector('#reply-refusal')?.closest('article.paper')?.classList.contains('paper-slip') ?? false,
+      where: document.querySelector('#refusal-where')?.textContent, paper: document.querySelector('#reply-refusal')?.closest('article.paper')?.classList.contains('paper-slip') ?? false,
       // the reply is the desk's typed slip, not the phone message's capitals (final review)
       caps: ((st) => `${st?.textTransform}/${st?.letterSpacing}`)(document.querySelector('#reply-refusal') ? getComputedStyle(document.querySelector('#reply-refusal')) : null) }));
     await r.page.raw.click('#refusal-pay');
@@ -16324,7 +16327,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await r.ctx.close();
     // Focus stays on the paper: landing on the letter, and after answering on its slip (final review).
     const onPaper = (x) => /^inbox-/.test(x ?? '') && !/^inbox-(waiting|earlier|rows|desk|pile|masthead|file-)/.test(x ?? '');
-    check(/contract is up/.test(at.first) && /Answer owed/.test(at.owed) && at.open && at.accept && !at.panel && /RENEWED/.test(after) && refusal.slip && !refusal.panel && refusal.inbox && refusal.paper && /Won't do the job/.test(paid)
+    check(/ · Contract up this week/.test(at.first) && /Answer owed/.test(at.owed) && at.open && at.accept && !at.panel && /RENEWED/.test(after) && refusal.slip && !refusal.panel && refusal.inbox && refusal.paper && /planned DQ loss for .+/.test(refusal.where) && /Won't do the job/.test(paid)
       && onPaper(landFocus) && onPaper(acceptFocus) && onPaper(payFocus) && refusal.caps === 'none/normal'
       && errors.length === 0 && r.errors.length === 0,
       `replies on the letters: the renewal answered on the booker's memo and stamped RENEWED after a reload; the refusal on its slip, not a panel; focus on the paper (${JSON.stringify({ at, after, refusal, paid, landFocus, acceptFocus, payFocus, errors, rErrors: r.errors })})`);
@@ -20756,6 +20759,78 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     check(/To the crowning/.test(early) && /To the crowning/.test(late) && /Week 25 · Crown · Sat\. June 21/.test(next) && !errors.length,
       `the countdown follows the chosen date and never promises a defense of a vacant belt (${early}, ${late}, ${errors})`);
+  }
+  // 324. The pay letter follows the same answer from Home, the Inbox and the Roster, stays editable after the Office
+  // closes and stays dated on release. The slip gives the payroll change only at the player's level.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page.raw);
+    await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    const opening = await saved(page);
+    const load = async (g) => {
+      await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload();
+      await continueRun(page);
+      await page.raw.waitForSelector('#home', { timeout: 60000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    };
+    const call = '#business [data-kind="underpaid"]';
+    const who = (await underpaidIds(page))[0];
+    const letter = `#inbox-underpaid_${who}`, raise = `#raise-office-${who}`;
+    const samples = [];
+    for (const [width, level, scheme] of [[320, 'hard', 'dark'], [390, 'easy', 'light'], [430, 'standard', 'dark'], [1280, 'standard', 'light']]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme: scheme });
+      await load({ ...opening, difficulty: level });
+      await page.raw.click(call);
+      await page.raw.waitForSelector(letter);
+      samples.push(await page.$eval(letter, (el) => {
+        const get = (s) => el.querySelector(s)?.textContent ?? '';
+        const button = el.querySelector('button').getBoundingClientRect();
+        return { date: get('.date-line'), signature: get('.signature'), signer: get('.signer'), salutation: get('.salutation'), body: get('.body'),
+          focus: document.activeElement === el, fits: document.documentElement.scrollWidth <= innerWidth && el.scrollWidth <= el.clientWidth,
+          target: Math.min(button.width, button.height), cost: get('.raise-cost'), reply: get('.reply-slip') };
+      }));
+    }
+    const [hard, easy, normal] = samples;
+    check(samples.every((x) => x.date === 'September 29, 1952' && x.signature === 'The Weasel' && !x.signer && !x.reply.includes(x.signature) && x.salutation === 'Boss,' && x.focus
+      && x.fits && x.target >= 44 && x.body === 'You know what I draw. I want a raise.')
+      && /for a year/.test(hard.cost) && !/\$|Estimated value/.test(hard.reply) && /^\+\$[\d,]+ a week/.test(easy.cost)
+      && /^\+\$[\d,]+–\$[\d,]+ a week/.test(normal.cost), `a dated and signed letter with the year's cost at each level (${JSON.stringify(samples)})`);
+    await page.raw.click(raise);
+    const approved = await page.evaluate((s) => ({ focus: document.activeElement?.id, text: document.querySelector(s)?.textContent }), letter);
+    await toWeek(page);
+    const home = await page.textContent(call);
+    await page.click('#confirm-owner');
+    await page.raw.waitForSelector('#home');
+    await page.raw.click(call);
+    const edit = await page.evaluate((s) => document.querySelector(s)?.textContent, raise);
+    if (edit) await page.raw.click(raise);
+    const undone = await page.evaluate(() => document.querySelector('#owner-commit-line')?.textContent);
+    check(approved.focus === raise.slice(1) && /Raise approved · Starts when the week runs/.test(approved.text)
+      && /Raise approved · Starts when the week runs/.test(home) && /Undo/.test(edit) && undone !== undefined && !/raise/i.test(undone),
+      `approval and Undo survive a closed Office (${JSON.stringify({ approved, home, edit, undone })})`);
+    await load(opening);
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    await talentRow(page, who);
+    await page.raw.click(`#release-${who}`);
+    await toWeek(page);
+    const stale = !!(await page.raw.$(call));
+    await page.click('#tab-inbox');
+    const filed = await page.evaluate(([s, b]) => ({ date: document.querySelector(s + ' .date-line')?.textContent, offer: !!document.querySelector(b + ':enabled') }), [letter, raise]);
+    check(!stale && filed.date === hard.date && !filed.offer, `a pending release takes the call off Home and leaves the letter (${stale}, ${JSON.stringify(filed)})`);
+    await load(opening);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await toWeek(page);
+    const waiting = await page.textContent(call);
+    await page.raw.click(call);
+    const waited = await page.$eval('#inbox-desk article:not([hidden])', (el) => ({ text: el.textContent, offer: !!el.querySelector('[id^="raise-office-"]') }));
+    check(/Renewal in Week 45 · Mon\. Nov\. 3/.test(waiting) && /Read letter/.test(waiting) && !waited.offer && /Renewal in Week 45 · Mon\. Nov\. 3/.test(waited.text)
+      && !errors.length, `the waiting call opens the dated renewal notice (${waiting}, ${JSON.stringify(waited)}, ${errors})`);
+    await ctx.close();
   }
   // 326. The first closed week in Road. Keep all 13 wrestlers in the totals with just Radford shown. The same
   // payment is the latest and the largest. The five stops and the best matches name their own towns and dates.

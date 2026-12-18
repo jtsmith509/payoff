@@ -15,7 +15,7 @@ describe('callsFor', () => {
   it('renewal step: one owed renewal call titled with the wrestler', () => {
     const c = callsFor(f({ step: 'renewal', who: 'Sid Tully' }));
     expect(c).toHaveLength(2);
-    expect(c[0]).toMatchObject({ kind: 'renewal', stamp: 'owed', title: 'Renewal — Sid Tully', panel: 'step' });
+    expect(c[0]).toMatchObject({ kind: 'renewal', stamp: 'owed', title: 'Sid Tully · Contract up this week', panel: 'step' });
     expect(c[1]).toMatchObject({ kind: 'call', stamp: 'waiting', line: 'After the deals' });
   });
 
@@ -88,7 +88,7 @@ describe('callsFor', () => {
     const c = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a', true), p('b'), p('c'), p('d', true), p('e'), p('f'), p('g', false, true)] }));
     expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.title, x.line])).toEqual([
       ['underpaid:g', 'G wants a raise', 'The champion is short on pay'],
-      ['underpaid', 'Six wrestlers want more money', 'Two are sore about it, four are short on pay'],
+      ['underpaid', 'Six wrestlers below market rate', 'Two are sore about it, four are short on pay'],
     ]);
     expect(c.find((x) => x.key === 'underpaid')).toMatchObject({ panel: 'office', stamp: 'optional' });
     expect(c.find((x) => x.key === 'underpaid')!.who).toBeUndefined();
@@ -98,17 +98,22 @@ describe('callsFor', () => {
     expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.line])).toEqual([['underpaid:a', 'Sore about the pay']]);
   });
   it('an underpaid row says what can be done now (copy audit §1, Version 231)', () => {
-    const one = (state: 'raise' | 'raised' | 'renewal' | 'none') => callsFor(f({ step: 'run', call: 'called', underpaid: [{ id: 'w', name: 'The Weasel', sore: false, champ: false, state, renewalWeek: '45' }] })).filter((x) => x.kind === 'underpaid');
-    expect(one('renewal').map((x) => [x.title, x.line, callAction(x)])).toEqual([['The Weasel wants a raise', 'Renewal in Week 45', 'Read letter']]);
+    const one = (state: 'raise' | 'raised' | 'renewal' | 'before-office' | 'next-week' | 'none') => callsFor(f({ step: 'run', call: 'called', underpaid: [{ id: 'w', name: 'The Weasel', sore: false, champ: false, state, renewalWeek: '45 · Mon. Nov. 3' }] })).filter((x) => x.kind === 'underpaid');
+    expect(one('renewal').map((x) => [x.title, x.line, callAction(x)])).toEqual([['The Weasel wants a raise', 'Renewal in Week 45 · Mon. Nov. 3', 'Read letter']]);
     expect(one('raise').map((x) => [x.title, x.line, callAction(x)])).toEqual([['The Weasel wants a raise', 'Short on pay', 'Offer raise']]);
-    expect(one('raised').map((x) => [x.title, x.line, callAction(x)])).toEqual([["The Weasel's raise", 'Approved · Starts when the week runs', 'Read letter']]);
+    expect(one('raised').map((x) => [x.title, x.line, callAction(x)])).toEqual([['The Weasel', 'Raise approved · Starts when the week runs', 'Read letter']]);
+    expect(one('next-week')[0]).toMatchObject({ line: 'Revisit next week', act: 'Read letter', letter: 'underpaid:w' });
+    expect(one('before-office')[0]).toMatchObject({ line: 'At the Office after the first decisions', act: 'Read letter' });
     expect(one('none')).toEqual([]);
   });
   it('a group of underpaid offers raises only when one can be given now', () => {
-    const p = (id: string, state: 'raise' | 'renewal' | 'none') => ({ id, name: id.toUpperCase(), sore: false, champ: false, state, renewalWeek: '45' });
+    const p = (id: string, state: 'raise' | 'renewal' | 'raised' | 'none') => ({ id, name: id.toUpperCase(), sore: false, champ: false, state, renewalWeek: '45 · Mon. Nov. 3' });
     const grp = (...ps: ReturnType<typeof p>[]) => callsFor(f({ step: 'run', call: 'called', underpaid: ps })).filter((x) => x.kind === 'underpaid');
     expect(grp(p('a', 'raise'), p('b', 'renewal')).map((x) => [x.key, callAction(x)])).toEqual([['underpaid', 'Offer raises']]);
     expect(grp(p('a', 'renewal'), p('b', 'renewal')).map((x) => [x.key, callAction(x)])).toEqual([['underpaid', 'Read letter']]);
+    expect(grp(p('a', 'renewal'), p('b', 'renewal'))[0]!.line).toBe('Renewal in Week 45 · Mon. Nov. 3');
+    expect(grp(p('a', 'raised'), p('b', 'raise'))[0]!.line).toBe('One raise approved');
+    expect(grp(p('a', 'none'), p('b', 'raise'))[0]).toMatchObject({ title: 'B · Below market rate', act: 'Offer raise', letter: 'underpaid' });
     expect(grp(p('a', 'none'), p('b', 'none'))).toEqual([]);
   });
   it('optional cards show only while their condition holds', () => {

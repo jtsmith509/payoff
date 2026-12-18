@@ -67,7 +67,7 @@ import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, reco
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
-import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { civilYear, dateFull, dateLong, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
@@ -129,7 +129,7 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { crowningChoices, proposalDue, proposalLetter, SUGGESTED_CROWNING } from './belt-proposal';
 import { addWarning, noticeShown, type Notice } from './notice';
-import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, letterSeen, type DeskInput, type DeskLetter } from './desk-letters';
+import { beltLetter, complaintPaper, deskLetters, emptyDeskLine, inboxGroups, letterSeen, type DeskInput, type DeskLetter } from './desk-letters';
 import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
 import { cashSummary, closedWeek, countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
@@ -2684,6 +2684,9 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   const forecast = g.forecast?.week === g.world.week + 1 ? g.forecast.value : undefined;
   delete g.forecast;
   const rep: WeekReport = { ...weekReport(g.world, result, rebuilding ? 'rebuild' : 'live'), ...(forecast ? { forecast } : {}) };
+  // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.
+  const letters = underpaidGroups(payWriters(rep.week)).map(({ people }) => people.map(({ id, name }) => ({ id, name, raised: used.owner?.raises?.includes(id) === true })));
+  if (letters.length) rep.payLetters = letters;
   const lines = decisionLines(g, result, rep, used);
   if (lines.length) rep.decisions = lines;
   const call = g.mine?.week === g.world.week + 1 ? g.mine.call : undefined;
@@ -4191,7 +4194,7 @@ function weekFacts(): WeekFacts {
     // In the desk's plain words, its own button's (NAMING.md): the engine's text carries wrestler and card ids.
     fault: s?.kind === 'invalid' ? { key: s.key, message: faultReason(s.key, s.message) } : s?.kind === 'error' ? { key: 'error', message: 'Start the week\'s decisions over' } : null,
     officeNext: ahead && ahead !== 'held' ? ahead : null,
-    underpaid: (lastOwnerView?.roster ?? []).filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no').map((r) => ({ id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id, ...underpaidNow(r, wk) })),
+    underpaid: payWriters(wk).map(({ r, ...p }) => ({ ...p, ...underpaidNow(r, wk) })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
     pricesKept: !!pricesAnswer()?.kept,
     headliner: headlinerRow(),
@@ -4200,18 +4203,25 @@ function weekFacts(): WeekFacts {
     bookerName: bookerName(),
   };
 }
-/**
- * What can be done for an underpaid wrestler now, as the Inbox letter's slip says it (copy audit §1, Version 231): the
- * raise drafted, a raise at the Office (its Raise reopens the Office once it's answered), the renewal when the deal ends
- * within the raise's clear weeks, or nothing.
- */
-function underpaidNow(r: OwnerRosterEntry, wk: number): { state: 'raise' | 'raised' | 'renewal' | 'none'; renewalWeek: string } {
+/** Only complaints from this week's desk. A stale view after the run must not create another letter. */
+function payWriters(wk: number) {
+  const roster = lastOwnerView?.calendar.week === wk ? lastOwnerView.roster : [];
+  return roster.filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no')
+    .map((r) => ({ r, id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id }));
+}
+
+/** One answer for Home, the slip, the Roster and the Office. Changing a submitted Office reopens its actual draft. */
+function underpaidNow(r: OwnerRosterEntry, wk: number) {
   const dl = r.deal!, od = officeStep();
-  const raises = od ? weekOfficeDraft(od).raises ?? [] : game!.answers.owner?.raises ?? [];
-  const renewalWeek = String(wkNo(dl.endsWeek));
-  if (raises.includes(r.id)) return { state: 'raised', renewalWeek };
-  const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, wk), active: true, leaving: false, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS });
-  return { state: fix === 'raise' ? 'raise' : fix === 'renewal' ? 'renewal' : 'none', renewalWeek };
+  const o = od ? weekOfficeDraft(od) : game!.answers.owner;
+  const beforeOffice = stepBefore('owner');
+  // Match officeOffStep's Reopen the office, including an automatic answer and the Ready receipt.
+  const canReopen = !!game!.answers.owner && !beforeOffice;
+  const fix = underpayFix({ atOffice: !!od, canReopen, beforeOffice, canRaise: shortOf(dl) !== 'no', active: r.status === 'active',
+    leaving: !!r.leaving || o?.release === r.id, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS,
+    raising: o?.raises?.includes(r.id) === true });
+  const renewalWeek = fix === 'renewal' ? `${wkNo(dl.endsWeek)} · ${dayDate(openDate(dl.endsWeek))}` : undefined;
+  return { state: fix ?? 'none' as const, renewalWeek };
 }
 /** What the top bar and tabs read: the tab, the money, the promotion's Prestige, the countdown and the answers owed. */
 function frameFacts(wf: WeekFacts, calls: readonly Call[]): FrameFacts {
@@ -7565,7 +7575,7 @@ function talentTurn(id: string): void {
 }
 const otherSide = (a: string | undefined) => (a === 'face' ? 'heel' : 'face');
 /** What the Office's draft does this week, in words: signing, release and turns. */
-const talentMoves = (o: OwnerDraft) => [...(o.hire ? [`sign ${nameOf(o.hire)}`] : []), ...(o.release ? [`release ${nameOf(o.release)}`] : []), ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : []), ...(o.raises?.length ? [`raise ${o.raises.map((id) => nameOf(id)).join(', ')}`] : []), ...(Object.keys(o.moves ?? {}).length ? [`switch ${Object.entries(o.moves!).map(([id, mv]) => `${nameOf(id)} to the ${moveName(mv)}`).join(', ')}`] : [])].join(' · ');
+const talentMoves = (o: OwnerDraft) => [...(o.hire ? [`sign ${nameOf(o.hire)}`] : []), ...(o.release ? [`release ${nameOf(o.release)}`] : []), ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : []), ...(o.raises?.some((id) => id !== o.release) ? [`raise ${o.raises.filter((id) => id !== o.release).map((id) => nameOf(id)).join(', ')}`] : []), ...(Object.keys(o.moves ?? {}).length ? [`switch ${Object.entries(o.moves!).map(([id, mv]) => `${nameOf(id)} to the ${moveName(mv)}`).join(', ')}`] : [])].join(' · ');
 /** Raise him to his worth this week, or take it back, in the Office's draft (D163). */
 function talentRaise(id: string): void {
   const d = officeStep();
@@ -7664,7 +7674,8 @@ function talentScreen(): HTMLElement {
     const fact = (k: string, v: Child) => [h('dt', {}, k), h('dd', {}, v)];
     const office = (word: string) => h('p', { class: 'note', id: 'talent-panel-closed' }, `${word} happen at the Office step at the start of each week.`);
     const acts: Child[] = free ? [d ? action('hire', id) : office('Signings')]
-      : d ? [r.status === 'away' ? null : turnButton(r, week, o!), r.status === 'away' ? null : raiseButton(r, week, o!, 'row'), r.status === 'active' ? action('release', id) : null] : [office('Turns, raises and releases')];
+      : d ? [r.status === 'away' ? null : turnButton(r, week, o!), payControls(r, 'row'), r.status === 'active' ? action('release', id) : null]
+      : [payControls(r, 'row'), office('Turns and releases')];
     // Start a feud only for a wrestler in one of its pairs; otherwise the reason, beside where the button would be.
     const canStart = !free && r.status !== 'away' && !!startPairs()?.some((p) => p.a === id || p.b === id);
     const feudWhy = free || r.status === 'away' || canStart ? null
@@ -7709,7 +7720,7 @@ function talentScreen(): HTMLElement {
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, statusWord(x.r.id, x.r.status)) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
-      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r, d && o ? { week: d.view.calendar.week, o } : null), phoneText: (x: RosterRow) => dealText(x.r) }] : []),
+      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r), phoneText: (x: RosterRow) => dealText(x.r) }] : []),
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
         if (x.pay === null) return '—';
         // Last week's figure opens his check and pay envelope (D179 slice 1).
@@ -7872,34 +7883,32 @@ function turnButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLEleme
   return held ? whyPair(btn, whyNote(id, 'Being released this week', `release-${r.id}`)) : btn;
 }
 
-/**
- * Whether he can be raised this week (D163): underpaid (the Roster's mark, so the button tells no more than the mark
- * does), active, on a deal that isn't ending within the raise's clear weeks, and not already leaving.
- */
-const canRaise = (r: OwnerRosterEntry, week: number) => r.status === 'active' && !!r.deal && !r.leaving && shortOf(r.deal) !== 'no'
-  && r.deal.endsWeek > week + RAISE_CLEAR_WEEKS && r.deal.worth > r.deal.guarantee;
-/**
- * Raise him to his worth now, or take it back (D163): a new year-long deal at his ask, his grievance settled. The row's
- * chip, the Underpaid mark's fold and the Office's Underpaid list (2026-12-11) all draft the same raise.
- */
-function raiseButton(r: OwnerRosterEntry, week: number, o: OwnerDraft, where: 'row' | 'fold' | 'office' = 'row'): HTMLElement | null {
-  const on = o.raises?.includes(r.id) === true;
-  if (!on && !canRaise(r, week)) return null;
-  const x = pro(r.id), dl = r.deal!, releasing = o.release === r.id;
-  const to = level() === 'easy' ? `about ${dollars(dl.worth)} a week` : level() === 'standard' ? worthText(dl, r.id).replace(/^worth /, '') : `${x.his} ask`;
-  const terms = ` at ${to}, up from ${dollars(dl.guarantee)}`;
-  const held = releasing && !on, id = where === 'row' ? `raise-${r.id}` : `raise-${where}-${r.id}`;
-  const says = held ? { 'aria-describedby': `why-${id}` } : { title: `Re-sign ${x.him} this week for a year${terms}. It settles what ${x.he}'s owed.` };
-  // Held while the release is drafted (audit pass 2): the reason beside it, linked to the release where it sits on the same page.
-  const why = held ? whyNote(id, 'Being released this week', where === 'office' ? undefined : `release-${r.id}`) : null;
-  if (where === 'fold') {
-    return h('span', { class: 'row raise-fold', style: 'gap: 8px' },
-      h('button', { class: on ? 'primary on' : 'primary', id, 'aria-pressed': String(on), disabled: held, ...says, onclick: () => { if (!on) talentRaise(r.id); } }, on ? 'Raising ✓' : `Raise to ${to}`),
-      why, on ? h('button', { class: 'link', id: `raise-undo-${r.id}`, onclick: () => talentRaise(r.id) }, 'Undo') : null);
-  }
-  const btn = h('button', { class: on ? 'chip on' : 'chip', id, 'aria-pressed': String(on), disabled: held, ...says,
-    onclick: () => talentRaise(r.id) }, on ? 'Raising ✓' : 'Raise');
-  return why ? whyPair(btn, why) : btn;
+/** The Roster's panel, mark and letter all draft or undo the same raise. Only a change reopens the Office. */
+function payControls(r: OwnerRosterEntry, where: 'row' | 'fold' | 'office'): HTMLElement | null {
+  const dl = r.deal, week = game!.world.week + 1;
+  if (!dl || shortOf(dl) === 'no') return null;
+  const { state, renewalWeek } = underpaidNow(r, week);
+  const od = officeStep(), o = od ? weekOfficeDraft(od) : game!.answers.owner;
+  if (state === 'none') return o?.release === r.id ? h('span', { class: 'note' }, 'Being released this week') : null;
+  if (state !== 'raise' && state !== 'raised') return h('span', { class: 'note raise-when' }, fixLine(state, renewalWeek));
+  const on = state === 'raised';
+  const controlId = (undo: boolean) => where === 'row' ? `raise-${r.id}` : `raise-${where === 'fold' && undo ? 'undo' : where}-${r.id}`;
+  const id = controlId(on);
+  const change = () => {
+    if (!od) { talentOpen = false; reopenOffice(); }
+    focusAfter = od ? controlId(!on) : 'confirm-owner';
+    talentRaise(r.id);
+  };
+  const cost = raiseCostLine(level(), dl.worth, dl.guarantee, dollars);
+  const to = blind() ? 'Raise' : `Raise to ${worthText(dl, r.id).replace(/^worth /, '')}`;
+  const label = on ? 'Undo raise' : where === 'fold' ? to : 'Raise';
+  const title = `${od ? '' : 'Reopens the office for review. '}${on ? 'Undo the raise for' : 'Re-sign'} ${nameOf(r.id)}${on ? '' : ' for a year'}.`;
+  const button = h('button', { class: `chip tap44${on ? ' on' : ''}`, id, title, 'aria-pressed': String(on),
+    'aria-label': `${label} · ${nameOf(r.id)}`, 'aria-describedby': `cost-${id}`, onclick: change }, label);
+  return h('span', { class: 'stack raise-fix', style: 'gap: 4px; align-items: flex-start' },
+    on ? h('span', { class: 'note raise-when' }, fixLine(state, renewalWeek)) : null,
+    h('span', { class: 'note num raise-cost', id: `cost-${id}` }, cost),
+    button);
 }
 
 /** A clipping's photo of its subjects, for a sports-page item (D124). */
@@ -7931,12 +7940,14 @@ function paperEl(p: Paper, opts: { compact?: boolean; id?: string; channel?: str
       case 'letter': {
         const lh = p.letterhead;
         return [
-          h('header', { class: 'letterhead' }, h('div', { class: 'lh-name' }, lh.name), !opts.compact && lh.sub ? h('div', { class: 'lh-sub' }, lh.sub) : null, !opts.compact && lh.address ? h('div', { class: 'lh-address' }, lh.address) : null),
+          lh.name ? h('header', { class: 'letterhead' }, h('div', { class: 'lh-name' }, lh.name), !opts.compact && lh.sub ? h('div', { class: 'lh-sub' }, lh.sub) : null, !opts.compact && lh.address ? h('div', { class: 'lh-address' }, lh.address) : null) : null,
           p.date ? h('p', { class: 'date-line' }, p.date) : null,
           p.inside.length ? h('p', { class: 'inside' }, brLines(p.inside)) : null,
           p.salutation ? h('p', { class: 'salutation' }, p.salutation) : null,
           h('div', { class: 'body' }, paras(p.paragraphs)),
-          p.close ? h('div', { class: 'close' }, h('p', {}, p.close), p.signature ? h('p', { class: 'signature', 'aria-hidden': 'true' }, p.signature) : null, h('p', { class: 'signer' }, brLines([p.signer, p.title]))) : null,
+          p.close || p.signature ? h('div', { class: 'close' }, p.close ? h('p', {}, p.close) : null,
+            p.signature ? h('p', { class: 'signature', 'aria-hidden': p.signer ? 'true' : null }, p.signature) : null,
+            p.signer || p.title ? h('p', { class: 'signer' }, brLines([p.signer, p.title])) : null) : null,
           p.initials ? h('p', { class: 'initials' }, p.initials) : null,
         ];
       }
@@ -8001,7 +8012,10 @@ function inboxFile(): HTMLElement {
   const seenIds = new Set<string>();
   const entries = [...bidsMail().map((it) => ({ it, week: g.world.week })), ...g.reports.slice(-3).reverse().flatMap((r) => mailOf(r).map((it) => ({ it, week: r.week })))]
     .filter(({ it }) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
-  const mail: InboxEntry[] = newestFirst(entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week, firstNight(week)) })));
+  const mail: InboxEntry[] = newestFirst([
+    ...entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week, firstNight(week)) })),
+    ...earlierPayLetters(g.reports.slice(-3)),
+  ]);
   const letters = deskLettersNow();
   const { waiting, invites, earlier } = inboxGroups(mail, letters);
   const asEntry = (x: InboxEntry | DeskLetter): InboxEntry => ('kind' in x && 'waiting' in x ? { key: x.key, paper: x.paper, letter: x } : x as InboxEntry);
@@ -8050,7 +8064,7 @@ function inboxFile(): HTMLElement {
         group('inbox-earlier', top.length || inv.length ? 'Earlier' : 'Your mail', rest)),
       h('div', { class: 'mail-desk', id: 'inbox-desk' }, all.map((m, k) => {
         const link = ((id) => (id ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`)) : null))(dealOf(m.it));
-        const el = paperEl(m.paper, { id: `inbox-${domId(m.key)}`, ...(m.it?.channel ? { channel: m.it.channel } : {}), ...(m.it ? { photo: clipPhoto(m.it) } : {}), extra: m.letter ? replySlip(m.letter) : link });
+        const el = paperEl(m.paper, { id: `inbox-${domId(m.key)}`, ...(m.it?.channel ? { channel: m.it.channel } : {}), ...(m.it ? { photo: clipPhoto(m.it) } : {}), extra: m.letter ? replySlip(m.letter) : m.payStamp ? h('p', { class: 'reply-stamp' }, m.payStamp) : link });
         el.hidden = m !== open;
         return el;
       }))));
@@ -8058,7 +8072,7 @@ function inboxFile(): HTMLElement {
 /** A desk key as a DOM id's tail: a decision's key holds colons and slashes. */
 const domId = (key: string): string => key.replace(/[^\w-]/g, '_');
 /** One row on the desk: a piece of mail, or one of the week's letters. */
-interface InboxEntry { key: string; paper: Paper; it?: MailItem; letter?: DeskLetter }
+interface InboxEntry { key: string; paper: Paper; it?: MailItem; letter?: DeskLetter; payStamp?: string }
 /** The Inbox's masthead: the promotion, the promoter's office, the week's Monday. */
 function inboxMasthead(): HTMLElement {
   const g = game!, wk = g.world.week + 1;
@@ -8101,6 +8115,26 @@ function pricesAnswer(): PricesAnswer | null {
 function setPricesAnswer(v: Omit<PricesAnswer, 'run' | 'week'>): void {
   try { localStorage.setItem(PRICES_KEY, JSON.stringify({ run: runOf(), week: (game?.world.week ?? -1) + 1, ...v })); } catch { /* the stamp is a convenience */ }
 }
+/** A complaint that is no longer current stays under Earlier, once, with its date and the answer actually given. */
+function earlierPayLetters(reports: WeekReport[]): InboxEntry[] {
+  const keyOf = (names: readonly { id: string }[]) => JSON.stringify(names.map((p) => p.id).sort());
+  const current = screen === 'play' && step ? underpaidGroups(payWriters(game!.world.week + 1)) : [];
+  const seen = new Set(current.map((grp) => keyOf(grp.people)));
+  const out: InboxEntry[] = [];
+  for (const r of [...reports].reverse()) {
+    for (const [index, group] of (r.payLetters ?? []).entries()) {
+      const key = keyOf(group);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const paper = complaintPaper(dateFull(openDate(r.week)), group.map((p) => p.name));
+      const raised = group.filter((p) => p.raised);
+      const payStamp = !raised.length ? undefined : raised.length === group.length ? 'RAISED' : `Raised · ${listNames(raised.map((p) => p.name))}`;
+      out.push({ key: `underpaid-old-${r.week}-${index}`, paper, payStamp });
+    }
+  }
+  return out;
+}
+
 /** This week's letters (audit pass 2), made from the owed calls and the answers already given. Nothing is saved. */
 function deskLettersNow(): DeskLetter[] {
   const g = game;
@@ -8110,13 +8144,10 @@ function deskLettersNow(): DeskLetter[] {
   if (d?.kind === 'renewal' && !renewals.some((r) => r.key === d.key)) renewals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
   const refusals: DeskInput['refusals'][number][] = Object.entries(a.refusals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.split(':')[2] ?? ''), answer, pending: false }));
   if (d?.kind === 'refusal' && !refusals.some((r) => r.key === d.key)) refusals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
-  const wf = weekFacts(), od = officeStep();
-  const raises = od ? weekOfficeDraft(od).raises ?? [] : a.owner?.raises ?? [];
-  const roster = lastOwnerView?.roster ?? [];
-  const underpaid = underpaidGroups(wf.underpaid).map((grp) => ({ key: grp.key, names: grp.people.map((p) => {
-    const r = roster.find((x) => x.id === p.id);
-    return { id: p.id, name: p.name, raisable: !!r && (canRaise(r, wk) || raises.includes(p.id)), raised: raises.includes(p.id) };
-  }) }));
+  const wf = weekFacts();
+  const underpaid = underpaidGroups(wf.underpaid).map(({ key, people }) => ({ key, names: people.map((p) => ({
+    id: p.id, name: p.name, raisable: p.state === 'raise' || p.state === 'raised', raised: p.state === 'raised',
+  })) }));
   const pa = pricesAnswer(), promo = g.world.promotion;
   const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
     : pa?.changed ? { key: 'prices' as const, was: price(pa.changed.was), now: price(pa.changed.now), kept: false, changed: true } : null;
@@ -8326,23 +8357,14 @@ function replySlip(l: DeskLetter): HTMLElement {
 }
 /** The underpaid letter's slip: each name with the Office's Raise, which reopens the Office when it's closed. */
 function underpaidSlip(l: DeskLetter): HTMLElement | null {
-  const g = game!, wk = g.world.week + 1, roster = lastOwnerView?.roster ?? [];
-  const od = officeStep(), o = od ? weekOfficeDraft(od) : null;
-  const before = stepBefore('owner');
-  const people = (l.key === 'underpaid' ? underpaidGroups(weekFacts().underpaid).find((x) => x.key === 'underpaid')?.people ?? [] : [{ id: l.key.slice('underpaid:'.length) }])
-    .map((p) => roster.find((r) => r.id === p.id)).filter((r): r is OwnerRosterEntry => !!r && !!r.deal);
-  if (!people.length) return null;
-  return h('ul', { class: 'plain underpaid', id: l.waiting ? `underpaid-list${l.key === 'underpaid' ? '' : `-${domId(l.key)}`}` : undefined }, people.map((r) => {
-    const dl = r.deal!, sore = shortOf(dl) === 'sore', raised = (o ? o.raises : g.answers.owner?.raises)?.includes(r.id) === true;
-    const fix = underpayFix({ atOffice: true, canRaise: canRaise(r, wk) || raised, active: true, leaving: false, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS });
-    const act = fix !== 'raise' ? (fix ? h('span', { class: 'note' }, fixLine(fix, pro(r.id), wkNo(dl.endsWeek))) : null)
-      : o ? raiseButton(r, wk, o, 'office')
-      : before ? h('span', { class: 'note' }, 'At the Office, after this week\'s first answers')
-      : raised ? h('span', { class: 'note' }, 'Raised at the Office')
-      // The Office settled itself or was answered: the Raise reopens it with the raise drafted, and the week waits for Confirm.
-      : h('button', { class: 'chip', id: `raise-office-${r.id}`, 'aria-pressed': 'false', title: 'Reopens the office with this raise drafted; the week waits until you confirm.', onclick: () => { reopenOffice(); talentRaise(r.id); } }, 'Raise');
-    return h('li', { class: 'row', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 24), h('b', {}, nameOf(r.id)),
-      h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`), act);
+  const group = underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.key === l.key);
+  if (!group) return null;
+  return h('ul', { class: 'plain underpaid', id: l.waiting ? `underpaid-list${l.key === 'underpaid' ? '' : `-${domId(l.key)}`}` : undefined }, group.people.map(({ r, name, sore }) => {
+    const dl = r.deal!;
+    return h('li', { class: 'stack', style: 'gap: 4px' },
+      h('span', { class: 'row', style: 'gap: 6px' }, face(r.id, 24), group.people.length > 1 ? h('b', {}, name) : null,
+        h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`)),
+      payControls(r, 'office'));
   }));
 }
 /** Stan's price memo's slip: keep his price, or go back to last week's, which reopens the Office with it drafted. */
@@ -10579,9 +10601,9 @@ function officePriorities(): Priority[] {
       go: { id: 'priority-go', label: thin.some(t => lastVisit(t, r.week)) ? 'Compare visits' : 'See the gate', to: () => openFile('books', thin) } });
   }
   // A wrestler sore about his pay, whose deal isn't coming up soon: the raise is the fix (D163).
-  const sore = (v?.roster ?? []).filter((x) => x.deal && shortOf(x.deal) === 'sore' && canRaise(x, now))
+  const sore = (v?.roster ?? []).filter((x) => x.deal && shortOf(x.deal) === 'sore' && underpaidNow(x, now).state === 'raise')
     .sort((x, y) => y.deal!.weeksShort - x.deal!.weeksShort || (x.id < y.id ? -1 : 1))[0];
-  if (sore) out.push({ tier: 3, kind: 'sore', icon: 'alert', text: `${nameOf(sore.id)} has been paid under ${pro(sore.id).his} worth for ${sore.deal!.weeksShort} weeks, and it's telling on ${pro(sore.id).his} loyalty: raise ${pro(sore.id).him} from the Roster.`,
+  if (sore) out.push({ tier: 3, kind: 'sore', icon: 'alert', text: `${nameOf(sore.id)} · Below market rate`, note: `${sore.deal!.weeksShort} weeks · Loyalty slipping`,
     go: { id: 'priority-go', label: `Open ${nameOf(sore.id)}'s file`, to: () => { dialogFor = { kind: 'wrestler', id: sore.id, back: 'priority-go' }; render(); } } });
   const stale = feudRows().rows.find((x) => x.fresh === 'stale' && x.status !== 'hold');
   if (stale) out.push({ tier: 3, kind: 'stale', icon: 'alert', text: `${nameOf(stale.a)} vs ${nameOf(stale.b)} is going stale: its heat is draining. End it at a big show.`,
@@ -11459,7 +11481,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     const x = officeSat ?? o.price;
     return x === satPrice() ? null : `The office would charge ${price(x)} on its record there. Yours stands until you choose the office's price.`;
   };
-  const active = v.roster.filter((r) => r.status === 'active');
+
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
   const over = () => ownerOver(d, o);
   const unanswered = () => tvOfferDue(game!.world) && !o.television;
@@ -11589,12 +11611,14 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       // Talent opens a file: a small button, with the week's roster changes beside it (TEXT-PLAN §3).
       ((changes) => h('div', { class: 'form-row', id: 'talent-row' },
         h('span', { class: 'label' }, h('button', { class: 'secondary tap44', id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Talent')),
-        h('span', { class: 'help', id: 'talent-summary' }, changes.length ? changes.join(' · ') : 'No roster changes',
-          h('span', { class: 'note' }, ` · ${active.length} on the roster, ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`)),
+        h('span', { class: 'help', id: 'talent-summary' }, changes.length ? `${changes.join(' · ')} · ` : null,
+          h('span', { class: 'note' }, `${v.roster.length} on roster · ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`)),
         ((advice) => advice ? h('span', { class: 'note office-advice', id: 'talent-advice' }, advice) : null)(officeTalentAdvice(p, o, nameOf))))([
         o.hire ? `Signing ${nameOf(o.hire)}${o.hire === p.hire ? ' (the office\'s pick)' : ''}` : null,
         o.release ? `Releasing ${nameOf(o.release)}${o.release === p.release ? ' (the office\'s pick)' : ''}` : null,
-        ...(o.turns ?? []).map((id) => `Turning ${nameOf(id)}`)].filter((x): x is string => !!x)),
+        ...(o.turns ?? []).filter((id) => id !== o.release).map((id) => `Turning ${nameOf(id)}`),
+        ...v.roster.filter((r) => r.deal && o.raises?.includes(r.id) && r.id !== o.release).map((r) =>
+          `Raising ${nameOf(r.id)} · ${raiseCostLine(level(), r.deal!.worth, r.deal!.guarantee, dollars)}`)].filter((x): x is string => !!x)),
       (champRun() || (careerBelt() && (proposalNow(game!.world) !== null || (game?.promo?.proposal === 'later' && game.world.week + 1 === game.world.career?.window.introduction)))) && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       tvOfficeSection(o, set),
       visitorSection(o, set),
@@ -14591,7 +14615,7 @@ function dealText(r: OwnerRosterEntry, mark = false): string {
   return `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts · to week ${wkNo(dl.endsWeek)}${mark && sh !== 'no' ? ` · ${sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'}` : ''}`;
 }
 /** The Roster's deal cell (D157): guarantee and points, the week it ends, and a mark when he's short. */
-function dealCell(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } | null = null): HTMLElement | string {
+function dealCell(r: OwnerRosterEntry): HTMLElement | string {
   const dl = r.deal;
   if (!dl) return '—';
   const sh = shortOf(dl), x = pro(r.id);
@@ -14599,20 +14623,12 @@ function dealCell(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } |
   const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.`;
   const id = `short-${r.id}`;
   const short = sh === 'no' ? null : h('details', { class: 'short-mark', id, ...(openDetails.has(id) ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add(id); else openDetails.delete(id); } },
-    h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why), underpayFixEl(r, office));
+    h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why), payControls(r, 'fold'));
   // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
   return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`),
     game && contractDue(dl.endsWeek, game.world.week + 1, r.status) ? mark('contract', { week: wkNo(dl.endsWeek) }) : null, short);
 }
 
-/** The Underpaid mark's fix (2026-12-11): a Raise at the Office, else when and where it can be settled. */
-function underpayFixEl(r: OwnerRosterEntry, office: { week: number; o: OwnerDraft } | null): HTMLElement | null {
-  const dl = r.deal!, x = pro(r.id), week = office?.week ?? (game?.world.week ?? 0) + 1;
-  const fix = underpayFix({ atOffice: !!office, canRaise: !!office && (canRaise(r, week) || office.o.raises?.includes(r.id) === true), active: r.status === 'active', leaving: !!r.leaving, payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week, clearWeeks: RAISE_CLEAR_WEEKS, raising: !office && game?.answers.owner?.raises?.includes(r.id) === true });
-  if (fix === null) return null;
-  if (fix !== 'raise') return h('p', { class: 'note raise-when' }, fixLine(fix, x, wkNo(dl.endsWeek)));
-  return h('div', { class: 'stack raise-fix', style: 'gap: 4px' }, raiseButton(r, week, office!.o, 'fold'), h('span', { class: 'note num raise-cost' }, raiseCostLine(level(), dl.worth, dl.guarantee, dollars)));
-}
 /**
  * A deal that ends this week (D156, D157; salary step 2): his deal now, his ask, what accepting does to the weekly payroll,
  * and what happens if he isn't renewed. The terms show on every level; the read on a counter follows the level: Easy an

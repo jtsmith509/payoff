@@ -4,22 +4,19 @@
  */
 import type { HelpSection } from './help-copy';
 
-export type UnderpayFix = 'raise' | 'raising' | 'next-week' | 'renewal' | null;
+export type UnderpayFix = 'raise' | 'raised' | 'next-week' | 'before-office' | 'renewal' | null;
 
-/**
- * The mark's fix: raising once the Office went in with his raise (its new deal starts when the week runs); nothing for
- * a wrestler away or leaving, or one whose worth is no longer above his pay; the renewal when his deal ends within the
- * raise's clear weeks of the Office that could raise him (this week's at the Office; outside it, `week` is the week
- * whose Office has passed, so next week's); at the Office, a Raise when he can be raised and nothing otherwise;
- * outside it, the Office next week.
- */
-export function underpayFix(o: { atOffice: boolean; canRaise: boolean; active: boolean; leaving: boolean; payAbove: boolean; endsWeek: number; week: number; clearWeeks: number; raising?: boolean }): UnderpayFix {
-  if (o.raising) return 'raising';
-  if (!o.active || o.leaving || !o.payAbove) return null;
-  const office = o.atOffice ? o.week : o.week + 1;
+/** An answered Office that can reopen still counts as this week's, even on the last chance to raise someone.
+ * Today's renewal has its own memo. A release takes precedence over an earlier draft of a raise. */
+export function underpayFix(o: { atOffice: boolean; canReopen?: boolean; beforeOffice?: boolean; canRaise: boolean; active: boolean; leaving: boolean; payAbove: boolean; endsWeek: number; week: number; clearWeeks: number; raising?: boolean }): UnderpayFix {
+  if (!o.active || o.leaving || !o.payAbove || o.endsWeek <= o.week) return null;
+  if (o.raising) return 'raised';
+  const thisWeek = o.atOffice || o.canReopen || o.beforeOffice;
+  const office = thisWeek ? o.week : o.week + 1;
   if (o.endsWeek <= office + o.clearWeeks) return 'renewal';
-  if (o.atOffice) return o.canRaise ? 'raise' : null;
-  return 'next-week';
+  if (!thisWeek) return 'next-week';
+  if (o.beforeOffice) return 'before-office';
+  return o.canRaise ? 'raise' : null;
 }
 
 /** What a raise adds to the weekly payroll, by level (D157): Easy a figure, Normal a range as `worthText` rounds it, Hard none. */
@@ -33,10 +30,11 @@ export function raiseCostLine(level: 'easy' | 'standard' | 'hard', worth: number
   return 'More on the payroll, for a year';
 }
 
-/** The mark's line when there's no button to press. */
-export function fixLine(fix: 'raising' | 'next-week' | 'renewal', x: { him: string; His: string }, endsWeekNo: number | string): string {
-  if (fix === 'raising') return `Raising ${x.him} this week: the new deal starts when the week runs.`;
-  return fix === 'renewal' ? `${x.His} deal comes up in week ${endsWeekNo}: settle it at the renewal.` : `You can raise ${x.him} at the Office, at the start of next week.`;
+export function fixLine(fix: Exclude<UnderpayFix, 'raise' | null>, renewalWeek?: string): string {
+  if (fix === 'raised') return 'Raise approved · Starts when the week runs';
+  if (fix === 'before-office') return 'At the Office after the first decisions';
+  if (fix === 'next-week') return 'Revisit next week';
+  return renewalWeek ? `Renewal in Week ${renewalWeek}` : 'At renewal';
 }
 
 export const RAISE_HELP: HelpSection = {
