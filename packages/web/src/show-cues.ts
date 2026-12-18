@@ -16,20 +16,22 @@ export function soundTakes(plan: ShowPlan) {
   const selected = new Map<ShowBout | ShowFrame | Cue, string>();
   const next = new Map<string, number>();
   const decisions = new Map<string, number>();
-  function choose(key: ShowBout | ShowFrame | Cue, id: string | null, rotation = next) {
+  function choose(key: ShowBout | ShowFrame | Cue, id: string | null, rotation: Map<string, number>, avoid?: string) {
     if (!id) return;
     const n = takes.get(id) ?? 1;
-    const i = (rotation.get(id) ?? plan.soundSeed ?? 0) % n;
-    selected.set(key, i ? `${id}-${i + 1}` : id);
+    const take = (i: number) => i ? `${id}-${i + 1}` : id;
+    let i = (rotation.get(id) ?? plan.soundSeed ?? 0) % n;
+    if (take(i) === avoid) i = (i + 1) % n;
+    selected.set(key, take(i));
     rotation.set(id, i + 1);
   }
   for (const b of plan.bouts) {
-    for (const f of b.frames) {
-      choose(f, f.sound);
-      for (const c of f.cues ?? []) choose(c, c.sound);
-    }
-    // A missing earlier crowd painting must not change a later ruling.
+    // Reserve the decision first. An earlier near fall can bring the same reaction with a different take.
     choose(b, b.ending.reaction, decisions);
+    for (const f of b.frames) {
+      choose(f, f.sound, next, selected.get(b));
+      for (const c of f.cues ?? []) choose(c, c.sound, next, selected.get(b));
+    }
   }
   return selected;
 }

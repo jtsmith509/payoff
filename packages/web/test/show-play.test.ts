@@ -147,7 +147,9 @@ describe('playShow', () => {
     const p = { bouts: [a, b], soundSeed: 72 };
     const before = soundTakes(p);
     a.frames[0]!.sound = 'pop';
-    expect(soundTakes(p).get(b)).toBe(before.get(b));
+    const after = soundTakes(p);
+    expect(after.get(b)).toBe(before.get(b));
+    expect(after.get(a.frames[0]!)).not.toBe(after.get(a));
     expect(before.get(a)).not.toBe(before.get(b));
   });
   it('rotates repeated takes on the same card and loads the exact sounds in advance', async () => {
