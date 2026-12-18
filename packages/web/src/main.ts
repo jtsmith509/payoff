@@ -130,7 +130,7 @@ import { nextAction } from './hub/next';
 import { countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
 import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
 import { FREE_VIEW_COLUMNS, rememberedView, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
-import { bookerShort, frameModel, heatShown, hubModel, loopSpan, tileFeud, type Tile } from './hub/model';
+import { bookerShort, frameModel, heatShown, hubModel, loopSpan, roadLine, tileFeud, type Tile } from './hub/model';
 
 const C = loadPinnedConstants();
 /**
@@ -1017,7 +1017,9 @@ function roadCover(r: { nights: number; towns?: number; missing?: readonly strin
   return gap ? `${r.nights} of ${r.towns ?? r.nights} towns · ${gap}` : `${r.nights} ${r.nights === 1 ? 'night' : 'nights'}`;
 }
 /** The road's days this week, from its first loop night to its last (audit A01): "Mon–Fri", "Tue–Fri". */
-const loopDaysOf = (cal: Parameters<typeof weekNights>[0]): string => loopSpan(weekNights(cal).filter((n) => n.card === 'loop').map((n) => n.day));
+/** The week's loop nights' short day names, in order: Home's night line and the road turn's caption both read them (Ringside A06). */
+const loopNightDays = (cal: Parameters<typeof weekNights>[0]): string[] => weekNights(cal).filter((n) => n.card === 'loop').map((n) => n.day);
+const loopDaysOf = (cal: Parameters<typeof weekNights>[0]): string => loopSpan(loopNightDays(cal));
 /**
  * The scenario's gate goal beside the ticket price, in its big show's own week (the Channel 6 playtest, D184): what a full
  * hall grosses at this price against the target, and the paid house it takes. The office's forecast covers the loop,
@@ -4570,7 +4572,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const town = sat ? townAtIndex(w, sat.townIndex) : undefined;
   const night: HubFacts['night'] = which === 'big' && sat
     ? { kind: cal.isTentpole ? 'tentpole' : 'big', label: cal.isTentpole ? classic() : 'Saturday night', date: dateShort(nightDate(wk, 'Sat')), town: town?.name ?? '', seats: town?.capacity ?? null }
-    : { kind: 'loop', days: loopDaysOf(cal), towns: nights.filter((n) => n.card === 'loop').length };
+    : { kind: 'loop', days: loopDaysOf(cal), towns: loopNightDays(cal).length };
   // The main event: the call's pairing while it is open, else the bout the player locked as the main event in a build,
   // else the card's last bout. A build numbers its slots from the main event down (`slotTitle`: slot 0 is the main event).
   // The 0.66.0 playtest (proposal A): Home pictured the booker's pair over the main event the player had locked.
@@ -5202,14 +5204,18 @@ function weekTurn(): HTMLElement | null {
   }
   const stop = firstStop(t.week);
   if (!stop) return null;
-  const label = `On the road: ${dayName(nightDate(t.week, stop.day))} in ${stop.town}`;
-  const svg = roadSceneSvg({ key: `w${t.week}`, day: dayName(nightDate(t.week, stop.day)), town: stop.town, label, snow: nightDate(t.week, stop.day).getUTCMonth() === 11 });
-  return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', 'data-fold': `${label} · Open`, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+  // The painted road sign (Ringside A06): the day, the town and the hall on the sign, one caption under it, never folded.
+  const day = dayName(nightDate(t.week, stop.day));
+  const label = `On the road: ${day} in ${stop.town}, ${stop.venue}`;
+  const svg = roadSceneSvg({ key: `w${t.week}`, day, town: stop.town, hall: stop.venue, label, snow: nightDate(t.week, stop.day).getUTCMonth() === 11 });
+  const days = loopNightDays(calendarWeek(t.week));
+  return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
     raw(svg, `venue-pic${anim}`),
     h('figcaption', {},
-      h('span', { class: 'label' }, `On the road · ${wk} · ${spanOf(t.week)}`),
-      h('b', {}, `${nightLabel(t.week, stop.day)}: ${stop.venue}`),
-      h('span', { class: 'note' }, [stop.rest.length ? `Then ${listNames(stop.rest)}` : '', stop.big ? `${stop.rest.length ? '; ' : ''}${dayName(nightDate(t.week, stop.big.day))} in ${stop.big.town}` : ''].join('') + '.')));
+      h('span', { class: 'label' }, roadLine(calendarWeek(t.week).weekOfYear, days, days.length)),
+      // The first night in words too (spec: the caption gives day, town and hall): the painted sign is small on a phone,
+      // and plain art's pixel sign has no room for the hall.
+      h('b', {}, `${nightLabel(t.week, stop.day)}: ${stop.venue}${stop.venue.includes(stop.town) ? '' : `, ${stop.town}`}`)));
 }
 
 // ---- feud storylines (D134 M2, D182, D209) ----------------------------------------------------------------------------------

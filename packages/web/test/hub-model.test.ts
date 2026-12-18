@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { feudGrade } from '@payoff/engine';
-import { HARD_HEAT_WIDTHS, bookerShort, changeMark, callAction, frameModel, heatShown, homeLists, hubModel, loopSpan, prestigeText, tileFeud } from '../src/hub/model';
+import { HARD_HEAT_WIDTHS, bookerShort, changeMark, callAction, frameModel, heatShown, homeLists, hubModel, loopSpan, prestigeText, roadLine, tileFeud } from '../src/hub/model';
 import type { BigState } from '../src/hub/model';
 import type { FrameFacts, HubFacts } from '../src/hub/facts';
 import type { Call } from '../src/hub/facts';
@@ -84,6 +84,14 @@ const hf: HubFacts = {
   courier: true, letter: null,
 };
 const call: Call = { key: 'k', kind: 'call', stamp: 'owed', title: 't', line: '', panel: 'call' };
+
+describe('roadLine (Ringside A06)', () => {
+  it('the week, its days and its towns, each only when there are some', () => {
+    expect(roadLine(3, ['Tue', 'Wed', 'Thu', 'Fri'], 4)).toBe('On the road · Week 3 · Tue–Fri · 4 towns');
+    expect(roadLine(3, ['Mon'], 1)).toBe('On the road · Week 3 · Mon · 1 town');
+    expect(roadLine(3, [], 0)).toBe('On the road · Week 3');
+  });
+});
 
 describe('heatShown (B2)', () => {
   it('Normal and Easy: the figure, its arrow, the bar across heat 1 to 3', () => {

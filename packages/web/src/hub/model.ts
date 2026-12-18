@@ -100,6 +100,12 @@ export function loopSpan(days: readonly string[]): string {
   return days.length === 1 ? days[0]! : `${days[0]}–${days.at(-1)}`;
 }
 
+/** The road turn's caption (Ringside A06): "On the road · Week 3 · Tue–Fri · 4 towns", each part only when there is one. */
+export function roadLine(weekOfYear: number, days: readonly string[], towns: number): string {
+  const span = loopSpan(days);
+  return `On the road · Week ${weekOfYear}${span ? ` · ${span}` : ''}${towns > 0 ? ` · ${towns} town${towns === 1 ? '' : 's'}` : ''}`;
+}
+
 /** The hottest feud for the tile, skipping the hero's own pair (copy pass release 1: the face-off already shows it). */
 export function tileFeud<T extends { a: string; b: string }>(ranked: readonly T[], pair: readonly [string, string] | null): T | null {
   const same = (x: T) => !!pair && ((x.a === pair[0] && x.b === pair[1]) || (x.a === pair[1] && x.b === pair[0]));

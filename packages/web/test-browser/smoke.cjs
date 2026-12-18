@@ -7010,7 +7010,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const kinds = turns.map((t) => t?.kind ?? null);
     const pages = kinds.map((x, i) => (x === 'program' ? i : -1)).filter((i) => i >= 0);
     const spaced = pages.every((i, k) => k === 0 || i - pages[k - 1] > 2);
-    const roadOk = turns.filter((t) => t?.kind === 'road').every((t) => /^On the road · Week \d+ · .+(Mon|Tues|Wed|Thurs|Fri|Sat)\.? \w+\.? \d+: .+(Hall|Armory|Arena|Auditorium)/.test(t.text));
+    // The painted road sign (Ringside A06): the week's line, then the first night and its hall in words.
+    const roadOk = turns.filter((t) => t?.kind === 'road').every((t) => /^On the road · Week \d+ · (Mon|Tue|Wed|Thu|Fri)(–(Mon|Tue|Wed|Thu|Fri))? · \d+ towns?(Mon|Tues|Wed|Thurs|Fri)\.? \w+\.? \d+: .+$/.test(t.text));
     const pageOk = turns.filter((t) => t?.kind === 'program').every((t) => /^From the program · Week \d+.+(Won the|First|Had the week's best match).+On our cards: \d+ bouts?, \d+ wins?\./.test(t.text));
     check(kinds.every((x) => x === 'road' || x === 'program') && kinds.includes('road') && turns.every((t) => t.anim) && spaced && roadOk && pageOk && (pages.length === 0 || opened === true)
       && skipped === 0 && gone && Array.isArray(log) && log.length === 4 && log.map((x) => x.kind).join() === kinds.join() && errors.length === 0,
@@ -12226,16 +12227,19 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toWeek(page);
     await page.waitForSelector('#call', { timeout: 60000 });
     const box = (sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { h: Math.round(r.height), shown: !!e.offsetParent && r.height > 0, text: e.textContent.replace(/\s+/g, ' ').trim(), expanded: e.getAttribute('aria-expanded') }; }).catch(() => null);
+    // The road turn is never folded (Ringside A06): a banner under 140 px; a page from the program still folds.
+    const turnKind = await page.$eval('#week-turn', (e) => e.dataset.kind).catch(() => null);
     const phone = { turn: await box('#week-turn-fold'), last: await box('#last-week-line-fold'), turnFull: await box('#week-turn'), lastFull: await box('#last-week-line') };
-    await page.click('#week-turn-fold');
+    if (turnKind !== 'road') await page.click('#week-turn-fold');
     const opened = { fold: await box('#week-turn-fold'), full: await box('#week-turn') };
     await page.setViewportSize({ width: 1100, height: 900 });
     const desk = { turn: await box('#week-turn'), last: await box('#last-week-line'), folds: await page.$$eval('.fold-line', (es) => es.filter((e) => e.offsetParent && e.getBoundingClientRect().height > 0).length) };
     await ctx.close();
-    const r = { phone, opened, desk, errors };
-    check(phone.turn?.shown && phone.turn.h <= 48 && phone.last?.shown && phone.last.h <= 48 && phone.turn.expanded === 'false'
-      && /^Week \d+: .+ · [+−]\$[\d,]+ · Open$/.test(phone.last.text ?? '') && !phone.turnFull?.shown && !phone.lastFull?.shown
-      && opened.fold?.expanded === 'true' && opened.full?.shown
+    const r = { turnKind, phone, opened, desk, errors };
+    const turnOk = turnKind === 'road' ? phone.turn === null && phone.turnFull?.shown && phone.turnFull.h <= 170
+      : phone.turn?.shown && phone.turn.h <= 48 && phone.turn.expanded === 'false' && !phone.turnFull?.shown && opened.fold?.expanded === 'true' && opened.full?.shown;
+    check(turnOk && phone.last?.shown && phone.last.h <= 48
+      && /^Week \d+: .+ · [+−]\$[\d,]+ · Open$/.test(phone.last.text ?? '') && !phone.lastFull?.shown
       && desk.turn?.shown && desk.last?.shown && desk.folds === 0 && errors.length === 0,
       `on a phone the week turn and last week fold to one line each and open in place; on a desk both show whole (${JSON.stringify(r)})`);
   }
@@ -19827,6 +19831,42 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(shown.tile && g2.world.week === wk + 1 && !g2.promo?.letter && two.errors.length === 0,
       `an unopened belt letter never holds the week (${JSON.stringify({ shown, from: wk, to: g2.world.week, letter: g2.promo?.letter ?? null, errors: two.errors })})`);
     await two.ctx.close();
+  }
+  // 311. The painted road sign (Ringside A06). On a week whose turn is the road, the painted sign carries the day, the town
+  // and the hall, each inside the picture, at 320, 390 and 430 px and on a desk; the caption is roadLine's line, then the
+  // first night and its hall in words (the sign is small on a phone);
+  // the road turn is never folded; and Home shows one primary action, the week button.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await newRun(page);
+    let kind = null;
+    for (let k = 0; k < 5 && kind !== 'road'; k++) {
+      await page.click('#delegate-run');
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await toWeek(page);
+      kind = await page.$eval('#week-turn', (e) => e.dataset.kind).catch(() => null);
+    }
+    const look = () => page.evaluate(() => {
+      const turn = document.getElementById('week-turn'), svg = turn?.querySelector('svg.road-scene');
+      if (!turn || !svg) return null;
+      const sb = svg.getBoundingClientRect(), pic = svg.parentElement.getBoundingClientRect();
+      const view = { left: Math.max(sb.left, pic.left), right: Math.min(sb.right, pic.right), top: Math.max(sb.top, pic.top), bottom: Math.min(sb.bottom, pic.bottom) };
+      const words = [...svg.querySelectorAll('.scene-words')].map((t) => { const b = t.getBoundingClientRect(); return { text: t.textContent, inside: b.left >= view.left - 1 && b.right <= view.right + 1 && b.top >= view.top - 1 && b.bottom <= view.bottom + 1 }; });
+      const vis = (e) => e.checkVisibility() && !e.closest('dialog') && e.getBoundingClientRect().height > 0;
+      const prim = new Set([...document.querySelectorAll('#home button.primary, #action-bar button.primary, [data-week-button].primary')].filter(vis));
+      return { words, caption: turn.querySelector('figcaption .label')?.textContent ?? null, night: turn.querySelector('figcaption b')?.textContent ?? null, label: svg.getAttribute('aria-label'), h: Math.round(turn.getBoundingClientRect().height),
+        fold: !!document.getElementById('week-turn-fold'), primaries: [...prim].map((b) => b.id || b.textContent.trim()) };
+    });
+    const at = {};
+    for (const w of [320, 390, 430, 1100]) { await page.setViewportSize({ width: w, height: w > 600 ? 900 : 800 }); await page.waitForTimeout(250); at[w] = await look(); }
+    await ctx.close();
+    const ok = (x, phone) => !!x && x.words.length === 3 && x.words.every((t) => t.inside && t.text === t.text.toUpperCase())
+      && new RegExp(`^On the road: \\w+ in (.+), (.+)$`).test(x.label ?? '') && x.words[1].text === x.label.match(/ in (.+), (.+)$/)[1].toUpperCase() && x.words[2].text === x.label.match(/ in (.+), (.+)$/)[2].toUpperCase()
+      && /^On the road · Week \d+ · (Mon|Tue|Wed|Thu|Fri)(–(Mon|Tue|Wed|Thu|Fri))? · \d+ towns?$/.test(x.caption ?? '')
+      && /^(Mon|Tues|Wed|Thurs|Fri)\. \w+\.? \d+: .+/.test(x.night ?? '') && x.night.toUpperCase().includes(x.words[2].text) && !x.fold && (!phone || (x.h <= 170 && x.primaries.length === 1));
+    check(kind === 'road' && ok(at[320], true) && ok(at[390], true) && ok(at[430], true) && ok(at[1100], false) && errors.length === 0,
+      `the painted road sign names day, town and hall inside the picture at every width, under its caption and one primary action (${JSON.stringify({ kind, at, errors })})`);
   }
   await browser.close();
   server.close();
