@@ -1191,11 +1191,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     check(!!estimates && estimates.change > 0 && estimates.last > 0, `the first campaign's Feuds table showed heat changes since last week and last results (so the next check means something) (${JSON.stringify(estimates)})`);
     const verdict = await page.textContent('.verdict').catch(() => '');
-    check(/made it to December/.test(verdict), `territory 1 wins with $3,000 of production (${verdict.trim()})`);
-    // The headline sums up the season (the 0.64.0 playtest): a won run's names only good news, in the headline's words.
+    check(/^You won /.test(verdict), `territory 1 wins with $3,000 of production (${verdict.trim()})`);
     const seasonHead = await page.textContent('#season-head').catch(() => '');
-    check(/^(A record night|A full house|A strong house|The score settled|Money in the bank)( and (a full house|a strong house|the score settled|money in the bank))?\.$/.test(seasonHead ?? ''),
-      `a won Road run's season headline leads with what went right and names no miss (${seasonHead})`);
+    const judged = await page.textContent('#judged-match b');
+    check(seasonHead === judged.replace(' vs ', ' and ') + ' settled it at the Classic.',
+      `a won Road run's season headline names the judged pair (${seasonHead} · ${judged})`);
     check(errors.length === 0, `no page errors (${errors.join('; ')})`);
     // A second campaign in the same tab carries nothing over from the first (I114).
     await page.click('#main-menu');
@@ -2771,8 +2771,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.setViewportSize({ width: 390, height: 844 });
     const endWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     const offersSave = !!(await page.$('#end-save-as')) && !!(await page.$('#save-as'));
-    const endMail = await page.$eval('#feedback-end', (a) => a.getAttribute('href')).catch(() => '');
-    check(/^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20feedback%3A%20territory%202%2C%20Normal%2C%20(won|lost|folded)$/.test(endMail), `the finale asks for feedback, the subject naming the run (${decodeURIComponent(endMail)})`);
+    const replayDetail = await page.textContent('#replay-detail');
+    check(!await page.$('#feedback-end,#end-feedback') && /territory 2 · Normal difficulty/.test(replayDetail),
+      `the finale leaves feedback in Settings and identifies this run on Replay (${replayDetail})`);
     await page.click('#main-menu');
     await page.waitForSelector('#load-game');
     const kept = await page.evaluate(() => { const s = localStorage.getItem('payoff-road-to-december'); return s ? !!JSON.parse(s).verdict : false; });
@@ -7244,7 +7245,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && ring.kind === 'belt' && ring.label === 'A first champion' && ring.head.startsWith(`${champ}, `) && lineageNight
       && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text === `✓The first champion: ${champ}, crowned week 21` && !crowned.goals[1].done && crowned.goals[1].text.endsWith(`, ${champ} defending`)
       && /Week 25: a title match rated/.test(crowned.tile) && !/Crown the first/.test(crowned.tile)
-      && /^(The territory has its champion|The first defense fell short|No title defense in June|The office broke even|The office lost \$[\d,.]+)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
+      && /^(You won .+ became Harbor City’s first champion\.|You lost (The defense earned [\d.]+ stars?\. You needed [\d.]+|No title defense in June|The office broke even|The office lost \$[\d,.]+)\.)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
       `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, crowned, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
   }
   // 101. Wrestling on Channel 6 (D166, D172): New Game offers it; it opens in January with the station's dates in the
@@ -7430,7 +7431,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && judged.length > 0 && judged.every((j) => (!j.mean || /^\d+\.\d\d$/.test(j.mean)) && /need to average|averag/.test(j.need))
       // One renewal count (D184): the Office's goal and the Books say the same "N of 6 counted", and the earlier episodes are auditions.
       && judged.every((j) => { const m = j.need.match(/^\d of 6 counted(?: · \d+\.\d\d average)?/); return m ? j.goal.includes(m[0]) && j.auditions > 1 : /^Trial broadcasts/.test(j.need); }) && /an audience of \d+\.\d\d over weeks 21–26 against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
-      && /^(Wrestling stays on Channel 6|Channel 6 passed|On the air, .+)$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,
+      && /^(You won Wrestling stays on Channel 6|You lost (Channel 6 passed|Channel 6 renewed\. September’s gate fell \$[\d,.]+ short|The office broke even|The office lost \$[\d,.]+))\.$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,
       `Wrestling on Channel 6: the offer, the first broadcast at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk: { ...desk, words: (desk.words.match(/.{0,60}(\btap(e|es|ed|ing)\b|audition|pilot fee|\bepisodes?\b).{0,60}/gi) ?? []) }, mine, receipt: receipt.slice(0, 300), rundown, books: { ...books, words: (books.words.match(/.{0,60}(\btap(e|es|ed|ing)\b|audition|pilot fee|\bepisodes?\b).{0,60}/gi) ?? []) }, stops, judged, review: review.slice(0, 600), kept, end, errors })})`);
   }
   // 102. The review after I218. The Books are dated by their last closed week, and Circuit returns leads with one
@@ -8383,9 +8384,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && panel.cands >= 3
       && april.week === '17' && /^To April's Saturday/.test(april.mast) && booked !== null && picked.startsWith(proName)
       && holder === `${proName} holds the Heavyweight Championship` && ring.kind === 'belt' && ring.label === 'A new champion'
-      && /^(A champion the crowd paid to see|The belt is still vacant|A champion, but the slide went on|The slide went on|A champion, not yet a star|The gate recovered to \$[\d,]+, \$[\d,]+ short)$/.test(end.heading)
+      && /^(You won .+ holds the belt\. May drew \$[\d,.]+|You lost (The belt is still vacant|May’s gate fell \$[\d,.]+ short|.+ needed [\d.]+ more Star Power))\.$/.test(end.heading)
       && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Star Power 500 or more: /.test(end.goals[2])
-      && /^May's Saturday\$[\d,]+[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Star Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
+      && /^May's Saturday\$[\d,]+(?:\.\d\d)?[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Star Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
       && errors.length === 0,
       `the Vacant Belt: New Game on Harbor City's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, ring, holder, end, errors })})`);
   }
@@ -9092,7 +9093,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /A full Millbrook house at /.test(seen.terms[27] ?? '') && !/A full .+ house/.test(seen.terms[28] ?? '')
       && seen.slips[24]?.[0] === 'Review the dates' && seen.slips[24]?.[1] === 'Towns set by Sat. June 21' && seen.slips[27]?.[1] === 'The manager hears a loss ask this week'
       && /The manager has the star put a local over once, on the last date/.test(seen.loss) && /^visitor-loss-/.test(seen.lossFocus) && /manager (agreed|said no)/.test(seen.reply)
-      && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday during the tour\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
+      && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday during the tour\./.test(end.courier) && /Millbrook/.test(end.final) && /against three sellouts/.test(end.money) && end.heading.length > 0 && errors.length === 0,
       `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ champ, seen, end })})`);
     const pp = seen.paper ?? {};
     check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of three Saturdays on the tour\./.test(pp.courier)
@@ -9173,8 +9174,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       goals: document.querySelectorAll('#end-goals .goal').length, miss: document.querySelectorAll('#end-goals .goal.miss').length, other: [...document.querySelectorAll('#end-goals .goal.other')].map((g) => g.textContent),
       route: document.querySelector('#end-route')?.textContent ?? '' }));
     const routeOk = end.goals === 3 && end.miss === 0 && end.other.length === 2 && end.other.every((t) => /^·Another route: /.test(t)) && /^Won through /.test(end.route) && (approach !== 'town' || /Millbrook/.test(end.route));
-    const want = { money: /His dates net \$4,500 more/, star: /A local who faced him headlines/, town: /A Millbrook Saturday of its own/ }[approach];
-    const heading = { money: /money/, star: /a local star/, town: /Millbrook crowd/ }[approach];
+    const want = { money: /Tour net after the visitor’s cut · \$4,500 over three sellouts/, star: /A local who faced the visitor headlines/, town: /A Millbrook Saturday of its own/ }[approach];
+    const heading = { money: /^You won The tour beat three sellouts by \$[\d,.]+\.$/, star: /^You won .+ headlined for [\d,]+\.$/, town: /^You won Millbrook drew [\d,]+ without .+\.$/ }[approach];
     const firstMin = Number((seen.first?.minutes ?? '').replace('minutes-', ''));
     check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && routeOk && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0
       && (approach !== 'star' || (/the booker's call: None/.test(seen.first?.stip ?? '') && seen.first?.minutes === seen.first?.call && firstMin > 0 && firstMin < 20)),
@@ -9418,7 +9419,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
         && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 2 && /^aired$/i.test(tvRows[0]) && tvRows.slice(1).every((r) => (r.match(/ vs /g) ?? []).length === 2)
         && narrow.page <= 390 && narrow.report <= 390 && narrow.amounts
-        && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
+        && /^You won (The deal netted \$[\d,.]+ including guarantees|.+ caught on in \d+ towns outside Harbor City|Port Adair drew [\d,]+)\.$/.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line and both of each hour's bouts; the finale with the accountant's report (fitting a phone) and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, tvRows, end, narrow, errors })})`);
       await ctx.close();
     }
@@ -18953,7 +18954,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const win1 = rec1?.wins?.['first-champion'];
     const save1 = await saved(page);
     const actions1 = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
-    check(wonHead === 'The territory has its champion' && /^Championships earned for new promotions\. The Vacant Belt is now playable\. Normal · [A-Z][a-z]{2}\.? \d+, \d{4}$/.test(wonBand ?? '') && Object.keys(rec1?.wins ?? {}).join() === 'first-champion'
+    check(/^You won .+ became Harbor City’s first champion\.$/.test(wonHead) && /^Championships earned for new promotions\. The Vacant Belt is now playable\. Normal · [A-Z][a-z]{2}\.? \d+, \d{4}$/.test(wonBand ?? '') && Object.keys(rec1?.wins ?? {}).join() === 'first-champion'
       && win1.difficulty === 'standard' && typeof win1.at === 'number' && save1.award === 'granted' && save1.stamp?.release === 'pm1' && actions1.join() === 'band-new-promotion,band-vacant' && errors.length === 0,
       `a won First Champion earns championships: the band, one win in payoff-wins, the save granted (${JSON.stringify({ wonHead, wonBand, win1, award: save1.award, actions1, errors })})`);
     // 2. Reload on the finale: still one win, the same date, the same band.
@@ -18986,7 +18987,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const lostActions = await lost.page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
     const rec3 = await wins(lost.page);
     const save3 = await saved(lost.page);
-    check(/^(The first defense fell short|No title defense in June|The office broke even|The office lost \$[\d,.]+)$/.test(lostHead ?? '') && lostBand?.startsWith('Championships still need a win.') && lostActions.join() === 'band-retry' && JSON.stringify(rec3) === JSON.stringify(rec1) && !save3.award && lost.errors.length === 0,
+    check(/^You lost (The defense earned [\d.]+ stars?\. You needed [\d.]+|No title defense in June|The office broke even|The office lost \$[\d,.]+)\.$/.test(lostHead ?? '') && lostBand?.startsWith('Championships still need a win.') && lostActions.join() === 'band-retry' && JSON.stringify(rec3) === JSON.stringify(rec1) && !save3.award && lost.errors.length === 0,
       `a lost First Champion says Championships still need a win. and the record is unchanged (${JSON.stringify({ lostHead, lostBand, lostActions, same: JSON.stringify(rec3) === JSON.stringify(rec1), award: save3.award ?? null, errors: lost.errors })})`);
     // Try again goes back to New Game on the same storyline, difficulty kept.
     await lost.page.click('#band-retry');
@@ -20373,6 +20374,80 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await ctx.close();
     check(!bad.length && !errors.length, `${scheme}: Settings keeps Send feedback, Promotion Mode keeps its locks and each story gives its premise once with the rules before Start (${JSON.stringify(bad.slice(0, 3))}, ${errors})`);
+  }
+  // 322. Finished saves show the result before the fact that decided it. The first champion needn't still have
+  // the belt, and a Bids target can't make up a missing cent at the Classic. No closing feedback on any run.
+  {
+    const { page, ctx, errors } = await fresh(browser);
+    const bad = [];
+    const fixture = (file) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', file + '.json'), 'utf8'));
+    const read = async (g) => {
+      delete g.resultsDue;
+      await page.evaluate((x) => { localStorage.clear(); localStorage.setItem('payoff-road-to-december', JSON.stringify(x)); }, g);
+      await page.reload();
+      await page.raw.click('#load-game'); await page.raw.click('button:has-text("Read the final paper")', { timeout: 10000 });
+      await page.raw.waitForSelector('.verdict', { timeout: 10000 });
+      const result = await page.evaluate(() => {
+        const t = s => document.querySelector(s)?.textContent ?? '';
+        return { heading: t('.verdict'), goals: t('#end-goals'), miss: t('#end-common.miss'), route: t('#end-route'),
+          photo: t('#end-champion'), buttons: [...document.querySelectorAll('#replay,#end-save-as,#main-menu')].map(b => b.textContent),
+          replay: t('#' + (document.querySelector('#replay')?.getAttribute('aria-describedby') || 'missing')),
+          mail: !!document.querySelector('#end-feedback,#feedback-end') || /How did that feel/.test(document.body.innerText) };
+      });
+      if (result.mail) bad.push(g.scenario.id + ' feedback');
+      if (g.scenario.id !== 'promotion-1952' && (result.buttons.join() !== 'Replay,Save or export,Main menu' ||
+          !result.replay.includes('territory ' + g.world.identity.seed) || !result.replay.includes(g.difficulty === 'hard' ? 'Hard' : 'Normal'))) bad.push([g.scenario.id, result.buttons, result.replay]);
+      return result;
+    };
+    const goal = (id, met, detail = '') => ({ id, met, label: id, detail });
+    const champ = fixture('three-saturdays-0.57.0');
+    champ.difficulty = 'hard';
+    Object.assign(champ.scenario, { id: 'first-champion', startWeek: 14, endWeek: 25 });
+    champ.world.week = 25;
+    const title = champ.world.promotion.title;
+    title.lineage = title.lineage.slice(-2);
+    Object.assign(title.lineage[0], { won: 21, from: null, ended: 25 });
+    title.lineage[1].won = 25;
+    const first = champ.world.wrestlers[title.lineage[0].holder].ringName = 'The Tallest Tree in the Cumberland Mountains';
+    const holder = champ.world.wrestlers[title.holder].ringName = 'Reed';
+    champ.verdict = { finished: true, won: true, goals: [goal('crowned', true), goal('defense', true, '3.5★, 4,000 of 4,000'), goal('cash', true)] };
+    champ.world.promotion.cash = champ.scenario.startCash + 1;
+    const won = await read(champ);
+    if (won.heading !== 'You won ' + first + ' became Harbor City’s first champion.' || !won.photo.includes(holder + ' holds it now.') ||
+        !won.goals.includes('+$0.01') || !await page.raw.$('#end-champion svg')) bad.push(won);
+    for (const width of [320, 390, 430]) for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 850 });
+      if (!await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.verdict,#replay,#end-save-as,#main-menu')].every(e =>
+        e.getBoundingClientRect().right <= innerWidth && (e.tagName !== 'BUTTON' || e.offsetHeight >= 44)))) bad.push([width, colorScheme]);
+    }
+    champ.world.promotion.cash--;
+    champ.verdict.won = champ.verdict.goals[2].met = false;
+    const tie = await read(champ);
+    if (tie.heading !== 'You lost The office broke even.' || !tie.goals.includes('Broke even') || !await page.raw.$('#end-goals .goal.miss')) bad.push(tie);
+    const bids = fixture('tv-bids-0.54.0-classic');
+    bids.world.week = 51;
+    bids.difficulty = 'standard';
+    bids.world.promotion.cash = bids.scenario.startCash + 5_000_000;
+    const last = bids.reports.at(-1);
+    last.week = 51;
+    last.nights.push({ ...last.nights[0], day: 'Sat', kind: 'tentpole', gate: bids.scenario.classicLine - 1, matches: [] });
+    bids.verdict = { finished: true, won: false, goals: ['money', 'face', 'market', 'house'].map(id => goal(id, false)) };
+    const blocked = await read(bids);
+    if (blocked.heading !== 'You lost The Classic fell $0.01 short.' || !blocked.miss || blocked.route || !blocked.goals.includes('Target met')) bad.push(blocked);
+    // Every other renderer, including the legacy sandbox and the promotion close, on a fold before the first show.
+    const fold = fixture('sandbox-year-0.68.0');
+    fold.world.status = 'folded';
+    fold.world.week = 1;
+    fold.difficulty = 'standard';
+    fold.verdict = { finished: true, won: false, goals: [] };
+    for (const id of ['sandbox-year', 'road-to-december', 'channel-6', 'vacant-belt', 'three-saturdays', 'promotion-1952']) {
+      fold.scenario.id = id;
+      const end = await read(fold);
+      if (id !== 'promotion-1952' && !end.heading.endsWith('The promotion went out of business')) bad.push(end);
+    }
+    await ctx.close();
+    check(!bad.length && !errors.length, `the verdict, deciding result and replay details fit on a phone, with the original champion, exact cash and required Classic gate, and no last feedback request (${JSON.stringify({ bad, errors })})`);
   }
   await browser.close();
   server.close();

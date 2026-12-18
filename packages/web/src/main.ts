@@ -21,7 +21,7 @@ import {
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
-import { seasonHead } from './season-head';
+import { bestPayoff, seasonHead } from './season-head';
 import { blockedStarts, blockedWords, bookedDeclarations, startedThisWeek, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
@@ -71,7 +71,7 @@ import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
 import { verdictBand } from './verdict-band';
-import { bidsHeading, cashCell, championHeading } from './ending-copy';
+import { amount, beltHeading, bidsHeading, cashCell, championHeading, moneyResult, tourHeadliner, tourResult, tvHeading } from './ending-copy';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
@@ -15628,6 +15628,49 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     final ? null : h('p', { class: 'note' }, 'Open a night for its card.'));
 }
 
+function storyTitle(won: boolean, folded: boolean, heading: string): HTMLElement {
+  const win = won && !folded;
+  return h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${win ? 'won' : 'lost'}${heading ? ' headed' : ''}` },
+    h('span', { class: 'verdict-line' }, win ? 'You won' : 'You lost'),
+    heading ? [' ', h('span', { class: 'season-head', id: 'season-head' }, heading)] : null);
+}
+
+/** An absent final report doesn't say whether the show ran. Null means a report exists without that show. */
+function lastShow(week: number, classicOnly = false) {
+  const report = game!.reports.find(r => r.week === week);
+  return report ? report.nights.find(n => classicOnly ? n.kind === 'tentpole' : n.kind !== 'loop') ?? null : undefined;
+}
+
+function finalGoals(v: ScenarioVerdict, folded: boolean, gained: number, detail: (goal: GoalResult) => string = g => g.detail): HTMLElement {
+  return h('div', { class: 'goals', id: 'end-goals' }, v.goals.map(g => {
+    const status = g.met ? 'passed' : 'missed';
+    const line = g.id === 'cash' ? `Cash ${status} · ${cashCell(gained, g.met).text} against opening cash`
+      : g.id === 'defense' ? `Defense ${status} · ${g.label}: ${detail(g)}` : `${tentpoleWords(g.label)}: ${detail(g)}`;
+    return h('div', { class: `goal ${g.met ? 'met' : 'miss'}` }, h('i', {}, g.met ? '✓' : '✗'), h('span', {},
+      folded && !g.met ? `${tentpoleWords(g.label)}: promotion folded` : line));
+  }));
+}
+
+/** Keep the guarded exits and describe the replay from this run, even on the old sandbox. */
+function replayControls(sandbox = false): HTMLElement[] {
+  const g = game!, seed = g.world.identity.seed;
+  const difficulty = DIFFICULTIES.find(x => x.id === level())?.title ?? 'Normal';
+  const replay = () => leaveFinale(() => {
+    setup.difficulty = level();
+    setup.scenarioId = sandbox ? startsAs(g.scenario.id) : g.scenario.id;
+    const rules = rulesOf(g.world);
+    if (sandbox) { game = null; begin(seed, rules); }
+    else newGame(seed, undefined, rules);
+  });
+  return [
+    h('div', { class: 'row end-buttons' },
+      h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: replay }, 'Replay'),
+      h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export'),
+      h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
+    h('p', { class: 'note', id: 'replay-detail' }, `${sandbox ? 'Draft again' : scenarioTitle(g.scenario.id) ?? 'Replay'} · territory ${seed} · ${difficulty} difficulty`),
+  ];
+}
+
 /** The end (D119 item 14): the deciding match, the house and the money first, then the goals and the tentpole week. */
 function endScreen(): HTMLElement[] {
   if (promoRun()) return closeEnd();
@@ -15640,37 +15683,30 @@ function endScreen(): HTMLElement[] {
   const g = game!, v = g.verdict!;
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const last = g.reports.at(-1);
-  const big = last?.nights.find((n) => n.kind !== 'loop');
-  // The match the scenario judged (D126 F3): the tentpole's best blowoff by the official grade, as the goal reads it;
-  // with no blowoff booked, the main event.
-  const target = barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars;
-  const blowoffs = big ? big.matches.filter((m) => m.blowoff) : [];
-  const judged = blowoffs.reduce<(typeof blowoffs)[number] | undefined>((best, m) => (best === undefined || (m.official ?? -1) > (best.official ?? -1) ? m : best), undefined);
+  const big = lastShow(g.scenario.endWeek, true);
+  const { blowoffStars: target, houseShare: share } = barsOf(ROAD_TO_DECEMBER, g.world);
+  const blowoffs = big ? big.matches.filter(m => m.blowoff) : [];
+  const judged = bestPayoff(blowoffs);
   const deciding = judged ?? big?.matches.at(-1);
   const billed = big?.matches.at(-1);
   const seasonPlans = (g.plans ?? []).filter((p) => p.made <= g.world.week);
-  const howClose = !judged ? `No blowoff was booked on ${classicShort()}, so the goal had nothing to judge.`
+  const howClose = !judged ? 'No feud payoff booked.'
     : judged.official === null ? 'The match went unrated.'
     : judged.official >= target ? `${judged.official > target ? `${starText(judged.official - target)} over` : 'Right on'} the ${target}★ target.`
     : `${starText(target - judged.official)} short of the ${target}★ target.`;
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - g.scenario.startCash;
-  const seed = g.world.identity.seed;
-  // The headline from the whole season (the 0.64.0 playtest): the good news first, then the miss.
-  const met = (id: string) => v.goals.find((x) => x.id === id)?.met ?? false;
-  const bestOf = (ms: readonly { official: number | null }[]) => Math.max(-1, ...ms.map((m) => m.official ?? -1));
-  const earlier = g.reports.flatMap((r) => r.nights).filter((n) => n !== big).flatMap((n) => n.matches);
-  const head = folded || !big ? null : seasonHead({ recordNight: earlier.length > 0 && bestOf(big.matches) > bestOf(earlier), sellout: big.attendance >= big.capacity,
-    blowoff: met('blowoff') ? 'met' : judged ? 'short' : 'none', house: met('house'), cash: met('cash') });
+  const met = (id: string) => v.goals.some(x => x.id === id && x.met);
+  const heading = seasonHead({ won: v.won, folded, house: met('house'), payoff: met('blowoff'), cash: met('cash'),
+    show: big, judged, target, share, gained });
   return [
     // The finale says when it isn't saved, with Export right there (Codex R8).
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
-    h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}${head ? ' headed' : ''}` }, head ? h('span', { class: 'season-head', id: 'season-head' }, `${head}.`) : null, head ? ' ' : null,
-      h('span', { class: 'verdict-line' }, v.won ? 'You made it to December' : folded ? 'The promotion went out of business' : 'December got away from you')),
+    storyTitle(v.won, folded, heading),
     !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()}${big.town && !classic().startsWith(big.town) ? ` · ${big.town}` : ''} · ${g.world.promotion?.name ?? ''}`) : null,
-    folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
+    folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}.`) : null,
     // The poster bills the night's actual main event and its real result (D133 L3); the judged blowoff stands beside the goals.
     !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: worded(billed) ? `${billed.winner ?? `${billed.a} and ${billed.b}`} ${worded(billed)!.short}` : billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }, billOfWeek(last!.week)), 'tall'), 'event-poster tall') : null,
     !folded && big ? h('div', { class: 'headline-stats' },
@@ -15678,23 +15714,15 @@ function endScreen(): HTMLElement[] {
         h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)),
         h('span', { class: `note ${judged && judged.official !== null && judged.official >= target ? 'good' : 'bad'}` }, howClose)) : null,
       h('div', {}, h('span', { class: 'label' }, 'The house'), h('b', { class: 'num' }, `${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}%`), h('span', { class: 'note num' }, `${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}`)),
-      h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
+      h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(g.scenario.startCash)}`))) : null,
     seasonPlans.length ? h('div', { class: 'season-plans', id: 'season-plans' }, h('span', { class: 'label' }, 'Your plans this season'),
       h('ul', { class: 'plain' }, seasonPlans.map((p) => h('li', { class: p.result?.met ? 'met' : p.result ? 'miss' : '' },
         h('i', {}, p.result ? (p.result.met ? '✓' : '✗') : '·'), ' ', planText(p, { name: nameOf }, showName), p.result ? h('span', { class: 'note' }, ` · ${p.result.why}`) : h('span', { class: 'note' }, ' · not settled'))))) : null,
-    h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${tentpoleWords(x.label)}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
+    finalGoals(v, folded, gained),
     // Leaving tries the save again; if it still can't be kept, the campaign stays up with Export or an explicit leave (Codex R8).
     unsavedPanel(),
-    h('div', { class: 'row' },
-      h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-      h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
-      // The finished campaign stays as the autosave, listed in Load Game (Codex, I141).
-      h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
-    h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
-    // The best moment to ask (I148): the run just ended. The subject carries the run's settings, nothing else.
-    h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
-      feedbackLink('feedback-end', `Payoff feedback: territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
-  last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
+      replayControls()),
+    last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
 /** Start a game from a scenario's own New Game page, the finished run left saved behind (the band's buttons). */
@@ -15738,21 +15766,23 @@ function awardBand(): HTMLElement | null {
  * house and the defense's, the money, the goals; then the last week night by night.
  */
 function championEnd(): HTMLElement[] {
-  const g = game!, v = g.verdict!, seed = g.world.identity.seed;
+  const g = game!, v = g.verdict!;
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const t = titleOf(g.world), first = t?.lineage[0], last = g.reports.at(-1);
   const house = (wk: number | undefined) => { const n = wk === undefined ? undefined : g.reports.find((r) => r.week === wk)?.nights.find((x) => x.kind !== 'loop'); return n && n.capacity > 0 ? n : undefined; };
   const crownHouse = house(first?.won), defenseHouse = house(FIRST_CHAMPION.defenseWeek);
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - g.scenario.startCash;
   const pct = (n: { attendance: number; capacity: number }) => `${Math.round((100 * n.attendance) / Math.max(1, n.capacity))}%`;
-  const heading = championHeading({ won: v.won, folded, titled: !!t, crowned: !!first, goals: v.goals, gained,
-    defenseMonth: dateFull(saturdayOf(FIRST_CHAMPION.defenseWeek)).split(' ')[0]! });
+  const target = barsOf(FIRST_CHAMPION, g.world).defenseStars;
+  const defense = defenseHouse?.matches.findLast(m => m.belt?.from != null);
+  const heading = championHeading({ won: v.won, folded, titled: !!t, crowned: !!first, goals: v.goals, gained, defense, target,
+    first: first && nameOf(first.holder), home: g.world.towns[0]?.name, defenseMonth: dateFull(saturdayOf(FIRST_CHAMPION.defenseWeek)).split(' ')[0]! });
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
-      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      storyTitle(v.won, folded, heading),
       awardBand(),
       t ? h('p', { class: 'event-title', id: 'end-event' }, `${t.name} · ${g.world.promotion?.name ?? ''}`) : null,
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the spring'}.`) : null,
@@ -15760,18 +15790,16 @@ function championEnd(): HTMLElement[] {
         h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'The first photograph on the office wall'), h('b', {}, `${nameOf(first.holder)}, the first champion`), h('span', {}, wonLine(first)),
           t!.holder && t!.holder !== first.holder ? h('span', { class: 'note' }, `${nameOf(t!.holder)} holds it now.`) : !t!.holder ? h('span', { class: 'note' }, 'It\'s vacant now.') : null)) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-crowning' }, h('span', { class: 'label' }, 'The crowning'), crownHouse ? [h('b', { class: 'num' }, pct(crownHouse)), h('span', { class: 'note num' }, `${crownHouse.attendance.toLocaleString('en-US')} of ${crownHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, 'no champion crowned')),
-        h('div', { id: 'end-defense' }, h('span', { class: 'label' }, 'The third Saturday'), defenseHouse ? [h('b', { class: 'num' }, pct(defenseHouse)), h('span', { class: 'note num' }, `${defenseHouse.attendance.toLocaleString('en-US')} of ${defenseHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
-        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
-      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
+        h('div', { id: 'end-crowning' }, h('span', { class: 'label' }, 'The crowning'), crownHouse ? [h('b', { class: 'num' }, pct(crownHouse)), h('span', { class: 'note num' }, `${crownHouse.attendance.toLocaleString('en-US')} of ${crownHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, first ? 'House unavailable' : 'No champion crowned')),
+        h('div', { id: 'end-defense' }, h('span', { class: 'label' }, nightLabel(FIRST_CHAMPION.defenseWeek, 'Sat')), defenseHouse ? [h('b', { class: 'num' }, pct(defenseHouse)), h('span', { class: 'note num' }, `${defenseHouse.attendance.toLocaleString('en-US')} of ${defenseHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, lastShow(FIRST_CHAMPION.defenseWeek) === null ? 'The show didn’t run' : 'House unavailable')),
+        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(g.scenario.startCash)}`))) : null,
+      finalGoals(v, folded, gained, goal => {
+        if (goal.id === 'crowned' && first) return `${nameOf(first.holder)} · ${nightLabel(first.won, first.day)}`;
+        if (goal.id === 'defense' && defense) return `${starText(defense.official)} official`;
+        return goal.detail;
+      }),
       unsavedPanel(),
-      h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
-        h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
-      h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
-      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
-        feedbackLink('feedback-end', `Payoff feedback: ${FIRST_CHAMPION.title}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
+      replayControls()),
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -15780,45 +15808,35 @@ function championEnd(): HTMLElement[] {
  * the slip the run started with, the champion's Star Power, the money and the goals; then the last week.
  */
 function beltEnd(): HTMLElement[] {
-  const g = game!, v = g.verdict!, seed = g.world.identity.seed, sc = g.scenario;
+  const g = game!, v = g.verdict!, sc = g.scenario;
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const t = titleOf(g.world), holder = t?.holder ?? null, reign = holder ? t!.lineage.at(-1) : undefined, last = g.reports.at(-1);
-  const may = last?.week === VACANT_BELT.endWeek ? last.nights.find((n) => n.kind !== 'loop' && n.capacity > 0) : undefined;
+  const may = lastShow(sc.endWeek);
   const before = sc.slip?.at(-1);
-  const spRaw = holder ? g.world.wrestlers[holder]?.starPower ?? 0 : null;
-  // Rounded, unless rounding would show a miss as the number it needed (I245).
-  const sp = spRaw === null ? null : belowLine(spRaw, VACANT_BELT.starPower, (x) => String(Math.round(x)), (x) => (Math.round(x * 10) / 10).toFixed(1));
-  const gateText = (v: number) => belowLine(v, VACANT_BELT.houseGate, dollars, (x) => `$${(x / 100).toFixed(2)}`);
-  // May against March (the slip's last show): a gate that came back but missed is a recovery, not a slide.
-  const recovered = !!may && !!before && may.gate > before.gate && may.gate < VACANT_BELT.houseGate;
+  const spRaw = holder ? g.world.wrestlers[holder]?.starPower : undefined;
+  const sp = spRaw === undefined ? null : belowLine(spRaw, VACANT_BELT.starPower, (x) => String(Math.round(x)), (x) => (Math.round(x * 10) / 10).toFixed(1));
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - sc.startCash;
   const met = (id: string) => v.goals.find((x) => x.id === id)?.met ?? false;
-  const heading = v.won ? 'A champion the crowd paid to see' : folded ? 'The promotion went out of business'
-    : !holder ? 'The belt is still vacant' : !met('gate') ? (recovered ? `The gate recovered to ${dollars(may!.gate)}, ${dollars(VACANT_BELT.houseGate - may!.gate)} short` : met('star') ? 'A champion, but the slide went on' : 'The slide went on') : 'A champion, not yet a star';
+  const heading = beltHeading({ won: v.won, folded, crowned: met('crowned'), name: holder ? nameOf(holder) : undefined,
+    star: met('star'), sp: spRaw, target: VACANT_BELT.starPower, gateMet: met('gate'), gate: may && may.gate, floor: VACANT_BELT.houseGate });
   const who = holder === sc.veteran ? 'the veteran' : holder === sc.prospect ? 'the prospect' : null;
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
-      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      storyTitle(v.won, folded, heading),
       h('p', { class: 'event-title', id: 'end-event' }, `${t?.name ?? VACANT_BELT.title} · ${g.world.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the spring'}.`) : null,
       reign && !folded ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', wallAttrs(), championPhoto(reign, false, 'tw-new')),
         h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'The newest photograph on the office wall'), h('b', {}, `${nameOf(reign.holder)}, champion${who ? `: ${who}` : ''}`), h('span', {}, wonLine(reign)))) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'May\'s Saturday'), may ? [h('b', { class: `num ${met('gate') ? 'good' : 'bad'}` }, gateText(may.gate)), h('span', { class: 'note num' }, `${may.attendance.toLocaleString('en-US')} of ${may.capacity.toLocaleString('en-US')}${before ? ` · March's: ${dollars(before.gate)}` : ''}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
+        h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'May\'s Saturday'), may ? [h('b', { class: `num ${met('gate') ? 'good' : 'bad'}` }, amount(may.gate)), h('span', { class: 'note num' }, `${may.attendance.toLocaleString('en-US')} of ${may.capacity.toLocaleString('en-US')}${before ? ` · March's: ${dollars(before.gate)}` : ''}`)] : h('span', { class: 'note' }, may === null ? 'The show didn’t run' : 'Gate unavailable')),
         h('div', { id: 'end-star' }, h('span', { class: 'label' }, 'The champion\'s Star Power'), sp !== null ? [h('b', { class: `num ${met('star') ? 'good' : 'bad'}` }, String(sp)), h('span', { class: 'note num' }, `against ${VACANT_BELT.starPower}`)] : h('span', { class: 'note' }, 'no champion')),
-        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
-      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded ? 'never reached' : x.detail}`)))),
+        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(sc.startCash)}`))) : null,
+      finalGoals(v, folded, gained, goal => goal.id === 'gate' && may ? `${amount(may.gate)} from ${may.attendance.toLocaleString('en-US')} paid` : goal.detail),
       unsavedPanel(),
-      h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
-        h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
-      h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
-      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
-        feedbackLink('feedback-end', `Payoff feedback: ${VACANT_BELT.title}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
+      replayControls()),
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -15826,96 +15844,111 @@ function beltEnd(): HTMLElement[] {
  * An ending with routes (Version 229): the goal every ending needs first, apart; then each route as won (✓), another route
  * a win didn't need (·), or missed (✗) in a loss. `text` gives a goal's line; `names` the route a win came through.
  */
-function routeGoals(v: ScenarioVerdict, routes: readonly string[], common: readonly string[], text: (y: GoalResult) => string, names: (id: string) => string): { goals: HTMLElement; route: HTMLElement | null } {
-  const r = routeRows(v, routes, common);
-  const mark: Record<RouteRole, [string, string]> = { won: ['met', '✓'], other: ['other', '·'], missed: ['miss', '✗'] };
+function routeGoals(v: ScenarioVerdict, routes: readonly string[], common: readonly string[], text: (y: GoalResult) => string, names: (id: string) => string, reached: readonly string[] = []): { goals: HTMLElement; route: HTMLElement | null } {
+  const r = routeRows(v, routes, common, reached);
+  const mark: Record<RouteRole, [string, string]> = { won: ['met', '✓'], met: ['met', '✓'], other: ['other', '·'], missed: ['miss', '✗'] };
   return {
     goals: h('div', { class: 'goals', id: 'end-goals' },
       r.common.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}`, id: 'end-common' }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, `Every ending needs: ${text({ ...y, label: y.label.replace(/ \(every ending needs it\)$/, '') })}`))),
-      r.rows.map(({ goal, role }) => h('div', { class: `goal ${mark[role][0]}` }, h('i', {}, mark[role][1]), h('span', {}, role === 'other' ? `Another route: ${text(goal)}` : text(goal))))),
+      r.rows.map(({ goal, role }) => h('div', { class: `goal ${mark[role][0]}` }, h('i', {}, mark[role][1]), h('span', {}, role === 'other' ? `Another route: ${text(goal)}` : role === 'met' ? `Target met · ${text(goal)}` : text(goal))))),
     route: v.won && r.won.length ? h('p', { class: 'end-route', id: 'end-route' }, wonThrough(r.won.map((y) => names(y.id)))) : null,
   };
 }
 
 /** Three Saturdays' finale (D192): what he left behind, his three dates by the books, the Saturday after; then the last week. */
 function satEnd(): HTMLElement[] {
-  const g = game!, v = g.verdict!, seed = g.world.identity.seed, sc = g.scenario, x = barsOf(THREE_SATURDAYS, g.world);
+  const g = game!, v = g.verdict!, sc = g.scenario, x = barsOf(THREE_SATURDAYS, g.world);
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const last = g.reports.at(-1);
-  const final = last?.week === x.endWeek ? last.nights.find((n) => n.kind !== 'loop' && n.capacity > 0) : undefined;
+  const final = lastShow(sc.endWeek);
   const dates = sc.visitor ? visitorDates(g.world, sc.visitor) : [];
-  const m = satMoney(), over = m.net - m.without;
-  const met = (id: string) => v.goals.find((y) => y.id === id)?.met ?? false;
-  const left = [met('money') ? 'money' : null, met('star') ? 'a local star' : null, met('town') ? `a ${townAtIndex(g.world, x.townIndex)?.name ?? 'second'} crowd` : null].filter((y): y is string => !!y);
-  const heading = folded ? 'The promotion went out of business' : v.won ? `He left ${listNames(left)} behind` : 'He came, drew and went';
+  const visitor = sc.visitor && g.world.wrestlers[sc.visitor];
+  const worked = visitor && visitor.attraction?.worked;
+  // Unlike live progress, the final comparison is always against all three full houses, even after a missed date.
+  const complete = !!visitor && (worked?.length ?? 0) === dates.length;
+  const over = !complete || sc.without === undefined ? undefined : dates.length ? dates.reduce((sum, d) => sum + d.net, 0) - sc.without * x.dates.length : null;
+  const met = (id: string) => v.goals.some(y => y.id === id && y.met);
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - sc.startCash;
-  const town = townAtIndex(g.world, x.townIndex)?.name ?? 'the second town';
-  const ends = routeGoals(v, ['money', 'star', 'town'], [], (y) => `${y.label}: ${folded ? 'never reached' : y.detail}`, (id) => (id === 'money' ? 'the money' : id === 'star' ? 'a local star' : town));
+  const second = townAtIndex(g.world, x.townIndex), town = second?.name ?? 'the second town';
+  const ids = final?.matches.at(-1)?.ids;
+  const local = visitor && ids && sc.takeoverStarPower ? tourHeadliner(ids.filter(id => id !== sc.visitor).map(id => {
+    const sp = g.world.wrestlers[id]?.starPower ?? 0;
+    return { id, name: nameOf(id), gain: sp - (sc.takeoverStarPower?.[id] ?? sp) };
+  }), (visitor.attraction?.met ?? []).map(m => m.id)) : undefined;
+  const { heading, rows } = tourResult({ won: v.won, folded, money: met('money'), star: met('star'), town: met('town'), place: town,
+    visitor: visitor ? nameOf(sc.visitor) : undefined, final, local, visited: complete ? dates.some(d => d.townId === second?.id) : undefined,
+    over, target: x.money, starGain: x.starGain, starHouse: x.starHouse, townHouse: x.townHouse });
+  const labels = {
+    money: `Tour net after the visitor’s cut · ${amount(x.money)} over three sellouts`,
+    star: `A local who faced the visitor headlines · gain ${x.starGain} Star Power and draw ${x.starHouse.toLocaleString('en-US')}`,
+    town: `A ${town} Saturday of its own · ${x.townHouse.toLocaleString('en-US')} or more`,
+  };
+  const ends = routeGoals(v, ['money', 'star', 'town'], [], y => {
+    const id = y.id as keyof typeof rows;
+    return `${labels[id]}: ${folded ? 'promotion folded' : rows[id]}`;
+  }, id => id === 'money' ? 'the money' : id === 'star' ? 'a local star' : town);
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
-      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      storyTitle(v.won, folded, heading),
       ends.route,
       h('p', { class: 'event-title', id: 'end-event' }, `${x.title} · ${nameOf(sc.visitor)} · ${g.world.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the summer'}.`) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-money' }, h('span', { class: 'label' }, `${Cap(pro(sc.visitor ?? '').his)} dates, after ${pro(sc.visitor ?? '').his} cut, before production and travel`), h('b', { class: `num ${met('money') ? 'good' : 'bad'}` }, `${over >= 0 ? '+' : '−'}${dollars(Math.abs(over))}`), h('span', { class: 'note num' }, `over full houses without ${pro(sc.visitor ?? '').him}; ${dollars(x.money)} wanted`)),
-        h('div', { id: 'end-final' }, h('span', { class: 'label' }, 'The Saturday after'), final ? [h('b', { class: 'num' }, final.attendance.toLocaleString('en-US')), h('span', { class: 'note num' }, `in ${final.town}, ${dollars(final.gate)}`)] : h('span', { class: 'note' }, 'not run')),
-        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
+        h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'After the visitor’s cut, before production and travel'),
+          over != null ? [h('b', { class: `num ${met('money') ? 'good' : ''}` }, cashCell(over).text), h('span', { class: 'note num' }, `against three sellouts · ${amount(x.money)} wanted`)] : h('span', { class: 'note' }, rows.money)),
+        h('div', { id: 'end-final' }, h('span', { class: 'label' }, 'The Saturday after'), final ? [h('b', { class: 'num' }, final.attendance.toLocaleString('en-US')), h('span', { class: 'note num' }, `in ${final.town}, ${dollars(final.gate)}`)] : h('span', { class: 'note' }, final === null ? 'Not run' : 'Record unavailable')),
+        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(sc.startCash)}`))) : null,
       final ? ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'end-courier' }, h('b', {}, `${paperName(g.world.towns[0]?.name ?? 'Harbor City')}: `), x) : null))(visitorCourier(x.endWeek, final.town, final.attendance)) : null,
       dates.length ? h('h3', { id: 'end-dates-title' }, 'The accountant\'s settlement of the tour dates') : null,
       dates.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-books', id: 'end-dates', 'aria-labelledby': 'end-dates-title' },
-        h('tr', {}, h('th', {}, 'His date'), h('th', {}, 'Town'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'His cut'), h('th', { class: 'r' }, 'Office net')),
+        h('tr', {}, h('th', {}, 'Date'), h('th', {}, 'Town'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Visitor’s cut'), h('th', { class: 'r' }, 'Office net')),
         dates.map((d) => h('tr', {}, h('th', { scope: 'row' }, `${nightLabel(d.week, 'Sat')} · week ${wkNo(d.week)}`), h('td', {}, townIn(g.world, d.townId)), h('td', { class: 'r num' }, d.attendance.toLocaleString('en-US')),
           h('td', { class: 'r num' }, dollars(d.gate)), h('td', { class: 'r num' }, dollars(d.fee)), h('td', { class: `r num ${d.net >= 0 ? '' : 'bad'}` }, `${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))}`))),
-        ((t) => h('tr', { class: 'total', id: 'end-dates-total' }, h('th', { scope: 'row' }, 'His run'), h('td', {}, ''), h('td', { class: 'r num' }, t.attendance.toLocaleString('en-US')), h('td', { class: 'r num' }, dollars(t.gate)), h('td', { class: 'r num' }, dollars(t.fee)),
+        ((t) => h('tr', { class: 'total', id: 'end-dates-total' }, h('th', { scope: 'row' }, 'Tour'), h('td', {}, ''), h('td', { class: 'r num' }, t.attendance.toLocaleString('en-US')), h('td', { class: 'r num' }, dollars(t.gate)), h('td', { class: 'r num' }, dollars(t.fee)),
           h('td', { class: `r num ${t.net >= 0 ? '' : 'bad'}` }, `${t.net < 0 ? '−' : ''}${dollars(Math.abs(t.net))}`)))(dates.reduce((a, d) => ({ attendance: a.attendance + d.attendance, gate: a.gate + d.gate, fee: a.fee + d.fee, net: a.net + d.net }), { attendance: 0, gate: 0, fee: 0, net: 0 })))) : null,
       ends.goals,
       unsavedPanel(),
-      h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
-        h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
-      h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((y) => y.id === level())?.title ?? 'Normal'} difficulty.`),
-      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
-        feedbackLink('feedback-end', `Payoff feedback: ${x.title}, territory ${seed}, ${DIFFICULTIES.find((y) => y.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
+      replayControls()),
     last ? weekReportPanel(last, true) : null].filter((y): y is HTMLElement => y !== null);
 }
 
 /** Channel 6's finale (D172): the verdict, the station's decision, September's house and the money; then the last week. */
 function tvEnd(): HTMLElement[] {
-  const g = game!, v = g.verdict!, seed = g.world.identity.seed, tv = g.world.tv;
+  const g = game!, v = g.verdict!, tv = g.world.tv;
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const last = g.reports.at(-1);
-  const show = last?.week === CHANNEL_SIX.endWeek ? last.nights.find((n) => n.kind !== 'loop' && n.capacity > 0) : undefined;
+  const show = lastShow(g.scenario.endWeek);
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - g.scenario.startCash;
   const renewal = tv?.reviews.find((r) => r.kind === 'renewal');
-  const heading = v.won ? 'Wrestling stays on Channel 6' : folded ? 'The promotion went out of business'
-    : tv?.status === 'renewed' ? (v.goals.find((x) => x.id === 'house')?.met ? 'On the air, but short of money' : 'On the air, and the house paid for it') : 'Channel 6 passed';
+  const met = (id: string) => v.goals.some(x => x.id === id && x.met);
+  const target = barsOf(CHANNEL_SIX, g.world).houseGate;
+  const heading = tvHeading({ won: v.won, folded, renewed: met('renewed'), status: tv?.status, house: met('house'),
+    cash: met('cash'), gained, gate: show && show.gate, target });
+  const station = met('renewed') ? 'Renewed' : tv?.status === 'passed' ? 'Passed' : 'No renewal';
+  const score = renewal ? `${score2(renewal.score)} against ${score2(renewal.bar)}` : '—';
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
-      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      storyTitle(v.won, folded, heading),
       h('p', { class: 'event-title', id: 'end-event' }, `${CHANNEL_SIX.title} · ${g.world.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the year'}.`) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-station' }, h('span', { class: 'label' }, 'The station'), h('b', {}, tv?.status === 'renewed' ? 'Renewed' : 'Passed'), h('span', { class: 'note num' }, renewal ? `${score2(renewal.score)} against ${score2(renewal.bar)}` : '—')),
-        h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'September\'s big show'), show ? [h('b', { class: 'num' }, dollars(show.gate)), h('span', { class: 'note num' }, `${show.attendance.toLocaleString('en-US')} of ${show.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
-        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
-      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
+        h('div', { id: 'end-station' }, h('span', { class: 'label' }, 'The station'), h('b', {}, station), h('span', { class: 'note num' }, score)),
+        h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'September\'s big show'), show ? [h('b', { class: 'num' }, amount(show.gate)), h('span', { class: 'note num' }, `${show.attendance.toLocaleString('en-US')} of ${show.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, show === null ? 'The show didn’t run' : 'Gate unavailable')),
+        h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(g.scenario.startCash)}`))) : null,
+      finalGoals(v, folded, gained, goal => {
+        if (goal.id === 'renewed' && !renewal) return station;
+        if (goal.id === 'house' && show) return `${amount(show.gate)}${show.gate < target ? ` · ${amount(target - show.gate)} short` : ''}`;
+        return goal.detail;
+      }),
       tv && tv.episodes.length ? h('p', { class: 'note', id: 'end-broadcasts' }, `${tv.episodes.length} broadcasts aired; the best drew ${Math.max(...tv.episodes.map((e) => e.audience)).toFixed(1)}.`) : null,
       unsavedPanel(),
-      h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
-        h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
-      h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
-      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
-        feedbackLink('feedback-end', `Payoff feedback: ${CHANNEL_SIX.title}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
+      replayControls()),
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -15925,12 +15958,12 @@ function tvEnd(): HTMLElement[] {
  * It never awards a win: a promotion's close is not a story.
  */
 function closeEnd(): HTMLElement[] {
-  const g = game!, last = g.reports.at(-1), seed = g.world.identity.seed;
+  const g = game!, last = g.reports.at(-1);
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const begun = g.promo?.begun;
   const winsSince = begun === undefined ? [] : Object.values(winsNow().wins).filter((w): w is Win => !!w && w.at > begun).sort((a, b) => a.at - b.at);
   const c = closeLines({ name: g.world.promotion?.name ?? profile().shortName, reviews: g.reviews ?? [], ...(folded ? { folded: { week: Math.max(1, last?.week ?? g.world.week) } } : {}), winsSince,
-    difficultyName: (d) => DIFFICULTIES.find((x) => x.id === d)?.title.split(' · ')[0] ?? Cap(d) });
+    difficultyName: (d) => DIFFICULTIES.find((x) => x.id === d)?.title ?? Cap(d) });
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
@@ -15945,14 +15978,12 @@ function closeEnd(): HTMLElement[] {
         h('button', { id: 'close-archive', onclick: () => { closeBrowse = true; openFile('books'); } }, 'Browse the archive'),
         h('button', { id: 'close-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export career'),
         h('button', { class: 'primary', id: 'close-new', onclick: () => leaveFinale(() => { game = null; goSetup(); }) }, 'Start a new promotion')),
-      storageWarning && !finaleLeave ? null : h('p', { class: 'note', id: 'finale-export-status', role: 'status' }),
-      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
-        feedbackLink('feedback-end', `Payoff feedback: promotion, territory ${seed}, ${DIFFICULTIES.find((y) => y.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${folded ? 'folded' : 'finished'}`), '.'))].filter((x): x is HTMLElement => x !== null);
+      !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null)].filter((x): x is HTMLElement => x !== null);
 }
 
 /** A sandbox run ends only by folding (D135): when, the year so far, the years before, and a new run. */
 function sandboxEnd(): HTMLElement[] {
-  const g = game!, last = g.reports.at(-1), seed = g.world.identity.seed;
+  const g = game!, last = g.reports.at(-1);
   // A fold in week 52 closed its year as it ended: that year's facts are its review, not history before it (Codex R9).
   const foldYear = calendarWeek(Math.max(1, g.world.week)).year;
   const f = g.year ?? g.reviews?.find((r) => r.year === foldYear);
@@ -15969,12 +16000,7 @@ function sandboxEnd(): HTMLElement[] {
         ...[['Best match', factMatch(f.best)], ['Biggest crowd', factCrowd(f.crowd)], ['Feuds blown off', String(f.blowoffs)], ['Your plans', factPlans(f)]].map(([k, v]) => h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, h('b', {}, `${k}: `), v!)))) : null,
       before.length ? h('p', { class: 'note' }, `Before it: ${before.map((r) => `${yearName(r.year)}, ${r.blowoffs} blown off and ${dollars(r.cashEnd)} at its end`).join('; ')}.`) : null,
       unsavedPanel(),
-      h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = startsAs(g.scenario.id); const rules = rulesOf(g.world); game = null; begin(seed, rules); }) }, 'Draft this territory again'),
-        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this run'),
-        h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
-      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
-        feedbackLink('feedback-end', `Payoff feedback: sandbox, territory ${seed}, folded`), '.')),
+      replayControls(true)),
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -16522,40 +16548,51 @@ function bidsPanel(): HTMLElement | null {
 
 /** The bids' finale (D197): the verdict, the Classic's gate against its line, the money with the guaranteed weeks, the deal. */
 function bidsEnd(): HTMLElement[] {
-  const g = game!, v = g.verdict!, seed = g.world.identity.seed, sc = g.scenario, w = g.world, x = barsOf(TV_BIDS, w), b = w.bids;
+  const g = game!, v = g.verdict!, sc = g.scenario, w = g.world, x = barsOf(TV_BIDS, w), b = w.bids;
   const folded = w.status === 'folded' || !w.promotion;
   const last = g.reports.at(-1);
-  const classicNight = last?.week === x.endWeek ? last.nights.find((n) => n.kind !== 'loop' && n.capacity > 0) : undefined;
-  const after = afterRunOf(w.tv, x.endWeek), run = (w.promotion?.cash ?? last?.cashAfter ?? 0) - sc.startCash, net = run + after.net;
-  const met = (id: string) => v.goals.find((y) => y.id === id)?.met ?? false;
-  const left = [met('money') ? 'money in the bank' : null, met('face') ? 'a face across the towns' : null, met('market') ? `a crowd in ${w.market?.name ?? 'the new market'}` : null].filter((y): y is string => !!y);
+  const classicNight = lastShow(sc.endWeek, true), floor = classicFloorGate(sc);
+  const after = afterRunOf(w.tv, sc.endWeek), run = (w.promotion?.cash ?? last?.cashAfter ?? 0) - sc.startCash, net = run + after.net;
+  const met = (id: string) => v.goals.some(y => y.id === id && y.met);
   const deal = !b?.chosen || b.chosen.offer === 'local' ? 'Channel 6' : offerName(b.chosen.offer);
-  const heading = bidsHeading({ won: v.won, folded, left: listNames(left), houseMet: met('house'), classicGate: classicNight?.gate, floor: classicFloorGate(sc) });
-  const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
-  const ends = routeGoals(v, ['money', 'face', 'market'], ['house'], (y) => (y.id === 'face' ? `${faceGoalName()}: ${folded ? 'never reached' : faceGoalLine()}` : `${y.label}: ${folded ? 'never reached' : y.detail}`),
-    (id) => (id === 'money' ? 'the money' : id === 'face' ? 'a face across the towns' : w.market?.name ?? 'the new market'));
+  const face = faceProgress(w.tv?.recognition ?? {}, w.towns.slice(1).map(t => t.id), x.faceRecognition);
+  const market = b?.market && w.market ? w.history.find(h => h.week === b.market!.week)?.shows.find(s => s.townId === w.market!.id) : undefined;
+  const heading = bidsHeading({ won: v.won, folded, houseMet: met('house'), classicGate: classicNight && classicNight.gate, floor,
+    face: met('face') && face.id && face.towns.length >= x.faceTowns ? { name: nameOf(face.id), towns: face.towns.length, home: w.towns[0]!.name } : undefined,
+    market: met('market') && market && w.market ? { town: w.market.name, attendance: market.attendance } : undefined,
+    money: met('money'), net });
+  // The judge gates all three results on the Classic. Show a reached target even when the required gate blocked the win.
+  const reached: string[] = [];
+  if (!folded && !met('house')) {
+    if (net >= x.money) reached.push('money');
+    if (face.towns.length >= x.faceTowns) reached.push('face');
+    if (market && market.attendance >= x.marketHouse) reached.push('market');
+  }
+  const ends = routeGoals(v, ['money', 'face', 'market'], ['house'], y => {
+    const label = y.id === 'face' ? faceGoalName() : y.label;
+    let detail = y.detail;
+    if (y.id === 'face') detail = faceGoalLine();
+    if (y.id === 'money') detail = `${moneyResult(net)}${net < x.money ? ` · ${amount(x.money - net)} short` : ''}`;
+    if (y.id === 'house' && classicNight) detail = `${amount(classicNight.gate)} at the Classic`;
+    if (y.id === 'market' && market && market.attendance < x.marketHouse) detail += ` · ${(x.marketHouse - market.attendance).toLocaleString('en-US')} short`;
+    return `${label}: ${folded ? 'promotion folded' : detail}`;
+  }, id => id === 'money' ? 'the money' : id === 'face' ? 'a face across the towns' : w.market?.name ?? 'the new market', reached);
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
-      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      storyTitle(v.won, folded, heading),
       ends.route,
       h('p', { class: 'event-title', id: 'end-event' }, `${x.title} · ${Cap(deal)} · ${w.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}.`) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-classic' }, h('span', { class: 'label' }, 'The Classic'), classicNight ? [h('b', { class: `num ${met('house') ? 'good' : 'bad'}` }, dollars(classicNight.gate)), h('span', { class: 'note num' }, `${classicNight.attendance.toLocaleString('en-US')} of ${classicNight.capacity.toLocaleString('en-US')}; the line ${dollars(classicFloorGate(sc))}`)] : h('span', { class: 'note' }, 'not run')),
-        h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'The money'), h('b', { class: `num ${met('money') ? 'good' : ''}` }, signed(net)), h('span', { class: 'note num' }, `${signed(run)} over the run${after.weeks ? `, ${signed(after.net)} from ${after.weeks} guaranteed weeks` : ''}; ${dollars(x.money)} wanted`)),
+        h('div', { id: 'end-classic' }, h('span', { class: 'label' }, 'The Classic'), classicNight ? [h('b', { class: `num ${met('house') ? 'good' : 'bad'}` }, amount(classicNight.gate)), h('span', { class: 'note num' }, `${classicNight.attendance.toLocaleString('en-US')} of ${classicNight.capacity.toLocaleString('en-US')} · required ${amount(floor)}`)] : h('span', { class: 'note' }, classicNight === null ? 'Not run' : 'Gate unavailable')),
+        h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'The money'), h('b', { class: `num ${met('money') || reached.includes('money') ? 'good' : ''}` }, cashCell(net).text), h('span', { class: 'note num' }, `${cashCell(run).text} over the run${after.weeks ? `, ${cashCell(after.net).text} from ${after.weeks} guaranteed week${after.weeks === 1 ? '' : 's'}` : ''} · ${amount(x.money)} wanted`)),
         h('div', { id: 'end-deal' }, h('span', { class: 'label' }, 'The deal'), h('b', {}, Cap(deal)), h('span', { class: 'note' }, b?.counter ? `countered for ${termName(b.counter.offer, b.counter.term)}: ${b.counter.agreed ? 'agreed' : 'refused'}` : 'no counter'))) : null,
       ends.goals,
       !folded ? h('div', { class: 'bids-paper' }, accountantReport(), listingsClip('end-listings', x.endWeek)) : null,
       unsavedPanel(),
-      h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, rulesOf(g.world)); }) }, 'Replay this scenario'),
-        h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export this campaign'),
-        h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
-      h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((y) => y.id === level())?.title ?? 'Normal'} difficulty.`),
-      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
-        feedbackLink('feedback-end', `Payoff feedback: ${x.title}, territory ${seed}, ${DIFFICULTIES.find((y) => y.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
+      replayControls()),
     last ? weekReportPanel(last, true) : null].filter((y): y is HTMLElement => y !== null);
 }
