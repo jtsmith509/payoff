@@ -14,7 +14,7 @@ export interface StyleWords {
 }
 
 export const FEATURE_WORDS: Readonly<Record<FeatureStyle, StyleWords>> = {
-  balanced: { name: 'Balanced', what: 'The booker books on his own judgment, with no thumb on the scale.', poster: null },
+  balanced: { name: 'Booker’s choice', what: '', poster: null },
   ring: { name: 'Ring-first', what: 'In a close call the featured spot goes to the pair who should have the best match.', poster: 'Scientific wrestling at its finest' },
   feud: { name: 'Feud-first', what: 'In a close call a running feud gets the main event and the microphone, and a hot one can run another week before its blowoff.', poster: 'Every grudge settled in the ring' },
   attraction: { name: 'Attraction-led', what: 'In a close call Saturday\'s top of the bill goes to the biggest name, against someone who can carry the match.', poster: 'See the stars in person' },

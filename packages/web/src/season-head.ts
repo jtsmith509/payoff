@@ -1,27 +1,34 @@
-/**
- * The finale's headline from the whole season (the 0.64.0 playtest): what went right first, a record night, the house,
- * the score settled, the money; then the worst miss. "A record night, an unfinished score."
- */
+/** Road to December. Use the same highest official payoff as the judge, keeping card order on a tie. */
+import { cashMiss, FOLDED } from './ending-copy';
+
+interface Payoff { a: string; b: string; blowoff: boolean; official: number | null }
+
+export function bestPayoff<T extends Payoff>(bouts: readonly T[]): T | undefined {
+  return bouts.reduce<T | undefined>((best, m) =>
+    m.blowoff && (!best || (m.official ?? -1) > (best.official ?? -1)) ? m : best, undefined);
+}
+
 export interface SeasonFacts {
-  /** The tentpole had the season's best-rated match. */
-  readonly recordNight: boolean;
-  /** The tentpole sold every seat. */
-  readonly sellout: boolean;
-  /** The blowoff goal: met, short of the mark, or no blowoff booked. */
-  readonly blowoff: 'met' | 'short' | 'none';
-  /** The house goal was met. */
-  readonly house: boolean;
-  /** The cash goal was met. */
-  readonly cash: boolean;
+  won: boolean; folded: boolean; house: boolean; payoff: boolean; cash: boolean;
+  /** Null: the final report has no Classic. Undefined: that report is unavailable. */
+  show: { attendance: number; capacity: number } | null | undefined;
+  judged: Payoff | undefined; target: number; share: number; gained: number;
 }
 
 export function seasonHead(f: SeasonFacts): string {
-  const goods = [f.recordNight ? 'a record night' : null, f.sellout ? 'a full house' : f.house ? 'a strong house' : null,
-    f.blowoff === 'met' ? 'the score settled' : null, f.cash ? 'money in the bank' : null].filter((x): x is string => x !== null);
-  const misses = [f.blowoff === 'none' ? 'no payoff' : f.blowoff === 'short' ? 'an unfinished score' : null, f.house ? null : 'empty seats',
-    f.cash ? null : 'red ink'].filter((x): x is string => x !== null);
-  const line = !misses.length ? goods.slice(0, 2).join(' and ')
-    : !goods.length ? misses.slice(0, 2).join(' and ')
-    : goods.length > 1 ? `${goods[0]} and ${goods[1]}, but ${misses[0]}` : `${goods[0]}, ${misses[0]}`;
-  return line.charAt(0).toUpperCase() + line.slice(1);
+  if (f.folded) return FOLDED;
+  const m = f.judged;
+  if (f.won) return m && m.official !== null && m.official >= f.target ? `${m.a} and ${m.b} settled it at the Classic.` : '';
+  if (!f.house) {
+    if (f.show === null) return 'The Classic didn’t run.';
+    const gap = f.show && Math.ceil(f.share * f.show.capacity) - f.show.attendance;
+    return gap && gap > 0 ? `The Classic fell ${gap.toLocaleString('en-US')} seat${gap === 1 ? '' : 's'} short.` : 'The Classic missed its target.';
+  }
+  if (!f.payoff) {
+    if (!f.show) return 'The feud payoff missed its target.';
+    if (!m) return 'No feud payoff booked.';
+    if (m.official === null) return 'The feud payoff went unrated.';
+    return `The feud payoff earned ${m.official} star${m.official === 1 ? '' : 's'}. You needed ${f.target}.`;
+  }
+  return !f.cash ? cashMiss(f.gained) : '';
 }

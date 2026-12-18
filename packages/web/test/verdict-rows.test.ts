@@ -27,11 +27,18 @@ describe('a win leads with its route', () => {
     expect(r.rows.some((x) => x.goal.id === 'house')).toBe(false);
   });
 
-  it('Bids lost on the floor: the floor is unmet and every route is missed, even one that was reached', () => {
+  it('Bids lost on the floor: a reached target still has a check, without a winning route', () => {
     const r = routeRows(verdict(false, [goal('house', false), goal('money', true), goal('face', false), goal('market', false)]), ['money', 'face', 'market'], ['house']);
     expect(r.common[0]!.met).toBe(false);
     expect(r.won).toEqual([]);
-    expect(r.rows.every((x) => x.role === 'missed')).toBe(true);
+    expect(r.rows.map((x) => x.role)).toEqual(['met', 'missed', 'missed']);
+  });
+
+  it('a judge that gates each Bids result can still show which targets were reached', () => {
+    const r = routeRows(verdict(false, [goal('house', false), goal('money', false), goal('face', false), goal('market', false)]),
+      ['money', 'face', 'market'], ['house'], ['money', 'market']);
+    expect(r.won).toEqual([]);
+    expect(r.rows.map((x) => x.role)).toEqual(['met', 'missed', 'met']);
   });
 
   it('names the routes a win came through', () => {

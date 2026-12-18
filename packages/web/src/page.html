@@ -431,8 +431,8 @@ details.more-details > p { margin: 2px 0; }
 .coach p { margin: 0; }
 .coach-head { justify-content: space-between; gap: 8px; }
 .coach-head .link { font-size: 12.5px; }
-.coach-why { font-size: 13px; }
-.coach .primary { justify-self: start; }
+.check-row.guide-setting { min-height: 44px; align-items: center; }
+.menu .guide-setting { justify-self: center; }
 .coach-target { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .check-row { display: flex; gap: 8px; align-items: baseline; }
 .glossary { padding: 6px 8px; background: var(--accent-soft); border-radius: 4px; }
@@ -1243,10 +1243,9 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .title-hero.painted .title-art-wrap svg { aspect-ratio: 680 / 180; }
   .title-hero.painted .cover { justify-self: end; align-self: center; width: 42%; border: 0; padding: 0 8px; gap: 1cqw; }
   .title-hero.painted .title-word { font-size: 13cqw; color: #e4e6eb; }
-  .title-hero.painted .tagline { font-size: max(11px, 1.6cqw); color: #c2c6cf; margin: 0; }
   .title-hero.painted .kicker { font-size: max(9px, 1.15cqw); letter-spacing: .25em; color: #dc9273; white-space: nowrap; }
 }
-/* The title on one screen (D222): where the painting is 880px wide or more, the menu sits under PAYOFF and the tagline in
+/* The title on one screen (D222): where the painting is 880px wide or more, the menu sits under PAYOFF in
    the plain right column, sized with the painting so the column fits it; narrower, it stays under the painting. */
 @container (min-width: 880px) {
   .title-hero.painted .cover-col { display: grid; grid-area: 1 / 1; justify-self: end; align-self: center; justify-items: center; width: 42%; padding: 0 8px; gap: 2cqw; }
@@ -1255,8 +1254,9 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   /* One row: Continue, Load Game, New Game (a longer label wraps the row), then Settings & info under it. */
   .title-hero.painted .menu { width: min(100%, 37cqw); display: flex; flex-wrap: wrap; margin: 0; gap: .8cqw; }
   .title-hero.painted .menu > .menu-item { flex: 1 1 auto; }
-  .title-hero.painted .menu > .title-more { flex: 1 0 100%; }
-  .title-hero.painted .menu > .continue-what { flex: 1 0 100%; font-size: max(12px, 1.1cqw); color: rgba(228, 230, 235, .78); }
+  .title-hero.painted .menu > .menu-item:has(#continue, .guide-setting), .title-hero.painted .menu > .title-more { flex: 1 0 100%; }
+  .title-hero.painted .menu .guide-setting, .title-hero.painted .menu .guide-setting .note { color: #e4e6eb; }
+  .title-hero.painted .menu .continue-what { font-size: max(12px, 1.1cqw); color: rgba(228, 230, 235, .78); }
   .title-hero.painted .menu button { padding: .65cqw 10px; font-size: max(13px, 1.3cqw); white-space: nowrap; }
   .title-hero.painted .menu button:not(.primary, .link) { background: rgba(228, 230, 235, .06); border-color: rgba(228, 230, 235, .4); color: #e4e6eb; box-shadow: none; }
   .title-hero.painted .menu button:not(.primary, .link):hover { background: rgba(228, 230, 235, .14); border-color: #e4e6eb; }
@@ -1645,7 +1645,8 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 .verdict { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(30px, 6vw, 54px); line-height: .95; letter-spacing: .01em; overflow-wrap: anywhere; hyphens: auto; }
 .verdict.won { color: var(--ok); } .verdict.lost { color: var(--bad); }
 .verdict.headed .season-head { display: block; color: var(--ink); font-size: clamp(28px, 5vw, 46px); line-height: 1; }
-.verdict.headed .verdict-line { display: block; font-size: 16px; letter-spacing: .05em; margin-top: 8px; }
+.verdict.headed .verdict-line { display: block; font-size: 16px; letter-spacing: .05em; margin-bottom: 8px; }
+.row.end-buttons button { min-height: 44px; }
 .headline-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .headline-stats > div { display: grid; gap: 2px; padding: 10px 14px 10px 0; }
 .headline-stats > div + div { border-left: 1px solid var(--line); padding-left: 14px; }
@@ -1679,7 +1680,6 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .cover { display: grid; justify-items: center; gap: 12px; padding: 22px 8px 26px; border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); width: min(100%, 40rem); }
 .kicker { margin: 0; font-size: 11.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--accent-text); font-weight: 700; }
 .title-word { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(92px, 27vw, 200px); line-height: .8; letter-spacing: -.01em; margin: 0; }
-.tagline { font-size: clamp(15px, 4.2vw, 18px); color: var(--ink-2); }
 .menu { width: min(100%, 19rem); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
 .menu > .lead, .menu > .title-more { grid-column: 1 / -1; }
 .menu-item { display: grid; gap: 5px; }
@@ -1688,7 +1688,7 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .menu button.link { width: auto; padding: 2px 0; font-size: 13px; text-align: center; }
 .menu-item .note { font-size: 12.5px; }
 /* The game Continue resumes, named under the menu (BACKLOG 94). */
-.menu > .continue-what { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--ink-2); }
+.menu .continue-what { overflow-wrap: anywhere; margin: 0; font-size: 12.5px; color: var(--ink-2); }
 /* Under the menu, in its column: the rare states (D222), then the beta's playtests and replies. */
 .title-rare { width: min(100%, 1100px); display: grid; justify-items: center; gap: 12px; container-type: inline-size; }
 .title-rare > * { width: min(100%, 26rem); }
@@ -2577,7 +2577,7 @@ button:disabled .kbd-hint { opacity: .5; }
 @keyframes settle { from { transform: translateY(-6px) rotate(-1deg); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ---- New Game (D154): text-led scenario rows; the feature is one scene with the title over its open sky, the
-   challenge up front, and the setup in a strip beside Start. Copper stays on Start alone. ---- */
+   premise up front, and the setup in a strip beside Start. Copper stays on Start alone. ---- */
 .setup-head { position: relative; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
 .setup-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; line-height: 1; letter-spacing: .01em; }
 .setup-head h2 { font-size: 18px; color: var(--ink-2); font-weight: 600; }
@@ -2589,7 +2589,7 @@ button:disabled .kbd-hint { opacity: .5; }
 .campaigns { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cg-list { display: grid; min-width: 0; }
 .cg-sub { margin: 14px 0 4px; padding-top: 10px; border-top: 1px solid var(--line-2); }
-.campaign { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 1px 10px; align-items: baseline; padding: 9px 10px 9px 13px; border-bottom: 1px solid var(--line); cursor: pointer; box-shadow: inset 3px 0 0 transparent; min-width: 0; }
+.campaign { position: relative; display: grid; min-height: 44px; align-content: center; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 1px 10px; align-items: baseline; padding: 9px 10px 9px 13px; border-bottom: 1px solid var(--line); cursor: pointer; box-shadow: inset 3px 0 0 transparent; min-width: 0; }
 .campaign > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .campaign .cg-num { grid-row: 1 / span 2; font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--muted); }
 .campaign .t { grid-column: 2; font-family: var(--display); font-weight: 750; font-size: 17px; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
@@ -2641,10 +2641,8 @@ button:disabled .kbd-hint { opacity: .5; }
 .feature-copy { display: grid; gap: 6px; align-content: center; padding: 6px 18px 18px; color: #f3ead8; }
 .feature-copy .label { color: #d8b878; margin: 0; }
 .feature-copy .event-title { color: #fff4de; font-size: clamp(30px, 5.6cqi, 46px); line-height: .98; margin: 0; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
-.feature-copy .challenge { margin: 4px 0 0; font-weight: 650; font-size: 16px; line-height: 1.35; color: #ffd27a; }
 .ft-hall .feature-copy .label { color: #a9c0d9; }
 .ft-hall .feature-copy .event-title { color: #f1f5fa; }
-.ft-hall .feature-copy .challenge { color: #e3eef7; }
 @container (min-width: 600px) {
   /* The backing is at full strength where the text starts (D154): it feathers into the art over the copy's left padding
      only, so no bright pixel sits behind a letter. */
@@ -2655,10 +2653,15 @@ button:disabled .kbd-hint { opacity: .5; }
   .feature-copy { grid-area: 2 / 1; margin-top: -20px; position: relative; background: linear-gradient(to bottom, rgba(16,21,31,0), #141a29 20px); padding-top: 22px; }
   .ft-hall .feature-copy { background: linear-gradient(to bottom, rgba(38,52,74,0), #26344a 20px); }
 }
+/* In a single column the selected radio already names the story immediately above the art. */
+@media (max-width: 899px) { .feature-stage .feature-copy { display: none; } }
 .feature-body { display: grid; gap: 10px; padding: 16px 20px 0; }
 .feature-body .lead { margin: 0; }
 .feature-body .span { margin: -4px 0 0; }
 .detail .victory > summary { font-weight: 600; }
+.detail .victory > summary, .detail .advanced > summary { min-height: 44px; padding-block: 11px; }
+.level-description { display: block; margin-top: 6px; }
+.career-setup .segmented .seg { min-height: 44px; display: grid; place-items: center; }
 .ng-setup { display: grid; gap: 14px; margin-top: 14px; padding: 14px 20px 18px; border-top: 1px solid var(--line); background: var(--bg); }
 .career-setup { gap: 12px; }
 .career-setup > h4 { margin: 0; }
@@ -2789,8 +2792,7 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .coach { background: transparent; border-radius: 0; box-shadow: none; border-left: 3px solid var(--warn); padding: 6px 0 6px 12px; }
 .coach-line { display: block; margin: 8px 0 0; }
 .coach-line p { margin: 0; line-height: 1.6; }
-.coach-line .primary { padding: 3px 12px; font-size: 13px; margin: 0 4px; }
-.coach-note { margin: 0 0 6px; padding-left: 10px; border-left: 3px solid var(--warn); font-size: 13.5px; }
+.coach-line .secondary { padding: 3px 12px; font-size: 13px; margin: 0 4px; }
 .bout-editor .coach { margin-bottom: 4px; }
 /* The Office as one ruled sheet: rows on rules, the budget a compact grid, no rail. */
 .form.sheet { border-top: 1px solid var(--line-2); }
@@ -3182,6 +3184,8 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
   }
   /* The heat chip's figure is a link: room under it, so its hit area stays off Other ways. */
   #home .big-chips:has(#chip-heat) { margin-bottom: 10px; }
+  /* In a guided review Ticket price and Compare visits can wrap onto separate lines. Keep their hit areas apart. */
+  #home #week-review button[id^="take-"] { min-height: 44px; margin-inline: 4px; }
   /* Likewise the week's lever and the folded "What that means" under it. */
   #lead-take-why { margin-top: 12px; }
 }
