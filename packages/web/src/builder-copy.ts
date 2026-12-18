@@ -28,7 +28,15 @@ export function handoffLabel(open: number, size: number, booker: string): string
   return open === 1 ? `Let ${booker} book the last bout` : `Let ${booker} book the other ${open}`;
 }
 
-/** A bout's length advice in one line (the copy deck §5): "Best around 16 min · Fatigue after about 21". */
-export function lengthLine(best: number, tire: number): string {
-  return `Best around ${best} min · Fatigue after about ${tire}`;
+/** The booker's pitched length when it isn't the ideal: which of his ideas, its minutes and why. */
+export interface PitchNote { booker: string; first: boolean; minutes: number; why: string }
+
+/**
+ * A bout's length advice in one line (the copy deck §5): "Best around 16 min · Fatigue after about 21", then the
+ * booker's pitched length as its own clause when there is one (final review I1).
+ */
+export function lengthLine(best: number, tire: number, pitch?: PitchNote | null): string {
+  const line = `Best around ${best} min · Fatigue after about ${tire}`;
+  if (!pitch) return line;
+  return `${line} · ${pitch.booker}'s ${pitch.first ? 'pick' : 'other idea'} runs ${pitch.minutes}: ${pitch.why}`;
 }

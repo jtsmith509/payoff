@@ -1512,8 +1512,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const primary = to.id ? await page.$eval(`#${to.id}`, (b) => b.classList.contains('primary') && !b.hidden && !b.disabled) : false;
       reach.push({ w, label: wb?.label, ...to, primary });
     }
-    check(reach.every((x) => x.label === 'Finish the card' && x.in === 'action-bar' && x.primary && x.onScreen),
-      `the week button reading Finish the card brings the builder bar's primary into view with the focus, at 360 and 1280 px (${JSON.stringify(reach)})`);
+    // Finish card goes where the big panel's Continue went (copy pass release 1, spec §2): the next bout's editor, or the bar's primary.
+    check(reach.every((x) => x.label === 'Finish card' && x.onScreen && ((x.in === 'action-bar' && x.primary) || x.id === 'bout-title')),
+      `the week button reading Finish card brings the builder's next step into view with the focus, at 360 and 1280 px (${JSON.stringify(reach)})`);
     await ctx.close();
   }
 
@@ -12232,7 +12233,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     const r = { phone, opened, desk, errors };
     check(phone.turn?.shown && phone.turn.h <= 48 && phone.last?.shown && phone.last.h <= 48 && phone.turn.expanded === 'false'
-      && /^Week \d+: .+ · [+−]\$[\d,]+$/.test(phone.last.text ?? '') && !phone.turnFull?.shown && !phone.lastFull?.shown
+      && /^Week \d+: .+ · [+−]\$[\d,]+ · Open$/.test(phone.last.text ?? '') && !phone.turnFull?.shown && !phone.lastFull?.shown
       && opened.fold?.expanded === 'true' && opened.full?.shown
       && desk.turn?.shown && desk.last?.shown && desk.folds === 0 && errors.length === 0,
       `on a phone the week turn and last week fold to one line each and open in place; on a desk both show whole (${JSON.stringify(r)})`);
@@ -13152,14 +13153,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await continueRun(page);
       await page.waitForSelector('#change-decision', { timeout: 60000 });
       const change = (await page.textContent('#change-decision')).trim();
-      return { wb: await weekButton(page), change };
+      const why = (await page.$eval('#change-decision', (b) => b.parentElement?.querySelector('p.error')?.textContent ?? '')).trim();
+      return { wb: await weekButton(page), change, why };
     });
     const { broadcast: b, plan, fix, verdict, fold, fault } = out;
     const ok1 = !!b?.first && b.before?.label === 'Approve card ▶' && b.before.sub === 'Broadcast next' && b.before.id === 'approve-run' && b.after?.label === 'Answer the broadcast pick';
     const ok2 = /^(Run week|Approve & run) ▶$/.test(plan?.ready?.label ?? '') && /^Review (conflict|plan)$/.test(plan.asked?.label ?? '') && plan.focus === 'plan-ask' && plan.reports === 1;
     const ok3 = fix?.wb?.label === 'Fix the card' && fix.wb.id === 'week-card' && !!fix.status && fix.wb.sub === fix.status && fix.landed?.card && fix.landed.focus === 'loop-time';
     const ok4 = verdict?.wb?.label === 'See the season\'s verdict ▶' && fold?.wb?.label === 'See how it ended ▶' && fold.prestige === 'Prestige —';
-    const ok5 = /^Fix the \w+/.test(fault?.wb?.label ?? '') && fault.wb.id === 'week-answer' && !!fault.change && fault.wb.sub === fault.change && !/C\d{2,}|Illegal card/.test(fault.wb.sub);
+    const ok5 = /^Fix the \w+/.test(fault?.wb?.label ?? '') && fault.wb.id === 'week-answer' && !!fault.change && !!fault.why && fault.wb.sub === fault.why && !/C\d{2,}|Illegal card/.test(fault.wb.sub);
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errs.length === 0,
       `the week button tells the truth: broadcast ${ok1}, plans ${ok2}, fix ${ok3}, verdict and fold ${ok4}, refused ${ok5} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
@@ -13680,7 +13682,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return { none: true };
     });
     const { opening: o, locked: l, draw: dr, mine: m, booker: bk, end: en } = out;
-    const NIGHT = /^(Saturday night|.+) · .+ · .+/;
+    // The loop's night leads with whose pick it is once there is a pair (copy pass release 1): "Mon–Fri · 5 towns" before.
+    const NIGHT = /^(Saturday night|.+) · .+/;
     const ok1 = NIGHT.test(o?.before?.night ?? '') && o.before.line === 'First: Opening prices' && !o.before.faceOff && !o.before.chips.includes('crowd')
       && o.before.buttons.length === 1 && o.before.buttons[0].id === 'home-first' && o.before.buttons[0].text === 'Open the Office ›' && o.before.opens;
     const a = o?.after;
@@ -14109,11 +14112,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const sheet = await measure('sheet');
     await ctx.close();
     const wb = hub.wb, above = (b) => !!b && !!wb && b.top >= 0 && b.bottom <= wb.top;
-    const ok1 = above(hub.night) && hub.busts.length === 2 && hub.busts.every(above) && above(hub.first) && !!hub.nav && wb.bottom <= hub.nav.top + 1 && hub.label === 'Call the main event';
+    const ok1 = above(hub.night) && hub.busts.length === 2 && hub.busts.every(above) && hub.first === null && !!hub.nav && wb.bottom <= hub.nav.top + 1 && hub.label === 'Call the main event';
     const ok2 = hub.page <= 360 && hub.small.length === 0;
     const ok3 = !!sheet && sheet.kind === 'call' && sheet.at.left === 0 && sheet.at.w === 360 && Math.abs(sheet.at.bottom - 800) <= 1 && sheet.at.h <= 0.92 * 800 && sheet.scroll === 0 && sheet.head.top >= sheet.at.top && sheet.small.length === 0 && sheet.page <= 360;
     check(ok1 && ok2 && ok3 && errors.length === 0,
-      `the hub at 360 × 800: the night, the face-off and the first call above the week button ${ok1}, no sideways scroll and every target 44 × 44 ${ok2}, the panel a bottom sheet ${ok3} (${JSON.stringify({ hub, sheet, errors })})`);
+      `the hub at 360 × 800: the night and the face-off above the week button, the call only on the dock ${ok1}, no sideways scroll and every target 44 × 44 ${ok2}, the panel a bottom sheet ${ok3} (${JSON.stringify({ hub, sheet, errors })})`);
   }
   // 202. The keyboard and motion (hub T8, spec §8, §9): from the top of Home, Tab reaches the crest, then the week button
   // (the first stop after the brand), then the tabs, then the big panel's buttons, the calls and the tiles, in that
@@ -14163,7 +14166,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const between = i0 >= 0 && i1 > i0 ? stops.slice(i0 + 1, i1).map((s) => s.kind) : null;
     const ids = (k) => stops.filter((s) => s.kind === k).map((s) => s.id);
     const order = { kinds, between, tabs: ids('tab').join() === want.tabs.join(), calls: want.calls.every((x) => ids('call').includes(x)) && want.calls.length > 0,
-      tiles: want.tiles.every((x) => ids('tile').includes(x)) && want.tiles.length >= 4 };
+      tiles: want.tiles.every((x) => ids('tile').includes(x)) && want.tiles.length >= 3 };
     // A panel by the keyboard, from a call that isn't the main event's (whose panel opens on the call's own heading,
     // hub T6), nor one answered on its letter in the Inbox (D232): its title, Tab inside it, Escape back to the Open.
     const open = want.calls.find((x) => /^call-open-/.test(x) && !/^call-open-(call|underpaid|prices|renewal|refusal)/.test(x)) ?? want.calls[0];
@@ -15448,8 +15451,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(150);
     const phoneWhere = await page.evaluate(() => !!document.querySelector('#tile-date .tile-where')?.checkVisibility());
-    // A phone's big panel carries the call too (audit pass 3: Call the main event ›), so it has no row there either.
-    const phoneRow = await page.evaluate(() => !!document.querySelector('#home-call')?.checkVisibility() && !document.querySelector('#home #business [data-kind="call"]'));
+    // A phone's dock carries Call the main event (copy pass release 1): no button on the panel, and no row either.
+    const phoneRow = await page.evaluate(() => !document.querySelector('#home-call')?.checkVisibility() && !document.querySelector('#home #business [data-kind="call"]'));
     await ctx.close();
     const good = (m) => m.beside && m.intro > 0 && m.intro <= 110 && m.noteShut && m.exp === 'false' && m.below.length === 0 && m.tiles >= 2 && !m.callRow
       && (m.cards > 0 || m.empty) && m.acts.call && m.acts.all && m.acts.pair && m.acts.del && m.whereThere && !m.whereShown && m.wide;

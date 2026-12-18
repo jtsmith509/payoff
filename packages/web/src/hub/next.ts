@@ -24,8 +24,18 @@ export function faultLabel(key: string): string {
   return 'Fix the broken finish';
 }
 
-/** Who or what a call is about, for "Answer {name}": the wrestler, else its title with a leading "The" in lower case. */
-const callName = (c: Call): string => c.who ?? c.title.replace(/^The /, 'the ');
+/**
+ * The week button's words for an owed call: "Answer {name}" for a wrestler, a verb for the calls with no one to name
+ * (the final review: never "Answer Recovery"), else "Answer" and its title with a leading "The" in lower case.
+ */
+const answerLabel = (c: Call, f: WeekFacts): string => {
+  if (c.who) return `Answer ${c.who}`;
+  if (c.kind === 'renewal') return 'Answer the renewals';
+  if (c.kind === 'refusal') return 'Answer the refusal';
+  if (c.kind === 'recovery') return 'Settle the broken finish';
+  if (c.kind === 'office' && f.office === 'changing') return 'Confirm office changes';
+  return `Answer ${c.title.replace(/^The /, 'the ')}`;
+};
 
 /**
  * The week button (spec §4): its label, the line under it saying what pressing does or where it stops, and what it does,
@@ -48,8 +58,8 @@ export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | n
     // A question someone put to the promoter opens its letter in the Inbox (audit pass 2).
     const go = first.letter ? { act: 'letter' as const, letter: first.letter } : { act: 'panel' as const, panel: first.panel };
     return owed.length === 1
-      ? { label: `Answer ${callName(first)}`, sub: first.line, id: 'week-answer', ...go }
-      : { label: `Answer ${callName(first)}`, sub: `${owed.length} calls waiting`, id: 'week-answer', ...go };
+      ? { label: answerLabel(first, f), sub: first.line, id: 'week-answer', ...go }
+      : { label: answerLabel(first, f), sub: `${owed.length} calls waiting`, id: 'week-answer', ...go };
   }
 
   if (f.planAsk && (f.step === 'run' || f.step === 'cards')) {

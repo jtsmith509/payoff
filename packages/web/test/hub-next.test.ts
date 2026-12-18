@@ -24,6 +24,12 @@ describe('nextAction', () => {
   it('one owed call with no name: Answer its title (a leading The in lower case)', () => {
     expect(next({ step: 'owner', office: 'opening' })).toMatchObject({ label: 'Answer Opening prices' });
   });
+  it('unnamed calls read as a verb, never a bare title (final review I2)', () => {
+    expect(next({ step: 'recovery' })).toMatchObject({ label: 'Settle the broken finish' });
+    expect(next({ step: 'renewal', who: null })).toMatchObject({ label: 'Answer the renewals' });
+    expect(next({ step: 'refusal', who: null })).toMatchObject({ label: 'Answer the refusal' });
+    expect(next({ step: 'owner', office: 'changing' })).toMatchObject({ label: 'Confirm office changes' });
+  });
   it('cards/open with only the call owed: Call the main event', () => {
     expect(next({ call: 'open' })).toEqual({ label: 'Call the main event', sub: 'Pick the finish, or book every bout', id: 'week-call', act: 'panel', panel: 'call' });
   });
@@ -110,8 +116,8 @@ describe('nextAction', () => {
     expect(next({ step: 'renewal', who: 'Sid Tully', renewalKey: 'renewal:k1' })).toEqual({ label: 'Answer Sid Tully', sub: 'A contract is up', id: 'week-answer', act: 'letter', letter: 'renewal:k1' });
   });
   it('two owed calls, the first a renewal: opens the first letter', () => {
-    const calls: Call[] = [{ ...owed('renewal', 'Renewal — A', 'step'), kind: 'renewal', letter: 'renewal:k1' }, owed('b', 'B', 'office')];
-    expect(nextAction(base, calls)).toMatchObject({ label: 'Answer Renewal — A', sub: '2 calls waiting', act: 'letter', letter: 'renewal:k1' });
+    const calls: Call[] = [{ ...owed('renewal', 'Renewal — A', 'step'), kind: 'renewal', who: 'A', letter: 'renewal:k1' }, owed('b', 'B', 'office')];
+    expect(nextAction(base, calls)).toMatchObject({ label: 'Answer A', sub: '2 calls waiting', act: 'letter', letter: 'renewal:k1' });
   });
   it('a fault still opens the step panel', () => {
     expect(next({ step: 'renewal', who: 'A', renewalKey: 'renewal:k1', fault: { key: 'x', message: 'No.' } })).toMatchObject({ act: 'panel', panel: 'step' });

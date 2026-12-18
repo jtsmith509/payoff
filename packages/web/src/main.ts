@@ -56,7 +56,7 @@ import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from 
 import { REVEALS_KEPT, revealMemory } from './reveal';
 import { answerFor, cardManagerProblems, counterOpen, courierAfterLine, gainWords, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satGoalPick, satGoalsLine, fullHouseLine, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaLine, ideaReason, jobTitle, reasonAdds, type IdeaLevel } from './ideas';
-import { handoffLabel, lengthLine, lockTarget, type LockKey, type LockWhy } from './builder-copy';
+import { handoffLabel, lengthLine, lockTarget, type LockKey, type LockWhy, type PitchNote } from './builder-copy';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { asMail, backWeek, biggestPromo, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv } from './report';
@@ -108,7 +108,7 @@ import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine
 import { buildingOf, companyOf } from './places';
 import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
 import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
-import { activePlans, applyEdits, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
 import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, saveStep, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
@@ -9034,11 +9034,12 @@ const headlinerPlan = (): Plan | undefined => game?.plans?.find((p) => p.headlin
 function headlinerRow(): WeekFacts['headliner'] {
   const w = game!.world, wk = w.week + 1;
   if (champRun() || beltRun() || tvRun() || satRun() || wk > classicWeek() || !decemberOpen()) return null;
-  const p = headlinerPlan(), weeks = Math.max(0, classicWeek() - w.week);
+  // Counted as the top bar counts (check 198), except the Classic's own week, which reads This week (final review M3).
+  const p = headlinerPlan(), weeks = wk >= classicWeek() ? 0 : classicWeek() - w.week;
   if (!p) return { label: classic(), weeks, out: null };
   if (!headlinerOutOf(p)) return null;
   const why = planCtx().unavailable;
-  const gone = p.who.filter((id) => (why?.(id) ?? null) !== null);
+  const gone = why ? departedOf(p.who, why) : [];
   return { label: classic(), weeks, out: (gone.length ? gone : p.who).map(nameOf).join(' and ') };
 }
 /** Why the headliner plan can't run, as the big-date tile says it (`headlinerOut`): a departure only, not a week out. */
@@ -10384,7 +10385,7 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
   if (GUIDE_PLACE[g.step] !== place) return null;
   const easy = level() === 'easy';
   const at = step.kind === 'decision' ? step.decision.kind : null;
-  let title: string, text: string, why = '', action: HTMLElement | null = null;
+  let title: string, text: string | (string | Node)[], why = '', action: HTMLElement | null = null;
   if (g.step === 'price' && at === 'owner') {
     title = 'Step 1 of 4 · The office';
     text = scorecard() && !game!.reports.length
@@ -10417,7 +10418,8 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
     title = 'Step 3 of 4 · Let the booker do the rest';
     // The guide names the bar's button as it reads (the copy deck §5).
     const bd = builds.loop ?? builds.big, open = bd ? bd.slots.filter((x) => !x?.locked).length : 0;
-    text = `That's your main event. Press ${handoffLabel(open, bd?.slots.length ?? 0, bookerShort(bookerName()))} in the bar below, and he fills the card around it; then run the week.`;
+    // The button's name is set in bold, so a label that is itself a sentence reads as one (final review M2).
+    text = ["That's your main event. Press ", h('b', {}, handoffLabel(open, bd?.slots.length ?? 0, bookerShort(bookerName()))), ' in the bar below, and he fills the card around it; then run the week.'];
     why = 'The booker fills the undercard to his own plan, keeping running feuds on the card so they don\'t end.';
   } else if (g.step === 'result' && at === 'owner') {
     title = 'Step 4 of 4 · How it went';
@@ -10426,10 +10428,10 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
   } else return null;
   // The last step is one line beside the results (D180): the lesson, Got it and Skip.
   if (place === 'results') return h('aside', { class: 'coach coach-line', id: 'guide-coach', 'aria-label': 'Guide' },
-    h('p', {}, h('b', {}, `${title}. `), text, ' ', action, ' ', h('button', { class: 'link', id: 'guide-skip', onclick: guideEnd }, 'Skip the guide')));
+    h('p', {}, h('b', {}, `${title}. `), ...[text].flat(), ' ', action, ' ', h('button', { class: 'link', id: 'guide-skip', onclick: guideEnd }, 'Skip the guide')));
   return h('aside', { class: 'coach', id: 'guide-coach', 'aria-label': 'Guide' },
     h('div', { class: 'row coach-head' }, h('b', {}, title), h('button', { class: 'link', id: 'guide-skip', onclick: guideEnd }, 'Skip the guide')),
-    h('p', {}, text), easy && why ? h('p', { class: 'note coach-why' }, h('b', {}, 'Why: '), why) : null, action);
+    h('p', {}, ...[text].flat()), easy && why ? h('p', { class: 'note coach-why' }, h('b', {}, 'Why: '), why) : null, action);
 }
 
 const NO_PLAN: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
@@ -12611,14 +12613,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         })));
     };
     /** When the length booked is one of his pitches and not the pair's ideal, why it differs (the desk review): two facts, not one. */
-    const pitchLength = (minutes: number, rec: number): string | null => {
+    const pitchLength = (minutes: number, rec: number): PitchNote | null => {
       const s = live(), pair = s.wrestlers;
       if (!pair?.[0] || !pair[1] || minutes === rec) return null;
       const { ideas, squeeze } = ideasOf(pair);
       const k = ideas.findIndex((x) => ideaMinutes(x.minutes, squeeze) === minutes && x.winner === s.plannedWinner && x.finish === s.finish);
       if (k < 0) return null;
       const why = minutes > rec ? 'a big night gives its bouts more time' : squeeze > 0 ? 'cut to fit the time left on the card' : 'he plays this story shorter';
-      return ` ${k === 0 ? 'His pick' : 'His alternative'} runs ${minutes}: ${why}.`;
+      return { booker: bookerShort(bookerName()), first: k === 0, minutes, why };
     };
     const forecastNodes = (): Array<HTMLElement | null> => {
       const x = activeForecast(), s = b.slots[b.active];
@@ -12649,7 +12651,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
         // How the forecast works is the help card's (the copy deck §5), not a note under the figure.
         helpCard('forecast-help', 'About the forecast', forecastHelp(bookerShort(bookerName()), starGoalRun())),
-        h('p', { class: 'note', id: 'forecast-length' }, lengthLine(f.recommended, Math.floor(f.stamina)), pitchLength(minutes, f.recommended)),
+        h('p', { class: 'note', id: 'forecast-length' }, lengthLine(f.recommended, Math.floor(f.stamina), pitchLength(minutes, f.recommended))),
         advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
       ];
     };
@@ -12919,7 +12921,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
         offScriptLine(cur),
         b.choose && !cur.wrestlers && !cur.one ? h('div', { class: 'next-step', id: 'next-step' },
-          lockedCount ? h('p', { class: 'note', id: 'handoff-body' }, `Press ${handoff} in the bar below, or book the ${slotTitle(b.active, size).toLowerCase()} yourself.`)
+          lockedCount ? h('p', { class: 'note', id: 'handoff-body' }, 'Press ', h('b', {}, handoff), ` in the bar below, or book the ${slotTitle(b.active, size).toLowerCase()} yourself.`)
             : h('p', {}, `The ${slotTitle(b.active, size).toLowerCase()} is next. Book it yourself, or let the booker finish the card from the bar below.`),
           h('div', { class: 'row' },
             h('button', { id: 'book-next', onclick: () => { b.choose = false; focusAfter = 'bout-title'; render(); } }, ic('edit', 14), `Book the ${slotTitle(b.active, size).toLowerCase()}`))) : null,
@@ -15285,7 +15287,8 @@ function lastWeekLine(r: WeekReport): HTMLElement {
   const thin = r.nights.filter((n) => n.kind === 'loop' && n.capacity > 0 && n.attendance * 3 < n.capacity);
   const open = (n: Night) => () => { resultsOpen = true; render(); showNight(nightId(r, n.day)); };
   return h('section', { class: 'last-week-line', id: 'last-week-line', 'aria-label': 'Last week',
-    'data-fold': `${weekLabel(r.week, false).split(' · ')[0]}: ${resultsHeadline(r)} · ${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}` },
+    // The fold's action is Open, as the other folds' (final review M1): the net is part of the line, not its link.
+    'data-fold': `${weekLabel(r.week, false).split(' · ')[0]}: ${resultsHeadline(r)} · ${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))} · Open` },
     // The headline is the way to the results (the copy deck §2): no separate See the results.
     h('p', { class: 'lw-head' }, h('span', { class: 'label' }, `${weekLabel(r.week, false).split(' · ')[0]} · `),
       h('button', { class: 'link', id: 'see-results', onclick: () => { resultsOpen = true; render(); window.scrollTo({ top: 0 }); } }, h('b', { id: 'lw-headline' }, resultsHeadline(r)))),
