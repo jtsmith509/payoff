@@ -36,7 +36,8 @@ describe('the Feuds help card (audit pass 2)', () => {
   it('says when a feud is eligible and when it goes stale, without a wrestler\'s pronoun', () => {
     const s = feudsHelp({ minWeeks: 3, staleWeeks: 10 });
     const text = s.map((x) => `${x.title} ${x.text}`).join(' ');
-    expect(text).toMatch(/after 3 completed weeks/);
+    expect(text).toContain('Heat helps sell tickets. Stars measure the match. A payoff needs 3 completed weeks.');
+    expect(text).toContain('next big show');
     expect(text).toMatch(/stale past 10 weeks/);
     expect(text).toMatch(/Heat is the booker's estimate/);
     expect(text).not.toMatch(/\b(his|her|him|He|She)\b/);

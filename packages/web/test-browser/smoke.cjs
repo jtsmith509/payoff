@@ -1401,7 +1401,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const row = toggle ? (await page.$eval('#' + toggle, (x) => x.closest('tr').textContent)).replace(/\s+/g, ' ') : '';
     if (toggle && !(await page.$('#' + toggle.replace('toggle', 'fold')))) await page.click('#' + toggle);
     const call = toggle ? await page.textContent('#' + toggle.replace('toggle', 'fold')) : '';
-    check(/\d+ wk/.test(row) && /Next payoff date · this Saturday/.test(row) && /The booker's call: Eligible for a payoff tonight at the Lamplight Classic/.test(call), `week 51, territory 24: Bob Zane vs Mikhail Sobolev is ready for this Saturday (${row.slice(0, 160)} | ${call.slice(0, 120)})`);
+    check(/\d+ wk/.test(row) && /Ready now · Next show Dec\. 20/.test(row) && /The booker's call: Eligible for a payoff tonight at the Lamplight Classic/.test(call), `week 51, territory 24: Bob Zane vs Mikhail Sobolev is ready for this Saturday (${row.slice(0, 160)} | ${call.slice(0, 120)})`);
     await page.click('#tab-roster');
     const roster = (await page.$$eval('#roster-board tbody tr', (els) => els.map((e) => e.textContent))).find((t) => /^The Grim Spectre/.test(t.trim())) ?? '';
     check(/Otis Jansen/.test(roster), `week 51, territory 24: the Roster bills The Grim Spectre and gives his real name (${roster.slice(0, 120)})`);
@@ -2196,7 +2196,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const kept = await page.getAttribute('#feuds-board th[aria-sort]', 'aria-sort').catch(() => null);
     const keptCol = await page.textContent('#feuds-board th[aria-sort]').catch(() => '');
     const [shown, inAll] = all.split(' of ').map(Number);
-    check(shown > 0 && shown === shownRows && shown + endedRows.length === inAll && endedRows.every((t) => /Ended/.test(t)) && statuses.length > 0 && statuses.every((t) => /Eligible for a payoff/.test(t) && /Next payoff date · /.test(t)) && /^\d+ of \d+$/.test(now) && sortedDesc && kept === 'descending' && /Built/.test(keptCol),
+    check(shown > 0 && shown === shownRows && shown + endedRows.length === inAll && endedRows.every((t) => /Ended/.test(t)) && statuses.length > 0 && statuses.every((t) => /Eligible for a payoff/.test(t) && /Ready now · Next show [A-Z][a-z]+\.? \d+/.test(t)) && /^\d+ of \d+$/.test(now) && sortedDesc && kept === 'descending' && /Built/.test(keptCol),
       `the Feuds board sorts by any column, filters by status with a count (its Ended rows under their own chip), and remembers its sort (${all} → ${now}; ${endedRows.length} ended; weeks ${weeks.join(',')}; ${statuses.map((t) => t.slice(0, 60)).join(' / ')}; ${kept} ${keptCol})`);
     await page.click('#tab-roster');
     await page.waitForSelector('#roster-board');
@@ -3560,7 +3560,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await page.waitForSelector('#week-choice, #run-booker');
     const need = await page.textContent('#headliner-need');
-    check(/Your headliner for Harbor City Lamplight Classic/.test(status) && /Week 43 · /.test(status) && /Lamplight Classic · the payoff · /.test(status) && /Next: /.test(status) && /Headline Harbor City Lamplight Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together|Start it in week \d+: that brings the most heat)/.test(need) && errors.length === 0,
+    check(/Your headliner for Harbor City Lamplight Classic/.test(status) && /Week 43 · /.test(status) && /Lamplight Classic · the payoff · /.test(status) && /Next: /.test(status) && /Headline Harbor City Lamplight Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together|Start it in Week \d+ · [A-Z][a-z]+\.? \d+.*most heat)/.test(need) && errors.length === 0,
       `the headliner is tracked to the Classic, with each big show and its next need (${need.trim().slice(0, 90)})`);
     await ctx.close();
   }
@@ -8758,13 +8758,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#tab-feuds');
     await page.waitForSelector('#feuds-board');
     const board = await page.$$eval('#feuds-board tbody tr[id^="feud-row-"]', (rs) => rs.map((r) => ({ pair: r.id.replace('feud-row-', ''), names: r.querySelector('td')?.textContent ?? '',
-      next: r.querySelector('.feud-next')?.textContent ?? '', times: (r.textContent.match(/Next payoff date/g) ?? []).length })).filter((x) => x.next));
+      next: r.querySelector('.feud-next')?.textContent.match(/(?:First eligible|Next show) ([A-Z][a-z]+\.? \d+)/)?.[1] ?? '', times: (r.textContent.match(/First eligible|Next show|Next payoff date/g) ?? []).length })).filter((x) => x.next));
     const detail = [];
     for (const b of board) {
       await page.click(`#feud-toggle-${b.pair}`);
       const fold = await page.textContent(`#feud-fold-${b.pair}`);
       const named = fold.match(/Next payoff date: ([^,]+),/);
-      detail.push({ pair: b.pair, next: named ? `Next payoff date · ${named[1]}` : null });
+      detail.push({ pair: b.pair, next: named?.[1] ?? null });
       await page.click(`#feud-toggle-${b.pair}`);
     }
     const agree = board.length > 0 && board.every((b) => b.times === 1) && detail.every((d) => d.next === null || d.next === board.find((b) => b.pair === d.pair).next);
@@ -16401,7 +16401,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 256. Feuds with nothing in them (audit pass 2): a new year's Feuds, before any feud, is one sentence and Start a feud,
   // with no search, chips, count or table, and the rules in a help card, not a paragraph. Three weeks on, a feud eligible
-  // before the Classic names its date ("Eligible Feb. 23"), never "Eligible by December".
+  // before the Classic names its date ("First eligible Feb. 23"), never "Eligible by December".
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -16428,8 +16428,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.waitForSelector('#feuds-board-title', { timeout: 10000 }).catch(() => {});
     const chips = await page.evaluate(() => [...document.querySelectorAll('#feuds-board-body [id^="feud-row-"]')].map((r) => ({ chip: r.querySelector('.fresh')?.textContent?.trim() ?? '', next: r.querySelector('.feud-next')?.textContent?.trim() ?? '' })));
     await ctx.close();
-    const dated = chips.filter((c) => /^Eligible [A-Z][a-z]+\.? \d+$/.test(c.chip));
-    const wrong = chips.filter((c) => /^Eligible by /.test(c.chip) && c.next && !/Dec/.test(c.next));
+    const dated = chips.filter((c) => /^First eligible [A-Z][a-z]+\.? \d+$/.test(c.chip));
+    const wrong = chips.filter((c) => /^Eligible by /.test(c.chip) || (c.next && c.chip !== c.next));
     check(empty.line === 'No feuds running.' && empty.start && !empty.search && !empty.table && !empty.count && !empty.para && empty.help && empty.helpOpen
       && dated.length > 0 && wrong.length === 0 && errors.length === 0,
       `empty Feuds: one sentence and Start a feud, the rules in a help card; status chips name the date a feud is eligible (${JSON.stringify({ empty, chips, errors })})`);
@@ -20752,6 +20752,101 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     check(/To the crowning/.test(early) && /To the crowning/.test(late) && /Week 25 · Crown · Sat\. June 21/.test(next) && !errors.length,
       `the countdown follows the chosen date and never promises a defense of a vacant belt (${early}, ${late}, ${errors})`);
+  }
+  // 327. Feud timing and the Classic (copy deck §7). In the same October save one feud is ready, another needs
+  // three more weeks, a third is held on its first eligible date, and a fourth can't start until a wrestler is free.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const g = await saved(page), w = g.world;
+    const active = w.promotion.roster.filter(id => w.wrestlers[id].status === 'active' && !w.wrestlers[id].attraction);
+    const pairs = w.relationships.filter(r => r.program && active.includes(r.a) && active.includes(r.b)).slice(0, 3);
+    const [ready, future, held] = pairs, key = r => r.a + '-' + r.b;
+    for (const r of w.relationships) if (!pairs.includes(r)) r.program = null;
+    const setWeeks = (r, weeks) => { r.program.weeks = weeks; r.program.startWeek = w.week + 1 - weeks; };
+    setWeeks(ready, 4);
+    setWeeks(future, 1);
+    setWeeks(held, 4);
+    w.wrestlers[held.a].status = 'suspended';
+    w.wrestlers[held.a].suspendedWeeksLeft = 2;
+    const free = active.find(id => pairs.every(r => r.a !== id && r.b !== id));
+    const blocked = { a: ready.a, b: free }, id = key(blocked) + '-51';
+    g.scripts = [{ id, who: [ready.a, free], start: 40, end: 51, beats: { 40: { winner: free, finish: 'dirty' } } }];
+    const resume = async () => {
+      await page.evaluate(save => localStorage.setItem('payoff-road-to-december', JSON.stringify(save)), g);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.$eval('#intro-close', b => b.click());
+    };
+    await resume();
+    const sizes = [];
+    for (const width of [320, 390, 430, 1100]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme: width === 320 || width === 430 ? 'dark' : 'light' });
+      await page.click('#tab-feuds');
+      await page.raw.waitForSelector(width < 760 ? '#feuds-board .phone-rows' : '#feuds-board table');
+      const row = r => page.$eval((width < 760 ? '#feuds-board-row-' : '#feud-row-') + key(r), el => el.textContent);
+      const lines = await Promise.all([ready, future, held, blocked].map(row));
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      await page.click('#feuds-help-open');
+      const help = await page.textContent('#feuds-help:popover-open');
+      await page.keyboard.press('Escape');
+      await page.click('#tab-home');
+      await page.waitForSelector('#headliner');
+      const picker = await page.$eval('#headliner', el => {
+        const body = el.closest('.panel-body');
+        return { title: el.querySelector('#headliner-title')?.textContent, fits: el.scrollWidth <= el.clientWidth + 1 && body.scrollWidth <= body.clientWidth + 1,
+          primer: /Stars win the rating goal|Heat helps sell tickets/.test(el.parentElement.innerText) };
+      });
+      sizes.push({ width, fits, picker, ok: /Ready now · Next show Oct\. 25/.test(lines[0]) && /First eligible Oct\. 25/.test(lines[1])
+        && lines.slice(0, 2).every(line => line.split('Oct. 25').length === 2) && /On hold/.test(lines[2]) && /Can't start yet/.test(lines[3])
+        && lines.slice(2).every(line => !/Ready now|First eligible|Next show|Fresh in December/.test(line))
+        && help.includes('Heat helps sell tickets. Stars measure the match. A payoff needs 4 completed weeks.'), sample: width === 320 ? lines : undefined });
+      await page.raw.click('#panel-close');
+    }
+    check(sizes.every(x => x.ok && x.fits && x.picker.fits && !x.picker.primer && x.picker.title === 'Who headlines the Classic?') && !errors.length,
+      'Feuds show one date, a hold or a block, with the primer in help and a Classic shortlist that fits (' + JSON.stringify({ sizes, errors }) + ')');
+    // The first big show where a feud can pay off. One wrestler is suspended, even in the chosen headliner.
+    g.scripts = [];
+    g.plans = [{ id: 'held', kind: 'end', who: [held.a, held.b], until: 51, made: 40, headliner: true }];
+    w.week = 42;
+    setWeeks(held, 4);
+    await resume();
+    await page.click('#tab-feuds');
+    const onHold = await page.textContent('#feud-row-' + key(held));
+    const heldPlan = await page.textContent('#headliner');
+    check(onHold.includes('On hold') && !/Ready now|Next show|First eligible/.test(onHold)
+      && /On hold.*Oct\. 20–25/.test(heldPlan) && !/the payoff|Book them together/.test(heldPlan) && !errors.length,
+      'A suspension on the first eligible Saturday holds both the feud and the chosen headliner (' + heldPlan + ')');
+    // The only running feud goes stale. A free pair can start in Week 47, but no new feud can start in Week 48.
+    g.plans = [];
+    for (const r of pairs.slice(1)) r.program = null;
+    w.week = 46;
+    setWeeks(ready, 8);
+    await resume();
+    const strip = await page.textContent('#classic-strip');
+    const last = await page.textContent('#headliner');
+    const newPair = await page.$$eval('#headliner-list > li', rows => rows.find(r => /every week to qualify/.test(r.textContent) && !/Can't start yet/.test(r.textContent))?.querySelector('[id^="headline-"]')?.id);
+    if (newPair) await page.click('#' + newPair);
+    const due = newPair ? await page.textContent('#headliner-need') : '';
+    w.week++;
+    setWeeks(ready, 9);
+    await resume();
+    const missed = await page.textContent('#classic-strip');
+    const after = await page.textContent('#headliner');
+    const plan = await page.$eval('#headliner-list [id^="headline-"]', b => b.id);
+    await page.click('#' + plan);
+    const focus = await page.evaluate(() => document.activeElement?.matches('[data-week-button]'));
+    const next = await page.textContent('#headliner-need');
+    await ctx.close();
+    const none = 'No eligible feud will be fresh in December.';
+    check(strip.includes(none) && /Start one by Week 47.*Nov\. 17–22/.test(strip) && last.includes('Book them together every week to qualify.')
+      && /Nov\. 17–22.*Book them together every week to qualify\./.test(due) && due.split('Book them together').length === 2
+      && missed.includes(none) && missed.includes('Too late to start a new feud for the Classic.') && !/Start one by|start new feuds/.test(missed)
+      && !after.includes('every week to qualify') && /Nov\. 24/.test(next) && focus && !errors.length,
+      'The Classic gives the last available start, then keeps the stale option and dates its next action (' + JSON.stringify({ strip, due, missed, next, focus, errors }) + ')');
   }
   // 328. The Courier reads the actual five nights, even after a reload. A substitute breaks the streak.
   {

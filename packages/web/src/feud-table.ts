@@ -2,7 +2,7 @@
  * The feud table (D209), pure: who started each feud, the Ended filter's pairs, Start a feud's candidates, a row's fold
  * (the next weeks' results and the payoff), the off-script flag and the Feud column's labels.
  */
-import { cooling, FEUD_COOL_WEEKS, pairKey, type FeudEndReason, type Relationship, type WeekCards } from '@payoff/engine';
+import { cooling, FEUD_COOL_WEEKS, pairKey, type FeudEndReason, type HeatPathWeek, type Relationship, type WeekCards } from '@payoff/engine';
 import { scriptActive, type FeudScript } from './plans';
 
 /** Who started a feud: the owner, the booker, the pair's heat, or (the old rule) a program. */
@@ -184,15 +184,40 @@ export function feudsEmpty(x: { running: number; ended: number; candidates: numb
   if (x.ended > 0) return 'ended-only';
   return x.candidates > 0 ? 'none-start' : 'none-blocked';
 }
-/**
- * A feud's status chip (audit pass 2): a feud eligible before the year's last big show names the date it's eligible
- * (`date(next)`); one eligible only at the end, or with no date, says `byEnd`. The other statuses keep their words.
- */
-export function statusWords(status: 'now' | 'december' | 'late' | 'hold', next: number | null, end: number, date: (wk: number) => string, byEnd: string): [string, string] {
+/** One date per feud. A qualified feud is ready even if the next big show is weeks away. */
+export function statusWords(status: 'now' | 'december' | 'late' | 'hold' | 'blocked', next: number | null, end: number, date: (wk: number) => string, byEnd: string): [string, string] {
+  const dated = next !== null && next <= end;
   switch (status) {
-    case 'now': return ['Eligible for a payoff', 'ready'];
-    case 'december': return [next !== null && next < end ? `Eligible ${date(next)}` : `Eligible ${byEnd}`, 'fresh-ok'];
+    case 'now': return [dated ? `Ready now · Next show ${date(next)}` : 'Ready now', 'ready'];
+    case 'december': return [dated ? `First eligible ${date(next)}` : `Eligible ${byEnd}`, 'fresh-ok'];
     case 'late': return [`Not eligible ${byEnd}`, 'stale'];
     case 'hold': return ['On hold', 'peaking'];
+    case 'blocked': return ["Can't start yet", 'stale'];
   }
+}
+
+/** A feud may be eligible at an earlier show yet already stale at the Classic. Read both facts at the Classic. */
+export function classicField<T extends { status: string; path: readonly Pick<HeatPathWeek, 'week' | 'canEnd' | 'stale'>[] }>(rows: readonly T[], end: number) {
+  const eligible: T[] = [], fresh: T[] = [], stale: T[] = [];
+  for (const r of rows) {
+    const show = r.path.find((p) => p.week === end);
+    if (r.status === 'hold' || !show?.canEnd) continue;
+    eligible.push(r);
+    (show.stale ? stale : fresh).push(r);
+  }
+  return { eligible, fresh, stale };
+}
+
+/** A free pair can still start in the last week that leaves the minimum completed weeks before the show. */
+export function classicNotice(x: { now: number; end: number; minWeeks: number; canStart: boolean; fresh: number }, week: (wk: number) => string): string | null {
+  if (x.fresh) return null;
+  const none = 'No eligible feud will be fresh in December.';
+  const last = x.end - x.minWeeks;
+  if (x.now > last) return `${none} Too late to start a new feud for the Classic.`;
+  return x.canStart ? `${none} Start one by ${week(last)}.` : none;
+}
+
+/** The payoff week itself cannot complete a missing week of the build. */
+export function needsEveryWeek(x: { start: number; end: number; built: number; minWeeks: number }): boolean {
+  return x.built < x.minWeeks && x.minWeeks - x.built === x.end - x.start;
 }

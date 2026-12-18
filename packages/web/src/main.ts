@@ -22,7 +22,7 @@ import {
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
 import { bestPayoff, seasonHead } from './season-head';
-import { blockedStarts, blockedWords, bookedDeclarations, startedThisWeek, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
+import { blockedStarts, blockedWords, bookedDeclarations, classicField, classicNotice, startedThisWeek, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, needsEveryWeek, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
@@ -5749,7 +5749,7 @@ interface FeudTags { hottest?: string; paper?: string; eligible: Set<string>; sa
 function feudTags(rows: readonly FeudRow[]): FeudTags {
   const g = game!, now = g.world.week + 1, pv = plannerView();
   const end = noClassic() ? Math.min(classicWeek(), horizon()) : classicWeek();
-  const live = rows.filter((r) => r.status !== 'hold');
+  const live = rows.filter((r) => r.status !== 'hold' && !calledOn('drop', r.a, r.b));
   const hottest = live.reduce<FeudRow | null>((b, x) => (x.heat !== null && (!b || x.heat > (b.heat ?? 0)) ? x : b), null);
   const nextBig = (() => { let wk = now; while (wk <= end && !calendarWeek(wk).isBigShowWeek) wk++; return wk <= end ? wk : null; })();
   const bigKind: Card['kind'] = nextBig === end ? 'tentpole' : 'big';
@@ -5764,33 +5764,33 @@ function feudTags(rows: readonly FeudRow[]): FeudTags {
 /** Heat grades low to high, for orders on Hard by what the office can see. */
 const GRADE_ORDER = ['F-', 'F', 'F+', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'];
 
-/**
- * December's strip and the three questions (D131 J3), on This week from D209: who is eligible at the Classic and fresh,
- * who the booker would save for its two featured bouts, who is stale; and what Hottest, Best on paper and Eligible mean.
- */
+/** A whole week is available for starting a feud. Give its dates alongside its number. */
+const buildWeek = (week: number) => `Week ${wkNo(week)} · ${spanOf(week).replace(/, \d{4}$/, '')}`;
+
+/** The Classic strip (D131 J3): eligibility and freshness at the show, and whom the booker would save. */
 function classicStrip(): HTMLElement | null {
-  const { rows } = feudRows();
-  if (!rows.length) return null;
+  const rows = feudRows().rows.filter((r) => !calledOn('drop', r.a, r.b));
+  if (!rows.length && !decemberOpen()) return null;
   const g = game!, now = g.world.week + 1, end = feudEndWeek(), tonight = now === end;
   const tags = feudTags(rows), heatText = (v: number) => (blind() ? feudGrade(v) : v.toFixed(2));
   const classicOf = (r: FeudRow) => r.path.find((p) => p.week === end);
-  const eligible = rows.filter((r) => classicOf(r)?.canEnd && r.status !== 'hold');
-  const fresh = eligible.filter((r) => !classicOf(r)!.stale), stale = eligible.filter((r) => classicOf(r)!.stale);
+  const { eligible, fresh, stale } = classicField(rows, end);
+  const notice = decemberOpen() && !noClassic() ? classicNotice({
+    now, end, minWeeks: C.BLOWOFF_MIN_WEEKS, fresh: fresh.length, canStart: !fresh.length && !!startPairs()?.length,
+  }, buildWeek) : null;
   const names = (r: FeudRow) => `${nameOf(r.a)} vs ${nameOf(r.b)}`;
   const list = (xs: readonly FeudRow[], withHeat: boolean) => xs.map((x, k) => [k ? ', ' : '', h('span', { class: 'cand' }, names(x)), withHeat && !blind() ? h('span', { class: 'note num' }, ` (heat ${heatText(classicOf(x)!.heatIn)} going in)`) : null]);
   const byKey = (k?: string) => rows.find((r) => r.key === k);
   const hot = byKey(tags.hottest), paper = byKey(tags.paper);
   return h('div', { class: 'stack', id: 'week-feuds' },
-    !decemberOpen() ? null : h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${wkNo(end)}${tonight ? ' · this Saturday' : ''}`),
-      eligible.length ? [
-        h('p', { id: 'classic-eligible' }, tonight ? 'Eligible for a payoff tonight: ' : `Eligible ${byEnd()} and fresh ${atEnd()}: `, list(tonight ? eligible : fresh, true), tonight || fresh.length ? '.' : 'none: every eligible feud is stale by then.'),
-        tags.saved.size ? h('p', { id: 'classic-recommended' }, h('b', {}, tonight ? 'The booker would end tonight: ' : 'The booker would save: '), list(eligible.filter((r) => tags.saved.has(r.key)), false), '.') : null,
-        stale.length ? h('p', { class: 'warn-line', id: 'classic-stale' }, `${tonight ? 'Stale, its heat draining' : `Stale ${byEnd()}`}: `, stale.length > 3 && !tonight ? `${stale.length === eligible.length ? 'every running feud' : `${stale.length} feuds`}` : list(stale, false), tonight ? '. Tonight is its last chance to pay off.' : '. End them sooner, at a big show while they\'re fresh, or start new feuds for December.') : null,
-      ] : h('p', { class: 'note' }, `No running feud is eligible ${byEnd()} yet. A feud needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then.`)),
+    !decemberOpen() ? null : h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${wkNo(end)} · ${payoffDate(end)}`),
+      (tonight ? eligible : fresh).length ? h('p', { id: 'classic-eligible' }, tonight ? 'Eligible for a payoff tonight: ' : 'Fresh in December · ', list(tonight ? eligible : fresh, true), '.') : null,
+      notice ? h('p', { class: 'note' }, notice) : null,
+      tags.saved.size ? h('p', { id: 'classic-recommended' }, h('b', {}, tonight ? 'The booker would end tonight: ' : 'The booker would save: '), list(eligible.filter((r) => tags.saved.has(r.key)), false), '.') : null,
+      stale.length ? h('p', { class: 'warn-line', id: 'classic-stale' }, `${tonight ? 'Stale, its heat draining' : `Stale ${byEnd()}`}: `, stale.length > 3 && !tonight ? `${stale.length} feuds` : list(stale, false), tonight ? '. Tonight is the last chance to pay off.' : '.') : null),
     hot || paper ? h('p', { class: 'note three-questions', id: 'three-questions' },
-      hot ? [h('b', {}, 'Hottest feud'), ` sells the house (${names(hot)}). `] : null,
-      paper ? [h('b', {}, 'Best match on paper'), ` wins ratings (${names(paper)}). `] : null,
-      h('b', {}, 'Eligible for a payoff'), ` means old enough (${C.BLOWOFF_MIN_WEEKS} completed weeks); its `, h('b', {}, 'next payoff date'), ' is the next big show it can end at.') : null);
+      hot ? [h('b', {}, 'Hottest feud'), ` · ${names(hot)}`] : null,
+      paper ? [hot ? h('br', {}) : null, h('b', {}, 'Best match on paper'), ` · ${names(paper)}`] : null) : null);
 }
 
 /** Who started a feud, on its row (D209). */
@@ -5919,7 +5919,7 @@ function feudShareRow(a: string | undefined, b: string | undefined, rowOf: Reado
     a && b ? h('span', { class: 'row share-pair', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(a, b, 22), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`)) : h('span', { class: 'note share-pair' }, 'Not set yet'),
     r ? heatBar(r) : h('span', { class: 'note' }, '—'),
     r ? builtBar(r.weeks) : h('span', { class: 'note' }, '—'),
-    r ? h('span', { class: `fresh ${STATUS_CHIP(r)[1]}`, title: r.statusText }, STATUS_CHIP(r)[0]) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
+    r ? statusChip(r.status, r.timing.next, r.statusText) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
     act ?? null);
 }
 /** The full card's question (D209), above the table: this week's bouts in the shared row, each with Replace. */
@@ -6056,12 +6056,13 @@ const END_WORDS: Record<FeudEndReason, string> = { blowoff: 'blown off', dropped
 /** The pending feud's fold: its storyline and ending, the next weeks, and Undo. */
 function pendingFold(p: PendingFeud): HTMLElement {
   const now = game!.world.week + 1, s = p.script, { a, b } = p;
+  const blockers = blockersOf(a, b);
   const lines = s ? foldLines({ script: s, week: now, ahead: 4, name: nameOf, end: s.end, wk: wkNo }) : [];
   const undo = () => (feudRulesOn() && calledOn('declare', a, b) ? undoFeudCall('declare', a, b) : s ? (focusAfter = 'feud-start', removeScript(s.id)) : undefined);
   return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
     s ? h('p', {}, h('b', {}, 'Storyline: '), s.route ? routeLabel(s.route, plannerView() ? routeLead(plannerView()!, a, b, s.route, routePick(plannerView()!, a, b)).lead : a) : 'laid out week by week', h('span', { class: 'note' }, ` · ends at ${showWords(s.end)} (${dateShort(nightDate(s.end, 'Sat'))})`)) : null,
     lines.length ? h('p', { class: 'num fold-lines', id: `feud-lines-${a}-${b}` }, lines.join(' · ')) : null,
-    h('p', { class: 'note' }, s && s.start > now ? `It starts in week ${wkNo(s.start)}.` : feudRulesOn() ? 'Declared this week: it starts when the week runs.' : 'It starts with their first match.', ' ',
+    h('p', { class: 'note' }, blockers.length ? `${blockedWords(blockers, nameOf).why}.` : s && s.start > now ? `Starts in ${buildWeek(s.start)}.` : feudRulesOn() ? 'Declared this week: it starts when the week runs.' : 'It starts with their first match.', ' ',
       h('button', { class: 'link', id: `feud-undo-${a}-${b}`, onclick: undo }, 'Undo')));
 }
 
@@ -6124,12 +6125,17 @@ function feudsBoard(): HTMLElement {
       x.kind === 'run' && x.r.premise ? h('span', { class: 'note feud-premise', title: 'The premise this feud is sold on' }, x.r.premise) : null,
       ((o, ls) => (o || ls.length ? h('span', { class: 'row feud-labels', style: 'gap: 4px' }, o ? h('span', { class: 'badge' }, o) : null,
         ls.map(labelBadge)) : null))(origin(x), labelsFor(x))));
-  const statusCol = (x: BoardRow): HTMLElement => (x.kind === 'ended' ? h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`))
-          : x.kind === 'pending' ? ((later, blk) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${blk && !later ? 'stale' : 'fresh-ok'}` }, later ? `Starts week ${wkNo(x.p.script!.start)}` : blk ? 'Can\'t start yet' : 'Starts this week'), blk, offFlag(x)))(!!x.p.script && x.p.script.start > now, blockNote(x.a, x.b, 'row'))
-          : calledOn('drop', x.a, x.b) ? h('span', { class: 'fresh stale' }, 'Dropped this week')
-          : h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP(x.r)[1]}`, title: x.r.statusText }, STATUS_CHIP(x.r)[0]),
-            x.r.status !== 'hold' && x.r.timing.next !== null ? h('span', { class: 'note num feud-next' }, `Next payoff date · ${payoffDate(x.r.timing.next)}`) : null,
-            offFlag(x)));
+  const statusCol = (x: BoardRow): HTMLElement => {
+    if (x.kind === 'ended') return h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`));
+    if (x.kind === 'pending') {
+      const block = blockNote(x.a, x.b, 'row'), start = x.p.script?.start ?? now;
+      return h('span', { class: 'cell-stack' },
+        block ? statusChip('blocked', null) : h('span', { class: 'fresh fresh-ok' }, start > now ? `Starts in ${buildWeek(start)}` : 'Starts this week'),
+        block, offFlag(x));
+    }
+    if (calledOn('drop', x.a, x.b)) return h('span', { class: 'fresh stale' }, 'Dropped this week');
+    return h('span', { class: 'cell-stack' }, statusChip(x.r.status, x.r.timing.next, x.r.statusText), offFlag(x));
+  };
   const heatCol: SimCol<BoardRow> = { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) };
   const builtCol: SimCol<BoardRow> = { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) };
   // Nothing in it (audit pass 2): one sentence and the action, no search, chips, count or table; only ended feuds, the
@@ -7366,8 +7372,8 @@ interface FeudRow {
   path: HeatPathWeek[]; timing: FeudTiming;
 }
 /**
- * A feud's timing (D181), worked out once for every place that says it. **Eligible for a payoff**: old enough
- * (BLOWOFF_MIN_WEEKS completed weeks). **Next payoff date**: the next big show it can end at, booked every week from now.
+ * A feud's timing (D181), worked out once for every place that says it. **Ready now**: old enough
+ * (BLOWOFF_MIN_WEEKS completed weeks). **First eligible**: the next big show it can end at, booked every week from now.
  * December's two facts apart: **eligible by December** (old enough by the Classic) and **stale by December** (past
  * MAX_RUN by then). From the booker's projected path where there is one, so the board and the detail can't disagree.
  */
@@ -7375,7 +7381,7 @@ interface FeudTiming { eligible: boolean; next: number | null; december: boolean
 function feudTiming(weeks: number, path: readonly HeatPathWeek[], end: number): FeudTiming {
   const now = game!.world.week + 1, o = feudOutlook(weeks);
   let next = path.find((p) => p.canEnd)?.week ?? null;
-  if (next === null && !path.length) for (let wk = now; wk < now + 26; wk++) if (calendarWeek(wk).isBigShowWeek && weeks + (wk - now) >= C.BLOWOFF_MIN_WEEKS) { next = wk; break; }
+  if (next === null && !path.length) for (let wk = now; wk <= end; wk++) if (calendarWeek(wk).isBigShowWeek && weeks + (wk - now) >= C.BLOWOFF_MIN_WEEKS) { next = wk; break; }
   const atEnd = path.find((p) => p.week === end);
   return { eligible: o.now, next, december: atEnd ? atEnd.canEnd : o.december, staleDecember: atEnd ? atEnd.canEnd && atEnd.stale : o.december && o.stale };
 }
@@ -7400,11 +7406,10 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     const need = C.BLOWOFF_MIN_WEEKS - weeks;
     const built = `${weeks} completed week${weeks === 1 ? '' : 's'}`;
     const status: FeudRow['status'] = away.length ? 'hold' : timing.eligible ? 'now' : timing.december ? 'december' : 'late';
-    const date = timing.next !== null ? ` · next payoff date ${payoffDate(timing.next)}` : '';
     const statusText = away.length
       ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'})`
-      : timing.eligible ? `Eligible for a payoff · ${built}${date}`
-      : timing.december ? `${STATUS_CHIP({ status, timing })[0]} · needs ${need} more week${need === 1 ? '' : 's'}${date}`
+      : timing.eligible ? `Eligible for a payoff · ${built}`
+      : timing.december ? `${built} · needs ${need} more week${need === 1 ? '' : 's'}`
       : `Not eligible ${byEnd()} · needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then`;
     let last: FeudRow['last'] = null;
     const na = nameOf(r.a), nb = nameOf(r.b);
@@ -7420,10 +7425,14 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
   rows.sort((x, y) => (y.heat ?? 0) - (x.heat ?? 0) || y.weeks - x.weeks);
   return { rows, heatWeek: bv ? calendarWeek(bv.week).weekOfYear : null, ended: game!.reports.at(-1)?.feudsEnded ?? [] };
 }
-/** A feud's status chip (audit pass 2): one eligible before the last show names its first payoff date. */
-const STATUS_CHIP = (r: Pick<FeudRow, 'status' | 'timing'>): [string, string] => statusWords(r.status, r.timing.next, feudEndWeek(), (wk) => dateShort(nightDate(wk, 'Sat')), byEnd());
+/** The same dated status in the Feuds table and the picker. Holds and blocks take precedence. */
+function statusChip(status: FeudRow['status'] | 'blocked', next: number | null, title = ''): HTMLElement {
+  const [text, cls] = statusWords(status, next, feudEndWeek(), (wk) => dateShort(saturdayOf(wk)), byEnd());
+  const dated = next !== null && (status === 'now' || status === 'december');
+  return h('span', { class: `fresh ${cls}${dated ? ' feud-next' : ''}`, title }, text);
+}
 /** December's second fact (D181), apart from eligibility: fresh or stale at the Classic, for a feud eligible by then. */
-const decemberWords = (r: FeudRow) => (!r.timing.december ? null : r.timing.staleDecember ? [`Stale ${byEnd()}`, 'stale'] as const : [`Fresh ${atEnd()}`, 'ready'] as const);
+const decemberWords = (r: FeudRow) => (r.status === 'hold' || calledOn('drop', r.a, r.b) || !r.timing.december ? null : r.timing.staleDecember ? [`Stale ${byEnd()}`, 'stale'] as const : [`Fresh ${atEnd()}`, 'ready'] as const);
 /** A heat bar: estimated heat 1–3 across the bar, with last week's change. */
 function heatBar(r: FeudRow): HTMLElement {
   // The figure and the bar as every surface shows them (B2): the grade on Hard, its bar snapped to the grade's band.
@@ -7459,7 +7468,7 @@ function feudPath(r: { a: string; b: string }, now: number, end: number, view: B
 /** The booker's plan for a feud, in one line (D130; Codex I138: the Classic week, the two featured bouts, heat going in). */
 function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved: boolean): { text: string; cls: string } {
   if (r.status === 'hold') return { text: `${r.statusText}. It can't build until both can work.`, cls: 'warn' };
-  const warn = officeOrCards() === 'cards' && !r.slot ? 'It isn\'t on this week\'s cards, so it will end unless you book it. ' : '';
+  const warn = officeOrCards() === 'cards' && !r.slot ? (feudRulesOn() ? "It isn't on this week's cards. " : "It isn't on this week's cards, so it will end unless you book it. ") : '';
   const wk = (w: number) => calendarWeek(w).weekOfYear;
   const show = (w: number) => (w === end ? classicShort() : `the week-${wk(w)} big show`);
   const at = (p: HeatPathWeek) => (blind() ? '' : ` (heat about ${p.heatIn.toFixed(2)} going in)`);
@@ -9246,7 +9255,7 @@ const loopNightsOf = (wk: number) => weekNights(calendarWeek(wk)).filter((n) => 
  * feud from now; a new pairing from the start week that brings the most heat into the Classic (too early and it runs
  * stale, its heat draining; too late and it hasn't built). Null if it can't be blown off there whenever it starts.
  */
-function toClassic(pv: BookerView, a: string, b: string, now: number, end: number): { start: number; path: HeatPathWeek[]; at: HeatPathWeek } | null {
+function toClassic(pv: BookerView, a: string, b: string, now: number, end: number, planned?: number): { start: number; path: HeatPathWeek[]; at: HeatPathWeek } | null {
   const pair = pv.pairs.get(pairKeyOf(a, b));
   if (!pair) return null;
   const f = boutForecast(pv, { kind: 'loop', wrestlers: [a, b], label: positionLabel(4, 6), minutes: 15, matchCount: 6 }, C);
@@ -9257,18 +9266,20 @@ function toClassic(pv: BookerView, a: string, b: string, now: number, end: numbe
     return at && at.canEnd ? { start: now, path, at } : null;
   }
   let best: { start: number; path: HeatPathWeek[]; at: HeatPathWeek } | null = null;
-  for (let st = now; st <= end - C.BLOWOFF_MIN_WEEKS; st++) {
+  // A chosen storyline has its own start. Only the unplanned shortlist can choose the hottest start afresh.
+  for (let st = planned ?? now; st <= end - C.BLOWOFF_MIN_WEEKS; st++) {
     const path = heatPath(startedView(pv, a, b, st), a, b, st, end, stars, C, loopNightsOf);
     const at = path.find((x) => x.week === end);
     if (at && at.canEnd && (!best || at.heatIn > best.at.heatIn + 1e-9)) best = { start: st, path, at };
+    if (planned !== undefined) break;
   }
   return best;
 }
 /**
- * Two or three pairings that could headline the Classic (D133 L1): only those that can be blown off there without
- * going stale: a running feud booked every week from now, or a new pairing started in its window. Picked for different reasons, kept apart: the best shot at the 4★ goal
+ * Two or three pairings that could headline the Classic (D133 L1): a running feud booked every week from now
+ * (even a stale feud can qualify), or a new pairing started in its window. Picked for different reasons: the best shot at the goal
  * (the booker's forecast for a Classic main event, with the heat it goes in with), the hottest going in (a
- * running feud: the crowd's investment), and the biggest draw (its appeal as the Classic's main event, §5.2). A new pairing counts only for wrestlers not already in a feud that could headline.
+ * running feud: the crowd's investment), and the biggest draw (its appeal as the Classic's main event, §5.2).
  */
 function headlinerCandidates(): Headliner[] {
   const g = game!, pv = plannerView();
@@ -9432,6 +9443,24 @@ function visitorPanel(): HTMLElement | null {
       : h('p', { class: 'note' }, `Nobody has faced the star yet. Whoever does, then headlines week ${wkNo(x.endWeek)}'s Saturday ${x.starGain} Star Power better than at the takeover, is the local star the run is looking for.`),
     a.manager && faced.length ? h('p', { class: 'note' }, managerTerms(a.manager)) : null);
 }
+
+/** Qualification depends on the weeks completed before the show. An already qualified pair doesn't need this reminder. */
+function weeklyBooking(start: number, end: number, built: number): string {
+  return needsEveryWeek({ start, end, built, minWeeks: C.BLOWOFF_MIN_WEEKS }) ? 'Book them together every week to qualify.' : '';
+}
+
+/** A new pair under the feud rules must first be free to start. Older saves can keep both feuds going. */
+function headlinerTiming(x: Headliner, end: number): HTMLElement {
+  const block = x.running ? [] : blockersOf(x.a, x.b);
+  const clash = !feudRulesOn() && x.breaks?.length ? x.breaks.map(([a, b]) => `${nameOf(a)} vs ${nameOf(b)}`).join(' and ') : null;
+  const risk = block.length ? `Can't start yet. ${blockedWords(block, nameOf).why}. ` : '';
+  const timing = x.running
+    ? `${x.stale ? 'Stale by December' : 'Fresh in December'} · ${x.weeks + end - x.start} weeks built by then.`
+    : `A new pairing · best start ${buildWeek(x.start)}${x.lastStart === x.start ? ' (last possible start)' : ` · last start ${buildWeek(x.lastStart)}`}.${x.stale ? ' Stale by December.' : ''}`;
+  return h('span', { class: `so-v${x.stale || block.length || clash ? ' warn' : ''}` },
+    risk, timing, ' ', weeklyBooking(x.start, end, x.weeks),
+    clash ? ` It could end ${clash} unless those wrestlers keep working together each week too. A promo counts.` : '');
+}
 function headlinerPanel(): HTMLElement | null {
   if (champRun() || beltRun() || (careerBelt() && titleOf(game!.world))) return championPanel();
   if (tvRun()) return stationPanel();
@@ -9452,42 +9481,42 @@ function headlinerPanel(): HTMLElement | null {
     const running = !!rel?.program;
     // The owner's feud, or taken over on this week's cards: the office won't drop it (feud rules only; before them it dropped none).
     const yours = running && feudRulesOn() && (rel!.program!.by === 'owner' || calledOn('declare', a, b));
-    const pv = plannerView();
-    const tc = pv ? toClassic(pv, a, b, now, end) : null;
-    const start = tc ? tc.start : null;
-    const path = tc ? tc.path.filter((x) => x.big && x.week >= now) : [];
+    const pv = plannerView(), sc = scriptOfPair(a, b);
+    const planned = !running && sc && scriptActive(sc) ? Math.max(now, sc.start) : undefined;
+    const best = pv ? toClassic(pv, a, b, now, end) : null;
+    const tc = pv && planned !== undefined && planned !== best?.start ? toClassic(pv, a, b, now, end, planned) : best;
+    const start = tc?.start ?? null, built = rel?.program?.weeks ?? 0;
+    const desk = deskRoster(), held = desk && [a, b].find((id) => !desk.available.has(id));
     const together = bookedTogether(a, b);
-    const atClassic = path.find((x) => x.week === end);
-    // One feud each (the 0.64.0 playtest): due to start but one of the pair still in another feud.
-    const sc = scriptOfPair(a, b);
-    const block = feudRulesOn() && !running && (sc ? sc.start <= now : start !== null && start <= now) ? blockNote(a, b, 'headliner', 'headliner') : null;
-    const declared = feudRulesOn();
-    const need = block ? 'It can\'t start until that feud ends. End it, or choose another headliner.'
-      : now === end ? (together ? 'Tonight: it\'s on the card. Make it the main event\'s blowoff.' : 'Tonight: book it as the main event and end it.')
-      : !running ? (start === null ? 'It\'s too late to start this feud and end it at the Classic: choose another.'
-        : start > now ? (together && !declared ? `Booked together this week, it starts earlier than the office advises: by the Classic it will have run stale, its heat draining. Week ${wkNo(start)} is the best start.` : `Start it in week ${wkNo(start)}: that brings the most heat into the Classic. Earlier and it runs stale; later and it hasn't built.`)
-        : declared ? 'It starts this week: your storyline declares the feud on the cards.'
-        : together ? 'Booked together this week: the feud starts.' : `Start it: book them together this week (a match, or a promo one cuts on the other).${atClassic && start === end - C.BLOWOFF_MIN_WEEKS ? ' This is the last week it can start and still be ready.' : ''}`)
-      : together === false ? 'Book them together this week, or the feud ends.' : together ? 'On the card together this week ✓. Keep booking them every week.' : 'Book them together at the Cards this week: a feud ends in any week they don\'t work together.';
+    // A due start with one wrestler in another feud keeps the one-click end ahead of any forecast.
+    const block = !running && now <= end - C.BLOWOFF_MIN_WEEKS && (planned ?? start) === now ? blockNote(a, b, 'headliner', 'headliner') : null;
+    const path = tc && !block && !held ? tc.path.filter((x) => x.big && x.week >= now) : [];
+    const due = buildWeek(now), weekly = start === null ? '' : weeklyBooking(start, end, built);
+    const book = together ? 'On the card together this week.' : weekly || 'Book them together this week.';
+    const need = held ? `On hold · ${nameOf(held)} can't work in ${due}.`
+      : block ? `${due} · End it, or choose another headliner.`
+      : start === null ? `Choose another headliner. This feud can't qualify by ${dateShort(saturdayOf(end))}.`
+      : now === end ? `${nightLabel(end, 'Sat')} · ${together ? "It's on the card. Make it the main event's payoff." : 'Book it as the main event and end it.'}`
+      : start > now ? `Start it in ${buildWeek(start)}${start === best?.start ? ' for the most heat at the Classic' : ''}.${weekly ? ` ${weekly}` : ''}`
+      : `${due} · ${book}${together && weekly ? ` ${weekly}` : ''}`;
     return h('section', { class: 'headliner', id: 'headliner', tabindex: -1, 'aria-labelledby': 'headliner-title' },
       h('div', { class: 'row', style: 'justify-content: space-between' }, h('b', { id: 'headliner-title' }, `Your headliner for ${classic()}`),
         h('button', { class: 'link', id: 'headliner-change', onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== hp.id); g.scripts = (g.scripts ?? []).filter((x) => `script-${x.id}` !== hp.id); focusAfter = 'headliner'; afterScriptChange(); } }, 'Choose another')),
       h('div', { class: 'fp-head' }, pairFaces(a, b, 22), h('b', {}, names(a, b)), h('span', { class: 'note' }, running ? ` · ${rel!.program!.weeks} wk built${yours ? ' · yours' : ''}` : ' · not started')),
       yours ? h('p', { class: 'note', id: 'headliner-yours' }, `Yours now: the office won't drop it before ${classicShort()}.`) : null,
+      block,
+      h('p', { class: held || block || !tc || (start === now && together === false) ? 'warn-line' : 'note', id: 'headliner-need' }, h('b', {}, 'Next: '), need),
       path.length ? h('ul', { class: 'plain hl-steps', id: 'headliner-steps' }, path.map((x) => h('li', { class: x.week === now ? 'now' : '' },
         h('b', {}, x.week === end ? Cap(classicShort().replace(/^the /, '')) : `Week ${wkNo(x.week)}`), ' · ',
-        x.canEnd ? `${x.week === end ? 'the payoff' : 'a payoff date'} · ${payoffDate(x.week)}` : `still building (${x.built} of ${C.BLOWOFF_MIN_WEEKS} weeks)`,
+        x.canEnd ? `${x.week === end ? 'the payoff' : 'a payoff date'} · ${payoffDate(x.week)}` : `${payoffDate(x.week)} · still building (${x.built - 1} of ${C.BLOWOFF_MIN_WEEKS} weeks)`,
         x.stale ? h('span', { class: 'bad' }, ' · stale') : null, !blind() && x.week === end ? h('span', { class: 'note' }, ` · heat about ${x.heatIn.toFixed(2)} going in`) : null))) : null,
-      h('p', { class: block || together === false || (!declared && !running && start !== null && start <= now && !together) || (!declared && !running && start !== null && start > now && together) ? 'warn-line' : 'note', id: 'headliner-need' }, h('b', {}, 'Next: '), need),
-      block,
-      bookBtn(a, b, start ?? end + 1));
+      held || block || start === null ? null : bookBtn(a, b, start));
   }
   const list = headlinerCandidates();
   const rowOf = new Map(feudRows().rows.map((r) => [r.key, r]));
-  if (!list.length) return h('section', { class: 'headliner', id: 'headliner', tabindex: -1 }, h('b', {}, `${Cap(classicShort().replace(/^the /, ''))} headliner`), h('p', { class: 'note' }, 'No pairing on the roster can be built and blown off there in time any more.'));
+  if (!list.length) return h('section', { class: 'headliner', id: 'headliner', tabindex: -1 }, h('b', {}, `${Cap(classicShort().replace(/^the /, ''))} headliner`), h('p', { class: 'note' }, 'No eligible pairing available this week.'));
   return h('section', { class: 'headliner', id: 'headliner', tabindex: -1, 'aria-labelledby': 'headliner-title' },
-    h('b', { id: 'headliner-title' }, `Plan December: who headlines ${classic()}?`),
-    h('p', { class: 'note' }, 'Each is eligible for a payoff there if they work together every week. Stars win the rating goal; heat fills the house.'),
+    h('b', { id: 'headliner-title' }, 'Who headlines the Classic?'),
     h('ul', { class: 'plain hl-list', id: 'headliner-list' }, list.map((x) => h('li', { id: `cand-${x.a}-${x.b}`, tabindex: -1 },
       feudShareRow(x.a, x.b, rowOf),
       x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((t) => h('span', { class: `badge ${t.startsWith('Best') ? 'tag-paper' : t.startsWith('Hottest') || t === 'Already hot' ? 'tag-hot' : t.startsWith('Biggest') ? 'tag-draw' : 'tag-spare'}` }, t))) : null,
@@ -9495,11 +9524,7 @@ function headlinerPanel(): HTMLElement | null {
       h('div', { class: 'hl-rows num' },
         blind() ? null : [h('span', { class: 'so-k' }, 'Rating outlook'), h('span', { class: 'so-v' }, x.stars !== null ? `about ${starText(q4(x.stars))} on paper as ${classicShort()}'s main event, with that heat` : '—')],
         h('span', { class: 'so-k' }, 'Heat'), h('span', { class: 'so-v' }, blind() ? (x.heatNow !== null ? `${feudGrade(x.heatNow)} now` : 'none yet: a new pairing') : `about ${x.heatIn.toFixed(2)} going in${x.running ? '' : ', if it starts on time'}`),
-        h('span', { class: 'so-k' }, 'Timing risk'), h('span', { class: `so-v${x.stale || x.breaks?.length ? ' warn' : ''}` }, x.running
-          ? (x.stale ? `stale by December: ${x.weeks + end - now} weeks built by then, its heat draining` : `none: fresh in December, ${x.weeks + end - now} weeks built by then`)
-          : [`a new pairing: best start ${x.start > now ? `week ${wkNo(x.start)}` : 'this week'}${x.lastStart > x.start ? `, last start week ${wkNo(x.lastStart)}` : x.lastStart === now ? ', and this is the last week it can start' : ''}`,
-            x.breaks?.length ? `; it could end ${x.breaks.map(([p, q]) => `${nameOf(p)} vs ${nameOf(q)}`).join(' and ')}, unless ${x.breaks.length === 1 ? 'that pair keeps' : 'those pairs keep'} working together each week too (a promo counts)` : '']),
-      ),
+        h('span', { class: 'so-k' }, 'Timing risk'), headlinerTiming(x, end)),
       h('div', { class: 'row' }, h('button', { id: `headline-${x.a}-${x.b}`, onclick: () => pinHeadliner(x.a, x.b) }, ic('flag', 13), 'Make it the headliner'), bookBtn(x.a, x.b, x.start),
         h('button', { class: 'link', id: `open-feud-${x.a}-${x.b}`, onclick: () => openShortlistFeud(x.a, x.b, x.running, x.start) }, x.running ? 'Open feud' : 'Lay it out'))))));
 }

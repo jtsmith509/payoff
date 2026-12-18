@@ -24,8 +24,9 @@ export function talentHelp(o: { allowanceUntil: string | null; room: boolean; tu
 /** The Feuds screen's card (audit pass 2): heat, eligibility, the payoff date and going stale, said once here. */
 export function feudsHelp(o: { minWeeks: number; staleWeeks: number }): HelpSection[] {
   return [
+    { title: 'Heat, stars and payoffs', text: `Heat helps sell tickets. Stars measure the match. A payoff needs ${o.minWeeks} completed weeks.` },
     { title: 'Heat', text: 'Heat is the booker\'s estimate of how much the crowd cares; its change is since last week\'s cards.' },
-    { title: 'Eligible for a payoff', text: `A feud is eligible for a payoff after ${o.minWeeks} completed weeks. Its next payoff date is the next big show it can end at, if it's booked every week until then.` },
+    { title: 'First eligible', text: 'The next big show where the feud can pay off if you book the pair together every week.' },
     { title: 'Going stale', text: `A feud goes stale past ${o.staleWeeks} weeks: the crowd stops believing it.` },
     { title: 'How a feud starts and ends', text: 'A feud is declared, by you or the booker, or grows from the matches. It ends at its payoff, when it\'s dropped, or when it goes unbooked too long.' },
   ];
