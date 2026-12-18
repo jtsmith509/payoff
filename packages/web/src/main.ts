@@ -2669,7 +2669,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   else if (g.guide) g.guide = { step: 'result' };
   const forecast = g.forecast?.week === g.world.week + 1 ? g.forecast.value : undefined;
   delete g.forecast;
-  const rep: WeekReport = { ...weekReport(g.world, result), ...(forecast ? { forecast } : {}) };
+  const rep: WeekReport = { ...weekReport(g.world, result, rebuilding ? 'rebuild' : 'live'), ...(forecast ? { forecast } : {}) };
   const lines = decisionLines(g, result, rep, used);
   if (lines.length) rep.decisions = lines;
   const call = g.mine?.week === g.world.week + 1 ? g.mine.call : undefined;
@@ -2692,9 +2692,11 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   if (used.cards?.big) {
     // Saturday's own price under the admission rules (D199), else the week's.
     const big = used.cards.big, price = satPriceOf(used.owner, g.world.promotion ?? result.world.promotion);
-    g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price, big.matches.at(-1)?.id,
+    const printed = billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price, big.matches.at(-1)?.id,
       // The premise the pair was sold on: its program's going into the week, or the one it opened on this week.
-      g.world.premises ? (a, b) => premiseOf(g.world.relationships.find((r) => r.key === pairKeyOf(a, b))) ?? premiseOpened(result.events, a, b) : undefined))];
+      g.world.premises ? (a, b) => premiseOf(g.world.relationships.find((r) => r.key === pairKeyOf(a, b))) ?? premiseOpened(result.events, a, b) : undefined));
+    if (rebuilding) delete printed.crew;
+    g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), printed];
     issueCards(g, result, rep);
   }
   // The week's checks from its ledger (D179 slice 1), numbered on from the last.
@@ -4533,7 +4535,7 @@ function saturdayOrder(): HTMLElement {
   };
   const review = (m: MatchBooking) => () => {
     dialogFor = null;
-    if (g.answers.cards) changeAnswer('cards');
+    if (g.answers.cards) changeAnswer('cards', true);
     if (!atCardsStep()) return;
     openRow = { which: 'big', key: m.id }; rowChange = null;
     toCardControl('big', () => document.getElementById(`big-${m.id}-row`));
@@ -10782,7 +10784,7 @@ function errorPanel(message: string): HTMLElement {
  * Take back an answer to change it. The cards come back as they were submitted, the built card included, rather than as
  * the booker's proposal (D126 F2).
  */
-function changeAnswer(key: string): void {
+function changeAnswer(key: string, reviewOrder = false): void {
   if (!game) return;
   // The step taken back is shown again (hub T5): the Office on the Office tab where Change was pressed there, else its desk.
   landing = key === 'owner' && view === 'office' ? 'office' : 'desk';
@@ -10795,7 +10797,7 @@ function changeAnswer(key: string): void {
   answer((a) => clearKey(a, key));
   // The Office reopens as it was set, not as the office suggested (D180): changing it starts from your choices.
   if (office && step?.kind === 'decision' && step.decision.kind === 'owner') { setDraft(step.decision.key, ownerDraftOf(office), false); render(); }
-  if (kept && step?.kind === 'decision' && step.decision.kind === 'cards' && (called || JSON.stringify(kept) !== JSON.stringify(step.decision.proposal))) {
+  if (kept && step?.kind === 'decision' && step.decision.kind === 'cards' && (reviewOrder || called || JSON.stringify(kept) !== JSON.stringify(step.decision.proposal))) {
     cardsNotice = 'Your cards are back as you submitted them.';
     if (called) game.called = called;
     // The call opened as the step came back, before the cards did (BACKLOG 78): the submitted cards are the week's now.

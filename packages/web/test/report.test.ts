@@ -164,6 +164,7 @@ describe('Channel 6 in the week report (D172)', () => {
       for (const it of rep.items) if (it.channel === 'tv_letter') { letters[it.id!] = rep.week; bodies[it.id!] = it.body ?? ''; papers[it.id!] = it.paper as LetterPaper; }
       if (rep.tv?.episode) {
         aired.push(rep.week);
+        expect(weekReport(world, r, 'rebuild').tv!.episode!.commentator).toBeUndefined();
         expect(rep.tv.episode.commentator).toBe(nameIn(world, world.promotion!.staff.announcer.id));
         expect(rep.tv.episode.audience).toBeGreaterThan(0);
         expect(rep.tv.episode.pickedBy).toBe('booker');
@@ -382,4 +383,23 @@ describe('promos in the week report (D211)', () => {
     expect(weekReport(start, r).nights.every((m) => !m.promos?.length)).toBe(true);
     expect(biggestPromo(weekReport(start, r))).toBeNull();
   });
+});
+
+it('rebuilding a logged Saturday keeps its DQ without staging a new offense or supplying a house crew', () => {
+  let world = start;
+  for (let i = 0; i < 8; i++) {
+    const r = play(world);
+    const big = r.events.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+    if (big) {
+      const events = r.events.map((e) => e.type === 'match_result' && e.day === big.day ?
+        { ...e, payload: { ...e.payload, finish: 'dq', winnerId: e.participants[0], offenders: [] } } : e);
+      const old = weekReport(world, { ...r, events }, 'rebuild').nights.find((n) => n.day === big.day)!;
+      expect(old.matches[0]!.finish).toBe('dq');
+      expect(old.matches[0]!.scene).toBeUndefined();
+      expect(old.crew).toBeUndefined();
+      return;
+    }
+    world = r.world;
+  }
+  throw new Error('Expected a big Saturday');
 });

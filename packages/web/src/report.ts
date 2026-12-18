@@ -322,17 +322,17 @@ function promosOn(after: World, r: TickResult, day: string, cardId: unknown): Pr
       ...(x.closed ? { closedTowns: x.closed.towns.map((t) => townIn(after, t)) } : {}) }];
   });
 }
-export function weekReport(before: World, r: TickResult): WeekReport {
+export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild' = 'live'): WeekReport {
   const after = r.world, seed = before.identity.seed;
   const nights: NightLine[] = r.summary.nights.map((n) => {
     const show = r.events.find((e) => e.type === 'show' && e.day === n.day);
     const results = r.events.filter((e) => e.type === 'match_result' && e.day === n.day).sort((x, y) => (x.payload.index as number) - (y.payload.index as number));
     return {
       day: n.day, town: townIn(after, n.townId), townId: n.townId, kind: String(show?.payload.kind ?? 'loop'), attendance: n.attendance, capacity: Number(show?.payload.capacity ?? 0), gate: n.gate, money: nightMoney(n),
-      crew: 1,
+      ...(mode === 'live' ? { crew: 1 as const } : {}),
       matches: results.map((e) => {
         const m = matchLine(after, e, seed, before);
-        if (!show || show.payload.kind === 'loop') return m;
+        if (mode === 'rebuild' || !show || show.payload.kind === 'loop') return m;
         const belt = r.events.find((x) => x.day === n.day && x.payload.matchId === m.id && (x.type === 'title_change' || x.type === 'title_defense'));
         return ringside(m, belt, (id) => nameIn(after, id), after.promotion?.title?.lineage.length === 1);
       }),
@@ -386,7 +386,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
       return [];
     }),
   } : undefined;
-  const tv = tvOf(after, r.events);
+  const tv = tvOf(after, r.events, mode);
   return {
     ...(title.length ? { title } : {}),
     ...(visitor.length ? { visitor } : {}),
@@ -455,7 +455,7 @@ export const FINISH_TEXT: Record<string, string> = { clean: 'clean', dirty: 'dir
  * The week's television (D166, D172), from its events: the rundown of the episode, the station's judgement, and its
  * letters to the owner (the offer, the halfway review, the renewal), filed in the Inbox like the rest of the mail.
  */
-export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv; letters: WeekReport['items'] } | null {
+export function tvOf(after: World, events: readonly SimEvent[], mode: 'live' | 'rebuild' = 'live'): { week: WeekTv; letters: WeekReport['items'] } | null {
   const offer = events.find((e) => e.type === 'tv_offer'), ep = events.find((e) => e.type === 'tv_episode');
   const judged = events.find((e) => e.type === 'tv_review' || e.type === 'tv_renewal');
   const answer = events.find((e) => e.type === 'tv_answer'), off = events.find((e) => e.type === 'tv_cancelled');
@@ -495,7 +495,7 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
       second?: { wrestlers: [string, string]; winnerId: string | null; finish: string; starsRaw: number | null; decisive: boolean } | null };
     const boutOf = (x: NonNullable<typeof p.bout>) => ({ a: nameIn(after, x.wrestlers[0]), b: nameIn(after, x.wrestlers[1]), winner: x.winnerId ? nameIn(after, x.winnerId) : null, finish: x.finish, stars: x.starsRaw, decisive: x.decisive });
     week.episode = {
-      ...(after.promotion ? { commentator: nameIn(after, after.promotion.staff.announcer.id) } : {}),
+      ...(mode === 'live' && after.promotion ? { commentator: nameIn(after, after.promotion.staff.announcer.id) } : {}),
       day: p.day, town: townIn(after, p.townId), pickedBy: p.pickedBy, audience: p.audience, production: p.production, rights: p.rights,
       bout: p.bout ? boutOf(p.bout) : null,
       ...(p.second !== undefined ? { second: p.second ? boutOf(p.second) : null } : {}),
