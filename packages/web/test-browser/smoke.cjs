@@ -11248,7 +11248,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     const sameSide = got.warns.filter((w) => /^Two faces in the main event/.test(w));
     check(sameSide.length === 1 && / books it anyway: it's a running feud, and he keeps feuds on the card\.$/.test(sameSide[0])
-      && /won't stand for a DQ\. I'm keeping it anyway: .+ wins, but not cleanly: .+"$/.test(got.say)
+      // A smart town's line is "Millbrook's had enough." (copy pass release 1, audit A05).
+      && /'s had enough\. I'm keeping it anyway: .+ wins, but not cleanly: .+"$/.test(got.say)
       && !!other && !!stans && mine.est.includes(`star power to ${other.text}`) && !/keeping it anyway/.test(mine.say) && (mine.why === '' || mine.why.includes(other.text)) && !mine.why.includes(`${stans.text} wins`)
       && errors.length === 0,
       `Stan's warning and crowd note give his reason for keeping his own call; with the other winner and a clean finish picked, the reason and the note follow the pick (${JSON.stringify({ ...got, opts, mine, errors })})`);
