@@ -1306,9 +1306,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 109. Sign and release straight from the roster (raised 2026-12-18)
 
-**Status:** raised. The Office currently accepts one hire and one release a week. The owner wants to add and remove several people whenever managing the promotion. See 88, 97, 106, 108 and 114.
+**Status:** partly shipped in Version 245 (I378, item 114). The rows on Your roster and Free agents now have Release and Sign. Review them together, including any affected bookings, and undo either choice. The owner kept one signing and one release a week for this release. See 88, 97, 106 and 108.
 
-**Open:** Put Sign and Release within easy reach on Free agents and Your roster. Show the effect of several changes together, with a way to undo pending choices. Let a new signing work the upcoming card. Flag any bout a release would disturb, keep other bookings intact and give a clear effective date once a show has run. Consider better filters and a wider rotating market.
+**Open:** Allow several signings and releases together under the new rules in 108. Check that every new signing can work the upcoming card, keep unaffected bookings intact and give a clear effective date once a show has run. Consider better filters and a wider rotating market.
 
 ## 110. Faces that belong in the action (raised 2026-12-18)
 
@@ -1336,9 +1336,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 114. Handle several decisions without losing your place (raised 2026-12-18)
 
-**Status:** The dressing room letter shipped in Version 244 (I377). Select and undo names in “About our pay”, see the weekly cost at the current difficulty and review the choices together. Back keeps the player's place. Apply raises sends the choices to the Office in one trip. See I352, I370 and 109.
+**Status:** shipped in Versions 244 (I377) and 245 (I378). “About our pay” keeps several raises on one letter with a weekly total. Contracts due keeps each negotiation on its memo with the other terms, answers and payroll change in view. Mark one signing and one release from the lists, see the weekly cost and review both choices before sending them to the Office. Back keeps the player's place. See the [design](superpowers/specs/2026-12-19-contracts-design.md), I352, I370 and 109.
 
-**Open:** Check other lists in the Inbox, Office and Roster for the same repeated trips, including renewals, signings and releases. Keep decisions with different terms individually reviewable.
+**Open:** The pay letter, renewals, signings and releases are complete for the current rules. The points limit, payroll risk and several signings or releases a week remain under 108 and 109.
 
 **Playtest:** On Easy, start with the Office closed. Select The Phantom Terror (+$25), Sailor Elmer Tully (+$20) and Sergeant Stan Yates (+$42). The total should read +$87 a week. Undo Tully's raise and check for +$67. Review the two remaining raises together without reopening the letter or losing the current row on phone or desktop.
 

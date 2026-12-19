@@ -4,6 +4,7 @@
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
+import { contractsDue, rosterImpact, type RosterMoves } from './contracts';
 import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
@@ -831,7 +832,7 @@ let resultsOpen = false;
  */
 /** Exports waiting on the viewer's file-save service, by button id: a render while one waits keeps it busy (check 40). */
 const exporting = new Set<string>();
-type BarWhere = 'raises' | 'owner' | 'cards' | 'results' | 'run';
+type BarWhere = 'roster' | 'raises' | 'owner' | 'cards' | 'results' | 'run';
 let committed: { text: string; where: BarWhere; fresh: boolean; week: number } | null = null;
 function commitNote(text: string, where: BarWhere): void { committed = { text, where, fresh: true, week: game?.world.week ?? -1 }; }
 /** The note, if it belongs to the week on screen: a week played since (Play ahead, the 0.67.0 review) leaves it behind. */
@@ -2165,6 +2166,7 @@ function settleOffice(): void {
 }
 
 function afterChange(): void {
+  pendingRoster = null;
   if (!game) return;
   step = stepScripted(game.world, game.answers);
   settleOffice();
@@ -2955,6 +2957,13 @@ function renderScreen(): void {
     // A whole step comes into view above the bar where it fits (the page's scroll padding is the bar's height), so its
     // options aren't cut off under the bar on a phone; anything else is centred on its focus.
     if (el && at && at !== el && at.getBoundingClientRect().height <= window.innerHeight * 0.6) { el.focus({ preventScroll: true }); at.scrollIntoView({ block: 'nearest' }); return; }
+    // The next memo can be taller than the screen. Start with the running payroll in view.
+    const group = el?.matches('article.paper') ? el.querySelector('.contracts-due') : null;
+    if (el && group) {
+      el.focus({ preventScroll: true });
+      group.scrollIntoView({ block: 'start', behavior: 'instant' });
+      return;
+    }
     el?.focus();
     if (el) { el.scrollIntoView({ block: at && at !== el ? 'center' : 'nearest' }); return; }
   }
@@ -7675,24 +7684,135 @@ function talentRaise(id: string): void {
   const next = raises.includes(id) ? raises.filter((x) => x !== id) : [...raises, id].sort();
   setDraft('owner', { ...o, raises: next });
 }
-/** Sign or release from the Talent screen, into the Office's draft (one of each a week, as the office allows). */
-function talentPick(kind: 'hire' | 'release', id: string | null): void {
-  const d = officeStep();
-  if (!d) return;
-  const o = weekOfficeDraft(d);
-  if (kind === 'release' && id && o.turns?.includes(id)) return; // he's being turned: no release
-  setDraft('owner', { ...o, [kind]: id });
+/** These two choices stay on the page until the player applies them together. */
+let pendingRoster: { moves: RosterMoves; focus: string } | null = null;
+
+/** Include work still in the builder, and work held while the Office is open. */
+function lostBookings(ids: string[]): string[] {
+  const cards = weekCardsNow() ?? heldCards?.draft ?? heldCards?.proposal;
+  const lost: string[] = [];
+  for (const which of ['loop', 'big'] as const) {
+    const day = which === 'loop' ? 'Loop' : 'Saturday';
+    const b = heldCards?.[which] ?? builds[which];
+    const slots = b && !b.call ? b.slots : cards?.[which]?.matches.slice().reverse() ?? [];
+    slots.forEach((slot, i) => {
+      if (!slot) return;
+      const pair = slot.wrestlers ?? ('one' in slot && slot.one ? [slot.one] : []);
+      if (pair.some(id => ids.includes(id))) lost.push(`${day} · ${slotTitle(i, slots.length)} · ${pair.map(id => nameOf(id)).join(' vs ')}`);
+    });
+  }
+  return lost;
 }
 
-/**
- * The Talent screen (D128 H2): the promotion's people in a standard sports-sim table, a tab each for your roster, the
- * free agents (this week's prospects) and other promotions (later). Signing and releasing are done here at the Office
- * step; at other steps it's a file to read.
- */
+/** The review uses the Office's original list. An approved signing may already appear on the card. */
+function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, charges?: Readonly<Record<string, number>>): HTMLElement | null {
+  const { hire, release } = next;
+  const impact = rosterImpact(office.roster, office.pool, charges, before, next);
+  if (!impact.dirty && !hire && !release) return null;
+  const total = [
+    `${impact.count} on roster`,
+    impact.change !== null ? `${signedDollars(impact.change)} a week` : null,
+    impact.charge !== null ? `${dollars(impact.charge)} charge to allowance` : null,
+  ].filter(Boolean).join(' · ');
+  const undo = (kind: keyof RosterMoves, id: string) => {
+    const label = `${kind === 'hire' ? 'Sign' : 'Release'} ${nameOf(id)}`;
+    return h('div', { class: 'move-line' }, h('span', {}, label),
+      h('button', { class: 'link', id: `undo-${kind}`, 'aria-label': `Undo · ${label}`, onclick: () => {
+        const focus = `row-${kind === 'hire' ? 'sign' : 'release'}-${id}`;
+        talentPick(next, kind, null, document.getElementById(focus) ? focus : `talent-tab-${talentTab}`);
+      } }, 'Undo'));
+  };
+  const review = h('button', { class: 'primary', id: 'roster-review', onclick: showReview }, 'Review roster changes');
+  const withdrawn = impact.withdrawn.map(id => `Withdraw ${id === before.hire ? 'signing' : 'release'} · ${nameOf(id)}`);
+  const bar = actionBar({ where: 'roster', status: [
+    hire ? undo('hire', hire) : null, release ? undo('release', release) : null,
+    !hire && !release ? h('div', {}, withdrawn.join(' · ')) : null,
+    h('b', { class: 'num', role: 'status' }, total),
+  ], actions: impact.dirty ? [review] : [] }, 'roster-bar');
+
+  function showReview(): void {
+    const removed = [release, before.hire !== hire ? before.hire : null].filter((id): id is string => !!id);
+    const lost = lostBookings(removed);
+    const belt = titleOf(game!.world);
+    const line = (label: string, terms: typeof impact.signing, sign: string) => h('li', {},
+      h('b', {}, label), terms ? h('div', { class: 'num' }, `${sign}${dollars(terms.guarantee)} a week · ${pointsText(terms.points)} points`) : null);
+    const y = window.scrollY;
+    const back = () => {
+      dlg.close();
+      dlg.remove();
+      const target = document.getElementById(pendingRoster?.focus ?? '') ?? review;
+      target.focus({ preventScroll: true });
+      window.scrollTo({ top: y, behavior: 'instant' });
+      keepRosterFocus(target);
+    };
+    const apply = () => {
+      dlg.close();
+      dlg.remove();
+      pendingRoster = null;
+      talentOpen = false;
+      // Put an approved card that needs repair back into the usual held-card path.
+      if (lost.length && game!.answers.cards) changeAnswer('cards', true);
+      if (!officeStep()) reopenOffice();
+      const d = officeStep();
+      if (!d) return;
+      const o = weekOfficeDraft(d);
+      setDraft(d.key, { ...o, hire, release }, false);
+      view = 'roster';
+      if (!panel) landOn('desk');
+      panelOpener = `talent-tab-${talentTab}`;
+      focusAfter = 'confirm-owner';
+      render();
+    };
+    const dlg = h('dialog', { id: 'roster-sheet', 'aria-labelledby': 'roster-heading',
+      oncancel: (e: Event) => { e.preventDefault(); back(); } },
+      h('div', { class: 'roster-paper' },
+        h('h2', { id: 'roster-heading', tabindex: -1 }, 'Roster changes'),
+        h('ul', {}, withdrawn.map(text => h('li', {}, text)),
+          hire ? line(`Sign ${nameOf(hire)}`, impact.signing, '+') : null,
+          release ? line(`Release ${nameOf(release)}`, impact.release, '−') : null),
+        h('p', { class: 'num' }, h('b', {}, total)),
+        release && before.raises?.includes(release) ? h('p', {}, `The raise for ${nameOf(release)} comes off the books.`) : null,
+        belt?.holder === release && release ? h('p', {}, `The ${belt.name} will be vacant.`) : null,
+        lost.length ? [h('h3', {}, 'Bookings to change'), h('ul', {}, lost.map(text => h('li', {}, text)))] : null,
+        h('p', {}, 'Takes effect when you confirm the Office.')),
+      actionBar({ where: 'roster', status: null, actions: [
+        h('button', { id: 'roster-back', onclick: back }, 'Back'),
+        h('button', { class: 'primary', id: 'roster-apply', onclick: apply }, 'Apply changes'),
+      ] }, 'roster-review-bar')) as HTMLDialogElement;
+    bar.after(dlg);
+    dlg.showModal();
+    document.getElementById('roster-heading')?.focus();
+  }
+  return bar;
+}
+
+/** The list has a sticky total as well as the frame's dock. Keep keyboard focus above both. */
+function keepRosterFocus(el: HTMLElement): void {
+  const bar = document.getElementById('roster-bar');
+  if (!bar || bar.contains(el) || el.closest('dialog')) return;
+  const r = el.getBoundingClientRect(), top = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const bottom = bar.getBoundingClientRect().top;
+  if (r.bottom > bottom - 4) window.scrollBy(0, r.bottom - bottom + 8);
+  else if (r.top < top + 4) window.scrollBy(0, r.top - top - 8);
+}
+
+function talentPick(current: RosterMoves, kind: keyof RosterMoves, id: string | null, focus: string): void {
+  if (id && current[kind]) return;
+  pendingRoster = { moves: { ...current, [kind]: id }, focus };
+  focusAfter = focus;
+  render();
+  const el = document.getElementById(focus);
+  if (el) keepRosterFocus(el);
+}
+
 function talentScreen(): HTMLElement {
   const rows = rosterRows();
-  const d = officeStep(), o = d ? weekOfficeDraft(d) : null;
-  const pool = (d?.view ?? lastOwnerView)?.pool ?? [];
+  const d = officeStep(), office = d?.view ?? lastOwnerView;
+  const approved = game!.answers.owner;
+  const base = d ? weekOfficeDraft(d) : approved && !stepBefore('owner') && screen === 'play' ? ownerDraftOf(approved) : null;
+  const moves = base && (pendingRoster?.moves ?? { hire: base.hire, release: base.release });
+  const o = d && base && moves ? { ...base, ...moves } : null;
+  const pool = office?.pool ?? [];
   const tab = (id: typeof talentTab, label: string, n: number | null, locked = false) => h('button', { class: talentTab === id ? 'tab on' : 'tab', id: `talent-tab-${id}`, role: 'tab', 'aria-selected': String(talentTab === id), 'aria-pressed': String(talentTab === id), onclick: () => { talentTab = id; talentSelected = null; render(); } },
     locked ? ic('lock', 13) : null, label, n !== null ? h('span', { class: 'count' }, ` ${n}`) : null);
   // On Hard a grade sorts by its letter band, so equal-looking letters keep one order either way (Codex R12).
@@ -7716,20 +7836,24 @@ function talentScreen(): HTMLElement {
   // While the sandbox's opening allowance lasts (D135), a signing draws its charge from it and can't overdraw it.
   // Open or closed by the world, not by the step: off the Office step the tab still says what's left (the review of 70).
   const wal = game?.world.promotion?.allowance;
-  const al = shownAllowance(d?.view.allowance, wal, pool.map((r) => r.id), (id) => (wal && game?.world.wrestlers[id] ? chargeFor(game.world.wrestlers[id]!, wal) : 0));
+  const al = shownAllowance(office?.allowance, wal, pool.map((r) => r.id), (id) => (wal && game?.world.wrestlers[id] ? chargeFor(game.world.wrestlers[id]!, wal) : 0));
   const cantAfford = (id: string) => !!al && (al.charges[id] ?? Infinity) > al.left;
   const allowanceUntil = al ? `week ${wkNo(game!.world.promotion?.allowance?.until ?? DRAFT.EARLY_WEEKS)}` : null;
   const room = al ? null : roomToHire((d?.view ?? lastOwnerView)?.history ?? []);
-  const action = (kind: 'hire' | 'release', id: string) => {
-    const on = o?.[kind] === id, turning = kind === 'release' && o?.turns?.includes(id) === true;
-    // Off when the charge is over what's left: the allowance line above the table says it once, beside the Charge column (D208).
-    // Nothing this season gives the allowance back (audit pass 2): the charge says so in a word, no greyed Sign.
-    if (kind === 'hire' && !on && cantAfford(id)) return h('span', { class: 'note status-word', id: `sign-over-${id}`, 'aria-describedby': 'allowance-left' }, 'Over the allowance');
-    const bid = `${kind === 'hire' ? 'sign' : 'release'}-${id}`, held = turning && !on;
-    const btn = h('button', { class: on ? 'chip on' : 'chip', id: bid, 'aria-pressed': String(on), disabled: held, ...(held ? { 'aria-describedby': `why-${bid}` } : {}), onclick: () => talentPick(kind, on ? null : id) },
-      on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
-    return held ? whyPair(btn, whyNote(bid, 'Being turned this week', `turn-${id}`)) : btn;
+  const action = (kind: keyof RosterMoves, id: string, row = false) => {
+    if (!moves || !base) return null;
+    const on = moves[kind] === id, turning = kind === 'release' && base.turns?.includes(id) === true;
+    const word = kind === 'hire' ? 'Sign' : 'Release';
+    const bid = `${row ? 'row-' : ''}${word.toLowerCase()}-${id}`;
+    if (!on && kind === 'hire' && cantAfford(id)) return row ? null : h('span', { class: 'note status-word', id: `sign-over-${id}`, 'aria-describedby': 'allowance-left' }, 'Over the allowance');
+    if (!on && moves[kind]) return row ? null : h('span', { class: 'note' }, `One ${kind === 'hire' ? 'signing' : 'release'} a week. Undo ${nameOf(moves[kind])} first.`);
+    if (turning && row) return null;
+    const btn = h('button', { class: `chip roster-move${on ? ' on' : ''}`, id: bid, 'aria-pressed': String(on),
+      'aria-label': `${on ? 'Undo ' : ''}${word} · ${nameOf(id)}`, disabled: turning, 'aria-describedby': turning ? `why-${bid}` : null,
+      onclick: () => talentPick(moves, kind, on ? null : id, bid) }, on ? 'Undo' : word);
+    return turning ? whyPair(btn, whyNote(bid, 'Being turned this week', d ? `turn-${id}` : undefined)) : btn;
   };
+  const releaseFor = (r: OwnerRosterEntry, row = false) => r.status === 'active' && r.id !== game!.answers.owner?.hire ? action('release', r.id, row) : null;
   // Ring style (D164 step 4): how each works, from the profile catalog; the size only for a giant.
   const styleCol = <T extends { r: OwnerRosterEntry }>(): SimCol<T> => ({ key: 'style', label: 'Style', title: 'Ring style: how the wrestler works, not how well', sort: (x: T, y: T) => (styleShort(x.r.id) < styleShort(y.r.id) ? -1 : styleShort(x.r.id) > styleShort(y.r.id) ? 1 : 0), cell: (x: T) => h('span', { class: 'style-cell' }, styleShort(x.r.id)) });
   // A mixed run's tables name each wrestler's division, and filter by it (D144).
@@ -7744,7 +7868,7 @@ function talentScreen(): HTMLElement {
   const offered = TALENT_VIEWS.filter((v) => !free || v.id in FREE_VIEW_COLUMNS);
   const shownView: TalentView = offered.some((v) => v.id === talentViewNow()) ? talentViewNow() : 'booking';
   const allow = free ? FREE_VIEW_COLUMNS[shownView] ?? null : VIEW_COLUMNS[shownView];
-  const inView = (key: string) => !allow || key === 'name' || key === 'division' || allow.includes(key);
+  const inView = (key: string) => !allow || key === 'move' || key === 'name' || key === 'division' || allow.includes(key);
   const viewTabs = talentTab === 'other' ? null : h('div', { class: 'talent-views', id: 'talent-views', role: 'tablist', 'aria-label': 'Columns' },
     offered.map((v, i) => h('button', { class: v.id === shownView ? 'view-tab on' : 'view-tab', id: `talent-view-${v.id}`, role: 'tab', 'aria-selected': String(v.id === shownView), tabindex: v.id === shownView ? 0 : -1,
       onclick: () => setTalentView(v.id, true),
@@ -7762,9 +7886,9 @@ function talentScreen(): HTMLElement {
     const a = r.alignment === 'face' || r.alignment === 'heel' ? r.alignment : null;
     const fact = (k: string, v: Child) => [h('dt', {}, k), h('dd', {}, v)];
     const office = (word: string) => h('p', { class: 'note', id: 'talent-panel-closed' }, `${word} happen at the Office step at the start of each week.`);
-    const acts: Child[] = free ? [d ? action('hire', id) : office('Signings')]
-      : d ? [r.status === 'away' ? null : turnButton(r, week, o!), payControls(r, 'row'), r.status === 'active' ? action('release', id) : null]
-      : [payControls(r, 'row'), office('Turns and releases')];
+    const acts: Child[] = free ? [base ? action('hire', id) : office('Signings')]
+      : d ? [r.status === 'away' ? null : turnButton(r, week, o!), payControls(r, 'row'), releaseFor(r)]
+      : [payControls(r, 'row'), base ? releaseFor(r) : null, office(base ? 'Turns' : 'Turns and releases')];
     // Start a feud only for a wrestler in one of its pairs; otherwise the reason, beside where the button would be.
     const canStart = !free && r.status !== 'away' && !!startPairs()?.some((p) => p.a === id || p.b === id);
     const feudWhy = free || r.status === 'away' || canStart ? null
@@ -7817,6 +7941,7 @@ function talentScreen(): HTMLElement {
         return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, title: 'Open last week\'s check and pay envelope', onclick: () => openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
       } },
       ...(rows?.some((x) => x.r.deal) ? [shortCol] : []),
+      ...(base ? [{ key: 'move', label: 'Roster', cls: 'pin-act', cell: (x: RosterRow) => releaseFor(x.r, true) }] : []),
     ], { view: inView, sortView: shownView, sortDefaults: TALENT_SORT_DEFAULTS, tie: (x) => `${x.name}\u0000${x.r.id}`,
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       // A row opens the wrestler in the panel (audit pass 3); filtering Underpaid opens the Contracts view.
@@ -7846,8 +7971,7 @@ function talentScreen(): HTMLElement {
             { key: 'feud', label: '', text: x.feud ? 'in a feud' : '' }, { key: 'slot', label: '', text: x.slot ? 'on the card' : '' },
             { key: 'out', label: '', text: x.out ? statusWord(x.r.id, x.r.status) : '' }, { key: 'short', label: '', text: short ? 'underpaid' : '' }];
         },
-        // The row's actions live in the wrestler's sheet (audit pass 3): a tap on the row opens it.
-        actions: () => ({ row: [], menu: [] }),
+        actions: x => ({ row: [releaseFor(x.r, true)], menu: [] }),
       },
     });
   } else if (talentTab === 'free') {
@@ -7862,6 +7986,7 @@ function talentScreen(): HTMLElement {
       ...gradeCols<FreeRow>(),
       ...(agents.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
+      ...(base ? [{ key: 'move', label: 'Roster', cls: 'pin-act', cell: (x: FreeRow) => action('hire', x.r.id, true) }] : []),
     ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}),
       select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick, shown: (k) => { talentShown = new Set(k); } }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
@@ -7873,7 +7998,7 @@ function talentScreen(): HTMLElement {
           ...(x.r.ask ? [{ key: 'ask', label: 'asks', text: `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` }] : []),
           ...(al ? [{ key: 'charge', label: 'charge', text: dollars(al.charges[x.r.id] ?? 0) }] : []),
         ],
-        actions: () => ({ row: [], menu: [] }),
+        actions: x => ({ row: [action('hire', x.r.id, true)], menu: [] }),
       } });
     // What's left while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
     // Said once above the table as a figure; how it works is in the help card (D208).
@@ -7882,14 +8007,16 @@ function talentScreen(): HTMLElement {
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
-  return h('div', { class: 'stack talent' },
+  return h('div', { class: 'stack talent', onfocusin: (e: FocusEvent) => {
+    if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) keepRosterFocus(e.target);
+  } },
     h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', [...talentHelp({ allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
-    d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
+    d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, moves && (moves.hire !== base?.hire || moves.release !== base?.release) ? 'For review: ' : 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
-      : h('p', { class: 'note', id: 'talent-week' }, 'Signing and releasing happen at the Office step at the start of each week.'),
+      : base ? null : stepBefore('owner') ? stepElsewhere('office', 'talent') : h('p', { class: 'note', id: 'talent-week' }, 'The Office is closed.'),
     talentTab === 'roster' && rows ? h('p', { class: 'note talent-week', id: 'talent-panel-summary' }, rosterTotals(rows)) : null,
-    talentMain(body));
+    talentMain(body), base && moves && office ? rosterBar(office, base, moves, al?.charges) : null);
   /**
    * The table with its views, and the selected wrestler (audit pass 3): beside the table on a wide screen, as a full-width
    * sheet on a phone. Escape in the panel, or closing the sheet, puts focus back on the wrestler's row.
@@ -8428,6 +8555,37 @@ function backToPromotion(rp: { id: string }): void {
   if (!game) { loadAutoRow(PROMO_PREFIX + rp.id); return; }
   leaveFinale(() => loadAutoRow(PROMO_PREFIX + rp.id));
 }
+/** Keep the group on the pending contract, then on the last memo answered this week. */
+function renewalGroup(key: string): HTMLElement | null {
+  const g = game!, d = step?.kind === 'decision' ? step.decision : null;
+  const answers = g.answers.renewals ?? {};
+  const current = d?.kind === 'renewal' ? d.key : null;
+  if (key !== (current ?? Object.keys(answers).at(-1)) || lastOwnerView?.calendar.week !== g.world.week + 1) return null;
+  const { rows, left, change } = contractsDue(lastOwnerView.roster, g.world.wrestlers, g.world.week + 1, answers);
+  if (rows.length < 2) return null;
+  // Once the player has moved on, the group is a receipt. Never discard an Office edit or work on the card.
+  const auto = d?.kind === 'cards' && g.officeAuto === g.world.week + 1 && !g.draft && !touched(builds.loop) && !touched(builds.big);
+  const editable = current || (d?.kind === 'owner' && !officeTouched()) || auto;
+  const revise = (k: string) => {
+    if (auto) {
+      delete g.officeAuto;
+      g.answers = answersWithoutOwner(g.answers);
+    }
+    changeAnswer(k);
+  };
+  return h('section', { class: 'contracts-due', 'aria-label': 'Contracts due' },
+    h('div', { class: 'pay-line' }, h('b', {}, 'Contracts due'), h('b', {}, left ? `${left} left` : 'All answered')),
+    h('div', { class: 'note num' }, `Renewals · ${signedDollars(change)} a week`),
+    h('ul', {}, rows.map(({ id, key: k, deal, answer }) => {
+      const status = !answer ? (k === current ? 'Up now' : 'Waiting') : answer.kind === 'accept' ? 'Renewed'
+        : answer.kind === 'let_go' ? 'Let go' : `Offered ${dollars(answer.guarantee)} · ${pointsText(answer.points)} pts`;
+      return h('li', { class: 'pay-line', 'data-id': id, 'aria-current': k === current ? 'step' : null },
+        h('div', {}, h('b', {}, nameOf(id)), h('div', { class: 'note num' }, `${dollars(deal.guarantee)} a week · ${pointsText(deal.points)} pts`)),
+        h('span', {}, status),
+        answer && editable ? h('button', { class: 'link tap44', 'aria-label': `Change · ${nameOf(id)}`, onclick: () => revise(k) }, 'Change') : null);
+    })));
+}
+
 /** A letter's reply slip (audit pass 2): the answer's own controls while it's open, its stamp once it's answered. */
 function replySlip(l: DeskLetter): HTMLElement {
   const stamp = l.stamp ? h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${l.stamp}` }, l.stamp) : null;
@@ -8442,7 +8600,7 @@ function replySlip(l: DeskLetter): HTMLElement {
   // The week's own step answered on its letter keeps the week's Delegate… beside the reply (the desk isn't drawn for it),
   // so handing the week to the office and playing ahead stay a tap away.
   const menu = d && (l.kind === 'renewal' || l.kind === 'refusal') && d.kind === l.kind && d.key === l.key && !l.stamp ? h('div', { class: 'row end reply-delegate' }, delegateMenu(`${game!.world.week}:${d.key}`)) : null;
-  return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp, body, menu);
+  return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp, l.kind === 'renewal' ? renewalGroup(l.key) : null, body, menu);
 }
 /** The dressing room's reply is local to the open letter. Only Apply changes the week's Office. */
 function groupPaySlip(people: ReturnType<typeof payWriters>): HTMLElement {
