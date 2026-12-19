@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926`
+Constants hash: `99408f5a38e9723b240788aa6605c141249971d8307ef23e61347930fec240a3`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -87,6 +87,9 @@ Constants hash: `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba92
 | `BUZZ_STARS_WEIGHT` | 0.05 | 5.4 | [CAL] | [0, 10] | Buzz per star above the pivot, times occupancy, at a town's show. |
 | `PLUG_VALUE` | 0.02 | 5.4 | [CAL] | [0, 1] | Buzz from a fully credible announcer selling every phase of a town's show. |
 | `CONCESSION_PER_HEAD` | 0.25 $ | 5.5 |  | [0, 100] | Concession revenue per paying attendee. |
+| `CONTRACT_GUARANTEE_BASE` | 40 | 5.6 | [CAL] | [1, 100] | Weekly guarantee per unit of asking weight in new promotions (economy 2). |
+| `CONTRACT_POINT_CAP` | 75 points | 5.6 | [CAL] | [1, 100] | Maximum contract points committed in a new promotion (economy 2). |
+| `CONTRACT_POINT_SCALE` | 2.5 | 5.6 | [CAL] | [0.1, 10] | Scale of point asks when one point earns one percent of the gate (economy 2). |
 | `FINANCE_COST_K` | 1.5 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Financial Mgmt moves travel and overhead: × (1 + k × (pivot − Financial Mgmt)/100). |
 | `NEGOTIATION_COST_K` | 1.5 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Negotiation moves retainers: × (1 + k × (pivot − Negotiation)/100). |
 | `NEGOTIATION_PAYOFF_K` | 0.8 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Negotiation moves the talent's share of the gate: × (1 + k × (pivot − Negotiation)/100). |
