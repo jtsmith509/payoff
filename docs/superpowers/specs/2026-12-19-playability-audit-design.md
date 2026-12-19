@@ -1,6 +1,6 @@
 # Getting into the game and back to work
 
-The owner authorized verified fixes, accessibility work and conservative layout corrections in the December 19 audit. Follow D183, D222, D236, D237, I311, I366 and I373. See BACKLOG 94, 98 and the [plan](../plans/2026-12-19-playability-audit.md). This is a review branch. Release numbering and publication wait for the owner.
+The owner authorized verified fixes, accessibility work and conservative layout corrections in the December 19 audit. Follow D183, D222, D236, D237, I311, I366 and I373. See BACKLOG 94, 98 and the [plan](../plans/2026-12-19-playability-audit.md). The owner approved the audited fixes for Version 243 (I376, BACKLOG 116).
 
 ## Return to the right page
 
@@ -26,4 +26,4 @@ If Sound is off when the big night opens, defer the audio files until Sound on. 
 
 ## Limits
 
-Page only. Retain all four reference paintings outside the build. No new media, runtime services, dependencies, simulation changes, changes to the save format, authorizations to publish or changes to the proposed release order.
+Page only. Retain all four reference paintings outside the build. No new media, runtime services, dependencies, simulation changes, changes to the save format or changes to the proposed release order.

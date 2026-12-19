@@ -1,10 +1,10 @@
 # Payoff playability audit
 
-December 19, 2026 · [Backlog 116](BACKLOG.md#116-keep-settings-office-figures-and-the-way-back-in-reach-raised-2026-12-19) · Version 242 (`1ea13b1`) compared with the review branch. Page changes only. No release assigned.
+December 19, 2026 · [Backlog 116](BACKLOG.md#116-keep-settings-office-figures-and-the-way-back-in-reach-raised-2026-12-19) · Version 242 (`1ea13b1`) compared with Version 243 (I376). Page changes only.
 
 ## What changed
 
-| Impact | Reproduce on Version 242 | On the review branch | Coverage |
+| Impact | Reproduce on Version 242 | In Version 243 | Coverage |
 | --- | --- | --- | --- |
 | High | Deny access to browser storage, then open Settings. Or start with Sound and Motion on, refuse writes and switch them off. Settings fails to open in the first case. In the second it can read the old choices back and claim success. | Catch access inside the storage guard. Retain a failed write in the tab, tell the player it lasts until reload and clear it on a successful write. Both the desk and ringside use the same choice. | `show-sound.test.ts`, 335, 347 |
 | High | After the last review of an eight-season promotion, reload. The title and file still promise a paper. | The title and file follow the actual order of unread results, review and close. A completed promotion closes on January 1, 1960. A fold uses the closing Saturday. Save data and story endings stay as they were. | `save.test.ts`, `career-close.test.ts`, 306, 322 |
