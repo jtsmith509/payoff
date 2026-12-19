@@ -21977,6 +21977,19 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         await measure('settings', '#settings button');
         await p.keyboard.press('End');
         await measure('feedback', '#feedback-title');
+        const contrast = await p.evaluate(() => {
+          const lum = color => {
+            const [r, g, b] = color.match(/\d+/g).slice(0, 3).map(n => {
+              const v = Number(n) / 255;
+              return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const fg = lum(getComputedStyle(document.getElementById('feedback-title')).color);
+          const bg = lum(getComputedStyle(document.getElementById('settings-feedback')).backgroundColor);
+          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        });
+        if (contrast < 4.5) issues.push(['Send feedback', width, colorScheme, contrast]);
         await p.tap('#settings-back');
         await p.tap('#new-game');
         await measure('setup', '#back-to-title');
