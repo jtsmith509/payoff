@@ -1625,6 +1625,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const backFocus = await page.evaluate(() => document.activeElement?.id);
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
+    await page.click('#advanced summary');
     const keptSeed = await page.inputValue('#seed'), keptLine = await page.textContent('#territory-choice');
     check(backFocus === 'new-game' && keptSeed === '9' && /Territory 9/.test(keptLine), `${scheme}: Back returns focus to New Game and keeps the setup for the session (${backFocus}, ${keptSeed})`);
     await page.click('#seed-clear');
@@ -21406,27 +21407,34 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 2);
     const p = page.raw;
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-continue', { timeout: 60000 });
+    await page.click('#results-continue');
     await p.waitForSelector('#home', { timeout: 60000 });
-    if (await p.$('#intro-close')) await p.click('#intro-close');
     for (const width of [1280, 320, 390, 430]) {
-      await page.setViewportSize({ width, height: 660 });
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 480 });
       if (width === 320) {
         await p.click('#tab-roster');
         await p.click('#talent-tab-roster');
       }
       const phone = width < 500;
       if (phone) await p.click('#roster-board .phone-rows > li .pr-line');
+      if (phone) await page.$eval('#talent-sheet', sheet => { sheet.scrollTop = sheet.scrollHeight; });
       const opener = phone ? '#talent-open-file' : '#tile-star';
       await page.locator(opener).scrollIntoViewIfNeeded({ timeout: 5000 });
       const top = () => page.$eval(opener, b => b.getBoundingClientRect().top);
       const before = await top();
       await p.click(opener);
       const issues = [];
+      if (await page.evaluate(() => document.activeElement.id !== 'dialog-title')) issues.push('initial focus');
+      await p.click('#card-pay-last summary', { timeout: 5000 });
       for (const colorScheme of ['dark', 'light']) {
         await page.emulateMedia({ colorScheme });
         const pinned = await page.$eval('#file-dialog', d => {
-          const target = d.querySelector('#card-pay summary') ?? [...d.querySelectorAll('.tf-sheet button, .tf-sheet summary')].at(-1);
-          target?.focus();
+          d.querySelector('#card-pay-last summary').focus();
           d.scrollTop = d.scrollHeight;
           const close = d.querySelector('#dialog-close'), b = close.getBoundingClientRect(), r = d.getBoundingClientRect();
           return d.scrollTop > 0 && b.top >= r.top && b.top < r.top + 24 && b.right <= r.right && b.height >= 44 &&
@@ -21458,7 +21466,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           const r = q('#advanced summary').getBoundingClientRect();
           return !q('#advanced').open && r.height >= 44 && q('#difficulty').checkVisibility() &&
             ['#feature-style', '#roster-style', '#guide-on', '#seed'].every(s => !q(s).checkVisibility()) &&
-            document.documentElement.scrollWidth <= innerWidth;
+            document.documentElement.scrollWidth <= window.innerWidth;
         });
         if (!ready) issues.push([width, colorScheme, 'initial']);
       }
@@ -21467,6 +21475,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#advanced summary');
       if (!await page.isVisible('#style-fixed')) issues.push([width, 'fixed style']);
       await page.click('#scenario-promotion-1952');
+      if (width < 500 && !await page.evaluate(() => [...document.querySelectorAll('#advanced .seg, #advanced .guide-setting, #advanced button, #seed, .setup-actions button')].every(el => {
+        const r = el.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44;
+      }))) issues.push([width, 'tap targets']);
       await page.click('label[for="feature-style-feud"]');
       await page.click('label[for="roster-style-develop"]');
       await page.check('#guide-on');
@@ -21478,9 +21490,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (!await page.isVisible('#seed-error') || !await page.evaluate(() => document.activeElement.id === 'seed') ||
         !await page.isChecked('#feature-style-feud') || !await page.isChecked('#roster-style-develop') ||
         !await page.isChecked('#guide-on') || await page.inputValue('#seed') !== '100000' ||
-        !await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) issues.push([width, 'choices']);
+        !await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)) issues.push([width, 'choices']);
       await page.click('#back-to-title');
     }
+    // Some browsers report an incomplete number as empty. Only a deliberately empty field means territory 2.
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '');
+    await page.keyboard.type('1e');
+    await page.click('#advanced summary');
+    await page.click('#start-promotion');
+    if (!await page.isVisible('#seed-error') || !await page.evaluate(() => document.activeElement.id === 'seed')) issues.push('incomplete number');
     check(!issues.length && !errors.length, `Advanced keeps the choices out of the way until needed (${JSON.stringify({ issues, errors })})`);
     await ctx.close();
   }
@@ -21539,7 +21559,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         await at('Home', sorted[0]);
         if (!await page.evaluate(() => {
           const foot = document.querySelector('.draft-foot').getBoundingClientRect(), table = document.querySelector('.draft-scroll');
-          return foot.bottom <= innerHeight + 1 && foot.top > 0 && document.documentElement.scrollWidth <= innerWidth && table.scrollWidth <= table.clientWidth;
+          const targets = [...document.querySelectorAll('.draft button, .draft-check')].filter(el => el.checkVisibility());
+          if (window.innerWidth < 500 && targets.some(el => el.offsetWidth < 44 || el.offsetHeight < 44)) return false;
+          return foot.bottom <= window.innerHeight + 1 && foot.top > 0 && document.documentElement.scrollWidth <= window.innerWidth && table.scrollWidth <= table.clientWidth;
         })) issues.push([width, colorScheme, 'fit']);
       }
     }
@@ -21578,8 +21600,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const q = s => document.querySelector(s), group = q('#bout-warnings'), first = group?.firstElementChild;
         if (!first) return null;
         const r = first.getBoundingClientRect(), header = q('header.topbar'), top = getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().bottom : 0;
-        return { text: first.innerText, y: Math.round(r.top - top), visible: r.top >= top - 1 && r.top < top + innerHeight / 3 &&
-          first.contains(document.elementFromPoint(r.left + 10, r.top + 5)) && document.documentElement.scrollWidth <= innerWidth };
+        return { text: first.innerText, y: Math.round(r.top - top), visible: r.top >= top - 1 && r.top < top + window.innerHeight / 3 &&
+          first.contains(document.elementFromPoint(r.left + 10, r.top + 5)) && document.documentElement.scrollWidth <= window.innerWidth };
       });
       if (!view?.visible || !text.test(view.text)) issues.push([step, view]);
     };
@@ -21591,20 +21613,31 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await visible('winner', same);
     await page.click('#finish-clean');
     await visible('finish', same);
+    const typing = async () => !!await page.waitForFunction(() => {
+      const el = document.querySelector('#bout-minutes'), r = el.getBoundingClientRect();
+      const dock = document.querySelector('.week-dock');
+      return el === document.activeElement && r.top >= document.querySelector('#bout-warnings').getBoundingClientRect().bottom &&
+        r.bottom <= (dock?.offsetHeight ? dock.getBoundingClientRect().top : window.innerHeight) &&
+        el === document.elementFromPoint(r.left + 6, r.top + 6);
+    }, null, { timeout: 1500 }).catch(() => null);
     for (const width of [1280, 320, 390, 430]) {
       await page.setViewportSize({ width, height: 620 });
       for (const colorScheme of ['dark', 'light']) {
         await page.emulateMedia({ colorScheme });
         await page.locator('#bout-minutes').evaluate(el => el.scrollIntoView({ block: 'center' }));
+        await page.fill('#bout-minutes', '13');
+        // Start just below the advice. The extra line on a bad length must leave the field in view.
+        await page.$eval('#bout-minutes', el => {
+          const bottom = document.querySelector('#bout-warnings').getBoundingClientRect().bottom;
+          window.scrollBy(0, el.getBoundingClientRect().top - bottom - 4);
+        });
         await page.fill('#bout-minutes', '61');
+        if (!await typing()) issues.push([width, 'blocked typing']);
         await visible([width, colorScheme, 'blocked'], /whole minutes/);
         if (!await page.isDisabled('#lock-bout')) issues.push('invalid length');
         await page.fill('#bout-minutes', '13');
         await visible([width, colorScheme, 'length'], same);
-        if (!await page.$eval('#bout-minutes', el => {
-          const r = el.getBoundingClientRect();
-          return el === document.activeElement && el === document.elementFromPoint(r.left + 6, r.top + 6);
-        })) issues.push([width, 'typing']);
+        if (!await typing()) issues.push([width, 'typing']);
       }
     }
     if (await page.isDisabled('#lock-bout')) issues.push('advice blocked the lock');

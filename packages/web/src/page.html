@@ -106,7 +106,7 @@ button.name:hover { color: var(--accent-text); text-decoration: underline; text-
 button:disabled { opacity: .45; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 h2[tabindex]:focus { outline: none; } h2[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-select, input[type="number"], input[type="search"] { background: var(--surface); border: 1px solid var(--line-2); border-radius: 4px; padding: 5px 8px; min-height: 32px; max-width: 100%; }
+select, input[type="number"], input[type="search"], #seed { background: var(--surface); border: 1px solid var(--line-2); border-radius: 4px; padding: 5px 8px; min-height: 32px; max-width: 100%; }
 input[type="number"] { width: 7.5em; }
 input[aria-invalid="true"] { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; vertical-align: -2px; }
@@ -1799,7 +1799,7 @@ body:has(.settings) { background: #142337; }
 .draft-table th button.sort { font-weight: 700; text-decoration: none; color: inherit; padding: 0; }
 .draft-table tr.picked td { background: var(--accent-soft); }
 .draft-table tr:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
-.draft-foot button, .draft-actions button { min-height: 44px; }
+.draft :is(.draft-foot, .draft-actions) button { min-height: 44px; }
 .draft-scroll { min-width: 0; }
 .draft-table td:first-child { width: 28px; }
 .draft-table .narrow-only { display: none; }
@@ -1807,7 +1807,7 @@ body:has(.settings) { background: #142337; }
 .badge.tier-regular { background: var(--accent-soft); color: var(--accent-text); }
 .badge.div-women { margin-left: 6px; background: transparent; border: 1px solid currentColor; color: var(--accent-text); }
 .badge.tier-prospect { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
-.draft-status { flex: 1 1 100%; margin: 0; } .draft-status b { color: var(--ink); }
+.draft-status { flex: 1 1 100%; margin: 0; } .draft-status b { color: var(--ink); } .draft-weekly { white-space: nowrap; }
 .draft-foot { z-index: 1; justify-content: space-between; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line-2); }
 .year-review .review-table td, .year-review .review-table th { vertical-align: top; }
 @media (max-width: 640px) {
@@ -1834,6 +1834,7 @@ body:has(.settings) { background: #142337; }
   .draft-table tr > :is(td, th) { display: grid; align-content: center; border: 0; padding: 3px 2px; }
   .draft-table tr > .wide-only { display: none; }
   .draft-table tr > .r { text-align: center; }
+  .draft-table td:first-child { padding-inline: 0; }
   .draft-table td:nth-child(3) { justify-items: end; }
 }
 
@@ -2735,6 +2736,7 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .style-call p { margin: 2px 0; }
 .mast-style::before { content: '· '; }
 #difficulty-note { margin: 6px 0 0; max-width: 40rem; }
+.ng-setup #seed, .ng-setup .advanced button, .detail .setup-actions button { min-height: 44px; }
 .ng-setup input[type="checkbox"] { accent-color: var(--ink); }
 .ng-setup .territory { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .ng-setup .territory > p { margin: 0; }
@@ -2747,7 +2749,7 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
   .detail > .setup-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 2px solid var(--ink); box-shadow: 0 -10px 20px -16px rgba(0, 0, 0, .5); }
   .setup-actions .primary { padding: 10px 16px; }
   .setup { padding-bottom: 76px; }
-  html:has(.setup-actions) { scroll-padding-bottom: 92px; }
+  html:has(.setup-actions) { scroll-padding-bottom: 132px; }
     .segmented { display: flex; width: auto; } .segmented .seg { flex: 1; text-align: center; padding: 8px 6px; }
 }
 /* Once, the first time a scene is drawn (D154): the bulbs come up (the D152 reveal) and the snow settles in five seconds. */
@@ -3020,7 +3022,7 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 :root[data-theme="dark"] { --edge-top: rgba(255, 255, 255, .09); --edge-bottom: rgba(0, 0, 0, .6); --field-inset: inset 0 1px 3px rgba(0, 0, 0, .55); }
 button:not([class]), button.secondary, button.danger { box-shadow: inset 0 1px 0 var(--edge-top), 0 1px 0 var(--edge-bottom); }
 button.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 0 rgba(0, 0, 0, .32); }
-select, input[type="number"], input[type="search"] { box-shadow: var(--field-inset); }
+select, input[type="number"], input[type="search"], #seed { box-shadow: var(--field-inset); }
 :focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }

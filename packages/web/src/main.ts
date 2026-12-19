@@ -2853,6 +2853,9 @@ function render(): void {
 function renderScreen(): void {
   const app = document.getElementById('app')!;
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
+  // Opening a file rebuilds the sheet underneath it. Keep the sheet where the player left it.
+  const behind = dialogFor ? document.querySelector('dialog#feud-sheet[open], dialog#talent-sheet[open]') : null;
+  const sheetTop = behind?.scrollTop;
   const newDecision = focusDesk;
   focusDesk = false;
   // A tab whose game was moved on in another tab stops here: nothing it does would be kept (I141).
@@ -2882,6 +2885,7 @@ function renderScreen(): void {
   const sheet = document.querySelector<HTMLDialogElement>('dialog#feud-sheet, dialog#talent-sheet');
   if (sheet && !sheet.open) {
     sheet.showModal();
+    if (sheet.id === behind?.id && sheetTop !== undefined) sheet.scrollTop = sheetTop;
     // A dialog asked from inside the sheet (Pin a plan, a bout's record) opens over it below and takes the focus itself.
     if (!focusAfter || !sheet.querySelector(`#${CSS.escape(focusAfter)}`)) focusAfter = dialogFor ? null : sheet.id === 'talent-sheet' ? 'talent-panel-title' : 'feud-sheet-title';
   }
@@ -3573,6 +3577,7 @@ function saveAsDialog(): HTMLElement {
 function chosenTerritory(): number | null {
   const t = setup.seedText.trim();
   if (!t) return CHALLENGE_TERRITORY;
+  if (!/^\d+$/.test(t)) return null;
   const n = Number(t);
   return Number.isInteger(n) && n >= 1 && n <= 99999 ? n : null;
 }
@@ -3844,7 +3849,7 @@ function draftScreen(): HTMLElement[] {
     h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
     h('div', { class: 'row draft-foot' },
       h('div', { class: 'note num draft-status', id: 'draft-status', role: 'status' },
-        h('b', {}, `${n} picked · ${balance}`), ' · ', h('span', { class: left < 0 ? 'bad' : '' }, allowance), ` · ${cost}`,
+        h('b', {}, `${n} picked · ${balance}`), ' · ', h('span', { class: left < 0 ? 'bad' : '' }, allowance), ' · ', h('span', { class: 'draft-weekly' }, cost),
         problem ? h('p', { class: 'bad' }, `${Cap(problem)}.`) : null,
         warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = startId(); render(); } }, ic('back', 14), 'Back'),
@@ -3990,7 +3995,8 @@ function setupScreen(): HTMLElement[] {
             h('button', { class: 'link', id: 'random-territory', 'aria-describedby': 'territory-choice', onclick: roll }, ic('shuffle', 13), 'Random territory'),
             h('p', { id: 'territory-choice', class: 'note', 'aria-live': 'polite', hidden: !custom }, territoryLine())),
           h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Territory number'),
-            h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
+            // Keep partial numbers through a redraw. A native number field reports them as an empty value.
+            h('input', { type: 'text', id: 'seed', inputmode: 'numeric', value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
             h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
             h('p', { class: 'note', id: 'seed-help' }, `The same number always sets up the same territory, so a run can be reproduced. Leave it empty for territory ${CHALLENGE_TERRITORY}.`),
             custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
@@ -12609,6 +12615,16 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       if (lbl) lbl.textContent = b.slots[b.active]?.minutesBy === 'owner' ? 'Minutes (yours)' : 'Minutes (booker\'s)';
       document.getElementById('bout-minutes')?.setAttribute('aria-invalid', String(w?.key === 'minutes'));
       const me = document.getElementById('bout-minutes-error'); if (me) me.hidden = w?.key !== 'minutes';
+      // A second warning can grow over the number mid-keystroke. Measure after layout and scroll only as far as needed.
+      const field = document.getElementById('bout-minutes');
+      if (field && field === document.activeElement) window.requestAnimationFrame(() => {
+        if (field !== document.activeElement) return;
+        const r = field.getBoundingClientRect();
+        const top = (warnings?.getBoundingClientRect().bottom ?? 0) + 6;
+        const bottom = window.innerHeight - (document.querySelector('.week-dock')?.getBoundingClientRect().height ?? 0) - 6;
+        if (r.top < top) window.scrollBy(0, Math.floor(r.top - top));
+        else if (r.bottom > bottom) window.scrollBy(0, Math.ceil(r.bottom - bottom));
+      });
     };
     const base = baseCardOf(d, which);
     /** The booker's forecast for the active bout as it stands: at the owner's length, or at the booker's (D126 F4). */
