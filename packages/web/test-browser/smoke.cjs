@@ -21929,7 +21929,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 345. The introduction and More both disappear on selection. Keep the keyboard on the page that opens.
   {
-    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    const { ctx, errors } = await fresh(browser, null, { touch: true });
     const p = ctx.pages()[0];
     await newRun(p, 2);
     const active = () => p.evaluate(() => document.activeElement.id);
@@ -21954,7 +21954,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // 346. A newcomer can reach the start screens and an existing promotion's file on a small touch screen.
   {
     demoSite = true;
-    const { ctx, page, errors } = await fresh(browser, null, { touch: true, newcomer: true });
+    const { ctx, errors } = await fresh(browser, null, { touch: true, newcomer: true });
     const p = ctx.pages()[0], issues = [];
     const measure = async (where, selector) => {
       const bad = await p.evaluate((s) => {
@@ -21963,7 +21963,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           const r = el.getBoundingClientRect();
           return r.width < 44 || r.height < 44;
         }).map(el => el.id || el.className || el.tagName);
-        if (!controls.length || document.documentElement.scrollWidth > innerWidth) small.push('layout');
+        if (!controls.length || document.documentElement.scrollWidth > window.innerWidth) small.push('layout');
         return small;
       }, selector);
       if (bad.length) issues.push([where, p.viewportSize().width, bad]);
@@ -22008,11 +22008,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (const blocked of ['getter', 'writes', 'neither']) {
       const ctx = await browser.newContext({ reducedMotion: 'no-preference' });
       await ctx.addInitScript((mode) => {
-        if (mode === 'getter') Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });
+        if (mode === 'getter') Object.defineProperty(window, 'localStorage', { get() { throw new window.DOMException('blocked', 'SecurityError'); } });
         if (mode === 'writes') {
           localStorage.setItem('payoff-sound', 'on');
           localStorage.setItem('payoff-motion', 'on');
-          Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+          Storage.prototype.setItem = () => { throw new window.DOMException('full', 'QuotaExceededError'); };
         }
       }, blocked);
       const p = await ctx.newPage();
