@@ -19,3 +19,28 @@ export function contractsDue(
   }).sort((a, b) => a.key < b.key ? -1 : 1);
   return { rows, left: rows.filter(x => !x.answer).length, change: rows.reduce((total, x) => total + x.change, 0) };
 }
+
+export interface RosterMoves { hire: string | null; release: string | null }
+
+/** The Office's roster precedes both moves, even when the card already includes a new signing. */
+export function rosterImpact(
+  roster: readonly { id: string; deal?: Terms }[],
+  pool: readonly { id: string; ask?: Terms }[],
+  charges: Readonly<Record<string, number>> | undefined,
+  before: RosterMoves,
+  next: RosterMoves,
+) {
+  const signing = pool.find(r => r.id === next.hire)?.ask;
+  const release = roster.find(r => r.id === next.release)?.deal;
+  const withdrawn = [
+    before.hire !== next.hire ? before.hire : null,
+    before.release !== next.release ? before.release : null,
+  ].filter((id): id is string => !!id);
+  return {
+    dirty: before.hire !== next.hire || before.release !== next.release,
+    count: roster.length + Number(!!next.hire) - Number(!!next.release),
+    change: (next.hire && !signing) || (next.release && !release) ? null : (signing?.guarantee ?? 0) - (release?.guarantee ?? 0),
+    charge: next.hire ? charges?.[next.hire] ?? null : null,
+    signing, release, withdrawn,
+  };
+}

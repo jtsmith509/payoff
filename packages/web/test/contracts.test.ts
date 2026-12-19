@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contractsDue } from '../src/contracts';
+import { contractsDue, rosterImpact } from '../src/contracts';
 
 describe('Contracts due', () => {
   const roster = [
@@ -28,5 +28,24 @@ describe('Contracts due', () => {
     expect(group.left).toBe(0);
     expect(group.change).toBe(2100);
     expect(group.rows[1]?.answer?.kind).toBe('counter');
+  });
+});
+
+describe('Signing and releasing in the same review', () => {
+  const roster = [{ id: 'A', deal: { guarantee: 8300, points: 1.2 } }, { id: 'B' }];
+  const pool = [{ id: 'C', ask: { guarantee: 2600, points: 1.14 } }, { id: 'D' }];
+  const moves = { hire: 'C', release: 'A' };
+  const none = { hire: null, release: null };
+  it('subtracts a release from weekly guarantees but gives nothing back to the allowance', () => {
+    const r = rosterImpact(roster, pool, { C: 100000 }, none, moves);
+    expect(r).toMatchObject({ count: 2, change: -5700, charge: 100000, withdrawn: [], dirty: true });
+  });
+  it('counts the approved pair only once and can withdraw both', () => {
+    expect(rosterImpact(roster, pool, undefined, moves, moves)).toMatchObject({ dirty: false, count: 2, change: -5700, charge: null });
+    expect(rosterImpact(roster, pool, undefined, moves, none)).toMatchObject({ dirty: true, count: 2, change: 0, withdrawn: ['C', 'A'] });
+  });
+  it('projects headcount without inventing guarantees for older contracts', () => {
+    expect(rosterImpact(roster, pool, undefined, none, { hire: 'D', release: null })).toMatchObject({ count: 3, change: null });
+    expect(rosterImpact(roster, pool, undefined, none, { hire: null, release: 'A' })).toMatchObject({ count: 1, change: -8300 });
   });
 });

@@ -646,6 +646,13 @@ async function allColumns(page) { if (await page.raw.$('#talent-view-all')) awai
 async function contractsView(page) { if (await page.raw.$('#talent-view-contracts')) await page.raw.click('#talent-view-contracts'); }
 /** Closes Talent's drawer or sheet when one is open (Version 227), as Escape does. */
 async function talentClose(page) { if (await page.raw.$('dialog#talent-sheet[open]')) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } }
+/** A roster choice reaches the Office only on Apply changes. */
+async function applyRoster(page) {
+  await talentClose(page);
+  await page.raw.click('#roster-review');
+  await page.raw.click('#roster-apply');
+  await page.raw.waitForSelector('#confirm-owner');
+}
 async function underpaidIds(page) {
   await page.click('#tab-inbox');
   return page.evaluate(() => [...document.querySelectorAll('[id^="underpaid-list"] [id^="raise-office-"]')].map((b) => b.id.replace(/^raise-office-/, '')));
@@ -1156,7 +1163,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const week = await page.textContent('#talent-week');
     await page.click('#talent-tab-other');
     const locked = await page.textContent('.locked-tab');
-    await page.keyboard.press('Escape');
+    await applyRoster(page);
     const summary = await page.textContent('#talent-summary');
     const signed = week.match(/sign (.+?)(?: ·|\.$)/)?.[1] ?? '?';
     const counts0 = /^(\d+ on roster · \d+ free agents?)$/.exec(none0)?.[1];
@@ -1166,10 +1173,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#' + 'open-talent');
     await talentRow(page, agentId);
     await page.click('#' + firstAgent);
-    // Escape in the panel goes back to the row (audit pass 3); from the row, a second leaves the page.
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('Escape');
-    check((await page.textContent('#talent-summary')) === none0, 'a second click on Signing ✓ takes it back');
+    await applyRoster(page);
+    check((await page.textContent('#talent-summary')) === none0, 'Undo and Apply take the signing off the Office summary');
     await page.fill('#prod', '3000');
     await page.fill('#promo', '0');
     await page.click('#confirm-owner');
@@ -1434,8 +1439,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await page.click(`#release-${target.id}`);
     const name = (await page.textContent('#talent-week')).match(/release (.+?)\./)[1];
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('Escape');
+    await applyRoster(page);
     await page.click('#confirm-owner');
     await page.waitForSelector('#approve-cards');
     const feuds = await viewText(page, 'feuds');
@@ -3472,7 +3476,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#talent-tab-roster');
     await talentRow(page, 'C0017');
     await page.click('#release-C0017');
-    await page.keyboard.press('Escape');
+    await applyRoster(page);
+    await page.raw.click('#panel-close');
     // A feud's Pin a plan is in its row's fold (D209), on a feud the booker runs.
     await page.click('#tab-feuds');
     for (const pair of ['C0013-C0015', 'C0006-C0017']) {
@@ -4799,7 +4804,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const champName = await page.$eval(`[id="champion-${champ}"]`, (b) => b.closest('tr').querySelector('button.name').textContent);
     await talentRow(page, champ);
     await page.click(`#release-${champ}`);
-    await toWeek(page);
+    await page.raw.click('#roster-review');
+    check(/vacant/.test(await page.textContent('#roster-sheet')), 'Releasing the champion warns about the vacant title before Apply');
+    await page.raw.click('#roster-apply');
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big', { timeout: 60000 });
     await page.click('#card-tab-big');
@@ -8270,6 +8277,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         if (await page.$('#talent-tab-roster')) await page.click('#talent-tab-roster');
         await talentRow(page, x.id);
         await page.click(`#release-${x.id}`);
+        await applyRoster(page);
         await toWeek(page);
       }
       return advice;
@@ -8283,6 +8291,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
       await talentRow(page, rookie.id);
       await page.click(`#sign-${rookie.id}`);
+      await applyRoster(page);
       await toWeek(page);
       await followRelease(page);
       await page.click('#confirm-owner');
@@ -12405,8 +12414,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await talentRow(page, id); // audit pass 3: Release is in the wrestler's panel
       if (await page.$eval(`#release-${id}`, (b) => !b.disabled).catch(() => false)) { await page.click(`#release-${id}`); released = id; break; }
     }
-    await page.keyboard.press('Escape'); // the panel's Escape returns to the row; the next goes Home
-    await page.keyboard.press('Escape');
+    await page.raw.click('#roster-review');
+    check(/Saturday/.test(await page.textContent('#roster-sheet')), 'A release names the held Saturday booking before Apply');
+    await page.raw.click('#roster-apply');
     await page.click('#confirm-owner');
     await page.waitForSelector('#call, #approve-run:not([hidden])', { timeout: 60000 });
     const after = await saved(page);
@@ -14894,13 +14904,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#talent-sheet-close');
       await phoneChip(page, 'roster-board', 'short');
     }
-    // Off the Office step: the sheet holds no Turn or Release, and says when they can be done.
+    // After confirmation the turn still holds the release. Only the Office can undo the turn.
     await toWeek(page);
     await page.click('#confirm-owner');
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await toRoster();
     await talentRow(page, first);
-    const offStep = { acts: await page.$$eval('#talent-sheet [id^="turn-"], #talent-sheet [id^="release-"]', (b) => b.length), closed: !!(await page.raw.$('#talent-sheet #talent-panel-closed')) };
+    const offStep = { acts: await page.$$eval('#talent-sheet [id^="turn-"]', (b) => b.length), held: !!await page.raw.$(`#talent-sheet #release-${first}:disabled`), closed: !!(await page.raw.$('#talent-sheet #talent-panel-closed')) };
     await ctx.close();
     // Hard: line 2's Ring, Talk and SP are the Compare cells' own text.
     const x = await fresh(browser);
@@ -14926,7 +14936,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok = a.doc <= 360 && a.rb <= 360 && a.linesOk && a.menus === 0 && tall >= 44 && opened.sheet && opened.turn && opened.rel && !esc.sheet && esc.focus === `roster-board-row-${first}`
       && /^(face → heel|heel → face) this week/.test(turned.line) && turned.focus === `roster-board-row-${first}`
       && !!under && /^\$/.test(under.line) && /pts · to week/.test(under.line) && /Underpaid/.test(under.line) && under.inSheet === 1 && under.pressed === 'true' && under.sw[0] <= 360 && under.sw[1] <= 360
-      && offStep.acts === 0 && offStep.closed && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.SP === cells.SP;
+      && offStep.acts === 0 && offStep.held && offStep.closed && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.SP === cells.SP;
     check(ok && errors.length === 0 && hardErrors.length === 0, `the Roster at 360 px: the row's sheet holds its buttons, Underpaid puts Raise in it (${JSON.stringify({ a, first, tall, opened, esc, turned, under, offStep, bits, cells, errors, hardErrors })})`);
   }
   // 239. Feuds at 360 px (Management at 360, D227): no sideways scroll; line 2 heat, weeks built, status and where it's
@@ -16989,7 +16999,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       out.underpaid = await sel();
       await page.raw.click('#roster-board-chip-short');
     }
-    out.rowButtons = await page.evaluate(() => document.querySelectorAll('#roster-board-body button[id^="turn-"], #roster-board-body [id^="release-"]').length);
+    out.rowButtons = await page.evaluate(() => !document.querySelector('#roster-board-body button[id^="turn-"]') && !!document.querySelector('#roster-board-body [id^="row-release-"]'));
     const id = await page.evaluate(() => document.querySelector('#roster-board-body tr[data-id]')?.dataset.id ?? null);
     out.id = id;
     if (id) {
@@ -17026,12 +17036,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok1 = out.open.sel === 'talent-view-booking' && out.open.cols.includes('style') && out.open.cols.includes('star') && !out.open.cols.includes('ring');
     const ok2 = out.scouting.sel === 'talent-view-scouting' && ['ring', 'talk', 'look', 'pot'].every((k) => out.scouting.cols.includes(k)) && out.reloaded === 'talent-view-scouting';
     const ok3 = JSON.stringify(out.keys) === JSON.stringify([['talent-view-contracts', 'talent-view-contracts'], ['talent-view-all', 'talent-view-all'], ['talent-view-booking', 'talent-view-booking']]);
-    const ok4 = out.underpaid === 'talent-view-contracts' && out.rowButtons === 0;
+    const ok4 = out.underpaid === 'talent-view-contracts' && out.rowButtons;
     const ok5 = !!out.panel && !!out.name && out.panel.text.includes(out.name) && /^(face|heel)$/i.test(out.panel.side ?? '') && /^Turn (heel|face)$/.test(out.panel.turn ?? '') && out.panel.file && out.panel.feud && out.panel.selected === 'true' && out.panel.inPanel
       && out.escFocus[0] === 'TR' && out.escFocus[1] === out.id && out.file === true;
     const ok6 = out.sign === true;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && out.errors.length === 0,
-      `Talent's views and panel: Booking first ${ok1}, Scouting remembered ${ok2}, keys ${ok3}, Underpaid to Contracts and no row buttons ${ok4}, the panel ${ok5}, Sign on a free agent ${ok6} (${JSON.stringify(out)})`);
+      `Talent's views and panel: Booking first ${ok1}, Scouting remembered ${ok2}, keys ${ok3}, Underpaid to Contracts and Release on the row ${ok4}, the panel ${ok5}, Sign on a free agent ${ok6} (${JSON.stringify(out)})`);
   }
   // 264. Talent on a phone (audit pass 3): the rows keep the phone layout with no ⋯; a tap opens the wrestler's sheet with
   // the actions; Close shuts it with focus back on the row; and at 360 px nothing scrolls sideways.
@@ -20859,6 +20869,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#talent-tab-roster');
     await talentRow(page, who);
     await page.raw.click(`#release-${who}`);
+    await applyRoster(page);
     await toWeek(page);
     const stale = !!(await page.raw.$(call));
     await page.click('#tab-inbox');
@@ -22306,6 +22317,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (ready) {
       await page.raw.click('#renewal-accept');
       const second = await page.textContent(list);
+      check(await page.$eval(list, el => el.getBoundingClientRect().top >= document.querySelector('header.topbar').getBoundingClientRect().bottom - 1),
+        'After an answer the group and its running total are visible above the new terms');
       check(/2 left/.test(second) && /Renewed/.test(second) && /a week/.test(second), 'The next memo keeps the first answer and the running payroll change in view');
       await page.raw.click('#renewal-let-go');
       await resume();
@@ -22335,6 +22348,147 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         /All answered/.test(await page.textContent(receipt)), 'A final change keeps the other deals before moving on to the Office');
     }
     check(!errors.length, `Contract memos run without page errors (${errors})`);
+    await ctx.close();
+  }
+  // 352. Sign and release from the rows. Undo a hidden pick, review both, then transfer once.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#open-talent');
+    const sign = '[id^="row-sign-"]', release = '[id^="row-release-"]';
+    const ready = !!(await page.raw.$(sign));
+    check(ready, 'An eligible free agent has Sign right on the row');
+    if (ready) {
+      const prior = (await saved(page)).draft;
+      const id = await page.$eval(sign, b => b.id.slice('row-sign-'.length));
+      await page.raw.click('#row-sign-' + id);
+      await page.fill('#free-agents-search', 'Nobodyhere');
+      const first = await page.textContent('#roster-bar');
+      check(/Sign /.test(first) && /a week/.test(first) && !await page.raw.$(sign), 'The total and Undo stay in view when search hides the signing');
+      await page.raw.click('#undo-hire');
+      await page.fill('#free-agents-search', '');
+      await page.raw.click('#row-sign-' + id);
+      await page.raw.click('#free-agents-sort-name');
+      check(await page.$$eval('[id^="row-sign-"]:enabled', bs => bs.length) === 1 && !await page.raw.$('#talent-sheet'), 'Another signing needs an explicit Undo, even after sorting');
+      await page.raw.click('#talent-tab-roster');
+      const rid = await page.$eval(release, b => b.id.slice('row-release-'.length));
+      const row = '#row-release-' + rid;
+      await page.raw.click(row);
+      const bar = await page.textContent('#roster-bar');
+      check(/Sign /.test(bar) && /Release /.test(bar) && await page.$$eval('[id^="row-release-"]:enabled', bs => bs.length) === 1, 'The review keeps both choices with one place for each');
+      await page.raw.click('#roster-review');
+      const sheet = await page.textContent('#roster-sheet');
+      check(/Sign /.test(sheet) && /Release /.test(sheet) && /a week/.test(sheet) && JSON.stringify((await saved(page)).draft) === JSON.stringify(prior), 'Review itemizes both moves without changing the Office draft');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(100);
+      check(await page.evaluate(x => document.activeElement.id === x.slice(1) && document.querySelector(x).textContent === 'Undo', row), 'Escape from review restores the selected wrestler and keyboard focus');
+      await page.raw.click('#roster-review');
+      await page.raw.click('#roster-apply');
+      await page.raw.waitForSelector('#confirm-owner');
+      const draft = (await saved(page)).draft.value;
+      check(draft.hire === id && draft.release === rid && !((await saved(page)).answers.owner), 'Apply changes transfers both choices for Office confirmation');
+      await page.raw.click('#confirm-owner');
+      await page.click('#tab-roster');
+      await page.raw.click('#talent-tab-roster');
+      check(!await page.raw.$('#row-release-' + id) && !await page.raw.$('#roster-review'), 'The new signing cannot also be released this week and unchanged choices need no review');
+      await page.raw.click('#undo-release');
+      await page.raw.click('#roster-review');
+      check(/Withdraw release/.test(await page.textContent('#roster-sheet')), 'A release already in the Office can be withdrawn even with its row gone');
+      await page.raw.click('#roster-apply');
+      await page.raw.waitForSelector('#confirm-owner');
+      const revised = (await saved(page)).draft.value;
+      check(revised.hire === id && revised.release === null, 'Reopening the Office restores the released name and retains the signing');
+    }
+    check(!errors.length, `The roster review runs without page errors (${errors})`);
+    await ctx.close();
+  }
+  // 353. A booked wrestler on a closed Office. Review stays local and returns to the same row on phones.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    const before = await saved(page);
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    await page.raw.click('#roster-board-chip-booked');
+    const pick = await page.evaluate(() => document.querySelector('[id^="row-release-"]')?.id);
+    check(!!pick, 'A booked wrestler can be marked for release with the Office closed');
+    if (pick) {
+      for (const width of [320, 390, 430, 1280]) {
+        for (const colorScheme of ['light', 'dark']) {
+          await page.emulateMedia({ colorScheme });
+          await page.setViewportSize({ width, height: 800 });
+          await page.waitForTimeout(180);
+          await page.raw.click('#' + pick);
+          await page.waitForTimeout(120);
+          const fits = () => page.evaluate(() => {
+            const box = document.querySelector('#roster-sheet[open]') ?? document.querySelector('#roster-bar');
+            const keys = [...box.querySelectorAll('button'), ...document.querySelectorAll('.phone-rows .roster-move')];
+            return document.documentElement.scrollWidth <= window.innerWidth && box.scrollWidth <= box.clientWidth + 1 &&
+              keys.every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44) &&
+              box.getBoundingClientRect().bottom <= (document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight) + 1;
+          });
+          const barFits = await fits();
+          await page.raw.click('#roster-review');
+          const detail = await page.textContent('#roster-sheet');
+          const sheetFits = await fits();
+          await page.raw.click('#roster-back');
+          await page.waitForTimeout(100);
+          const back = await page.evaluate(id => {
+            const r = document.activeElement.getBoundingClientRect();
+            return document.activeElement.id === id && r.top >= 0 && r.bottom <= document.querySelector('#roster-bar').getBoundingClientRect().top;
+          }, pick);
+          check(barFits && sheetFits && /Loop|Saturday/.test(detail) && back, `Roster cost, affected booking and Back at ${width}px in ${colorScheme} (${barFits}, ${sheetFits}, ${back})`);
+          await page.raw.click('#' + pick);
+        }
+      }
+      check(JSON.stringify((await saved(page)).answers) === JSON.stringify(before.answers), 'Review, Back and Undo never reopen the Office');
+      await page.raw.click('#' + pick);
+      await page.raw.click('#roster-review');
+      await page.raw.click('#roster-apply');
+      await page.raw.waitForSelector('#confirm-owner');
+      const applied = await saved(page);
+      check(!applied.answers.owner && applied.draft.value.release === pick.slice('row-release-'.length) && applied.draft.value.price === before.answers.owner.ticketPrice, 'Only Apply reopens the Office with the same admission price');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(120);
+      check(await page.evaluate(() => document.activeElement.id === 'talent-tab-roster'), 'Closing the reopened Office comes back to the roster');
+    }
+    check(!errors.length, `The review of booked wrestlers runs without page errors (${errors})`);
+    await ctx.close();
+  }
+  // 354. Leave a charge in the opening allowance. The review quotes the same charge as the table.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#draft-start');
+    const pick = await page.$eval('#draft-table input:checked', b => b.id);
+    await page.click('#' + pick);
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#open-talent');
+    await page.raw.click('#talent-view-contracts');
+    const id = pick.slice('draft-pick-'.length);
+    const row = '#free-agents-tr-' + id;
+    const charge = await page.$eval(row, tr => tr.querySelectorAll('td')[tr.closest('table').querySelector('#free-agents-sort-charge').closest('th').cellIndex].textContent);
+    await page.raw.click('#row-sign-' + id);
+    const cost = charge + ' charge';
+    const total = await page.textContent('#roster-bar');
+    await page.raw.click('#roster-review');
+    const review = await page.textContent('#roster-sheet');
+    check(charge === '$5,000' && total.includes(cost) && review.includes(cost) && /allowance/i.test(review),
+      `The opening charge is separate from the weekly guarantee in both places (${total} · ${review})`);
+    await page.raw.click('#roster-apply');
+    await page.raw.click('#confirm-owner');
+    const g = await saved(page);
+    check(g.answers.owner.hire === id && g.world.promotion.allowance.left === 500000 && !errors.length, 'One signing uses the approved terms and leaves settlement to the week');
     await ctx.close();
   }
   await browser.close();

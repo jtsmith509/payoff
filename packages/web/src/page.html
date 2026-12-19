@@ -1301,6 +1301,28 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .talent-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-2); }
 .talent-tabs .tab .count { color: var(--ink-2); font-weight: 500; }
 .talent-week { margin: 0; }
+.talent .roster-move, #roster-bar button, #roster-sheet button { min-width: 44px; min-height: 44px; }
+.talent .roster-move { padding: 6px 10px; font-size: 14px; }
+.talent .pin-act { text-align: right; }
+.talent .pr-title .tw-cell { min-width: 0; }
+.talent .tw-cell > .stack { min-width: 0; overflow-wrap: anywhere; }
+#app:has(#roster-review) .week-button { display: none; }
+#roster-bar { position: sticky; bottom: var(--dock-h, 0px); padding: 8px 12px; margin: 0; border-top: 1px solid var(--line-2); }
+#roster-bar .ab-status { font-size: 14px; }
+#roster-bar .ab-actions:empty { display: none; }
+#roster-bar .move-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; max-width: 380px; overflow-wrap: anywhere; }
+#roster-bar .move-line button { flex: none; }
+#roster-bar .ab-actions .primary { padding-inline: 8px; }
+#roster-sheet { width: min(500px, calc(100% - 24px)); max-height: 85dvh; padding: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); }
+#roster-sheet::backdrop { background: rgb(0 0 0 / 65%); }
+.roster-paper { padding: 18px; background: #fbf8f0; color: #1f1d19; overflow-wrap: anywhere; }
+.roster-paper h2, .roster-paper h3 { color: inherit; margin: 0; }
+.roster-paper ul { margin: 12px 0; padding: 0; list-style: none; }
+.roster-paper li { padding: 10px 0; border-bottom: 1px solid #cec5b6; }
+.roster-paper p { margin: 10px 0; }
+#roster-review-bar { position: sticky; bottom: 0; margin: 0; padding: 12px; }
+#roster-review-bar .ab-status { display: none; }
+#roster-review-bar .ab-actions button { flex: 1 1 auto; padding-inline: 8px; }
 .contracts-due { margin-bottom: 14px; overflow-wrap: anywhere; }
 .reply-slip .contracts-due ul { gap: 0; margin-top: 8px; }
 .contracts-due li { padding: 6px 8px; border-top: 1px solid var(--line-2); font-size: 14px; }
