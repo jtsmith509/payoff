@@ -21546,6 +21546,79 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!issues.length && !errors.length, `Arrow keys follow the sorted rows above a live draft tally (${JSON.stringify({ issues: issues.slice(0, 15), errors })})`);
     await ctx.close();
   }
+  // 339. The fifth bout, two faces. See the warning during the choice and while editing a length.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#difficulty-easy');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '19688');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.selectOption('#bout-count', '6');
+    for (let i = 0; i < 4; i++) {
+      await page.click('#suggest-bout');
+      if (!await page.$('#finish-draw[aria-pressed="true"]')) await page.fill('#bout-minutes', '12');
+      await page.click('#lock-bout');
+    }
+    await page.click('#book-next');
+    await page.click('#pick-wrestlers');
+    const roster = (await saved(page)).world.wrestlers;
+    const ids = await page.$$eval('#bout-a option', opts => opts.filter(o => o.value && !o.disabled).map(o => o.value));
+    const [a, b] = ids.filter(id => roster[id].alignment === 'face'), heel = ids.find(id => roster[id].alignment === 'heel');
+    const issues = [];
+    if (roster[a].name !== 'Hank Rourke' || roster[b].name !== 'Ken Harlan') issues.push('playtest pair');
+    const visible = async (step, text) => {
+      const view = await page.evaluate(() => {
+        const q = s => document.querySelector(s), group = q('#bout-warnings'), first = group?.firstElementChild;
+        if (!first) return null;
+        const r = first.getBoundingClientRect(), header = q('header.topbar'), top = getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().bottom : 0;
+        return { text: first.innerText, y: Math.round(r.top - top), visible: r.top >= top - 1 && r.top < top + innerHeight / 3 &&
+          first.contains(document.elementFromPoint(r.left + 10, r.top + 5)) && document.documentElement.scrollWidth <= innerWidth };
+      });
+      if (!view?.visible || !text.test(view.text)) issues.push([step, view]);
+    };
+    const same = /Two faces in the fifth bout/;
+    await page.selectOption('#bout-a', a);
+    await page.selectOption('#bout-b', b);
+    await visible('pair', same);
+    await page.click('#winner-' + a);
+    await visible('winner', same);
+    await page.click('#finish-clean');
+    await visible('finish', same);
+    for (const width of [1280, 320, 390, 430]) {
+      await page.setViewportSize({ width, height: 620 });
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        await page.locator('#bout-minutes').evaluate(el => el.scrollIntoView({ block: 'center' }));
+        await page.fill('#bout-minutes', '61');
+        await visible([width, colorScheme, 'blocked'], /whole minutes/);
+        if (!await page.isDisabled('#lock-bout')) issues.push('invalid length');
+        await page.fill('#bout-minutes', '13');
+        await visible([width, colorScheme, 'length'], same);
+        if (!await page.$eval('#bout-minutes', el => {
+          const r = el.getBoundingClientRect();
+          return el === document.activeElement && el === document.elementFromPoint(r.left + 6, r.top + 6);
+        })) issues.push([width, 'typing']);
+      }
+    }
+    if (await page.isDisabled('#lock-bout')) issues.push('advice blocked the lock');
+    await page.selectOption('#bout-b', heel);
+    if (same.test(await page.innerText('.bout-editor'))) issues.push('stale pairing');
+    await page.click('#winner-' + a);
+    await page.click('#finish-clean');
+    await page.fill('#bout-minutes', '13');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    if (await page.isVisible('#bout-warnings')) issues.push('carried to opener');
+    check(!issues.length && !errors.length, `The current warning stays above the choices, puts blocks first and clears with the bout (${JSON.stringify({ a: roster[a].name, b: roster[b].name, issues, errors })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

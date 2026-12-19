@@ -12592,7 +12592,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       refreshCoach(boutCoach(w));
       document.getElementById('ideas-lock-wrap')?.replaceChildren(...ideasLock(w).filter((x): x is HTMLElement => x !== null));
       document.getElementById('goto-next-wrap')?.replaceChildren(...(nextLink(w) ?? []));
-      document.getElementById('bout-forecast')?.replaceChildren(...forecastNodes().filter((x): x is HTMLElement => x !== null));
+      const forecast = activeForecast(), warnings = document.getElementById('bout-warnings');
+      if (warnings) {
+        warnings.replaceChildren(...warningNodes(w, forecast));
+        warnings.scrollTop = 0;
+      }
+      document.getElementById('bout-forecast')?.replaceChildren(...forecastNodes(forecast).filter((x): x is HTMLElement => x !== null));
       refreshDelegation();
       const fc = feudCost();
       if (fc) { const e = document.getElementById('feud-cost-end'), k = document.getElementById('feud-cost-continue'); if (e) e.textContent = fc.end; if (k) k.textContent = fc.cont; }
@@ -13029,12 +13034,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const why = minutes > rec ? 'a big night gives its bouts more time' : squeeze > 0 ? 'cut to fit the time left on the card' : 'he plays this story shorter';
       return { booker: bookerShort(bookerName()), first: k === 0, minutes, why };
     };
-    const forecastNodes = (): Array<HTMLElement | null> => {
-      const x = activeForecast(), s = b.slots[b.active];
-      if (!x || !s?.wrestlers) return [];
-      const { f, minutes } = x;
-      const hf = pairHeat(s.blowoff === true);
-      const advice = lengthAdvice(f, minutes);
+    // Show advice from the moment the pair is known. An unfinished step isn't a booking error.
+    const warningNodes = (reason: LockWhy | null, forecast: ReturnType<typeof activeForecast>): HTMLElement[] => {
+      const s = b.slots[b.active];
+      if (!s?.wrestlers) return [];
+      const block = reason && ['minutes', 'stip-min', 'draw-min', 'room', 'stale-call'].includes(reason.key) ? reason : null;
+      const advice = forecast && lengthAdvice(forecast.f, forecast.minutes);
       const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C, headlinerWarn()).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
       // The towns' memory (D182 release 2): a featured bout that shows its towns the beat they saw last time.
       const towns = ((): HTMLElement | null => {
@@ -13047,19 +13052,35 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         const r = boutRepeat(rel, ids, s.plannedWinner, s.finish, d.view.calendar.week);
         return r ? h('p', { class: 'warn-line', id: 'bout-towns' }, ic('alert', 12), ` ${repeatAdvice(r, townNameOf, ids.length, name(s.plannedWinner), s.finish, !blind())}`) : null;
       })();
-      const fit = pairFit(d.view, s.wrestlers);
       const settled = settledWords(d.view, s.wrestlers[0], s.wrestlers[1], name);
       return [
+        block ? h('p', { class: 'error' }, ic('lock', 13), ' ', block.text) : null,
         ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`)),
         towns,
         settled ? h('p', { class: 'warn-line', id: 'bout-settled' }, ic('alert', 12), ` ${settled}`) : null,
+        advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
+        // December's goal is judged on a blowoff at the Classic: a pair who can't have one is said so here (the 0.67.0
+        // review: the headliner plan's pair, with no feud, was booked on the night and the goal was out of reach unseen).
+        base.kind === 'tentpole' && game!.scenario.id === ROAD_TO_DECEMBER.id && !program?.canBlowoff
+          ? h('p', { class: 'warn-line', id: 'no-blowoff' }, `${program
+            ? `${name(s.wrestlers[0])} and ${name(s.wrestlers[1])}'s feud is ${program.weeks} week${program.weeks === 1 ? '' : 's'} old, ${C.BLOWOFF_MIN_WEEKS - program.weeks} short of a blowoff`
+            : `${name(s.wrestlers[0])} and ${name(s.wrestlers[1])} aren't in a feud`}, so this match can't be one, and ${classicShort()}'s goal is a blowoff rated ${barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars}★ or better.`)
+          : null,
+      ].filter((node): node is HTMLElement => node !== null);
+    };
+    const forecastNodes = (x: ReturnType<typeof activeForecast>): Array<HTMLElement | null> => {
+      const s = b.slots[b.active];
+      if (!x || !s?.wrestlers) return [];
+      const { f, minutes } = x;
+      const hf = pairHeat(s.blowoff === true);
+      const fit = pairFit(d.view, s.wrestlers);
+      return [
         fit ? h('p', { class: 'note', id: 'bout-fit' }, ic('spark', 12), ` ${fitLine(fit, minutes, name)}`) : null,
         blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heatLine(hf) ? `; ${heatLine(hf)}` : ''}.`)
           : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
         // How the forecast works is the help card's (the copy deck §5), not a note under the figure.
         helpCard('forecast-help', 'About the forecast', forecastHelp(bookerShort(bookerName()), starGoalRun())),
         h('p', { class: 'note', id: 'forecast-length' }, lengthLine(f.recommended, Math.floor(f.stamina), pitchLength(minutes, f.recommended))),
-        advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
       ];
     };
     /** What each feud call means (D126 judgment pass): what ending it spends and gives up, and where continuing leads. */
@@ -13282,6 +13303,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next', h('kbd', { class: 'kbd-hint', 'aria-hidden': 'true' }, LOCK_KEY)),
       ],
     };
+    const forecast = activeForecast();
     const flash = justLocked?.which === which ? justLocked.k : -1;
     justLocked = null;
     return h('div', { class: 'stack builder', id: `${which}-card` },
@@ -13326,6 +13348,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       // The active bout.
       h('section', { class: 'bout-editor', 'aria-labelledby': 'bout-title' },
         h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
+        h('div', { id: 'bout-warnings', class: 'bout-warnings', role: 'status', tabindex: 0 }, warningNodes(lockWhy, forecast)),
         offScriptLine(cur),
         !cur.wrestlers ? boutCoach(lockWhy) : null,
         b.choose && !cur.wrestlers && !cur.one ? h('div', { class: 'next-step', id: 'next-step' },
@@ -13383,14 +13406,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-end', checked: cur.blowoffBy === 'owner' && cur.blowoff === true, onchange: () => { const x = live(), drawn = x.finish === 'draw'; set({ ...(drawn ? pickFinish(x, 'clean') : x), blowoff: true, blowoffBy: 'owner' }, true, drawn ? 'A blowoff needs a winner: the draw is now a clean finish.' : undefined); } }), ' End it tonight',
               adv && adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null,
               h('span', { class: 'note call-cost', id: 'feud-cost-end' }, feudCost()?.end ?? ''))))(callAdvice()) : null,
-          // December's goal is judged on a blowoff at the Classic: a pair who can't have one is said so here (the 0.67.0
-          // review: the headliner plan's pair, with no feud, was booked on the night and the goal was out of reach unseen).
-          base.kind === 'tentpole' && game!.scenario.id === ROAD_TO_DECEMBER.id && !program?.canBlowoff
-            ? h('p', { class: 'msg warn', id: 'no-blowoff' }, `${program
-              ? `${name(cur.wrestlers[0])} and ${name(cur.wrestlers[1])}'s feud is ${program.weeks} week${program.weeks === 1 ? '' : 's'} old, ${C.BLOWOFF_MIN_WEEKS - program.weeks} short of a blowoff`
-              : `${name(cur.wrestlers[0])} and ${name(cur.wrestlers[1])} aren't in a feud`}, so this match can't be one, and ${classicShort()}'s goal is a blowoff rated ${barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars}★ or better.`)
-            : null,
-          h('div', { class: 'forecast', id: 'bout-forecast', 'aria-live': 'polite' }, forecastNodes())) : null,
+          h('div', { class: 'forecast', id: 'bout-forecast', 'aria-live': 'polite' }, forecastNodes(forecast))) : null,
         b.problems.length ? h('div', { class: 'msg bad', id: 'build-problems', tabindex: -1, role: 'alert' }, b.problems.map((p) => h('p', {}, p)),
           b.fixes.length ? h('div', { class: 'row', style: 'margin-top: 6px' }, b.fixes.map((f, k) => h('button', { id: `fix-${k}`, onclick: () => doFix(f) },
             f.kind === 'shorten' ? `Shorten the ${slotTitle(f.index, size).toLowerCase()} to ${f.to} min` : `Book ${f.size} bouts instead`))) : null) : null)),

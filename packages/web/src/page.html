@@ -407,7 +407,15 @@ details.more-details > p { margin: 2px 0; }
 .slot-row.active .slot-name, .slot-row.active .now { color: var(--accent-text); font-weight: 650; }
 .slot-row .ghost { padding: 2px 8px; font-size: 12.5px; }
 .bout-editor { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); }
-.bout-editor { grid-template-columns: minmax(0, 1fr); }
+.bout-editor { grid-template-columns: minmax(0, 1fr); --warning-height: clamp(112px, 26dvh, 180px); }
+/* The header sticks only on desktop. Bound the advice to the current editor and leave room for the next choice. */
+.bout-warnings { position: sticky; top: 0; z-index: 3; align-self: start; max-height: var(--warning-height); overflow: auto;
+  display: grid; gap: 6px; background: var(--warn-bg); padding: 8px 10px; border-left: 3px solid var(--warn); font-size: 13px; line-height: 1.35; }
+.bout-warnings:empty { display: none; }
+.bout-warnings:has(.error) { border-color: var(--bad); }
+.bout-warnings:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.bout-warnings:not(:empty) ~ * :is(button, select, input, summary, .bout-step), .bout-warnings:not(:empty) ~ .bout-step { scroll-margin-top: var(--warning-height); }
+@media (min-width: 761px) { .bout-warnings { top: var(--top-h, 0px); } }
 .bout-editor > * { min-width: 0; }
 .matchups .sim-table td { vertical-align: middle; }
 .matchups .sim-table td b { font-weight: 600; }
