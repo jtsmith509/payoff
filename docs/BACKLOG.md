@@ -1288,9 +1288,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 106. The promotion's character, from the first pick onward (raised 2026-12-18)
 
-**Status:** raised. The owner wants to see what kind of roster is taking shape and how it changes over a career. See 87 and 98. Design progress over time with the owner.
+**Status:** shipped in Version 247 (I380). Star Power, Ring, Talk, Look and age follow every draft pick. The Roster compares the first Office assessment, today’s regulars and proposed changes. Monthly figures, December reviews and the last four main events show how the promotion changes over time. See 87, 98, 104 and 108–109.
 
-**Open:** Show live averages for Star Power, Ring, Talk, Look and age with the side counts in 104. Carry them into the Roster as people sign, leave, age and develop. Keep potential grades separate from progress and respect scouting and difficulty. Decide how to compare with opening day, earlier seasons and the wrestlers actually featured.
+**Open:** None for the roster averages. Any effect of a promotion’s identity on booking or performance belongs to 87.
 
 ## 107. How every bout went (raised 2026-12-18)
 

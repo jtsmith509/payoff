@@ -1301,6 +1301,35 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .talent-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-2); }
 .talent-tabs .tab .count { color: var(--ink-2); font-weight: 500; }
 .talent-week { margin: 0; }
+/* Office records. The paper review has its own ink in either palette. */
+.avg-block { container-type: inline-size; min-width: 0; font-size: 14px; }
+#roster-profile { border-block: 1px solid var(--line-2); padding-top: 8px; }
+.roster-paper .avg-block { --muted: #5d564b; --accent-text: #742f35; --line: #d3c4a6; --line-2: #a8977a; margin: 14px 0; }
+.avg-heading, .avg-bill li { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; }
+.avg-heading h3 { margin: 0; }
+.avg-table th, .avg-table td { padding: 4px; text-align: right; white-space: normal; font-size: 14px; }
+.avg-table th:first-child { text-align: left; padding-left: 0; width: 25%; }
+.avg-table tbody th { color: inherit; }
+.avg-table [data-reading="current"], .avg-table [data-reading="close"] { font-weight: 700; }
+.avg-table [data-reading="proposed"], .avg-table [data-reading="featured"] { font-weight: 700; color: var(--accent-text); }
+.avg-block details.more-details { max-width: none; font-size: inherit; }
+.avg-block details.more-details > summary { margin: 0; min-height: 44px; padding: 11px 0; width: 100%; }
+.avg-block details h3 { margin: 12px 0 6px; }
+.avg-block details p.note { margin-bottom: 10px; }
+.avg-bill { padding: 0; list-style: none; margin: 8px 0; }
+.avg-bill li { margin: 3px 0; }
+.avg-bill li span { min-width: 112px; }
+.avg-trends { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; text-align: center; }
+.avg-trends svg { display: block; width: 100%; color: var(--accent-text); margin: 6px auto; max-width: 220px; }
+@container (max-width: 540px) {
+  .avg-trends { grid-template-columns: repeat(2, 1fr); }
+  .avg-table { display: block; }
+  .avg-table thead, .avg-table tbody { display: block; }
+  .avg-table tr { display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); align-items: end; }
+  .avg-table th, .avg-table td { padding: 2px 0; font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+  .avg-table th:first-child { grid-column: 1 / -1; width: auto; border: 0; }
+  .avg-table thead th:first-child { display: none; }
+}
 .talent .roster-move, #roster-bar button, #roster-sheet button { min-width: 44px; min-height: 44px; }
 .talent .roster-move { padding: 6px 10px; font-size: 14px; }
 .talent .pin-act { text-align: right; }
@@ -1314,6 +1343,10 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 #roster-bar .move-line button { flex: none; }
 #roster-bar .ab-actions .primary { padding-inline: 8px; }
 #roster-sheet { width: min(500px, calc(100% - 24px)); max-height: 85dvh; padding: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); }
+/* Centre the sheet in the space above the phone controls, even for a long review. */
+@media (max-width: 760px) {
+  #roster-sheet { bottom: var(--dock-h, 0px); max-height: min(85dvh, calc(100dvh - var(--dock-h, 0px) - 24px)); }
+}
 #roster-sheet::backdrop { background: rgb(0 0 0 / 65%); }
 .roster-paper { padding: 18px; background: #fbf8f0; color: #1f1d19; overflow-wrap: anywhere; }
 .roster-paper h2, .roster-paper h3 { color: inherit; margin: 0; }
@@ -1845,6 +1878,13 @@ body:has(.settings) { background: #142337; }
 .meter { width: 100%; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 4px 0 6px; }
 .meter > span { display: block; height: 100%; background: var(--accent); }
 .meter.over > span { background: var(--bad); }
+.draft-profile { display: flex; align-items: center; gap: 16px; margin-top: 4px; max-width: 660px; }
+#draft-averages { flex: 1; display: flex; justify-content: space-between; gap: 4px; margin: 0; }
+#draft-averages dt { font-weight: 600; }
+#draft-averages dd { margin: 0; font-weight: 700; color: var(--ink); }
+@media (max-width: 580px) {
+  .draft-profile { display: block; font-size: .875rem; }
+}
 .draft-table { width: 100%; }
 .draft-table th button.sort { font-weight: 700; text-decoration: none; color: inherit; padding: 0; }
 .draft-table tr.picked td { background: var(--accent-soft); }

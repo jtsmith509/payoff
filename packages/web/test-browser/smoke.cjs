@@ -19630,6 +19630,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await R.click('#close-archive');
     await R.waitForSelector('#tab-books[aria-pressed="true"]', { timeout: 30000 });
     const archive = { books: !!(await R.$('#tab-books[aria-pressed="true"]')), close: !!(await R.$('#promotion-close')) };
+    await R.click('#tab-roster');
+    const record = (await saved(page)).rosterHistory;
+    const last = await page.$$eval('#roster-profile [data-reading="close"] td', xs => xs.slice(0, 5).map(x => x.textContent));
+    check(record?.months.at(-1)?.week === 416 && last[0] === String(record.months.at(-1).reading.star)
+      && last[4] === String(record.months.at(-1).reading.age), 'The archive keeps the final December roster and ages after reload');
     await R.click('#tab-home');
     await R.waitForSelector('#promotion-close', { timeout: 30000 });
     const [dl] = await Promise.all([page.waitForEvent('download'), R.click('#close-export')]);
@@ -22840,6 +22845,210 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const after = (await saved(page)).draft?.value.big.matches ?? [];
     check(before && after.length < prior.length && after.at(-1)?.wrestlers.join() === pair.join() && !after.some(m => m.title) &&
       !(await page.$('#big-card .title-badge')) && !errors.length, 'A shorter Saturday keeps the same main event without putting the title back on it (' + errors.join() + ')');
+    await ctx.close();
+  }
+  // 365. Territory 19688. The live averages follow the five visible measures through keyboard picks and a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '19688');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    const read = () => page.$$eval('#draft-averages dd', xs => xs.map(x => x.textContent).join('|'));
+    const original = await read();
+    await page.click('#draft-clear');
+    check((await read()) === '—|—|—|—|—', 'Clear leaves five dashes in the draft averages');
+    const [a,b] = await page.$$eval('#draft-table input', rows => rows.slice(0, 2).map(r => r.id));
+    await page.focus('#' + a);
+    await page.keyboard.press('Space');
+    const first = await read();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    const both = await read();
+    check(first === '668|57|83|56|38' && both === '656|59|67.5|56|34.5' && await page.evaluate(id => document.activeElement.id === id, b),
+      'The first two picks give the playtest averages and leave focus on Zane (' + first + ', ' + both + ')');
+    await page.click('#draft-sort-talk');
+    await page.reload();
+    await page.click('#resume-draft');
+    await page.waitForSelector('#draft-table');
+    check((await read()) === both && !!both, 'A sorted, resumed draft keeps both picks and their averages');
+    await page.click('#' + b);
+    check((await read()) === first && !!first, 'Removing Zane restores the first pick’s ratings');
+    await page.click('#draft-booker');
+    check(!!original && (await read()) === original && !errors.length, 'The booker restores the complete draft averages');
+    await ctx.close();
+  }
+  // 366. Sign, filter, release, undo and confirm. Preview the whole roster on either tab and the review.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#open-talent');
+    const row = (k, root = '#roster-profile') => page.$$eval(root + ' [data-reading="' + k + '"] td', xs => xs.map(x => x.textContent).join('|'));
+    const first = await row('current');
+    check(!!first && first === await row('first') && /^\d+(\.\d+)?\|[A-F]/.test(first), 'The opening Office grades set the baseline for a Normal promotion (' + first + ')');
+    if (first) {
+      const sign = await page.$$eval('[id^="row-sign-"]', xs => xs.at(-1).id);
+      await page.raw.click('#' + sign);
+      const added = await row('proposed');
+      await page.raw.click('#free-agents-chip-open');
+      check(!!added && added !== first && added === await row('proposed') && first === await row('current'), 'Filtering away a new signing keeps its effect separate from today’s roster');
+      await page.raw.click('#talent-tab-roster');
+      const cut = await page.$$eval('[id^="row-release-"]', xs => xs[0].id);
+      await page.raw.click('#' + cut);
+      const both = await row('proposed');
+      await page.raw.click('#roster-review');
+      check(!!both && both !== added && both === await row('proposed', '#roster-sheet'), 'The roster and review agree on the averages after a signing and release');
+      await page.raw.click('#roster-sheet [data-move]:last-child button');
+      check(added === await row('proposed', '#roster-sheet'), 'Undo in the review restores the averages after the signing alone');
+      await page.raw.click('#roster-apply');
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner');
+      await page.click('#open-talent');
+      check(added === await row('proposed') && first === await row('current'), 'A saved Office draft preserves both columns until confirmation');
+      await toWeek(page);
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#approve-cards');
+      await page.click('#tab-roster');
+      await page.raw.click('#talent-tab-roster');
+      check(added === await row('current') && !(await row('proposed')) && first === await row('first') && !errors.length,
+        'Confirmation makes the new group current and keeps opening day');
+      await page.raw.click('#roster-review');
+      await page.raw.click('#roster-sheet [data-move] button');
+      const counts = await page.$$eval('#roster-sheet .roster-compare:nth-child(2) > :not(:first-child)', xs => xs.map(x => x.textContent));
+      check(counts.join() === '15,14' && added === await row('current', '#roster-sheet') && first === await row('proposed', '#roster-sheet'),
+        'Withdrawing an approved signing compares the same two rosters on pay and on averages (' + counts + ')');
+    }
+    await ctx.close();
+  }
+  // 367. A quarter by Play ahead, a reload and a pre-history save.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playAheadTo(page, 'Week 14 ');
+    const g = await saved(page), hist = g.rosterHistory;
+    check(hist?.months.map(x => x.week).join() === '4,8,13' && hist.featured.length === 4, 'Play ahead keeps three monthly readings and the last four main events');
+    await page.reload();
+    await continueRun(page);
+    await page.click('#tab-roster');
+    const ready = await page.raw.$('#roster-history');
+    check(!!ready, 'The Roster keeps its history after a reload');
+    if (ready) {
+      await page.focus('#roster-history > summary');
+      await page.keyboard.press('Enter');
+      await page.focus('#roster-months > summary');
+      await page.keyboard.press('Enter');
+      const text = await page.textContent('#roster-history');
+      check(hist.featured.every(x => text.includes(x.a) && text.includes(x.b)) && /Who headlines/.test(text)
+        && await page.$$eval('#roster-history svg', xs => xs.length === 5)
+        && await page.$$eval('#roster-history [data-month]', xs => xs.length === 3), 'Five trends have dated figures and the four headliners are named');
+      const issues = [];
+      for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 740 });
+        await page.emulateMedia({ colorScheme });
+        await page.waitForTimeout(200);
+        const fits = await page.evaluate(() => {
+          const p = document.querySelector('#roster-profile'), d = p.querySelector('#roster-history');
+          return d.open && d.querySelector('#roster-months').open && d.querySelector('summary').offsetHeight >= 44 && p.getBoundingClientRect().right <= window.innerWidth + 1 &&
+            [p,...p.querySelectorAll('table,td,th')].every(el => el.scrollWidth <= el.clientWidth + 1);
+        });
+        if (!fits) issues.push(colorScheme + width);
+      }
+      check(!issues.length && !errors.length, 'The history opens from the keyboard and fits both palettes at phone widths (' + issues + ')');
+      await page.setViewportSize({ width: 1100, height: 900 });
+      delete g.rosterHistory;
+      await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload();
+      await continueRun(page);
+      await page.click('#tab-roster');
+      check(/First record/.test(await page.textContent('#roster-profile')) && !await page.raw.$('#roster-history [data-month]'),
+        'An earlier save starts at the first known date with no invented months');
+    }
+    await ctx.close();
+  }
+  // 368. Promotion Mode. The review and the roster use the same year close.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playAheadTo(page);
+    const g = await saved(page);
+    const star = await page.$$eval('#roster-year [data-reading="close"] td', xs => xs[0]?.textContent);
+    check(g.rosterHistory?.months.at(-1)?.week === 52 && String(g.rosterHistory.months.at(-1).reading.star) === star && !!await page.raw.$('#year-review #roster-year [data-reading="change"]') && !errors.length,
+      'The December review compares closing averages with the first Office assessment');
+    await ctx.close();
+  }
+  // 369. On the opening Tuesday, the promotion has no earlier bills. A manual week supplies one road pairing.
+  {
+    for (const level of ['easy', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('label[for="difficulty-' + level + '"]');
+      await page.click('#start-promotion');
+      await page.waitForSelector('#draft-start');
+      const problems = [];
+      for (const width of [320, 390, 430]) {
+        await page.emulateMedia({ colorScheme: level === 'hard' ? 'dark' : 'light' });
+        await page.setViewportSize({ width, height: 740 });
+        await page.waitForTimeout(180);
+        if (!await page.$eval('#draft-averages', el => el.scrollWidth <= el.clientWidth + 1 &&
+          el.getBoundingClientRect().bottom <= window.innerHeight && el.getBoundingClientRect().right <= window.innerWidth)) problems.push(width);
+      }
+      check(!problems.length, 'All five draft averages fit at phone widths on ' + level + ' (' + problems + ')');
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await page.click('#draft-start');
+      await page.waitForSelector('#confirm-owner');
+      await page.click('#intro-close');
+      await page.click('#tab-roster');
+      const text = await page.textContent('#roster-profile');
+      const values = await page.$$eval('#roster-profile [data-reading="current"] td', xs => xs.slice(1, 4).map(el => el.textContent));
+      check(text.includes('Jan. 1, 1952') && text.includes('No main events recorded yet') && values.length === 3 &&
+        values.every(x => (level === 'hard' ? /^[A-F][+−]?$/ : /^\d+(\.\d+)?$/).test(x)),
+        'The opening Tuesday shows only the appropriate Office readings on ' + level + ' (' + values + ')');
+      if (level === 'hard') {
+        await toWeek(page);
+        await page.click('#confirm-owner');
+        await finishWeek(page);
+        const h = (await saved(page)).rosterHistory;
+        check(h?.featured.length === 1 && h.featured[0].day === 'Fri' && h.months.length === 0 && !errors.length,
+          'Four nights on the same bill give one featured pairing, with no early month end');
+      }
+      await ctx.close();
+    }
+  }
+  // 370. A folded promotion has no next Office. Its archived Roster keeps the closing figures after reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.evaluate(() => {
+      const k = localStorage.getItem('payoff-last'), v = localStorage.getItem(k), at = v.indexOf('\n') + 1;
+      const s = JSON.parse(window.__payoffUnpack(v.slice(at)));
+      s.world.promotion.cash = -50000000;
+      localStorage.setItem(k, v.slice(0, at) + JSON.stringify(s));
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const R = page.raw;
+    for (let k = 0; k < 12 && !(await R.$('#promotion-close')); k++) {
+      if (await R.$('#results-continue')) await R.click('#results-continue');
+      else await page.click('#delegate-run');
+      await R.waitForSelector('#confirm-owner, #results-continue, #plan-ask, #promotion-close', { timeout: 60000 });
+      if (await R.$('#plan-anyway')) await R.click('#plan-anyway');
+    }
+    const archive = async () => {
+      await R.click('#close-archive');
+      await R.click('#tab-roster');
+      return page.evaluate(() => document.querySelector('#roster-profile')?.textContent ?? '');
+    };
+    const before = await archive();
+    await page.reload();
+    await continueRun(page);
+    const after = await archive(), g = await saved(page);
+    check(after.includes('Closing') && after.includes(g.rosterHistory.featured[0].a) && before === after && g.world.status === 'folded' && !errors.length,
+      'Browse the archive keeps the final roster and the names on the last bills after the doors close');
     await ctx.close();
   }
   await browser.close();

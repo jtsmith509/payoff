@@ -29,6 +29,9 @@ import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
+import { h, type Child } from './dom';
+import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
+import { averages, closingReading, measureName, measures, officeReading, readingText, recordRosterWeek, startHistory } from './roster-history';
 import { draftRow, draftSides } from './draft-controls';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
@@ -898,24 +901,6 @@ let receiptCache: { key: string; rows: ReceiptRow[] } | null = null;
 
 // ---- helpers -----------------------------------------------------------------
 
-type Child = Node | string | number | null | undefined | false | Child[];
-function h(tag: string, attrs: Record<string, unknown> = {}, ...kids: Child[]): HTMLElement {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k.startsWith('on')) el.addEventListener(k.slice(2), v as EventListener);
-    else if (k === 'value') (el as HTMLInputElement).value = String(v);
-    else if (k === 'checked') (el as HTMLInputElement).checked = Boolean(v);
-    else el.setAttribute(k, v === true ? '' : String(v));
-  }
-  const add = (c: Child): void => {
-    if (c === null || c === undefined || c === false) return;
-    if (Array.isArray(c)) { c.forEach(add); return; }
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  };
-  kids.forEach(add);
-  return el;
-}
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
 /** A story ending's cash figure (copy audit §1): the judge's cash goal sets its colour, a tie reads "Broke even", and cents show when rounding would erase them. */
 const cashFigure = (gained: number, goals: readonly GoalResult[]): HTMLElement => { const c = cashCell(gained, goals.find((y) => y.id === 'cash')?.met); return h('b', { class: `num ${c.tone === 'even' ? '' : c.tone}` }, c.text); };
@@ -2168,6 +2153,9 @@ function afterChange(): void {
     const s = stepWeek(game.world, C, rest);
     if (s.kind === 'decision' && s.decision.kind === 'owner') { lastOwnerView = s.decision.view; for (const r of [...s.decision.view.roster, ...s.decision.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
   }
+  if (!game.verdict && !game.rosterHistory && lastOwnerView?.calendar.week === game.world.week + 1) {
+    game.rosterHistory = startHistory(lastOwnerView, game.world, level());
+  }
   if (game.draft && (step.kind !== 'decision' || step.decision.key !== game.draft.key)) game.draft = null;
   cardsNotice = '';
   callNote = '';
@@ -2742,6 +2730,15 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   g.pay = recordPay(g.pay, rep.week, result.ledger, result.events);
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   g.reports.push(rep);
+  // A rebuild or a delegated start can reach the first commit without opening the Office.
+  if (!g.rosterHistory) {
+    const { owner: _owner, ...beforeMoves } = used;
+    const office = stepWeek(g.world, C, beforeMoves);
+    if (office.kind === 'decision' && office.decision.kind === 'owner') {
+      g.rosterHistory = startHistory(office.decision.view, g.world, level());
+    }
+  }
+  if (g.rosterHistory) g.rosterHistory = recordRosterWeek(g.rosterHistory, result.world, rep.nights);
   // A run of many years keeps the last 8 weeks in full and older ones without their inbox and forecasts (D135 S3).
   if (scorecard()) g.reports = compactReports(g.reports);
   // The year's facts, recorded as the week commits; after week 52 the year closes into its review (D135 S1).
@@ -3790,6 +3787,10 @@ function draftScreen(): HTMLElement[] {
   const contracts = d.contracts;
   const { spent, left } = draftBudget(pool, picks, contracts);
   const problem = draftProblem(pool, picks, contracts);
+  const profile = averages(picks.map(id => {
+    const w = pool.wrestlers[id]!;
+    return { star: w.starPower, ring: w.grades.physicality.value, talk: w.grades.storytelling.value, look: w.grades.persona.value, age: ageOf(id) };
+  }), setup.difficulty);
   const sides = draftSides(picks.map((id) => pool.wrestlers[id]!.alignment));
   const balance = `${sides.faces} face${sides.faces === 1 ? '' : 's'} · ${sides.heels} heel${sides.heels === 1 ? '' : 's'}`;
   const warnings = draftWarnings(pool, picks, sides);
@@ -3899,6 +3900,9 @@ function draftScreen(): HTMLElement[] {
       h('div', { class: 'note num draft-status', id: 'draft-status', role: 'status' },
         h('b', {}, `${n} picked · ${balance}`), ' · ', h('span', { class: left < 0 ? 'bad' : '' }, room), ' · ', h('span', { class: 'draft-weekly' }, cost),
         sample ? h('span', { class: sample.net < 0 ? 'warn' : '' }, ` · Est. ${signedDollars(sample.net)} a week`) : null,
+        h('div', { class: 'draft-profile' }, h('b', {}, 'Averages'),
+          h('dl', { id: 'draft-averages', 'aria-label': 'Roster averages' },
+            measures.map(k => h('div', {}, h('dt', {}, measureName[k]), h('dd', {}, readingText(profile, k, setup.difficulty)))))),
         problem ? h('p', { class: 'bad' }, `${Cap(problem)}.`) : null,
         warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = startId(); render(); } }, ic('back', 14), 'Back'),
@@ -7203,6 +7207,7 @@ function reviewPanel(r: YearReview): HTMLElement {
     h('div', { class: 'scroll' }, h('table', { class: 'review-table', id: 'review-table' },
       h('tr', {}, h('th', {}, ''), h('th', {}, yearName(r.year)), h('th', {}, prev ? yearName(prev.year) : 'The year before')),
       rows.map(([k, a, b, cls]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: cls }, a), h('td', { class: 'note' }, b))))),
+    g.rosterHistory ? yearAverages(g.rosterHistory, g.scenario.startWeek, openDate(g.rosterHistory.first.week), r.last) : null,
     // The way on is the week button (hub T4), On to the new year.
     h('div', { class: 'row' },
       h('p', { class: 'note', id: 'review-next' }, `Next: ${yearName(calendarWeek(next).year)}.`),
@@ -7755,7 +7760,7 @@ function rosterFigures(v: OwnerView, moves: RosterMoves & { raises?: readonly st
 }
 
 function payrollComparison(v: OwnerView, after: ReturnType<typeof rosterFigures>): HTMLElement {
-  const before = rosterFigures(v, { hire: null, release: null });
+  const before = rosterFigures(v, game!.answers.owner ?? choices([], []));
   const sample = after.risk;
   const line = (label: string, from: string | number, to: string | number) =>
     h('div', { class: 'roster-compare num' }, h('span', {}, label), h('span', {}, from), h('b', {}, to));
@@ -7764,7 +7769,7 @@ function payrollComparison(v: OwnerView, after: ReturnType<typeof rosterFigures>
     line('Roster', before.count, after.count),
     line(`Points of ${v.pointLimit}`, pointsText(before.points), pointsText(after.points)),
     line('Points left', pointsText(before.remaining), after.remaining < 0 ? `−${pointsText(-after.remaining)}` : pointsText(after.remaining)),
-    after.privateRaise ? null : [
+    before.privateRaise || after.privateRaise ? null : [
       line('Guarantees', before.guarantees, after.guarantees),
       after.canBook ? line('Est. net a week', before.canBook ? before.net : '—', after.net) : null,
     ],
@@ -7869,6 +7874,8 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
         h('ul', {}, withdrawn.map(text => h('li', {}, text)),
           hires.map(id => line('hire', id)), cuts.map(id => line('release', id))),
         figures ? payrollComparison(office, figures) : h('p', { class: 'num' }, h('b', {}, total)),
+        reviewAverages(officeReading(office, game!.world, level(), game!.answers.owner),
+          officeReading(office, game!.world, level(), next), level()),
         cuts.filter(id => before.raises?.includes(id)).map(id => h('p', {}, `The raise for ${nameOf(id)} comes off the books.`)),
         belt?.holder && cuts.includes(belt.holder) ? h('p', {}, `The ${belt.name} will be vacant.`) : null,
         feuds.map(r => h('p', {}, `Feud ends · ${nameOf(r.a)} vs ${nameOf(r.b)}`)),
@@ -7917,6 +7924,8 @@ function talentScreen(): HTMLElement {
   const rows = rosterRows();
   const d = officeStep(), office = d?.view ?? lastOwnerView;
   const approved = game!.answers.owner;
+  const { rosterHistory, world, verdict, scenario } = game!;
+  const reading = !rosterHistory ? null : verdict ? closingReading(world, level()) : office && officeReading(office, world, level(), approved);
   const base = d ? weekOfficeDraft(d) : approved && !stepBefore('owner') && screen === 'play' ? ownerDraftOf(approved) : null;
   const moves = base && (pendingRoster?.moves ?? choices(namesFor(base, 'hire'), namesFor(base, 'release')));
   const o = d && base && moves ? withMoves(base, moves) : null;
@@ -8134,6 +8143,10 @@ function talentScreen(): HTMLElement {
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
       : base ? null : stepBefore('owner') ? stepElsewhere('office', 'talent') : h('p', { class: 'note', id: 'talent-week' }, 'The Office is closed.'),
     talentTab === 'roster' && rows ? h('p', { class: 'note talent-week', id: 'talent-panel-summary' }, rosterTotals(rows)) : null,
+    talentTab !== 'other' && rosterHistory && reading ? profilePanel(
+      rosterHistory, scenario.startWeek, openDate(rosterHistory.first.week), reading,
+      !verdict && office && moves && !samePicks(moves, approved ?? choices([], [])) ? officeReading(office, world, level(), moves) : null,
+      detailsBox, !!verdict) : null,
     talentMain(body), base && moves && office ? rosterBar(office, base, moves, al?.charges) : null);
   /**
    * The table with its views, and the selected wrestler (audit pass 3): beside the table on a wide screen, as a full-width
