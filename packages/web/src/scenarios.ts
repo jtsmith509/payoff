@@ -7,7 +7,7 @@
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix, withTvMarket,
-  DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
+  DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, draftContracts, draftTerms,
   HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays,
   TV_BIDS, judgeTelevisionBids, startTelevisionBids, MARKET_TOWN,
   type DraftPool, type Economy, type CareerFeature, type CareerOpening, careerOpening, CAREER_LAST_TURN, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate, type SettledTune,
@@ -296,7 +296,7 @@ function draftStart(def: ScenarioDef, seed: number, c: Constants, saved: { draft
   const pool = savedPool(seed, c, d);
   const why = saved ? savedDraftProblem(seed, c, d) : null;
   if (why) throw new Error(`${why}, so the run can't be rebuilt`);
-  const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
+  const picks = d ? [...d.picks] : officeDraft(pool, 'booker', draftContracts(pool, c, opts?.economy));
   // A new run opens with a vacant championship (D138); a rebuild follows its own record. A career opens without one.
   const title = career ? false : d ? d.title === true : true;
   const drafted = createDraftWorld(pool, picks, c, { title, ...(career ? { career } : {}), ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
@@ -393,25 +393,21 @@ export function savedDraftProblem(seed: number, c: Constants, d: Drafted | undef
   return draftFingerprint(savedPool(seed, c, d), d.poolVersion) !== d.fingerprint ? 'this version drafts from a different pool of wrestlers' : null;
 }
 
-/**
- * Each candidate's opening guarantee in cents under `economy`: what his first deal pays a week if he's drafted (the
- * salary review, P2). A pick's deal doesn't depend on who else is picked (the market is the empty loop gate and the
- * promotion's Prestige, the same for any roster), so the market is read once off the booker's roster.
- */
-const openingPayCache = new Map<string, Readonly<Record<string, number>>>();
-export function draftOpeningPay(pool: DraftPool, c: Constants, economy: Economy): Readonly<Record<string, number>> {
-  const key = `${pool.fingerprint}|${economy.version}`;
-  const hit = openingPayCache.get(key);
+/** Only a fresh Promotion Mode draft uses direct points. Earlier drafts without stored rules used version 1. */
+export function openingEconomy(scenarioId: string, legacy: boolean, oldDraft = false): Economy | null {
+  return legacy ? null : { version: scenarioId === PROMOTION.id && !oldDraft ? 2 : 1 };
+}
+
+/** The weekly guarantees on a personal-deal draft, in cents. */
+const openingPayCache = new WeakMap<DraftPool, Map<number, Readonly<Record<string, number>>>>();
+export function draftOpeningPay(pool: DraftPool, _c: Constants, economy: Economy): Readonly<Record<string, number>> {
+  const cache = openingPayCache.get(pool) ?? new Map<number, Readonly<Record<string, number>>>();
+  const hit = cache.get(economy.version);
   if (hit) return hit;
-  const t = payrollOf(economy);
-  const world = createDraftWorld(pool, officeDraft(pool, 'booker'), c, { title: true });
-  const market = marketOf(world, t);
-  const chars = new Map(pool.characters.map((ch) => [ch.id, ch]));
-  const out: Record<string, number> = {};
-  for (const cand of pool.candidates) out[cand.id] = worthOf(world.identity.seed, pool.wrestlers[cand.id]!, chars.get(cand.id)!, market, t).guarantee;
-  const frozen = Object.freeze(out);
-  openingPayCache.set(key, frozen);
-  return frozen;
+  const pay = Object.freeze(Object.fromEntries(Object.entries(draftTerms(pool, economy)).map(([id, deal]) => [id, deal.guarantee])));
+  cache.set(economy.version, pay);
+  openingPayCache.set(pool, cache);
+  return pay;
 }
 
 export const SCENARIOS: readonly ScenarioDef[] = [PROMOTION, ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS, SANDBOX];
