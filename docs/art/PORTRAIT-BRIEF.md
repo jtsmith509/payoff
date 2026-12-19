@@ -1,5 +1,8 @@
 # Portrait brief (BACKLOG 76, portraits first)
 
+> **Current art direction (D237).** Use the [four approved paintings](README.md) for all new and revised art.
+> They supersede earlier style examples. The technical requirements below still apply.
+
 The brief for the painted portraits that replace Payoff's flat geometric faces. The images are generated outside this
 repo (by Codex) and delivered here; the game code that shows them is written separately. This file is the contract
 between the two: what each image looks like, its size, its name and the facts recorded about it.

@@ -1,5 +1,8 @@
 # Scene brief (BACKLOG 76, the scenes after the portraits)
 
+> **Current art direction (D237).** Use the [four approved paintings](README.md) for all new and revised art.
+> They supersede earlier style examples. The technical requirements below still apply.
+
 The brief for the painted scenes that replace Payoff's pixel-art buildings and drawn backdrops: the arena on a Saturday
 night, the road, the circuit's halls, the office wall, the newspaper's photographs and the Classic's printed sheet. The
 images are generated outside this repo (by Codex) and delivered here; the game code that shows them is written

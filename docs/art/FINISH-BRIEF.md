@@ -1,5 +1,8 @@
 # Finish brief (BACKLOG 76, the wrestling itself)
 
+> **Current art direction (D237).** Use the [four approved paintings](README.md) for all new and revised art.
+> They supersede earlier style examples. The technical requirements below still apply.
+
 **Status:** art approved (batches 1 to 5, 2026-12-13) and in the game (I323, 2026-12-14): the results show the painted finish, composited from the real wrestlers, with the pixel ring shot as the fallback. The owner approved the game's own composites on 2026-12-14.
 
 The brief for the painted match finishes that replace the pixel ring shot: the picture of the main event's decisive
