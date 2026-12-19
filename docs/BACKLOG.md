@@ -2,7 +2,7 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
-**December 18 playtest** — See items 101–113 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
+**December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
 ## 1. Era attributes as letter grades (raised 2026-11-28)
 
@@ -1307,7 +1307,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 109. Sign and release straight from the roster (raised 2026-12-18)
 
-**Status:** raised. The Office currently accepts one hire and one release a week. The owner wants to add and remove several people whenever managing the promotion. See 88, 97, 106 and 108.
+**Status:** raised. The Office currently accepts one hire and one release a week. The owner wants to add and remove several people whenever managing the promotion. See 88, 97, 106, 108 and 114.
 
 **Open:** Put Sign and Release within easy reach on Free agents and Your roster. Show the effect of several changes together, with a way to undo pending choices. Let a new signing work the upcoming card. Flag any bout a release would disturb, keep other bookings intact and give a clear effective date once a show has run. Consider better filters and a wider rotating market.
 
@@ -1334,3 +1334,19 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 **Status:** idea from the owner. Try the rhythm of a late 1980s or early 1990s game opening on the title screen, with the sights and sounds of 1952. See 89, 92 and 101.
 
 **Open:** Try a few cuts from the dark hall to the lights, bell, action and PAYOFF. Keep the menu usable immediately, allow a skip, respect sound and motion settings and avoid rapid flashes. Decide the timing and when it should replay after seeing it in motion.
+
+## 114. Handle several decisions without losing your place (raised 2026-12-18)
+
+**Status:** raised. In the Week 14 playtest, the Inbox letter “About our pay” from the dressing room gave each wrestler a separate Raise or Undo raise button. With the Office closed, a raise moves focus to Office confirmation. The player reported having to leave, reopen the letter and find the next name. See I352, I370 and 109.
+
+**Open:** Start with the pay letter. Let the player choose one, several or all eligible names, see the combined weekly cost at the current difficulty and undo individual choices before one review. Keep the letter open and preserve the player's place, selections and keyboard focus. Show why a request must wait. Check other lists in the Inbox, Office and Roster for the same repeated trips, including renewals, signings and releases. Keep decisions with different terms individually reviewable.
+
+**Playtest:** On Easy, start with the Office closed. Select The Phantom Terror (+$25), Sailor Elmer Tully (+$20) and Sergeant Stan Yates (+$42). The total should read +$87 a week. Undo Tully's raise and check for +$67. Review the two remaining raises together without reopening the letter or losing the current row on phone or desktop.
+
+## 115. Hide matchups with warnings before booking (raised 2026-12-18)
+
+**Status:** shipped in Version 242 (I375). In the fifth bout, the promoter can now see the cost of a Calder–Maddox rematch two weeks after the blowoff before choosing it. Hide matchups with warnings covers quick picks, Matchups, Pick wrestlers and requests for a suggested pairing. Show all brings the choices back. See 105 and the [design](superpowers/specs/2026-12-18-matchup-warnings-design.md).
+
+**Open:** None for this playtest item. Warnings about a winner, stipulation, finish or length stay with those decisions. The booker still handles delegated cards.
+
+**Playtest:** Hide Calder against Maddox while the warning applies. Keep both available against other opponents. Show the pair again on request with the reason visible before booking. When the penalty expires or a turn or title change reopens the pairing, the settled warning should stop excluding it. Check that a rematch with no warning remains available and that the player can recover when every choice is hidden.

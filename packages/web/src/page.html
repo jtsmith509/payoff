@@ -1898,6 +1898,11 @@ body:has(.settings) { background: #142337; }
 .season-plans li i { font-style: normal; font-weight: 700; }
 .season-plans li.met i { color: var(--ok); } .season-plans li.miss i { color: var(--bad); }
 /* The featured bout (D133 L2): choices first; on a phone, each matchup is one full-width row */
+.mu-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.mu-filter label { display: flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 600; min-height: 44px; }
+.mu-filter input { flex: none; }
+.mu-filter button.link { min-width: 44px; min-height: 44px; }
+.mu-reason { display: block; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
 .quick-picks { display: grid; gap: 8px; }
 .quick-pick { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 4px; }
 .quick-pick > button { justify-self: start; }
@@ -2269,6 +2274,7 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 #matchups .mu-who { display: flex; align-items: center; gap: 6px; min-width: 0; }
 #matchups .mu-who > :first-child { flex: none; }
 #matchups .mu-names { display: grid; grid-template-rows: 36px 17px; align-content: center; min-width: 0; line-height: 18px; }
+#matchups tbody:has(.mu-reason) .mu-names { grid-template-rows: 36px 17px minmax(18px, auto); }
 #matchups .mu-names > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; align-self: end; }
 #matchups .mu-names > .note { line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #matchups .mu-feudline { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
