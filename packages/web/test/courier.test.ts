@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { business, loopLead, majorNews, seriesOf } from '../src/courier';
+import { boutGroups, business, loopLead, majorNews, seriesOf } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
 
 const top: MatchLine = { id: 'card-6', slot: 'main', a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', finish: 'dq', minutes: 15,
@@ -39,5 +39,39 @@ describe('the Courier reads each night on the bill', () => {
     expect(majorNews({ cancelled: [], injured: 'Hale' }, change)).toMatch(/Hale.*injured/i);
     expect(majorNews({ cancelled: [] }, change)).toMatch(/Logan.*Rourke/);
     expect(majorNews({ cancelled: [] }, null)).toBeNull();
+  });
+});
+
+describe('every pairing in the Courier', () => {
+  const opener: MatchLine = { ...top, slot: 'opener', id: 'o', a: 'Pyotr Zaitsev', b: 'Jake Zane', ids: ['Z', 'J'], winnerId: 'Z', winner: 'Pyotr Zaitsev', finish: 'clean', critic: 3.5 };
+  const road = nights.slice(1).map(n => ({ ...n, matches: [{ ...opener }, { ...top }] }));
+  it('prints the undercard once, includes mixed finishes and counts only rated nights', () => {
+    const stops = road.map((n, i) => i ? n : { ...n, matches: [{ ...opener, a: opener.b, b: opener.a, ids: ['J', 'Z'] as [string, string], finish: 'dq', critic: null }, top] });
+    const groups = boutGroups(stops);
+    expect(groups.map(g => g.runs.length)).toEqual([4, 4]);
+    expect(groups[0]!.decision).toContain('by DQ');
+    expect(groups[0]!.decision).toContain('clean three times');
+    expect(groups[0]!.critic).toBe('Critic · 3.5 stars on average (3 of 4 rated)');
+    expect(groups[1]!.decision).toBe('Lefty Logan won by DQ four times');
+    expect(boutGroups([{ ...road[0]!, matches: [{ ...opener, critic: null }] }])[0]!.critic).toBe('Critic · unrated');
+  });
+  it('keeps a replacement separate and reports a different winner even under one match number', () => {
+    const stops = changed({ b: 'Hale', ids: ['L', 'H'] });
+    stops[1]!.matches[0] = { ...top, winnerId: 'R', winner: top.b };
+    const [pair, sub] = boutGroups(stops);
+    expect(pair!.runs.map(x => x.n.day)).toEqual(['Mon', 'Tue', 'Thu', 'Fri']);
+    expect(pair!.decision).toContain('Otto Rourke won by DQ');
+    expect(sub!.runs.map(x => x.m.b)).toEqual(['Hale']);
+    const old = { ...opener };
+    delete old.id;
+    expect(boutGroups([{ ...road[0]!, matches: [old, top] }])).toHaveLength(2);
+  });
+  it('retains the fall score, draws, broken results and no contests without guessing a winner', () => {
+    const bouts = [{ ...opener, stip: 'falls' as const, falls: '2-1' as const }, { ...top, winner: null, finish: 'draw' },
+      { ...top, broken: true, finish: 'no_contest', winner: null, falls: '2-1' as const }];
+    const rows = boutGroups([{ ...road[0]!, kind: 'big', matches: bouts }]);
+    expect(rows[0]!.decision).toContain('two falls to one');
+    expect(rows[1]!.decision).toContain('draw');
+    expect(rows[2]!.decision).toBe('No contest · Broken finish');
   });
 });

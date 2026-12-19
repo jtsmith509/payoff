@@ -1,4 +1,5 @@
 /** The paper uses only the facts a reader could have known that week. */
+import { lineWords } from './finish-words';
 import type { BillChange } from './bill';
 import type { MatchLine, NightLine, WeekReport } from './report';
 
@@ -70,4 +71,46 @@ export function loopLead(nights: readonly NightLine[]): { headline: string; lead
     ? ` All ${count(sold.capacity)} seats were full in ${sold.town}, but only ${count(light.attendance)} ${light.attendance === 1 ? 'fan' : 'fans'} came out in ${light.town}.` : '';
   const lead = finish === 'dq' ? `${winner} took the whole series.` : `${loser} went home without a win in ${words[nights.length]} tries.`;
   return { headline, lead: lead + contrast };
+}
+
+type Run = { n: NightLine; m: MatchLine };
+
+/** The result that stood, even when the finish broke or a substitute took the spot. */
+function decision(m: MatchLine): string {
+  let result: string;
+  if (m.winner === null) {
+    result = m.finish === 'draw' ? `Time-limit draw · ${m.minutes} min${!m.broken && m.falls === '1-1' ? ' · a fall apiece' : ''}` : 'No contest';
+  } else {
+    const method = m.finish === 'dq' ? 'by DQ' : m.finish;
+    const falls = !m.broken && m.stip === 'falls' && m.falls && m.falls !== '1-1';
+    result = falls ? `${m.winner} ${lineWords(m).short}${m.finish === 'clean' ? '' : ' · ' + method}` : `${m.winner} won ${method}`;
+  }
+  return m.broken ? result + ' · Broken finish' : result;
+}
+
+/** A road entry opens exactly these nights. Without a bill ID keep each result with its own date. */
+export function boutGroups(nights: readonly NightLine[]) {
+  const groups: Run[][] = [];
+  for (const n of nights) for (const m of n.matches) {
+    const group = n.kind === 'loop' && m.id ? groups.find(g => {
+      const first = g[0]!;
+      return first.n.kind === 'loop' && first.m.id === m.id && samePair(first.m, m);
+    }) : undefined;
+    if (group) group.push({ n, m });
+    else groups.push([{ n, m }]);
+  }
+  return groups.map(runs => {
+    const counts = new Map<string, number>();
+    let rated = 0, stars = 0;
+    for (const { m } of runs) {
+      const text = decision(m);
+      counts.set(text, (counts.get(text) ?? 0) + 1);
+      if (m.critic !== null) { rated++; stars += m.critic; }
+    }
+    const outcomes = [...counts].map(([text, count]) => count === 1 ? text : text + (count === 2 ? ' twice' : ` ${words[count] ?? count} times`));
+    const avg = Math.round(stars * 4 / rated) / 4;
+    const grade = !rated ? 'unrated' : rated === 1 ? `${stars}★` : `${avg} star${avg === 1 ? '' : 's'} on average`;
+    const partial = rated && rated < runs.length ? ` (${rated} of ${runs.length} rated)` : '';
+    return { runs, decision: outcomes.join(' · '), critic: `Critic · ${grade}${partial}` };
+  });
 }
