@@ -8492,6 +8492,17 @@ function groupPaySlip(people: ReturnType<typeof payWriters>): HTMLElement {
     if (at) {
       last = at;
       at.focus({ preventScroll: true });
+      if (review.disabled && at !== all) keepInView(at);
+    }
+  }
+  // Returning the week button changes the dock before its height reaches the sticky bar.
+  function keepInView(button: HTMLElement): void {
+    const rect = button.getBoundingClientRect();
+    const top = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const bar = review.closest('.action-bar')!.getBoundingClientRect();
+    const dock = document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight;
+    if (rect.bottom + 4 > Math.min(bar.top, dock - bar.height) || rect.top < top + 4) {
+      button.closest('li')?.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   }
   function apply(): void {
@@ -8501,7 +8512,10 @@ function groupPaySlip(people: ReturnType<typeof payWriters>): HTMLElement {
     const o = weekOfficeDraft(d);
     const raises = replaceRaises(o.raises ?? [], eligible.map(x => x.id), selected);
     setDraft(d.key, { ...o, raises }, false);
-    if (view === 'inbox') landOn('desk');
+    if (view === 'inbox') {
+      landOn('desk');
+      panelOpener = 'inbox-underpaid';
+    }
     focusAfter = 'confirm-owner';
     render();
   }
@@ -8538,11 +8552,7 @@ function groupPaySlip(people: ReturnType<typeof payWriters>): HTMLElement {
       const button = event.target;
       if (!(button instanceof HTMLButtonElement) || !button.matches(':focus-visible')) return;
       last = button;
-      const rect = button.getBoundingClientRect();
-      const top = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-      if (rect.bottom + 4 > bar.getBoundingClientRect().top || rect.top < top + 4) {
-        button.closest('li')?.scrollIntoView({ block: 'center', behavior: 'instant' });
-      }
+      keepInView(button);
     });
   }
   update();

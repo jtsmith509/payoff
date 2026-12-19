@@ -22161,7 +22161,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const bar = letter.querySelector(':is(.pay-choices, #pay-sheet):not([hidden]) .action-bar').getBoundingClientRect();
         const targets = [...letter.querySelectorAll('button')].map(b => b.getBoundingClientRect()).filter(r => r.width);
         return { fits: document.documentElement.scrollWidth <= window.innerWidth && letter.scrollWidth <= letter.clientWidth,
-          taps: targets.every(r => r.width >= 44 && r.height >= 44), visible: bar.bottom <= dock + 1 && bar.top > 0 && !document.querySelector('.week-dock .week-button')?.offsetHeight };
+          taps: targets.every(r => r.width >= 44 && r.height >= 44), visible: bar.bottom <= dock + 1 && bar.top > 0 && !document.querySelector('[data-week-button]')?.offsetHeight };
       });
       const samples = [];
       for (const [width, scheme] of [[1280, 'dark'], [320, 'light'], [390, 'dark'], [430, 'light']]) {
@@ -22215,6 +22215,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       check(/2 selected.*\+\$67 a week/.test(pending) && /Phantom Terror/.test(withdrawn) && /Sergeant Stan Yates/.test(withdrawn)
         && /withdraw/i.test(withdrawn) && cleared.draft.key === 'owner' && !cleared.draft.value.raises?.length,
       `Clear all can withdraw outstanding raises together in an open Office (${pending}, ${withdrawn})`);
+      await page.raw.waitForSelector('#confirm-owner');
+      await page.keyboard.press('Escape');
+      const back = await page.evaluate(FOCUS_PAPER);
+      check(back === 'inbox-underpaid', `Closing the open Office after Apply returns focus to the letter (${back})`);
       for (const difficulty of ['standard', 'hard']) {
         await load(closed, difficulty);
         await openPay();
@@ -22258,6 +22262,21 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         return { id: a.id, visible: r.top >= 0 && r.bottom <= document.querySelector('#pay-bar').getBoundingClientRect().top };
       });
       check(restored.id === 'pay-pick-C0031' && restored.visible, `Back restores the last row visited by keyboard on a long letter (${JSON.stringify(restored)})`);
+      // Leave a single request at the foot of the visible list. Undo brings back the week button.
+      await page.raw.click('#pay-all');
+      await page.raw.click('#pay-pick-C0027');
+      await page.evaluate(async () => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const row = document.querySelector('#pay-pick-C0027'), bar = document.querySelector('#pay-bar');
+        window.scrollBy(0, row.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 8);
+      });
+      await page.keyboard.press('Space');
+      await page.raw.waitForSelector('[data-week-button]');
+      const clear = await page.evaluate(async () => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return document.activeElement.id === 'pay-pick-C0027' && document.activeElement.getBoundingClientRect().bottom <= document.querySelector('#pay-bar').getBoundingClientRect().top;
+      });
+      check(clear, 'Undo keeps the focused name above the returning week button');
       check(!errors.length, `A pay review runs without page errors (${errors})`);
     }
     await ctx.close();
