@@ -2958,13 +2958,24 @@ function renderScreen(): void {
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
       // The results' heading is not the top of the results: the night scene and the finish picture sit above it. So that target
       // scrolls to the top of the page (below nothing but the sticky header), the finish in view, and takes focus unscrolled (proposal A).
-      if (to) setTimeout(() => { if (to.id === 'results-title') window.scrollTo({ top: 0 }); else to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }); }, 0);
+      if (to) setTimeout(() => {
+        if (to.id === 'results-title') window.scrollTo({ top: 0 });
+        else to.scrollIntoView({ block: 'nearest' });
+        to.focus({ preventScroll: true });
+      }, 0);
     } },
       file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
-        h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 13), 'Close')) :
+        h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 18), 'Close')) :
       h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
       dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day) : null) as HTMLDialogElement;
+    // Consume Escape here, before the underlying screen's shortcuts. A help card above the file gets first refusal.
+    if (file || show || world || pay) dlg.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || helpOpen()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dlg.close();
+    });
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }

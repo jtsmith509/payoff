@@ -21395,6 +21395,49 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `Sound off and the two ways out cut the show immediately at ${width} px (${JSON.stringify({ fits, cut, stopped, late, errors })})`);
     await ctx.close();
   }
+  // 336. Close a file from deep in the sheet, leaving the opener and any sheet behind it in place.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    const p = page.raw;
+    await p.waitForSelector('#home', { timeout: 60000 });
+    if (await p.$('#intro-close')) await p.click('#intro-close');
+    for (const width of [1280, 320, 390, 430]) {
+      await page.setViewportSize({ width, height: 660 });
+      if (width === 320) {
+        await p.click('#tab-roster');
+        await p.click('#talent-tab-roster');
+      }
+      const phone = width < 500;
+      if (phone) await p.click('#roster-board .phone-rows > li .pr-line');
+      const opener = phone ? '#talent-open-file' : '#tile-star';
+      await page.locator(opener).scrollIntoViewIfNeeded({ timeout: 5000 });
+      const top = () => page.$eval(opener, b => b.getBoundingClientRect().top);
+      const before = await top();
+      await p.click(opener);
+      const issues = [];
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        const pinned = await page.$eval('#file-dialog', d => {
+          const target = d.querySelector('#card-pay summary') ?? [...d.querySelectorAll('.tf-sheet button, .tf-sheet summary')].at(-1);
+          target?.focus();
+          d.scrollTop = d.scrollHeight;
+          const close = d.querySelector('#dialog-close'), b = close.getBoundingClientRect(), r = d.getBoundingClientRect();
+          return d.scrollTop > 0 && b.top >= r.top && b.top < r.top + 24 && b.right <= r.right && b.height >= 44 &&
+            b.width >= 44 && close.contains(document.elementFromPoint(b.left + 15, b.top + 15)) && d.scrollWidth <= d.clientWidth;
+        });
+        if (!pinned) issues.push(colorScheme);
+      }
+      if (width === 320 || width === 430) await p.click('#dialog-close');
+      else await page.keyboard.press('Escape');
+      await page.waitForFunction(s => !document.querySelector('#file-dialog[open]') && document.activeElement.matches(s), opener, { timeout: 3000 }).catch(() => issues.push('focus'));
+      if (phone && !await p.$('#talent-sheet[open]')) issues.push('underlying sheet');
+      if (Math.abs(before - await top()) > 1) issues.push('position');
+      check(!issues.length && !errors.length, `× Close stays in reach and closing returns to the same spot at ${width}px (${JSON.stringify({ issues, errors })})`);
+      await talentClose(page);
+    }
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
