@@ -804,7 +804,7 @@ async function championFinish(page) {
 async function scratchRun(page, { guide = false } = {}) {
   await page.click('#new-game');
   await page.click('#scenario-promotion-1952');
-  if (guide) await page.check('#guide-on');
+  if (guide) { await page.click('#advanced summary'); await page.check('#guide-on'); }
   await page.click('#start-scenario, #start-promotion');
   await page.waitForSelector('#draft-start', { timeout: 60000 });
   await page.click('#draft-start');
@@ -815,8 +815,9 @@ async function newRun(page, territory, { guide = false } = {}) {
   await page.click('#new-game');
   // New Game opens on Promotion Mode. These checks choose Road to December.
   await page.click('#scenario-road-to-december');
+  if (guide || territory !== undefined) await page.click('#advanced summary');
   if (guide) await page.check('#guide-on');
-  if (territory !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(territory)); }
+  if (territory !== undefined) await page.fill('#seed', String(territory));
   await page.click('#start-scenario, #start-promotion');
 }
 /** A reload opens the title screen; Continue resumes the game at once (BACKLOG 94), or opens its card for a save to rebuild. */
@@ -2864,6 +2865,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
+    await page.click('#advanced summary');
     const offered = !(await page.isChecked('#guide-on'));
     await page.check('#guide-on');
     await page.click('label[for="difficulty-easy"]');
@@ -8864,8 +8866,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
 
 
-  // 124. New Game's Career setup is always in view (BACKLOG 94 pass 1): the level, the philosophy, the guide and Start;
-  // the territory sits behind Advanced. Random territory picks one, says which, and the run starts there.
+  // 124. New Game leaves the level and Start in view (BACKLOG 103). The other choices sit behind Advanced.
+  // Random territory picks one, says which, and the run starts there.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -8885,9 +8887,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const started = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed);
     await ctx.close();
-    check(before['#difficulty'] && !before['#random-territory'] && before['#start-scenario, #start-promotion'] && before['#feature-style'] && before['#roster-style'] && before['#guide-on'] && !before['#seed'] && !before['#territory-choice'] && closed
-      && opened['#random-territory'] && opened['#seed'] && n >= 1 && n <= 99999 && n !== 2 && focus === 'random-territory' && after['#territory-choice'] && after['#seed'] && seed === String(n) && started === n && errors.length === 0,
-      `New Game shows the level, the philosophy, the guide and Start; Advanced holds the territory; a random territory is named and played (${JSON.stringify({ before, closed, line, focus, seed, started })})`);
+    check(before['#difficulty'] && !before['#random-territory'] && before['#start-scenario, #start-promotion'] && !before['#feature-style'] && !before['#roster-style'] && !before['#guide-on'] && !before['#seed'] && !before['#territory-choice'] && closed
+      && opened['#feature-style'] && opened['#roster-style'] && opened['#guide-on'] && opened['#random-territory'] && opened['#seed'] && n >= 1 && n <= 99999 && n !== 2 && focus === 'random-territory' && after['#territory-choice'] && after['#seed'] && seed === String(n) && started === n && errors.length === 0,
+      `New Game shows the level and Start. Advanced holds the philosophy, guide and territory. A random territory is named and played (${JSON.stringify({ before, closed, line, focus, seed, started })})`);
   }
 
   // 125. The Cards as a running order (D191), at 1280×720: the circuit and the week's dates head it, one line holds the
@@ -14027,6 +14029,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       results: !!document.querySelector('#results-screen'), home: !!document.querySelector('#home'), review: !!document.querySelector('#week-review') }));
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
+    await page.click('#advanced summary');
     await page.check('#guide-on');
     await page.click('#start-scenario, #start-promotion');
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
@@ -17691,6 +17694,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     };
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
+    await page.click('#advanced summary');
     await page.check('#guide-on');
     await page.click('#start-scenario, #start-promotion');
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
@@ -20375,9 +20379,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#settings-back');
     await page.click('#new-game');
     if (!await page.isChecked('#scenario-promotion-1952') || !await page.isDisabled('#scenario-vacant-belt') ||
-      !/1952 to January 1, 1960/.test(await page.innerText('#campaign-detail')) || !/Booker’s choice/.test(await page.innerText('#feature-style')) ||
+      !/1952 to January 1, 1960/.test(await page.innerText('#campaign-detail')) ||
       /thumb on the scale|belt is vacant/.test(await page.innerText('#campaign-detail'))) bad.push('career');
     await page.click('#advanced summary');
+    if (!/Booker’s choice/.test(await page.innerText('#feature-style'))) bad.push('philosophy');
     await page.fill('#seed', '9');
     if (/Stan/.test(await page.innerText('.feature-body .lead'))) bad.push('wrong booker');
     await page.click('#start-promotion');
@@ -21436,6 +21441,46 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       check(!issues.length && !errors.length, `× Close stays in reach and closing returns to the same spot at ${width}px (${JSON.stringify({ issues, errors })})`);
       await talentClose(page);
     }
+    await ctx.close();
+  }
+  // 337. Only difficulty up front. Advanced keeps every choice and opens on a bad territory.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const issues = [];
+    for (const width of [320, 390, 430, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.click('#new-game');
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        const ready = await page.evaluate(() => {
+          const q = s => document.querySelector(s);
+          const r = q('#advanced summary').getBoundingClientRect();
+          return !q('#advanced').open && r.height >= 44 && q('#difficulty').checkVisibility() &&
+            ['#feature-style', '#roster-style', '#guide-on', '#seed'].every(s => !q(s).checkVisibility()) &&
+            document.documentElement.scrollWidth <= innerWidth;
+        });
+        if (!ready) issues.push([width, colorScheme, 'initial']);
+      }
+      await page.click('#scenario-road-to-december');
+      if (await page.isVisible('#style-fixed') || await page.isVisible('#guide-on')) issues.push([width, 'story']);
+      await page.click('#advanced summary');
+      if (!await page.isVisible('#style-fixed')) issues.push([width, 'fixed style']);
+      await page.click('#scenario-promotion-1952');
+      await page.click('label[for="feature-style-feud"]');
+      await page.click('label[for="roster-style-develop"]');
+      await page.check('#guide-on');
+      await page.fill('#seed', '100000');
+      await page.click('#advanced summary');
+      await page.click('label[for="difficulty-easy"]');
+      if (await page.isVisible('#seed')) issues.push([width, 'unexpected reopen']);
+      await page.click('#start-promotion');
+      if (!await page.isVisible('#seed-error') || !await page.evaluate(() => document.activeElement.id === 'seed') ||
+        !await page.isChecked('#feature-style-feud') || !await page.isChecked('#roster-style-develop') ||
+        !await page.isChecked('#guide-on') || await page.inputValue('#seed') !== '100000' ||
+        !await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) issues.push([width, 'choices']);
+      await page.click('#back-to-title');
+    }
+    check(!issues.length && !errors.length, `Advanced keeps the choices out of the way until needed (${JSON.stringify({ issues, errors })})`);
     await ctx.close();
   }
   await browser.close();

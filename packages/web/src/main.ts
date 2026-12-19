@@ -3042,7 +3042,7 @@ const startsAs = (id: string): string => (id === SANDBOX.id ? PROMOTION.id : id)
 /** A launch refused by the sequel gate (Needs a win in The First Champion), said on New Game. */
 let startGate = '';
 /** New Game opens on Promotion Mode each time (D225): a storyline chosen earlier, or the demo's Road, doesn't carry over. */
-function goSetup(): void { startGate = ''; roomShort = false; chooseScenario(PROMOTION); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
+function goSetup(): void { setupError = ''; setup.open.delete('advanced'); chooseScenario(PROMOTION); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
 /**
  * The title (D120, D217, D222): the painting with the cover on its plain right side, and the menu under PAYOFF in that
@@ -3949,20 +3949,20 @@ function setupScreen(): HTMLElement[] {
         sc.goals === 'scorecard' ? sc.victory.map((v) => h('p', {}, v)) : h('ul', {}, sc.victory.map((v) => h('li', {}, v))),
         sc.schedule ? h('div', { class: 'note' }, sc.schedule.map((line) => h('div', {}, line))) : null)),
     h('div', { class: 'ng-setup' },
-      // Career setup, always in view: the level (the chosen explanation visible), the philosophy, the guide.
+      // Keep the level and its explanation in reach on every campaign.
       h('section', { class: 'career-setup stack', 'aria-labelledby': 'career-setup-title' },
         h('h4', { class: 'label', id: 'career-setup-title' }, 'Career setup'),
         h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
           h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
             h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
             h('span', {}, x.title)))),
-          DIFFICULTIES.map((x) => h('span', { class: x.id === setup.difficulty ? 'note level-description' : 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title} · ${x.description}`))),
-        STYLE_ON ? styleSetting(sc) : null,
-        sc.guide ? guideSetting() : null),
-      // The territory, behind Advanced (D189): opened by itself when the number is wrong.
+          DIFFICULTIES.map((x) => h('span', { class: x.id === setup.difficulty ? 'note level-description' : 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title} · ${x.description}`)))),
+      // Open Advanced automatically when the territory needs attention.
       h('details', { class: 'advanced', id: 'advanced', open: setupError !== '' || setup.open.has('advanced'), ontoggle: keepOpen('advanced') },
         h('summary', {}, 'Advanced'),
         h('div', { class: 'stack advanced-body' },
+          STYLE_ON ? styleSetting(sc) : null,
+          sc.guide ? guideSetting() : null,
           h('div', { class: 'territory' },
             h('button', { class: 'link', id: 'random-territory', 'aria-describedby': 'territory-choice', onclick: roll }, ic('shuffle', 13), 'Random territory'),
             h('p', { id: 'territory-choice', class: 'note', 'aria-live': 'polite', hidden: !custom }, territoryLine())),
