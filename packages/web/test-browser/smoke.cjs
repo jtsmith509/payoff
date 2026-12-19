@@ -22842,6 +22842,39 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       !(await page.$('#big-card .title-badge')) && !errors.length, 'A shorter Saturday keeps the same main event without putting the title back on it (' + errors.join() + ')');
     await ctx.close();
   }
+  // 365. Territory 19688. The live averages follow the five visible measures through keyboard picks and a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '19688');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    const read = () => page.$$eval('#draft-averages dd', xs => xs.map(x => x.textContent).join('|'));
+    const original = await read();
+    await page.click('#draft-clear');
+    check((await read()) === '—|—|—|—|—', 'Clear leaves five dashes in the draft averages');
+    const [a,b] = await page.$$eval('#draft-table input', rows => rows.slice(0, 2).map(r => r.id));
+    await page.focus('#' + a);
+    await page.keyboard.press('Space');
+    const first = await read();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    const both = await read();
+    check(first === '668|57|83|56|38' && both === '656|59|67.5|56|34.5' && await page.evaluate(id => document.activeElement.id === id, b),
+      'The first two picks give the playtest averages and leave focus on Zane (' + first + ', ' + both + ')');
+    await page.click('#draft-sort-talk');
+    await page.reload();
+    await page.click('#resume-draft');
+    await page.waitForSelector('#draft-table');
+    check((await read()) === both && !!both, 'A sorted, resumed draft keeps both picks and their averages');
+    await page.click('#' + b);
+    check((await read()) === first && !!first, 'Removing Zane restores the first pick’s ratings');
+    await page.click('#draft-booker');
+    check(!!original && (await read()) === original && !errors.length, 'The booker restores the complete draft averages');
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -1845,6 +1845,13 @@ body:has(.settings) { background: #142337; }
 .meter { width: 100%; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 4px 0 6px; }
 .meter > span { display: block; height: 100%; background: var(--accent); }
 .meter.over > span { background: var(--bad); }
+.draft-profile { display: flex; align-items: center; gap: 16px; margin-top: 4px; max-width: 660px; }
+#draft-averages { flex: 1; display: flex; justify-content: space-between; gap: 4px; margin: 0; }
+#draft-averages dt { font-weight: 600; }
+#draft-averages dd { margin: 0; font-weight: 700; color: var(--ink); }
+@media (max-width: 580px) {
+  .draft-profile { display: block; font-size: .875rem; }
+}
 .draft-table { width: 100%; }
 .draft-table th button.sort { font-weight: 700; text-decoration: none; color: inherit; padding: 0; }
 .draft-table tr.picked td { background: var(--accent-soft); }

@@ -5,7 +5,7 @@
  *
  *   pnpm --filter @payoff/web build      → packages/web/dist/payoff.html
  */
-import { build } from 'esbuild';
+import { build, transformSync } from 'esbuild';
 import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
@@ -74,7 +74,10 @@ const licences = [
 // They go ahead of the script: the title screen draws them in the first render, while the page is still being read.
 const scenes = packScenes(join(here, 'art/scenes/derived'));
 if (scenes.length > SCENE_BUDGET) throw new Error(`packed scenes are ${scenes.length} bytes, over the 1.25 MiB budget (${SCENE_BUDGET})`);
-const page = shell.replace('/* FONTS */', () => fontFaces).replace('/* UI */', () => uiCss).replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes}</script>\n<script>${js}</script>`)
+// Keep the source styles documented and the offline page within its size budget.
+const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)<\/style>/, (_, css: string) =>
+  `<style>${fontFaces}\n${transformSync(css, { loader: 'css', minifyWhitespace: true }).code}</style>`);
+const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes}</script>\n<script>${js}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
   // The painted portraits (BACKLOG 76): each head and bust as a data URL, read once by the page (src/portraits.ts).
   + `<script type="application/json" id="portrait-data">${packPortraits(join(here, 'art/portraits/derived'))}</script>\n`

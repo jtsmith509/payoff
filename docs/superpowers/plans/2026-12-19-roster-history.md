@@ -26,10 +26,10 @@ Follow AGENTS.md. No engine changes. Use civil dates, signed figures with −, r
 
 Files — `packages/web/src/roster-history.ts`, `packages/web/test/roster-history.test.ts`, `packages/web/test-browser/smoke.cjs`, `packages/web/src/main.ts` and `packages/web/src/page.html`.
 
-- [ ] Test `averages(rows, difficulty)` with empty, reordered and masked rows. Check 365 selects Zaitsev and Zane in territory 19688 and expects 656, 59, 67.5, 56 and 34.5. Cover Clear, the booker, reload and keyboard navigation.
-- [ ] Run `pnpm exec vitest run packages/web/test/roster-history.test.ts` and the numbered check. Verify failure.
-- [ ] Implement `RosterReading`, draft conversion, grade and delta formatting and a compact draft footer.
-- [ ] Verify the same tests, then commit the draft.
+- [x] Test `averages(rows, difficulty)` with empty, reordered and masked rows. Check 365 selects Zaitsev and Zane in territory 19688 and expects 656, 59, 67.5, 56 and 34.5. Cover Clear, the booker, reload and keyboard navigation.
+- [x] Run `pnpm exec vitest run packages/web/test/roster-history.test.ts` and the numbered check. Verify failure.
+- [x] Implement `RosterReading`, draft conversion, grade and delta formatting and a compact draft footer.
+- [x] Verify the same tests, then commit the draft.
 
 ## 2. The recorded roster
 

@@ -29,6 +29,7 @@ import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
+import { averages, measureName, measures, readingText } from './roster-history';
 import { draftRow, draftSides } from './draft-controls';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
@@ -3790,6 +3791,10 @@ function draftScreen(): HTMLElement[] {
   const contracts = d.contracts;
   const { spent, left } = draftBudget(pool, picks, contracts);
   const problem = draftProblem(pool, picks, contracts);
+  const profile = averages(picks.map(id => {
+    const w = pool.wrestlers[id]!;
+    return { star: w.starPower, ring: w.grades.physicality.value, talk: w.grades.storytelling.value, look: w.grades.persona.value, age: ageOf(id) };
+  }), setup.difficulty);
   const sides = draftSides(picks.map((id) => pool.wrestlers[id]!.alignment));
   const balance = `${sides.faces} face${sides.faces === 1 ? '' : 's'} · ${sides.heels} heel${sides.heels === 1 ? '' : 's'}`;
   const warnings = draftWarnings(pool, picks, sides);
@@ -3899,6 +3904,9 @@ function draftScreen(): HTMLElement[] {
       h('div', { class: 'note num draft-status', id: 'draft-status', role: 'status' },
         h('b', {}, `${n} picked · ${balance}`), ' · ', h('span', { class: left < 0 ? 'bad' : '' }, room), ' · ', h('span', { class: 'draft-weekly' }, cost),
         sample ? h('span', { class: sample.net < 0 ? 'warn' : '' }, ` · Est. ${signedDollars(sample.net)} a week`) : null,
+        h('div', { class: 'draft-profile' }, h('b', {}, 'Averages'),
+          h('dl', { id: 'draft-averages', 'aria-label': 'Roster averages' },
+            measures.map(k => h('div', {}, h('dt', {}, measureName[k]), h('dd', {}, readingText(profile, k, setup.difficulty)))))),
         problem ? h('p', { class: 'bad' }, `${Cap(problem)}.`) : null,
         warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = startId(); render(); } }, ic('back', 14), 'Back'),
