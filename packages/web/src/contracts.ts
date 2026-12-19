@@ -74,26 +74,36 @@ export function samePicks(a: RosterMoves, b: RosterMoves): boolean {
   });
 }
 
-interface Incumbent { id: string; status?: string; deal?: Terms & { worth?: number }; raisePoints?: number }
-interface Prospect { id: string; ask?: Terms }
+interface Incumbent { id: string; division?: string; status?: string; deal?: Terms & { worth?: number }; raisePoints?: number }
+interface Prospect { id: string; division?: string; ask?: Terms }
 
 /** The original Office roster precedes the signings and releases, even when revising a confirmed week. */
 export function batch(roster: readonly Incumbent[], pool: readonly Prospect[], moves: RosterMoves & { raises?: readonly string[] }) {
   const cuts = new Set(namesFor(moves, 'release')), adds = new Set(namesFor(moves, 'hire'));
   const stay = roster.filter(r => !cuts.has(r.id));
   const raises: { guarantee: number; worth: number }[] = [];
+  const divisions = new Set<string>();
+  let canBook = false;
+  const available = (division = 'men') => {
+    if (divisions.has(division)) canBook = true;
+    divisions.add(division);
+  };
   const contracts = stay.flatMap(r => {
-    if (!r.deal) return [];
     const sidelined = r.status === 'suspended' || r.status === 'away';
+    if (!sidelined) available(r.division);
+    if (!r.deal) return [];
     if (!sidelined && moves.raises?.includes(r.id) && r.raisePoints !== undefined && r.deal.worth !== undefined) {
       raises.push({ guarantee: r.deal.guarantee, worth: r.deal.worth });
       return [{ guarantee: r.deal.worth, points: r.raisePoints, sidelined }];
     }
     return [{ ...r.deal, sidelined }];
   });
-  for (const r of pool) if (adds.has(r.id) && r.ask) contracts.push({ ...r.ask, sidelined: false });
+  for (const r of pool) if (adds.has(r.id) && r.ask) {
+    available(r.division);
+    contracts.push({ ...r.ask, sidelined: false });
+  }
   const paid = contracts.filter(x => !x.sidelined);
-  return { count: stay.length + adds.size, paid, raises, points: sumPoints(contracts.map(t => t.points)),
+  return { count: stay.length + adds.size, canBook, paid, raises, points: sumPoints(contracts.map(t => t.points)),
     guarantees: paid.reduce((n, t) => n + t.guarantee, 0) };
 }
 

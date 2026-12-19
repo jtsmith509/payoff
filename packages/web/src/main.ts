@@ -6,7 +6,7 @@
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
 import { renewalRoom, sumPoints } from '@payoff/engine';
 import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
-import { fitHeldPromos, mergeHeld } from './held-cards';
+import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
@@ -1611,6 +1611,10 @@ function save(keep: ReadonlySet<string> = new Set()): boolean {
   const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}), ...(b.choose ? { choose: true } : {}), ...(b.resized ? { resized: true } : {}), ...(b.suggested?.length ? { suggested: b.suggested } : {}), ...(b.call ? { call: true as const } : {}) });
   game.build = live ? { week: builds.week, tab: cardTab, ...(builds.started ? { started: true } : {}), ...(builds.keep?.length ? { keep: [...builds.keep] } : {}), ...(builds.promos ? { promos: structuredClone(builds.promos) } : {}), ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
   if (!game.build) delete game.build;
+  if (game.world.economy?.version === 2 && heldCards?.week === game.world.week + 1 && !game.answers.owner) {
+    const { loop, big, ...rest } = heldCards;
+    game.heldCards = { ...rest, ...(loop ? { loop: kept(loop) } : {}), ...(big ? { big: kept(big) } : {}) };
+  } else delete game.heldCards;
   const data = saveText(game!);
   // Another tab saved since this one last did, whether or not it heard about it: stop rather than write over it (Codex R8).
   const prev = readAuto();
@@ -1897,6 +1901,8 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     // playtest: Continue put the whole list between the player and the bout).
     const restored = (c: NonNullable<typeof sb>['loop']): Build | undefined => c && { ...c, problems: [], fixes: [], ...(c.slots[c.active]?.wrestlers ? { listOpen: false } : {}) };
     if (sb && sb.week === saved.world.week + 1) builds = { week: sb.week, ...(sb.started ? { started: true } : {}), ...(sb.keep?.length ? { keep: [...sb.keep] } : {}), ...(sb.promos ? { promos: structuredClone(sb.promos) } : {}), ...(sb.loop ? { loop: restored(sb.loop) } : {}), ...(sb.big ? { big: restored(sb.big) } : {}) };
+    const held = saved.heldCards;
+    if (held && held.week === saved.world.week + 1) heldCards = { ...held, loop: restored(held.loop), big: restored(held.big) };
     screen = saved.verdict ? 'end' : 'play';
     afterChange();
     // A restored build must fit this week's card and roster (I121); one that doesn't is dropped, and the game goes on.
@@ -1957,6 +1963,7 @@ function resetViews(): void {
   openRow = null;
   dialogFor = null;
   builds = { week: -1 };
+  heldCards = null;
   planAsk = null;
   planAck = null;
   // A notice belongs to the career that earned it: the green receipt, the call's note and the start line don't follow a New Game
@@ -2168,7 +2175,7 @@ function afterChange(): void {
   if (step.kind !== 'decision' || step.decision.kind !== 'cards') { badMinutes.clear(); cardTab = 'loop'; openRow = null; }
   delegateOpen = false;
   if (builds.week !== game.world.week + 1) builds = { week: game.world.week + 1 };
-  if (heldCards && (heldCards.week !== game.world.week + 1 || step.kind === 'invalid' || (step.kind === 'decision' && step.decision.kind !== 'cards' && step.decision.kind !== 'owner'))) heldCards = null;
+  if (heldCards && (heldCards.week !== game.world.week + 1 || step.kind !== 'decision' || (step.decision.kind !== 'cards' && step.decision.kind !== 'owner'))) heldCards = null;
   if (heldCards && step.kind === 'decision' && step.decision.kind === 'cards') {
     cardsNotice = restoreHeld(step.decision);
     // Said on Home too (hub T5): the Office confirmed from a door off its step lands there, away from the Cards' bar.
@@ -7235,7 +7242,10 @@ function deskRoster(): { entries: OwnerRosterEntry[]; available: Set<string> } |
   const ov = lastOwnerView && lastOwnerView.calendar.week === week ? lastOwnerView : null;
   if (!ov) return null;
   const o = game!.answers.owner;
-  const hired = ov.pool.filter(x => namesFor(o, 'hire').includes(x.id)).map(x => ({ ...x, status: 'active' as const }));
+  const hired = ov.pool.filter(x => namesFor(o, 'hire').includes(x.id)).map(x => ({
+    ...x, status: 'active' as const,
+    ...(ov.pointLimit && x.ask ? { deal: { ...x.ask, endsWeek: week + PAYROLL[2].TERM, worth: x.ask.guarantee, weeksShort: 0 } } : {}),
+  }));
   const entries = [...ov.roster.filter((r) => !namesFor(o, 'release').includes(r.id) && (r.status === 'active' || r.status === 'suspended')), ...hired];
   const bv = lastBookerView && lastBookerView.week === week ? lastBookerView.view : null;
   const available = new Set(bv ? bv.roster.map((r) => r.id) : entries.filter((r) => r.status === 'active').map((r) => r.id));
@@ -7741,7 +7751,7 @@ function rosterFigures(v: OwnerView, moves: RosterMoves & { raises?: readonly st
   const weeks = range && risk.net < high ? Math.floor(v.cash / (high - risk.net)) : null;
   const summary = `${roster.count} on roster · ${pointsText(roster.points)}/${v.pointLimit} points · ${room}`
     + (range ? ` · ${guarantees} a week in guarantees` : ' · Raises pending');
-  return { count: roster.count, points: roster.points, remaining, risk, room, summary, privateRaise: !range, guarantees, net, weeks, band: low !== high };
+  return { count: roster.count, points: roster.points, canBook: roster.canBook, remaining, risk, room, summary, privateRaise: !range, guarantees, net, weeks, band: low !== high };
 }
 
 function payrollComparison(v: OwnerView, after: ReturnType<typeof rosterFigures>): HTMLElement {
@@ -7756,7 +7766,9 @@ function payrollComparison(v: OwnerView, after: ReturnType<typeof rosterFigures>
     line('Points left', pointsText(before.remaining), after.remaining < 0 ? `−${pointsText(-after.remaining)}` : pointsText(after.remaining)),
     after.privateRaise ? null : [
       line('Guarantees', before.guarantees, after.guarantees),
-      line('Est. net a week', before.net, after.net),
+      after.canBook ? line('Est. net a week', before.canBook ? before.net : '—', after.net) : null,
+    ],
+    !after.canBook ? h('p', {}, 'No match available. The shows will be cancelled unless two wrestlers in the same division can work.') : after.privateRaise ? null : [
       h('p', {}, `${dollars(v.cash)} in the bank.${after.weeks === null ? '' : ` About ${after.weeks} weeks of cash at ${after.band ? 'the higher cost' : 'that loss'}.`}`),
       h('p', {}, `Sample gate of ${dollars(sample.gate)} a night for ${sample.nights} nights. The ${sample.workers} wrestlers with the most points take ${dollars(sample.payout)} a night between them. Guarantees cover the bench too.`),
     ]);
@@ -7789,6 +7801,7 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
     ...namesFor(before, 'release').filter(id => !cuts.includes(id)).map(id => `Withdraw release · ${nameOf(id)}`)];
   const bar = actionBar({ where: 'roster', status: figures ? [
     h('b', { class: `num${figures.remaining < 0 ? ' error' : ''}`, id: 'roster-points', role: 'status' }, total),
+    !figures.canBook ? h('span', { class: 'warn' }, 'No match available. The shows will be cancelled.') :
     figures.privateRaise ? null : h('span', { class: 'num' }, `Est. ${figures.net} a week on five gates of ${dollars(figures.risk.gate)}`),
   ] : [
     hire ? undo('hire', hire) : null, release ? undo('release', release) : null,
@@ -11475,7 +11488,7 @@ function changeAnswer(key: string, reviewOrder = false): void {
  * The owner's work on the Cards, held while the Office is changed (D180): the builds and an edited card. When the Cards
  * come back, his own bouts are restored and the booker's are booked again for the new office.
  */
-let heldCards: { week: number; key: string; loop?: Build; big?: Build; draft?: WeekCards; finishEdit?: FinishEdit; proposal: WeekCards } | null = null;
+let heldCards: { week: number; loop?: Build; big?: Build; promos?: typeof builds.promos; draft?: WeekCards; finishEdit?: FinishEdit; proposal: WeekCards } | null = null;
 
 /** The Office in one line once it's set (D180): "$1.50 · no signings · budget unchanged". */
 /** The week's admission as it will run (the 0.54.0 review): Saturday's own price beside the road's when they differ. */
@@ -11534,7 +11547,11 @@ function changeOffice(): void {
   if (d.kind === 'cards') {
     const draft = game.draft?.key === d.key && game.draft.week === wk ? game.draft.value as WeekCards : undefined;
     const b = builds.week === wk ? builds : { week: wk };
-    heldCards = { week: wk, key: d.key, proposal: d.proposal, finishEdit: game.draft?.finishEdit, ...(b.loop ? { loop: b.loop } : {}), ...(b.big ? { big: b.big } : {}), ...(draft && (game.draft?.finishEdit || game.called?.week === wk || JSON.stringify(draft) !== JSON.stringify(d.proposal)) ? { draft } : {}) };
+    const promos = game.world.economy?.version === 2 ? b.promos : undefined;
+    if (promos) delete builds.promos;
+    heldCards = { week: wk, proposal: d.proposal, finishEdit: game.draft?.finishEdit, ...(promos ? { promos } : {}),
+      ...(b.loop ? { loop: b.loop } : {}), ...(b.big ? { big: b.big } : {}),
+      ...(draft && (promos || game.draft?.finishEdit || game.called?.week === wk || JSON.stringify(draft) !== JSON.stringify(d.proposal)) ? { draft } : {}) };
     if (!heldCards.loop && !heldCards.big && !heldCards.draft) heldCards = null;
   }
   focusAfter = 'price';
@@ -11552,12 +11569,14 @@ function restoreHeld(d: CardsDecision): string {
   if (c?.week === game!.world.week + 1) {
     const was = held.draft?.[c.which]?.matches.at(-1), now = game!.draft?.key === d.key ? (game!.draft.value as WeekCards)[c.which]?.matches.at(-1) : undefined;
     if (!was || !now || bookingSig(was) !== bookingSig(now)) delete game!.called;
+    else if (game!.world.economy?.version === 2) c.id = now.id;
   }
   return line;
 }
 function restoreHeldCards(d: CardsDecision): string {
   const held = heldCards!;
   heldCards = null;
+  const rosterChanges = game!.world.economy?.version === 2;
   const can = new Set(d.view.roster.map((r) => r.id));
   const works = (ids: ReadonlyArray<string | undefined>) => ids.every((x) => !x || can.has(x));
   let kept = 0, again = 0;
@@ -11587,18 +11606,39 @@ function restoreHeldCards(d: CardsDecision): string {
     });
     if (slots.some((x) => x)) { builds[which] = { ...b, slots, suggested: [], problems: [], fixes: [], choose: false }; builds.started = true; }
   }
-  if (builds.big && !builds.loop) cardTab = 'big';
-  // A call being made (BACKLOG 78) isn't a build: the player's edits to the other card are merged as before (the final review).
-  if (held.draft && (!held.loop || held.loop.call) && (!held.big || held.big.call)) {
-    // An edited card: his changed bouts stay, the ones he left as the booker had them are the booker's new ones.
-    // The promos come with the bouts, kept legal on them (the 0.66.0 iPad playtest): see held-cards.ts.
-    const merge = (mine: Card | undefined, was: Card | undefined, now: Card | undefined): Card | null => {
+  // An unfinished builder on one card mustn't swallow the completed edits on the other.
+  if (held.draft && (rosterChanges || ((!held.loop || held.loop.call) && (!held.big || held.big.call)))) {
+    const merge = (which: 'loop' | 'big'): Card | null => {
+      const mine = held.draft?.[which], was = held.proposal[which], now = d.proposal[which];
       if (!mine || !now) return now ?? null;
+      if (rosterChanges) {
+        const g = game!, filled = g.filled?.week === held.week ? g.filled.owned : undefined;
+        const r = restoreEditedCard(mine, was, now, JSON.stringify, works, {
+          owned: m => filled?.[m.id] === bookingSig(m) || (g.called?.week === held.week && g.called.id === m.id),
+          promos: held.promos?.[which],
+          rebook: (slots, promoRows) => {
+            const assist = assistOf(d, which);
+            const result = completeCard({ ...assist, promoRows }, slots, C);
+            return result.problems.length ? null : builtCardOf(d, which, keepGoing(result.slots));
+          },
+        });
+        if (r.promos) builds.promos = { ...builds.promos, [which]: r.promos };
+        if (!touched(builds[which])) {
+          if (r.slots) {
+            builds[which] = { slots: r.slots, active: Math.max(0, r.slots.indexOf(null)), pick: 'feuds', problems: [], fixes: [] };
+            builds.started = true;
+          }
+          kept += r.kept;
+          again += r.again;
+          lost.push(...r.lost.map(pair => pair.map(id => nameOf(id)).join(' vs ')));
+        }
+        return { ...r.card, matches: keepTitleLegal(r.card.kind, r.card.matches, bookingBelt(titleOf(g.world), d.view)) };
+      }
       const r = mergeHeld(mine, was, now, bookingSig, works);
       if (r) { kept += r.kept; again += r.again; }
       return r?.card ?? null;
     };
-    const loop = merge(held.draft.loop, held.proposal.loop, d.proposal.loop), big = merge(held.draft.big, held.proposal.big, d.proposal.big);
+    const loop = merge('loop'), big = merge('big');
     if (loop && (big || !d.proposal.big)) {
       const value = { ...d.proposal, loop, ...(big ? { big } : {}) };
       const edit = held.finishEdit;
@@ -11607,6 +11647,7 @@ function restoreHeldCards(d: CardsDecision): string {
       setDraft(d.key, value, false, finishEdit);
     } else return 'The new office changed who can work, so your edits to the cards didn\'t fit: the booker proposed them again.';
   }
+  if (builds.big && !builds.loop) cardTab = 'big';
   const parts = [kept ? `Your ${kept === 1 ? 'bout is' : `${kept} bouts are`} kept as you booked ${kept === 1 ? 'it' : 'them'}.` : null,
     again ? `The booker's ${again === 1 ? 'bout is' : `${again} bouts are`} booked again for the new office.` : null,
     lost.length ? `${listNames(lost)} came off: not everyone in ${lost.length === 1 ? 'it' : 'them'} can work now.` : null];
@@ -11643,7 +11684,12 @@ function receipt(): ReceiptRow[] {
   }
   // Whose each main event is (D166 polish 2): the owner's when he booked it, the booker's when he approved it as it stood.
   const ownIds = g.mine?.week === g.world.week + 1 ? g.mine.ids : null;
-  if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: ownIds ? ownIds.length > 0 : mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top${ownIds ? (ownIds.includes(cd.matches.at(-1)!.id) ? ' (you booked it)' : ' (the booker\'s, approved)') : ''}${((p) => (p ? `, ${p}` : ''))(plannedWords(cd.matches.at(-1)!))}, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`).join(' · ') });
+  if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: ownIds ? ownIds.length > 0 : mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => {
+    const main = cd.matches.at(-1);
+    const night = cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday';
+    if (!main) return `${Cap(night)} cancelled`;
+    return `${night}: ${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])} on top${ownIds ? (ownIds.includes(main.id) ? ' (you booked it)' : ' (the booker\'s, approved)') : ''}${((p) => (p ? `, ${p}` : ''))(plannedWords(main))}, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`;
+  }).join(' · ') });
   if (a.broadcast && g.world.tv) {
     const b = a.broadcast;
     const bouts = airedBouts({ bout: b.matchId, second: b.second ?? null }).flatMap(id => {
@@ -13897,6 +13943,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   };
   const approvalBlocked = rules.blocked;
   const approve = (run: boolean) => (run ? cardsApproval(d, cards).run : () => { if (approvalBlocked()) return; prefetchHeads(latest().big?.matches.at(-1)?.wrestlers); approvingCards = true; try { answer((a) => ({ ...a, cards: latest() })); } finally { approvingCards = false; } });
+  if (!latest().loop.matches.length && !latest().big?.matches.length) {
+    deskBar = { where: 'cards', status: null, actions: [
+      h('button', { id: 'approve-cards', onclick: approve(false) }, 'Review changes'),
+      h('button', { class: 'primary', id: 'find-wrestlers', onclick: () => { talentTab = 'free'; openFile('roster'); } }, 'See free agents'),
+    ] };
+    return h('p', { class: 'msg warn', id: 'no-matches' },
+      'No match available. The shows will be cancelled unless two wrestlers in the same division can work.');
+  }
   const tabs = latest().big ? h('div', { class: 'tabs card-tabs' }, (['loop', 'big'] as const).map((which) => {
     const cd = cardOf(which), over = timeOf(cd).over;
     return h('button', { id: `card-tab-${which}`, class: 'tab', 'aria-pressed': String(active === which), 'aria-controls': `${which}-card`, onclick: () => { cardTab = which; render(); } },
@@ -14021,7 +14075,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const big = latest().big;
     // The bar's two buttons say the week's two ways (D166 polish 2); the first-week guide explains the hand-off (D183).
     // The booker's reasons and the crowds' figures sit in the card's Forecast details, his note on a town by the bout it's about (D191).
-    const art = big ? showArt(big.kind, big.matches.at(-1)!.wrestlers, 'week') : null, ends = plannedEnds();
+    const art = big?.matches.length ? showArt(big.kind, big.matches.at(-1)!.wrestlers, 'week') : null, ends = plannedEnds();
     return art || ends ? h('section', { class: 'week-choice', id: 'week-choice', 'aria-label': 'This week\'s cards' }, art, ends) : null;
   };
   // The card on screen, built first: a card being built sets the builder's bar.

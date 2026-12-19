@@ -43,3 +43,11 @@ describe('Points in the Office', () => {
     expect(draftValueOk('owner', { ...o, extraReleases: [null] })).toBe(false);
   });
 });
+
+it('requires a pair in the same division to quote gates after a release', () => {
+  const moves = { hire: null, release: null };
+  const mixed = [{ ...roster[0]!, division: 'men' }, { ...roster[1]!, division: 'women' }];
+  expect(batch(mixed, [], moves).canBook).toBe(false);
+  expect(batch(roster, [], { ...moves, release: 'a', extraReleases: ['b'] }).canBook).toBe(false);
+  expect(batch(mixed, pool, { ...moves, hire: 'd' }).canBook).toBe(true);
+});

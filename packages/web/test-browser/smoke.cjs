@@ -691,7 +691,7 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     const recap = await page.textContent('#recap');
     // The sandbox's station (D174): its offer is answered at the Office; decline it and play on.
     if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(recap)) { await toWeek(page); await takeRenewals(page); await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
-    if (!/December's budget is committed|is the new champion|is vacant/.test(recap)) return;
+    if (!/December's budget is committed|is the new champion|is vacant|cash is down to|your roster is down to/.test(recap)) return;
   }
 }
 /** The Books at the end of a written season (Version 228): the scenario played ahead to its year review, then the Books. */
@@ -4653,7 +4653,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       stop = await page.textContent('#recap');
       // The sandbox's station (D174): decline its offer at the Office and play on.
       if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(stop)) { await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
-      if (!/is the new champion|is vacant/.test(stop)) break;
+      if (!/is the new champion|is vacant|cash is down to|your roster is down to/.test(stop)) break;
     }
     const at40 = await page.textContent('.tb-when');
     await playAheadTo(page);
@@ -22578,6 +22578,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         return joined.every(has) && left.every(id => !has(id));
       }, { joined: [o.hire, ...o.extraHires], left: [o.release, ...o.extraReleases] });
       check(listed, 'Both new names are on this week’s roster and both releases are off it');
+      await contractsView(page);
+      const deals = await page.evaluate(ids => ids.map(id => document.getElementById('roster-board-tr-' + id)?.textContent ?? ''), [o.hire, ...o.extraHires]);
+      check(deals.every(text => /pts/.test(text)), 'Both approved signings show the agreed contract before the week runs');
     }
     await ctx.close();
   }
@@ -22663,12 +22666,71 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(/Bookings to change/.test(text) && /Loop/.test(text) && /Jan\. 1/.test(text), 'A mid-card change dates the new roster and names the affected booking');
     await page.raw.click('#roster-apply');
     await page.raw.waitForSelector('#confirm-owner');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
     await page.raw.click('#confirm-owner');
     await page.waitForSelector('#loop-card.builder, #approve-cards');
     const g = await saved(page);
     const slots = g.build?.loop?.slots ?? [];
     check(slots[0]?.locked && slots[0]?.wrestlers?.join() === keep.wrestlers.join() && !slots[1] && !errors.length,
       'Releasing the second pair leaves the first bout locked and opens the affected slot');
+    await ctx.close();
+  }
+  // 360. Even the last available pairing can be broken up before a Saturday.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    const ids = await page.$$eval('[id^="row-release-"]', rows => rows.map(b => b.id));
+    for (const id of ids.slice(1)) await page.raw.click('#' + id);
+    const bar = await page.textContent('#roster-bar');
+    check(/no match/i.test(bar) && !/Est\./.test(bar), 'With only one wrestler left, the sample gate gives way to a shortage warning');
+    await page.raw.click('#roster-review');
+    await page.raw.click('#roster-apply');
+    await page.raw.waitForSelector('#confirm-owner');
+    await page.raw.click('#confirm-owner');
+    await page.raw.click('#tab-card');
+    await page.waitForTimeout(250);
+    const empty = await page.raw.$('#no-matches');
+    check(empty && !errors.length, 'A cancelled card can be opened without a main event (' + errors.join() + ')');
+    if (empty) {
+      await page.raw.click('#approve-cards');
+      await page.waitForSelector('#receipt');
+      check(/cancel/i.test(await page.textContent('#receipt')) && !errors.length, 'The review records the cancellation and keeps the Office available for changes');
+    }
+    await ctx.close();
+  }
+  // 361. Editing two bouts before a release keeps the unaffected change on a completed card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    const [a,b] = await plainBouts(page);
+    await page.fill('#loop-' + a + '-minutes', '5');
+    await page.fill('#loop-' + b + '-minutes', '6');
+    const matches = (await saved(page)).draft.value.loop.matches;
+    const drop = matches.find(m => m.id === a).wrestlers[0], keep = matches.find(m => m.id === b);
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    await page.raw.click('#row-release-' + drop);
+    await page.raw.click('#roster-review');
+    await page.raw.click('#roster-apply');
+    await page.raw.waitForSelector('#confirm-owner');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#loop-card.builder, #approve-cards');
+    const g = await saved(page);
+    const proposed = g.build?.loop?.slots ?? g.draft?.value?.loop?.matches ?? [];
+    check(proposed.some(m => m?.wrestlers?.join() === keep.wrestlers.join() && m.minutes === 6) &&
+      !proposed.some(m => m?.wrestlers?.includes(drop)) && !g.heldCards && !errors.length, 'The other edited match keeps its wrestlers and minutes after a release');
     await ctx.close();
   }
   await browser.close();
