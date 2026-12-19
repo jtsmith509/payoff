@@ -79,7 +79,7 @@ function trend(points: RecordPoint[], key: Measure, level: Difficulty): HTMLElem
 }
 
 type Fold = (id: string, summary: string, children: Child[]) => HTMLElement;
-function archive(history: RosterHistory, now: RosterReading, first: Line, fold: Fold): HTMLElement {
+function archive(history: RosterHistory, now: Line, first: Line, fold: Fold): HTMLElement {
   const { featured, months, level } = history;
   const through = months.at(-1), n = featured.length;
   const closes = months.filter(x => calendarWeek(x.week).weekOfYear === 52);
@@ -87,11 +87,11 @@ function archive(history: RosterHistory, now: RosterReading, first: Line, fold: 
   return fold('roster-history', 'Roster history and who headlines', [
     h('h3', {}, 'Who headlines'),
     n ? [
-      table('Who headlines', level, [current(now), { key: 'featured', label: bill, reading: featuredReading(history) }]),
+      table('Who headlines', level, [now, { key: 'featured', label: bill, reading: featuredReading(history) }]),
       h('ul', { class: 'avg-bill' }, [...featured].reverse().map(x => h('li', {},
         h('span', { class: 'note' }, dateLong(nightDate(x.week, x.day))), h('b', {}, x.a + ' vs ' + x.b)))),
       h('p', { class: 'note' }, 'Each main event counts once, with the Office estimates from that week. A repeat on the same loop counts once.'),
-    ] : h('p', { class: 'note' }, 'No main events yet.'),
+    ] : h('p', { class: 'note' }, 'No main events recorded yet.'),
     h('h3', {}, 'Month by month'),
     through ? [
       h('p', { class: 'note' }, `From the first record through ${dateLong(saturdayOf(through.week))}. Each line has its own scale.`),
@@ -104,14 +104,15 @@ function archive(history: RosterHistory, now: RosterReading, first: Line, fold: 
       { key: 'close', label: yearName(calendarWeek(x.week).year) + ' · ' + x.reading.count, reading: x.reading },
       change(first.reading, x.reading),
     ])])] : null,
-    h('p', { class: 'note' }, 'The Office counts every regular, including anyone away. Visitors sit out of the averages. Scouting, development and roster changes can all move the figures.'),
+    h('p', { class: 'note' }, 'Roster averages count every regular, including anyone away. A visiting headliner counts only in the main event figures. Scouting, development and roster changes can all move the figures.'),
   ]);
 }
 
-export function profilePanel(history: RosterHistory, start: number, date: Date, now: RosterReading, next: RosterReading | null, fold: Fold): HTMLElement {
+export function profilePanel(history: RosterHistory, start: number, date: Date, now: RosterReading, next: RosterReading | null, fold: Fold, closed: boolean): HTMLElement {
   const first = opening(history, start);
+  const latest = closed ? { key: 'close', label: 'Closing · ' + now.count, reading: now } : current(now);
   return h('section', { class: 'avg-block', id: 'roster-profile' },
     h('div', { class: 'avg-heading' }, h('h3', {}, 'Roster averages'), h('span', { class: 'note' }, 'Office estimates since ' + dateLong(date))),
-    table('Roster averages', history.level, [first, current(now), change(first.reading, now), ...(next ? [proposed(next)] : [])]),
-    archive(history, now, first, fold));
+    table('Roster averages', history.level, [first, latest, change(first.reading, now), ...(next ? [proposed(next)] : [])]),
+    archive(history, latest, first, fold));
 }

@@ -85,24 +85,34 @@ interface ResultNight {
 }
 
 /** Read the completed week with the Office's existing observations, without creating estimates or drawing again. */
-export function recordRosterWeek(history: RosterHistory, world: World, nights: readonly ResultNight[]): RosterHistory {
-  const { week, promotion } = world;
-  if (!promotion || week < history.first.week || week <= Math.max(history.months.at(-1)?.week ?? 0, history.featured.at(-1)?.week ?? 0)) return history;
-  const owner = promotion.staff.owner, index = estimateIndex(world.estimates);
-  const ratings = (id: string): Ratings => {
+function weeklyRatings(world: World) {
+  const { week } = world;
+  const owner = world.promotion?.staff.owner, index = estimateIndex(world.estimates);
+  return (id: string): Ratings => {
     const w = world.wrestlers[id], person = world.characters[id];
     const read = (key: 'physicality' | 'storytelling' | 'persona') => {
+      if (!owner) return null;
       const record = index.get(estimateKey(owner.id, id, key));
       return w && record ? estimateValue(w.grades[key].value, record, owner.grades.talentEvaluation / 100) : null;
     };
     return { star: w?.starPower ?? null, age: person ? Math.floor(ageAt(person, week)) : null,
       ring: read('physicality'), talk: read('storytelling'), look: read('persona') };
   };
+}
+
+export function closingReading(world: World, level: Difficulty, ratings = weeklyRatings(world)): RosterReading {
+  const regulars = (world.promotion?.roster ?? []).filter(id => !world.wrestlers[id]?.attraction);
+  return averages(regulars.map(ratings), level);
+}
+
+export function recordRosterWeek(history: RosterHistory, world: World, nights: readonly ResultNight[]): RosterHistory {
+  const { week, promotion } = world;
+  if (!promotion || week < history.first.week || week <= Math.max(history.months.at(-1)?.week ?? 0, history.featured.at(-1)?.week ?? 0)) return history;
+  const ratings = weeklyRatings(world);
   const { level } = history;
   let months = history.months;
   if (monthEnd(week)) {
-    const rows = promotion.roster.filter(id => !world.wrestlers[id]?.attraction).map(ratings);
-    months = [...months, { week, reading: averages(rows, level) }];
+    months = [...months, { week, reading: closingReading(world, level, ratings) }];
   }
   // Walk back so the last actual date of a repeat gets the billing, including after a substitution.
   const seen = new Set<string>(), added: Billing[] = [];
@@ -122,7 +132,7 @@ export function recordRosterWeek(history: RosterHistory, world: World, nights: r
 /** This page-only record can be dropped independently of a playable save. */
 export function readRosterHistory(raw: unknown, week: number, start: number, level: Difficulty): RosterHistory | undefined {
   const h = raw as RosterHistory | undefined;
-  if (!h || h.level !== level || !Array.isArray(h.months) || h.months.length > 96 || !Array.isArray(h.featured) || h.featured.length > 4) return;
+  if (!h || h.level !== level || !Array.isArray(h.months) || h.months.length > Math.floor(week / 4) || !Array.isArray(h.featured) || h.featured.length > 4) return;
   const valid = (r: Ratings) => !!r && measures.every(k => {
     const v = r[k];
     return v === null || (Number.isFinite(v) && v >= 0 && (banded(k, level) ? Number.isInteger(v) && v < LETTER_BANDS.length : v <= (k === 'star' ? 10000 : 100)));

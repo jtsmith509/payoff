@@ -31,7 +31,7 @@ import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { h, type Child } from './dom';
 import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
-import { averages, measureName, measures, officeReading, readingText, recordRosterWeek, startHistory } from './roster-history';
+import { averages, closingReading, measureName, measures, officeReading, readingText, recordRosterWeek, startHistory } from './roster-history';
 import { draftRow, draftSides } from './draft-controls';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
@@ -2153,7 +2153,7 @@ function afterChange(): void {
     const s = stepWeek(game.world, C, rest);
     if (s.kind === 'decision' && s.decision.kind === 'owner') { lastOwnerView = s.decision.view; for (const r of [...s.decision.view.roster, ...s.decision.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
   }
-  if (!game.rosterHistory && lastOwnerView?.calendar.week === game.world.week + 1) {
+  if (!game.verdict && !game.rosterHistory && lastOwnerView?.calendar.week === game.world.week + 1) {
     game.rosterHistory = startHistory(lastOwnerView, game.world, level());
   }
   if (game.draft && (step.kind !== 'decision' || step.decision.key !== game.draft.key)) game.draft = null;
@@ -7760,7 +7760,7 @@ function rosterFigures(v: OwnerView, moves: RosterMoves & { raises?: readonly st
 }
 
 function payrollComparison(v: OwnerView, after: ReturnType<typeof rosterFigures>): HTMLElement {
-  const before = rosterFigures(v, { hire: null, release: null });
+  const before = rosterFigures(v, game!.answers.owner ?? choices([], []));
   const sample = after.risk;
   const line = (label: string, from: string | number, to: string | number) =>
     h('div', { class: 'roster-compare num' }, h('span', {}, label), h('span', {}, from), h('b', {}, to));
@@ -7769,7 +7769,7 @@ function payrollComparison(v: OwnerView, after: ReturnType<typeof rosterFigures>
     line('Roster', before.count, after.count),
     line(`Points of ${v.pointLimit}`, pointsText(before.points), pointsText(after.points)),
     line('Points left', pointsText(before.remaining), after.remaining < 0 ? `−${pointsText(-after.remaining)}` : pointsText(after.remaining)),
-    after.privateRaise ? null : [
+    before.privateRaise || after.privateRaise ? null : [
       line('Guarantees', before.guarantees, after.guarantees),
       after.canBook ? line('Est. net a week', before.canBook ? before.net : '—', after.net) : null,
     ],
@@ -7924,6 +7924,8 @@ function talentScreen(): HTMLElement {
   const rows = rosterRows();
   const d = officeStep(), office = d?.view ?? lastOwnerView;
   const approved = game!.answers.owner;
+  const { rosterHistory, world, verdict, scenario } = game!;
+  const reading = !rosterHistory ? null : verdict ? closingReading(world, level()) : office && officeReading(office, world, level(), approved);
   const base = d ? weekOfficeDraft(d) : approved && !stepBefore('owner') && screen === 'play' ? ownerDraftOf(approved) : null;
   const moves = base && (pendingRoster?.moves ?? choices(namesFor(base, 'hire'), namesFor(base, 'release')));
   const o = d && base && moves ? withMoves(base, moves) : null;
@@ -8141,10 +8143,10 @@ function talentScreen(): HTMLElement {
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
       : base ? null : stepBefore('owner') ? stepElsewhere('office', 'talent') : h('p', { class: 'note', id: 'talent-week' }, 'The Office is closed.'),
     talentTab === 'roster' && rows ? h('p', { class: 'note talent-week', id: 'talent-panel-summary' }, rosterTotals(rows)) : null,
-    talentTab !== 'other' && game!.rosterHistory && office ? profilePanel(
-      game!.rosterHistory, game!.scenario.startWeek, openDate(game!.rosterHistory.first.week), officeReading(office, game!.world, level(), approved),
-      moves && !samePicks(moves, approved ?? choices([], [])) ? officeReading(office, game!.world, level(), moves) : null,
-      detailsBox) : null,
+    talentTab !== 'other' && rosterHistory && reading ? profilePanel(
+      rosterHistory, scenario.startWeek, openDate(rosterHistory.first.week), reading,
+      !verdict && office && moves && !samePicks(moves, approved ?? choices([], [])) ? officeReading(office, world, level(), moves) : null,
+      detailsBox, !!verdict) : null,
     talentMain(body), base && moves && office ? rosterBar(office, base, moves, al?.charges) : null);
   /**
    * The table with its views, and the selected wrestler (audit pass 3): beside the table on a wide screen, as a full-width

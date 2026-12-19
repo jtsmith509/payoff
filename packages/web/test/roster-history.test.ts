@@ -58,6 +58,11 @@ describe('The promotion’s record', () => {
     expect(recordRosterWeek(h, world(416), [])).toEqual(h);
     expect(readRosterHistory(JSON.parse(JSON.stringify(h)), 416, 1, 'easy')).toEqual(h);
   });
+  it('preserves a sandbox history past eight years', () => {
+    let history = first();
+    for (let week = 1; week <= 420; week++) history = recordRosterWeek(history, world(week), []);
+    expect(readRosterHistory(history, 420, 1, 'easy')?.months).toHaveLength(97);
+  });
   it('counts a road replacement, the last repeat and Saturday, dropping the oldest event after four', () => {
     let h = recordRosterWeek(first(), world(1), [night('Tue', 'a', 'b'), night('Wed', 'c', 'b'), night('Fri', 'b', 'a'),
       { day: 'Thu', kind: 'loop', matches: [] }, night('Sat', 'b', 'a')]);
