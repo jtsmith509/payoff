@@ -22266,14 +22266,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.raw.click('#pay-all');
       await page.raw.click('#pay-pick-C0027');
       await page.evaluate(async () => {
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
         const row = document.querySelector('#pay-pick-C0027'), bar = document.querySelector('#pay-bar');
         window.scrollBy(0, row.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 8);
       });
       await page.keyboard.press('Space');
       await page.raw.waitForSelector('[data-week-button]');
       const clear = await page.evaluate(async () => {
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
         return document.activeElement.id === 'pay-pick-C0027' && document.activeElement.getBoundingClientRect().bottom <= document.querySelector('#pay-bar').getBoundingClientRect().top;
       });
       check(clear, 'Undo keeps the focused name above the returning week button');
