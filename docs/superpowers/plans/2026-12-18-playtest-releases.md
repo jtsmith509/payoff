@@ -2,7 +2,7 @@
 
 **Proposed order for owner review · December 18, 2026**
 
-[Backlog](../../BACKLOG.md#101-art-direction-for-the-whole-game-raised-2026-12-18) 101–113, plus 89 and 100. Main is at Version 238 (I371). Version 239 has its own branch and listening set. All later numbers are provisional. Each release still needs its own design and approval before code.
+[Backlog](../../BACKLOG.md#101-art-direction-for-the-whole-game-raised-2026-12-18) 101–113, plus 89 and 100. Versions 239 (I372) and 240 (I373) have shipped. Later numbers are provisional and each release needs its own design and approval before code.
 
 **First, let the player make a decision and see what it did.** Fix the controls, put the undercard in the paper and give the promoter a running picture of the roster. Those improvements will help a player judge the cost and value of new signings. Review the existing art alongside that work using the approved direction below.
 
@@ -10,7 +10,7 @@
 
 | Version | Backlog | What the player gets | Why here |
 | --- | --- | --- | --- |
-| 239 | 89, 100 C05 | Clearer counts, bells, impacts and crowd reactions. | Already built and tested on the sound branch. Wait for the owner's listening approval before shipping. |
+| 239 | 89, 100 C05 | Clearer counts, bells, impacts and crowd reactions. | The owner approved the listening set on December 18. |
 | 240 | 102–105 | Esc and a visible ×, simpler setup, arrow keys and side totals in the draft, warnings above the bout. | Frequent obstacles with small fixes. Keep the existing booking and hiring rules for this pass. |
 | 241 | 107 | A short match report for every bout, with a compact road summary and each town's results. | The next booking decision depends on knowing how the last card went. Use the evidence already available first. |
 | 242 | 104, 106 | Live draft averages that carry into the Roster, with an opening comparison. | Establish what the promotion looks like before changing who can sign and how much they cost. |

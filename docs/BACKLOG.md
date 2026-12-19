@@ -1265,27 +1265,27 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 102. Close a file from anywhere in it (raised 2026-12-18)
 
-**Status:** raised. In the Talent File, scroll to Picture cards, Recent results or Pay and the close button goes out of sight. The owner also reported trouble closing with Esc. Check 89 covers Escape from the heading. See 29 and 61.
+**Status:** shipped in Version 240 (I373). × Close stays at the upper right down to Pay. Escape and Close return to the opener on Home or in the scrolled Roster sheet. The same header serves Show Files, pay envelopes and world cards. Checks 89 and 336.
 
-**Open:** Keep × visible at the upper right. Esc and the button should close the frontmost window and return focus to the opener with the player's place intact. Reproduce from Home in Safari as well as from the Roster. Check other windows that share the file header.
+**Open:** Confirm the original Home case on a Mac running Safari. The automated check passed in Chromium and Playwright WebKit.
 
 ## 103. Start with difficulty (raised 2026-12-18)
 
-**Status:** raised. New Game shows several setup choices before the player can get to the draft. See 98 and 99.
+**Status:** shipped in Version 240 (I373). New Game starts with difficulty and its description. Advanced holds the philosophy, roster preferences, guide and territory. It keeps choices and reveals a bad territory. The story, goals and start action stay outside it. Checks 16, 124, 247 and 337.
 
-**Open:** Keep difficulty and its short description in view. Put booking philosophy, roster preferences, the first-week guide and territory controls together under Advanced, closed by default. Keep the story, goals and start action visible. Preserve selections and open the section on an invalid territory.
+**Open:** None for this playtest item. Play Demo keeps its own guide choice.
 
 ## 104. Draft by keyboard and see both sides (raised 2026-12-18)
 
-**Status:** raised. Up and Down do not move through the draft. The player has to count faces and heels by hand. See 61.
+**Status:** shipped in Version 240 (I373). Up and Down follow the displayed order. Home and End jump to either end. Space changes a pick. The footer keeps both sides, allowance, weekly cost, problems and advice in view through every change and on resume. Checks 49, 126 and 338.
 
-**Open:** Move through the displayed order with the arrows, toggle with Space and keep focus visible above the bottom bar. Show live heel and face totals even while scrolling or below the minimum. Update on each pick, removal, Clear and the booker's picks. Keep the allowance or payroll and any warnings visible.
+**Open:** None for navigation and side counts. Draft averages and career comparisons remain in 106.
 
 ## 105. See the warning before locking the bout (raised 2026-12-18)
 
-**Status:** raised. In the fifth bout, Ken Harlan and Hank Rourke drew a two-faces warning below the finish and time controls. A player could lock the bout without seeing it.
+**Status:** shipped in Version 240 (I373). Current warnings stay high in the editor through the winner, finish and time choices. Blocking problems come first and advice allows a lock. Check 339 uses Ken Harlan and Hank Rourke in the fifth bout and corrects the pairing.
 
-**Open:** Show current warnings high in the editor, visible without scrolling as soon as the choice triggers them. Keep them visible through changes of winner, finish and time. Clear resolved warnings. Give blocking problems first place and keep the distinction between advice and a block. See 61, 97 and 100.
+**Open:** None for this playtest item. Keep both October 25 drafts under 100.
 
 ## 106. The promotion's character, from the first pick onward (raised 2026-12-18)
 
