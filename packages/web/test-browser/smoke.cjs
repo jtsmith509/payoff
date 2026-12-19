@@ -18787,7 +18787,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && detour.checked === 'scenario-road-to-december' && detour.title === 'Road to December' && detour.noList && errors.length === 0,
       `New Game opens on Promotion Mode with the feature list, Championships not yet open, The Vacant Belt locked (${JSON.stringify({ zero, detour, errors })})`);
     // A First Champion win in the record: the row reads earned, and The Vacant Belt can be chosen and started.
-    await page.evaluate(() => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: { 'first-champion': { story: 'first-champion', at: Date.UTC(2026, 11, 17), difficulty: 'standard', rulesVersion: 'x' } } })));
+    // The earned date is local to the browser. Midnight UTC is still the previous day in the Americas.
+    await page.evaluate(() => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: { 'first-champion': { story: 'first-champion', at: new Date(2026, 11, 17).getTime(), difficulty: 'standard', rulesVersion: 'x' } } })));
     await page.reload();
     await page.click('#new-game');
     const earned = await page.evaluate(() => {
