@@ -1300,15 +1300,15 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 108. Let the promoter overspend (raised 2026-12-18)
 
-**Status:** raised. The owner wants a hard limit on committed points and the freedom to carry too many wrestlers, pay large guarantees and payoffs, lose money and fold. In the playtest Frank Carver's $26 and 1.14 points were out of reach with $44,305 in cash because the separate opening allowance was spent. See 70, 88 and D156–157.
+**Status:** Shipped in Version 246 (I379). New Promotion Mode careers start with $50,000. Draft ten or more, with fourteen recommended. All contracts share a 75-point limit. A point pays 1% of the ticket gate on a night worked. Guarantees cover the bench. The draft and roster show the cost and a sample week before the promoter commits. See [roster trials](ROSTER-REPORT.md), 70, 88 and D156–157.
 
-**Open:** Revisit the draft ceiling of 18 and the $35,000 allowance through week eight. Show committed and remaining points, weekly guarantees, what a gate would pay out and the risk to cash before signing. Decide the point value, cap, renewal and release rules and opening economics. Today's points divide a pool. A percentage of the gate per point and a 75-point ceiling are proposals.
+**Open:** Watch how often crowded promotions fold in play. The initial tuning used 30 territories, with the computer free to cut costs after the draft. Stories and existing careers keep their terms.
 
 ## 109. Sign and release straight from the roster (raised 2026-12-18)
 
-**Status:** partly shipped in Version 245 (I378, item 114). The rows on Your roster and Free agents now have Release and Sign. Review them together, including any affected bookings, and undo either choice. The owner kept one signing and one release a week for this release. See 88, 97, 106 and 108.
+**Status:** Shipped in Versions 245 (I378) and 246 (I379). Sign and release several wrestlers in one review on the new terms. Filter free agents by side, availability, points and guarantee. See the effective dates, the new payroll and the bookings that need repair. Apply to the Office and confirm once. See 88, 97, 106, 108 and 114.
 
-**Open:** Allow several signings and releases together under the new rules in 108. Check that every new signing can work the upcoming card, keep unaffected bookings intact and give a clear effective date once a show has run. Consider better filters and a wider rotating market.
+**Open:** The wider rotating market and rival promotions remain in 88. The promoter's roster averages and changes over time belong to 106.
 
 ## 110. Faces that belong in the action (raised 2026-12-18)
 
@@ -1336,9 +1336,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 114. Handle several decisions without losing your place (raised 2026-12-18)
 
-**Status:** shipped in Versions 244 (I377) and 245 (I378). “About our pay” keeps several raises on one letter with a weekly total. Contracts due keeps each negotiation on its memo with the other terms, answers and payroll change in view. Mark one signing and one release from the lists, see the weekly cost and review both choices before sending them to the Office. Back keeps the player's place. See the [design](superpowers/specs/2026-12-19-contracts-design.md), I352, I370 and 109.
+**Status:** Shipped in Versions 244 (I377), 245 (I378) and 246 (I379). “About our pay” keeps several raises on one letter. Contracts due keeps the terms and answers together. The roster review handles several signings and releases for new promotions and one of each on the older rules. See the [design](superpowers/specs/2026-12-19-contracts-design.md), I352, I370 and 109.
 
-**Open:** The pay letter, renewals, signings and releases are complete for the current rules. The points limit, payroll risk and several signings or releases a week remain under 108 and 109.
+**Open:** Complete for raises, renewals, signings and releases. See 108 for the balance follow-up.
 
 **Playtest:** On Easy, start with the Office closed. Select The Phantom Terror (+$25), Sailor Elmer Tully (+$20) and Sergeant Stan Yates (+$42). The total should read +$87 a week. Undo Tully's raise and check for +$67. Review the two remaining raises together without reopening the letter or losing the current row on phone or desktop.
 
