@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost } from '../src/underpay-copy';
+import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from '../src/underpay-copy';
 
 const dollars = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
 const base = { atOffice: true, canRaise: true, active: true, leaving: false, endsWeek: 40, week: 10, clearWeeks: 4, payAbove: true };
@@ -65,6 +65,12 @@ it('the help card explains a raise', () => {
 
 describe('a dressing room letter', () => {
   const offers = [{ worth: 10000, guarantee: 7500 }, { worth: 8500, guarantee: 6500 }, { worth: 9200, guarantee: 5000 }];
+  it('carries the same raise amounts into a roster estimate without giving away the cost', () => {
+    expect(raiseRange('standard', offers)).toEqual({ low: 4500, high: 13000 });
+    expect(raiseRange('easy', offers)).toEqual({ low: 8700, high: 8700 });
+    expect(raiseRange('hard', offers)).toBeNull();
+    expect(raiseRange('hard', [])).toEqual({ low: 0, high: 0 });
+  });
   it('totals only the names still selected', () => {
     expect(weeklyRaiseCost('easy', offers, dollars)).toBe('+$87 a week');
     expect(weeklyRaiseCost('easy', [offers[0]!, offers[2]!], dollars)).toBe('+$67 a week');

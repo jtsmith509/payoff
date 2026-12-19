@@ -81,15 +81,19 @@ interface Prospect { id: string; ask?: Terms }
 export function batch(roster: readonly Incumbent[], pool: readonly Prospect[], moves: RosterMoves & { raises?: readonly string[] }) {
   const cuts = new Set(namesFor(moves, 'release')), adds = new Set(namesFor(moves, 'hire'));
   const stay = roster.filter(r => !cuts.has(r.id));
+  const raises: { guarantee: number; worth: number }[] = [];
   const contracts = stay.flatMap(r => {
     if (!r.deal) return [];
-    const deal = moves.raises?.includes(r.id) && r.raisePoints !== undefined && r.deal.worth !== undefined
-      ? { guarantee: r.deal.worth, points: r.raisePoints } : r.deal;
-    return [{ ...deal, sidelined: r.status === 'suspended' || r.status === 'away' }];
+    const sidelined = r.status === 'suspended' || r.status === 'away';
+    if (!sidelined && moves.raises?.includes(r.id) && r.raisePoints !== undefined && r.deal.worth !== undefined) {
+      raises.push({ guarantee: r.deal.guarantee, worth: r.deal.worth });
+      return [{ guarantee: r.deal.worth, points: r.raisePoints, sidelined }];
+    }
+    return [{ ...r.deal, sidelined }];
   });
   for (const r of pool) if (adds.has(r.id) && r.ask) contracts.push({ ...r.ask, sidelined: false });
   const paid = contracts.filter(x => !x.sidelined);
-  return { count: stay.length + adds.size, paid, points: sumPoints(contracts.map(t => t.points)),
+  return { count: stay.length + adds.size, paid, raises, points: sumPoints(contracts.map(t => t.points)),
     guarantees: paid.reduce((n, t) => n + t.guarantee, 0) };
 }
 

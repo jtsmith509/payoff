@@ -40,5 +40,6 @@ describe('Points in the Office', () => {
     expect(draftValueOk('owner', o)).toBe(true);
     expect(draftValueOk('owner', { ...o, extraHires: ['d'] })).toBe(false);
     expect(draftValueOk('owner', { ...o, extraReleases: [3] })).toBe(false);
+    expect(draftValueOk('owner', { ...o, extraReleases: [null] })).toBe(false);
   });
 });

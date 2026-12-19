@@ -300,7 +300,7 @@ function cardOk(c: unknown): boolean {
 function validMoves(v: Record<string, unknown>): boolean {
   const names = new Set<string>();
   for (const [first, more] of [[v.hire, v.extraHires], [v.release, v.extraReleases]]) {
-    if (more !== undefined && (!isArr(more) || !isStr(first))) return false;
+    if (more !== undefined && (!isArr(more) || !more.every(isStr) || !isStr(first))) return false;
     for (const id of [first, ...(isArr(more) ? more : [])]) {
       if (id === null) continue;
       if (!isStr(id) || !id || names.has(id)) return false;
