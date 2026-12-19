@@ -23,15 +23,22 @@ type PayLevel = 'easy' | 'standard' | 'hard';
 interface Offer { worth: number; guarantee: number }
 
 /** Add the figures the player can see. On Normal, round each estimate and floor each increase before adding. */
-export function weeklyRaiseCost(level: PayLevel, deals: readonly Offer[], dollars: (c: number) => string): string {
-  if (level === 'hard' || !deals.length) return '';
+export function raiseRange(level: PayLevel, deals: readonly Offer[]) {
+  if (level === 'hard' && deals.length) return null;
   let low = 0, high = 0;
   for (const { worth, guarantee } of deals) {
     const lo = level === 'easy' ? worth : Math.max(100, Math.round((worth * 0.85) / 500) * 500);
-    const hi = Math.round((worth * 1.15) / 500) * 500;
+    const hi = level === 'easy' ? worth : Math.round((worth * 1.15) / 500) * 500;
     low += Math.max(0, lo - guarantee);
     high += Math.max(0, hi - guarantee);
   }
+  return { low, high };
+}
+
+export function weeklyRaiseCost(level: PayLevel, deals: readonly Offer[], dollars: (c: number) => string): string {
+  const range = raiseRange(level, deals);
+  if (!range || !deals.length) return '';
+  const { low, high } = range;
   return `+${dollars(low)}${level === 'standard' ? '–' + dollars(high) : ''} a week`;
 }
 

@@ -61,3 +61,8 @@ describe('an Office answer the owner changed', () => {
     expect(officeEdited({ ...base }, { ...base }, true)).toBe(true);
   });
 });
+
+it('recognises a second signing and release when the office suggests them', () => {
+  const mine = { hire: 'H2', extraHires: ['H1'], release: 'R2', extraReleases: ['R1'] };
+  expect(officeTalentAdvice({ hire: 'H1', release: 'R1' }, mine, name)).toBeNull();
+});

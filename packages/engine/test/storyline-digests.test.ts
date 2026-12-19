@@ -7,15 +7,17 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import { loadPinnedConstants, sha256Hex } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, officeDraft, tick,
   startChannelSix, startFirstChampion, startRoadToDecember, startThreeSaturdays, startTelevisionBids, startVacantBelt, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
-// The identity pins the version the digests were recorded on: they must not move when the version string does.
-const identity = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: '0.67.0', rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
+// Pin the engine and constants that were part of the recorded identities. Keep every pre-existing setting in the hash.
+const oldHash = sha256Hex(JSON.stringify(Object.fromEntries(Object.entries(c)
+  .filter(([k]) => k !== 'CONTRACT_POINT_CAP' && k !== 'CONTRACT_POINT_SCALE' && k !== 'CONTRACT_GUARANTEE_BASE').sort(([a], [b]) => a < b ? -1 : 1))));
+const identity = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: '0.67.0', rulesetVersion: RULESET_VERSION, constantsHash: oldHash });
 const OPTS = { halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true };
 const WEEKS = 8;
 const FIXTURE = join(__dirname, 'fixtures', 'storyline-digests.json');

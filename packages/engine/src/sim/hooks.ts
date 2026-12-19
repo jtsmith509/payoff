@@ -16,7 +16,7 @@ import type { Attraction } from './attraction';
 import type { BroadcastPick, FrozenTv, Television } from './tv';
 import { greedyBooker, matchValue } from '../ai/booker';
 import { ownerPolicy, renewalPolicy, type OwnerDecisions } from '../ai/owner';
-import { PAYROLL, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
+import type { RenewalAnswer, RenewalSituation } from '../econ/payroll';
 import { pairKey } from '../rel/relationships';
 import { rollRefusal, type RecoveryPlan, type RefusalInput, type RefusalResponse } from './refusal';
 import { recoveryPolicy, refusalPolicy, type Incident, type RefusalSituation } from '../ai/backstage';
@@ -220,7 +220,7 @@ export interface SimHooks {
   /** Start of week, before booking: price, release, hire (spec §7.1). Pure: no stream. */
   ownerDecisions(input: { constants: Constants; view: OwnerView }): OwnerDecisions;
   /**
-   * Start of week, before the owner's other decisions, in an economy-1 world only: his answer to one deal that ends this
+   * Start of week, before the owner's other decisions, under personal deals: his answer to one deal that ends this
    * week (D156, D157), in deal-key order. Pure: no stream. Optional: a hook set without it uses the AI owner's policy.
    */
   renewalDecision?(input: { constants: Constants; view: OwnerView; situation: RenewalSituation }): RenewalAnswer;
@@ -286,7 +286,7 @@ export const FIXED_OWNER: SimHooks['ownerDecisions'] = ({ view }) => ({ ticketPr
  */
 export const DEFAULT_HOOKS: SimHooks = {
   ownerDecisions: ({ constants, view }) => ownerPolicy(view, constants),
-  renewalDecision: ({ constants, view, situation }) => renewalPolicy(view, situation, constants, PAYROLL[1]),
+  renewalDecision: ({ constants, view, situation }) => renewalPolicy(view, situation, constants),
   bookCards: ({ constants, view, rng }) => greedyBooker(view, constants, rng),
   refusalCheck: (ctx) => rollRefusal(ctx.wrestler, ctx.constants, ctx.rng),
   refusalResponse: ({ constants, view, situation }) => refusalPolicy(view.archetype, situation, constants),

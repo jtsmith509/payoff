@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { promoProblems, type Card, type MatchBooking, type SegmentBooking } from '@payoff/engine';
-import { fitHeldPromos, mergeHeld } from '../src/held-cards';
+import { fitHeldPromos, mergeHeld, restoreEditedCard } from '../src/held-cards';
 
 const m = (id: string, a: string, b: string): MatchBooking => ({ id, wrestlers: [a, b], plannedWinner: a, finish: 'clean', minutes: 10 }) as MatchBooking;
 const sig = (x: MatchBooking) => `${x.wrestlers.join('|')}|${x.plannedWinner}`;
@@ -40,6 +40,91 @@ describe('mergeHeld', () => {
   it('a merge that books someone twice, or someone who can no longer work, is refused', () => {
     expect(mergeHeld(card([m('C5-L-1', 'A', 'B'), m('C5-L-2', 'C', 'E')]), was, card([m('C5-L-1', 'C', 'F'), m('C5-L-2', 'C', 'D')]), sig, works)).toBeNull();
     expect(mergeHeld(mine, was, now, sig, () => false)).toBeNull();
+  });
+});
+
+describe('edited cards after several roster changes', () => {
+  const was = card([m('a', 'A', 'B'), m('b', 'C', 'D'), m('c', 'E', 'F')]);
+  const mine = card([{ ...was.matches[0]!, finish: 'dq' }, was.matches[1]!, { ...was.matches[2]!, finish: 'dirty' }]);
+  const available = (ids: readonly string[]) => !ids.includes('B');
+  const signature = (x: MatchBooking) => JSON.stringify(x);
+  const saturday = (...matches: MatchBooking[]): Card => ({ id: 'C4-B', kind: 'big', matches });
+  const proposed = saturday(was.matches[0]!, was.matches[1]!, { ...was.matches[2]!, title: 'heavyweight' });
+  const smaller = saturday(m('a', 'C', 'D'), { ...m('b', 'E', 'F'), title: 'heavyweight' });
+  it('keeps the title off the champion’s surviving bout on a smaller card', () => {
+    const off = saturday(...was.matches);
+    const r = restoreEditedCard(off, proposed, smaller, signature, available, { rebook: () => smaller });
+    expect(r.card.matches.some(x => x.title)).toBe(false);
+  });
+  it('keeps the chosen bout for a vacant title when the booker renumbers the card', () => {
+    const chosen = saturday(was.matches[0]!, { ...was.matches[1]!, title: 'heavyweight' }, was.matches[2]!);
+    const r = restoreEditedCard(chosen, proposed, smaller, signature, available, { rebook: () => smaller });
+    expect(r.card.matches.map(x => x.title)).toEqual(['heavyweight', undefined]);
+  });
+  it('leaves the new title proposal alone when the chosen pairing was lost', () => {
+    const chosen = saturday({ ...was.matches[0]!, title: 'heavyweight' }, was.matches[1]!, was.matches[2]!);
+    const r = restoreEditedCard(chosen, proposed, smaller, signature, available, { rebook: () => smaller });
+    expect(r.lost).toEqual([['A', 'B']]);
+    expect(r.card.matches).toEqual(smaller.matches);
+  });
+  it('rebooks the released pairing while keeping the other finish', () => {
+    const now = card([m('a', 'A', 'G'), ...was.matches.slice(1)]);
+    const r = restoreEditedCard(mine, was, now, signature, available);
+    expect(r.card.matches).toEqual([now.matches[0], now.matches[1], mine.matches[2]]);
+    expect(r.lost).toEqual([['A', 'B']]);
+    expect(r.kept).toBe(1);
+  });
+  it('leaves the playable edit locked when the new proposal would book someone twice', () => {
+    const now = card([m('a', 'A', 'G'), m('b', 'E', 'D'), m('c', 'C', 'F')]);
+    const r = restoreEditedCard(mine, was, now, signature, available);
+    expect(r.slots).toEqual([expect.objectContaining({ locked: true, wrestlers: ['E', 'F'], finish: 'dirty' }), null, null]);
+    expect(r.card.matches).toEqual(now.matches);
+  });
+  it('keeps both ends in order on a smaller card without duplicating anyone', () => {
+    const now = card([m('a', 'A', 'B'), m('b', 'E', 'F')]);
+    const r = restoreEditedCard(mine, was, now, signature, works);
+    expect(r.slots?.map(s => s?.wrestlers)).toEqual([['E', 'F'], ['A', 'B']]);
+  });
+  it('fills around the locks and fits a promo to the finished card after its original target leaves', () => {
+    const now = card([m('a', 'A', 'G'), m('b', 'E', 'D'), m('c', 'C', 'F')]);
+    const replacement = card([now.matches[0]!, was.matches[1]!, mine.matches[2]!]);
+    const own = card(mine.matches, [{ id: 'P1', wrestlerId: 'H', targetId: 'B' }, sg('P2', 'B', 'a')]);
+    const r = restoreEditedCard(own, was, now, signature, available, {
+      rebook: (slots, count) => {
+        expect(slots[0]).toMatchObject({ wrestlers: ['E', 'F'], locked: true, finish: 'dirty' });
+        expect(count).toBe(1);
+        return replacement;
+      },
+    });
+    expect(r.slots).toBeUndefined();
+    expect(r.card.matches).toEqual(replacement.matches);
+    expect(r.card.segments).toEqual([{ id: 'P1', wrestlerId: 'H' }]);
+    expect(promoProblems(r.card, true, ctx)).toEqual([]);
+  });
+  it('keeps unfinished promo rows apart from the legal segments when a speaker is released', () => {
+    const now = card([m('a', 'A', 'G'), ...was.matches.slice(1)]);
+    const r = restoreEditedCard(mine, was, now, signature, available, {
+      promos: [
+        { id: 'P1', wrestlerId: 'B', tone: 'over' },
+        { id: 'P2', wrestlerId: 'H', targetId: 'B', focus: 'self', tone: 'heat', at: { after: 'a' } },
+        { id: 'P3', tone: 'over' },
+      ],
+    });
+    expect(r.promos?.map(p => p.id)).toEqual(['P2', 'P3']);
+    expect(r.promos?.[0]).not.toHaveProperty('targetId');
+    expect(r.card.segments).toEqual([{ id: 'P2', wrestlerId: 'H', focus: 'self', tone: 'heat' }]);
+  });
+  it('keeps promo-only speakers and their targets, drops a released speaker and fits the places to the new bouts', () => {
+    const now = card([m('a', 'F', 'G'), m('b', 'A', 'D'), m('c', 'E', 'C')]);
+    const own = card(was.matches, [
+      { ...sg('1', 'H', 'a'), targetId: 'I' }, { ...sg('2', 'I', 'a'), targetId: 'B' },
+      sg('3', 'A', 'a'), sg('4', 'B', 'a'),
+    ]);
+    const r = restoreEditedCard(own, was, now, signature, available);
+    expect(r.card.segments?.map(s => [s.wrestlerId, s.targetId, s.at])).toEqual([
+      ['H', 'I', undefined], ['I', undefined, undefined], ['A', undefined, { after: 'b' }],
+    ]);
+    expect(promoProblems(r.card, true, { ...ctx, bookable: id => available([id]) })).toEqual([]);
   });
 });
 

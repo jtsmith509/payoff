@@ -80,6 +80,9 @@ export const CONSTANT_SCHEMA = {
   PRICE_STEP: { section: '12', cal: false, description: 'Ticket prices move in steps of this size.', min: 0.01, max: 100, unit: '$' },
 
   // ---- §5.6 costs (the whole section is [CAL]: 1950s nominal placeholders) -
+  CONTRACT_POINT_CAP: { section: '5.6', cal: true, description: 'Maximum contract points committed in a new promotion (economy 2).', min: 1, max: 100, unit: 'points' },
+  CONTRACT_POINT_SCALE: { section: '5.6', cal: true, description: 'Scale of point asks when one point earns one percent of the gate (economy 2).', min: 0.1, max: 10 },
+  CONTRACT_GUARANTEE_BASE: { section: '5.6', cal: true, description: 'Weekly guarantee per unit of asking weight in new promotions (economy 2).', min: 1, max: 100 },
   PAYOFF_PCT_LOW: { section: '5.6', cal: true, description: 'Share of the gate paid to that night\'s card at the low payoff dial.', min: 0, max: 1, override: 'O13' },
   PAYOFF_PCT_NORMAL: { section: '5.6', cal: true, description: 'Share of the gate paid to that night\'s card at the normal payoff dial.', min: 0, max: 1, override: 'O13' },
   PAYOFF_PCT_HIGH: { section: '5.6', cal: true, description: 'Share of the gate paid to that night\'s card at the high payoff dial.', min: 0, max: 1, override: 'O13' },

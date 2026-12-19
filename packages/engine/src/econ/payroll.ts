@@ -1,4 +1,5 @@
-import type { Constants } from '@payoff/constants';
+import { loadPinnedConstants, type Constants } from '@payoff/constants';
+import { gatePayoff } from './settlement';
 import { defineEntry } from '../registry/types';
 import { cents, toCents, type Cents } from '../core/money';
 import { RngStream, seedKeyedStream } from '../core/rng';
@@ -9,22 +10,20 @@ import type { Economy, World } from '../model/world';
 /**
  * Personal deals (D156, D157; docs/SALARY-PLAN.md). In an economy-1 world each roster wrestler holds a deal: a weekly
  * guarantee in place of the flat retainer, and points, his share weight in the nightly payoff in place of
- * (1 + ln(1 + Star Power)). The payoff pool itself is unchanged.
+ * (1 + ln(1 + Star Power)). In economy 2 a point earns one percent of the gate on a night worked.
  *
  * A wrestler's worth (what he would sign for now) comes from his Star Power, his temperament and the market:
  *   guarantee = BASE × (1 + S/S_REF)^ALPHA × market × temperament      (whole dollars, at least FLOOR)
- *   points    = (1 + S/S_REF)^BETA × temperament                         (three decimals)
+ *   points    = (1 + S/S_REF)^BETA × temperament (economy 1, three decimals) or scaled to gate points (economy 2, two)
  *   market    = clamp((loop gate per show / GATE_REF)^GATE_EXP × (1 + PRESTIGE_K × min(1, Prestige / PRESTIGE_REF)), MIN, MAX)
  *   temperament = clamp(1 + EGO_K·(Ego−50)/50 + BIZ_K·(Business Sense−50)/50 − LOYAL_K·(Loyalty−50)/50 + personal, T_MIN, T_MAX)
  * The market's main signal is the ordinary (loop) show's gate over the books' last weeks, like for like: big shows and
  * the tentpole are left out, and with no loop shows on the books it is the reference. Prestige adds only a capped
  * premium. Profit is never an input. Division is never an input.
  *
- * The numbers are versioned with the economy and kept out of the pinned constants (as `DRAFT` is), so a world's
- * constants hash doesn't move with them.
+ * The old pay rules stay frozen. Economy 2 adds its guarantee base, point scale and roster limit in the pinned constants.
  */
-export const PAYROLL = Object.freeze({
-  1: Object.freeze({
+const originalPayroll = Object.freeze({
     /** A deal's term in weeks. */
     TERM: 52,
     /** An opening roster's first deals end from this many weeks in, spread through the term by roster order. */
@@ -74,13 +73,19 @@ export const PAYROLL = Object.freeze({
     UNDERPAY_CAP: 0.08,
     /** How fast the pay-caused share of his loyalty loss fades: Promoter Loyalty's own reversion rate (§6.6, 1% a week). */
     UNDERPAY_FADE: 0.01,
-  }),
 });
-export type PayrollTable = (typeof PAYROLL)[1];
 
-export const ECONOMY_VERSIONS = [1] as const;
+const directPayroll = (c: Constants) => Object.freeze({ ...originalPayroll, BASE: c.CONTRACT_GUARANTEE_BASE, POINT_SCALE: c.CONTRACT_POINT_SCALE });
+export const PAYROLL = Object.freeze({
+  1: originalPayroll,
+  2: directPayroll(loadPinnedConstants()),
+});
+export type PayrollTable = (typeof PAYROLL)[Economy['version']];
 
-export function payrollOf(economy: Economy): PayrollTable {
+export const ECONOMY_VERSIONS = [1, 2] as const;
+
+export function payrollOf(economy: Economy, c?: Constants): PayrollTable {
+  if (economy.version === 2 && c) return directPayroll(c);
   const t = PAYROLL[economy.version];
   if (!t) throw new Error(`payroll: no table for economy version ${String(economy.version)}`);
   return t;
@@ -118,9 +123,41 @@ export interface Worth { readonly guarantee: Cents; readonly points: number }
 export function worth({ starPower, market, temperament: temp }: WorthInput, t: PayrollTable): Worth {
   const s = 1 + Math.max(0, starPower) / t.S_REF;
   const dollars = Math.max(t.FLOOR, Math.round(t.BASE * Math.pow(s, t.ALPHA) * market * temp));
-  const points = Math.round(Math.pow(s, t.BETA) * temp * 1000) / 1000;
+  const raw = Math.pow(s, t.BETA) * temp;
+  const points = 'POINT_SCALE' in t ? offerablePoints(raw * t.POINT_SCALE) : Math.round(raw * 1000) / 1000;
   return { guarantee: toCents(dollars), points };
 }
+
+/** Economy 2 uses whole hundredths so exact fits survive addition and subtraction. */
+export function sumPoints(points: readonly number[]): number {
+  return points.reduce((n, p) => n + Math.round(p * 100), 0) / 100;
+}
+
+/** The entire payroll, including absences and contracts that end after the advertised week. */
+export function committedPoints(roster: readonly { readonly deal?: { readonly points: number } }[]): number {
+  return sumPoints(roster.map((r) => r.deal?.points ?? 0));
+}
+
+export const contractPointsEntry = defineEntry<WorthInput & { otherPoints: number; gate: Cents }, Worth & { fits: boolean; payoff: Cents }>({
+  id: 'econ.payroll.points',
+  specSection: '5.6',
+  description: 'Economy 2 limits points on all deals and pays one percent of the ticket gate per point on a night worked.',
+  formulaText: [
+    'guarantee = max(FLOOR, round(CONTRACT_GUARANTEE_BASE × (1 + S/S_REF)^ALPHA × market × temperament)) whole dollars',
+    'points = round2(CONTRACT_POINT_SCALE × (1 + S/S_REF)^BETA × temperament)',
+    'other committed points + points ≤ CONTRACT_POINT_CAP, replacing any old deal',
+    'payoff = round to cents(gate × points / 100) once for each wrestler who worked, including a promo alone',
+  ].join('\n'),
+  constants: ['CONTRACT_GUARANTEE_BASE', 'CONTRACT_POINT_SCALE', 'CONTRACT_POINT_CAP'],
+  compute: (input, c) => {
+    const { guarantee, points } = worth(input, directPayroll(c));
+    return { guarantee, points, fits: sumPoints([input.otherPoints, points]) <= c.CONTRACT_POINT_CAP, payoff: gatePayoff(input.gate, points) };
+  },
+  boundaryCases: [
+    { input: { starPower: 0, market: 1, temperament: 1, otherPoints: 72.5, gate: cents(10_000) }, expected: { guarantee: 4_000, points: 2.5, fits: true, payoff: 250 }, note: 'exactly at the limit' },
+    { input: { starPower: 0, market: 2, temperament: 1, otherPoints: 72.51, gate: cents(10_020) }, expected: { guarantee: 8_000, points: 2.5, fits: false, payoff: 251 }, note: 'a hundredth over, and a half cent rounds up' },
+  ],
+});
 
 export const worthEntry = defineEntry<WorthInput, Worth>({
   id: 'econ.payroll.worth',
@@ -184,13 +221,14 @@ export function nextSigning(prev: Deal | undefined): number {
  * spread through the next TERM weeks by roster order (FIRST_TERM_MIN at the earliest) so renewals don't all fall at once.
  * Call it on a world at its start, before any week has run. A world already with an economy is returned as it is.
  */
-export function withEconomy(world: World, economy: Economy | undefined): World {
+export function withEconomy(world: World, economy: Economy | undefined, c?: Constants): World {
   if (!economy || world.economy) return world;
-  const t = payrollOf(economy);
+  const t = payrollOf(economy, c);
   const promo = world.promotion;
   if (!promo) return Object.freeze({ ...world, economy: Object.freeze({ version: economy.version }) });
   const market = marketOf(world, t);
-  const roster = [...promo.roster].sort();
+  // A visiting star already has separate terms for the booked dates.
+  const roster = promo.roster.filter((id) => economy.version === 1 || !world.wrestlers[id]!.attraction?.deal).sort();
   const span = t.TERM - t.FIRST_TERM_MIN;
   const wrestlers = { ...world.wrestlers };
   roster.forEach((id, i) => {

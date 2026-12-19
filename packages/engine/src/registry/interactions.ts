@@ -236,6 +236,7 @@ export const LINKS: readonly Link[] = [
   { id: 'econ.costs.production', reads: [['o.productionDial', 'dial']], writes: ['n.costs', 'o.cash'] },
   { id: 'econ.costs.retainer', reads: [['s.negotiation', 'negotiation']], writes: ['n.costs', 'o.cash'] },
   { id: 'econ.payroll.worth', reads: [['w.starPower', 'starPower'], ['o.market', 'market'], ['w.ego', 'temperament']], writes: ['w.worth'], rules: 'economy' },
+  { id: 'econ.payroll.points', reads: [['w.starPower', 'starPower'], ['o.market', 'market'], ['w.ego', 'temperament'], ['o.roster', 'otherPoints'], ['n.gate', 'gate']], writes: ['w.worth', 'w.pay', 'n.payoffs', 'o.cash'], rules: 'economy' },
   { id: 'econ.payroll.market', reads: [['n.gate', 'gatePerShow'], ['o.prestige', 'prestige']], writes: ['o.market'], rules: 'economy' },
   { id: 'econ.payroll.counter', reads: [['w.promoterLoyalty', 'promoterLoyalty'], ['w.loyalty', 'loyalty'], ['w.worth', 'gap']], writes: ['w.pay', 'o.roster'], rules: 'economy' },
   { id: 'econ.payroll.underpay', reads: [['w.worth', 'worth'], ['w.pay', 'guarantee'], ['w.weeksShort', 'weeksShort']], writes: ['w.promoterLoyalty'], rules: 'economy' },

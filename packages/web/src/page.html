@@ -1319,6 +1319,14 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .roster-paper h2, .roster-paper h3 { color: inherit; margin: 0; }
 .roster-paper ul { margin: 12px 0; padding: 0; list-style: none; }
 .roster-paper li { padding: 10px 0; border-bottom: 1px solid #cec5b6; }
+.roster-paper [data-move] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.roster-paper [data-move] button { color: #6d2423; flex-shrink: 0; }
+.roster-compare { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 6px; padding: 4px 0; border-bottom: 1px solid #cec5b6; font-size: 14px; }
+.roster-compare > :not(:first-child) { width: 6em; text-align: right; }
+@media (max-width: 360px) {
+  .roster-paper { padding: 12px; }
+  .roster-compare > :not(:first-child) { width: 5.4em; }
+}
 .roster-paper p { margin: 10px 0; }
 #roster-review-bar { position: sticky; bottom: 0; margin: 0; padding: 12px; }
 #roster-review-bar .ab-status { display: none; }

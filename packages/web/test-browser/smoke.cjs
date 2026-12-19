@@ -691,7 +691,7 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     const recap = await page.textContent('#recap');
     // The sandbox's station (D174): its offer is answered at the Office; decline it and play on.
     if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(recap)) { await toWeek(page); await takeRenewals(page); await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
-    if (!/December's budget is committed|is the new champion|is vacant/.test(recap)) return;
+    if (!/December's budget is committed|is the new champion|is vacant|cash is down to|your roster is down to/.test(recap)) return;
   }
 }
 /** The Books at the end of a written season (Version 228): the scenario played ahead to its year review, then the Books. */
@@ -810,6 +810,22 @@ async function championFinish(page) {
     await page.waitForSelector('.verdict, #run-week, #accept-rest, #run-booker, #approve-run', { timeout: 120000 });
   }
   await page.waitForSelector('.verdict', { timeout: 120000 });
+}
+/** The Version 245 draft in progress on territory 2. The booker's picks used the whole allowance.
+ * A fresh draft then stored no rules. Resume it through the title so the page selects the old economy. */
+async function resumeDraft245(page) {
+  await page.click('#new-game');
+  await page.click('#scenario-promotion-1952');
+  await page.click('#start-promotion');
+  await page.waitForSelector('#draft-table', { timeout: 60000 });
+  await page.evaluate(() => {
+    const key = 'payoff-roster-draft';
+    const { seed, recipe, picks, sort, desc, setup } = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify({ v: 1, seed, recipe, picks, left: 0, sort, desc, setup }));
+  });
+  await page.reload();
+  await page.click('#resume-draft');
+  await page.waitForSelector('#draft-table', { timeout: 60000 });
 }
 async function scratchRun(page, { guide = false } = {}) {
   await page.click('#new-game');
@@ -4254,6 +4270,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const r2 = await saved(page);
+    check(s2.world.economy?.version === 2 && r2.world.economy?.version === 2 && s2.world.promotion.cash === r2.world.promotion.cash,
+      'Import and replay through the first year keep the new promotion’s direct deals and closing cash');
     check(/Week 1, 1953/.test(autoRow) && /Promotion Mode/.test(autoRow) && /Difficulty\s*Normal/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
       `the save list names the year, and a rebuild by replay crosses the year's end with its review read (${autoRow.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
     // year 2 closes against year 1, and Continue opens week 105
@@ -4300,16 +4318,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the Books keep a line a year; a fold in a partial year ends the run on the promotion's close with the years before it (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
     await ctx.close();
   }
-  // 49. D135 S4: the draft. It opens on Booker's picks (14, the allowance spent); Clear leaves nothing to start with; the
+  // 49. D135 S4: the Version 245 draft. It opens on Booker's picks (14, the allowance spent); Clear leaves nothing to start with; the
   // ten best by star power are over the allowance, with the thin-cover and one-sided warnings; Booker's picks less two
   // is a legal 12 that becomes the roster, with what's left of the allowance; Back returns to New Game; on a phone the
   // draft and the year's review fit 390 px.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-promotion-1952');
-    await page.click('#start-scenario, #start-promotion');
-    await page.waitForSelector('#draft-table', { timeout: 60000 });
+    await resumeDraft245(page);
     const picked = () => page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).length);
     const start0 = await picked(), meters = (await page.textContent('#draft-meters')).replace(/\s+/g, ' ');
     await page.click('#draft-clear');
@@ -4338,7 +4353,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const s = await saved(page);
     check(/^12 picked · \d+ faces? · \d+ heels? · \$[\d,]+ left · \$[\d,]+ a week/.test(status.trim()) && JSON.stringify(s.drafted.picks) === JSON.stringify(chosen) && JSON.stringify(s.world.promotion.roster) === JSON.stringify(chosen)
-      && s.world.promotion.allowance.left > 0 && /drafted 12 wrestlers/.test(await page.textContent('#intro')) && errors.length === 0,
+      && s.world.economy?.version === 1 && s.world.promotion.allowance.left > 0 && /drafted 12 wrestlers/.test(await page.textContent('#intro')) && errors.length === 0,
       `a draft of 12 becomes the roster, with what it left of the allowance (${status.trim()})`);
     await ctx.close();
     // Back returns to New Game; on a phone the draft and the year's review fit
@@ -4363,17 +4378,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await t.ctx.close();
   }
 
-  // 50. D135 S5: a fresh territory's copy over a long run. Through week 8 the free agents show what each would charge
+  // 50. D135 S5: a Version 245 territory's copy over a long run. Through week 8 the free agents show what each would charge
   // against the opening allowance, and Sign is off for those it can't pay for (Booker's picks spend it all); This week
   // keeps the Classic strip back until December is asked for (it moved there from the Feuds list, D209); at the turn of
   // the year the Books list this year's weeks under the years, with no December budget carried over, and the Inbox
   // doesn't say "yet".
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-promotion-1952');
-    await page.click('#start-scenario, #start-promotion');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await resumeDraft245(page);
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#intro-close');
@@ -4557,6 +4569,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const newPool = await blocked(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.drafted = { ...s.keptDrafted, fingerprint: '0000000000000000' }; delete s.keptDrafted; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.click('#autosave-restart');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
+    check(/points left/.test(await page.textContent('#draft-left')), 'Restarting the promotion keeps its points limit on the new draft');
     const ok = (x, why) => !x.title.cont && why.test(x.title.why) && /Export the original to keep it, or start a fresh draft of the same territory/.test(x.title.why) && x.title.exp === 'Export original' && x.title.restart === 'Start a fresh draft'
       && why.test(x.row.text) && /can't be continued here/.test(x.row.text) && !x.row.load && x.row.restart === 'Start a fresh draft' && x.row.exp;
     check(ok(noDraft, /its draft isn't recorded/) && ok(newPool, /this version drafts from a different pool of wrestlers/) && errors.length === 0,
@@ -4640,7 +4653,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       stop = await page.textContent('#recap');
       // The sandbox's station (D174): decline its offer at the Office and play on.
       if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(stop)) { await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
-      if (!/is the new champion|is vacant/.test(stop)) break;
+      if (!/is the new champion|is vacant|cash is down to|your roster is down to/.test(stop)) break;
     }
     const at40 = await page.textContent('.tb-when');
     await playAheadTo(page);
@@ -8997,9 +9010,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.reload();
     await page.waitForSelector('#continue');
     const cleared = !(await page.$('#resume-draft'));
-    check(before.picks.split(',').length === 13 && after.picks === before.picks && after.left === before.left && !/^\$0 /.test(after.left)
-      && /territory 4 · 13 picks · \$[\d,]+ left · Easy/.test(title.note) && title.primary && !title.newGame && cleared && errors.length === 0,
-      `a refreshed roster draft resumes from the title screen with its picks and allowance, and starting the run clears it (${title.note}; ${after.left})`);
+    check(before.picks.split(',').length === 13 && after.picks === before.picks && after.left === before.left && /^\d+\.\d{2} points left$/.test(after.left) && parseFloat(after.left) > 0
+      && title.note.includes(`territory 4 · 13 picks · ${after.left} · Easy`) && title.primary && !title.newGame && cleared && errors.length === 0,
+      `a refreshed roster draft resumes from the title screen with its picks and remaining points, and starting the run clears it (${title.note}, ${after.left})`);
     await ctx.close();
   }
 
@@ -10686,16 +10699,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the pilot's screens answer their questions: his terms and deadline with the way to them, three endings, the history behind the crest, the slip, the champion's word; the counter week's target; Your calls only for the owner's price (${JSON.stringify({ callGoal, satEst, open: { ...open, intro: open.intro.slice(0, 80) }, history: history.slice(0, 60), slip, champ, inPerson, desk, booker, raised, errors: [...sat.errors, ...bids.errors, ...road.errors] })})`);
   }
 
-  // 151. The hiring allowance (Parking lot 70): a year from scratch on the booker's picks (they spend it all). Through week 8
+  // 151. The Version 245 hiring allowance (Parking lot 70): a year from scratch on the booker's picks (they spend it all). Through week 8
   // the Free agents say what's left and when it closes, the rule for departures is shown, not hidden in a tooltip, and a
   // Sign the allowance can't cover says why beside it. A drafted man who retires in week 1 returns his charge: the week's
   // results and an office memo say so, and the Free agents show it. After week 8 they show the room to hire instead.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-promotion-1952');
-    await page.click('#start-scenario, #start-promotion');
-    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await resumeDraft245(page);
     const lead = (await page.textContent('#app')).replace(/\s+/g, ' ');
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -21582,12 +21592,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (!/0 picked · 0 faces · 0 heels/.test(await status())) issues.push('clear');
     const pair = await page.$$eval('#draft-table input', xs => xs.slice(0, 2).map(x => x.getAttribute('aria-label')));
     if (!pair[0].includes('Pyotr Zaitsev') || !pair[1].includes('Jake Zane')) issues.push(pair);
+    const cap = parseFloat(await page.innerText('#draft-left'));
+    const terms = await page.$$eval('#draft-table .draft-terms', xs => xs.slice(0, 2).map(x => x.textContent));
+    const points = terms.map(t => Number(t.match(/(\d+\.\d{2}) points/)?.[1]));
+    const left = `${(cap - points[0] - points[1]).toFixed(2)} points left`;
     await page.focus('#' + initial[0]);
     await at('Space', initial[0]);
     await at('ArrowDown', initial[1]);
     await at('Space', initial[1]);
     const two = await status();
-    if (!/2 picked · 1 face · 1 heel/.test(two) || !two.includes('$25,000 left') || !two.includes(await page.innerText('#draft-cost')) || !/needs at least 10/.test(two)) issues.push(two);
+    if (!/2 picked · 1 face · 1 heel/.test(two) || !two.includes(left) || !two.includes(await page.innerText('#draft-cost')) || !/needs at least 10/.test(two)) issues.push([two, terms, left]);
     await at('Space', initial[1]);
     if (!/1 picked · 0 faces · 1 heel/.test(await status())) issues.push('unpick');
     await page.click('#draft-booker');
@@ -22133,11 +22147,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!silent && ready > 0 && !errors.length, `A muted big night loads no audio until Sound on, then reaches the paper (${silent} then ${ready}, ${errors})`);
     await ctx.close();
   }
-  // 350. March 31 playtest (114). Set the three opening guarantees against this territory's Week 14 market.
+  // 350. March 31 playtest (114). Set the three opening guarantees against the Version 245 Week 14 market.
   // The fourth request is already due for renewal. A closed Office must stay closed until Apply.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await scratchRun(page);
+    await resumeDraft245(page);
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
     await playAheadTo(page, 'Week 14 ');
     const g = await saved(page);
     for (const [id, name, guarantee] of [['C0016', 'The Phantom Terror', 7600], ['C0018', 'Sailor Elmer Tully', 7100], ['C0024', 'Sergeant Stan Yates', 8200]]) {
@@ -22464,13 +22481,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!errors.length, `The review of booked wrestlers runs without page errors (${errors})`);
     await ctx.close();
   }
-  // 354. Leave a charge in the opening allowance. The review quotes the same charge as the table.
+  // 354. Leave a charge in the Version 245 opening allowance. The review quotes the same charge as the table.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#new-game');
-    await page.click('#scenario-promotion-1952');
-    await page.click('#start-scenario, #start-promotion');
-    await page.waitForSelector('#draft-start');
+    await resumeDraft245(page);
     const pick = await page.$eval('#draft-table input:checked', b => b.id);
     await page.click('#' + pick);
     await page.click('#draft-start');
@@ -22492,6 +22506,340 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.click('#confirm-owner');
     const g = await saved(page);
     check(g.answers.owner.hire === id && g.world.promotion.allowance.left === 500000 && !errors.length, 'One signing uses the approved terms and leaves settlement to the week');
+    await ctx.close();
+  }
+  // 355. New Promotion Mode careers draft on points. The bench is paid and can grow beyond 18.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#draft-table');
+    const points = !!await page.raw.$('#draft-spent');
+    check(points, 'A new promotion opens with points committed and left on the draft');
+    if (points) {
+      await page.click('#draft-clear');
+      const ids = await page.$$eval('#draft-table input[type=checkbox]', inputs => inputs.map(i => i.id).reverse());
+      for (const id of ids.slice(0, 19)) await page.click('#' + id);
+      check(!await page.isDisabled('#draft-start') && /points/.test(await page.textContent('#draft-left')) && /gate/i.test(await page.textContent('#draft-estimate')), 'Nineteen affordable contracts can start a promotion with the gate cost in view');
+      for (const id of ids.slice(19)) await page.click('#' + id);
+      check(await page.isDisabled('#draft-start') && /point/i.test(await page.textContent('#draft-problem')), 'Too many points stop the draft with a reason');
+      for (const id of ids.slice(19)) await page.click('#' + id);
+      await page.reload();
+      await page.click('#resume-draft');
+      await page.click('#draft-start');
+      await page.waitForSelector('#confirm-owner');
+      const g = await saved(page);
+      check(g.world.economy.version === 2 && !g.world.promotion.allowance && g.world.promotion.roster.length === 19 && g.world.promotion.cash === 5000000 && !errors.length, 'A resumed roster of 19 starts with $50,000 and no opening allowance');
+    }
+    await ctx.close();
+  }
+  // 356. Several changes move together and can be booked after confirmation.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#intro-close');
+    await page.click('#open-talent');
+    const ready = !!await page.raw.$('#roster-points');
+    check(ready, 'Free agents show the same points and guarantees as the Office');
+    if (ready) {
+      const signs = await page.$$eval('[id^="row-sign-"]', rows => rows.slice(-2).map(b => b.id));
+      for (const id of signs) await page.raw.click('#' + id);
+      await page.raw.click('#talent-tab-roster');
+      const cuts = await page.$$eval('[id^="row-release-"]', rows => rows.slice(0, 2).map(b => b.id));
+      for (const id of cuts) await page.raw.click('#' + id);
+      await page.raw.click('#roster-review');
+      const review = await page.textContent('#roster-sheet');
+      check(/points/i.test(review) && /guarantees/i.test(review) && /gate/i.test(review) && (await page.$$eval('#roster-sheet [data-move]', rows => rows.length)) === 4, 'One review shows two signings, two releases and the payroll risk');
+      await page.raw.click('#roster-sheet [data-move] button');
+      check((await page.$$eval('#roster-sheet [data-move]', rows => rows.length)) === 3, 'Undo removes one name from the review');
+      await page.keyboard.press('Escape');
+      await page.raw.click('#talent-tab-free');
+      await page.raw.click('#' + signs[0]);
+      await page.raw.click('#roster-review');
+      await page.raw.click('#roster-apply');
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner');
+      check(/Current payroll/.test(await page.textContent('#payroll-receipt')) && /Proposed roster/.test(await page.textContent('#talent-summary')), 'The Office distinguishes current pay from the proposed roster before confirmation');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#approve-cards');
+      const g = await saved(page), o = g.answers.owner;
+      check([o.hire, ...o.extraHires].sort().join() === signs.map(s => s.slice(9)).sort().join() &&
+        [o.release, ...o.extraReleases].sort().join() === cuts.map(s => s.slice(12)).sort().join() && !errors.length, 'Both sets survive a reload and one Office confirmation');
+      await page.click('#tab-roster');
+      await page.raw.click('#talent-tab-roster');
+      const listed = await page.evaluate(({ joined, left }) => {
+        const has = id => document.getElementById('roster-board-tr-' + id);
+        return joined.every(has) && left.every(id => !has(id));
+      }, { joined: [o.hire, ...o.extraHires], left: [o.release, ...o.extraReleases] });
+      check(listed, 'Both new names are on this week’s roster and both releases are off it');
+      await contractsView(page);
+      const deals = await page.evaluate(ids => ids.map(id => document.getElementById('roster-board-tr-' + id)?.textContent ?? ''), [o.hire, ...o.extraHires]);
+      check(deals.every(text => /pts/.test(text)), 'Both approved signings show the agreed contract before the week runs');
+    }
+    await ctx.close();
+  }
+  // 357. Over the cap is reviewable. Filtering and changing the screen size keep the picks.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
+    await page.click('#draft-start');
+    await page.click('#intro-close');
+    await page.click('#open-talent');
+    const fits = '#free-agents-chip-fits';
+    check(!!await page.raw.$(fits), 'A promoter can filter for contracts that fit');
+    if (await page.raw.$(fits)) {
+      const ids = await page.$$eval('[id^="row-sign-"]', rows => rows.map(b => b.id));
+      let count = 0;
+      for (const id of ids) {
+        await page.raw.click('#' + id);
+        count++;
+        if (/points over/i.test(await page.textContent('#roster-bar'))) break;
+      }
+      await page.raw.click(fits);
+      await page.raw.click('#roster-review');
+      check(await page.isDisabled('#roster-apply') && (await page.$$eval('#roster-sheet [data-move]', rows => rows.length)) === count, 'Signing past 75 points holds the whole set, including filtered names');
+      for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 740 });
+        await page.emulateMedia({ colorScheme: width === 390 ? 'light' : 'dark' });
+        await page.waitForTimeout(180);
+        check(await page.$eval('#roster-sheet', el => el.scrollWidth <= el.clientWidth + 1 && [...el.querySelectorAll('button')].every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44)), 'The review fits with full-size controls at ' + width);
+      }
+      await page.raw.click('#roster-sheet [data-move]:last-child button');
+      check(!await page.isDisabled('#roster-apply'), 'Taking back the last signing clears the excess');
+      await page.keyboard.press('Escape');
+      check(await page.$eval('#roster-bar', el => el.scrollWidth <= el.clientWidth + 1) && !errors.length, 'The running count fits above the phone controls');
+    }
+    await ctx.close();
+  }
+  // 358. A full payroll leaves room for the expiring deal, but no more.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    const g = await saved(page);
+    const deals = Object.values(g.world.wrestlers).filter(w => w.status === 'active' && w.deal);
+    if (g.world.economy.version === 2) {
+      const due = deals[0];
+      due.deal.endsWeek = 1;
+      due.deal.points = 1;
+      deals[1].deal.points = (7400 - deals.slice(2).reduce((n, w) => n + Math.round(w.deal.points * 100), 0)) / 100;
+      g.draft = null;
+      await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload();
+      await continueRun(page);
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('#reply-renewal');
+      const room = await page.raw.$('#renewal-room');
+      check(room && /1\.00/.test(await room.textContent()) && await page.isDisabled('#renewal-accept'), 'The expiring point is available for renewal and an unaffordable ask is held');
+      if (room) {
+        await page.fill('#counter-points', '1.01');
+        check(await page.isDisabled('#renewal-counter'), 'A counter even a hundredth over the limit cannot be sent');
+        await page.fill('#counter-points', '1');
+        check(!await page.isDisabled('#renewal-counter') && !errors.length, 'A counter using exactly the old point is legal');
+      }
+    } else check(false, 'A new promotion has direct points for renewals');
+    await ctx.close();
+  }
+  // 359. Two releases midway through a build leave the promoter's unaffected bout in place.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    for (let i = 0; i < 2; i++) {
+      await page.click('#suggest-bout');
+      await page.click('#lock-bout');
+    }
+    const [keep, lose] = (await saved(page)).build.loop.slots;
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    for (const id of lose.wrestlers) await page.raw.click('#row-release-' + id);
+    await page.raw.click('#roster-review');
+    const text = await page.textContent('#roster-sheet');
+    check(/Bookings to change/.test(text) && /Loop/.test(text) && /Jan\. 1/.test(text), 'A mid-card change dates the new roster and names the affected booking');
+    await page.raw.click('#roster-apply');
+    await page.raw.waitForSelector('#confirm-owner');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#loop-card.builder, #approve-cards');
+    const g = await saved(page);
+    const slots = g.build?.loop?.slots ?? [];
+    check(slots[0]?.locked && slots[0]?.wrestlers?.join() === keep.wrestlers.join() && !slots[1] && !errors.length,
+      'Releasing the second pair leaves the first bout locked and opens the affected slot');
+    await ctx.close();
+  }
+  // 360. Even the last available pairing can be broken up before a Saturday.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    const ids = await page.$$eval('[id^="row-release-"]', rows => rows.map(b => b.id));
+    for (const id of ids.slice(1)) await page.raw.click('#' + id);
+    const bar = await page.textContent('#roster-bar');
+    check(/no match/i.test(bar) && !/Est\./.test(bar), 'With only one wrestler left, the sample gate gives way to a shortage warning');
+    await page.raw.click('#roster-review');
+    await page.raw.click('#roster-apply');
+    await page.raw.waitForSelector('#confirm-owner');
+    await page.raw.click('#confirm-owner');
+    await page.raw.click('#tab-card');
+    await page.waitForTimeout(250);
+    const empty = await page.raw.$('#no-matches');
+    check(empty && !errors.length, 'A cancelled card can be opened without a main event (' + errors.join() + ')');
+    if (empty) {
+      await page.raw.click('#approve-cards');
+      await page.waitForSelector('#receipt');
+      check(/cancel/i.test(await page.textContent('#receipt')) && !errors.length, 'The review records the cancellation and keeps the Office available for changes');
+    }
+    await ctx.close();
+  }
+  // 361. Editing two bouts before a release keeps the unaffected change on a completed card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    const [a,b] = await plainBouts(page);
+    await page.fill('#loop-' + a + '-minutes', '5');
+    await page.fill('#loop-' + b + '-minutes', '6');
+    const matches = (await saved(page)).draft.value.loop.matches;
+    const drop = matches.find(m => m.id === a).wrestlers[0], keep = matches.find(m => m.id === b);
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    await page.raw.click('#row-release-' + drop);
+    await page.raw.click('#roster-review');
+    await page.raw.click('#roster-apply');
+    await page.raw.waitForSelector('#confirm-owner');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#loop-card.builder, #approve-cards');
+    const g = await saved(page);
+    const proposed = g.build?.loop?.slots ?? g.draft?.value?.loop?.matches ?? [];
+    check(proposed.some(m => m?.wrestlers?.join() === keep.wrestlers.join() && m.minutes === 6) &&
+      !proposed.some(m => m?.wrestlers?.includes(drop)) && !g.heldCards && !errors.length, 'The other edited match keeps its wrestlers and minutes after a release');
+    await ctx.close();
+  }
+  // 362. No unfinished promo can block a cancelled show. Hiring a pair can put that show back on.
+  for (const unfinished of [true, false]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    if (unfinished) {
+      await page.click('#confirm-owner');
+      await page.click('#loop-add-promo');
+      await page.waitForSelector('.promo-row');
+    }
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    const ids = await page.$$eval('[id^="row-release-"]', rows => rows.map(b => b.id));
+    for (const id of ids.slice(1)) await page.raw.click('#' + id);
+    const apply = async () => {
+      await page.raw.click('#roster-review');
+      await page.raw.click('#roster-apply');
+      await page.raw.waitForSelector('#confirm-owner');
+      await page.raw.click('#confirm-owner');
+      await page.raw.click('#tab-card');
+    };
+    await apply();
+    await page.raw.click('#approve-cards');
+    const receipt = await page.raw.waitForSelector('#receipt', { timeout: 2500 }).catch(() => null);
+    check(receipt && !errors.length, 'Review opens after a cancellation' + (unfinished ? ' with an unfinished promo' : '') + ' (' + errors.join() + ')');
+    if (receipt && !unfinished) {
+      await page.click('#tab-roster');
+      await page.raw.click('#talent-tab-free');
+      const signs = await page.$$eval('[id^="row-sign-"]', rows => rows.slice(-2).map(b => b.id));
+      for (const id of signs) await page.raw.click('#' + id);
+      await apply();
+      const open = await page.raw.waitForSelector('#call', { timeout: 5000 }).catch(() => null);
+      const pair = (await saved(page)).build?.loop?.slots[0]?.wrestlers;
+      check(open && pair?.length === 2 && pair.some(id => signs.includes('row-sign-' + id)) && !errors.length, 'Signing a pair after reviewing the cancellation reopens the card with a match (' + errors.join() + ')');
+    }
+    await ctx.close();
+  }
+  // 363. Sign from Available and pay the new arrival for a promo in the same week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#open-talent');
+    await page.raw.click('#free-agents-chip-open');
+    const sign = await page.$$eval('[id^="row-sign-"]', rows => rows.at(-2).id);
+    await page.focus('#' + sign);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(180);
+    const focus = await page.evaluate(() => document.activeElement.id);
+    check(!await page.raw.$('#' + sign) && /^row-sign-/.test(focus), 'Available keeps keyboard focus on a signing when the previous row leaves (' + focus + ')');
+    await page.raw.click('#roster-review');
+    await page.raw.click('#roster-apply');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    const [shorten] = await plainBouts(page);
+    await page.fill('#loop-' + shorten + '-minutes', '5');
+    await page.click('#loop-add-promo');
+    await page.waitForSelector('#promo-editor');
+    const id = sign.slice(9), speaker = '#promo-speaker-' + id;
+    const words = await page.raw.$(speaker) ? await page.textContent(speaker) : '';
+    check(/promo only/i.test(words), 'A new signing can speak this week without wrestling (' + words + ')');
+    if (words) {
+      await page.click(speaker);
+      await page.click('#promo-target-none');
+      await page.click('#promo-focus-self');
+      await page.click('#promo-tone-over');
+      await finishWeek(page);
+      const g = await saved(page), rep = g.reports.at(-1);
+      const pay = g.pay.weeks.at(-1).checks.find(c => c.id === id), points = g.world.wrestlers[id].deal.points;
+      check(pay.nights.length > 0 && pay.nights.length === rep.nights.length && pay.nights.every((n,i) =>
+        n.amount === Math.round(rep.nights[i].gate * Math.round(points * 100) / 10000)) && !errors.length,
+        'The new speaker receives the agreed gate share on every night worked (' + errors.join() + ')');
+    }
+    await ctx.close();
+  }
+  // 364. Cutting the Saturday undercard leaves the promoter's non-title main event intact.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    // Give the first Saturday an existing vacant belt, without the compulsory crowning.
+    const g = await saved(page);
+    g.world.week = 3;
+    g.world.promotion.title = { name: 'Harbor City Championship', holder: null, lineage: [], prestige: 0 };
+    await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big');
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    const title = '#big-card .bout.main input[id$="-title"]';
+    const before = await page.$eval(title, x => x.checked);
+    await page.click(title);
+    const prior = (await saved(page)).draft.value.big.matches;
+    const pair = prior.at(-1).wrestlers;
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    const cuts = await page.$$eval('[id^="row-release-"]', (rows, keep) => rows.map(b => b.id.slice(12)).filter(id => !keep.includes(id)).slice(8), pair);
+    for (const id of cuts) await page.raw.click('#row-release-' + id);
+    await page.raw.click('#roster-review');
+    await page.raw.click('#roster-apply');
+    await page.raw.waitForSelector('#confirm-owner');
+    await page.raw.click('#confirm-owner');
+    await page.raw.click('#tab-card');
+    await page.waitForSelector('#card-tab-big');
+    await page.click('#card-tab-big');
+    const after = (await saved(page)).draft?.value.big.matches ?? [];
+    check(before && after.length < prior.length && after.at(-1)?.wrestlers.join() === pair.join() && !after.some(m => m.title) &&
+      !(await page.$('#big-card .title-badge')) && !errors.length, 'A shorter Saturday keeps the same main event without putting the title back on it (' + errors.join() + ')');
     await ctx.close();
   }
   await browser.close();

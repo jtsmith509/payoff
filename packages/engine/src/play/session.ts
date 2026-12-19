@@ -11,7 +11,7 @@ import { DEFAULT_HOOKS, type SimHooks } from '../sim/hooks';
 import { keptPremises } from '../rel/premise';
 import { tick, type TickResult } from '../sim/tick';
 import { DecisionRejected } from '../sim/errors';
-import { PAYROLL, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
+import type { RenewalAnswer, RenewalSituation } from '../econ/payroll';
 import type { Card } from '../model/types';
 import { bookerBroadcast, talkOf, type BroadcastPick, type Television } from '../sim/tv';
 import { greedyBooker } from '../ai/booker';
@@ -106,7 +106,7 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
       return a;
     },
     renewalDecision: (input) => {
-      const proposal = base.renewalDecision ? base.renewalDecision(input) : renewalPolicy(input.view, input.situation, input.constants, PAYROLL[1]);
+      const proposal = base.renewalDecision ? base.renewalDecision(input) : renewalPolicy(input.view, input.situation, input.constants);
       const key = renewalKey(input.situation);
       const a = answers.renewals?.[key];
       if (!a) throw new NeedDecision({ kind: 'renewal', key, view: input.view, situation: input.situation, proposal });

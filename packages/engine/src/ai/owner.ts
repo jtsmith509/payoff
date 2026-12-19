@@ -9,7 +9,7 @@ import type { VisitorAsk } from '../sim/attraction';
 import type { BidsDecision } from '../sim/bids';
 import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
-import { PAYROLL, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
+import { committedPoints, offerablePoints, PAYROLL, sumPoints, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
 import type { TitleCommission } from '../sim/title';
 import { NEWCOMER_MATCHES, STYLE_BAND } from './style';
 
@@ -36,6 +36,9 @@ export interface OwnerDecisions {
   readonly release: string | null;
   /** A prospect to hire from the pool this week, or null. */
   readonly hire: string | null;
+  /** Economy 2. Additional moves in order after the first of each kind, reviewed and applied together. */
+  readonly extraReleases?: readonly string[];
+  readonly extraHires?: readonly string[];
   /**
    * The December event budget, committed only in the commitment week (the first week of the build window), at most
    * the cash on hand; omitted or null commits nothing this year (D98, D109) [override O103].
@@ -50,7 +53,7 @@ export interface OwnerDecisions {
   /** Wrestlers to turn this week, face to heel or heel to face (D128 H4) [override O108]. The AI owner never turns. */
   readonly turns?: readonly string[];
   /**
-   * Raises mid-term (D163), economy 1 only: wrestlers to re-sign this week at their worth now, for a new term, their
+   * Raises mid-term (D163), under personal deals: wrestlers to re-sign this week at their worth now, for a new term, their
    * weeks short cleared. Each must be paid under his worth, on a deal that isn't ending within the heads-up weeks.
    */
   readonly raises?: readonly string[];
@@ -299,8 +302,15 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   const buffer = bufferWeeks(view.archetype, c) * mean(recent.map(recurringOutflow));
   const eventBudget = eventBudgetPolicy(view, buffer, c);
   const moves = rosterMoves(view, c, ticketPrice, recent, buffer);
-  const raises = raisePolicy(view, PAYROLL[1], moves.release);
+  const raises = raisePolicy(view, ownerPayroll(view), moves.release, moves.hire);
   return { ...moves, ...saturday, ...(eventBudget ? { eventBudget } : {}), ...(raises.length ? { raises } : {}) };
+}
+
+const ownerPayroll = (view: OwnerView) => view.pointLimit === undefined ? PAYROLL[1] : PAYROLL[2];
+
+/** Room for the replacement contract, with every other deal still on the books this week. */
+export function renewalRoom(view: OwnerView, wrestlerId: string): number {
+  return view.pointLimit === undefined ? Infinity : sumPoints([view.pointLimit, -committedPoints(view.roster.filter((r) => r.id !== wrestlerId))]);
 }
 
 /**
@@ -308,7 +318,7 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
  * to his worth, the sorest first, while the projected pay stays inside AI_AFFORD_SHARE of recurring revenue. Under the
  * legacy economy no one has a deal, so no one is raised.
  */
-export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string | null = null): string[] {
+export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string | null = null, hiring: string | null = null): string[] {
   const recent = view.history.slice(-4);
   if (recent.length < 4) return [];
   const revenue = mean(recent.map((wk) => wk.shows.reduce((x, sh) => x + sh.gate + sh.concessions, 0)));
@@ -318,9 +328,18 @@ export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string 
     && r.deal.endsWeek > view.calendar.week + RAISE_CLEAR_WEEKS && r.deal.worth > r.deal.guarantee)
     .sort((a, b) => b.deal!.worth / b.deal!.guarantee - a.deal!.worth / a.deal!.guarantee || (a.id < b.id ? -1 : 1));
   const out: string[] = [];
+  let room = view.pointLimit === undefined ? Infinity : sumPoints([
+    view.pointLimit, -committedPoints(view.roster.filter((r) => r.id !== releasing)), -(view.pool.find((p) => p.id === hiring)?.ask?.points ?? 0),
+  ]);
   for (const r of sore) {
     const change = r.deal!.worth - r.deal!.guarantee;
     if ((pay + change) / revenue > t.AI_AFFORD_SHARE) continue;
+    if (view.pointLimit !== undefined) {
+      if (r.raisePoints === undefined) continue;
+      const left = sumPoints([room, r.deal!.points, -r.raisePoints]);
+      if (left < 0) continue;
+      room = left;
+    }
     out.push(r.id);
     pay += change;
   }
@@ -333,7 +352,9 @@ export const RAISE_CLEAR_WEEKS = 4;
 function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent: readonly WeekRecord[], buffer: number): OwnerDecisions {
   // While the sandbox's opening allowance lasts (D135), he looks only at prospects it can still pay for.
   const al = view0.allowance;
-  const view: OwnerView = al ? { ...view0, pool: view0.pool.filter((p) => (al.charges[p.id] ?? Infinity) <= al.left) } : view0;
+  const room = view0.pointLimit === undefined ? undefined : sumPoints([view0.pointLimit, -committedPoints(view0.roster)]);
+  const view: OwnerView = room !== undefined ? { ...view0, pool: view0.pool.filter((p) => p.ask && p.ask.points <= room) }
+    : al ? { ...view0, pool: view0.pool.filter((p) => (al.charges[p.id] ?? Infinity) <= al.left) } : view0;
   const forecast = view.cash + 4 * mean(recent.map(recurringNet));
   // Next week's roster (D160): a wrestler leaving at the week's end, his deal not renewed, doesn't count toward a floor.
   const active = view.roster.filter((r) => r.status === 'active' && !r.leaving);
@@ -369,6 +390,7 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
     // Under Develop prospects (D158, I240) he never releases a newcomer: they're the roster he's building.
     const keeps = (id: string) => {
       const r = view.roster.find((x) => x.id === id)!;
+      if (view.pointLimit !== undefined && !r.deal) return false;
       if (view.rosterStyle === 'develop' && r.careerMatches !== undefined && r.careerMatches < NEWCOMER_MATCHES) return false;
       if (!mixed) return true;
       if (depth(div(r)) <= DIVISION_DEPTH) return false;
@@ -386,8 +408,8 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
 
 /**
  * The AI owner's renewal (D156, D157; the plan's step 2), decided by archetype within two hard limits:
- * - he never lets a wrestler go (or risks a counter) when losing him would leave fewer than a legal card, or a division at
- *   or below its depth, or the roster at its floor: he signs him at his ask;
+ * - he signs at the ask when losing the wrestler would leave fewer than a legal card, a division at or below its depth,
+ *   or the roster at its floor. If the point limit binds, he offers the full guarantee and as many points as fit;
  * - he judges what he can afford from recurring cash flow and runway, never from one week's profit.
  * Within those:
  * - his projected pay is the trailing mean weekly pay, plus the guarantees already added this week, plus this renewal's
@@ -399,8 +421,10 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
  * - a losing owner short of his buffer lets go a wrestler under the median he can spare;
  * - otherwise he accepts when affordable and counters (AI_COUNTER_G, AI_COUNTER_P of the ask) when not.
  */
-export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants, t: PayrollTable): RenewalAnswer {
-  const accept: RenewalAnswer = { kind: 'accept' };
+export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants, t: PayrollTable = ownerPayroll(view)): RenewalAnswer {
+  const room = renewalRoom(view, s.wrestlerId);
+  if (room <= 0) return { kind: 'let_go' };
+  const accept: RenewalAnswer = s.ask.points <= room ? { kind: 'accept' } : { kind: 'counter', guarantee: s.ask.guarantee, points: room };
   const recent = view.history.slice(-4);
   const active = view.roster.filter((r) => r.status === 'active');
   const mixed = view.roster.some((r) => r.division !== undefined);
@@ -436,7 +460,8 @@ export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants
   const counter: RenewalAnswer = {
     kind: 'counter',
     guarantee: cents(Math.max(t.FLOOR * 100, Math.round((s.ask.guarantee * t.AI_COUNTER_G) / 100) * 100)),
-    points: Math.round(s.ask.points * t.AI_COUNTER_P * 1000) / 1000,
+    points: view.pointLimit === undefined ? Math.round(s.ask.points * t.AI_COUNTER_P * 1000) / 1000
+      : Math.min(room, offerablePoints(s.ask.points * t.AI_COUNTER_P)),
   };
   const headliner = [...active].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, t.AI_HEADLINERS).some((r) => r.id === me.id);
   if (view.archetype === 'old_schooler' && headliner && (runway || !losing)) return accept;
