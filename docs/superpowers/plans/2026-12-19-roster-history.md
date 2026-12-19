@@ -50,5 +50,9 @@ Files — `packages/web/src/main.ts`, `packages/web/src/page.html`, `packages/we
 
 ## 4. Verify and ship
 
-- [ ] Review the diff. Keep `october` and checks 313–318 and 341. Run `pnpm check` and the full `pnpm test:web`. Both must pass.
-- [ ] Record I380 and update BACKLOG 106. Merge with `--no-ff`, push main and verify both Workers Builds and the public hash.
+- [x] Review the diff. Keep `october` and checks 313–318 and 341. Run `pnpm check` and the full `pnpm test:web`. Both must pass.
+- [x] Record I380 and update BACKLOG 106. Merge with `--no-ff`, push main and verify both Workers Builds and the public hash.
+
+## Release checks
+
+The reviewed code at `e237257` passed `pnpm check` (3,374 tests in 232 files) and [the full browser suite](https://github.com/jtsmith509/payoff/actions/runs/50551687984/job/155981981853) (747 assertions). Both October 25 cards passed. Check 353 caught the roster review overlapping the phone controls at 320 px. The sheet now centres above the controls. The original check passed in both palettes.
