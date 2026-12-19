@@ -4,11 +4,11 @@
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
-import { contractsDue, rosterImpact, type RosterMoves } from './contracts';
+import { sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
 import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, givenKey, givenSince, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
@@ -29,7 +29,7 @@ import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { draftRow, draftSides } from './draft-controls';
-import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
+import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
 import { SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides } from './sp-numbers';
@@ -151,7 +151,7 @@ const MIXED_DEV = (() => {
   try { return new URLSearchParams(location.search).has('mixed') || localStorage.getItem('payoff-dev') === 'mixed'; } catch { return false; }
 })();
 /**
- * Personal deals (D156, D157) are the game's pay rules (D175): every new game starts under economy 1. The legacy flat
+ * Personal deals (D156, D157): Promotion Mode opens on direct points, the stories on shared pay. The legacy flat
  * retainer stays for development and testing only: a new game starts under it when the page is opened with `?legacy`
  * or the browser holds `payoff-dev = legacy`. (`?pay`, the old way in, is now the default and changes nothing.)
  */
@@ -2005,19 +2005,21 @@ let recordScope: 'season' | 'all' = 'season';
 const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) => n.kind === 'loop' && n.capacity > 0 && n.attendance * 3 < n.capacity).map((n) => n.town))];
 
 /**
- * The pay rules a fresh New Game starts with (D175): personal deals, or the legacy retainer under `?legacy`. A run started from
- * another (Replay, Draft this territory again, Restart from the same draft) inherits that run's rules instead, legacy
- * included, whatever the page was opened with (Codex, D160): `null` is an explicit legacy run, `undefined` a fresh start.
- */
-const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
-/**
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: false | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean }
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean }
 const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds });
-/** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
-const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
+/** The draft keeps the rules in force when it opened, including the pay rules on an older unfinished draft.
+ * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
+function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
+  return {
+    economy: openingEconomy(def.id, LEGACY_DEV, oldDraft), style: STYLE_ON ? def.style ?? setup.style : null,
+    premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
+    moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
+    promos: STYLE_ON, promoEnds: STYLE_ON,
+  };
+}
 
 /** Said on New Game when storage has no room for a promotion's autosave. */
 const NO_ROOM = 'There isn\'t room in this browser for a new promotion.';
@@ -2035,7 +2037,6 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
     return;
   }
   roomShort = false;
-  const economy = inherit === undefined ? NEW_GAME_ECONOMY : inherit.economy;
   screen = 'busy';
   startNotice = null;
   setupError = '';
@@ -2050,30 +2051,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
       if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
-      const style = inherit === undefined ? newGameStyle(def) : inherit.style;
-      // The premise rules (D178) come with the style rules on a new game; a run started from another keeps its own.
-      const premises = inherit === undefined ? STYLE_ON : inherit.premises;
-      // So do the Presence rules (D178 slice 2), which only a run with television takes.
-      const presence = inherit === undefined ? STYLE_ON : inherit.presence;
-      // And the town rules (D182 release 2).
-      const townMemory = inherit === undefined ? STYLE_ON : inherit.townMemory;
-      // And the style rules for the ring (D182 release 3).
-      const styleFit = inherit === undefined ? STYLE_ON : inherit.styleFit;
-      const settledMemory = inherit === undefined ? STYLE_ON : inherit.settledMemory;
-      // Not the move rules (D196): parked (D203); a saved run keeps them.
-      const moves = inherit === undefined ? undefined : inherit.moves;
-      // And the hall rules (D198): every scenario, its goals set for them; a year from scratch opens with less cash.
-      const halls = inherit === undefined ? STYLE_ON : inherit.halls;
-      // And the admission rules (D199): Saturday's own price, every scenario, its goals set for them.
-      const admission = inherit === undefined ? STYLE_ON : inherit.admission;
-      // And the finishes rules (D207): draws, stipulations and falls, every scenario, its goals set for them.
-      const finishes = inherit === undefined ? STYLE_ON : inherit.finishes;
-      // And the feud rules (D209): a feud is declared or grows, every scenario, its goals set for them.
-      const feuds = inherit === undefined ? STYLE_ON : inherit.feuds;
-      // And the promo rules (D211): a promo's focus, tone and place, every scenario, its goals set for them.
-      const promos = inherit === undefined ? STYLE_ON : inherit.promos;
-      // And the promo ends (D218): an opening promo warms the first bout, a closing one the town's next crowd.
-      const promoEnds = inherit === undefined ? STYLE_ON : inherit.promoEnds;
+      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds } = inherit ?? openingRules(def);
       const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = promoId ? null : readAuto();
@@ -3124,7 +3102,7 @@ function titleScreen(): HTMLElement[] {
           ((rp) => (rp && autosaveKey() !== PROMO_PREFIX + rp.id ? h('div', { class: 'menu-item lead' }, h('button', { id: 'return-promotion', onclick: () => backToPromotion(rp) }, ic('back', 16), `Back to ${rp.name} · Week ${rp.week}`)) : null))(returnPoint()),
           // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
           draft ? h('div', { class: 'menu-item lead' },
-            h('button', { class: saved || SITE_MODE === 'demo' ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draft.left >= 0 ? `${dollars(draft.left)} left` : `${dollars(-draft.left)} over`} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
+            h('button', { class: saved || SITE_MODE === 'demo' ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draftRoom(draft.left, draft.rules?.economy?.version === 2)} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
           // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
           h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: goLoad }, 'Load Game')),
           h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || draft ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
@@ -3685,7 +3663,7 @@ function replaceDialog(): HTMLElement {
 
 type DraftSort = 'tier' | 'name' | 'side' | 'sp' | 'ring' | 'talk' | 'look' | 'pot' | 'age';
 /** The draft in progress: the territory, its frozen pool, the picks, and how the table is sorted. */
-let drafting: { seed: number; /** The pool's recipe, kept so a resumed draft opens the same pool. */ recipe: DraftRecipe; pool: DraftPool; picks: Set<string>; sort: DraftSort; desc: boolean; /** A redraft's inherited rules (D160, D158); absent on a fresh draft. */ rules?: RunRules } | null = null;
+let drafting: { seed: number; /** The pool's recipe, kept so a resumed draft opens the same pool. */ recipe: DraftRecipe; pool: DraftPool; picks: Set<string>; sort: DraftSort; desc: boolean; rules: RunRules; contracts?: DraftContracts } | null = null;
 
 /**
  * The draft in progress, kept apart from any campaign until the run starts (save test, 0.46.0): every pick, sort and
@@ -3694,12 +3672,22 @@ let drafting: { seed: number; /** The pool's recipe, kept so a resumed draft ope
 const DRAFT_KEY = 'payoff-roster-draft';
 /** Why a kept draft couldn't be reopened, said once on the title screen. */
 let draftNotice = '';
-interface StoredDraft { v: 1; seed: number; recipe: DraftRecipe; picks: string[]; /** The allowance left, in cents, for the title screen's line. */ left: number; sort: DraftSort; desc: boolean; rules?: RunRules; setup: { scenarioId: string; difficulty: Difficulty; guide: boolean; style: StyleChoice } }
+interface StoredDraft { v: 1 | 2; seed: number; recipe: DraftRecipe; picks: string[]; /** Hundredths of a point left, or cents of the old allowance, for the title screen. */ left: number; sort: DraftSort; desc: boolean; rules?: RunRules; setup: { scenarioId: string; difficulty: Difficulty; guide: boolean; style: StyleChoice } }
 const draftRecipe = (): DraftRecipe => (MIXED_DEV ? 3 : DRAFT_POOL_VERSION);
+/** Use integer hundredths for points as for money, so a full book of contracts reads exactly zero. */
+function draftBudget(pool: DraftPool, picks: readonly string[], contracts?: DraftContracts) {
+  if (!contracts) return draftSpend(pool, picks);
+  const spent = Math.round(100 * draftPoints(contracts, picks));
+  return { spent, left: Math.round(100 * contracts.limit) - spent };
+}
+function draftRoom(left: number, points: boolean): string {
+  const n = Math.abs(left);
+  return `${points ? `${(n / 100).toFixed(2)} points` : dollars(n)} ${left < 0 ? 'over' : 'left'}`;
+}
 function keepDraft(): void {
   if (testId !== null || !drafting) return;
-  const d = drafting;
-  const out: StoredDraft = { v: 1, seed: d.seed, recipe: d.recipe, picks: [...d.picks].sort(), left: draftSpend(d.pool, [...d.picks].sort()).left, sort: d.sort, desc: d.desc, ...(d.rules ? { rules: d.rules } : {}),
+  const d = drafting, picks = [...d.picks].sort();
+  const out: StoredDraft = { v: 2, seed: d.seed, recipe: d.recipe, picks, left: draftBudget(d.pool, picks, d.contracts).left, sort: d.sort, desc: d.desc, rules: d.rules,
     setup: { scenarioId: setup.scenarioId, difficulty: setup.difficulty, guide: setup.guide, style: setup.style } };
   try { localStorage.setItem(DRAFT_KEY, JSON.stringify(out)); } catch { /* storage full or blocked: the draft lives only on this page */ }
 }
@@ -3711,7 +3699,7 @@ function storedDraft(): StoredDraft | null {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
     const d = JSON.parse(raw) as StoredDraft;
-    return d && d.v === 1 && Number.isSafeInteger(d.seed) && Array.isArray(d.picks) && isDraftRecipe(d.recipe) && d.setup && typeof d.setup.scenarioId === 'string' && scenarioDef(d.setup.scenarioId)?.drafts ? d : null;
+    return d && (d.v === 1 || (d.v === 2 && d.rules)) && Number.isSafeInteger(d.seed) && Array.isArray(d.picks) && isDraftRecipe(d.recipe) && d.setup && typeof d.setup.scenarioId === 'string' && scenarioDef(d.setup.scenarioId)?.drafts ? d : null;
   } catch { return null; }
 }
 /** Resume roster draft: the same territory, pool and picks, with the setup it was opened with. */
@@ -3726,8 +3714,9 @@ function resumeDraft(): void {
   setTimeout(() => {
     try {
       const pool = generateDraftPool(runIdentity(d.seed, C), C, { recipe: d.recipe });
-      const picks = d.picks.filter((id) => pool.wrestlers[id] !== undefined);
-      drafting = { seed: d.seed, recipe: d.recipe, pool, picks: new Set(picks), sort: d.sort, desc: d.desc, ...(d.rules ? { rules: d.rules } : {}) };
+      const picks = d.picks.filter((id) => Object.hasOwn(pool.wrestlers, id));
+      const rules = d.rules ?? openingRules(scenarioDef(d.setup.scenarioId)!, true);
+      drafting = { seed: d.seed, recipe: d.recipe, pool, picks: new Set(picks), sort: d.sort, desc: d.desc, rules, contracts: draftContracts(pool, C, rules.economy) };
       screen = 'draft';
       focusAfter = 'draft-title';
     } catch (e) {
@@ -3748,7 +3737,9 @@ function openDraft(seed: number, inherit?: RunRules): void {
     try {
       const recipe = draftRecipe();
       const pool = generateDraftPool(runIdentity(seed, C), C, { recipe });
-      drafting = { seed, recipe, pool, picks: new Set(officeDraft(pool, 'booker')), sort: 'tier', desc: false, ...(inherit !== undefined ? { rules: inherit } : {}) };
+      const rules = inherit ?? openingRules(scenarioDef(setup.scenarioId)!);
+      const contracts = draftContracts(pool, C, rules.economy);
+      drafting = { seed, recipe, pool, picks: new Set(officeDraft(pool, 'booker', contracts)), sort: 'tier', desc: false, rules, contracts };
       keepDraft();
       screen = 'draft';
       focusAfter = 'draft-title';
@@ -3788,12 +3779,13 @@ function draftScreen(): HTMLElement[] {
   const d = drafting!, pool = d.pool, picks = [...d.picks].sort();
   const drafter = pool.characters.find((c) => c.id === pool.staff.booker.id);
   const mixed = isMixed(pool);
-  const { spent, left } = draftSpend(pool, picks);
-  const problem = draftProblem(pool, picks);
+  const contracts = d.contracts;
+  const { spent, left } = draftBudget(pool, picks, contracts);
+  const problem = draftProblem(pool, picks, contracts);
   const sides = draftSides(picks.map((id) => pool.wrestlers[id]!.alignment));
   const balance = `${sides.faces} face${sides.faces === 1 ? '' : 's'} · ${sides.heels} heel${sides.heels === 1 ? '' : 's'}`;
   const warnings = draftWarnings(pool, picks, sides);
-  const total = pool.allowance.left;
+  const total = spent + left;
   const tierRank: Record<DraftTier, number> = { star: 0, regular: 1, prospect: 2 };
   const key = (id: string): number | string => {
     const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!;
@@ -3837,43 +3829,58 @@ function draftScreen(): HTMLElement[] {
   const toggle = (id: string) => { if (d.picks.has(id)) d.picks.delete(id); else d.picks.add(id); keepDraft(); focusAfter = `draft-pick-${id}`; render(); };
   const n = picks.length;
   // Under personal deals the running cost is the picks' own opening guarantees, not the flat retainer (salary review P2).
-  const eco = d.rules === undefined ? NEW_GAME_ECONOMY : d.rules.economy;
-  const opening = eco ? draftOpeningPay(pool, C, eco) : null;
-  const weekly = opening ? picks.reduce((sum, id) => sum + (opening[id] ?? 0), 0) : n * C.RETAINER_WEEKLY * 100;
-  const allowance = left >= 0 ? `${dollars(left)} left` : `${dollars(-left)} over`;
-  const cost = `${opening ? '' : 'about '}${dollars(weekly)} a week`;
+  const eco = d.rules.economy;
+  const terms = contracts ? picks.map(id => contracts.terms[id]!) : null;
+  const opening = eco && !terms ? draftOpeningPay(pool, C, eco) : null;
+  const weekly = terms ? terms.reduce((sum, deal) => sum + deal.guarantee, 0)
+    : opening ? picks.reduce((sum, id) => sum + opening[id]!, 0) : n * C.RETAINER_WEEKLY * 100;
+  const room = draftRoom(left, !!contracts);
+  const cost = `${eco ? '' : 'about '}${dollars(weekly)} a week`;
+  const cash = HALL_OPENING_CASH * 100;
+  const sample = terms && n >= DRAFT.MIN ? sampleWeek(terms, cash) : null;
   const pct = (x: number) => `${Math.max(0, Math.min(100, Math.round((100 * x) / Math.max(1, total))))}%`;
   return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
     h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `${scenarioTitle(setup.scenarioId) ?? 'A year from scratch'} · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1, onkeydown: move(null) }, 'Draft your roster')),
     mixed ? h('p', { class: 'msg warn', id: 'draft-mixed' }, 'Mixed divisions (development build): bouts stay within a division from cycle 2; until then the booker may still book a mixed bout.') : null,
-    h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
+    h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. `,
+      contracts ? `One point pays 1% of the gate each night a wrestler works. The bench counts toward the ${contracts.limit} points.`
+        : `Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
     h('div', { class: 'draft-meters', id: 'draft-meters' },
-      h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Allowance'),
-        h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(spent / 100), 'aria-label': 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
-        h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, allowance), h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
+      h('div', { class: 'meter-box' }, h('span', { class: 'label' }, contracts ? `Contract points · limit ${contracts.limit}` : 'Allowance'),
+        h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(Math.min(spent, total) / 100), 'aria-label': contracts ? 'Points committed' : 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
+        contracts ? h('span', { class: 'note num', id: 'draft-spent' }, `${(spent / 100).toFixed(2)} points committed`) : null,
+        h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, room), contracts ? null : h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Roster'),
-        h('b', { class: `num ${n < DRAFT.MIN || n > DRAFT.MAX ? 'bad' : ''}`, id: 'draft-count' }, `${n}`), h('span', { class: 'note' }, ` of ${DRAFT.MIN}–${DRAFT.MAX} · ${DRAFT.RECOMMENDED} recommended`)),
+        h('b', { class: `num ${n < DRAFT.MIN || (!contracts && n > DRAFT.MAX) ? 'bad' : ''}`, id: 'draft-count' }, `${n}`),
+        h('span', { class: 'note' }, contracts ? ` · ${DRAFT.MIN} minimum · ${DRAFT.RECOMMENDED} recommended` : ` of ${DRAFT.MIN}–${DRAFT.MAX} · ${DRAFT.RECOMMENDED} recommended`)),
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Running cost'),
         h('b', { class: 'num', id: 'draft-cost' }, cost),
-        opening
+        contracts ? h('span', { class: 'note' }, ' in guarantees, even for wrestlers left off the card.') : opening
           ? h('span', { class: 'note' }, ` in guarantees, each pick's own opening deal, plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, split by each deal's points among whoever works it, so it doesn't grow with the roster.`)
           : h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
+    contracts ? h('p', { class: 'note num', id: 'draft-estimate' },
+      `${dollars(cash)} in the bank`,
+      sample ? [' · ', h('b', { class: sample.net < 0 ? 'warn' : '' }, `Estimated ${signedDollars(sample.net)} a week`),
+        sample.weeks === null ? null : ` · About ${sample.weeks} weeks of cash at that loss`,
+        `. Sample gate of ${dollars(sample.gate)} a night for ${sample.nights} nights. The ${sample.workers} wrestlers with the most points take ${dollars(sample.payout)} a night between them.`] : null) : null,
     setupError ? h('p', { class: 'msg bad', id: 'draft-error', role: 'alert', tabindex: -1 }, setupError) : null,
     mixed ? h('p', { class: 'note', id: 'draft-cover' }, coverLine(picks.map((id) => draftDivision(pool, id)), C.MAX_CARD_MATCHES)) : null,
     problem || warnings.length ? h('div', { class: 'stack', id: 'draft-warnings', role: 'status' },
       problem ? h('p', { class: 'msg bad', id: 'draft-problem' }, `${Cap(problem)}.`) : null,
       warnings.map((w) => h('p', { class: 'msg warn' }, w))) : null,
     h('div', { class: 'row draft-actions' },
-      h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker')); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
+      h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker', contracts)); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
       h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
     h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table', onfocusin: revealRow },
       h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
       rows.map((id, index) => {
         const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!, on = d.picks.has(id);
+        const deal = contracts?.terms[id];
         return h('tr', { class: on ? 'picked' : '' },
-          h('td', {}, h('label', { class: 'draft-check' }, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, onkeydown: move(index), 'aria-label': `Draft ${w.ringName ?? w.name}`, onchange: () => toggle(id) }))),
-          h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), mixed && c.division === 'women' ? h('span', { class: 'badge div-women', id: `draft-div-${id}` }, 'Women') : null, h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`)),
-          h('td', {}, h('span', { class: `badge tier-${c.tier}` }, TIER_WORDS[c.tier]), h('span', { class: 'note num' }, ` ${dollars(c.charge)}`)),
+          h('td', {}, h('label', { class: 'draft-check' }, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, onkeydown: move(index), 'aria-label': `Draft ${w.ringName ?? w.name}`, 'aria-describedby': deal ? `draft-terms-${id}` : undefined, onchange: () => toggle(id) }))),
+          h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), mixed && c.division === 'women' ? h('span', { class: 'badge div-women', id: `draft-div-${id}` }, 'Women') : null, h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`),
+            deal ? h('div', { class: 'draft-terms note num', id: `draft-terms-${id}` }, `${dollars(deal.guarantee)} a week · ${deal.points.toFixed(2)} points`) : null),
+          h('td', {}, h('span', { class: `badge tier-${c.tier}` }, TIER_WORDS[c.tier]), deal ? null : h('span', { class: 'note num' }, ` ${dollars(c.charge)}`)),
           h('td', { class: 'wide-only' }, w.alignment === 'face' ? 'Face' : 'Heel'),
           h('td', { class: 'r num' }, String(Math.round(w.starPower))),
           h('td', { class: 'r num' }, draftGrade(w.grades.physicality.value)), h('td', { class: 'r num' }, draftGrade(w.grades.storytelling.value)),
@@ -3882,12 +3889,13 @@ function draftScreen(): HTMLElement[] {
     h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
     h('div', { class: 'row draft-foot' },
       h('div', { class: 'note num draft-status', id: 'draft-status', role: 'status' },
-        h('b', {}, `${n} picked · ${balance}`), ' · ', h('span', { class: left < 0 ? 'bad' : '' }, allowance), ' · ', h('span', { class: 'draft-weekly' }, cost),
+        h('b', {}, `${n} picked · ${balance}`), ' · ', h('span', { class: left < 0 ? 'bad' : '' }, room), ' · ', h('span', { class: 'draft-weekly' }, cost),
+        sample ? h('span', { class: sample.net < 0 ? 'warn' : '' }, ` · Est. ${signedDollars(sample.net)} a week`) : null,
         problem ? h('p', { class: 'bad' }, `${Cap(problem)}.`) : null,
         warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = startId(); render(); } }, ic('back', 14), 'Back'),
       h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
-        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
+        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker', dd.contracts); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */
 /** The booker's read of a draft candidate's potential: nothing seen on your cards yet. */
