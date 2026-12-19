@@ -1301,6 +1301,11 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .talent-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-2); }
 .talent-tabs .tab .count { color: var(--ink-2); font-weight: 500; }
 .talent-week { margin: 0; }
+.contracts-due { margin-bottom: 14px; overflow-wrap: anywhere; }
+.reply-slip .contracts-due ul { gap: 0; margin-top: 8px; }
+.contracts-due li { padding: 6px 8px; border-top: 1px solid var(--line-2); font-size: 14px; }
+.contracts-due li[aria-current] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+.contracts-due .link { min-height: 44px; min-width: 44px; }
 /* Talent's views, rows and panel (audit pass 3): the views as a row of tabs over the table, a row picks the wrestler,
    the panel beside the table on a wide screen (a full-width sheet on a phone). */
 .talent-views { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }

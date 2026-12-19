@@ -4,6 +4,7 @@
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
+import { contractsDue } from './contracts';
 import { fitHeldPromos, mergeHeld } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
@@ -8428,6 +8429,37 @@ function backToPromotion(rp: { id: string }): void {
   if (!game) { loadAutoRow(PROMO_PREFIX + rp.id); return; }
   leaveFinale(() => loadAutoRow(PROMO_PREFIX + rp.id));
 }
+/** Keep the group on the pending contract, then on the last memo answered this week. */
+function renewalGroup(key: string): HTMLElement | null {
+  const g = game!, d = step?.kind === 'decision' ? step.decision : null;
+  const answers = g.answers.renewals ?? {};
+  const current = d?.kind === 'renewal' ? d.key : null;
+  if (key !== (current ?? Object.keys(answers).at(-1)) || lastOwnerView?.calendar.week !== g.world.week + 1) return null;
+  const { rows, left, change } = contractsDue(lastOwnerView.roster, g.world.wrestlers, g.world.week + 1, answers);
+  if (rows.length < 2) return null;
+  // Once the player has moved on, the group is a receipt. Never discard an Office edit or work on the card.
+  const auto = d?.kind === 'cards' && g.officeAuto === g.world.week + 1 && !g.draft && !touched(builds.loop) && !touched(builds.big);
+  const editable = current || (d?.kind === 'owner' && !officeTouched()) || auto;
+  const revise = (k: string) => {
+    if (auto) {
+      delete g.officeAuto;
+      g.answers = answersWithoutOwner(g.answers);
+    }
+    changeAnswer(k);
+  };
+  return h('section', { class: 'contracts-due', 'aria-label': 'Contracts due' },
+    h('div', { class: 'pay-line' }, h('b', {}, 'Contracts due'), h('b', {}, left ? `${left} left` : 'All answered')),
+    h('div', { class: 'note num' }, `Renewals · ${signedDollars(change)} a week`),
+    h('ul', {}, rows.map(({ id, key: k, deal, answer }) => {
+      const status = !answer ? (k === current ? 'Up now' : 'Waiting') : answer.kind === 'accept' ? 'Renewed'
+        : answer.kind === 'let_go' ? 'Let go' : `Offered ${dollars(answer.guarantee)} · ${pointsText(answer.points)} pts`;
+      return h('li', { class: 'pay-line', 'data-id': id, 'aria-current': k === current ? 'step' : null },
+        h('div', {}, h('b', {}, nameOf(id)), h('div', { class: 'note num' }, `${dollars(deal.guarantee)} a week · ${pointsText(deal.points)} pts`)),
+        h('span', {}, status),
+        answer && editable ? h('button', { class: 'link tap44', 'aria-label': `Change · ${nameOf(id)}`, onclick: () => revise(k) }, 'Change') : null);
+    })));
+}
+
 /** A letter's reply slip (audit pass 2): the answer's own controls while it's open, its stamp once it's answered. */
 function replySlip(l: DeskLetter): HTMLElement {
   const stamp = l.stamp ? h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${l.stamp}` }, l.stamp) : null;
@@ -8442,7 +8474,7 @@ function replySlip(l: DeskLetter): HTMLElement {
   // The week's own step answered on its letter keeps the week's Delegate… beside the reply (the desk isn't drawn for it),
   // so handing the week to the office and playing ahead stay a tap away.
   const menu = d && (l.kind === 'renewal' || l.kind === 'refusal') && d.kind === l.kind && d.key === l.key && !l.stamp ? h('div', { class: 'row end reply-delegate' }, delegateMenu(`${game!.world.week}:${d.key}`)) : null;
-  return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp, body, menu);
+  return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp, l.kind === 'renewal' ? renewalGroup(l.key) : null, body, menu);
 }
 /** The dressing room's reply is local to the open letter. Only Apply changes the week's Office. */
 function groupPaySlip(people: ReturnType<typeof payWriters>): HTMLElement {

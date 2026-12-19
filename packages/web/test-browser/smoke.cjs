@@ -22281,6 +22281,62 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await ctx.close();
   }
+  // 351. Three deals due together. Keep other answers on a change, including after a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    const g = await saved(page);
+    const due = Object.values(g.world.wrestlers).filter(w => w.status === 'active' && w.deal)
+      .sort((a, b) => a.deal.key.localeCompare(b.deal.key)).slice(0, 3);
+    for (const w of due) w.deal.endsWeek = 1;
+    g.draft = null;
+    await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+    const resume = async () => {
+      await page.reload();
+      await continueRun(page);
+      await page.raw.click('[data-week-button]');
+      await page.raw.waitForSelector('#reply-renewal');
+    };
+    await resume();
+    const list = '#reply-renewal .contracts-due';
+    const order = () => page.$$eval(list + ' li', rows => rows.map(r => r.dataset.id));
+    const ids = due.map(w => w.id);
+    const ready = (await order()).join() === ids.join();
+    check(ready && /3 left/.test(await page.textContent(list)), 'Contracts due lists all three active deals in order on the first memo');
+    if (ready) {
+      await page.raw.click('#renewal-accept');
+      const second = await page.textContent(list);
+      check(/2 left/.test(second) && /Renewed/.test(second) && /a week/.test(second), 'The next memo keeps the first answer and the running payroll change in view');
+      await page.raw.click('#renewal-let-go');
+      await resume();
+      const third = await page.textContent(list);
+      check(/1 left/.test(third) && /Let go/.test(third) && (await order()).join() === ids.join(), 'Continue restores the outstanding contract with both earlier answers');
+      await page.raw.click(list + ' li:first-child button');
+      await page.raw.click('#renewal-let-go');
+      const a = (await saved(page)).answers.renewals;
+      check(Object.keys(a).length === 2 && Object.values(a).every(x => x.kind === 'let_go') && /1 left/.test(await page.textContent(list)),
+        'Changing the first deal keeps the second answer and goes back to the next unanswered contract');
+      for (const width of [320, 390, 430, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.emulateMedia({ colorScheme: width === 320 || width === 430 ? 'light' : 'dark' });
+        await page.waitForTimeout(160);
+        const fits = await page.$eval(list, el => document.documentElement.scrollWidth <= window.innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+          [...el.querySelectorAll('button')].every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44));
+        check(fits, `Renewal terms and Change fit at ${width}px`);
+      }
+      await page.raw.click('#renewal-counter');
+      const receipt = '#inbox-desk article:not([hidden]) .contracts-due';
+      const done = await page.textContent(receipt);
+      check(/All answered/.test(done) && /Offered/.test(done), 'The last memo keeps the summary and calls a counter an offer');
+      await page.raw.click(receipt + ' li:first-child button');
+      await page.raw.click('#renewal-accept');
+      const revised = (await saved(page)).answers.renewals;
+      check(revised['renewal:' + due[0].deal.key].kind === 'accept' && revised['renewal:' + due[2].deal.key].kind === 'counter' &&
+        /All answered/.test(await page.textContent(receipt)), 'A final change keeps the other deals before moving on to the Office');
+    }
+    check(!errors.length, `Contract memos run without page errors (${errors})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
