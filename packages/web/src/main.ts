@@ -84,6 +84,7 @@ import { beltDecision, crewLine, FALL_WORDS, officialResult } from './official';
 import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finish-change';
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
+import { matchupList, matchupWarning } from './matchup-warnings';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
@@ -315,6 +316,8 @@ const DIFFICULTIES: readonly DifficultyEntry[] = [
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
 const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
 const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+const warningFilterKey = 'payoff-hide-matchup-warnings';
+let hideMatchupWarnings = flag(warningFilterKey);
 const setFlag = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* a convenience only */ } };
 const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean; /** Disclosures the player opened, kept through redraws (D154). */ open: Set<string>; /** The sandbox's booking philosophy under the style rules (D158). */ style: StyleChoice; /** The territory Random territory last picked, so the line can say so (D189). */ rolled?: string } = { scenarioId: PROMOTION.id, seedText: '', difficulty: 'standard', guide: false, open: new Set(), style: { featureStyle: 'balanced', rosterStyle: 'mixed' } };
 /** This run's difficulty (D128 H3). */
@@ -381,7 +384,7 @@ const rowButtonId = (which: 'loop' | 'big', key: string) => (key.startsWith('pro
  * picking, and what the booker said when he couldn't complete it. Kept for the session, per card, for one week.
  */
 /** A pairing in the Matchups table (D128 H6). */
-interface MatchupRow { a: string; b: string; f: BoutForecast; minutes: number; prog: FeudOption | null; hf: HeatForecast | null; same: boolean }
+interface MatchupRow { a: string; b: string; f: BoutForecast; minutes: number; prog: FeudOption | null; hf: HeatForecast | null; same: boolean; warning: string | null }
 /** How many pairings the Matchups table shows by projected stars (running feuds are always added). */
 const MATCHUPS_SHOWN = 25;
 interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[]; /** Phone flow (D126 F6): the feud list folds away once a feud is tapped. */ listOpen?: boolean; /** After a lock, the next empty slot first asks: book it, or let the booker complete the card (D126 F1). */ choose?: boolean; /** What the owner typed for the active bout's length, kept on screen when it isn't a valid length. */ typed?: { slot: number; text: string }; /** The owner chose a size other than the booker's (Codex, I138): an edit even with nothing booked. */ resized?: boolean; /** A chosen step the owner reopened to change (D131 J2); otherwise chosen steps fold to a line. */ stepOpen?: 'winner' | 'finish'; /** Slots holding the booker's suggestion as he made it (D166 polish 2). */ suggested?: number[]; /** The call of the main event (BACKLOG 78): the builder in its compact mode on the main event; still the booker's card. */ call?: true }
@@ -12632,6 +12635,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       });
     };
     const base = baseCardOf(d, which);
+    const needsBlowoff = base.kind === 'tentpole' && game!.scenario.id === ROAD_TO_DECEMBER.id;
     /** The booker's forecast for the active bout as it stands: at the owner's length, or at the booker's (D126 F4). */
     const activeForecast = (): { f: BoutForecast; minutes: number } | null => {
       const s = b.slots[b.active];
@@ -12681,28 +12685,53 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const promo = pairPromoOf([{ matches: [], segments: segsOf(which, keptSegments(base.segments, b.slots)) }, { matches: [], segments: segsOf(otherWhich, otherSegments) }], s.wrestlers[0], s.wrestlers[1]);
       return heatAfter(d, s.wrestlers, [...others, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], promo);
     };
-    /**
-     * Every reasonable pairing for this bout (D128 H6): the free wrestlers two by two, the best MATCHUPS_SHOWN by the
-     * booker's projected stars at his length, plus every running feud. Each with the heat it would build this week.
-     */
+    // Only warnings known from the pairing itself. The booker's view already accounts for turns, champions and time.
+    const sideOf = new Map(roster.map((r) => [r.id, r.alignment] as const));
+    const free = new Set([...sideOf.keys()].filter(id => !reservedBy.has(id)));
+    const usable = (a: string, other: string) => a !== other && free.has(a) && free.has(other) && canMeet(a, other);
+    const warningFor = (a: string, other: string) => matchupWarning({
+      sides: [sideOf.get(a)!, sideOf.get(other)!],
+      settledCost: d.view.pairs.get(pairKey(a, other))?.settledCost,
+      missesGoal: needsBlowoff && !eligibleOf({ wrestlers: [a, other] }),
+    }, blind());
+    function* availablePairs(held?: string) {
+      const ids = [...free];
+      if (held) {
+        for (const other of ids) if (usable(held, other)) yield [held, other] as const;
+        return;
+      }
+      for (let x = 0; x < ids.length; x++) for (let y = x + 1; y < ids.length; y++) {
+        const pair = [ids[x]!, ids[y]!] as const;
+        if (canMeet(...pair)) yield pair;
+      }
+    }
+    const setWarningFilter = (hide: boolean) => {
+      hideMatchupWarnings = hide;
+      try { localStorage.setItem(warningFilterKey, hide ? '1' : '0'); } catch { /* session only */ }
+      focusAfter = 'hide-matchup-warnings';
+      render();
+    };
+    const warningFilter = (count: number) => h('div', { class: 'mu-filter' },
+      h('label', {}, h('input', { type: 'checkbox', id: 'hide-matchup-warnings', checked: hideMatchupWarnings,
+        onchange: (e: Event) => setWarningFilter((e.target as HTMLInputElement).checked) }), 'Hide matchups with warnings'),
+      hideMatchupWarnings ? [h('span', { class: 'note num', role: 'status' }, `${count} hidden`),
+        h('button', { class: 'link', id: 'show-warned', onclick: () => setWarningFilter(false) }, 'Show all')] : null);
+    const reason = (warning: string | null) => warning ? h('span', { class: 'warn-line mu-reason' }, warning) : null;
+    /** The best MATCHUPS_SHOWN eligible matches by projected stars at the booker's length, plus every running feud. */
     const matchupsTable = (): HTMLElement => {
-      const free = roster.map((r) => r.id).filter((id) => !reservedBy.has(id));
-      const sideOf = new Map(roster.map((r) => [r.id, r.alignment] as const));
       const shares = builtShares(base, b.active, size);
-      const all: MatchupRow[] = [];
-      for (let x = 0; x < free.length; x++) for (let y = x + 1; y < free.length; y++) {
-        const pair = [free[x]!, free[y]!] as const;
-        if (!canMeet(pair[0], pair[1])) continue; // within a division only (D144)
+      const ranked: MatchupRow[] = [];
+      for (const pair of availablePairs()) {
         const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, shares);
         const f = f0 && forecastBout(d, base.kind, pair, b.active, size, f0.recommended, shares);
         if (!f || !f0) continue;
         const prog = feuds.find((q) => pairKeyOf(q.a, q.b) === pairKeyOf(pair[0], pair[1])) ?? null;
         const hf = heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], null);
-        all.push({ a: pair[0], b: pair[1], f, minutes: f0.recommended, prog, hf, same: sideOf.get(pair[0]) === sideOf.get(pair[1]) });
+        ranked.push({ a: pair[0], b: pair[1], f, minutes: f0.recommended, prog, hf, same: sideOf.get(pair[0]) === sideOf.get(pair[1]), warning: warningFor(...pair) });
       }
-      all.sort((p, q) => q.f.stars.mid - p.f.stars.mid);
       // Hard (D128 H3): no ranking by projection, so every pairing, by name.
-      const shown = blind() ? [...all].sort((p, q) => (name(p.a) + name(p.b) < name(q.a) + name(q.b) ? -1 : 1)) : [...all.slice(0, MATCHUPS_SHOWN), ...all.slice(MATCHUPS_SHOWN).filter((m) => m.prog)];
+      ranked.sort(blind() ? (p, q) => (name(p.a) + name(p.b) < name(q.a) + name(q.b) ? -1 : 1) : (p, q) => q.f.stars.mid - p.f.stars.mid);
+      const { eligible: all, shown, hidden } = matchupList(ranked, hideMatchupWarnings, blind(), MATCHUPS_SHOWN);
       const chosenKey = cur.wrestlers ? pairKeyOf(cur.wrestlers[0], cur.wrestlers[1]) : null;
       const heatCell = (m: MatchupRow) => {
         if (!m.hf) return h('span', { class: 'note' }, '—');
@@ -12722,12 +12751,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const anyFeud = all.some((m) => m.prog);
       const bookBtn = (m: MatchupRow) => {
         const on = chosenKey === pairKeyOf(m.a, m.b);
-        return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}`, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
+        return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}${m.warning ? ', ' + m.warning : ''}`, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
       };
       const muPair = (m: MatchupRow) => h('span', { class: 'mu-who', title: `${name(m.a)} vs ${name(m.b)}` }, pairFaces(m.a, m.b, 22),
-        h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''),
+        h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs ')), reason(m.warning),
           ((tag) => tag ? h('span', { class: 'note mu-tv' }, ' · ', ic('tv', 12), tag) : null)(tvTag(m.a, m.b, d.view.calendar.week))));
-      return h('div', { class: 'matchups' }, explain,
+      return h('div', { class: 'matchups' }, warningFilter(hidden), explain,
         simTable<MatchupRow>('matchups', shown, [
           { key: 'act', label: '', cls: 'mu-act', cell: bookBtn },
           { key: 'pair', label: 'Matchup', cls: 'mu-pair', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: muPair },
@@ -12747,10 +12776,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             ...(!anyFeud ? [] : [{ key: 'feuds', label: 'Feuds', group: 'kind', test: (m: MatchupRow) => m.prog !== null },
               { key: 'new', label: 'New pairs', group: 'kind', test: (m: MatchupRow) => m.prog === null },
               { key: 'end', label: 'Eligible for a payoff tonight', test: (m: MatchupRow) => m.prog?.canBlowoff === true }]),
-            { key: 'same', label: 'Same side', test: (m) => m.same },
+            ...(hideMatchupWarnings ? [] : [{ key: 'same', label: 'Same side', test: (m: MatchupRow) => m.same }]),
           ],
         }),
-        h('p', { class: 'note' }, blind() ? `All ${all.length} pairings of the free wrestlers. At this difficulty the booker doesn't project ratings: book on what you know of them.` : `The best ${Math.min(MATCHUPS_SHOWN, all.length)} of ${all.length} pairings of the free wrestlers by projected stars${shown.length > MATCHUPS_SHOWN ? ', and every running feud' : ''}. Stars and heat are the booker's estimates; the heat assumes this bout on this card only, with a clean finish. Pick wrestlers for anyone else.`));
+        !all.length ? null : h('p', { class: 'note' }, blind() ? `All ${all.length} pairings of the free wrestlers. At this difficulty the booker doesn't project ratings: book on what you know of them.` : `The best ${Math.min(MATCHUPS_SHOWN, all.length)} of ${all.length} pairings of the free wrestlers by projected stars${shown.length > MATCHUPS_SHOWN ? ', and every running feud' : ''}. Stars and heat are the booker's estimates; the heat assumes this bout on this card only, with a clean finish. Pick wrestlers for anyone else.`));
     };
     /**
      * Choices first (D133 L2): before a pair is picked, the bout opens on a few cards instead of the full table: any plan
@@ -12759,10 +12788,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
      */
     const quickPicks = (): HTMLElement => {
       const wk = game!.world.week + 1;
-      const free = new Set(roster.map((r) => r.id).filter((id) => !reservedBy.has(id)));
       const shares = builtShares(base, b.active, size);
       const cards: Array<{ a: string; b: string; label: string }> = [];
-      const add = (x: string, y: string, label: string) => { if (free.has(x) && free.has(y) && canMeet(x, y) && !cards.some((c) => pairKeyOf(c.a, c.b) === pairKeyOf(x, y))) cards.push({ a: x, b: y, label }); };
+      const add = (x: string, y: string, label: string) => { if (usable(x, y) && !cards.some((c) => pairKeyOf(c.a, c.b) === pairKeyOf(x, y))) cards.push({ a: x, b: y, label }); };
       const plans = activePlans(game!.plans ?? [], wk).filter((p) => p.kind === 'end' || p.kind === 'keep').sort((p, q) => Number(!!q.headliner) - Number(!!p.headliner));
       for (const p of plans) {
         const [x, y] = p.who as [string, string];
@@ -12774,21 +12802,23 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       }
       // On the main event the booker's pairing is the one he called (audit pass 3), while it can still be booked.
       const mine = suggestBout(assist, b.slots, b.active, C);
-      const his = bookersPair(b.active, base.matches.at(-1), (x, y) => free.has(x) && free.has(y) && canMeet(x, y), mine?.wrestlers as readonly [string, string] | undefined);
+      const his = bookersPair(b.active, base.matches.at(-1), usable, mine?.wrestlers as readonly [string, string] | undefined);
       if (his) {
         // When the booker's pairing is already a card (the headliner, once it's the owner's feud), that card says so.
         const same = cards.find((c) => pairKeyOf(c.a, c.b) === pairKeyOf(his[0], his[1]));
         if (same) same.label += ' · the booker\'s pairing too';
         else add(his[0], his[1], 'The booker\'s pairing');
       }
-      return h('div', { class: 'quick-picks', id: 'quick-picks' },
-        cards.map((c) => {
+      const picks = cards.map(c => ({ ...c, warning: warningFor(c.a, c.b) })).filter(c => !hideMatchupWarnings || !c.warning);
+      return h('div', { class: 'quick-picks', id: 'quick-picks' }, warningFilter(cards.length - picks.length),
+        picks.map((c) => {
           const prog = feuds.find((f) => pairKeyOf(f.a, f.b) === pairKeyOf(c.a, c.b));
           const f0 = forecastBout(d, base.kind, [c.a, c.b], b.active, size, 20, shares);
           const f = f0 && forecastBout(d, base.kind, [c.a, c.b], b.active, size, f0.recommended, shares);
           return h('div', { class: 'quick-pick', id: `quick-${c.a}-${c.b}` },
             h('span', { class: 'label' }, c.label),
             h('div', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(c.a, c.b, 24), h('b', {}, `${name(c.a)} vs ${name(c.b)}`)),
+            reason(c.warning),
             h('p', { class: 'note num' }, prog ? `A feud, ${prog.weeks} wk built · heat ${prog.grade}${prog.canBlowoff ? ' · eligible for a payoff tonight' : ''}` : noFeudLine(c.a, c.b), f && !blind() ? ` · ${starRange(f)} at ${f0!.recommended} min` : ''),
             ((tag) => tag ? h('p', { class: 'note mu-tv' }, ic('tv', 12), ` ${tag}`) : null)(tvTag(c.a, c.b, d.view.calendar.week)),
             h('button', { class: 'secondary', id: `quick-book-${c.a}-${c.b}`, onclick: () => pickPair(c.a, c.b) }, 'Book this pairing'));
@@ -13082,7 +13112,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
         // December's goal is judged on a blowoff at the Classic: a pair who can't have one is said so here (the 0.67.0
         // review: the headliner plan's pair, with no feud, was booked on the night and the goal was out of reach unseen).
-        base.kind === 'tentpole' && game!.scenario.id === ROAD_TO_DECEMBER.id && !program?.canBlowoff
+        needsBlowoff && !program?.canBlowoff
           ? h('p', { class: 'warn-line', id: 'no-blowoff' }, `${program
             ? `${name(s.wrestlers[0])} and ${name(s.wrestlers[1])}'s feud is ${program.weeks} week${program.weeks === 1 ? '' : 's'} old, ${C.BLOWOFF_MIN_WEEKS - program.weeks} short of a blowoff`
             : `${name(s.wrestlers[0])} and ${name(s.wrestlers[1])} aren't in a feud`}, so this match can't be one, and ${classicShort()}'s goal is a blowoff rated ${barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars}★ or better.`)
@@ -13188,7 +13218,21 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const other = chosenAt(k === 0 ? 1 : 0);
       // Bouts stay within a division (D144): someone from the other division is shown, greyed, with the reason.
       const apart = notOpponent(id, other);
-      return h('option', { value: id, selected: chosenAt(k) === id, disabled: at !== undefined || id === other || apart !== null }, at !== undefined ? `${name(id)} (in the ${slotTitle(at, size).toLowerCase()})` : apart ? `${name(id)} (${apart})` : name(id));
+      const selected = chosenAt(k) === id;
+      const warning = other && usable(id, other) ? warningFor(id, other) : null;
+      if (hideMatchupWarnings && warning && !selected) return null;
+      const label = at !== undefined ? `in the ${slotTitle(at, size).toLowerCase()}` : apart ?? warning;
+      return h('option', { value: id, selected, disabled: at !== undefined || id === other || apart !== null }, label ? `${name(id)} (${label})` : name(id));
+    };
+    // Count alternatives, never the pair already on the card. With one wrestler held only the opponents change.
+    const hiddenAlternatives = () => {
+      if (!hideMatchupWarnings) return 0;
+      const held = cur.wrestlers ?? [cur.one];
+      let hidden = 0;
+      for (const id of held) for (const pair of availablePairs(id)) {
+        if (!held.includes(pair[1]) && warningFor(...pair)) hidden++;
+      }
+      return hidden;
     };
     // A wrestler already on the card is greyed in the pickers with the slot named; the line under them links each slot
     // to its Change (audit pass 2: a native option can't hold the link itself).
@@ -13207,6 +13251,26 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     /** A running-order line is clipped to its row (D147); its full text is the tooltip. */
     const titled = (el: HTMLElement): HTMLElement => { const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim(); if (t) el.title = t; return el; };
     const choosing = !!b.choose && !cur.wrestlers && !cur.one;
+    // Honour the called pair when possible. If the booker's pick is hidden, ask for details on an available pair instead.
+    const filtering = hideMatchupWarnings && !cur.wrestlers;
+    const firstEligible = () => {
+      for (const pair of availablePairs(cur.one)) if (!warningFor(...pair)) return pair;
+      return null;
+    };
+    const alternative = filtering ? firstEligible() : null;
+    const suggestThisBout = () => {
+      const ask = (slot: BoutPlan | null) => suggestBout(assist, b.slots.map((y, k) => k === b.active ? slot : y), b.active, C);
+      let sg = bookersSuggestion(b.active, cur, base.matches.at(-1), usable, ask);
+      if (alternative && (!sg?.wrestlers || warningFor(...sg.wrestlers))) sg = ask({ wrestlers: alternative });
+      if (!sg) return;
+      b.listOpen = false;
+      b.choose = false;
+      focusAfter = nextDecision(sg) ?? 'bout-details';
+      set(sg, false);
+      b.suggested = [...(b.suggested ?? []), b.active];
+      save();
+      render();
+    };
     const lastOpen = !b.slots.some((s, k) => k !== b.active && !s?.locked);
     /**
      * The call (BACKLOG 78): the week's one decision, the main event's winner and finish, on the builder's own steps. Lock
@@ -13318,7 +13382,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           h('span', { id: 'lock-why', class: choosing ? 'note' : whyClass(lockWhy) }, ` · ${choosing ? `Book the ${slotTitle(b.active, size).toLowerCase()}, or let ${bookerName()} finish the card` : why ?? readyLine()}`),
           choosing ? null : h('span', { id: 'goto-next-wrap' }, nextLink(lockWhy)))),
       actions: [
-        h('button', { class: 'ghost', id: 'suggest-bout', title: cur.wrestlers ? 'The booker fills in what you haven\'t chosen' : cur.one ? 'The booker finds an opponent' : 'The booker picks a pairing and its details', onclick: () => { const sg = bookersSuggestion(b.active, cur, base.matches.at(-1), (x, y) => !reservedBy.has(x) && !reservedBy.has(y) && roster.some((r) => r.id === x) && roster.some((r) => r.id === y) && canMeet(x, y), (slot) => suggestBout(assist, b.slots.map((y, k) => (k === b.active ? slot : y)), b.active, C)); if (sg) { b.listOpen = false; b.choose = false; focusAfter = nextDecision(sg) ?? 'bout-details'; set(sg, false); b.suggested = [...(b.suggested ?? []), b.active]; save(); render(); } } }, ic('wand', 14), 'Suggest this bout'),
+        h('button', { class: 'ghost', id: 'suggest-bout', title: cur.wrestlers ? 'The booker fills in what you haven\'t chosen' : cur.one ? 'The booker finds an opponent' : 'The booker picks a pairing and its details', disabled: filtering && !alternative, onclick: suggestThisBout }, ic('wand', 14), 'Suggest this bout'),
         h('button', { class: choosing ? 'primary' : '', id: 'complete-card', onclick: complete }, ic('list', 14), handoff),
         h('button', { class: 'primary', id: 'lock-bout', hidden: choosing, disabled: choosing || why !== null, 'aria-describedby': 'why-lock-bout', onclick: lock, 'aria-keyshortcuts': 'Control+Enter Meta+Enter', title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` },
           ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next', h('kbd', { class: 'kbd-hint', 'aria-hidden': 'true' }, LOCK_KEY)),
@@ -13386,9 +13450,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           ? quickPicks()
           : b.pick === 'feuds'
           ? matchupsTable()
-          : h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1)),
+          : [warningFilter(hiddenAlternatives()), h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1)),
             bookedLine(),
-            mixedGame() && (chosenAt(0) ?? chosenAt(1)) ? h('p', { class: 'note', id: 'bout-division' }, `Bouts stay within a division: ${name((chosenAt(0) ?? chosenAt(1))!)} can face only the ${DIVISION_WORDS[divOfId((chosenAt(0) ?? chosenAt(1))!)]}.`) : null),
+            mixedGame() && (chosenAt(0) ?? chosenAt(1)) ? h('p', { class: 'note', id: 'bout-division' }, `Bouts stay within a division: ${name((chosenAt(0) ?? chosenAt(1))!)} can face only the ${DIVISION_WORDS[divOfId((chosenAt(0) ?? chosenAt(1))!)]}.`) : null)],
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
           // The bout's one header (the desk review): who's wrestling, and the feud between them on one line.
           h('header', { class: 'bout-head' },

@@ -8861,6 +8861,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     let line = '', pair = null;
     for (const [a, b] of settled) {
       if (!(await page.$(`#match-${a}-${b}`))) continue;
+      const preview = await page.$eval(`#match-${a}-${b}`, button => button.closest('tr').textContent);
+      check(preview.includes('Settled'), 'A rematch after a clean blowoff is marked in Matchups before the promoter books it');
       await page.click(`#match-${a}-${b}`);
       await pickDetails(page);
       line = await page.textContent('#bout-settled').catch(() => '');
@@ -15160,10 +15162,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const bs = await page.$$eval('#bout-b option', (os, x) => os.filter((o) => o.value && !o.disabled && o.value !== x).map((o) => o.value), a);
     let none = null;
     for (const b of bs) {
+      const preview = await page.locator(`#bout-b option[value="${b}"]`).textContent();
       await page.selectOption('#bout-b', b);
       await page.waitForSelector('#bout-feud');
       const line = (await page.textContent('#bout-feud')).trim();
-      if (/^(A new pairing|A rematch, no feud)/.test(line)) { none = { line, call: !!(await page.$('#feud-call')), note: (await page.textContent('#no-blowoff').catch(() => '')) ?? '' }; break; }
+      if (/^(A new pairing|A rematch, no feud)/.test(line)) {
+        check(preview.includes('No blowoff'), 'The opponent list flags a pairing that cannot settle the Classic');
+        none = { line, call: !!(await page.$('#feud-call')), note: (await page.textContent('#no-blowoff').catch(() => '')) ?? '' };
+        break;
+      }
     }
     await ctx.close();
     check(!!eligible.feud && eligible.call && !eligible.note && !!none && !none.call
@@ -21773,6 +21780,109 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         || rows.some(t => /boo|lost the crowd|heat this week/i.test(t)) || await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) issues.push([fourth, rows]);
     }
     check(!errors.length && !issues.length, `Saturday prints the whole card in order and the real fourth finish without inventing a reaction (${JSON.stringify(issues)}, ${errors})`);
+    await ctx.close();
+  }
+  // 342. Hide warned matchups before picking, including a same-side call. Keep search, the first wrestler and the next slot.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#book-main, #call-book-all');
+    await page.click(await page.$('#call-book-all') ? '#call-book-all' : '#book-main');
+    await page.waitForSelector('#quick-picks');
+    const hide = page.locator('#hide-matchup-warnings'), show = page.locator('#show-warned');
+    const issues = [];
+    if (!await hide.count()) issues.push('no filter');
+    else {
+      const quick = page.locator('.quick-pick').first();
+      const [, a, b] = (await quick.getAttribute('id')).split('-');
+      if (await hide.isChecked() || !(await quick.textContent()).includes('Two faces')) issues.push('quick preview');
+      await hide.press('Space');
+      if (await page.evaluate(() => document.activeElement?.id) !== 'hide-matchup-warnings'
+        || await quick.count() || !(await page.locator('.mu-filter').textContent()).includes('1 hidden')) issues.push('hide the call and keep focus');
+      await page.click('#choose-another');
+      const rows = page.locator('#matchups tbody tr');
+      if (await rows.count() < 25 || (await rows.allTextContents()).some(t => /face vs face|heel vs heel/.test(t))) issues.push('shortlist');
+      await page.fill('#matchups-search', 'Logan');
+      await show.click();
+      if (await page.inputValue('#matchups-search') !== 'Logan' || !await page.locator('#matchups .mu-reason').count()) issues.push('restore search');
+      await page.fill('#matchups-search', '');
+      await page.click('#matchups-chip-same');
+      await hide.click();
+      if (await page.locator('#matchups-chip-same').count() || await rows.count() < 25) issues.push('same side filter');
+      await page.click('#pick-wrestlers');
+      await page.selectOption('#bout-a', a);
+      const opponent = page.locator('#bout-b option[value="' + b + '"]');
+      if (await opponent.count() || await page.inputValue('#bout-a') !== a) issues.push('opponent');
+      await show.click();
+      if (!(await opponent.textContent()).includes('Two faces')) issues.push('opponent preview');
+      await hide.click();
+      await page.click('#suggest-bout');
+      if (await page.inputValue('#bout-a') !== a || !await page.inputValue('#bout-b') || await page.locator('#bout-warnings .booking-warn').count()) issues.push('suggest around held wrestler');
+      await page.click('#lock-bout');
+      if (await page.$('#book-next')) await page.click('#book-next');
+      if (!await hide.isChecked() || !await page.$('#slot-0-edit')) issues.push('next bout');
+    }
+    check(!issues.length && !errors.length, `The warning filter covers suggestions, Matchups and opponents, keeps focus and carries to the next bout (${issues}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 343. Every remaining pair settled two weeks ago. Recover in place, including on a phone and on Hard.
+  for (const difficulty of ['easy', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const g = await saved(page);
+    g.difficulty = difficulty;
+    g.world.settledMemory = { version: 1 };
+    for (const r of g.world.relationships) r.settled = { week: g.world.week - 1, winner: r.a, holder: null };
+    await page.evaluate(data => localStorage.setItem('payoff-road-to-december', JSON.stringify(data)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const hide = page.locator('#hide-matchup-warnings'), show = page.locator('#show-warned');
+    const issues = [];
+    if (!await hide.count()) issues.push('no filter');
+    else {
+      const previews = await page.locator('#matchups .mu-reason').allTextContents();
+      const right = t => t.includes('Settled') && (difficulty === 'hard' ? !t.includes('%') : t.includes('48% less'));
+      if (previews.length !== (await page.locator('#matchups tbody tr').count()) || previews.length < (difficulty === 'hard' ? 78 : 25) || !previews.every(right)) issues.push('preview');
+      const [, a, b] = (await page.locator('#matchups button[id^="match-"]').first().getAttribute('id')).split('-');
+      for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 430]) {
+        await page.emulateMedia({ colorScheme });
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForSelector('#matchups .phone-rows .mu-reason');
+        const fits = await page.evaluate(() => [...document.querySelectorAll('#matchups .mu-reason')].every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)
+          && document.documentElement.scrollWidth <= window.innerWidth);
+        await hide.click();
+        const usable = await page.evaluate(() => ['.mu-filter label', '#show-warned'].every(sel => {
+          const r = document.querySelector(sel).getBoundingClientRect();
+          return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= window.innerWidth;
+        }) && document.documentElement.scrollWidth <= window.innerWidth);
+        if (!fits || !usable || await page.locator('#matchups button[id^="match-"], #matchups-questions').count()
+          || !await page.isDisabled('#suggest-bout') || !(await page.locator('.mu-filter').textContent()).includes('78 hidden')) issues.push([colorScheme, width, fits, usable]);
+        await show.click();
+      }
+      await page.click('#pick-wrestlers');
+      await page.selectOption('#bout-a', b);
+      const opponent = page.locator('#bout-b option[value="' + a + '"]');
+      if (!right(await opponent.textContent())) issues.push('reverse preview');
+      await hide.click();
+      if (await opponent.count() || await page.inputValue('#bout-a') !== b) issues.push('reverse hidden');
+      await show.click();
+      await page.selectOption('#bout-b', a);
+      await hide.click();
+      const line = await page.textContent('#bout-settled');
+      if (!line.includes('Settled 2 weeks ago') || (difficulty === 'hard' ? line.includes('%') : !line.includes('48% less'))
+        || await page.inputValue('#bout-a') !== b || await page.inputValue('#bout-b') !== a) issues.push('deliberate rematch');
+    }
+    check(!issues.length && !errors.length, `${difficulty}: a settled rematch is marked before the pick and Show all restores it even with every pair hidden (${JSON.stringify(issues)}, ${errors})`);
     await ctx.close();
   }
   await browser.close();
