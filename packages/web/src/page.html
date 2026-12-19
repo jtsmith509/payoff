@@ -1343,6 +1343,10 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 #roster-bar .move-line button { flex: none; }
 #roster-bar .ab-actions .primary { padding-inline: 8px; }
 #roster-sheet { width: min(500px, calc(100% - 24px)); max-height: 85dvh; padding: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); }
+/* Centre the sheet in the space above the phone controls, even for a long review. */
+@media (max-width: 760px) {
+  #roster-sheet { bottom: var(--dock-h, 0px); max-height: min(85dvh, calc(100dvh - var(--dock-h, 0px) - 24px)); }
+}
 #roster-sheet::backdrop { background: rgb(0 0 0 / 65%); }
 .roster-paper { padding: 18px; background: #fbf8f0; color: #1f1d19; overflow-wrap: anywhere; }
 .roster-paper h2, .roster-paper h3 { color: inherit; margin: 0; }
