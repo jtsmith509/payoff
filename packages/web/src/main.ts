@@ -1658,7 +1658,7 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
 const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds(), mixed: MIXED_DEV, rebuildProblem };
 const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => monthlyWeek(w));
 /** A save's week in words (D135 S1, I202): "Week 40, 1952". */
-const whenText = (i: { year: number | null; week: number | null }): string | null => (i.week === null ? null : `Week ${i.week}, ${yearName(i.year ?? 1)}`);
+const whenText = (i: Pick<SaveInfo, 'year' | 'week' | 'closeDate'>): string | null => i.closeDate ?? (i.week === null ? null : `Week ${i.week}, ${yearName(i.year ?? 1)}`);
 /** The same for a file name: "week-40", "year-2-week-3". */
 const whenFile = (i: { year: number | null; week: number | null }): string => `${i.year !== null && i.year > 1 ? `year-${i.year}-` : ''}week-${i.week ?? 0}`;
 /** A run's record as it starts (D162): the world it opened on, its scenario, opening or draft, and difficulty. */
@@ -3042,6 +3042,15 @@ function goTitle(focus: string): void { leaveTest(); if (!game) selectLast(); sc
 /** Settings (BACKLOG 94 pass 1): its own screen, opening on Options each visit, focus on that tab. */
 type SettingsTab = 'options' | 'about' | 'credits' | 'feedback';
 let settingsTab: SettingsTab = 'options';
+function resumeAction(i: SaveInfo, fallback: string): string {
+  if (i.closeDate) return 'View the close';
+  if (i.reviewYear !== undefined) return `Review ${yearName(i.reviewYear)}`;
+  return i.finished ? 'Read the final paper' : fallback;
+}
+function resumeDetail(i: SaveInfo): string {
+  const p = infoParts(i);
+  return continueLine(p.promotion, p.when, i.finished && !i.closeDate && i.reviewYear === undefined);
+}
 function goSettings(): void { titleMenu = null; settingsTab = 'options'; screen = 'settings'; focusAfter = 'tab-options'; render(); window.scrollTo({ top: 0 }); }
 function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; loadPick = null; loadDeleting = null; focusAfter = 'load-title'; render(); }
 /** The Start button's id: Promotion Mode's own, else the storyline's. */
@@ -3094,8 +3103,8 @@ function titleScreen(): HTMLElement[] {
             h('button', { class: 'primary', id: 'play-demo', title: `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`, onclick: playDemo }, ic('play', 16), 'Play Demo'), guideSetting()) : null,
           saved ? h('div', { class: 'menu-item lead' },
             // Continue resumes at once (BACKLOG 94); only a save to rebuild on this version opens its card first.
-            h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-what', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue'),
-            h('p', { class: 'note continue-what', id: 'continue-what' }, continueLine(infoParts(saved.info).promotion, whenText(saved.info), !!saved.info.finished))) : null,
+            h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-what', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), resumeAction(saved.info, 'Continue')),
+            h('p', { class: 'note continue-what', id: 'continue-what' }, resumeDetail(saved.info))) : null,
           // The promotion a detour left (Promotion Mode §5.4), while Continue resumes something else.
           ((rp) => (rp && autosaveKey() !== PROMO_PREFIX + rp.id ? h('div', { class: 'menu-item lead' }, h('button', { id: 'return-promotion', onclick: () => backToPromotion(rp) }, ic('back', 16), `Back to ${rp.name} · Week ${rp.week}`)) : null))(returnPoint()),
           // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
@@ -3173,12 +3182,12 @@ function titleMenuDialog(which: 'continue'): HTMLDialogElement | null {
     return h('dialog', { class: 'file-dialog title-dialog', id: 'continue-menu', 'aria-labelledby': 'continue-menu-title', 'aria-describedby': 'continue-menu-detail', oncancel: (e: Event) => { e.preventDefault(); shut(); } },
       head('continue-menu-title', 'Your game'),
       h('div', { class: 'cm-detail', id: 'continue-menu-detail' },
-        h('p', { class: 'cm-promo' }, continueLine(p.promotion, p.when, !!saved.info.finished)),
+        h('p', { class: 'cm-promo' }, resumeDetail(saved.info)),
         h('p', {}, `${p.scenario}, on ${p.difficulty}`),
         saved.info.status === 'rebuild' ? h('p', { class: 'note', id: 'continue-rebuild' }, 'Rebuilt on this version when you resume.') : null),
       h('div', { class: 'row cm-actions' },
         h('button', { class: 'link', id: 'other-saves', onclick: goLoad }, 'Other saves'),
-        h('button', { class: 'primary', id: 'resume', onclick: () => { titleMenu = null; continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Resume'))) as HTMLDialogElement;
+        h('button', { class: 'primary', id: 'resume', onclick: () => { titleMenu = null; continueAuto(); } }, ic('play', 16), resumeAction(saved.info, 'Resume')))) as HTMLDialogElement;
   }
   return null;
 }
@@ -3394,7 +3403,8 @@ function loadScreen(): HTMLElement[] {
     const i = r.info, p = infoParts(i), prof = promotionProfile((r.parsed as { world?: World } | null)?.world?.promotion);
     const what = `${r.label}, ${[p.promotion, p.scenario, whenText(i)].filter(Boolean).join(', ')}`;
     const wk = i.week !== null ? ` Week ${i.week}` : '';
-    const loadText = i.status === 'rebuild' ? 'Rebuild and load' : r.kind === 'auto' || r.kind === 'promo' ? (i.finished ? 'Read the final paper' : `Resume${wk}`) : `Load${wk}`;
+    const loadText = i.status === 'rebuild' ? 'Rebuild and load' : r.kind === 'auto' || r.kind === 'promo'
+      ? resumeAction(i, `Resume${wk}`) : `Load${wk}`;
     const status = statusText(i, r.parsed);
     const bix = backups.indexOf(r.id);
     const backupNote = r.kind !== 'backup' ? null : heldBackups.has(r.id) ? 'Kept when you switched games, so it isn\'t dropped while this page is open.'
@@ -3437,7 +3447,7 @@ function loadScreen(): HTMLElement[] {
       h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
         h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
         h('span', { class: 'save-week' }, whenText(i) ?? 'Week unknown'),
-        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
+        h('span', { class: 'save-step' }, shortStatus(i) ?? (i.finished && i.scenarioId === PROMOTION.id ? i.stage : null) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
       on ? poster(r) : null);
   };
   const byId = new Map(full.map((r) => [r.id, r]));

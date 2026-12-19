@@ -19579,6 +19579,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `Week 416 leads to the 1959 review, then January 1, 1960 with eight year lines, the wins since it began and three buttons; no Week 417, no grant (${JSON.stringify({ wk416, next, review, fin: { ...fin, text: undefined }, wins1, errors })})`);
     // Reload: Continue offers the closed promotion, and the final screen comes back without the review.
     await page.reload();
+    const titleClose = await R.textContent('#continue');
+    const titleWhen = await R.textContent('#continue-what');
+    await R.click('#load-game');
+    await R.waitForSelector('#save-poster');
+    const poster = await R.textContent('#save-poster');
+    check(titleClose.includes('View the close') && titleWhen.includes(fin.date) && poster.includes(fin.date)
+      && poster.includes('View the close') && !/final paper|Classic finished|Season over/.test(poster),
+      'The title and Load Game both lead to the dated close after the final review');
+    await R.click('#load-back');
     await continueRun(page);
     await R.waitForSelector('#promotion-close', { timeout: 60000 });
     const again = await closeState();
