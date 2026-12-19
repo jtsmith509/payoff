@@ -18,6 +18,29 @@ const plan = (o: Partial<ShowInput> = {}) => planShow(input(o), sounds, (m) => `
 const lastWide = (b: { frames: { frame: FlashId; a: string }[] }) => [...b.frames].reverse().find((f) => WIDE.includes(f.frame));
 
 describe('planShow', () => {
+  it('leaves the crowd response to the decision when the house sees the foul', () => {
+    const b = planShow(input(), { ...sounds, cheat: 'boos' }, () => '').bouts[1]!;
+    expect(b.frames.find(f => f.frame === 'cheat')!.sound).toBe('rope');
+    expect(b.frames.find(f => f.frame === 'comeback')?.sound ?? null).toBeNull();
+    expect(b.ending.reaction).toBe('protest');
+  });
+  it('scores the ruling from the recorded finish, evidence and sides', () => {
+    const sides = (id: string) => id.startsWith('a') ? 'face' as const : 'heel' as const;
+    const endings = plan({ sides, night: night([
+      { finish: 'no_contest', winner: null }, { fall: 'sleeper' }, { broken: true, fall: 'slam_and_press' },
+      { finish: 'dirty', winner: 'B8', winnerId: 'b8' },
+    ]) }).bouts.map(b => b.ending);
+    expect(endings.map(e => e.reaction)).toEqual(['pop', 'protest', 'pop', 'groan', 'pop', 'murmur', 'pop', 'pop', 'boos']);
+    expect(endings.map(e => e.pin)).toEqual([true, false, false, false, false, false, false, false, false]);
+    expect(plan({ sides: id => id.startsWith('a') ? 'face' : undefined }).bouts[2]!.ending.reaction).toBeNull();
+    expect(plan().bouts[0]!.ending.reaction).toBeNull();
+  });
+  it('plays two contacts on an ordinary near fall and never cheers the time limit in advance', () => {
+    const n = night(); n.matches[3]!.minutes = 20;
+    const b = planShow(input({ night: n }), { ...sounds, crowd: 'pop', nearfall: 'count' }, () => '').bouts[3]!;
+    expect(b.frames.find(f => f.frame === 'nearfall')?.cues).toEqual([{ at: 0, sound: 'count-2' }]);
+    expect(b.frames.at(-1)?.sound).toBeNull();
+  });
   it('every bout opens with bell; the main event opens bell, lockup', () => {
     const p = plan();
     for (const b of p.bouts) expect(b.frames[0]!.frame).toBe('bell');
@@ -160,7 +183,9 @@ describe('planShow', () => {
   it('times and sounds follow the frame kinds', () => {
     const f = plan().bouts.flatMap((b) => b.frames);
     for (const x of f) {
-      expect(x.sound).toBe(`snd-${x.frame}`);
+      const overrides = new Map([['nearfall', null], ['count', null], ['crowd', null], ['cheat', 'rope'], ['comeback', 'rope'], ['lockup', 'effort']]);
+      expect(x.sound).toBe(overrides.has(x.frame) ? overrides.get(x.frame) : `snd-${x.frame}`);
+      if (x.frame === 'count') expect(x.cues).toEqual([{ at: 0, sound: 'count-fast' }]);
       expect(x.ms).toBe(!WIDE.includes(x.frame) ? INSERT_MS : x.frame === 'hold' || x.frame === 'nearfall' ? HELD_MS : WIDE_MS);
     }
   });
@@ -241,21 +266,23 @@ describe('the cover\'s second ending (The Regulars)', () => {
       expect(ids(b)).not.toContain('count');
       expect(cueIds(b.frames.at(-2)!)).toEqual(['hush', 'count']);
       expect(b.frames.at(-2)!.ms).toBe(COVER.hushPin);
-      expect(b.frames.at(-1)!.cues).toEqual([{ at: 60, sound: 'pop' }, { at: 200, sound: 'bell-finish' }]);
+      expect(b.frames.at(-1)!.rulingAt).toBe(COVER.bell);
+      expect(b.ending.reaction).toBe('pop');
       expect(b.frames.at(-1)!.ms).toBe(COVER.reactPin);
     }
   });
   it('a heel\'s winning pin on a face ends on crowd-two', () => {
     const b = main({ night: plainMain, sides: bFace });
     expect(b.frames.at(-1)!.frame).toBe('crowd-two');
-    expect(cueIds(b.frames.at(-1)!)).toEqual(['groan', 'bell-finish']);
+    expect(b.frames.at(-1)!.rulingAt).toBe(COVER.bell);
+    expect(b.ending.reaction).toBe('boos');
   });
   it('near fall if one: the sequence once, on the near fall, and the ending is today\'s count', () => {
     for (let week = 1; week <= 20; week++) {
       const b = main({ night: hotMain, week, sides: bFace });
       expect(ids(b).filter((f) => f === 'crowd-hush')).toHaveLength(1);
       expect(ids(b).at(-1)).toBe('count');
-      expect(b.frames.at(-1)!.sound).toBe('snd-count');
+      expect(cueIds(b.frames.at(-1)!)).toEqual(['count-fast']);
     }
   });
   it('face against face is today\'s plan', () => {
@@ -267,14 +294,15 @@ describe('the cover\'s second ending (The Regulars)', () => {
     for (let week = 1; week <= 10; week++) {
       const today = plan({ night: hotMain, week });
       const old = plan({ night: hotMain, week, sides: bFace, canDraw: (f) => f !== 'crowd-hush' });
-      expect(old).toEqual(today);
-      expect(old.bouts.at(-1)!.frames.find((f) => f.frame === 'nearfall')!.sound).toBe('snd-nearfall');
+      expect(old.bouts.map(b => b.frames)).toEqual(today.bouts.map(b => b.frames));
+      expect(old.bouts.at(-1)!.frames.find((f) => f.frame === 'nearfall')!.cues).toEqual([{ at: 0, sound: 'count-2' }]);
     }
   });
   it('a semi that isn\'t a qualifying blowoff is unchanged', () => {
     const n = night(); n.matches[3] = bout(3, { critic: 3, official: 3, minutes: 15 });
     for (let week = 1; week <= 10; week++) {
-      expect(plan({ night: n, week, sides: bFace, sellout: true }).bouts.slice(0, 4)).toEqual(plan({ night: n, week, sellout: true }).bouts.slice(0, 4));
+      const frames = (sides: ShowInput['sides']) => plan({ night: n, week, sides, sellout: true }).bouts.slice(0, 4).map(b => b.frames);
+      expect(frames(bFace)).toEqual(frames(() => 'face'));
     }
   });
   it('a thin house\'s main event gets the sequence with quiet crowd cues', () => {
@@ -379,7 +407,30 @@ describe('the cover\'s second ending (The Regulars)', () => {
     const b = main({ night: n, sides: aFace });
     const marks = b.frames.flatMap((f) => (f.mark ? [f.mark] : []));
     expect(marks.map((m) => m.fall)).toEqual([1, 2]);
-    expect(b.frames.flatMap((f) => f.cues ?? []).some((c) => c.sound === 'bell-fall')).toBe(false);
+    expect(b.frames.flatMap((f) => f.cues ?? []).filter((c) => c.sound === 'bell-fall')).toHaveLength(1);
+  });
+  it('puts the deciding mark and pencil after the third slap even when the picture hits early', () => {
+    for (const falls of ['2-0', '2-1'] as const) {
+      const b = main({ night: withMain({ stip: 'falls', falls, firstFall: 'A4' }), hits: { count: .19 } });
+      const last = b.frames.at(-1)!;
+      expect(last.frame).toBe('count');
+      expect(last.mark!.at).toBeGreaterThan(908);
+      expect(last.mark!.at).toBeLessThan(last.ms);
+      expect(last.cues).toContainEqual({ at: last.mark!.at, sound: 'pencil-tick' });
+    }
+  });
+  it('ignores a discarded time score after a no contest', () => {
+    const b = main({ night: withMain({ stip: 'falls', falls: '1-1', firstFall: 'A4', finish: 'no_contest', winner: null, broken: true }) });
+    expect(b.ending.reaction).toBe('murmur');
+    expect(b.frames.flatMap(cueIds)).not.toContain('bell-fall');
+  });
+  it('rings twice between falls before time with no assumed pin on either fall', () => {
+    const n = withMain({ stip: 'falls', falls: '1-1', firstFall: 'B4', winner: null, finish: 'draw' });
+    const b = main({ night: n, sides: aFace });
+    const sounds = b.frames.flatMap(f => f.cues ?? []).map(c => c.sound);
+    expect(sounds.filter(s => s === 'bell-fall')).toHaveLength(2);
+    expect(sounds).not.toContain('count');
+    expect(b.ending).toEqual({ pin: false, reaction: 'groan' });
   });
   it('the falls slip: no first fall, no marks', () => {
     const n = withMain({ stip: 'falls', falls: '2-1', critic: 3, official: 3, minutes: 15 });

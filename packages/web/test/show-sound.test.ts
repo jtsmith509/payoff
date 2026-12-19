@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { flashBase } from '../src/flash-index';
-import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn } from '../src/show-sound';
+import { SHOW_GAIN, SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn } from '../src/show-sound';
 
 describe('soundOn / setSound', () => {
   it('defaults to on, and reads off and on', () => {
@@ -84,6 +84,20 @@ describe('makeMixer', () => {
 });
 
 describe('the Regulars\' sounds', () => {
+  it('ships distinct ring and house takes with a reproducible source for each', () => {
+    const dir = join(__dirname, '../art/sounds');
+    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { sounds: { id: string; version: string; file: string; master: string }[] };
+    const families = ['pop', 'boos', 'groan', 'chop', 'bump'];
+    const ids = [...families.flatMap(id => [id + '-2', id + '-3']), 'effort', 'effort-2', 'rope', 'rope-2', 'count-fast', 'protest', 'protest-2', 'murmur'];
+    const files = new Set<string>();
+    for (const id of ids) {
+      const file = `b/${id}.mp3`, master = `b/${id}.wav`;
+      expect(manifest.sounds.find(s => s.id === id && s.version === 'B'), id).toMatchObject({ file, master });
+      expect(existsSync(join(dir, master))).toBe(true);
+      files.add(readFileSync(join(dir, file)).toString('base64'));
+    }
+    expect(files.size).toBe(ids.length);
+  });
   it('the five Regulars sounds are in the shipped set', () => {
     const dir = join(__dirname, '../art/sounds');
     const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { sounds: { id: string; version: string; file: string; master: string }[] };
@@ -95,6 +109,24 @@ describe('the Regulars\' sounds', () => {
 });
 
 describe('the mixer\'s level and the test log', () => {
+  it('fades the long cheer to silence by the next bout and cuts it earlier on skip', async () => {
+    const ramp = vi.fn(), stop = vi.fn();
+    const ctx = {
+      currentTime: 10, state: 'running', destination: {},
+      createGain: () => ({ gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime: ramp }, connect() {} }),
+      createBufferSource: () => ({ connect() {}, start() {}, stop }), decodeAudioData: async () => ({ duration: 4 }),
+    } as unknown as AudioContext;
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) }));
+    try {
+      const m = makeMixer('/', ctx);
+      await m.ready(['pop']);
+      m.play('pop', .5, 1980);
+      expect(ramp).toHaveBeenCalledWith(0, 11.98);
+      expect(stop).toHaveBeenCalledWith(11.98);
+      m.stop();
+      expect(stop).toHaveBeenLastCalledWith();
+    } finally { vi.unstubAllGlobals(); }
+  });
   const fakeCtx = (gains: { value: number }[]) => {
     const node = () => { const g = { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} }, connect() {}, disconnect() {} }; gains.push(g.gain); return g; };
     return {
@@ -131,6 +163,32 @@ describe('the mixer\'s level and the test log', () => {
 
 
 describe('playDesk', () => {
+  it('stops one-shots and loops and rejects a late desk load across a mute or stop', async () => {
+    const stop = vi.fn(), start = vi.fn();
+    const ctx = {
+      state: 'running', destination: {}, createGain: () => ({ gain: { value: 1 }, connect() {} }),
+      createBufferSource: () => ({ connect() {}, start, stop }), decodeAudioData: async () => ({}),
+    } as unknown as AudioContext;
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) }));
+    try {
+      const mix = makeMixer('/', ctx);
+      await mix.ready(['count', 'house-light']);
+      mix.bed('house-light'); mix.play('count');
+      const pending = playDesk(mix, 'wire-desk');
+      mix.mute(true); mix.mute(false);
+      await pending;
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(stop).toHaveBeenCalledTimes(2);
+      mix.play('count');
+      const next = playDesk(mix, 'turnstile');
+      mix.stop();
+      await next;
+      expect(start).toHaveBeenCalledTimes(3);
+      expect(stop).toHaveBeenCalledTimes(3);
+      await playDesk(mix, 'turnstile');
+      expect(start).toHaveBeenCalledTimes(4);
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('plays a desk sound on a mixer a muted show left muted (the Regulars, final review)', async () => {
     const gains: { gain: { value: number } }[] = [];
     const started: unknown[] = [];
@@ -146,7 +204,7 @@ describe('playDesk', () => {
       m.mute(true);
       await playDesk(m, 'turnstile');
       expect(started).toHaveLength(1);
-      expect(gains[0]!.gain.value).toBe(1);
+      expect(gains[0]!.gain.value).toBe(SHOW_GAIN);
     } finally { vi.unstubAllGlobals(); }
   });
 });

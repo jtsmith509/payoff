@@ -31,15 +31,18 @@ export function soundBase(loc: { hostname: string; pathname?: string }): string 
 }
 
 export interface Mixer {
+  /** Changes each time the current scene is silenced, even if sound comes straight back on. */
+  readonly generation?: number;
   ready(ids: readonly string[]): Promise<void>;
-  /** Plays a one-shot at `gain` (default 1) times the shots' level. */
-  play(id: string, gain?: number): void;
+  /** A one-shot at the shots' level times gain. Fade an overlong tail by the next bout. */
+  play(id: string, gain?: number, limitMs?: number): void;
   bed(id: string | null): void;
   mute(on: boolean): void;
   stop(): void;
 }
 
 const BED_GAIN = 0.25, FADE_S = 0.5;
+export const SHOW_GAIN = 0.63; // room for the referee, the ring and the house together
 
 /** The browser checks' hook: when the page's `__soundLog` is an array, every `play` records its id and gain there first. */
 function logSound(id: string, gain: number): void {
@@ -57,9 +60,28 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
   const buffers = new Map<string, AudioBuffer>();
   const loading = new Map<string, Promise<void>>();
   let muted = false;
+  let generation = 0;
+  const active = new Set<AudioBufferSourceNode>();
+  function start(src: AudioBufferSourceNode) {
+    src.onended = () => { active.delete(src); };
+    src.start();
+    active.add(src);
+  }
+  function stop() {
+    generation++;
+    for (const src of active) {
+      try { src.stop(); } catch { /* already finished */ }
+    }
+    active.clear();
+    bedNow = null;
+  }
   let shots: GainNode | null = null, bedOut: GainNode | null = null;
   let bedNow: { id: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
-  try { shots = audio.createGain(); shots.connect(audio.destination); } catch { shots = null; }
+  try {
+    shots = audio.createGain();
+    shots.gain.value = SHOW_GAIN;
+    shots.connect(audio.destination);
+  } catch { shots = null; }
   try { bedOut = audio.createGain(); bedOut.connect(audio.destination); } catch { bedOut = null; }
 
   function load(id: string): Promise<void> {
@@ -88,8 +110,9 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
   }
 
   return {
+    get generation() { return generation; },
     async ready(ids) { try { await Promise.all(ids.map(load)); } catch { /* silent */ } },
-    play(id, gain = 1) {
+    play(id, gain = 1, limitMs) {
       logSound(id, gain);
       try {
         const buf = buffers.get(id);
@@ -97,13 +120,20 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
         resume();
         const src = audio.createBufferSource();
         src.buffer = buf;
-        if (gain !== 1) {
+        const until = limitMs !== undefined && buf.duration * 1000 > limitMs ? audio.currentTime + limitMs / 1000 : null;
+        if (id === 'turnstile' || id === 'wire-desk') src.connect(audio.destination);
+        else if (gain !== 1 || until !== null) {
           const level = audio.createGain();
           level.gain.value = gain;
+          if (until !== null) {
+            level.gain.setValueAtTime(gain, Math.max(audio.currentTime, until - .28));
+            level.gain.linearRampToValueAtTime(0, until);
+          }
           level.connect(shots);
           src.connect(level);
         } else src.connect(shots);
-        src.start();
+        start(src);
+        if (until !== null) src.stop(until);
       } catch { /* silent */ }
     },
     bed(id) {
@@ -111,26 +141,24 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
         if (bedNow && bedNow.id === id) return;
         if (bedNow) { fadeOut(bedNow); bedNow = null; }
         const buf = id ? buffers.get(id) : undefined;
-        if (!id || !buf || !bedOut) return;
+        if (!id || !buf || !bedOut || muted) return;
         resume();
         const gain = audio.createGain();
-        gain.gain.value = BED_GAIN;
+        gain.gain.value = BED_GAIN * SHOW_GAIN;
         gain.connect(bedOut);
         const src = audio.createBufferSource();
         src.buffer = buf;
         src.loop = true;
         src.connect(gain);
-        src.start();
+        start(src);
         bedNow = { id, src, gain };
       } catch { /* silent */ }
     },
     mute(on) {
       muted = on;
-      try { if (shots) shots.gain.value = on ? 0 : 1; if (bedOut) bedOut.gain.value = on ? 0 : 1; } catch { /* silent */ }
+      if (on) stop();
     },
-    stop() {
-      try { if (bedNow) { fadeOut(bedNow); bedNow = null; } } catch { /* silent */ }
-    },
+    stop,
   };
 }
 
@@ -139,5 +167,10 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
  * Sound switch, so a mixer a muted show left muted is unmuted first. Never throws.
  */
 export async function playDesk(m: Mixer, id: string): Promise<void> {
-  try { m.mute(false); await m.ready([id]); m.play(id); } catch { /* silent */ }
+  try {
+    m.mute(false);
+    const generation = m.generation;
+    await m.ready([id]);
+    if (generation === m.generation) m.play(id);
+  } catch { /* silent */ }
 }
