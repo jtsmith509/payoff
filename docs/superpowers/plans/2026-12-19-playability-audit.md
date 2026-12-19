@@ -9,4 +9,13 @@ See the [design](../specs/2026-12-19-playability-audit-design.md). Baseline is V
 - [x] Reproduce blocked access and a rejected write over a saved value. Cover defaults, session choices, recovery and normal reloading in unit and browser tests.
 - [x] Test the December budget and subsequent changes inside the Office at all three phone widths. Verify the effects read in full and editing survives resizing. Check the desktop grid as well.
 - [x] Compare the light and dark Settings link to the panel. Test sound downloads at a muted show, toggle Sound on in play and check the paper after a skip.
-- [ ] Verify both October 25 variants, run pnpm check and pnpm test:web, inspect screenshots, record outstanding findings and hold for owner review.
+- [x] Verify both October 25 variants, run pnpm check and pnpm test:web, inspect screenshots, record outstanding findings and hold for owner review.
+
+## Verification
+
+- `pnpm check` passed type checks, lint, all 3,315 tests in 227 files and the generated document check.
+- `pnpm test:web` passed on the full rerun with 635 passing assertions in Chromium. This includes the Office sheet (120), the last review (306), both October 25 variants (313, 316 and 341) and the added checks 345–349.
+- The first run exposed two test assumptions. Check 299 now records a win on the intended local day. It passed in Los Angeles, UTC and Kiritimati. Check 322 follows View the close for a folded promotion. Storylines and the older sandbox still require the final paper action.
+- Checked 320, 390, 430 and 1280 px in both palettes with reduced motion. The 200 captured states fit the page width. Measured the Office grid separately, checked keyboard focus and compared muted and audible shows.
+- Additional WebKit checks 345–348 passed. In 349 the browser helper treated Play ahead inside the closed Delegate menu as visible. Explicitly opening Delegate in the WebKit run let the same audio check pass. Also opened Play ahead directly at all three phone widths. This was a separate browser probe, outside the Chromium suite.
+- See the [audit findings](../../PLAYABILITY-AUDIT.md). The branch is held for owner review. No release number, merge or deployment.

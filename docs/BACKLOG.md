@@ -1354,6 +1354,6 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Status:** fixed on `audit-playability-243`, awaiting review. See the [audit](PLAYABILITY-AUDIT.md) and [design](superpowers/specs/2026-12-19-playability-audit-design.md). Sound and Motion take effect even when the browser refuses storage. A muted show waits for Sound on before loading sounds. Send feedback reads clearly on navy. The Office shows both December budget effects on a phone. More and Dismiss keep keyboard focus in the new view. Small touch targets on the first screens and in files have room for a 44 px tap. A finished promotion names its unread paper, year review or dated close. See 94, 98 and 114.
 
-**Open:** Review the page changes before assigning a release. The proposal for one review of several raises stays under 114. The art studies, roster rules and delivery budget need separate decisions.
+**Open:** Review the page changes before assigning a release. Decide how to name the booker's proposal when Approve & run is available before the first lock. The proposal for one review of several raises stays under 114. The art studies, roster rules and delivery budget need separate decisions.
 
-**Checks:** `save.test.ts`, `career-close.test.ts`, `show-sound.test.ts`, `show-play.test.ts` and browser checks 306, 335 and 345–349. Keep both October 25 cards under 100.
+**Checks:** `save.test.ts`, `career-close.test.ts`, `show-sound.test.ts`, `show-play.test.ts` and browser checks 299, 306, 322, 335 and 345–349. Keep both October 25 cards under 100.

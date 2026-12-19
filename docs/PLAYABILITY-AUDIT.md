@@ -7,14 +7,14 @@ December 19, 2026 · [Backlog 116](BACKLOG.md#116-keep-settings-office-figures-a
 | Impact | Reproduce on Version 242 | On the review branch | Coverage |
 | --- | --- | --- | --- |
 | High | Deny access to browser storage, then open Settings. Or start with Sound and Motion on, refuse writes and switch them off. Settings fails to open in the first case. In the second it can read the old choices back and claim success. | Catch access inside the storage guard. Retain a failed write in the tab, tell the player it lasts until reload and clear it on a successful write. Both the desk and ringside use the same choice. | `show-sound.test.ts`, 335, 347 |
-| High | After the last review of an eight-season promotion, reload. The title and file still promise a paper. | The title and file follow the actual order of unread results, review and close. A completed promotion closes on January 1, 1960. A fold uses the closing Saturday. Save data and story endings stay as they were. | `save.test.ts`, `career-close.test.ts`, 306 |
+| High | After the last review of an eight-season promotion, reload. The title and file still promise a paper. | The title and file follow the actual order of unread results, review and close. A completed promotion closes on January 1, 1960. A fold uses the closing Saturday. Save data and story endings stay as they were. | `save.test.ts`, `career-close.test.ts`, 306, 322 |
 | Medium | Confirm the Office in Road to December, answer the pay letter and look for the effects of December spending. At 320 px the grid extends 85 px beyond its own window. The following week's adjustment also overflows. | A narrow Office prints each effect below its figures. The wider sheet retains four columns. | 25, 67, 120, 348 |
 | Medium | Use the keyboard to dismiss the opening note or choose Books, Inbox, Circuit or Office under More. Focus falls back to the document when the opener disappears. | Focus lands on the Home heading or the selected page. Escape goes back to More. Visible tabs keep focus. | 345 |
 | Medium | A show with Sound off still requests and decodes the full set of sounds. | Load the crowd and cues on first use. When enabling sound mid-show, let the house start when ready and play future cues on time. Keep the skip and silence guards. | `show-play.test.ts`, 335, 349 |
 | Medium | In the light theme Send feedback takes the default blue link colour on navy. | Use the Settings accent in both themes. Measured light-theme contrast went from 1.48 to 7.72 against the panel. | 346 |
 | Medium | At 320 px, Settings on the title measures 20 px high and each switch 32 px. | Allow a 44 by 44 tap on the affected title, setup, Settings, save, Talent and Feuds controls. Keep the size of the painted switch. | 346 |
 
-The date test for a win used midnight in universal time to test a local day. It now constructs the intended local day. The calendar in play is unchanged.
+Both the close test and browser check 299 gave a win at midnight in universal time and expected the same local day everywhere. The fixtures now construct the intended local day. Check 299 passed in Los Angeles, UTC and Kiritimati. The calendar in play is unchanged. Check 322 expects View the close for a folded promotion and still checks Read the final paper for the older sandbox and the storylines.
 
 ## How to check it
 
@@ -31,6 +31,12 @@ The date test for a win used midnight in universal time to test a local day. It 
 3. **Make the first screen of the draft useful (104, 108, 109).** On a short phone the explanation and money panels come before the first name. Keep the allowance, guarantees and sides in reach, put the detailed rules behind help and bring the list forward. Decide hiring and release rules separately. Current points divide one pool.
 4. **Distinguish the choices in New Game (101, 112).** Test the Channel 6 interview against the familiar hall, then a different viewpoint for Road to December. Keep the first still legible. Use the [four approved paintings](art/README.md).
 5. **Fix the pose before adding motion (110).** Check one strike and its recovery at phone size. Draw the neck, gaze, mask and shoulder in the same light. Check the raised arm and referee at the decision. The opening can wait until these stills work.
+
+## A decision before the first lock
+
+In territory 19688 on a 390 px phone, I opened the loop builder and hid matchups with warnings. It hid 43. The order showed 0 of 6 locked and the phone bar offered Approve & run. Pressing it ran the booker's card and opened the Courier for January 6. The promotion was in Week 2. With one bout locked, a reload instead offered Finish card and kept the lock.
+
+The current rule counts a lock or a size change as a build. Looking through pairings leaves the proposal available. I would name the booker's card in the approval action when browsing an untouched card. Keep the shortcut until the owner decides. Cover a plain loop, a broadcast week and a resized card before changing it.
 
 ## Delivery and maintenance
 
