@@ -1345,8 +1345,8 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 115. Hide matchups with warnings before booking (raised 2026-12-18)
 
-**Status:** raised. In the Week 14 playtest, the promoter picked Otis Calder and Hangman Maddox for the fifth bout before learning that Calder had beaten Maddox clean in the blowoff two weeks earlier. The crowd would pay about 48% less to see them again. The owner wants to filter these choices out before picking a pair. See 105, I133, I261 and I373.
+**Status:** shipped in Version 242 (I375). In the fifth bout, the promoter can now see the cost of a Calder–Maddox rematch two weeks after the blowoff before choosing it. Hide matchups with warnings covers quick picks, Matchups, Pick wrestlers and requests for a suggested pairing. Show all brings the choices back. See 105 and the [design](superpowers/specs/2026-12-18-matchup-warnings-design.md).
 
-**Open:** Try one optional filter for warnings the builder can already give from the pairing, the bout and the card. Use the editor's rules for settled rematches, two faces or two heels and any applicable goal warning. Check the quick picks, the full Matchups list and the opponent choices in Pick wrestlers. Filter before taking the best 25. Show how many pairings are hidden and let the promoter bring them back without losing a pick. Keep warnings that depend on a winner, stipulation, finish or time with those decisions. Respect difficulty and leave bookings intact.
+**Open:** None for this playtest item. Warnings about a winner, stipulation, finish or length stay with those decisions. The booker still handles delegated cards.
 
 **Playtest:** Hide Calder against Maddox while the warning applies. Keep both available against other opponents. Show the pair again on request with the reason visible before booking. When the penalty expires or a turn or title change reopens the pairing, the settled warning should stop excluding it. Check that a rematch with no warning remains available and that the player can recover when every choice is hidden.

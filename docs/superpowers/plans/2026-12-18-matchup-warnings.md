@@ -1,6 +1,6 @@
 # Hide matchups with warnings Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal** — Exclude warned pairings before a promoter selects them in Version 242.
 
@@ -24,17 +24,17 @@ Node 22, pnpm 10, AGENTS.md. Paths below are relative to packages/web. Page only
 
 ## Task 1. Evaluate the pair before booking
 
-- [ ] Add test/matchup-warnings.test.ts. Check both orders, a 48% settlement, Hard, expiration, same sides, a goal, overlapping reasons and a clean rematch. Check exclusion before the 25, extra feuds and all rows on Hard.
-- [ ] Run `pnpm exec vitest run packages/web/test/matchup-warnings.test.ts` and see the missing helper fail.
-- [ ] Create src/matchup-warnings.ts. Return a brief reason or null from matchupWarning using the active settlement, sides and goal. Return eligible and shown rows and a hidden count from matchupList, given rows in rank order, the filter, Hard and the limit.
-- [ ] Repeat the test, expect green and commit the helper and tests.
+- [x] Add test/matchup-warnings.test.ts. Check both orders, a 48% settlement, Hard, expiration, same sides, a goal, overlapping reasons and a clean rematch. Check exclusion before the 25, extra feuds and all rows on Hard.
+- [x] Run `pnpm exec vitest run packages/web/test/matchup-warnings.test.ts` and see the missing helper fail.
+- [x] Create src/matchup-warnings.ts. Return a brief reason or null from matchupWarning using the active settlement, sides and goal. Return eligible and shown rows and a hidden count from matchupList, given rows in rank order, the filter, Hard and the limit.
+- [x] Repeat the test, expect green and commit the helper and tests.
 
 ## Task 2. Choose the pairing
 
-- [ ] Add numbered checks starting at 342 in test-browser/smoke.cjs. Exercise a settled pair, the quick picks, full list, individual opponents, a held choice, a lock, Show all, empty choices, Hard, keyboard and phone layouts.
-- [ ] Run against the previous build and see the new control missing.
-- [ ] In src/main.ts share the pairing facts with the editor, filter the choices and booker's suggestion for an open pair, keep current bookings and a local preference. Offer the reason before selection. In src/page.html fit the choices, warning, count and 44×44 controls without clipping.
-- [ ] Run `pnpm build:web` and exercise the new checks with 123, 313–318, 339 and 341, the neighbouring matchup checks, light and dark at 320, 390 and 430 px. Verify Show all restores a deliberate rematch and the high warning. Commit on green.
+- [x] Add numbered checks starting at 342 in test-browser/smoke.cjs. Exercise a settled pair, the quick picks, full list, individual opponents, a held choice, a lock, Show all, empty choices, Hard, keyboard and phone layouts.
+- [x] Run against the previous build and see the new control missing.
+- [x] In src/main.ts share the pairing facts with the editor, filter the choices and booker's suggestion for an open pair, keep current bookings and a local preference. Offer the reason before selection. In src/page.html fit the choices, warning, count and 44×44 controls without clipping.
+- [x] Run `pnpm build:web` and exercise the new checks with 123, 313–318, 339 and 341, the neighbouring matchup checks, light and dark at 320, 390 and 430 px. Verify Show all restores a deliberate rematch and the high warning. Commit on green.
 
 ## Release
 
