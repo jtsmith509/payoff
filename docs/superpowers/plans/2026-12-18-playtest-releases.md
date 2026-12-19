@@ -2,7 +2,7 @@
 
 **Proposed order for owner review · December 18, 2026**
 
-[Backlog](../../BACKLOG.md#101-art-direction-for-the-whole-game-raised-2026-12-18) 101–114, plus 89 and 100. Versions 239 (I372), 240 (I373) and 241 (I374) have shipped. Later numbers are provisional and each release needs its own design and approval before code.
+[Backlog](../../BACKLOG.md#101-art-direction-for-the-whole-game-raised-2026-12-18) 101–115, plus 89 and 100. Versions 239 (I372), 240 (I373) and 241 (I374) have shipped. Later numbers are provisional and each release needs its own design and approval before code.
 
 **First, let the player make a decision and see what it did.** Fix the controls, put the undercard in the paper and give the promoter a running picture of the roster. Those improvements will help a player judge the cost and value of new signings. Review the existing art alongside that work using the approved direction below.
 
@@ -44,6 +44,8 @@ Review those examples with the owner before producing sets. Keep the current pla
 - In territory 19688 move through a sorted draft with Up and Down, toggle with Space and keep the active row above the footer. Selecting Pyotr Zaitsev and Jake Zane gives one heel and one face. Clear and the booker's picks recalculate both counts.
 - Pick Ken Harlan and Hank Rourke in the fifth bout. See the warning as soon as both are picked and while changing time. Change the pairing and see it clear. Keep the forecast close and the controls reachable in a short window.
 - From Home, scroll Sergeant Malloy's Talent File to Pay. Try Esc, then reopen and use the pinned ×. Check focus, scroll position and any underlying window. Reproduce on Safari and add browser coverage beyond check 89.
+
+**Unscheduled follow-up · [115](../../BACKLOG.md#115-hide-matchups-with-warnings-before-booking-raised-2026-12-18).** Try the fifth bout again with Calder and Maddox. Can the promoter filter out a settled pairing before picking it, then bring it back for a deliberate rematch?
 
 ### 241 · What happened in the ring
 

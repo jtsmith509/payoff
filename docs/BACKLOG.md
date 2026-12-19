@@ -2,7 +2,7 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
-**December 18 playtest** — See items 101–114 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
+**December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
 ## 1. Era attributes as letter grades (raised 2026-11-28)
 
@@ -1342,3 +1342,11 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 **Open:** Start with the pay letter. Let the player choose one, several or all eligible names, see the combined weekly cost at the current difficulty and undo individual choices before one review. Keep the letter open and preserve the player's place, selections and keyboard focus. Show why a request must wait. Check other lists in the Inbox, Office and Roster for the same repeated trips, including renewals, signings and releases. Keep decisions with different terms individually reviewable.
 
 **Playtest:** On Easy, start with the Office closed. Select The Phantom Terror (+$25), Sailor Elmer Tully (+$20) and Sergeant Stan Yates (+$42). The total should read +$87 a week. Undo Tully's raise and check for +$67. Review the two remaining raises together without reopening the letter or losing the current row on phone or desktop.
+
+## 115. Hide matchups with warnings before booking (raised 2026-12-18)
+
+**Status:** raised. In the Week 14 playtest, the promoter picked Otis Calder and Hangman Maddox for the fifth bout before learning that Calder had beaten Maddox clean in the blowoff two weeks earlier. The crowd would pay about 48% less to see them again. The owner wants to filter these choices out before picking a pair. See 105, I133, I261 and I373.
+
+**Open:** Try one optional filter for warnings the builder can already give from the pairing, the bout and the card. Use the editor's rules for settled rematches, two faces or two heels and any applicable goal warning. Check the quick picks, the full Matchups list and the opponent choices in Pick wrestlers. Filter before taking the best 25. Show how many pairings are hidden and let the promoter bring them back without losing a pick. Keep warnings that depend on a winner, stipulation, finish or time with those decisions. Respect difficulty and leave bookings intact.
+
+**Playtest:** Hide Calder against Maddox while the warning applies. Keep both available against other opponents. Show the pair again on request with the reason visible before booking. When the penalty expires or a turn or title change reopens the pairing, the settled warning should stop excluding it. Check that a rematch with no warning remains available and that the player can recover when every choice is hidden.
