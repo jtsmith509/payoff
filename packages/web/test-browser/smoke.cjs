@@ -409,10 +409,11 @@ async function fresh(browser, init, opts = {}) {
  * its ring moment. `motionOff` switches Motion off on the title page first; `ordinary` runs week 1 instead.
  * Resolves with the page after Run's click, so the show (or the Show File) is on its way.
  */
-async function toShowRun(browser, { motionOff = false, ordinary = false, viewport = null } = {}) {
+async function toShowRun(browser, { motionOff = false, muted = false, ordinary = false, viewport = null } = {}) {
   const x = await fresh(browser, undefined, { show: true });
   const { page } = x;
   if (viewport) await page.setViewportSize(viewport);
+  if (muted) { await titleInfo(page); await page.click('#sound-toggle'); await settingsBack(page); }
   if (motionOff) { await titleInfo(page); await page.click('#motion-toggle'); await settingsBack(page); }
   await page.click('#new-game');
   await page.click('#scenario-promotion-1952');
@@ -22087,6 +22088,24 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.fill('#prod-change', '1000');
     await measure('prod-change');
     check(!issues.length && !errors.length, `Read both budget effects and edit both dollar fields without scrolling sideways (${JSON.stringify({ issues, errors })})`);
+    await ctx.close();
+  }
+  // 349. A silent show needs no audio downloads. Turning sound on mid-bout still fetches the house and the bells.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, viewport: { width: 390, height: 820 } });
+    await showUp(page);
+    const p = ctx.pages()[0];
+    const soundFiles = () => p.evaluate(() => window.performance.getEntriesByType('resource').filter(e => e.name.includes('/sounds/')).length);
+    const silent = await soundFiles();
+    await p.click('#ms-sound');
+    await p.waitForFunction(() => {
+      const files = window.performance.getEntriesByType('resource').map(e => e.name);
+      return files.some(n => n.includes('/sounds/house-')) && files.some(n => n.includes('/sounds/bell-open.mp3'));
+    }, null, { timeout: 15000 });
+    const ready = await soundFiles();
+    await p.click('#ms-skip');
+    await resultsTop(page);
+    check(!silent && ready > 0 && !errors.length, `A muted big night loads no audio until Sound on, then reaches the paper (${silent} then ${ready}, ${errors})`);
     await ctx.close();
   }
   await browser.close();

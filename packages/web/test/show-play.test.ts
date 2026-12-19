@@ -350,6 +350,23 @@ describe('playShow', () => {
     expect(ends).toEqual([{ skipped: false, finishShown: false }]);
   });
 
+  it('a silent show waits for Sound on to load the house and cues, and a late load cannot restart it', async () => {
+    const { doc, root } = setup();
+    const { o, m } = opts({ soundOn: false });
+    const show = playShow(root as unknown as HTMLElement, o);
+    expect(m.ready).not.toHaveBeenCalled();
+    expect(m.bed).not.toHaveBeenCalled();
+    id(doc, 'ms-sound').fire('click');
+    expect(m.ready.mock.calls.flatMap(([ids]) => ids)).toEqual(expect.arrayContaining(['house-strong', 'bell-open', 'bell-finish']));
+    id(doc, 'ms-sound').fire('click');
+    id(doc, 'ms-sound').fire('click');
+    expect(m.ready.mock.calls.flatMap(([ids]) => ids).filter(k => k === 'bell-open')).toHaveLength(1);
+    show.skip();
+    m.bed.mockClear();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(m.bed).not.toHaveBeenCalled();
+  });
+
   it('#ms-sound mutes the mixer and tells the page', async () => {
     const { doc, root } = setup();
     const { o, m } = opts();
