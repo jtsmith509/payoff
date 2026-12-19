@@ -4307,7 +4307,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const cleared = await page.textContent('#draft-status'), clearedOff = await page.$eval('#draft-start', (x) => x.disabled);
     await page.click('#draft-sort-sp');
     const ids = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.slice(0, 10).map((x) => x.id));
-    for (const id of ids) await page.click('#' + id);
+    // The footer can cover the edge of a row. Focus must not scroll the checkbox out from under the press.
+    const missed = [];
+    for (const id of ids) {
+      await page.click('#' + id);
+      if (!await page.isChecked('#' + id)) missed.push(id);
+    }
+    check(!missed.length, `Each click picks its wrestler, including just above the draft footer (${missed.join(', ')})`);
     const over = (await page.textContent('#draft-warnings')).replace(/\s+/g, ' '), overOff = await page.$eval('#draft-start', (x) => x.disabled);
     const overStatus = await page.innerText('#draft-status');
     check(overStatus.includes('$5,000 over') && overStatus.includes('Thin cover') && start0 === 14 && /\$0 left of \$35,000/.test(meters) && /14 of 10–18 · 14 recommended/.test(meters) && /\$[\d,]+ a week in guarantees, each pick's own opening deal/.test(meters)

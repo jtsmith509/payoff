@@ -3789,7 +3789,9 @@ function draftScreen(): HTMLElement[] {
   };
   // A change in the picks can change both the warnings above the table and the height of its footer.
   const revealRow = (e: FocusEvent) => {
-    const row = e.target instanceof Element ? e.target.closest('tr') : null;
+    // Pointer focus comes before release. Let the press land, then reveal the row when the pick redraws.
+    if (!(e.target instanceof Element) || e.target.matches(':active')) return;
+    const row = e.target.closest('tr');
     const foot = document.querySelector('.draft-foot');
     if (!row || !foot) return;
     const r = row.getBoundingClientRect(), bottom = foot.getBoundingClientRect().top;
