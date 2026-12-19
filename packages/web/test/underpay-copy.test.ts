@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from '../src/underpay-copy';
+import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost } from '../src/underpay-copy';
 
 const dollars = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
 const base = { atOffice: true, canRaise: true, active: true, leaving: false, endsWeek: 40, week: 10, clearWeeks: 4, payAbove: true };
@@ -61,4 +61,26 @@ it('the help card explains a raise', () => {
   expect(RAISE_HELP.text).toMatch(/year/);
   expect(RAISE_HELP.text).toMatch(/settles/);
   expect(RAISE_HELP.text).not.toMatch(/\$/);
+});
+
+describe('a dressing room letter', () => {
+  const offers = [{ worth: 10000, guarantee: 7500 }, { worth: 8500, guarantee: 6500 }, { worth: 9200, guarantee: 5000 }];
+  it('totals only the names still selected', () => {
+    expect(weeklyRaiseCost('easy', offers, dollars)).toBe('+$87 a week');
+    expect(weeklyRaiseCost('easy', [offers[0]!, offers[2]!], dollars)).toBe('+$67 a week');
+    expect(weeklyRaiseCost('easy', [], dollars)).toBe('');
+  });
+  it('adds the displayed estimates after rounding and flooring each increase', () => {
+    // $10–40, $5–35, $30–55 and $0–16.
+    expect(weeklyRaiseCost('standard', [...offers, { worth: 10000, guarantee: 9900 }], dollars)).toBe('+$45–$146 a week');
+  });
+  it('keeps the exact payroll out of Hard', () => {
+    expect(weeklyRaiseCost('hard', offers, dollars)).toBe('');
+  });
+  it('edits only eligible names, even when every selected raise is withdrawn', () => {
+    const existing = ['champ', 'tully'], eligible = ['terror', 'tully', 'yates'];
+    expect(replaceRaises(existing, eligible, new Set(['yates', 'terror', 'waiting']))).toEqual(['champ', 'terror', 'yates']);
+    expect(replaceRaises(existing, eligible, new Set())).toEqual(['champ']);
+    expect(replaceRaises(existing, eligible, new Set(['tully']))).toEqual(existing);
+  });
 });

@@ -19,15 +19,35 @@ export function underpayFix(o: { atOffice: boolean; canReopen?: boolean; beforeO
   return o.canRaise ? 'raise' : null;
 }
 
-/** What a raise adds to the weekly payroll, by level (D157): Easy a figure, Normal a range as `worthText` rounds it, Hard none. */
-export function raiseCostLine(level: 'easy' | 'standard' | 'hard', worth: number, guarantee: number, dollars: (c: number) => string): string {
-  const up = (x: number) => Math.max(0, x - guarantee);
-  if (level === 'easy') return `+${dollars(up(worth))} a week on the payroll, for a year`;
-  if (level === 'standard') {
-    const lo = Math.max(100, Math.round((worth * 0.85) / 500) * 500), hi = Math.round((worth * 1.15) / 500) * 500;
-    return `+${dollars(up(lo))}–${dollars(up(hi))} a week on the payroll, for a year`;
+type PayLevel = 'easy' | 'standard' | 'hard';
+interface Offer { worth: number; guarantee: number }
+
+/** Add the figures the player can see. On Normal, round each estimate and floor each increase before adding. */
+export function weeklyRaiseCost(level: PayLevel, deals: readonly Offer[], dollars: (c: number) => string): string {
+  if (level === 'hard' || !deals.length) return '';
+  let low = 0, high = 0;
+  for (const { worth, guarantee } of deals) {
+    const lo = level === 'easy' ? worth : Math.max(100, Math.round((worth * 0.85) / 500) * 500);
+    const hi = Math.round((worth * 1.15) / 500) * 500;
+    low += Math.max(0, lo - guarantee);
+    high += Math.max(0, hi - guarantee);
   }
-  return 'More on the payroll, for a year';
+  return `+${dollars(low)}${level === 'standard' ? '–' + dollars(high) : ''} a week`;
+}
+
+export function raiseCostLine(level: PayLevel, worth: number, guarantee: number, dollars: (c: number) => string): string {
+  const cost = weeklyRaiseCost(level, [{ worth, guarantee }], dollars);
+  return cost ? `${cost} on the payroll, for a year` : 'More on the payroll, for a year';
+}
+
+/** A separate letter (for example the champion's) keeps its own answer. */
+export function replaceRaises(existing: readonly string[], eligible: readonly string[], selected: ReadonlySet<string>): string[] {
+  const next = new Set(existing);
+  for (const id of eligible) {
+    if (selected.has(id)) next.add(id);
+    else next.delete(id);
+  }
+  return [...next].sort();
 }
 
 export function fixLine(fix: Exclude<UnderpayFix, 'raise' | null>, renewalWeek?: string): string {

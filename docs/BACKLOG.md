@@ -1336,9 +1336,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 114. Handle several decisions without losing your place (raised 2026-12-18)
 
-**Status:** raised. In the Week 14 playtest, the Inbox letter “About our pay” from the dressing room gave each wrestler a separate Raise or Undo raise button. With the Office closed, a raise moves focus to Office confirmation. The player reported having to leave, reopen the letter and find the next name. See I352, I370 and 109.
+**Status:** The dressing room letter shipped in Version 244 (I377). Select and undo names in “About our pay”, see the weekly cost at the current difficulty and review the choices together. Back keeps the player's place. Apply raises sends the choices to the Office in one trip. See I352, I370 and 109.
 
-**Open:** Start with the pay letter. Let the player choose one, several or all eligible names, see the combined weekly cost at the current difficulty and undo individual choices before one review. Keep the letter open and preserve the player's place, selections and keyboard focus. Show why a request must wait. Check other lists in the Inbox, Office and Roster for the same repeated trips, including renewals, signings and releases. Keep decisions with different terms individually reviewable.
+**Open:** Check other lists in the Inbox, Office and Roster for the same repeated trips, including renewals, signings and releases. Keep decisions with different terms individually reviewable.
 
 **Playtest:** On Easy, start with the Office closed. Select The Phantom Terror (+$25), Sailor Elmer Tully (+$20) and Sergeant Stan Yates (+$42). The total should read +$87 a week. Undo Tully's raise and check for +$67. Review the two remaining raises together without reopening the letter or losing the current row on phone or desktop.
 
