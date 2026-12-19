@@ -2,7 +2,7 @@
 
 **Proposed order for owner review · December 18, 2026**
 
-[Backlog](../../BACKLOG.md#101-art-direction-for-the-whole-game-raised-2026-12-18) 101–113, plus 89 and 100. Versions 239 (I372), 240 (I373) and 241 (I374) have shipped. Later numbers are provisional and each release needs its own design and approval before code.
+[Backlog](../../BACKLOG.md#101-art-direction-for-the-whole-game-raised-2026-12-18) 101–114, plus 89 and 100. Versions 239 (I372), 240 (I373) and 241 (I374) have shipped. Later numbers are provisional and each release needs its own design and approval before code.
 
 **First, let the player make a decision and see what it did.** Fix the controls, put the undercard in the paper and give the promoter a running picture of the roster. Those improvements will help a player judge the cost and value of new signings. Review the existing art alongside that work using the approved direction below.
 
@@ -61,6 +61,8 @@ Review those examples with the owner before producing sets. Keep the current pla
 Check a strike, submission and raised hand at full speed and paused. Turn the head toward the action, connect the jaw through the neck to the shoulder and carry the same line and light across the figure. Check masks, different builds, both divisions and missing art. Start with the worst recurring shots and inventory the remaining poses for later batches. Keep the roster portraits available for publicity and files.
 
 ### 244–245 · Signing people the promotion may struggle to pay
+
+**Related playtest follow-up · [114](../../BACKLOG.md#114-handle-several-decisions-without-losing-your-place-raised-2026-12-18).** Try the dressing room's pay letter first. Can the player choose several raises, check the total and change one choice without leaving the letter? Use the same test when designing the Roster and Office lists. Scheduling remains open.
 
 **First owner ruling for the economy** — Decide what a point buys. Today it weights a share of a fixed pool. The leading proposal gives one percent of that night's gate per point to each wrestler who works it, with a cap across all contracts. Test the suggested 75 against other limits before settling on a figure. The existing ceiling on the payoff pool is a separate rule.
 
