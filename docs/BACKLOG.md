@@ -2,6 +2,8 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
+**December 18 playtest** — See items 101–113 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
+
 ## 1. Era attributes as letter grades (raised 2026-11-28)
 
 **Status:** raised — an idea; nothing planned or built
@@ -818,6 +820,8 @@ mechanically, in the spirit of a football game's schemes, playbooks, coaches and
 
 ## 88. Success buys talent: money, a run of good weeks, the budget and hiring linked (raised 2026-12-14)
 
+**December 18 playtest** — See 108–109 for the owner's direction on taking financial risks, the points limit and changing the roster during booking. The wider market ideas below remain open.
+
 **Status:** raised. The owner (2026-12-14): there are only three levels of pay, doing well doesn't feel like it lets you
 hire new and better wrestlers, and the way free agents work makes it worse. Doing well locally should pay off early with
 fun things: hiring a giant, or a bunch of talent at once.
@@ -857,6 +861,8 @@ desk share one Sound switch, on by default and remembered in this browser. The r
 
 **Open:** Other uses of sound, including the announcer, music and television, remain separate design choices.
 See 21, 80, 82 and 100. No new voice lines or volume controls in C05.
+
+**December 18 playtest** — The owner asked about variety, frequency and where sound belongs. Check for repetition over a whole card and consider distinct cues elsewhere after C05.
 
 **Original listening review (2026-12-14).** The first comparison of synthesised A and recorded B is in
 `packages/web/art/sounds/` with the masters, listening copies, source credits and recipes. The original brief and
@@ -1250,3 +1256,81 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 **Open:** The rest of C (complete the show), D (returns and public promises) and E (larger bets, tag teams first) remain open.
 
 **Regression case:** the October 25 card, which closed on three straight DQs. Keep it as a saved test for B01 and B02 (a quiet flag at 3 consecutive DQs, or 4 dirty wins and DQs in a five-bout span). B04 tests a clean fourth, the two closing DQs that remain, the locked main and Undo.
+
+## 101. Art direction for the whole game (raised 2026-12-18)
+
+**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. See 76, 90, 93 and 110–113.
+
+**Open:** Compare the existing pictures with the approved paintings at playing size. Decide what to keep, adjust or redraw. Review the first in-game examples with the owner, including motion where it applies, before making sets.
+
+## 102. Close a file from anywhere in it (raised 2026-12-18)
+
+**Status:** shipped in Version 240 (I373). × Close stays at the upper right down to Pay. Escape and Close return to the opener on Home or in the scrolled Roster sheet. The same header serves Show Files, pay envelopes and world cards. Checks 89 and 336.
+
+**Open:** Confirm the original Home case on a Mac running Safari. The automated check passed in Chromium and Playwright WebKit.
+
+## 103. Start with difficulty (raised 2026-12-18)
+
+**Status:** shipped in Version 240 (I373). New Game starts with difficulty and its description. Advanced holds the philosophy, roster preferences, guide and territory. It keeps choices and reveals a bad territory. The story, goals and start action stay outside it. Checks 16, 124, 247 and 337.
+
+**Open:** None for this playtest item. Play Demo keeps its own guide choice.
+
+## 104. Draft by keyboard and see both sides (raised 2026-12-18)
+
+**Status:** shipped in Version 240 (I373). Up and Down follow the displayed order. Home and End jump to either end. Space changes a pick. The footer keeps both sides, allowance, weekly cost, problems and advice in view through every change and on resume. Checks 49, 126 and 338.
+
+**Open:** None for navigation and side counts. Draft averages and career comparisons remain in 106.
+
+## 105. See the warning before locking the bout (raised 2026-12-18)
+
+**Status:** shipped in Version 240 (I373). Current warnings stay high in the editor through the winner, finish and time choices. Blocking problems come first and advice allows a lock. Check 339 uses Ken Harlan and Hank Rourke in the fifth bout and corrects the pairing.
+
+**Open:** None for this playtest item. Keep both October 25 drafts under 100.
+
+## 106. The promotion's character, from the first pick onward (raised 2026-12-18)
+
+**Status:** raised. The owner wants to see what kind of roster is taking shape and how it changes over a career. See 87 and 98. Design progress over time with the owner.
+
+**Open:** Show live averages for Star Power, Ring, Talk, Look and age with the side counts in 104. Carry them into the Roster as people sign, leave, age and develop. Keep potential grades separate from progress and respect scouting and difficulty. Decide how to compare with opening day, earlier seasons and the wrestlers actually featured.
+
+## 107. How every bout went (raised 2026-12-18)
+
+**Status:** raised. The Courier reports Zaitsev's four wins over Zane and the houses. A promoter still has to hunt for the undercard and work out what the crowd thought. See 11, 83, 93, 99 and 100.
+
+**Open:** Give every bout a short result, critic's rating and a read on crowd interest and feud direction where known. Keep a touring week easy to scan with each actual night available. Distinguish heat for the week from a reaction at the bell and a town's change in interest. Decide separately whether a crowd carries excitement or fatigue from one bout to the next.
+
+## 108. Let the promoter overspend (raised 2026-12-18)
+
+**Status:** raised. The owner wants a hard limit on committed points and the freedom to carry too many wrestlers, pay large guarantees and payoffs, lose money and fold. In the playtest Frank Carver's $26 and 1.14 points were out of reach with $44,305 in cash because the separate opening allowance was spent. See 70, 88 and D156–157.
+
+**Open:** Revisit the draft ceiling of 18 and the $35,000 allowance through week eight. Show committed and remaining points, weekly guarantees, what a gate would pay out and the risk to cash before signing. Decide the point value, cap, renewal and release rules and opening economics. Today's points divide a pool. A percentage of the gate per point and a 75-point ceiling are proposals.
+
+## 109. Sign and release straight from the roster (raised 2026-12-18)
+
+**Status:** raised. The Office currently accepts one hire and one release a week. The owner wants to add and remove several people whenever managing the promotion. See 88, 97, 106 and 108.
+
+**Open:** Put Sign and Release within easy reach on Free agents and Your roster. Show the effect of several changes together, with a way to undo pending choices. Let a new signing work the upcoming card. Flag any bout a release would disturb, keep other bookings intact and give a clear effective date once a show has run. Consider better filters and a wider rotating market.
+
+## 110. Faces that belong in the action (raised 2026-12-18)
+
+**Status:** the owner approved the two Stroud–Slade studies under 101. In the game the striker still looks at the camera. The portrait's shading, expression and angle make the head look pasted onto the moving body. See D213, D237 and 93.
+
+**Open:** Try illustrated faces drawn for each pose, with the gaze, expression, light and neck following the action. Preserve each wrestler's likeness, mask and build. Review a strike, a hold and a celebration in motion under 101 before committing to a whole library.
+
+## 111. A Circuit worth revisiting (raised 2026-12-18)
+
+**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. The five booking sheets already have venue details and house records. See 41, 44, 53, 99 and 100.
+
+**Open:** Give each stop a distinctive street scene, interior, local voices and a reason to remember the building. Keep practical booking details near the top. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
+
+## 112. A different picture for every New Game choice (raised 2026-12-18)
+
+**Status:** the Channel 6 interview is approved as a visual reference under 101. In the game, Road to December, The First Champion and Wrestling on Channel 6 still look almost identical at a glance. Snow and a change of marquee lettering do little to tell the stories apart.
+
+**Open:** Give Promotion Mode and each of the six storylines a distinct subject, composition and brief movement. The still alone should identify the choice. Keep the menu responsive and honour reduced motion. See 98, 101 and 110.
+
+## 113. A short opening sequence (raised 2026-12-18)
+
+**Status:** idea from the owner. Try the rhythm of a late 1980s or early 1990s game opening on the title screen, with the sights and sounds of 1952. See 89, 92 and 101.
+
+**Open:** Try a few cuts from the dark hall to the lights, bell, action and PAYOFF. Keep the menu usable immediately, allow a skip, respect sound and motion settings and avoid rapid flashes. Decide the timing and when it should replay after seeing it in motion.

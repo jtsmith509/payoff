@@ -27,6 +27,7 @@ import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
+import { draftRow, draftSides } from './draft-controls';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
@@ -2852,6 +2853,9 @@ function render(): void {
 function renderScreen(): void {
   const app = document.getElementById('app')!;
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
+  // Opening a file rebuilds the sheet underneath it. Keep the sheet where the player left it.
+  const behind = dialogFor ? document.querySelector('dialog#feud-sheet[open], dialog#talent-sheet[open]') : null;
+  const sheetTop = behind?.scrollTop;
   const newDecision = focusDesk;
   focusDesk = false;
   // A tab whose game was moved on in another tab stops here: nothing it does would be kept (I141).
@@ -2881,6 +2885,7 @@ function renderScreen(): void {
   const sheet = document.querySelector<HTMLDialogElement>('dialog#feud-sheet, dialog#talent-sheet');
   if (sheet && !sheet.open) {
     sheet.showModal();
+    if (sheet.id === behind?.id && sheetTop !== undefined) sheet.scrollTop = sheetTop;
     // A dialog asked from inside the sheet (Pin a plan, a bout's record) opens over it below and takes the focus itself.
     if (!focusAfter || !sheet.querySelector(`#${CSS.escape(focusAfter)}`)) focusAfter = dialogFor ? null : sheet.id === 'talent-sheet' ? 'talent-panel-title' : 'feud-sheet-title';
   }
@@ -2958,13 +2963,24 @@ function renderScreen(): void {
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
       // The results' heading is not the top of the results: the night scene and the finish picture sit above it. So that target
       // scrolls to the top of the page (below nothing but the sticky header), the finish in view, and takes focus unscrolled (proposal A).
-      if (to) setTimeout(() => { if (to.id === 'results-title') window.scrollTo({ top: 0 }); else to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }); }, 0);
+      if (to) setTimeout(() => {
+        if (to.id === 'results-title') window.scrollTo({ top: 0 });
+        else to.scrollIntoView({ block: 'nearest' });
+        to.focus({ preventScroll: true });
+      }, 0);
     } },
       file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
-        h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 13), 'Close')) :
+        h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 18), 'Close')) :
       h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
       dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day) : null) as HTMLDialogElement;
+    // Consume Escape here, before the underlying screen's shortcuts. A help card above the file gets first refusal.
+    if (file || show || world || pay) dlg.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || helpOpen()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dlg.close();
+    });
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
@@ -3031,7 +3047,7 @@ const startsAs = (id: string): string => (id === SANDBOX.id ? PROMOTION.id : id)
 /** A launch refused by the sequel gate (Needs a win in The First Champion), said on New Game. */
 let startGate = '';
 /** New Game opens on Promotion Mode each time (D225): a storyline chosen earlier, or the demo's Road, doesn't carry over. */
-function goSetup(): void { startGate = ''; roomShort = false; chooseScenario(PROMOTION); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
+function goSetup(): void { setupError = ''; setup.open.delete('advanced'); chooseScenario(PROMOTION); screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
 /**
  * The title (D120, D217, D222): the painting with the cover on its plain right side, and the menu under PAYOFF in that
@@ -3561,6 +3577,7 @@ function saveAsDialog(): HTMLElement {
 function chosenTerritory(): number | null {
   const t = setup.seedText.trim();
   if (!t) return CHALLENGE_TERRITORY;
+  if (!/^\d+$/.test(t)) return null;
   const n = Number(t);
   return Number.isInteger(n) && n >= 1 && n <= 99999 ? n : null;
 }
@@ -3720,11 +3737,10 @@ const draftGrade = (v: number) => (setup.difficulty === 'easy' ? String(Math.rou
 const bandRank = (v: number) => { const l = grade(v); return 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' ? -1 : 0); };
 
 /** The draft's warnings (D135): thin cover, a one-sided roster. */
-function draftWarnings(pool: DraftPool, picks: readonly string[]): string[] {
+function draftWarnings(pool: DraftPool, picks: readonly string[], { faces, heels }: ReturnType<typeof draftSides>): string[] {
   const out: string[] = [];
   const n = picks.length, card = 2 * C.MIN_CARD_MATCHES;
   if (n >= DRAFT.MIN && n < 12) out.push(`Thin cover: with ${n}, only ${n - card} can be hurt, suspended or refuse before a ${C.MIN_CARD_MATCHES}-bout card (${card} wrestlers) can't be filled.`);
-  const faces = picks.filter((id) => pool.wrestlers[id]!.alignment === 'face').length, heels = n - faces;
   if (n >= 4 && Math.min(faces, heels) < n / 3) out.push(`One-sided: ${faces} face${faces === 1 ? '' : 's'} and ${heels} heel${heels === 1 ? '' : 's'}. Few face-against-heel bouts, the ones crowds come for; a turn can even it later.`);
   // A mixed pool recommends four women and warns below that (D142, D143): shown, not enforced.
   if (isMixed(pool)) {
@@ -3743,7 +3759,9 @@ function draftScreen(): HTMLElement[] {
   const mixed = isMixed(pool);
   const { spent, left } = draftSpend(pool, picks);
   const problem = draftProblem(pool, picks);
-  const warnings = draftWarnings(pool, picks);
+  const sides = draftSides(picks.map((id) => pool.wrestlers[id]!.alignment));
+  const balance = `${sides.faces} face${sides.faces === 1 ? '' : 's'} · ${sides.heels} heel${sides.heels === 1 ? '' : 's'}`;
+  const warnings = draftWarnings(pool, picks, sides);
   const total = pool.allowance.left;
   const tierRank: Record<DraftTier, number> = { star: 0, regular: 1, prospect: 2 };
   const key = (id: string): number | string => {
@@ -3762,6 +3780,24 @@ function draftScreen(): HTMLElement[] {
     }
   };
   const rows = pool.candidates.map((c) => c.id).sort((a, b) => { const x = key(a), y = key(b); const o = x < y ? -1 : x > y ? 1 : (a < b ? -1 : 1); return d.desc ? -o : o; });
+  const move = (index: number | null) => (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const row = draftRow(e.key, index, rows.length);
+    if (row === null) return;
+    e.preventDefault();
+    document.getElementById(`draft-pick-${rows[row]}`)?.focus({ preventScroll: true });
+  };
+  // A change in the picks can change both the warnings above the table and the height of its footer.
+  const revealRow = (e: FocusEvent) => {
+    // Pointer focus comes before release. Let the press land, then reveal the row when the pick redraws.
+    if (!(e.target instanceof Element) || e.target.matches(':active')) return;
+    const row = e.target.closest('tr');
+    const foot = document.querySelector('.draft-foot');
+    if (!row || !foot) return;
+    const r = row.getBoundingClientRect(), bottom = foot.getBoundingClientRect().top;
+    if (r.bottom > bottom) window.scrollBy(0, Math.ceil(r.bottom - bottom));
+    else if (r.top < 0) window.scrollBy(0, Math.floor(r.top));
+  };
   // The grades' keys are negated, so the first order shows high to low: say what is shown (Version 226), ▼ descending, ▲ ascending.
   const shownDown = (k: DraftSort) => (['sp', 'ring', 'talk', 'look', 'pot'].includes(k) ? !d.desc : d.desc);
   const head = (k: DraftSort, label: string, cls = '', short?: string) => h('th', { class: cls, 'aria-sort': d.sort === k ? (shownDown(k) ? 'descending' : 'ascending') : 'none' },
@@ -3773,19 +3809,21 @@ function draftScreen(): HTMLElement[] {
   const eco = d.rules === undefined ? NEW_GAME_ECONOMY : d.rules.economy;
   const opening = eco ? draftOpeningPay(pool, C, eco) : null;
   const weekly = opening ? picks.reduce((sum, id) => sum + (opening[id] ?? 0), 0) : n * C.RETAINER_WEEKLY * 100;
+  const allowance = left >= 0 ? `${dollars(left)} left` : `${dollars(-left)} over`;
+  const cost = `${opening ? '' : 'about '}${dollars(weekly)} a week`;
   const pct = (x: number) => `${Math.max(0, Math.min(100, Math.round((100 * x) / Math.max(1, total))))}%`;
   return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
-    h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `${scenarioTitle(setup.scenarioId) ?? 'A year from scratch'} · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1 }, 'Draft your roster')),
+    h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `${scenarioTitle(setup.scenarioId) ?? 'A year from scratch'} · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1, onkeydown: move(null) }, 'Draft your roster')),
     mixed ? h('p', { class: 'msg warn', id: 'draft-mixed' }, 'Mixed divisions (development build): bouts stay within a division from cycle 2; until then the booker may still book a mixed bout.') : null,
     h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
     h('div', { class: 'draft-meters', id: 'draft-meters' },
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Allowance'),
         h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(spent / 100), 'aria-label': 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
-        h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, left >= 0 ? `${dollars(left)} left` : `${dollars(-left)} over`), h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
+        h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, allowance), h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Roster'),
         h('b', { class: `num ${n < DRAFT.MIN || n > DRAFT.MAX ? 'bad' : ''}`, id: 'draft-count' }, `${n}`), h('span', { class: 'note' }, ` of ${DRAFT.MIN}–${DRAFT.MAX} · ${DRAFT.RECOMMENDED} recommended`)),
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Running cost'),
-        h('b', { class: 'num', id: 'draft-cost' }, `${opening ? '' : 'about '}${dollars(weekly)} a week`),
+        h('b', { class: 'num', id: 'draft-cost' }, cost),
         opening
           ? h('span', { class: 'note' }, ` in guarantees, each pick's own opening deal, plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, split by each deal's points among whoever works it, so it doesn't grow with the roster.`)
           : h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
@@ -3797,12 +3835,12 @@ function draftScreen(): HTMLElement[] {
     h('div', { class: 'row draft-actions' },
       h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker')); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
       h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
-    h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table' },
+    h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table', onfocusin: revealRow },
       h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
-      rows.map((id) => {
+      rows.map((id, index) => {
         const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!, on = d.picks.has(id);
         return h('tr', { class: on ? 'picked' : '' },
-          h('td', {}, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, 'aria-label': `Draft ${w.ringName ?? w.name}`, onchange: () => toggle(id) })),
+          h('td', {}, h('label', { class: 'draft-check' }, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, onkeydown: move(index), 'aria-label': `Draft ${w.ringName ?? w.name}`, onchange: () => toggle(id) }))),
           h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), mixed && c.division === 'women' ? h('span', { class: 'badge div-women', id: `draft-div-${id}` }, 'Women') : null, h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`)),
           h('td', {}, h('span', { class: `badge tier-${c.tier}` }, TIER_WORDS[c.tier]), h('span', { class: 'note num' }, ` ${dollars(c.charge)}`)),
           h('td', { class: 'wide-only' }, w.alignment === 'face' ? 'Face' : 'Heel'),
@@ -3812,9 +3850,12 @@ function draftScreen(): HTMLElement[] {
       }))),
     h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
     h('div', { class: 'row draft-foot' },
-      h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
+      h('div', { class: 'note num draft-status', id: 'draft-status', role: 'status' },
+        h('b', {}, `${n} picked · ${balance}`), ' · ', h('span', { class: left < 0 ? 'bad' : '' }, allowance), ' · ', h('span', { class: 'draft-weekly' }, cost),
+        problem ? h('p', { class: 'bad' }, `${Cap(problem)}.`) : null,
+        warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = startId(); render(); } }, ic('back', 14), 'Back'),
-      h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-status draft-problem' : undefined,
+      h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
         onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */
@@ -3938,25 +3979,26 @@ function setupScreen(): HTMLElement[] {
         sc.goals === 'scorecard' ? sc.victory.map((v) => h('p', {}, v)) : h('ul', {}, sc.victory.map((v) => h('li', {}, v))),
         sc.schedule ? h('div', { class: 'note' }, sc.schedule.map((line) => h('div', {}, line))) : null)),
     h('div', { class: 'ng-setup' },
-      // Career setup, always in view: the level (the chosen explanation visible), the philosophy, the guide.
+      // Keep the level and its explanation in reach on every campaign.
       h('section', { class: 'career-setup stack', 'aria-labelledby': 'career-setup-title' },
         h('h4', { class: 'label', id: 'career-setup-title' }, 'Career setup'),
         h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
           h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
             h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
             h('span', {}, x.title)))),
-          DIFFICULTIES.map((x) => h('span', { class: x.id === setup.difficulty ? 'note level-description' : 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title} · ${x.description}`))),
-        STYLE_ON ? styleSetting(sc) : null,
-        sc.guide ? guideSetting() : null),
-      // The territory, behind Advanced (D189): opened by itself when the number is wrong.
+          DIFFICULTIES.map((x) => h('span', { class: x.id === setup.difficulty ? 'note level-description' : 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title} · ${x.description}`)))),
+      // Open Advanced automatically when the territory needs attention.
       h('details', { class: 'advanced', id: 'advanced', open: setupError !== '' || setup.open.has('advanced'), ontoggle: keepOpen('advanced') },
         h('summary', {}, 'Advanced'),
         h('div', { class: 'stack advanced-body' },
+          STYLE_ON ? styleSetting(sc) : null,
+          sc.guide ? guideSetting() : null,
           h('div', { class: 'territory' },
             h('button', { class: 'link', id: 'random-territory', 'aria-describedby': 'territory-choice', onclick: roll }, ic('shuffle', 13), 'Random territory'),
             h('p', { id: 'territory-choice', class: 'note', 'aria-live': 'polite', hidden: !custom }, territoryLine())),
           h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Territory number'),
-            h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
+            // Keep partial numbers through a redraw. A native number field reports them as an empty value.
+            h('input', { type: 'text', id: 'seed', inputmode: 'numeric', value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
             h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
             h('p', { class: 'note', id: 'seed-help' }, `The same number always sets up the same territory, so a run can be reproduced. Leave it empty for territory ${CHALLENGE_TERRITORY}.`),
             custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
@@ -12558,7 +12600,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       refreshCoach(boutCoach(w));
       document.getElementById('ideas-lock-wrap')?.replaceChildren(...ideasLock(w).filter((x): x is HTMLElement => x !== null));
       document.getElementById('goto-next-wrap')?.replaceChildren(...(nextLink(w) ?? []));
-      document.getElementById('bout-forecast')?.replaceChildren(...forecastNodes().filter((x): x is HTMLElement => x !== null));
+      const forecast = activeForecast(), warnings = document.getElementById('bout-warnings');
+      if (warnings) {
+        warnings.replaceChildren(...warningNodes(w, forecast));
+        warnings.scrollTop = 0;
+      }
+      document.getElementById('bout-forecast')?.replaceChildren(...forecastNodes(forecast).filter((x): x is HTMLElement => x !== null));
       refreshDelegation();
       const fc = feudCost();
       if (fc) { const e = document.getElementById('feud-cost-end'), k = document.getElementById('feud-cost-continue'); if (e) e.textContent = fc.end; if (k) k.textContent = fc.cont; }
@@ -12570,6 +12617,16 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       if (lbl) lbl.textContent = b.slots[b.active]?.minutesBy === 'owner' ? 'Minutes (yours)' : 'Minutes (booker\'s)';
       document.getElementById('bout-minutes')?.setAttribute('aria-invalid', String(w?.key === 'minutes'));
       const me = document.getElementById('bout-minutes-error'); if (me) me.hidden = w?.key !== 'minutes';
+      // A second warning can grow over the number mid-keystroke. Measure after layout and scroll only as far as needed.
+      const field = document.getElementById('bout-minutes');
+      if (field && field === document.activeElement) window.requestAnimationFrame(() => {
+        if (field !== document.activeElement) return;
+        const r = field.getBoundingClientRect();
+        const top = (warnings?.getBoundingClientRect().bottom ?? 0) + 6;
+        const bottom = window.innerHeight - (document.querySelector('.week-dock')?.getBoundingClientRect().height ?? 0) - 6;
+        if (r.top < top) window.scrollBy(0, Math.floor(r.top - top));
+        else if (r.bottom > bottom) window.scrollBy(0, Math.ceil(r.bottom - bottom));
+      });
     };
     const base = baseCardOf(d, which);
     /** The booker's forecast for the active bout as it stands: at the owner's length, or at the booker's (D126 F4). */
@@ -12995,12 +13052,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const why = minutes > rec ? 'a big night gives its bouts more time' : squeeze > 0 ? 'cut to fit the time left on the card' : 'he plays this story shorter';
       return { booker: bookerShort(bookerName()), first: k === 0, minutes, why };
     };
-    const forecastNodes = (): Array<HTMLElement | null> => {
-      const x = activeForecast(), s = b.slots[b.active];
-      if (!x || !s?.wrestlers) return [];
-      const { f, minutes } = x;
-      const hf = pairHeat(s.blowoff === true);
-      const advice = lengthAdvice(f, minutes);
+    // Show advice from the moment the pair is known. An unfinished step isn't a booking error.
+    const warningNodes = (reason: LockWhy | null, forecast: ReturnType<typeof activeForecast>): HTMLElement[] => {
+      const s = b.slots[b.active];
+      if (!s?.wrestlers) return [];
+      const block = reason && ['minutes', 'stip-min', 'draw-min', 'room', 'stale-call'].includes(reason.key) ? reason : null;
+      const advice = forecast && lengthAdvice(forecast.f, forecast.minutes);
       const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C, headlinerWarn()).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
       // The towns' memory (D182 release 2): a featured bout that shows its towns the beat they saw last time.
       const towns = ((): HTMLElement | null => {
@@ -13013,19 +13070,35 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         const r = boutRepeat(rel, ids, s.plannedWinner, s.finish, d.view.calendar.week);
         return r ? h('p', { class: 'warn-line', id: 'bout-towns' }, ic('alert', 12), ` ${repeatAdvice(r, townNameOf, ids.length, name(s.plannedWinner), s.finish, !blind())}`) : null;
       })();
-      const fit = pairFit(d.view, s.wrestlers);
       const settled = settledWords(d.view, s.wrestlers[0], s.wrestlers[1], name);
       return [
+        block ? h('p', { class: 'error' }, ic('lock', 13), ' ', block.text) : null,
         ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`)),
         towns,
         settled ? h('p', { class: 'warn-line', id: 'bout-settled' }, ic('alert', 12), ` ${settled}`) : null,
+        advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
+        // December's goal is judged on a blowoff at the Classic: a pair who can't have one is said so here (the 0.67.0
+        // review: the headliner plan's pair, with no feud, was booked on the night and the goal was out of reach unseen).
+        base.kind === 'tentpole' && game!.scenario.id === ROAD_TO_DECEMBER.id && !program?.canBlowoff
+          ? h('p', { class: 'warn-line', id: 'no-blowoff' }, `${program
+            ? `${name(s.wrestlers[0])} and ${name(s.wrestlers[1])}'s feud is ${program.weeks} week${program.weeks === 1 ? '' : 's'} old, ${C.BLOWOFF_MIN_WEEKS - program.weeks} short of a blowoff`
+            : `${name(s.wrestlers[0])} and ${name(s.wrestlers[1])} aren't in a feud`}, so this match can't be one, and ${classicShort()}'s goal is a blowoff rated ${barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars}★ or better.`)
+          : null,
+      ].filter((node): node is HTMLElement => node !== null);
+    };
+    const forecastNodes = (x: ReturnType<typeof activeForecast>): Array<HTMLElement | null> => {
+      const s = b.slots[b.active];
+      if (!x || !s?.wrestlers) return [];
+      const { f, minutes } = x;
+      const hf = pairHeat(s.blowoff === true);
+      const fit = pairFit(d.view, s.wrestlers);
+      return [
         fit ? h('p', { class: 'note', id: 'bout-fit' }, ic('spark', 12), ` ${fitLine(fit, minutes, name)}`) : null,
         blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heatLine(hf) ? `; ${heatLine(hf)}` : ''}.`)
           : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
         // How the forecast works is the help card's (the copy deck §5), not a note under the figure.
         helpCard('forecast-help', 'About the forecast', forecastHelp(bookerShort(bookerName()), starGoalRun())),
         h('p', { class: 'note', id: 'forecast-length' }, lengthLine(f.recommended, Math.floor(f.stamina), pitchLength(minutes, f.recommended))),
-        advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
       ];
     };
     /** What each feud call means (D126 judgment pass): what ending it spends and gives up, and where continuing leads. */
@@ -13248,6 +13321,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next', h('kbd', { class: 'kbd-hint', 'aria-hidden': 'true' }, LOCK_KEY)),
       ],
     };
+    const forecast = activeForecast();
     const flash = justLocked?.which === which ? justLocked.k : -1;
     justLocked = null;
     return h('div', { class: 'stack builder', id: `${which}-card` },
@@ -13292,6 +13366,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       // The active bout.
       h('section', { class: 'bout-editor', 'aria-labelledby': 'bout-title' },
         h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
+        h('div', { id: 'bout-warnings', class: 'bout-warnings', role: 'status', tabindex: 0 }, warningNodes(lockWhy, forecast)),
         offScriptLine(cur),
         !cur.wrestlers ? boutCoach(lockWhy) : null,
         b.choose && !cur.wrestlers && !cur.one ? h('div', { class: 'next-step', id: 'next-step' },
@@ -13349,14 +13424,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-end', checked: cur.blowoffBy === 'owner' && cur.blowoff === true, onchange: () => { const x = live(), drawn = x.finish === 'draw'; set({ ...(drawn ? pickFinish(x, 'clean') : x), blowoff: true, blowoffBy: 'owner' }, true, drawn ? 'A blowoff needs a winner: the draw is now a clean finish.' : undefined); } }), ' End it tonight',
               adv && adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null,
               h('span', { class: 'note call-cost', id: 'feud-cost-end' }, feudCost()?.end ?? ''))))(callAdvice()) : null,
-          // December's goal is judged on a blowoff at the Classic: a pair who can't have one is said so here (the 0.67.0
-          // review: the headliner plan's pair, with no feud, was booked on the night and the goal was out of reach unseen).
-          base.kind === 'tentpole' && game!.scenario.id === ROAD_TO_DECEMBER.id && !program?.canBlowoff
-            ? h('p', { class: 'msg warn', id: 'no-blowoff' }, `${program
-              ? `${name(cur.wrestlers[0])} and ${name(cur.wrestlers[1])}'s feud is ${program.weeks} week${program.weeks === 1 ? '' : 's'} old, ${C.BLOWOFF_MIN_WEEKS - program.weeks} short of a blowoff`
-              : `${name(cur.wrestlers[0])} and ${name(cur.wrestlers[1])} aren't in a feud`}, so this match can't be one, and ${classicShort()}'s goal is a blowoff rated ${barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars}★ or better.`)
-            : null,
-          h('div', { class: 'forecast', id: 'bout-forecast', 'aria-live': 'polite' }, forecastNodes())) : null,
+          h('div', { class: 'forecast', id: 'bout-forecast', 'aria-live': 'polite' }, forecastNodes(forecast))) : null,
         b.problems.length ? h('div', { class: 'msg bad', id: 'build-problems', tabindex: -1, role: 'alert' }, b.problems.map((p) => h('p', {}, p)),
           b.fixes.length ? h('div', { class: 'row', style: 'margin-top: 6px' }, b.fixes.map((f, k) => h('button', { id: `fix-${k}`, onclick: () => doFix(f) },
             f.kind === 'shorten' ? `Shorten the ${slotTitle(f.index, size).toLowerCase()} to ${f.to} min` : `Book ${f.size} bouts instead`))) : null) : null)),

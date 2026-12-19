@@ -804,7 +804,7 @@ async function championFinish(page) {
 async function scratchRun(page, { guide = false } = {}) {
   await page.click('#new-game');
   await page.click('#scenario-promotion-1952');
-  if (guide) await page.check('#guide-on');
+  if (guide) { await page.click('#advanced summary'); await page.check('#guide-on'); }
   await page.click('#start-scenario, #start-promotion');
   await page.waitForSelector('#draft-start', { timeout: 60000 });
   await page.click('#draft-start');
@@ -815,8 +815,9 @@ async function newRun(page, territory, { guide = false } = {}) {
   await page.click('#new-game');
   // New Game opens on Promotion Mode. These checks choose Road to December.
   await page.click('#scenario-road-to-december');
+  if (guide || territory !== undefined) await page.click('#advanced summary');
   if (guide) await page.check('#guide-on');
-  if (territory !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(territory)); }
+  if (territory !== undefined) await page.fill('#seed', String(territory));
   await page.click('#start-scenario, #start-promotion');
 }
 /** A reload opens the title screen; Continue resumes the game at once (BACKLOG 94), or opens its card for a save to rebuild. */
@@ -1624,6 +1625,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const backFocus = await page.evaluate(() => document.activeElement?.id);
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
+    await page.click('#advanced summary');
     const keptSeed = await page.inputValue('#seed'), keptLine = await page.textContent('#territory-choice');
     check(backFocus === 'new-game' && keptSeed === '9' && /Territory 9/.test(keptLine), `${scheme}: Back returns focus to New Game and keeps the setup for the session (${backFocus}, ${keptSeed})`);
     await page.click('#seed-clear');
@@ -2864,6 +2866,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
+    await page.click('#advanced summary');
     const offered = !(await page.isChecked('#guide-on'));
     await page.check('#guide-on');
     await page.click('label[for="difficulty-easy"]');
@@ -4304,9 +4307,16 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const cleared = await page.textContent('#draft-status'), clearedOff = await page.$eval('#draft-start', (x) => x.disabled);
     await page.click('#draft-sort-sp');
     const ids = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.slice(0, 10).map((x) => x.id));
-    for (const id of ids) await page.click('#' + id);
+    // The footer can cover the edge of a row. Focus must not scroll the checkbox out from under the press.
+    const missed = [];
+    for (const id of ids) {
+      await page.click('#' + id);
+      if (!await page.isChecked('#' + id)) missed.push(id);
+    }
+    check(!missed.length, `Each click picks its wrestler, including just above the draft footer (${missed.join(', ')})`);
     const over = (await page.textContent('#draft-warnings')).replace(/\s+/g, ' '), overOff = await page.$eval('#draft-start', (x) => x.disabled);
-    check(start0 === 14 && /\$0 left of \$35,000/.test(meters) && /14 of 10–18 · 14 recommended/.test(meters) && /\$[\d,]+ a week in guarantees, each pick's own opening deal/.test(meters)
+    const overStatus = await page.innerText('#draft-status');
+    check(overStatus.includes('$5,000 over') && overStatus.includes('Thin cover') && start0 === 14 && /\$0 left of \$35,000/.test(meters) && /14 of 10–18 · 14 recommended/.test(meters) && /\$[\d,]+ a week in guarantees, each pick's own opening deal/.test(meters)
       && /needs at least 10/.test(cleared) && clearedOff && /over the \$35,000 allowance/.test(over) && /Thin cover: with 10/.test(over) && overOff && errors.length === 0,
       `the draft opens on Booker's picks; Clear and an over-allowance draft can't start, with the reasons and warnings (${over.slice(0, 160)})`);
     // Booker's picks less two: a legal 12, which becomes the roster
@@ -4318,7 +4328,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const s = await saved(page);
-    check(/^12 picked · \$[\d,]+ of the allowance left$/.test(status.trim()) && JSON.stringify(s.drafted.picks) === JSON.stringify(chosen) && JSON.stringify(s.world.promotion.roster) === JSON.stringify(chosen)
+    check(/^12 picked · \d+ faces? · \d+ heels? · \$[\d,]+ left · \$[\d,]+ a week/.test(status.trim()) && JSON.stringify(s.drafted.picks) === JSON.stringify(chosen) && JSON.stringify(s.world.promotion.roster) === JSON.stringify(chosen)
       && s.world.promotion.allowance.left > 0 && /drafted 12 wrestlers/.test(await page.textContent('#intro')) && errors.length === 0,
       `a draft of 12 becomes the roster, with what it left of the allowance (${status.trim()})`);
     await ctx.close();
@@ -8864,8 +8874,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
 
 
-  // 124. New Game's Career setup is always in view (BACKLOG 94 pass 1): the level, the philosophy, the guide and Start;
-  // the territory sits behind Advanced. Random territory picks one, says which, and the run starts there.
+  // 124. New Game leaves the level and Start in view (BACKLOG 103). The other choices sit behind Advanced.
+  // Random territory picks one, says which, and the run starts there.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -8885,9 +8895,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const started = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed);
     await ctx.close();
-    check(before['#difficulty'] && !before['#random-territory'] && before['#start-scenario, #start-promotion'] && before['#feature-style'] && before['#roster-style'] && before['#guide-on'] && !before['#seed'] && !before['#territory-choice'] && closed
-      && opened['#random-territory'] && opened['#seed'] && n >= 1 && n <= 99999 && n !== 2 && focus === 'random-territory' && after['#territory-choice'] && after['#seed'] && seed === String(n) && started === n && errors.length === 0,
-      `New Game shows the level, the philosophy, the guide and Start; Advanced holds the territory; a random territory is named and played (${JSON.stringify({ before, closed, line, focus, seed, started })})`);
+    check(before['#difficulty'] && !before['#random-territory'] && before['#start-scenario, #start-promotion'] && !before['#feature-style'] && !before['#roster-style'] && !before['#guide-on'] && !before['#seed'] && !before['#territory-choice'] && closed
+      && opened['#feature-style'] && opened['#roster-style'] && opened['#guide-on'] && opened['#random-territory'] && opened['#seed'] && n >= 1 && n <= 99999 && n !== 2 && focus === 'random-territory' && after['#territory-choice'] && after['#seed'] && seed === String(n) && started === n && errors.length === 0,
+      `New Game shows the level and Start. Advanced holds the philosophy, guide and territory. A random territory is named and played (${JSON.stringify({ before, closed, line, focus, seed, started })})`);
   }
 
   // 125. The Cards as a running order (D191), at 1280×720: the circuit and the week's dates head it, one line holds the
@@ -14027,6 +14037,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       results: !!document.querySelector('#results-screen'), home: !!document.querySelector('#home'), review: !!document.querySelector('#week-review') }));
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
+    await page.click('#advanced summary');
     await page.check('#guide-on');
     await page.click('#start-scenario, #start-promotion');
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
@@ -17691,6 +17702,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     };
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
+    await page.click('#advanced summary');
     await page.check('#guide-on');
     await page.click('#start-scenario, #start-promotion');
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
@@ -20375,9 +20387,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#settings-back');
     await page.click('#new-game');
     if (!await page.isChecked('#scenario-promotion-1952') || !await page.isDisabled('#scenario-vacant-belt') ||
-      !/1952 to January 1, 1960/.test(await page.innerText('#campaign-detail')) || !/Booker’s choice/.test(await page.innerText('#feature-style')) ||
+      !/1952 to January 1, 1960/.test(await page.innerText('#campaign-detail')) ||
       /thumb on the scale|belt is vacant/.test(await page.innerText('#campaign-detail'))) bad.push('career');
     await page.click('#advanced summary');
+    if (!/Booker’s choice/.test(await page.innerText('#feature-style'))) bad.push('philosophy');
     await page.fill('#seed', '9');
     if (/Stan/.test(await page.innerText('.feature-body .lead'))) bad.push('wrong booker');
     await page.click('#start-promotion');
@@ -21393,6 +21406,256 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const late = await page.evaluate(() => window.__soundLog.map(x => x.id));
     check(fits && cut && stopped && !late.length && !errors.length,
       `Sound off and the two ways out cut the show immediately at ${width} px (${JSON.stringify({ fits, cut, stopped, late, errors })})`);
+    await ctx.close();
+  }
+  // 336. Close a file from deep in the sheet, leaving the opener and any sheet behind it in place.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    const p = page.raw;
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-continue', { timeout: 60000 });
+    await page.click('#results-continue');
+    await p.waitForSelector('#home', { timeout: 60000 });
+    for (const width of [1280, 320, 390, 430]) {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 480 });
+      if (width === 320) {
+        await p.click('#tab-roster');
+        await p.click('#talent-tab-roster');
+      }
+      const phone = width < 500;
+      if (phone) await p.click('#roster-board .phone-rows > li .pr-line');
+      if (phone) await page.$eval('#talent-sheet', sheet => { sheet.scrollTop = sheet.scrollHeight; });
+      const opener = phone ? '#talent-open-file' : '#tile-star';
+      await page.locator(opener).scrollIntoViewIfNeeded({ timeout: 5000 });
+      const top = () => page.$eval(opener, b => b.getBoundingClientRect().top);
+      const before = await top();
+      await p.click(opener);
+      const issues = [];
+      if (await page.evaluate(() => document.activeElement.id !== 'dialog-title')) issues.push('initial focus');
+      await p.click('#card-pay-last summary', { timeout: 5000 });
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        const pinned = await page.$eval('#file-dialog', d => {
+          d.querySelector('#card-pay-last summary').focus();
+          d.scrollTop = d.scrollHeight;
+          const close = d.querySelector('#dialog-close'), b = close.getBoundingClientRect(), r = d.getBoundingClientRect();
+          return d.scrollTop > 0 && b.top >= r.top && b.top < r.top + 24 && b.right <= r.right && b.height >= 44 &&
+            b.width >= 44 && close.contains(document.elementFromPoint(b.left + 15, b.top + 15)) && d.scrollWidth <= d.clientWidth;
+        });
+        if (!pinned) issues.push(colorScheme);
+      }
+      if (width === 320 || width === 430) await p.click('#dialog-close');
+      else await page.keyboard.press('Escape');
+      await page.waitForFunction(s => !document.querySelector('#file-dialog[open]') && document.activeElement.matches(s), opener, { timeout: 3000 }).catch(() => issues.push('focus'));
+      if (phone && !await p.$('#talent-sheet[open]')) issues.push('underlying sheet');
+      if (Math.abs(before - await top()) > 1) issues.push('position');
+      check(!issues.length && !errors.length, `× Close stays in reach and closing returns to the same spot at ${width}px (${JSON.stringify({ issues, errors })})`);
+      await talentClose(page);
+    }
+    await ctx.close();
+  }
+  // 337. Only difficulty up front. Advanced keeps every choice and opens on a bad territory.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const issues = [];
+    for (const width of [320, 390, 430, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.click('#new-game');
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        const ready = await page.evaluate(() => {
+          const q = s => document.querySelector(s);
+          const r = q('#advanced summary').getBoundingClientRect();
+          return !q('#advanced').open && r.height >= 44 && q('#difficulty').checkVisibility() &&
+            ['#feature-style', '#roster-style', '#guide-on', '#seed'].every(s => !q(s).checkVisibility()) &&
+            document.documentElement.scrollWidth <= window.innerWidth;
+        });
+        if (!ready) issues.push([width, colorScheme, 'initial']);
+      }
+      await page.click('#scenario-road-to-december');
+      if (await page.isVisible('#style-fixed') || await page.isVisible('#guide-on')) issues.push([width, 'story']);
+      await page.click('#advanced summary');
+      if (!await page.isVisible('#style-fixed')) issues.push([width, 'fixed style']);
+      await page.click('#scenario-promotion-1952');
+      if (width < 500 && !await page.evaluate(() => [...document.querySelectorAll('#advanced .seg, #advanced .guide-setting, #advanced button, #seed, .setup-actions button')].every(el => {
+        const r = el.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44;
+      }))) issues.push([width, 'tap targets']);
+      await page.click('label[for="feature-style-feud"]');
+      await page.click('label[for="roster-style-develop"]');
+      await page.check('#guide-on');
+      await page.fill('#seed', '100000');
+      await page.click('#advanced summary');
+      await page.click('label[for="difficulty-easy"]');
+      if (await page.isVisible('#seed')) issues.push([width, 'unexpected reopen']);
+      await page.click('#start-promotion');
+      if (!await page.isVisible('#seed-error') || !await page.evaluate(() => document.activeElement.id === 'seed') ||
+        !await page.isChecked('#feature-style-feud') || !await page.isChecked('#roster-style-develop') ||
+        !await page.isChecked('#guide-on') || await page.inputValue('#seed') !== '100000' ||
+        !await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)) issues.push([width, 'choices']);
+      await page.click('#back-to-title');
+    }
+    // Some browsers report an incomplete number as empty. Only a deliberately empty field means territory 2.
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '');
+    await page.keyboard.type('1e');
+    await page.click('#advanced summary');
+    await page.click('#start-promotion');
+    if (!await page.isVisible('#seed-error') || !await page.evaluate(() => document.activeElement.id === 'seed')) issues.push('incomplete number');
+    check(!issues.length && !errors.length, `Advanced keeps the choices out of the way until needed (${JSON.stringify({ issues, errors })})`);
+    await ctx.close();
+  }
+  // 338. Territory 19688. Move in the displayed order and see the sides and costs even when Start is blocked.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '19688');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table', { timeout: 60000 });
+    const rows = () => page.$$eval('#draft-table input', xs => xs.map(x => x.id));
+    const status = () => page.innerText('#draft-status');
+    const issues = [];
+    const at = async (key, id) => {
+      await page.keyboard.press(key);
+      const state = await page.evaluate(() => {
+        const el = document.activeElement, r = el.closest('tr')?.getBoundingClientRect();
+        return [el.id, !!r && r.top >= 0 && r.bottom <= document.querySelector('.draft-foot').getBoundingClientRect().top + 1];
+      });
+      if (state[0] !== id || !state[1]) issues.push([key, id, state]);
+    };
+    const initial = await rows(), original = await status();
+    await at('ArrowUp', initial.at(-1));
+    await page.focus('#draft-title');
+    await at('ArrowDown', initial[0]);
+    await page.click('#draft-clear');
+    if (!/0 picked · 0 faces · 0 heels/.test(await status())) issues.push('clear');
+    const pair = await page.$$eval('#draft-table input', xs => xs.slice(0, 2).map(x => x.getAttribute('aria-label')));
+    if (!pair[0].includes('Pyotr Zaitsev') || !pair[1].includes('Jake Zane')) issues.push(pair);
+    await page.focus('#' + initial[0]);
+    await at('Space', initial[0]);
+    await at('ArrowDown', initial[1]);
+    await at('Space', initial[1]);
+    const two = await status();
+    if (!/2 picked · 1 face · 1 heel/.test(two) || !two.includes('$25,000 left') || !two.includes(await page.innerText('#draft-cost')) || !/needs at least 10/.test(two)) issues.push(two);
+    await at('Space', initial[1]);
+    if (!/1 picked · 0 faces · 1 heel/.test(await status())) issues.push('unpick');
+    await page.click('#draft-booker');
+    if (await status() !== original || !/14 picked/.test(original)) issues.push('reset');
+    await page.click('#draft-sort-name');
+    const sorted = await rows();
+    if (sorted.join() === initial.join()) issues.push('sort');
+    for (const width of [1280, 320, 390, 430]) {
+      await page.setViewportSize({ width, height: 580 });
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        await page.focus('#' + sorted[1]);
+        await at('ArrowUp', sorted[0]);
+        await at('ArrowUp', sorted[0]);
+        await at('ArrowDown', sorted[1]);
+        await at('End', sorted.at(-1));
+        await at('ArrowDown', sorted.at(-1));
+        await at('Space', sorted.at(-1));
+        await at('Space', sorted.at(-1));
+        await at('Home', sorted[0]);
+        if (!await page.evaluate(() => {
+          const foot = document.querySelector('.draft-foot').getBoundingClientRect(), table = document.querySelector('.draft-scroll');
+          const targets = [...document.querySelectorAll('.draft button, .draft-check')].filter(el => el.checkVisibility());
+          if (window.innerWidth < 500 && targets.some(el => el.offsetWidth < 44 || el.offsetHeight < 44)) return false;
+          return foot.bottom <= window.innerHeight + 1 && foot.top > 0 && document.documentElement.scrollWidth <= window.innerWidth && table.scrollWidth <= table.clientWidth;
+        })) issues.push([width, colorScheme, 'fit']);
+      }
+    }
+    check(!issues.length && !errors.length, `Arrow keys follow the sorted rows above a live draft tally (${JSON.stringify({ issues: issues.slice(0, 15), errors })})`);
+    await ctx.close();
+  }
+  // 339. The fifth bout, two faces. See the warning during the choice and while editing a length.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#difficulty-easy');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '19688');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.selectOption('#bout-count', '6');
+    for (let i = 0; i < 4; i++) {
+      await page.click('#suggest-bout');
+      if (!await page.$('#finish-draw[aria-pressed="true"]')) await page.fill('#bout-minutes', '12');
+      await page.click('#lock-bout');
+    }
+    await page.click('#book-next');
+    await page.click('#pick-wrestlers');
+    const roster = (await saved(page)).world.wrestlers;
+    const ids = await page.$$eval('#bout-a option', opts => opts.filter(o => o.value && !o.disabled).map(o => o.value));
+    const [a, b] = ids.filter(id => roster[id].alignment === 'face'), heel = ids.find(id => roster[id].alignment === 'heel');
+    const issues = [];
+    if (roster[a].name !== 'Hank Rourke' || roster[b].name !== 'Ken Harlan') issues.push('playtest pair');
+    const visible = async (step, text) => {
+      const view = await page.evaluate(() => {
+        const q = s => document.querySelector(s), group = q('#bout-warnings'), first = group?.firstElementChild;
+        if (!first) return null;
+        const r = first.getBoundingClientRect(), header = q('header.topbar'), top = getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().bottom : 0;
+        return { text: first.innerText, y: Math.round(r.top - top), visible: r.top >= top - 1 && r.top < top + window.innerHeight / 3 &&
+          first.contains(document.elementFromPoint(r.left + 10, r.top + 5)) && document.documentElement.scrollWidth <= window.innerWidth };
+      });
+      if (!view?.visible || !text.test(view.text)) issues.push([step, view]);
+    };
+    const same = /Two faces in the fifth bout/;
+    await page.selectOption('#bout-a', a);
+    await page.selectOption('#bout-b', b);
+    await visible('pair', same);
+    await page.click('#winner-' + a);
+    await visible('winner', same);
+    await page.click('#finish-clean');
+    await visible('finish', same);
+    const typing = async () => !!await page.waitForFunction(() => {
+      const el = document.querySelector('#bout-minutes'), r = el.getBoundingClientRect();
+      const dock = document.querySelector('.week-dock');
+      return el === document.activeElement && r.top >= document.querySelector('#bout-warnings').getBoundingClientRect().bottom &&
+        r.bottom <= (dock?.offsetHeight ? dock.getBoundingClientRect().top : window.innerHeight) &&
+        el === document.elementFromPoint(r.left + 6, r.top + 6);
+    }, null, { timeout: 1500 }).catch(() => null);
+    for (const width of [1280, 320, 390, 430]) {
+      await page.setViewportSize({ width, height: 620 });
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        await page.locator('#bout-minutes').evaluate(el => el.scrollIntoView({ block: 'center' }));
+        await page.fill('#bout-minutes', '13');
+        // Start just below the advice. The extra line on a bad length must leave the field in view.
+        await page.$eval('#bout-minutes', el => {
+          const bottom = document.querySelector('#bout-warnings').getBoundingClientRect().bottom;
+          window.scrollBy(0, el.getBoundingClientRect().top - bottom - 4);
+        });
+        await page.fill('#bout-minutes', '61');
+        if (!await typing()) issues.push([width, 'blocked typing']);
+        await visible([width, colorScheme, 'blocked'], /whole minutes/);
+        if (!await page.isDisabled('#lock-bout')) issues.push('invalid length');
+        await page.fill('#bout-minutes', '13');
+        await visible([width, colorScheme, 'length'], same);
+        if (!await typing()) issues.push([width, 'typing']);
+      }
+    }
+    if (await page.isDisabled('#lock-bout')) issues.push('advice blocked the lock');
+    await page.selectOption('#bout-b', heel);
+    if (same.test(await page.innerText('.bout-editor'))) issues.push('stale pairing');
+    await page.click('#winner-' + a);
+    await page.click('#finish-clean');
+    await page.fill('#bout-minutes', '13');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    if (await page.isVisible('#bout-warnings')) issues.push('carried to opener');
+    check(!issues.length && !errors.length, `The current warning stays above the choices, puts blocks first and clears with the bout (${JSON.stringify({ a: roster[a].name, b: roster[b].name, issues, errors })})`);
     await ctx.close();
   }
   await browser.close();
