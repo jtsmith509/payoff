@@ -100,6 +100,10 @@ export function boutGroups(nights: readonly NightLine[]) {
     if (group) group.push({ n, m });
     else groups.push([{ n, m }]);
   }
+  // A replacement first seen later in the week still belongs beside the original bout.
+  const order = ['opener', 'fifth', 'fourth', 'third', 'semi', 'main'];
+  const position = (runs: Run[]) => runs[0]!.n.kind === 'loop' ? order.indexOf(runs[0]!.m.slot) : order.length;
+  groups.sort((a, b) => position(a) - position(b));
   return groups.map(runs => {
     const counts = new Map<string, number>();
     let rated = 0, stars = 0;
@@ -108,8 +112,13 @@ export function boutGroups(nights: readonly NightLine[]) {
       counts.set(text, (counts.get(text) ?? 0) + 1);
       if (m.critic !== null) { rated++; stars += m.critic; }
     }
-    const outcomes = [...counts].map(([text, count]) => count === 1 ? text : text + (count === 2 ? ' twice' : ` ${words[count] ?? count} times`));
-    const avg = Math.round(stars * 4 / rated) / 4;
+    const outcomes = [...counts].map(([text, count]) => {
+      if (count === 1) return text;
+      const times = words[count] ?? String(count);
+      if (text.includes(' · ')) return `${times[0]!.toUpperCase()}${times.slice(1)} nights · ${text}`;
+      return text + (count === 2 ? ' twice' : ` ${times} times`);
+    });
+    const avg = rated ? Math.round(stars * 4 / rated) / 4 : null;
     const grade = !rated ? 'unrated' : rated === 1 ? `${stars}★` : `${avg} star${avg === 1 ? '' : 's'} on average`;
     const partial = rated && rated < runs.length ? ` (${rated} of ${runs.length} rated)` : '';
     return { runs, decision: outcomes.join(' · '), critic: `Critic · ${grade}${partial}` };

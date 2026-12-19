@@ -537,6 +537,20 @@ describe('a pair’s week in the Courier', () => {
     expect(notes(issued([heat], 'rebuild'))).toEqual([]);
     expect(notes(issued([{ ...heat, payload: { townRepeats: [{ townId: 'absent', winner: a, kind: 'escape', count: 3 }] } }]))[0]?.note).toBeUndefined();
   });
+  it('prints one weekly estimate on Saturday when the same pair worked the road as well', () => {
+    const stop = played.summary.nights[0]!;
+    const show = played.events.find(e => e.type === 'show' && e.day === stop.day)!;
+    const result = weekReport(start, {
+      ...played,
+      summary: { ...played.summary, nights: [...played.summary.nights, { ...stop, day: 'Sat' }] },
+      events: [...bill,
+        { ...show, day: 'Sat', payload: { ...show.payload, kind: 'big' } },
+        { ...bout, day: 'Sat', payload: { ...bout.payload, matchId: 'S6' } }, heat],
+    }, 'live', read);
+    expect(result.nights.slice(0, -1).some(n => n.matches.some(m => m.weekly))).toBe(false);
+    expect(result.nights.at(-1)!.matches[0]!.weekly?.heat).toEqual([1.1, 1.25]);
+    expect(notes(result)).toHaveLength(1);
+  });
   it('uses the recorded payoff instead of calling a reset a loss of interest', () => {
     const settled: SimEvent = { ...heat, type: 'blowoff', payload: {} };
     for (const paidOff of [true, false]) {

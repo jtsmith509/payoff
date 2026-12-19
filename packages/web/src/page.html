@@ -1607,8 +1607,22 @@ dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
 .fp-cols { display: grid; gap: 14px; grid-template-columns: 1fr; border-top: 1px solid var(--line-2); padding-top: 10px; }
 @media (min-width: 760px) { .fp-cols.two { grid-template-columns: 1.2fr 1fr; } }
 .fp-kicker { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }
-.fp-nights .series, .fp-nights .night-link { display: flex; align-items: center; gap: 2px 10px; flex-wrap: wrap; overflow-wrap: anywhere; }
-.fp-nights .series > *, .fp-nights .night-link > * { min-width: 0; }
+ul.plain.fp-nights { padding-left: 0; list-style: none; container-type: inline-size; }
+.fp-card-title { margin: 6px 0 0; padding: 5px 0; color: var(--accent-text); border-bottom: 2px solid var(--ink); font: 700 18px/1.2 var(--display); }
+.fp-bout { display: grid; align-items: baseline; grid-template-columns: 6rem minmax(0, 1fr) auto; grid-template-areas: 'slot pair grade' '. result result' '. weekly weekly';
+  column-gap: 10px; padding-block: 5px 8px; border-bottom: 1px dotted var(--line-2); overflow-wrap: anywhere; }
+.fp-slot { grid-area: slot; color: var(--muted); font: 600 13px/1.4 var(--body); }
+.fp-pair { grid-area: pair; }
+.fp-nights .fp-pair button.link { font: bold 16px/1.25 var(--serif); color: var(--ink); padding: 0; }
+.fp-grade { grid-area: grade; color: var(--star); font: 600 13px/1.4 var(--body); }
+.fp-result { grid-area: result; }
+.fp-weekly { grid-area: weekly; color: var(--muted); font-style: italic; }
+@container (max-width: 650px) {
+  .fp-bout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'slot' 'pair' 'result' 'grade' 'weekly'; padding-block: 9px; }
+  .fp-grade, .fp-weekly { margin-top: 3px; }
+}
+.fp-nights .night-link { display: flex; align-items: center; gap: 2px 10px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.fp-nights .night-link > * { min-width: 0; }
 .fp-nights button.link { min-height: 44px; min-width: 44px; max-width: 100%; white-space: normal; text-align: left; }
 .fp-nights .night-link { width: 100%; justify-content: space-between; font-size: 14px; padding-block: 5px; border-top: 1px dotted var(--line); }
 .fp-nights .night-link .num { color: var(--ink); }
@@ -2069,6 +2083,15 @@ button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-steppe
 .bout-file th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); padding: 4px 8px 4px 0; }
 .bout-file td { border-bottom: 1px solid var(--line); padding: 5px 8px 5px 0; vertical-align: top; }
 .bout-file th.r, .bout-file td.r { text-align: right; }
+@media (max-width: 640px) {
+  .bout-file .bout-nights, .bout-file .bout-nights tbody { display: block; }
+  .bout-file .bout-nights tr { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--line); }
+  .bout-file .bout-nights tr:has(th) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .bout-file .bout-nights td { border: 0; padding: 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+  .bout-nights td:first-child { font-weight: 700; }
+  .bout-nights td:nth-child(3) { flex-basis: 100%; }
+  .bout-nights td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
+}
 .bout-file .bg-total td { font-weight: 600; border-bottom: 0; }
 .fresh.feud-next { white-space: normal; }
 html:has(.action-bar) { scroll-padding-bottom: calc(var(--bar-h, 150px) + 16px); }

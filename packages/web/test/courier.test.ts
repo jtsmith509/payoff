@@ -66,6 +66,19 @@ describe('every pairing in the Courier', () => {
     delete old.id;
     expect(boutGroups([{ ...road[0]!, matches: [old, top] }])).toHaveLength(2);
   });
+  it('keeps a substitute opener beside the original, ahead of the main event', () => {
+    const stops = road.map((n, i) => i !== 1 ? n : { ...n, matches: [{ ...opener, b: 'Hale', ids: ['Z', 'H'] as [string, string] }, top] });
+    expect(boutGroups(stops).map(g => g.runs[0]!.m.b)).toEqual([opener.b, 'Hale', top.b]);
+  });
+  it('counts repeated draws and falls matches without mistaking the count for the finish', () => {
+    const stops = road.map(n => ({ ...n, matches: [
+      { ...opener, finish: 'draw', winner: null },
+      { ...top, stip: 'falls' as const, falls: '2-1' as const },
+    ] }));
+    expect(boutGroups(stops).map(g => g.decision)).toEqual([
+      'Four nights · Time-limit draw · 15 min', 'Four nights · Lefty Logan won two falls to one · by DQ',
+    ]);
+  });
   it('retains the fall score, draws, broken results and no contests without guessing a winner', () => {
     const bouts = [{ ...opener, stip: 'falls' as const, falls: '2-1' as const }, { ...top, winner: null, finish: 'draw' },
       { ...top, broken: true, finish: 'no_contest', winner: null, falls: '2-1' as const }];

@@ -106,7 +106,7 @@ import { signedFixed } from './signed';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
 import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct, knownTier, pctUnder } from './face-goal';
-import { business, loopLead, majorNews, samePair, sameResult, seriesOf } from './courier';
+import { boutGroups, business, loopLead, majorNews, samePair, sameResult, weeklyLine } from './courier';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -15538,22 +15538,30 @@ function bigLead(r: WeekReport, big: Night, main: Night['matches'][number]): str
 }
 type Night = WeekReport['nights'][number];
 
-/** One matchup per series. Every stop opens the card that actually ran there. */
+/** One line per road pairing, then Saturday in running order. Keep the dated gate links with the bill. */
 function nightLines(r: WeekReport): HTMLElement[] {
   const loop = r.nights.filter(n => n.kind === 'loop');
-  const series = r.cancelled.length ? null : seriesOf(loop);
-  const groups = series ? [loop, ...r.nights.filter(n => n.kind !== 'loop').map(n => [n])] : r.nights.map(n => [n]);
-  return groups.flatMap(group => {
-    const night = group[0]!, m = night.matches.at(-1);
-    const match = m ? `${m.a} vs ${m.b}` : 'No matches';
-    const link = m?.id ? boutLink(r.week, m.id, `series-${night.day}`, match, night.day) : match;
-    const wd = m && worded(m);
-    const outcome = !m ? null : wd ? `${m.winner ?? match} ${wd.short}` : m.winner ? `${m.winner} won ${FINISH_WORDS[m.finish] ?? m.finish}` : 'No contest';
-    const critic = group.length > 1 ? series?.critic : m && m.critic !== null ? `Critic · ${starText(m.critic)}` : null;
-    return [h('li', {},
-      h('div', { class: 'series' }, link,
-        outcome && (group.length === 1 || frontNews(r) || group.length !== r.nights.length || m?.finish !== 'dq') ? h('span', {}, outcome) : null,
-        critic ? h('span', { class: 'note' }, critic) : null),
+  const cards = [...(loop.length ? [loop] : []), ...r.nights.filter(n => n.kind !== 'loop').map(n => [n])];
+  return cards.flatMap(group => {
+    const first = group[0]!, road = first.kind === 'loop';
+    const bouts = boutGroups(group);
+    const title = road ? 'On the road' : `${nightLabel(r.week, first.day as Weekday)} · ${first.town}`;
+    return [h('li', { class: road ? 'fp-road' : 'fp-saturday' },
+      h('h4', { class: 'fp-card-title' }, title),
+      !bouts.length ? 'No matches' : bouts.map(({ runs, decision, critic }, i) => {
+        const { n, m } = runs[0]!;
+        const label = `${m.a} vs ${m.b}`;
+        const linkId = m.slot === 'main' ? `series-${n.day}` : `series-${n.day}-${i}`;
+        const where = runs.length < group.length ? runs.map(x => x.n.town).join(', ') : '';
+        const slot = m.slot === 'main' || m.slot === 'semi' || m.slot === 'opener' ? SLOT_TITLES[m.slot] : `Bout ${n.matches.indexOf(m) + 1}`;
+        const weekly = weeklyLine(runs.find(x => x.m.weekly)?.m.weekly, level());
+        return h('div', { class: 'fp-bout' },
+          h('div', { class: 'fp-slot' }, slot, where ? ` · ${where}` : ''),
+          h('div', { class: 'fp-pair' }, m.id ? boutLink(r.week, m.id, linkId, label, n.day) : label),
+          h('div', { class: 'fp-result' }, decision),
+          h('div', { class: 'fp-grade' }, critic),
+          weekly ? h('div', { class: 'fp-weekly' }, weekly) : null);
+      }),
       group.map(n => {
         const date = nightDate(r.week, n.day as Weekday);
         const when = nightLabel(r.week, n.day as Weekday);
@@ -15563,7 +15571,7 @@ function nightLines(r: WeekReport): HTMLElement[] {
           h('span', {}, `${when} · ${n.town} ›`),
           h('span', { class: 'num', id: `fp-house-${n.day}` }, `${paid}${soldOutNight(n) ? ' · sold out' : ''}${n.attendance ? ' · ' + price(visitPrice(r, n)) : ''}`));
       })),
-      ...groupPromoLines(night.kind !== 'loop' ? group : night === loop[0] ? loop : []).map(line => h('li', {}, line))];
+      ...groupPromoLines(group).map(line => h('li', {}, line))];
   });
 }
 /**
@@ -15640,12 +15648,12 @@ function boutFile(week: number, id: string, day?: string): HTMLElement {
       h('tr', {}, h('th', {}, 'Night'), h('th', { class: 'r' }, 'Paid'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
       runs.map(({ n, m }) => h('tr', {},
         h('td', {}, `${nightLabel(week, n.day as Weekday)} · ${n.town}`),
-        h('td', { class: 'r num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`),
+        h('td', { class: 'r num', 'data-label': 'Paid' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`),
         h('td', {}, m.winner ? `${m.winner} over ${m.winner === m.a ? m.b : m.a}` : `${m.a} vs ${m.b}`, m.broken ? [' ', h('span', { class: 'badge bad' }, 'Broken finish')] : null),
         h('td', {}, fin(m.finish)),
-        h('td', { class: 'r num' }, String(m.minutes)),
-        final ? h('td', { class: 'r stars' }, starText(m.official)) : null,
-        h('td', { class: 'r stars' }, starText(m.critic)))),
+        h('td', { class: 'r num', 'data-label': 'Min' }, String(m.minutes)),
+        final ? h('td', { class: 'r stars', 'data-label': 'Official' }, starText(m.official)) : null,
+        h('td', { class: 'r stars', 'data-label': 'Critic' }, starText(m.critic)))),
       runs.length > 1 ? h('tr', { class: 'bg-total' }, h('td', {}, 'All nights'), h('td', { class: 'r num' }, paid.toLocaleString('en-US')), h('td', { colspan: final ? 5 : 4 })) : null)));
 }
 /**
