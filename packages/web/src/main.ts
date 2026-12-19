@@ -2260,7 +2260,9 @@ function callLeadOf(call: CallRecord, rep: WeekReport, world: World, used: WeekA
   const ended = (rep.feudsEnded ?? []).some((f) => names.has(f.a) && names.has(f.b));
   const crowd = nights.length ? nights.reduce((t, n) => t + n.attendance, 0) / nights.length : null;
   const heatAfter = bookerOf(world)?.pairs.get(key)?.estHeat ?? null;
-  const lead = callLead(call, { winner: ran.winner, finish: ran.finish as FinishType | 'no_contest', crowd, heatAfter, ended }, { finish: (f) => CALL_FINISH[f] ?? f });
+  // Leave the weekly read with the pairing, including a pair that also worked Saturday.
+  const onBill = rep.nights.some(n => n.matches.some(x => x.ids && pairKeyOf(...x.ids) === key && (x.weekly?.heat || x.weekly?.ended)));
+  const lead = callLead(onBill ? { ...call, heatBefore: null } : call, { winner: ran.winner, finish: ran.finish as FinishType | 'no_contest', crowd, heatAfter, ended }, { finish: (f) => CALL_FINISH[f] ?? f });
   // The headliner plan's next milestone: its blowoff, when that is next week's.
   const head = (game!.plans ?? []).find((p) => p.headliner && pairKeyOf(p.who[0]!, p.who[1]!) === key && p.until === rep.week + 1);
   const built = world.relationships.find((r) => pairKey(r.a, r.b) === key)?.program?.weeks ?? 0;
@@ -2704,6 +2706,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   delete g.forecast;
   const rep = weekReport(g.world, result, rebuilding ? 'rebuild' : 'live', {
     difficulty: level(), priorNights: id => townNights(id).length, constants: C,
+    estimate: (world, key) => bookerOf(world)?.pairs.get(key)?.estHeat,
   });
   if (forecast) rep.forecast = forecast;
   // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.

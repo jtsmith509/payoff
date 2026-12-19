@@ -219,7 +219,7 @@ export interface PackedWeek {
 type PackedMoney = [number, number, number, number, number, number, number];
 /** After the wrestler IDs, a stipulation's bout (D207): [stipulation, fall score or '', first fall's name index or -1]. */
 type PackedStip = [string, string, number];
-type PackedBout = [string, number, number, number, string, number, 0 | 1, number, number | null, number | null, number?, number?, PackedStip?, Pick<MatchLine, 'id' | 'fall' | 'scene' | 'belt'>?];
+type PackedBout = [string, number, number, number, string, number, 0 | 1, number, number | null, number | null, number?, number?, PackedStip?, Pick<MatchLine, 'id' | 'fall' | 'scene' | 'belt' | 'weekly'>?];
 export function packWeek(r: WeekReport): PackedWeek {
   const names: string[] = [], at = new Map<string, number>(), ids: string[] = [], idAt = new Map<string, number>();
   const ix = (n: string) => { let k = at.get(n); if (k === undefined) { k = names.length; names.push(n); at.set(n, k); } return k; };
@@ -232,7 +232,8 @@ export function packWeek(r: WeekReport): PackedWeek {
         b.push(iy(m.ids[0]), iy(m.ids[1]));
         if (m.stip) b.push([m.stip, m.falls ?? '', m.firstFall !== undefined ? ix(m.firstFall) : -1]);
       }
-      if (n.crew && n.kind !== 'loop') b[13] = { id: m.id, fall: m.fall, scene: m.scene, belt: m.belt };
+      if (n.crew && n.kind !== 'loop') b[13] = { id: m.id, fall: m.fall, scene: m.scene, belt: m.belt, weekly: m.weekly };
+      else if (m.weekly) b[13] = { weekly: m.weekly };
       return b;
     });
     const night: PackedWeek['nights'][number] = [n.day, n.town, n.kind, n.attendance, n.capacity, n.gate, bouts];
@@ -264,6 +265,7 @@ export function unpackWeek(p: PackedWeek): ArchivedWeek {
       ...(money ? { money: { concessions: money[0], payoffs: money[1], rent: money[2], travel: money[3], production: money[4], fee: money[5], net: money[6] } } : {}),
       matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib, st, extra]) => ({
         ...(extra?.id !== undefined ? { id: extra.id } : {}),
+        ...(extra?.weekly !== undefined ? { weekly: extra.weekly } : {}),
         ...(extra?.fall !== undefined ? { fall: extra.fall } : {}),
         ...(extra?.scene !== undefined ? { scene: extra.scene } : {}),
         ...(extra?.belt !== undefined ? { belt: extra.belt } : {}),

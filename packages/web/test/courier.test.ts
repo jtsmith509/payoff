@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boutGroups, business, loopLead, majorNews, seriesOf } from '../src/courier';
+import { boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
 
 const top: MatchLine = { id: 'card-6', slot: 'main', a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', finish: 'dq', minutes: 15,
@@ -74,4 +74,14 @@ describe('every pairing in the Courier', () => {
     expect(rows[1]!.decision).toContain('draw');
     expect(rows[2]!.decision).toBe('No contest · Broken finish');
   });
+});
+
+it('separates the critic from the weekly estimates, respecting Hard and missing reports', () => {
+  expect(weeklyLine(undefined, 'easy')).toBeNull();
+  expect(weeklyLine({ heat: [1.1, 1.25] }, 'standard')).toBe('Heat this week 1.10 → 1.25');
+  expect(weeklyLine({ heat: [1.1, 1.25] }, 'hard')).toBe('Heat rose this week.');
+  expect(weeklyLine({ heat: [1.25, 1.1] }, 'hard')).toBe('Heat fell this week.');
+  expect(weeklyLine({ heat: [1.1, 1.1] }, 'hard')).toBe('Heat held steady this week.');
+  expect(weeklyLine({ ended: true, note: 'The crowd got the finish it wanted.' }, 'easy')).toBe('Feud settled. The crowd got the finish it wanted.');
+  expect(weeklyLine({ note: 'This feud is wearing thin.' }, 'hard')).toBe('This feud is wearing thin.');
 });

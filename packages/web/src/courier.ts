@@ -1,5 +1,6 @@
 /** The paper uses only the facts a reader could have known that week. */
 import { lineWords } from './finish-words';
+import type { Difficulty } from './save';
 import type { BillChange } from './bill';
 import type { MatchLine, NightLine, WeekReport } from './report';
 
@@ -113,4 +114,17 @@ export function boutGroups(nights: readonly NightLine[]) {
     const partial = rated && rated < runs.length ? ` (${rated} of ${runs.length} rated)` : '';
     return { runs, decision: outcomes.join(' · '), critic: `Critic · ${grade}${partial}` };
   });
+}
+
+/** Never use a later week's estimates. Hard hears the call in words, as in the lead. */
+export function weeklyLine(week: MatchLine['weekly'], level: Difficulty): string | null {
+  if (!week) return null;
+  let trend = week.ended ? 'Feud settled.' : '';
+  if (!week.ended && week.heat) {
+    const [from, to] = week.heat;
+    const delta = to - from;
+    trend = level === 'hard' ? `Heat ${delta > 0.05 ? 'rose' : delta < -0.05 ? 'fell' : 'held steady'} this week.`
+      : `Heat this week ${from.toFixed(2)} → ${to.toFixed(2)}`;
+  }
+  return [trend, week.note].filter(Boolean).join(trend.endsWith('.') ? ' ' : ' · ') || null;
 }
