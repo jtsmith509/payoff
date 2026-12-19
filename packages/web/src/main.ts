@@ -1989,7 +1989,12 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
   else if (tab === 'calendar' && document.getElementById('feuds-board-title')) {
     // The next show's date lands on the Feuds page's own heading, not the tab (the 0.66.0 playtest, proposal A).
     document.getElementById('feuds-board-title')!.focus({ preventScroll: true });
-  } else document.getElementById(`tab-${view}`)?.focus({ preventScroll: true });
+  } else {
+    // A More choice closes its sheet. Its tab is about to become hidden, so start reading the named page.
+    const button = document.getElementById(`tab-${view}`);
+    const target = button?.closest('#more') ? document.getElementById(`view-${view}`) : button;
+    target?.focus({ preventScroll: true });
+  }
 }
 /** The towns the Books were opened for (I207): their recent visits lead the file until another file is opened. */
 let booksTowns: string[] | null = null;
@@ -6304,7 +6309,7 @@ function viewPanel(v: Exclude<View, 'home'>): HTMLElement {
     // taken, read-only, with Change. Visiting never changes an answer.
     : v === 'card' ? [step?.kind === 'decision' && at === 'cards' ? desk() : stepBefore('cards') ? stepElsewhere('card') : cardsOffStep()]
     : [step?.kind === 'decision' && at === 'owner' ? desk() : officeOffStep('tab')];
-  return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, 'aria-label': title }, ...body);
+  return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, tabindex: -1, 'aria-label': title }, ...body);
 }
 /** The engine's order: a broken finish, the renewals, the Office, the cards, a refusal, the broadcast pick, the run. */
 const STEP_ORDER: StepKind[] = ['recovery', 'renewal', 'owner', 'cards', 'refusal', 'broadcast', 'run'];
@@ -6921,6 +6926,7 @@ function courierPhoto(r: WeekReport): HTMLElement | null {
 
 /** The takeover (D128 H1): who the promotion is, before the first week. */
 function introPanel(): HTMLElement {
+  const dismiss = () => { introDismissed = true; focusAfter = 'home-title'; render(); };
   const p = profile(), w = game!.world;
   if (scorecard()) {
     const roster = w.promotion?.roster.length ?? 0, first = (() => { for (let wk = w.week + 1; wk <= horizon(); wk++) if (calendarWeek(wk).isBigShowWeek) return wk; return 0; })();
@@ -6933,14 +6939,14 @@ function introPanel(): HTMLElement {
         h('div', { class: 'intro-text' }, h('h3', {}, `You've opened ${w.promotion?.name ?? 'the promotion'}`),
           h('p', { class: 'note', id: 'intro-opening' }, `${game!.drafted?.mine ? 'You' : Cap(bookerName())} drafted ${roster} wrestlers.${first ? ` Your first big show is ${dayName(saturdayOf(first))}, ${dateFull(saturdayOf(first)).replace(/, \d{4}$/, '')}, in ${w.towns[0]?.name ?? 'the home town'}.` : ''}`)),
         h('button', { class: 'ghost', id: 'intro-note', 'aria-expanded': String(introNoteOpen), 'aria-controls': 'intro-booker', onclick: () => { introNoteOpen = !introNoteOpen; render(); } }, `${first_}'s note`),
-        h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
+        h('button', { class: 'ghost', id: 'intro-close', onclick: dismiss }, 'Dismiss')),
       h('blockquote', { class: 'advice', id: 'intro-booker', hidden: !introNoteOpen }, bookerFace(), h('p', {}, '“I\'ve set an opening ticket price and put together a card. We\'ll see what each town draws this week.”'), h('p', { class: 'note' }, `${bookerName()}, your booker`)));
   }
   return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' },
       h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, p.shortName),
         h('div', {}, h('h3', {}, `You've taken over ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, p.tagline))),
-      h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
+      h('button', { class: 'ghost', id: 'intro-close', onclick: dismiss }, 'Dismiss')),
     // Three Saturdays leads with the wire (the text pilot, TEXT-PLAN §1): the history is on the promotion's card.
     satRun() ? null : h('p', {}, p.history),
     champRun() ? h('p', { id: 'intro-champion' }, `In all that time it has never had a champion. Three Saturdays decide whether it gets one people will pay to see: announce the belt at week ${wkNo(FIRST_CHAMPION.announceWeek)}'s show, crown its first champion at week ${wkNo(FIRST_CHAMPION.crownWeek)}'s, and put it on the line at week ${wkNo(FIRST_CHAMPION.defenseWeek)}'s.`) : null,

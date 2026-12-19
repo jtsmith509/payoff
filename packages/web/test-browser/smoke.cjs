@@ -21927,6 +21927,81 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `Feuds stays selected when every feud is hidden, and the booker can still find an unflagged pairing (${JSON.stringify({ before, kept, empty, restored, otherPairs, suggestion, errors })})`);
     await ctx.close();
   }
+  // 345. The introduction and More both disappear on selection. Keep the keyboard on the page that opens.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    const p = ctx.pages()[0];
+    await newRun(p, 2);
+    const active = () => p.evaluate(() => document.activeElement.id);
+    await p.locator('#intro-close').press('Enter');
+    const home = await active();
+    const pages = [];
+    for (const view of ['books', 'inbox', 'circuit', 'office']) {
+      await p.locator('#more-open').press('Enter');
+      await p.locator('#tab-' + view).press('Enter');
+      await p.waitForSelector('#more:not([open])');
+      pages.push(await active());
+    }
+    await p.locator('#more-open').press('Enter');
+    await p.locator('#tab-books').press('Escape');
+    const closed = await active();
+    await p.locator('#tab-roster').press('Enter');
+    check(home === 'home-title' && pages.join() === 'view-books,view-inbox,view-circuit,view-office'
+      && closed === 'more-open' && await active() === 'tab-roster' && !errors.length,
+      `Dismiss moves into Home, More into the selected page, Escape back to More and visible tabs keep focus (${JSON.stringify({ home, pages, closed, errors })})`);
+    await ctx.close();
+  }
+  // 346. A newcomer can reach the start screens and an existing promotion's file on a small touch screen.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true, newcomer: true });
+    const p = ctx.pages()[0], issues = [];
+    const measure = async (where, selector) => {
+      const bad = await p.evaluate((s) => {
+        const controls = [...document.querySelectorAll(s)].filter(el => el.checkVisibility());
+        const small = controls.filter(el => {
+          const r = el.getBoundingClientRect();
+          return r.width < 44 || r.height < 44;
+        }).map(el => el.id || el.className || el.tagName);
+        if (!controls.length || document.documentElement.scrollWidth > innerWidth) small.push('layout');
+        return small;
+      }, selector);
+      if (bad.length) issues.push([where, p.viewportSize().width, bad]);
+    };
+    for (const width of [320, 390, 430]) {
+      await p.setViewportSize({ width, height: 660 });
+      for (const colorScheme of ['dark', 'light']) {
+        await p.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        await measure('title', '.title-screen .menu button');
+        await p.tap('#title-info');
+        await measure('settings', '#settings button');
+        await p.keyboard.press('End');
+        await measure('feedback', '#feedback-title');
+        await p.tap('#settings-back');
+        await p.tap('#new-game');
+        await measure('setup', '#back-to-title');
+        await p.tap('#back-to-title');
+      }
+    }
+    await p.setViewportSize({ width: 320, height: 640 });
+    await newRun(p, 2);
+    await p.waitForSelector('#home');
+    await p.tap('#intro-close');
+    await p.tap('#tab-roster');
+    await measure('roster', '.talent-tabs button, #talent-help-open');
+    await p.tap('#talent-tab-free');
+    await measure('free agents', '.talent-tabs button, #talent-help-open');
+    await p.tap('#tab-feuds');
+    await measure('feuds', '#feuds-help-open, #feud-start');
+    await p.reload();
+    await measure('return', '#continue');
+    await p.tap('#load-game');
+    await p.waitForSelector('#save-poster');
+    await measure('load', '.load-screen button, .load-screen summary, .load-screen .import-label');
+    check(!issues.length && !errors.length, `44 px controls fit the title, Settings, setup, talent, feuds and saves (${JSON.stringify({ issues, errors })})`);
+    await ctx.close();
+    demoSite = false;
+  }
   // 347. Privacy settings can block the storage getter. A full store can also refuse writes while still returning old values.
   {
     const issues = [];

@@ -3249,6 +3249,19 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .fp-col .paper { margin-bottom: 12px; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 .evidence .paper { margin: 4px 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 /* UI */
+/* Give the small front-door and file controls the same touch area as the desk.
+   Keep the switch track at its printed size inside the larger button. */
+@media (max-width: 760px), (pointer: coarse) {
+  .title-screen .menu button, .title-rare summary, #back-to-title,
+  .settings-head .quiet, .settings-tabs [role="tab"], .settings-pane .switch, #feedback-title,
+  .load-screen :is(button, .import-label, summary), .talent-tabs .tab,
+  :is(#talent-screen, #feuds-board-panel) .help-btn, #feud-start {
+    min-height: 44px; min-width: 44px; box-sizing: border-box;
+  }
+  #feedback-title { display: inline-flex; align-items: center; }
+  .title-rare summary, .load-screen summary { align-content: center; }
+}
+
 /* Tap areas on phones (Ringside A06): every control on Home, the card, the Office panel and the action bar answers a
    44×44 tap. Buttons, summaries, selects and fields grow to 44 px; an inline link keeps its text where it is and grows an
    invisible hit area around it. */
