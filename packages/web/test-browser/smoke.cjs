@@ -22769,6 +22769,79 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await ctx.close();
   }
+  // 363. Sign from Available and pay the new arrival for a promo in the same week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#open-talent');
+    await page.raw.click('#free-agents-chip-open');
+    const sign = await page.$$eval('[id^="row-sign-"]', rows => rows.at(-2).id);
+    await page.focus('#' + sign);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(180);
+    const focus = await page.evaluate(() => document.activeElement.id);
+    check(!await page.raw.$('#' + sign) && /^row-sign-/.test(focus), 'Available keeps keyboard focus on a signing when the previous row leaves (' + focus + ')');
+    await page.raw.click('#roster-review');
+    await page.raw.click('#roster-apply');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    const [shorten] = await plainBouts(page);
+    await page.fill('#loop-' + shorten + '-minutes', '5');
+    await page.click('#loop-add-promo');
+    await page.waitForSelector('#promo-editor');
+    const id = sign.slice(9), speaker = '#promo-speaker-' + id;
+    const words = await page.raw.$(speaker) ? await page.textContent(speaker) : '';
+    check(/promo only/i.test(words), 'A new signing can speak this week without wrestling (' + words + ')');
+    if (words) {
+      await page.click(speaker);
+      await page.click('#promo-target-none');
+      await page.click('#promo-focus-self');
+      await page.click('#promo-tone-over');
+      await finishWeek(page);
+      const g = await saved(page), rep = g.reports.at(-1);
+      const pay = g.pay.weeks.at(-1).checks.find(c => c.id === id), points = g.world.wrestlers[id].deal.points;
+      check(pay.nights.length > 0 && pay.nights.length === rep.nights.length && pay.nights.every((n,i) =>
+        n.amount === Math.round(rep.nights[i].gate * Math.round(points * 100) / 10000)) && !errors.length,
+        'The new speaker receives the agreed gate share on every night worked (' + errors.join() + ')');
+    }
+    await ctx.close();
+  }
+  // 364. Cutting the Saturday undercard leaves the promoter's non-title main event intact.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    // Give the first Saturday an existing vacant belt, without the compulsory crowning.
+    const g = await saved(page);
+    g.world.week = 3;
+    g.world.promotion.title = { name: 'Harbor City Championship', holder: null, lineage: [], prestige: 0 };
+    await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big');
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    const title = '#big-card .bout.main input[id$="-title"]';
+    const before = await page.$eval(title, x => x.checked);
+    await page.click(title);
+    const prior = (await saved(page)).draft.value.big.matches;
+    const pair = prior.at(-1).wrestlers;
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    const cuts = await page.$$eval('[id^="row-release-"]', (rows, keep) => rows.map(b => b.id.slice(12)).filter(id => !keep.includes(id)).slice(8), pair);
+    for (const id of cuts) await page.raw.click('#row-release-' + id);
+    await page.raw.click('#roster-review');
+    await page.raw.click('#roster-apply');
+    await page.raw.waitForSelector('#confirm-owner');
+    await page.raw.click('#confirm-owner');
+    await page.raw.click('#tab-card');
+    await page.waitForSelector('#card-tab-big');
+    await page.click('#card-tab-big');
+    const after = (await saved(page)).draft?.value.big.matches ?? [];
+    check(before && after.length < prior.length && after.at(-1)?.wrestlers.join() === pair.join() && !after.some(m => m.title) &&
+      !(await page.$('#big-card .title-badge')) && !errors.length, 'A shorter Saturday keeps the same main event without putting the title back on it (' + errors.join() + ')');
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
