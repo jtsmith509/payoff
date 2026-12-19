@@ -61,7 +61,7 @@ function serve() {
     if (req.url.startsWith('/api/')) { answerApi(req, res); return; }
     if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8'); res.end(demoSite ? html.replace('<meta name="payoff-site" content="beta">', '<meta name="payoff-site" content="demo">') : html); return; }
     if (req.url.startsWith('/finishes/')) {
-      // Test hook (check 188, set from Node): 'block' answers 404, a number delays the answer by that many ms.
+      // Check 188 can request a 404, delay each file in ms or hold all answers until the player skips.
       const name = safeDecode(req.url.slice('/finishes/'.length).split('?')[0]);
       const hook = globalThis.__finishBlock;
       const file = path.join(site, 'finishes', name ?? '');
@@ -69,7 +69,9 @@ function serve() {
         if (hook === 'block' || !name || name.includes('/') || name.includes('..') || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
         res.writeHead(200, { 'content-type': 'image/webp', ...finishHeaders }); res.end(fs.readFileSync(file));
       };
-      if (typeof hook === 'number') setTimeout(answer, hook); else answer();
+      if (hook instanceof Promise) void hook.then(answer);
+      else if (typeof hook === 'number') setTimeout(answer, hook);
+      else answer();
       return;
     }
     // The match show's art and sounds (the match-show plan, Task 7): served as the finishes are. `globalThis.__flashBlock`
@@ -12784,16 +12786,22 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       brokeNow = { ...(await state(bn.page)), errors: [...bn.errors, ...bn.w.errors], notes: bn.w.notes };
       await bn.ctx.close();
       hook(undefined);
-      // Skipped while the art loads (BACKLOG 90): a first visit again (the save's reveals cleared), the files 2 s each;
-      // Escape while the frame waits in view, and the painting that arrives shows its result still, the moment not played.
+      // Skip while the art loads (BACKLOG 90). Hold the files until Escape. Two batches of delayed requests
+      // could otherwise reach the four-second fallback, which the slow-file case checks separately.
       const first = { ...store };
       // The game's own key (a promotion's autosave has its description line first, Task 5): the story's key for a Road run.
       { const key = Object.keys(first).find((k) => k.startsWith('payoff-promo-')) ?? 'payoff-road-' + 'to-december'; const at = key.startsWith('payoff-promo-') ? first[key].indexOf('\n') + 1 : 0;
         const sv = JSON.parse(nodeUnpack(first[key].slice(at))); sv.revealed = []; first[key] = first[key].slice(0, at) + JSON.stringify(sv); }
-      const sk = await reopen(first, 2000);
-      await until(sk.page, '#ring-moment .finish-frame[style*="--rs0"]', 5000);
-      const skWait = await sk.page.$eval('#ring-moment', (f) => f.dataset.art ?? null);
-      await sk.page.keyboard.press('Escape');
+      const art = Promise.withResolvers();
+      const sk = await reopen(first, art.promise);
+      let skWait;
+      try {
+        await sk.page.waitForFunction(() => !!document.querySelector('#ring-moment .finish-frame[style*="--rs0"]'), null, { timeout: 5000 });
+        skWait = await sk.page.$eval('#ring-moment', (f) => f.dataset.art ?? null);
+        await sk.page.keyboard.press('Escape');
+      } finally {
+        art.resolve();
+      }
       await until(sk.page, '#ring-moment[data-art="painted"]', 8000);
       await sk.page.waitForTimeout(300);
       skipped = { ...(await state(sk.page)), wait: skWait, errors: [...sk.errors, ...sk.w.errors], notes: sk.w.notes };
