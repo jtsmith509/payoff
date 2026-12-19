@@ -11342,6 +11342,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 8 });
     await page.mouse.up();
     const dragged = await page.evaluate(() => window.getSelection().toString());
+    // An empty bout leaves Lock disabled. Fill it so Tab can actually reach the page's commit button.
+    await page.focus('#suggest-bout');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#lock-bout:enabled');
     // One ring on every kind: Tab through the builder and note the ring on the first of each. The frame's navy band (hub
     // T4) rings its own controls in gold for contrast, so the count is the page's.
     const rings = {};
@@ -11350,17 +11354,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.keyboard.press('Tab');
       const r = await page.evaluate(() => {
         const e = document.activeElement; if (!e || e.closest('header.topbar, .week-dock')) return null;
-        const kind = e.tagName === 'SUMMARY' ? 'disclosure' : e.tagName !== 'BUTTON' ? null : e.classList.contains('primary') ? 'commit'
+        const kind = e.tagName === 'SUMMARY' ? 'disclosure' : e.tagName !== 'BUTTON' ? null : e.id === 'lock-bout' ? 'commit'
           : e.classList.contains('ghost') || e.classList.contains('tab') ? 'quiet' : !e.className || e.classList.contains('secondary') ? 'secondary' : null;
         const s = window.getComputedStyle(e);
         return kind ? { kind, ring: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}` } : null;
       });
       if (r && !rings[r.kind]) rings[r.kind] = r.ring;
-    }
-    // The bar's commit sits after the matchups table: reach it from the keyboard by focusing it after a Tab.
-    if (!rings.commit && await page.$('#action-bar button.primary:not([hidden])')) {
-      await page.focus('#action-bar button.primary:not([hidden])');
-      rings.commit = await page.evaluate(() => { const s = window.getComputedStyle(document.activeElement); return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`; });
     }
     await ctx.close();
     const ringSet = new Set(Object.values(rings));
