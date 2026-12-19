@@ -7848,8 +7848,9 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
       dlg.remove();
       pendingRoster = null;
       talentOpen = false;
-      // Put an approved card that needs repair back into the usual held-card path.
-      if (lost.length && game!.answers.cards) changeAnswer('cards', true);
+      // An approved cancellation or short card may no longer be legal once new pairings are available.
+      const approved = game!.answers.cards;
+      if (approved && (lost.length || (figures?.canBook && approved.loop.matches.length < C.MIN_CARD_MATCHES))) changeAnswer('cards', true);
       if (!officeStep()) reopenOffice();
       const d = officeStep();
       if (!d) return;
@@ -11577,6 +11578,11 @@ function restoreHeldCards(d: CardsDecision): string {
   const held = heldCards!;
   heldCards = null;
   const rosterChanges = game!.world.economy?.version === 2;
+  if (rosterChanges && !d.proposal.loop.matches.length && !d.proposal.big?.matches.length) {
+    // No show can take a promo or a partial booking. An invisible editor must never hold up review.
+    builds = { week: held.week };
+    return '';
+  }
   const can = new Set(d.view.roster.map((r) => r.id));
   const works = (ids: ReadonlyArray<string | undefined>) => ids.every((x) => !x || can.has(x));
   let kept = 0, again = 0;

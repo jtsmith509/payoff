@@ -22733,6 +22733,42 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       !proposed.some(m => m?.wrestlers?.includes(drop)) && !g.heldCards && !errors.length, 'The other edited match keeps its wrestlers and minutes after a release');
     await ctx.close();
   }
+  // 362. No unfinished promo can block a cancelled show. Hiring a pair can put that show back on.
+  for (const unfinished of [true, false]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    if (unfinished) {
+      await page.click('#confirm-owner');
+      await page.click('#loop-add-promo');
+      await page.waitForSelector('.promo-row');
+    }
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-tab-roster');
+    const ids = await page.$$eval('[id^="row-release-"]', rows => rows.map(b => b.id));
+    for (const id of ids.slice(1)) await page.raw.click('#' + id);
+    const apply = async () => {
+      await page.raw.click('#roster-review');
+      await page.raw.click('#roster-apply');
+      await page.raw.waitForSelector('#confirm-owner');
+      await page.raw.click('#confirm-owner');
+      await page.raw.click('#tab-card');
+    };
+    await apply();
+    await page.raw.click('#approve-cards');
+    const receipt = await page.raw.waitForSelector('#receipt', { timeout: 2500 }).catch(() => null);
+    check(receipt && !errors.length, 'Review opens after a cancellation' + (unfinished ? ' with an unfinished promo' : '') + ' (' + errors.join() + ')');
+    if (receipt && !unfinished) {
+      await page.click('#tab-roster');
+      await page.raw.click('#talent-tab-free');
+      const signs = await page.$$eval('[id^="row-sign-"]', rows => rows.slice(-2).map(b => b.id));
+      for (const id of signs) await page.raw.click('#' + id);
+      await apply();
+      const open = await page.raw.waitForSelector('#call', { timeout: 5000 }).catch(() => null);
+      const pair = (await saved(page)).build?.loop?.slots[0]?.wrestlers;
+      check(open && pair?.length === 2 && pair.some(id => signs.includes('row-sign-' + id)) && !errors.length, 'Signing a pair after reviewing the cancellation reopens the card with a match (' + errors.join() + ')');
+    }
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
