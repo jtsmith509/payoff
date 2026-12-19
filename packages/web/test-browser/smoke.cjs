@@ -20660,7 +20660,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       delete g.resultsDue;
       await page.evaluate((x) => { localStorage.clear(); localStorage.setItem('payoff-road-to-december', JSON.stringify(x)); }, g);
       await page.reload();
-      await page.raw.click('#load-game'); await page.raw.click('button:has-text("Read the final paper")', { timeout: 10000 });
+      await page.raw.click('#load-game');
+      const action = g.scenario.id === 'promotion-1952' ? 'View the close' : 'Read the final paper';
+      await page.raw.click(`#save-poster button:has-text("${action}")`, { timeout: 10000 });
       await page.raw.waitForSelector('.verdict', { timeout: 10000 });
       const result = await page.evaluate(() => {
         const t = s => document.querySelector(s)?.textContent ?? '';
