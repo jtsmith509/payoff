@@ -29,7 +29,7 @@ import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
-import { averages, measureName, measures, readingText } from './roster-history';
+import { averages, measureName, measures, readingText, recordRosterWeek, startHistory } from './roster-history';
 import { draftRow, draftSides } from './draft-controls';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
@@ -2169,6 +2169,9 @@ function afterChange(): void {
     const s = stepWeek(game.world, C, rest);
     if (s.kind === 'decision' && s.decision.kind === 'owner') { lastOwnerView = s.decision.view; for (const r of [...s.decision.view.roster, ...s.decision.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
   }
+  if (!game.rosterHistory && lastOwnerView?.calendar.week === game.world.week + 1) {
+    game.rosterHistory = startHistory(lastOwnerView, game.world, level());
+  }
   if (game.draft && (step.kind !== 'decision' || step.decision.key !== game.draft.key)) game.draft = null;
   cardsNotice = '';
   callNote = '';
@@ -2743,6 +2746,15 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   g.pay = recordPay(g.pay, rep.week, result.ledger, result.events);
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   g.reports.push(rep);
+  // A rebuild or a delegated start can reach the first commit without opening the Office.
+  if (!g.rosterHistory) {
+    const { owner: _owner, ...beforeMoves } = used;
+    const office = stepWeek(g.world, C, beforeMoves);
+    if (office.kind === 'decision' && office.decision.kind === 'owner') {
+      g.rosterHistory = startHistory(office.decision.view, g.world, level());
+    }
+  }
+  if (g.rosterHistory) g.rosterHistory = recordRosterWeek(g.rosterHistory, result.world, rep.nights);
   // A run of many years keeps the last 8 weeks in full and older ones without their inbox and forecasts (D135 S3).
   if (scorecard()) g.reports = compactReports(g.reports);
   // The year's facts, recorded as the week commits; after week 52 the year closes into its review (D135 S1).

@@ -35,10 +35,10 @@ Files — `packages/web/src/roster-history.ts`, `packages/web/test/roster-histor
 
 Files — `packages/web/src/roster-history.ts`, `packages/web/src/save.ts`, `packages/web/src/main.ts` and `packages/web/test/roster-history.test.ts`.
 
-- [ ] Test `officeReading`, `recordRosterWeek` and `readRosterHistory`. Cover unfiltered current and proposed contracts, the last four headliners and 96 months in 416 weeks. Assert zero duplicate readings and no future or damaged history after loading.
-- [ ] Run the focused Vitest file and see the missing functions fail.
-- [ ] Connect the first Office view, the week commit and save decoding. Use the stored estimate records without consuming a draw. Keep the first known date and distinguish drafted, confirmed and temporary choices.
-- [ ] Run Vitest on roster-history, save and year, then commit.
+- [x] Test `officeReading`, `recordRosterWeek` and `readRosterHistory`. Cover unfiltered current and proposed contracts, the last four headliners and 96 months in 416 weeks. Assert zero duplicate readings and no future or damaged history after loading.
+- [x] Run the focused Vitest file and see the missing functions fail.
+- [x] Connect the first Office view, the week commit and save decoding. Use the stored estimate records without consuming a draw. Keep the first known date and distinguish drafted, confirmed and temporary choices.
+- [x] Run Vitest on roster-history, save and year, then commit.
 
 ## 3. Compare the roster
 
