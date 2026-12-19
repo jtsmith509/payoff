@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchupList, matchupWarning } from '../src/matchup-warnings';
+import { alternativePair, matchupList, matchupWarning } from '../src/matchup-warnings';
 
 describe('warnings before a pairing is booked', () => {
   it('flags the Calder–Maddox settlement in either order and leaves the figure off Hard', () => {
@@ -40,5 +40,19 @@ describe('a filtered shortlist', () => {
     expect(matchupList(rows, true, true, 25).shown).toEqual(rows.filter(x => !x.warning));
     expect(matchupList(rows, false, true, 25).shown).toEqual(rows);
     expect(matchupList(rows.slice(0, 1), true, false, 25)).toEqual({ hidden: 1, eligible: [], shown: [] });
+  });
+});
+
+describe('booker suggestions with warnings hidden', () => {
+  const pairs = [['tour', 'local'], ['local', 'rival'], ['local', 'other']] as const;
+  const held = new Set(['tour']);
+  it('saves a touring date while an unflagged local pairing is available', () => {
+    expect(alternativePair(pairs, (_, b) => b === 'rival', held, new Set())).toEqual(['local', 'other']);
+    expect(alternativePair(pairs.slice(0, 1), () => false, held, new Set())).toEqual(['tour', 'local']);
+    expect(alternativePair(pairs, () => true, held, new Set())).toBeNull();
+  });
+  it('never proposes a Saturday-only visitor on the road', () => {
+    expect(alternativePair(pairs, () => false, new Set(), new Set(['tour']))).toEqual(['local', 'rival']);
+    expect(alternativePair(pairs, () => false, new Set(), new Set(['local']))).toBeNull();
   });
 });

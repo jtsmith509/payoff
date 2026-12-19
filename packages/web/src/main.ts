@@ -15,7 +15,7 @@ import {
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
-  ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
+  ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, heldAttractions, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
   DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
@@ -84,7 +84,7 @@ import { beltDecision, crewLine, FALL_WORDS, officialResult } from './official';
 import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finish-change';
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
-import { matchupList, matchupWarning } from './matchup-warnings';
+import { alternativePair, matchupList, matchupWarning } from './matchup-warnings';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
@@ -12747,8 +12747,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         hot ? [h('b', {}, 'Hottest feud: '), `${name(hot.a)} vs ${name(hot.b)}${blind() ? '' : ` (heat ${hot.hf!.now.toFixed(2)})`}. `] : null,
         base.kind !== 'loop' ? [h('b', {}, 'Eligible for a payoff tonight: '), canEnd.length ? canEnd.map((m) => `${name(m.a)} vs ${name(m.b)}`).join(', ') : 'none', '. '] : null,
         top && hot && pairKeyOf(top.a, top.b) !== pairKeyOf(hot.a, hot.b) ? 'Stars win the rating; heat fills the house and is what a blowoff pays off.' : null) : null;
-      // With no running feud among them (a fresh save), the Feud and Fresh columns and their filters would be all dashes.
-      const anyFeud = all.some((m) => m.prog);
+      // Only omit these filters when there are no feuds to begin with. An active Feuds filter can have zero hits.
+      const anyFeud = ranked.some((m) => m.prog);
       const bookBtn = (m: MatchupRow) => {
         const on = chosenKey === pairKeyOf(m.a, m.b);
         return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}${m.warning ? ', ' + m.warning : ''}`, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
@@ -13253,15 +13253,16 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const choosing = !!b.choose && !cur.wrestlers && !cur.one;
     // Honour the called pair when possible. If the booker's pick is hidden, ask for details on an available pair instead.
     const filtering = hideMatchupWarnings && !cur.wrestlers;
-    const firstEligible = () => {
-      for (const pair of availablePairs(cur.one)) if (!warningFor(...pair)) return pair;
-      return null;
-    };
-    const alternative = filtering ? firstEligible() : null;
+    const saturdayOnly = new Set(filtering && base.kind === 'loop' && d.view.calendar.isBigShowWeek
+      ? roster.filter(r => r.attraction?.terms).map(r => r.id) : []);
+    const held = filtering ? heldAttractions(d.view, C) : new Set<string>();
+    if (cur.one) held.delete(cur.one); // The promoter already chose this date.
+    const warned = (a: string, other: string) => !!warningFor(a, other);
+    const alternative = filtering ? alternativePair(availablePairs(cur.one), warned, held, saturdayOnly) : null;
     const suggestThisBout = () => {
       const ask = (slot: BoutPlan | null) => suggestBout(assist, b.slots.map((y, k) => k === b.active ? slot : y), b.active, C);
       let sg = bookersSuggestion(b.active, cur, base.matches.at(-1), usable, ask);
-      if (alternative && (!sg?.wrestlers || warningFor(...sg.wrestlers))) sg = ask({ wrestlers: alternative });
+      if (alternative && (!sg?.wrestlers || warned(...sg.wrestlers) || sg.wrestlers.some(id => saturdayOnly.has(id)))) sg = ask({ wrestlers: alternative });
       if (!sg) return;
       b.listOpen = false;
       b.choose = false;

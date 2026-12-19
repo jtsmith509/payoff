@@ -21858,7 +21858,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         await page.emulateMedia({ colorScheme });
         await page.setViewportSize({ width, height: 844 });
         await page.waitForSelector('#matchups .phone-rows .mu-reason');
-        const fits = await page.evaluate(() => [...document.querySelectorAll('#matchups .mu-reason')].every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)
+        const fits = await page.evaluate(() => [...document.querySelectorAll('#matchups .mu-names > b, #matchups .mu-reason')].every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)
           && document.documentElement.scrollWidth <= window.innerWidth);
         await hide.click();
         const usable = await page.evaluate(() => ['.mu-filter label', '#show-warned'].every(sel => {
@@ -21883,6 +21883,40 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         || await page.inputValue('#bout-a') !== b || await page.inputValue('#bout-b') !== a) issues.push('deliberate rematch');
     }
     check(!issues.length && !errors.length, `${difficulty}: a settled rematch is marked before the pick and Show all restores it even with every pair hidden (${JSON.stringify(issues)}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 344. Only the running feuds have warnings. A search for feuds must not silently switch to new opponents.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const g = await saved(page);
+    g.world.settledMemory = { version: 1 };
+    for (const r of g.world.relationships) if (r.program) r.settled = { week: g.world.week - 1, winner: r.a, holder: null };
+    await page.evaluate(data => localStorage.setItem('payoff-road-to-december', JSON.stringify(data)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const feuds = page.locator('#matchups-chip-feuds'), picks = page.locator('#matchups button[id^="match-"]');
+    await feuds.click();
+    const before = await picks.count();
+    await page.click('#hide-matchup-warnings');
+    const kept = await feuds.count() && await feuds.getAttribute('aria-pressed') === 'true';
+    const empty = await picks.count() === 0;
+    await page.click('#show-warned');
+    const restored = await picks.count() === before;
+    await feuds.click();
+    await page.click('#hide-matchup-warnings');
+    const otherPairs = await picks.count();
+    await page.click('#suggest-bout');
+    const suggestion = !!(await page.$('#bout-details')) && !(await page.$('#bout-settled, #bout-warnings .booking-warn'));
+    check(before > 0 && kept && empty && restored && otherPairs > 0 && suggestion && !errors.length,
+      `Feuds stays selected when every feud is hidden, and the booker can still find an unflagged pairing (${JSON.stringify({ before, kept, empty, restored, otherPairs, suggestion, errors })})`);
     await ctx.close();
   }
   await browser.close();

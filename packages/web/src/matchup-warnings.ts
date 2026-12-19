@@ -21,3 +21,17 @@ export function matchupList<T extends { warning: string | null; prog: unknown }>
   const shown = hard ? eligible : eligible.filter((row, i) => i < limit || row.prog);
   return { eligible, shown, hidden: rows.length - eligible.length };
 }
+
+type Pair = readonly [string, string];
+
+/** When the original suggestion is hidden, keep limited dates in reserve and honour Saturday-only terms. */
+export function alternativePair(pairs: Iterable<Pair>, warned: (a: string, b: string) => boolean,
+  held: ReadonlySet<string>, unavailable: ReadonlySet<string>): Pair | null {
+  let reserve: Pair | null = null;
+  for (const pair of pairs) {
+    if (pair.some(id => unavailable.has(id)) || warned(...pair)) continue;
+    if (!pair.some(id => held.has(id))) return pair;
+    reserve ??= pair;
+  }
+  return reserve;
+}
