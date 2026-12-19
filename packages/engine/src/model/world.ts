@@ -88,7 +88,7 @@ export interface World {
   readonly divisions?: Divisions;
   /**
    * The pay rules (D156, D157): absent is the legacy economy (a flat retainer, the split by Star Power), which keeps every
-   * older world's hashes; version 1 gives each roster wrestler a personal deal.
+   * older world's hashes. Version 1 weights the nightly pool by deal. Version 2 pays each point one percent of the gate.
    */
   readonly economy?: Economy;
   /**
@@ -195,7 +195,7 @@ export interface World {
 
 /** A world's economy version (D156). */
 export interface Economy {
-  readonly version: 1;
+  readonly version: 1 | 2;
 }
 
 /** The hall rules' version (D198): each hall's flat rent a show is `perSeat` dollars a seat, and it takes `gateShare` of the gate. */

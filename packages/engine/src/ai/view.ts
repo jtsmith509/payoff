@@ -174,7 +174,9 @@ export interface OwnerRosterEntry {
   readonly turnShare?: number;
   /** The wrestler's division, in a mixed world only (D143); absent is the men's. */
   readonly division?: Division;
-  /** His deal, in an economy-1 world (D156): the office's own paper. */
+  /** The points a mid-term raise would replace the current deal with, under the point limit. */
+  readonly raisePoints?: number;
+  /** The office's own paper for a wrestler on a personal deal (D156). */
   readonly deal?: {
     readonly guarantee: Cents; readonly points: number; readonly endsWeek: number;
     /** His worth's guarantee now, at this week's market (D157): what he'd ask. The page shows it by level. */
@@ -182,11 +184,11 @@ export interface OwnerRosterEntry {
     /** Weeks running his guarantee has been materially under his worth (D157); 0 when he isn't short. */
     readonly weeksShort: number;
   };
-  /** A prospect's ask in an economy-1 world (D157): the deal he would sign for this week. */
+  /** A prospect's ask under personal deals (D157): the deal he would sign for this week. */
   readonly ask?: { readonly guarantee: Cents; readonly points: number };
   /**
    * Leaving at the week's end, his deal not renewed (D160): he works this week and is paid for it, but the roster the
-   * owner plans with is next week's. Set only in an economy-1 world.
+   * owner plans with is next week's. The current deal still counts against any point limit.
    */
   readonly leaving?: true;
 }
@@ -199,6 +201,8 @@ export interface OwnerView {
   readonly archetype: OwnerArchetype;
   readonly owner: OwnerGrades;
   readonly payoffPct: number;
+  /** Economy 2 limits points on all contracts, including the bench. */
+  readonly pointLimit?: number;
   readonly roster: readonly OwnerRosterEntry[];
   /** Unsigned prospects the owner could hire, with his estimates. */
   readonly pool: readonly OwnerRosterEntry[];

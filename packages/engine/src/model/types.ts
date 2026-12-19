@@ -174,7 +174,7 @@ export interface WrestlerState {
   readonly lifetimeAppearances: number;
   /** Nights worked in each of the last four completed weeks, oldest first (for the injury chance, spec §6.4). */
   readonly recentNights: readonly number[];
-  /** His deal (D156, D157): set on every roster wrestler of an economy-1 world, absent everywhere else. */
+  /** A personal deal (D156, D157) in economies 1 and 2. A visitor has separate terms. */
   readonly deal?: Deal;
   /** A Special Attraction (D164 step 5): an authored record with its hook, market and appearance window; absent for everyone else. */
   readonly attraction?: Attraction;
@@ -184,14 +184,14 @@ export interface WrestlerState {
 
 /**
  * A wrestler's personal deal (D156, D157): a weekly guarantee in place of the flat retainer, and points, his negotiated
- * share weight in the nightly payoff in place of (1 + ln(1 + Star Power)). Both are held for the deal's term.
+ * share of the nightly payoff. Both are held for the deal's term.
  */
 export interface Deal {
   /** Stable: "<wrestler id>/<signing number>", for the decision log and the keyed draws. */
   readonly key: string;
   /** Per week, paid like the retainer (not while suspended or away). Positive, whole dollars. */
   readonly guarantee: Cents;
-  /** His weight in the nightly split, finite and positive. */
+  /** A weight in the nightly split (economy 1) or a percentage of the gate (economy 2). */
   readonly points: number;
   /** The week it was signed (0 for a world's opening roster). */
   readonly signedWeek: number;
@@ -581,7 +581,7 @@ export interface WeekRecord {
   readonly oneTimeIn?: Cents;
   /** Payoffs plus retainer per wrestler this week. */
   readonly pay: Readonly<Record<string, Cents>>;
-  /** In an economy-1 world (D156): the week's guarantees, all included in `pay`; the rest of `pay` is payoffs. */
+  /** Under personal deals (D156), the week's guarantees included in `pay`. */
   readonly guarantees?: Cents;
 }
 
