@@ -22875,6 +22875,135 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!!original && (await read()) === original && !errors.length, 'The booker restores the complete draft averages');
     await ctx.close();
   }
+  // 366. Sign, filter, release, undo and confirm. Preview the whole roster on either tab and the review.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#open-talent');
+    const row = (k, root = '#roster-profile') => page.$$eval(root + ' [data-reading="' + k + '"] td', xs => xs.map(x => x.textContent).join('|'));
+    const first = await row('current');
+    check(!!first && first === await row('first') && /^\d+(\.\d+)?\|[A-F]/.test(first), 'The opening Office grades set the baseline for a Normal promotion (' + first + ')');
+    if (first) {
+      const sign = await page.$$eval('[id^="row-sign-"]', xs => xs.at(-1).id);
+      await page.raw.click('#' + sign);
+      const added = await row('proposed');
+      await page.raw.click('#free-agents-chip-open');
+      check(!!added && added !== first && added === await row('proposed') && first === await row('current'), 'Filtering away a new signing keeps its effect separate from today’s roster');
+      await page.raw.click('#talent-tab-roster');
+      const cut = await page.$$eval('[id^="row-release-"]', xs => xs[0].id);
+      await page.raw.click('#' + cut);
+      const both = await row('proposed');
+      await page.raw.click('#roster-review');
+      check(!!both && both !== added && both === await row('proposed', '#roster-sheet'), 'The roster and review agree on the averages after a signing and release');
+      await page.raw.click('#roster-sheet [data-move]:last-child button');
+      check(added === await row('proposed', '#roster-sheet'), 'Undo in the review restores the averages after the signing alone');
+      await page.raw.click('#roster-apply');
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner');
+      await page.click('#open-talent');
+      check(added === await row('proposed') && first === await row('current'), 'A saved Office draft preserves both columns until confirmation');
+      await toWeek(page);
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#approve-cards');
+      await page.click('#tab-roster');
+      await page.raw.click('#talent-tab-roster');
+      check(added === await row('current') && !(await row('proposed')) && first === await row('first') && !errors.length,
+        'Confirmation makes the new group current and keeps opening day');
+    }
+    await ctx.close();
+  }
+  // 367. A quarter by Play ahead, a reload and a pre-history save.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playAheadTo(page, 'Week 14 ');
+    const g = await saved(page), hist = g.rosterHistory;
+    check(hist?.months.map(x => x.week).join() === '4,8,13' && hist.featured.length === 4, 'Play ahead keeps three monthly readings and the last four main events');
+    await page.reload();
+    await continueRun(page);
+    await page.click('#tab-roster');
+    const ready = await page.raw.$('#roster-history');
+    check(!!ready, 'The Roster keeps its history after a reload');
+    if (ready) {
+      await page.focus('#roster-history > summary');
+      await page.keyboard.press('Enter');
+      const text = await page.textContent('#roster-history');
+      check(hist.featured.every(x => text.includes(x.a) && text.includes(x.b)) && /Who headlines/.test(text)
+        && await page.$$eval('#roster-history svg', xs => xs.length === 5)
+        && await page.$$eval('#roster-history [data-month]', xs => xs.length === 3), 'Five trends have dated figures and the four headliners are named');
+      const issues = [];
+      for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 740 });
+        await page.emulateMedia({ colorScheme });
+        await page.waitForTimeout(200);
+        const fits = await page.evaluate(() => {
+          const p = document.querySelector('#roster-profile'), d = p.querySelector('#roster-history');
+          return d.open && d.querySelector('summary').offsetHeight >= 44 && p.getBoundingClientRect().right <= innerWidth + 1 &&
+            [p,...p.querySelectorAll('table,td,th')].every(el => el.scrollWidth <= el.clientWidth + 1);
+        });
+        if (!fits) issues.push(colorScheme + width);
+      }
+      check(!issues.length && !errors.length, 'The history opens from the keyboard and fits both palettes at phone widths (' + issues + ')');
+      await page.setViewportSize({ width: 1100, height: 900 });
+      delete g.rosterHistory;
+      await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload();
+      await continueRun(page);
+      await page.click('#tab-roster');
+      check(/First record/.test(await page.textContent('#roster-profile')) && !await page.raw.$('#roster-history [data-month]'),
+        'An earlier save starts at the first known date with no invented months');
+    }
+    await ctx.close();
+  }
+  // 368. Promotion Mode. The review and the roster use the same year close.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playAheadTo(page);
+    const g = await saved(page);
+    check(g.rosterHistory?.months.at(-1)?.week === 52 && !!await page.raw.$('#year-review #roster-year [data-reading="change"]') && !errors.length,
+      'The December review compares closing averages with the first Office assessment');
+    await ctx.close();
+  }
+  // 369. On the opening Tuesday, the promotion has no earlier bills. A manual week supplies one road pairing.
+  {
+    for (const level of ['easy', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('label[for="difficulty-' + level + '"]');
+      await page.click('#start-promotion');
+      await page.waitForSelector('#draft-start');
+      const problems = [];
+      for (const width of [320, 390, 430]) {
+        await page.emulateMedia({ colorScheme: level === 'hard' ? 'dark' : 'light' });
+        await page.setViewportSize({ width, height: 740 });
+        await page.waitForTimeout(180);
+        if (!await page.$eval('#draft-averages', el => el.scrollWidth <= el.clientWidth + 1 &&
+          el.getBoundingClientRect().bottom <= innerHeight && el.getBoundingClientRect().right <= innerWidth)) problems.push(width);
+      }
+      check(!problems.length, 'All five draft averages fit at phone widths on ' + level + ' (' + problems + ')');
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await page.click('#draft-start');
+      await page.waitForSelector('#confirm-owner');
+      await page.click('#intro-close');
+      await page.click('#tab-roster');
+      const text = await page.textContent('#roster-profile');
+      const values = await page.$$eval('#roster-profile [data-reading="current"] td', xs => xs.slice(1, 4).map(el => el.textContent));
+      check(text.includes('Jan. 1, 1952') && text.includes('No main events yet') && values.length === 3 &&
+        values.every(x => (level === 'hard' ? /^[A-F][+−]?$/ : /^\d+(\.\d+)?$/).test(x)),
+        'The opening Tuesday shows only the appropriate Office readings on ' + level + ' (' + values + ')');
+      if (level === 'hard') {
+        await toWeek(page);
+        await page.click('#confirm-owner');
+        await finishWeek(page);
+        const h = (await saved(page)).rosterHistory;
+        check(h?.featured.length === 1 && h.featured[0].day === 'Fri' && h.months.length === 0 && !errors.length,
+          'Four nights on the same bill give one featured pairing, with no early month end');
+      }
+      await ctx.close();
+    }
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

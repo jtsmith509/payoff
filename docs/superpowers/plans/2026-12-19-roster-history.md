@@ -44,9 +44,9 @@ Files — `packages/web/src/roster-history.ts`, `packages/web/src/save.ts`, `pac
 
 Files — `packages/web/src/main.ts`, `packages/web/src/page.html`, `packages/web/src/roster-profile.ts`, `packages/web/test-browser/smoke.cjs` and the roster history tests.
 
-- [ ] Add checks from 366 for sign, release, Undo and confirmation, history through Play ahead and reload, grade privacy, small screens, focus and an older save. Observe failures.
-- [ ] Render current, baseline, change and proposed values. Add dated trends, yearly comparisons, a text equivalent and Who headlines with each billed pairing. Include the year close in the review.
-- [ ] Run the new checks and the adjacent draft and roster cases. Review both palettes and commit.
+- [x] Add checks from 366 for sign, release, Undo and confirmation, history through Play ahead and reload, grade privacy, small screens, focus and an older save. Observe failures.
+- [x] Render current, baseline, change and proposed values. Add dated trends, yearly comparisons, a text equivalent and Who headlines with each billed pairing. Include the year close in the review.
+- [x] Run the new checks and the adjacent draft and roster cases. Review both palettes and commit.
 
 ## 4. Verify and ship
 

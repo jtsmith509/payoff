@@ -29,7 +29,9 @@ import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
-import { averages, measureName, measures, readingText, recordRosterWeek, startHistory } from './roster-history';
+import { h, type Child } from './dom';
+import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
+import { averages, measureName, measures, officeReading, readingText, recordRosterWeek, startHistory } from './roster-history';
 import { draftRow, draftSides } from './draft-controls';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
@@ -899,24 +901,6 @@ let receiptCache: { key: string; rows: ReceiptRow[] } | null = null;
 
 // ---- helpers -----------------------------------------------------------------
 
-type Child = Node | string | number | null | undefined | false | Child[];
-function h(tag: string, attrs: Record<string, unknown> = {}, ...kids: Child[]): HTMLElement {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k.startsWith('on')) el.addEventListener(k.slice(2), v as EventListener);
-    else if (k === 'value') (el as HTMLInputElement).value = String(v);
-    else if (k === 'checked') (el as HTMLInputElement).checked = Boolean(v);
-    else el.setAttribute(k, v === true ? '' : String(v));
-  }
-  const add = (c: Child): void => {
-    if (c === null || c === undefined || c === false) return;
-    if (Array.isArray(c)) { c.forEach(add); return; }
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  };
-  kids.forEach(add);
-  return el;
-}
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
 /** A story ending's cash figure (copy audit §1): the judge's cash goal sets its colour, a tie reads "Broke even", and cents show when rounding would erase them. */
 const cashFigure = (gained: number, goals: readonly GoalResult[]): HTMLElement => { const c = cashCell(gained, goals.find((y) => y.id === 'cash')?.met); return h('b', { class: `num ${c.tone === 'even' ? '' : c.tone}` }, c.text); };
@@ -7223,6 +7207,7 @@ function reviewPanel(r: YearReview): HTMLElement {
     h('div', { class: 'scroll' }, h('table', { class: 'review-table', id: 'review-table' },
       h('tr', {}, h('th', {}, ''), h('th', {}, yearName(r.year)), h('th', {}, prev ? yearName(prev.year) : 'The year before')),
       rows.map(([k, a, b, cls]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: cls }, a), h('td', { class: 'note' }, b))))),
+    g.rosterHistory ? yearAverages(g.rosterHistory, g.scenario.startWeek, openDate(g.rosterHistory.first.week), r.last) : null,
     // The way on is the week button (hub T4), On to the new year.
     h('div', { class: 'row' },
       h('p', { class: 'note', id: 'review-next' }, `Next: ${yearName(calendarWeek(next).year)}.`),
@@ -7889,6 +7874,8 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
         h('ul', {}, withdrawn.map(text => h('li', {}, text)),
           hires.map(id => line('hire', id)), cuts.map(id => line('release', id))),
         figures ? payrollComparison(office, figures) : h('p', { class: 'num' }, h('b', {}, total)),
+        reviewAverages(officeReading(office, game!.world, level(), game!.answers.owner),
+          officeReading(office, game!.world, level(), next), level()),
         cuts.filter(id => before.raises?.includes(id)).map(id => h('p', {}, `The raise for ${nameOf(id)} comes off the books.`)),
         belt?.holder && cuts.includes(belt.holder) ? h('p', {}, `The ${belt.name} will be vacant.`) : null,
         feuds.map(r => h('p', {}, `Feud ends · ${nameOf(r.a)} vs ${nameOf(r.b)}`)),
@@ -8154,6 +8141,10 @@ function talentScreen(): HTMLElement {
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
       : base ? null : stepBefore('owner') ? stepElsewhere('office', 'talent') : h('p', { class: 'note', id: 'talent-week' }, 'The Office is closed.'),
     talentTab === 'roster' && rows ? h('p', { class: 'note talent-week', id: 'talent-panel-summary' }, rosterTotals(rows)) : null,
+    talentTab !== 'other' && game!.rosterHistory && office ? profilePanel(
+      game!.rosterHistory, game!.scenario.startWeek, openDate(game!.rosterHistory.first.week), officeReading(office, game!.world, level(), approved),
+      moves && !samePicks(moves, approved ?? choices([], [])) ? officeReading(office, game!.world, level(), moves) : null,
+      detailsBox) : null,
     talentMain(body), base && moves && office ? rosterBar(office, base, moves, al?.charges) : null);
   /**
    * The table with its views, and the selected wrestler (audit pass 3): beside the table on a wide screen, as a full-width

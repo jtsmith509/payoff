@@ -1301,6 +1301,35 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .talent-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-2); }
 .talent-tabs .tab .count { color: var(--ink-2); font-weight: 500; }
 .talent-week { margin: 0; }
+/* Office records. The paper review has its own ink in either palette. */
+.avg-block { container-type: inline-size; min-width: 0; font-size: 14px; }
+#roster-profile { border-block: 1px solid var(--line-2); padding-top: 8px; }
+.roster-paper .avg-block { --muted: #5d564b; --accent-text: #742f35; --line: #d3c4a6; --line-2: #a8977a; margin: 14px 0; }
+.avg-heading, .avg-bill li { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; }
+.avg-heading h3 { margin: 0; }
+.avg-table th, .avg-table td { padding: 4px; text-align: right; white-space: normal; font-size: 14px; }
+.avg-table th:first-child { text-align: left; padding-left: 0; width: 25%; }
+.avg-table tbody th { color: inherit; }
+.avg-table [data-reading="current"], .avg-table [data-reading="close"] { font-weight: 700; }
+.avg-table [data-reading="proposed"], .avg-table [data-reading="featured"] { font-weight: 700; color: var(--accent-text); }
+.avg-block details.more-details { max-width: none; font-size: inherit; }
+.avg-block details.more-details > summary { margin: 0; min-height: 44px; padding: 11px 0; width: 100%; }
+.avg-block details h3 { margin: 12px 0 6px; }
+.avg-block details p.note { margin-bottom: 10px; }
+.avg-bill { padding: 0; list-style: none; margin: 8px 0; }
+.avg-bill li { margin: 3px 0; }
+.avg-bill li span { min-width: 112px; }
+.avg-trends { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; text-align: center; }
+.avg-trends svg { display: block; width: 100%; color: var(--accent-text); margin: 6px auto; max-width: 220px; }
+@container (max-width: 540px) {
+  .avg-trends { grid-template-columns: repeat(2, 1fr); }
+  .avg-table { display: block; }
+  .avg-table thead, .avg-table tbody { display: block; }
+  .avg-table tr { display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); align-items: end; }
+  .avg-table th, .avg-table td { padding: 2px 0; font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+  .avg-table th:first-child { grid-column: 1 / -1; width: auto; border: 0; }
+  .avg-table thead th:first-child { display: none; }
+}
 .talent .roster-move, #roster-bar button, #roster-sheet button { min-width: 44px; min-height: 44px; }
 .talent .roster-move { padding: 6px 10px; font-size: 14px; }
 .talent .pin-act { text-align: right; }
