@@ -851,12 +851,16 @@ fun things: hiring a giant, or a bunch of talent at once.
 
 ## 89. Sound: the crowd, the bell, the bodies hitting the mat (raised 2026-12-14)
 
-**Status:** step 1 delivered and heard; parked as a library for item 83. The owner (2026-12-14) wants sound worked into
-the game: crowd noise, cheering, the bell, grunting and the like. The game has no audio today (no sound files, no Web
-Audio). Step 1 is a listening set made by Codex, each sound made in code (A) and from CC0 recordings (B), to settle the
-open questions below by ear (`docs/art/SOUND-BRIEF.md`). It is merged as a library, not wired into the game:
-`packages/web/art/sounds/` (13 sounds in A and B as 48 kHz WAV masters and MP3 listening copies, three 24-second
-sequences, `listen.html`, `manifest.json` with every source and licence, `make_sounds.py` to rebuild them).
+**Status:** the owner approved the Version 239 listening set on December 18. Ringside C05 (I372) adds the referee's
+counts, one bell for each decision, varied ring sounds and crowd reactions to the big Saturday show. The show and
+desk share one Sound switch, on by default and remembered in this browser. The recorded B set now ships with 36 clips.
+
+**Open:** Other uses of sound, including the announcer, music and television, remain separate design choices.
+See 21, 80, 82 and 100. No new voice lines or volume controls in C05.
+
+**Original listening review (2026-12-14).** The first comparison of synthesised A and recorded B is in
+`packages/web/art/sounds/` with the masters, listening copies, source credits and recipes. The original brief and
+ideas below led to the match show and the later additions in I356, I357 and I372.
 
 - **What the owner decided by listening (2026-12-14):**
   - **Recorded:** "I generally like the 'B' sounds." B is the direction. B's crowd is built from CC0 recordings of other
@@ -894,8 +898,6 @@ sequences, `listen.html`, `manifest.json` with every source and licence, `make_s
 - **Ties:** item 83 (the week played live), item 80 (the announcer and commentator), item 82 (the television show),
   item 21 (production budgets: an organist or band), item 84 (events: a sound for an interruption), the painted
   finishes (I323 when shipped), the arena crowd reveal (D167).
-- Not decided: on or off by default; how many sounds the first release has (decided with item 83); voices (a recorded
-  announcer saying names is a large job; a generic call is small).
 
 ## 91. After the 0.66.0 playtest: trust first, then a booker who knows the story (raised 2026-12-14)
 
@@ -1243,8 +1245,8 @@ The owner copyedited the live game (the six storyline introductions, the eight t
 
 The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game simulates promoting wrestling far more completely than it simulates experiencing it. Its list runs A (small obstacles), B (one complete Saturday), C (complete the show), D (let an ending create the next decision) and E (larger bets, tag teams first).
 
-**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) and Version 237 (I370) complete copy releases 2 and 3 and keep the October 25 regression. Version 238 (I371) completes B with B08. Each eligible night reports the change in local interest and, where known, what the finishes cost.
+**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) and Version 237 (I370) complete copy releases 2 and 3 and keep the October 25 regression. Version 238 (I371) completes B with B08. Each eligible night reports the change in local interest and, where known, what the finishes cost. Version 239 (I372) completes C05, the sound of wrestling. The count, bell and crowd follow the recorded decision. See 89 for the approved listening set.
 
-**Open:** C (complete the show), D (returns and public promises) and E (larger bets, tag teams first) remain open.
+**Open:** The rest of C (complete the show), D (returns and public promises) and E (larger bets, tag teams first) remain open.
 
 **Regression case:** the October 25 card, which closed on three straight DQs. Keep it as a saved test for B01 and B02 (a quiet flag at 3 consecutive DQs, or 4 dirty wins and DQs in a five-bout span). B04 tests a clean fourth, the two closing DQs that remain, the locked main and Undo.
