@@ -15,6 +15,16 @@ const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestle
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
 
 describe('checking a save', () => {
+  it('keeps pre-points careers on their own economy and rejects the old fingerprint on new deals', () => {
+    const r = whole();
+    r.engine = '0.68.0';
+    r.world.identity.engineVersion = '0.68.0';
+    r.world.identity.constantsHash = '4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926';
+    const now = { ...id, compatible: COMPATIBLE_ENGINES };
+    expect(typeof checkSave(r, now)).toBe('object');
+    r.world.economy = { version: 2 };
+    expect(checkSave(r, now)).toMatch(/different rules/);
+  });
   it('a save stuck on the held-Cards promos loads with each promo beside its speaker (the 0.66.0 iPad playtest, I340)', () => {
     const stuck = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestlers: ['a', 'b'], plannedWinner: 'a', finish: 'clean', minutes: null }, { id: 'm2', wrestlers: ['c', 'd'], plannedWinner: 'c', finish: 'clean', minutes: null }], segments: [{ id: 'c1-S1', wrestlerId: 'a', focus: 'match', tone: 'over', at: { after: 'm2' } }] } };
     const r = whole();

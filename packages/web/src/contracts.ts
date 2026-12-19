@@ -1,3 +1,6 @@
+import { loadPinnedConstants } from '@payoff/constants';
+import { gatePayoff, HALL_PER_SEAT, overhead, production, promotionSpend, staffSalaries, STANDARD_LOOP, sumPoints, toCents, travel } from '@payoff/engine';
+
 /** The Inbox uses the same active roster and deal order as the week's renewal decisions. */
 interface Terms { guarantee: number; points: number }
 interface Deal extends Terms { key: string; endsWeek: number }
@@ -20,7 +23,8 @@ export function contractsDue(
   return { rows, left: rows.filter(x => !x.answer).length, change: rows.reduce((total, x) => total + x.change, 0) };
 }
 
-export interface RosterMoves { hire: string | null; release: string | null }
+export type MoveKind = 'hire' | 'release';
+export interface RosterMoves { hire: string | null; release: string | null; extraHires?: readonly string[]; extraReleases?: readonly string[] }
 
 /** The Office's roster precedes both moves, even when the card already includes a new signing. */
 export function rosterImpact(
@@ -43,4 +47,65 @@ export function rosterImpact(
     charge: next.hire ? charges?.[next.hire] ?? null : null,
     signing, release, withdrawn,
   };
+}
+
+/** Keep the first name in its original place so one choice produces the same receipt. */
+export function namesFor(o: RosterMoves | null | undefined, kind: MoveKind): string[] {
+  const first = o?.[kind];
+  return first ? [first, ...((kind === 'hire' ? o?.extraHires : o?.extraReleases) ?? [])] : [];
+}
+
+export function choices(hires: string[], releases: string[]): RosterMoves {
+  return { hire: hires[0] ?? null, release: releases[0] ?? null,
+    ...(hires.length > 1 ? { extraHires: hires.slice(1) } : {}),
+    ...(releases.length > 1 ? { extraReleases: releases.slice(1) } : {}) };
+}
+
+export function changePick(o: RosterMoves, kind: MoveKind, id: string, many: boolean): RosterMoves {
+  const ids = namesFor(o, kind);
+  const next = ids.includes(id) ? ids.filter(i => i !== id) : many || !ids.length ? [...ids, id] : ids;
+  return kind === 'hire' ? choices(next, namesFor(o, 'release')) : choices(namesFor(o, 'hire'), next);
+}
+
+export function samePicks(a: RosterMoves, b: RosterMoves): boolean {
+  return (['hire', 'release'] as const).every(k => {
+    const names = namesFor(a, k), other = namesFor(b, k);
+    return names.length === other.length && names.every(id => other.includes(id));
+  });
+}
+
+interface Incumbent { id: string; status?: string; deal?: Terms & { worth?: number }; raisePoints?: number }
+interface Prospect { id: string; ask?: Terms }
+
+/** The original Office roster precedes the signings and releases, even when revising a confirmed week. */
+export function batch(roster: readonly Incumbent[], pool: readonly Prospect[], moves: RosterMoves & { raises?: readonly string[] }) {
+  const cuts = new Set(namesFor(moves, 'release')), adds = new Set(namesFor(moves, 'hire'));
+  const stay = roster.filter(r => !cuts.has(r.id));
+  const contracts = stay.flatMap(r => {
+    if (!r.deal) return [];
+    const deal = moves.raises?.includes(r.id) && r.raisePoints !== undefined && r.deal.worth !== undefined
+      ? { guarantee: r.deal.worth, points: r.raisePoints } : r.deal;
+    return [{ ...deal, sidelined: r.status === 'suspended' || r.status === 'away' }];
+  });
+  for (const r of pool) if (adds.has(r.id) && r.ask) contracts.push({ ...r.ask, sidelined: false });
+  const paid = contracts.filter(x => !x.sidelined);
+  return { count: stay.length + adds.size, paid, points: sumPoints(contracts.map(t => t.points)),
+    guarantees: paid.reduce((n, t) => n + t.guarantee, 0) };
+}
+
+/** A comparable five-night illustration before there are receipts. Standard costs, reference price,
+ * normal spending and the twelve highest shares. An idle signing still adds a guarantee. */
+const standard = loadPinnedConstants();
+export function sampleWeek(terms: readonly Terms[], cash: number) {
+  const c = standard, gate = toCents(2000), nights = STANDARD_LOOP.length;
+  const card = [...terms].sort((a,b) => b.points - a.points).slice(0, 2 * c.MAX_CARD_MATCHES);
+  const workers = card.length;
+  const payout = card.reduce((n,t) => n + gatePayoff(gate, t.points), 0);
+  const hallRent = STANDARD_LOOP.reduce((n,t) => n + toCents(t.capacity * HALL_PER_SEAT), 0);
+  const staff = staffSalaries(c);
+  const extras = toCents(c.CONCESSION_PER_HEAD * Math.round(gate / 100 / c.PRICE_REF));
+  const proceeds = nights * (gate + extras - payout - travel(workers + 2, c.OWNER_SKILL_PIVOT, c) - production('normal', c));
+  const net = proceeds - hallRent - staff.announcer - staff.booker - promotionSpend('normal', c) - overhead(c.OWNER_SKILL_PIVOT, c)
+    - terms.reduce((n,t) => n + t.guarantee, 0);
+  return { gate, workers, nights, payout, net, weeks: net < 0 ? Math.floor(cash / -net) : null };
 }
