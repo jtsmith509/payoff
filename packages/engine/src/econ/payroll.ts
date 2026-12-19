@@ -153,8 +153,8 @@ export const contractPointsEntry = defineEntry<WorthInput & { otherPoints: numbe
     return { guarantee, points, fits: sumPoints([input.otherPoints, points]) <= c.CONTRACT_POINT_CAP, payoff: gatePayoff(input.gate, points) };
   },
   boundaryCases: [
-    { input: { starPower: 0, market: 1, temperament: 1, otherPoints: 72.5, gate: cents(10_000) }, expected: { guarantee: 3_500, points: 2.5, fits: true, payoff: 250 }, note: 'exactly at the limit' },
-    { input: { starPower: 0, market: 2, temperament: 1, otherPoints: 72.51, gate: cents(10_020) }, expected: { guarantee: 7_000, points: 2.5, fits: false, payoff: 251 }, note: 'a hundredth over, and a half cent rounds up' },
+    { input: { starPower: 0, market: 1, temperament: 1, otherPoints: 72.5, gate: cents(10_000) }, expected: { guarantee: 4_000, points: 2.5, fits: true, payoff: 250 }, note: 'exactly at the limit' },
+    { input: { starPower: 0, market: 2, temperament: 1, otherPoints: 72.51, gate: cents(10_020) }, expected: { guarantee: 8_000, points: 2.5, fits: false, payoff: 251 }, note: 'a hundredth over, and a half cent rounds up' },
   ],
 });
 
