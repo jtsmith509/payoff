@@ -14,6 +14,16 @@ On phones give the title menu, setup Back, Settings, save actions and small navi
 
 Dismiss the introduction into Home. When a choice in More closes the sheet, move focus to the page the player opened. Leave focus on visible tabs for ordinary tab changes. Keep the dedicated landing places for jumps to a particular record and Escape back to More.
 
+## Cases found while playing
+
+A browser can deny access to storage or allow reads and refuse writes. Keep each Sound and Motion choice in the tab when a write fails. Say how long it lasts. A later successful change can be saved normally. Keep the existing defaults and motion preference. The desk and the show must use the same Sound choice. The warning about unsaved game progress stays separate.
+
+In the Office, the December budget can overflow its own scroll area even when the page fits. Keep the item, committed amount and dollar field on one line on phones, with the effect below each. Use the same layout for later adjustments. Keep the labels, difficulty rules, arithmetic and desktop columns.
+
+On the navy Settings panel in either theme, give Send feedback the existing accent ink. Check text contrast against the actual panel colour.
+
+If Sound is off when the big night opens, defer the audio files until Sound on. Keep the normal start when Sound is on. When unmuted in play, let the house begin once it loads. Never wait for a cue, replay an earlier beat or restart sound after skipping to the paper.
+
 ## Limits
 
-Page only. Retain all four reference paintings outside the build. No new media, runtime services, dependencies, simulation changes, save writes, authorizations to publish or changes to the proposed release order.
+Page only. Retain all four reference paintings outside the build. No new media, runtime services, dependencies, simulation changes, changes to the save format, authorizations to publish or changes to the proposed release order.
