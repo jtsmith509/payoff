@@ -209,7 +209,8 @@ function checkReport(r: unknown, k: number): void {
   if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');
   if (r.payroll !== undefined && !payrollOk(r.payroll)) throw bad('the payroll');
   if (r.tv !== undefined && !tvOk(r.tv)) throw bad('the broadcast');
-  if (r.call !== undefined && !(isObj(r.call) && isArr(r.call.lead) && r.call.lead.every(isStr) && (r.call.next === null || isStr(r.call.next)))) throw bad('the called main event');
+  if (r.call !== undefined && !(isObj(r.call) && isArr(r.call.lead) && r.call.lead.every(isStr)
+    && (r.call.heatPair === undefined || isStr(r.call.heatPair)) && (r.call.next === null || isStr(r.call.next)))) throw bad('the called main event');
 }
 /** A called main event as saved (BACKLOG 78): whole, or dropped (the week then leads as before). */
 export function callRecordOk(c: unknown): c is CallRecord {

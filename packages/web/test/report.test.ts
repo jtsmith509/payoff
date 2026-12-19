@@ -531,7 +531,7 @@ describe('a pair’s week in the Courier', () => {
   const issued = (events: SimEvent[], mode: 'live' | 'rebuild' = 'live') => weekReport(start, { ...played, events: [...bill, ...events] }, mode, read);
   const notes = (r: WeekReport) => r.nights.flatMap(n => n.matches.flatMap(m => m.weekly ? [m.weekly] : []));
   it('recognizes the actual repeat, even when the pair gained heat, only once for the week', () => {
-    expect(notes(issued([heat]))).toEqual([{ heat: [1.1, 1.25], note: 'Millbrook has seen that escape twice.' }]);
+    expect(notes(issued([heat]))).toEqual([{ heat: [1.1, 1.25], note: `Millbrook has seen ${nameIn(played.world, a!)} escape twice.` }]);
     expect(notes(issued([{ ...heat, payload: { stale: true } }]))[0]?.note).toBe('This feud is wearing thin.');
     expect(notes(issued([], 'live'))).toEqual([]);
     expect(notes(issued([heat], 'rebuild'))).toEqual([]);
@@ -545,10 +545,13 @@ describe('a pair’s week in the Courier', () => {
       summary: { ...played.summary, nights: [...played.summary.nights, { ...stop, day: 'Sat' }] },
       events: [...bill,
         { ...show, day: 'Sat', payload: { ...show.payload, kind: 'big' } },
-        { ...bout, day: 'Sat', payload: { ...bout.payload, matchId: 'S6' } }, heat],
+        { ...bout, day: 'Sat', payload: { ...bout.payload, matchId: 'S6', winnerId: b, finish: 'clean' } }, heat],
     }, 'live', read);
     expect(result.nights.slice(0, -1).some(n => n.matches.some(m => m.weekly))).toBe(false);
-    expect(result.nights.at(-1)!.matches[0]!.weekly?.heat).toEqual([1.1, 1.25]);
+    const saturday = result.nights.at(-1)!.matches[0]!;
+    expect(saturday.winnerId).toBe(b);
+    expect(saturday.weekly?.heat).toEqual([1.1, 1.25]);
+    expect(saturday.weekly?.note).toBe(`Millbrook has seen ${nameIn(played.world, a!)} escape twice.`);
     expect(notes(result)).toHaveLength(1);
   });
   it('uses the recorded payoff instead of calling a reset a loss of interest', () => {

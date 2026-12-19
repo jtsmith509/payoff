@@ -136,7 +136,7 @@ export interface WeekReport {
   /** The week's last change to the championship, as a fact (Codex R12): a new champion (by name) or a vacancy. */
   champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
   /** The Courier's lead when the owner called the main event (BACKLOG 78): the call against what happened, and next week's decision. */
-  call?: { lead: string[]; next: string | null };
+  call?: { lead: string[]; next: string | null; heatPair?: string };
   /**
    * Each time a belt changed hands this week, as the title result settled it (absent in older saves and archived weeks):
    * the bout by its match ID and night, the new holder and the one he beat by wrestler ID (null: it was vacant). Only a
@@ -373,8 +373,8 @@ function recordPairWeeks(nights: NightLine[], before: World, r: TickResult, esti
         const night = nights.find(n => n.townId === t.townId && n.matches.some(m => m.ids && pairKey(...m.ids) === key
           && (m.slot === 'main' || m.slot === 'semi') && m.winnerId === t.winner && beatKind(m.finish as FinishType) === t.kind));
         if (!night || t.count < 2) continue;
-        const what = t.kind === 'escape' ? 'that escape' : 'that clean win';
-        week.note = `${night.town} has seen ${what} ${t.count === 2 ? 'twice' : t.count + ' times'}.`;
+        const what = t.kind === 'escape' ? 'escape' : 'win clean';
+        week.note = `${night.town} has seen ${nameIn(r.world, t.winner)} ${what} ${t.count === 2 ? 'twice' : t.count + ' times'}.`;
         break;
       }
       if (!week.note && e.payload.stale === true) week.note = 'This feud is wearing thin.';

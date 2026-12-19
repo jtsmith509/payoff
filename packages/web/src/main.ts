@@ -2260,14 +2260,14 @@ function callLeadOf(call: CallRecord, rep: WeekReport, world: World, used: WeekA
   const ended = (rep.feudsEnded ?? []).some((f) => names.has(f.a) && names.has(f.b));
   const crowd = nights.length ? nights.reduce((t, n) => t + n.attendance, 0) / nights.length : null;
   const heatAfter = bookerOf(world)?.pairs.get(key)?.estHeat ?? null;
-  // Leave the weekly read with the pairing, including a pair that also worked Saturday.
-  const onBill = rep.nights.some(n => n.matches.some(x => x.ids && pairKeyOf(...x.ids) === key && (x.weekly?.heat || x.weekly?.ended)));
-  const lead = callLead(onBill ? { ...call, heatBefore: null } : call, { winner: ran.winner, finish: ran.finish as FinishType | 'no_contest', crowd, heatAfter, ended }, { finish: (f) => CALL_FINISH[f] ?? f });
+  // The guide also uses the lead by itself. Mark the pair whose weekly change it already reports.
+  const inLead = call.heatBefore !== null && (ended || heatAfter !== null);
+  const lead = callLead(call, { winner: ran.winner, finish: ran.finish as FinishType | 'no_contest', crowd, heatAfter, ended }, { finish: (f) => CALL_FINISH[f] ?? f });
   // The headliner plan's next milestone: its blowoff, when that is next week's.
   const head = (game!.plans ?? []).find((p) => p.headliner && pairKeyOf(p.who[0]!, p.who[1]!) === key && p.until === rep.week + 1);
   const built = world.relationships.find((r) => pairKey(r.a, r.b) === key)?.program?.weeks ?? 0;
   const next = nextCall({ a: call.a, b: call.b, winner: ran.winner, ended, ready: built >= C.BLOWOFF_MIN_WEEKS, need: head ? `the blowoff at ${showWords(head.until)}` : null });
-  return { lead, next };
+  return { lead, next, ...(inLead ? { heatPair: key } : {}) };
 }
 /** A booking as the owner sees it: the pair, the winner, the finish, the length and the blowoff call. */
 const bookingSig = (m: MatchBooking): string => [pairKeyOf(m.wrestlers[0], m.wrestlers[1]), m.plannedWinner, m.finish, m.minutes, m.blowoff ? 'b' : ''].join('|');
@@ -15300,10 +15300,10 @@ function estimateLine(r: WeekReport, m: WeekReport['nights'][number]['matches'][
   return h('div', { class: 'note bout-estimate num' }, `Critic ${starText(m.critic)} · booker's estimate ${est}${r.nights.filter((n) => n.matches.some((x) => x.id === m.id)).length > 1 ? ' for one night' : ''}${level() === 'easy' ? ` · best guess ${starText(q4(fc.mid))}` : ''}`);
 }
 /** The main reason a pairing landed where it did against the booker's read, as far as the owner can tell (D125 E5, I126). */
-function boutReason(b: BoutWeek, f: { low: number; high: number; recommended: number } | undefined, avg: number): string | null {
+function boutReason(b: BoutWeek, f: { low: number; high: number; recommended: number } | undefined, avg: number | null): string | null {
   if (b.broken.length) return `${b.broken.length === 1 ? `${DAY_NAMES[b.broken[0]!] ?? b.broken[0]}'s finish` : `The finish on ${daysText(b.broken, b.days.length)}`} broke down, which caps a match at 2★.`;
   if (b.long.length) return `It ran long for this pair${b.long.length < b.days.length ? ` on ${daysText(b.long, b.days.length)}` : ''}${f ? `; the booker would have booked ${f.recommended} minutes` : ''}.`;
-  if (!f) return null;
+  if (!f || avg === null) return null;
   const r = criticRange(f, b.critic.length), once = b.critic.length <= 1;
   if (q4(avg) < r.low) return once ? 'Under the booker\'s read this once: worth watching before you judge the pairing.' : 'Under the booker\'s read all week, with no finish or length to blame: he may be overrating the pair.';
   if (q4(avg) > r.high) return once ? 'Better than the booker\'s read this once: worth watching for a bigger spot.' : 'Better than the booker\'s read all week: they work well together, worth a bigger spot.';
@@ -15366,7 +15366,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     // A forecast belongs to the pairing that was booked: a substitute's results aren't set against it.
     // On Hard (D128 H3, Codex I138) nothing is set against a forecast: only results pick and explain the rows.
     const f = !blind() && fc && (!fc.pair || (fc.pair[0] === b.a && fc.pair[1] === b.b) || (fc.pair[0] === b.b && fc.pair[1] === b.a)) ? fc : undefined;
-    const avg = b.critic.length ? b.critic.reduce((x, y) => x + y, 0) / b.critic.length : 0;
+    const avg = b.critic.length ? b.critic.reduce((x, y) => x + y, 0) / b.critic.length : null;
     return { b, f, avg, reason: boutReason(b, f, avg) };
   });
   const shown = rows.filter((x) => x.reason || x.b.slot === 'main').slice(0, 6);
@@ -15407,9 +15407,9 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   if (soldLine && !soldLine.repeat) takeaways.push({ text: soldLine.text, links: priceLink });
   const long = rows.find((x) => x.b.long.length);
   if (long) takeaways.push({ text: `${long.b.a} vs ${long.b.b} ran long. Book them nearer the booker's ${long.f?.recommended ?? 'recommended'} minutes; the builder flags a length past their stamina.` });
-  const over = rows.find((x) => x.f && x.b.critic.length > 1 && q4(x.avg) > criticRange(x.f, x.b.critic.length).high && !x.b.broken.length);
+  const over = rows.find((x) => x.f && x.avg !== null && x.b.critic.length > 1 && q4(x.avg) > criticRange(x.f, x.b.critic.length).high && !x.b.broken.length);
   if (over) takeaways.push({ text: `${over.b.a} vs ${over.b.b} beat the booker's read all week: worth a bigger spot on the card.` });
-  const under = rows.find((x) => x.f && x.b.critic.length > 1 && q4(x.avg) < criticRange(x.f, x.b.critic.length).low && !x.b.broken.length && !x.b.long.length);
+  const under = rows.find((x) => x.f && x.avg !== null && x.b.critic.length > 1 && q4(x.avg) < criticRange(x.f, x.b.critic.length).low && !x.b.broken.length && !x.b.long.length);
   if (under) takeaways.push({ text: `${under.b.a} vs ${under.b.b} fell short of the booker's read all week: a different pairing may serve better.` });
   if (soldLine?.repeat && soldLine.text) takeaways.push({ text: soldLine.text, links: priceLink });
   const verdictCell = (v2: string | null) => (v2 === null ? h('span', { class: 'note' }, '—') : h('span', { class: v2 === 'below' ? 'bad' : 'good' }, v2 === 'as expected' ? '✓ as forecast' : v2 === 'above' ? '▲ above' : 'Below forecast'));
@@ -15453,9 +15453,9 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
           : 'Stars are the critic\'s, averaged over the nights a bout ran. The booker\'s range is his forecast before the week, widened for how a critic\'s stars vary over that many nights; a result inside it is what he expected.'),
         shown.length ? h('ul', { class: 'review-bouts' }, shown.map((x) => h('li', {},
           h('span', {}, h('b', {}, `${x.b.a} vs ${x.b.b}`), h('span', { class: 'note' }, ` · ${x.b.card === 'loop' ? 'loop' : x.b.card === 'tentpole' ? 'tentpole' : 'Saturday'} ${(SLOT_TITLES[x.b.slot] ?? x.b.slot).toLowerCase()}`)),
-          h('span', { class: 'num' }, h('span', { class: 'stars' }, starText(q4(x.avg))), h('span', { class: 'note' }, ` critic${x.b.critic.length > 1 ? `, average of ${x.b.critic.length}` : ''}`),
-            x.f && !blind() ? ((cr) => h('span', { class: 'note' }, ` · booker's range ${starText(cr.low).replace('★', '')}–${starText(cr.high)}: `,
-              h('span', { class: q4(x.avg) < cr.low ? 'bad' : q4(x.avg) > cr.high ? 'good' : '' }, q4(x.avg) < cr.low ? 'under' : q4(x.avg) > cr.high ? 'over' : 'within')))(criticRange(x.f, x.b.critic.length)) : null),
+          x.avg === null ? h('span', { class: 'note' }, 'Critic · unrated') : h('span', { class: 'num' }, h('span', { class: 'stars' }, starText(q4(x.avg))), h('span', { class: 'note' }, ` critic${x.b.critic.length > 1 ? `, average of ${x.b.critic.length}` : ''}`),
+            x.f && !blind() ? ((cr, stars) => h('span', { class: 'note' }, ` · booker's range ${starText(cr.low).replace('★', '')}–${starText(cr.high)}: `,
+              h('span', { class: stars < cr.low ? 'bad' : stars > cr.high ? 'good' : '' }, stars < cr.low ? 'under' : stars > cr.high ? 'over' : 'within')))(criticRange(x.f, x.b.critic.length), q4(x.avg)) : null),
           x.reason ? h('span', { class: 'note warn' }, x.reason) : null))) : h('p', { class: 'note' }, 'Nothing stood out.'))),
     extras.length ? h('div', { class: 'stack takeaways', style: 'gap: 4px' }, h('h3', {}, 'What to try this week'),
       h('ul', {}, extras.map((t, k) => h('li', {}, t.text, takeLinks(t.links, `t${k}`))))) : null,
@@ -15554,7 +15554,8 @@ function nightLines(r: WeekReport): HTMLElement[] {
         const linkId = m.slot === 'main' ? `series-${n.day}` : `series-${n.day}-${i}`;
         const where = runs.length < group.length ? runs.map(x => x.n.town).join(', ') : '';
         const slot = m.slot === 'main' || m.slot === 'semi' || m.slot === 'opener' ? SLOT_TITLES[m.slot] : `Bout ${n.matches.indexOf(m) + 1}`;
-        const weekly = weeklyLine(runs.find(x => x.m.weekly)?.m.weekly, level());
+        const read = runs.find(x => x.m.weekly)?.m;
+        const weekly = read?.ids && r.call?.heatPair === pairKeyOf(...read.ids) ? read.weekly?.note : weeklyLine(read?.weekly, level());
         return h('div', { class: 'fp-bout' },
           h('div', { class: 'fp-slot' }, slot, where ? ` · ${where}` : ''),
           h('div', { class: 'fp-pair' }, m.id ? boutLink(r.week, m.id, linkId, label, n.day) : label),

@@ -2084,6 +2084,7 @@ button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-steppe
 .bout-file td { border-bottom: 1px solid var(--line); padding: 5px 8px 5px 0; vertical-align: top; }
 .bout-file th.r, .bout-file td.r { text-align: right; }
 @media (max-width: 640px) {
+  #file-dialog:has(.bout-file) #dialog-close { min-width: 44px; min-height: 44px; }
   .bout-file .bout-nights, .bout-file .bout-nights tbody { display: block; }
   .bout-file .bout-nights tr { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--line); }
   .bout-file .bout-nights tr:has(th) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
