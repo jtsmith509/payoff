@@ -42,6 +42,31 @@ describe('checking a save', () => {
     r.draft = { key: 'cards', week, value, finishEdit: { week, id: 'S1', from: 'dq', clean: JSON.stringify({ ...bout, minutes: 17 }) } };
     expect((checkSave(r, id) as { draft: unknown }).draft).toEqual({ key: 'cards', week, value });
   });
+  it('keeps held edits, promo rows and an unfinished build only while this week’s Office is reopened', () => {
+    const r = whole(), week = r.answersWeek;
+    r.world.economy = { version: 2 };
+    r.officeOpen = week;
+    r.draft = { key: 'owner', week, value: { price: 200, hire: 'x', release: 'y', production: 0, promotion: 0 } };
+    const proposal = { ...cardsVal, big: { ...cardsVal.loop, id: 'c2', kind: 'big' } };
+    r.heldCards = {
+      week, proposal, draft: { ...proposal, loop: { ...cardsVal.loop, matches: [{ ...cardsVal.loop.matches[0], finish: 'dq', minutes: 10 }] } },
+      big: { slots: [{ wrestlers: ['a', 'b'], locked: true }, null], active: 1, pick: 'feuds' },
+      promos: { loop: [{ id: 'P1', wrestlerId: 'z', tone: 'heat' }] },
+    };
+    expect(checkSave(r, id)).toMatchObject({ heldCards: r.heldCards, draft: r.draft });
+    for (const change of [{ officeOpen: undefined }, { answers: { owner: {} } }, { answersWeek: week - 1 },
+      { heldCards: { ...r.heldCards, week: week - 1 } }, { world: { ...r.world, economy: { version: 1 } } }]) {
+      expect(checkSave({ ...r, ...change }, id)).not.toHaveProperty('heldCards');
+    }
+    r.heldCards.big.slots = ['broken'];
+    const repaired = checkSave(r, id);
+    expect(repaired).toMatchObject({ draft: r.draft, heldCards: { draft: r.heldCards.draft }, dropped: { build: true } });
+    expect(repaired).not.toHaveProperty('heldCards.big');
+    r.heldCards.proposal = { loop: {} };
+    const damaged = checkSave(r, id);
+    expect(damaged).not.toHaveProperty('heldCards');
+    expect(damaged).toMatchObject({ draft: r.draft, dropped: { build: true } });
+  });
   it('keeps a seen belt letter', () => {
     const r = whole(); r.promo = { id: 'p-a1', begun: 1, letter: 'seen' };
     expect((checkSave(r, id) as { promo?: { letter?: string } }).promo?.letter).toBe('seen');

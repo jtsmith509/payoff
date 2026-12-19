@@ -12,7 +12,7 @@ import { FEUD_END_HOWS, validPlans, validScripts, type FeudScript, type Plan } f
 import { validDesk, type PremiseDesk } from './premise';
 import { validFeudDesk, type FeudDesk } from './feud-table';
 import { validPayBook, type PayBook } from './paper';
-import type { BoutPlan } from '@payoff/engine';
+import type { BoutPlan, WeekCards } from '@payoff/engine';
 import { undoFinish, type FinishEdit } from './finish-change';
 import type { WeekForecast } from './report';
 import type { PromoDraft } from './promos';
@@ -34,6 +34,8 @@ export interface Draft { key: string; week: number; value: unknown; finishEdit?:
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
 export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean; /** A size chosen by the owner (I138). */ resized?: boolean; /** Slots holding the booker's suggestion as he made it (D166 polish 2): his, not the owner's, unless locked. */ suggested?: number[]; /** The call of the main event (BACKLOG 78): the builder in its compact mode on the main event. */ call?: true }
 export interface SavedBuild { week: number; /** The week's promos as the owner is booking them (D211), by card, steps open or not. */ promos?: { loop?: PromoDraft[]; big?: PromoDraft[] }; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; /** Feuds the owner told the booker to keep going (D131 J1). */ keep?: string[]; loop?: SavedBuildCard; big?: SavedBuildCard }
+/** The Cards as they stood when the owner reopened the Office. */
+export interface SavedHeldCards extends SavedBuild { proposal: WeekCards; draft?: WeekCards; finishEdit?: FinishEdit }
 /** What the page shows (D128 H3): the simulation is the same at every level. */
 export type Difficulty = 'easy' | 'standard' | 'hard';
 /** The first-week guide's steps (D132 K2). */
@@ -68,6 +70,8 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   resultsDue?: number;
   /** The week the player reopened the Office with its Change (BACKLOG 78): that week the Office waits for an answer. */
   officeOpen?: number;
+  /** In a new promotion, Apply may leave both a pending Office draft and the work it has to restore on Confirm. */
+  heldCards?: SavedHeldCards;
   /** The week the Office was taken as it stood (BACKLOG 78), so the Cards show its one line with Change. */
   officeAuto?: number;
   /** The main event the player called this week (BACKLOG 78): its card and match. */
@@ -395,6 +399,20 @@ function fitHeldDraft(d: Draft): Draft {
   return { ...draft, value, ...(valid && value && undoFinish(value, edit, d.week) ? { finishEdit: edit } : {}) };
 }
 
+/** The old proposal is the comparison point for the owner's edits. Never use the new proposal in its place. */
+function checkHeldCards(h: unknown, week: number): { heldCards?: SavedHeldCards; damaged: boolean } {
+  if (!isObj(h) || h.week !== week) return { damaged: false };
+  if (!draftValueOk('cards', h.proposal)) return { damaged: true };
+  const { build, damaged } = checkBuild(h, week);
+  const draft = draftValueOk('cards', h.draft)
+    ? fitHeldDraft({ key: 'cards', week, value: h.draft, finishEdit: h.finishEdit as FinishEdit | undefined }) : null;
+  return {
+    damaged: damaged || (h.draft !== undefined && !draft),
+    heldCards: { week, ...build, proposal: h.proposal as WeekCards,
+      ...(draft ? { draft: draft.value as WeekCards } : {}), ...(draft?.finishEdit ? { finishEdit: draft.finishEdit } : {}) },
+  };
+}
+
 // Only the new economy uses the added tuning. Verify every other pinned value on older saves.
 const currentRules = loadPinnedConstants();
 const currentHash = constantsHash(currentRules);
@@ -436,7 +454,10 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
     const draftFits = answersFit && isObj(draft) && draft.week === thisWeek;
     const hadAnswers = Object.keys(raw.answers as object).length > 0;
     const built = answersFit ? checkBuild(raw.build, thisWeek) : { damaged: false };
-    const dropped: Dropped = { answers: !answersFit && hadAnswers, draft: isObj(draft) && !draftFits, keptAnswers: answersFit && hadAnswers, ...(built.damaged ? { build: true } : {}), ...(edit ? { edit: true } : {}) };
+    const pendingOffice = answersFit && isObj(w.economy) && w.economy.version === 2 && raw.officeOpen === thisWeek
+      && !raw.answers.owner && !raw.answers.cards && (!draft0 || (draftFits && draft.key === 'owner'));
+    const held = checkHeldCards(pendingOffice ? raw.heldCards : undefined, thisWeek);
+    const dropped: Dropped = { answers: !answersFit && hadAnswers, draft: isObj(draft) && !draftFits, keptAnswers: answersFit && hadAnswers, ...(built.damaged || held.damaged ? { build: true } : {}), ...(edit ? { edit: true } : {}) };
     return {
       v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState,
       // A save stuck on the held-Cards promos (the 0.66.0 iPad playtest, I340) loads with each promo beside its speaker's bout.
@@ -444,6 +465,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       reports: withTv((reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), w as unknown as World), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
       draft: draftFits ? fitHeldDraft(draft as unknown as Draft) : null,
       ...(built.build ? { build: built.build } : {}),
+      ...(held.heldCards ? { heldCards: held.heldCards } : {}),
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),
       ...(validLog(raw.log) ? { log: raw.log as WeekLog[] } : {}),
       // A plan about someone this world doesn't know is dropped (Codex, I141).
