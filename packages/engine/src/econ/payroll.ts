@@ -84,7 +84,8 @@ export type PayrollTable = (typeof PAYROLL)[Economy['version']];
 
 export const ECONOMY_VERSIONS = [1, 2] as const;
 
-export function payrollOf(economy: Economy): PayrollTable {
+export function payrollOf(economy: Economy, c?: Constants): PayrollTable {
+  if (economy.version === 2 && c) return directPayroll(c);
   const t = PAYROLL[economy.version];
   if (!t) throw new Error(`payroll: no table for economy version ${String(economy.version)}`);
   return t;
@@ -220,9 +221,9 @@ export function nextSigning(prev: Deal | undefined): number {
  * spread through the next TERM weeks by roster order (FIRST_TERM_MIN at the earliest) so renewals don't all fall at once.
  * Call it on a world at its start, before any week has run. A world already with an economy is returned as it is.
  */
-export function withEconomy(world: World, economy: Economy | undefined): World {
+export function withEconomy(world: World, economy: Economy | undefined, c?: Constants): World {
   if (!economy || world.economy) return world;
-  const t = payrollOf(economy);
+  const t = payrollOf(economy, c);
   const promo = world.promotion;
   if (!promo) return Object.freeze({ ...world, economy: Object.freeze({ version: economy.version }) });
   const market = marketOf(world, t);

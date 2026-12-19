@@ -73,3 +73,14 @@ describe('Promotion Mode opening contracts', () => {
     }
   });
 });
+
+it('uses the same trial constants to quote an opening roster and issue its contracts', () => {
+  const picks = ids.slice(0, 10);
+  const trial = { ...C, CONTRACT_GUARANTEE_BASE: 20, CONTRACT_POINT_SCALE: 1.25 };
+  const preview = draftTerms(pool, economy, trial)[picks[0]!]!;
+  const usual = draftTerms(pool, economy, C)[picks[0]!]!;
+  expect(preview.points).toBeLessThan(usual.points);
+  expect(preview.guarantee).toBeLessThan(usual.guarantee);
+  const w = createDraftWorld(pool, picks, trial, opening);
+  expect(w.wrestlers[picks[0]!]!.deal).toMatchObject({ points: preview.points, guarantee: preview.guarantee });
+});

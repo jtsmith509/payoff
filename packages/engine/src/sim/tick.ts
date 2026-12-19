@@ -286,7 +286,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // Personal deals (D156, D157). Economy 2 commits points against the gate instead of weighting a pool.
   const pointLimit = world.economy?.version === 2 ? c.CONTRACT_POINT_CAP : undefined;
-  const payroll = world.economy ? payrollOf(world.economy) : null;
+  const payroll = world.economy ? payrollOf(world.economy, c) : null;
   const market = payroll ? marketOf(world, payroll) : 1;
   if (payroll) for (const id of roster) if (!w(id).deal && !w(id).attraction?.deal) throw new Error(`tick: ${id} is on a personal-deal roster without a deal`);
   let rosterPrecedent = promo0.rosterPrecedent;

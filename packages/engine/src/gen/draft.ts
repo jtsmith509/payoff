@@ -470,8 +470,8 @@ function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], se
 }
 
 /** Opening deals use the same market as withEconomy: no shows and zero Prestige, whoever is picked. */
-export function draftTerms(pool: DraftPool, economy: Economy): Readonly<Record<string, Worth>> {
-  const t = payrollOf(economy), market = marketFactor(null, 0, t);
+export function draftTerms(pool: DraftPool, economy: Economy, c?: Constants): Readonly<Record<string, Worth>> {
+  const t = payrollOf(economy, c), market = marketFactor(null, 0, t);
   const chars = new Map(pool.characters.map(ch => [ch.id, ch]));
   return Object.freeze(Object.fromEntries(pool.candidates.map(({ id }) =>
     [id, worthOf(pool.identity.seed, pool.wrestlers[id]!, chars.get(id)!, market, t)])));
@@ -484,7 +484,7 @@ export interface DraftContracts {
 }
 
 export function draftContracts(pool: DraftPool, c: Constants, economy?: Economy | null): DraftContracts | undefined {
-  return economy?.version === 2 ? { terms: draftTerms(pool, economy), limit: c.CONTRACT_POINT_CAP } : undefined;
+  return economy?.version === 2 ? { terms: draftTerms(pool, economy, c), limit: c.CONTRACT_POINT_CAP } : undefined;
 }
 
 export function draftPoints(contracts: DraftContracts, picks: readonly string[]): number {
@@ -526,7 +526,7 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
   if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
   const start = assemble(pool.identity, c, pool, [...picks].sort(), { title: opts.career ? false : opts.title ?? true, allowance: !contracts });
-  const world = withStyle(withEconomy(start, opts.economy), opts.style);
+  const world = withStyle(withEconomy(start, opts.economy, c), opts.style);
   // The premise rules (D178), with the style rules; the Presence rules (slice 2) for the station that may come.
   const premised0 = opts.premises ? withPremises(world) : world;
   // The town rules (D182 release 2), with them.
