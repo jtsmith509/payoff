@@ -1229,7 +1229,7 @@ The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of 
 
 An outside audit played all six storylines and proposed Promotion Mode: an eight-season career, 1952–1960, in which standalone storyline wins unlock features for new promotions. **Its five bugs are fixed** (I362, Version 229): the Vacant Belt's "first champion", Office edits dropped by Delegate and Play ahead, Road's headliner plan missing its last start week, winning verdicts that marked unneeded routes ✗, and Channel 6's Home goal stuck on the renewal (with the c6-w38 question's $7,000).
 
-**Status:** release 1 built (Version 230, D236, I363): New Game opens on Promotion Mode, an eight-season career from Tuesday, January 1, 1952 to January 1, 1960; The First Champion's win earns championships for the next promotion (the belt letter, the detour and return, Stan's belt proposal, the close). The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer, once open questions, are settled in D236.
+**Status:** release 1 built (Version 230, D236, I363): New Game opens on Promotion Mode, an eight-season career from Tuesday, January 1, 1952 to January 1, 1960; The First Champion's win earns championships for the next promotion (the belt letter, the detour and return, Stan's belt proposal, the close). The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer, once open questions, are settled in D236. In Version 243 (I376), the title and Load Game name the unread paper, year review or dated close. See 116.
 
 **Open:**
 - The other five stories (Three Saturdays, Road to December, Channel 6, the Television Bids, The Vacant Belt) as career introductions, locks and awards, in the spec's suggested order; Channel 6's release also switches on the Television Bids gate.
@@ -1237,7 +1237,6 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 - The final Courier, the last edition of a career.
 - The eight-year ledger.
 - Faster late-career saves: after the final review's fixes a Save As click at Week 415 measures 97 to 119 ms in desktop Chromium (was 196 to 270), most of it the one deflate a new week's save runs (about 66 ms in node); backups, unchanged saves and the slot listing no longer deflate or inflate. Phones will be slower. The rest of the fix is a deferred or batched write, which must keep the crash safety the win grant relies on, and a Load Game that doesn't read every row on each render. (Compacting old weeks is not needed: a Week 415 save packs to 183,508 characters against a 400,000 room check.)
-- Load Game's "Season over" and "Read the final paper" wording for a closed promotion, which should read as the close of January 1, 1960.
 
 ## 99. The copy deck: an editing pass over the live game (raised 2026-12-17)
 
@@ -1251,7 +1250,7 @@ The owner copyedited the live game (the six storyline introductions, the eight t
 
 The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game simulates promoting wrestling far more completely than it simulates experiencing it. Its list runs A (small obstacles), B (one complete Saturday), C (complete the show), D (let an ending create the next decision) and E (larger bets, tag teams first).
 
-**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) and Version 237 (I370) complete copy releases 2 and 3 and keep the October 25 regression. Version 238 (I371) completes B with B08. Each eligible night reports the change in local interest and, where known, what the finishes cost. Version 239 (I372) completes C05, the sound of wrestling. The count, bell and crowd follow the recorded decision. See 89 for the approved listening set.
+**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) and Version 237 (I370) complete copy releases 2 and 3 and keep the October 25 regression. Version 238 (I371) completes B with B08. Each eligible night reports the change in local interest and, where known, what the finishes cost. Version 239 (I372) completes C05, the sound of wrestling. The count, bell and crowd follow the recorded decision. See 89 for the approved listening set. Version 243 (I376) defers audio downloads for a muted show until the player switches Sound on.
 
 **Open:** The rest of C (complete the show), D (returns and public promises) and E (larger bets, tag teams first) remain open.
 
@@ -1350,3 +1349,11 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 **Open:** None for this playtest item. Warnings about a winner, stipulation, finish or length stay with those decisions. The booker still handles delegated cards.
 
 **Playtest:** Hide Calder against Maddox while the warning applies. Keep both available against other opponents. Show the pair again on request with the reason visible before booking. When the penalty expires or a turn or title change reopens the pairing, the settled warning should stop excluding it. Check that a rematch with no warning remains available and that the player can recover when every choice is hidden.
+
+## 116. Keep settings, Office figures and the way back in reach (raised 2026-12-19)
+
+**Status:** shipped in Version 243 (I376). See the [audit](PLAYABILITY-AUDIT.md) and [design](superpowers/specs/2026-12-19-playability-audit-design.md). Sound and Motion take effect even when the browser refuses storage. A muted show waits for Sound on before loading sounds. Send feedback reads clearly on navy. The Office shows both December budget effects on a phone. More and Dismiss keep keyboard focus in the new view. Small touch targets on the first screens and in files have room for a 44 px tap. A finished promotion names its unread paper, year review or dated close. See 94, 98 and 114.
+
+**Open:** The seven audit fixes are complete. Decide how to name the booker's proposal when Approve & run is available before the first lock. The proposal for one review of several raises stays under 114. The art studies, roster rules and delivery budget need separate decisions.
+
+**Checks:** `save.test.ts`, `career-close.test.ts`, `show-sound.test.ts`, `show-play.test.ts` and browser checks 299, 306, 322, 335 and 345–349. Keep both October 25 cards under 100.

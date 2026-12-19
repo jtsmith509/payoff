@@ -36,7 +36,8 @@ import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flas
 import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
-import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn, type Mixer } from './show-sound';
+import { browserSwitch } from './browser-switch';
+import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
@@ -1658,7 +1659,7 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
 const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds(), mixed: MIXED_DEV, rebuildProblem };
 const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => monthlyWeek(w));
 /** A save's week in words (D135 S1, I202): "Week 40, 1952". */
-const whenText = (i: { year: number | null; week: number | null }): string | null => (i.week === null ? null : `Week ${i.week}, ${yearName(i.year ?? 1)}`);
+const whenText = (i: Pick<SaveInfo, 'year' | 'week' | 'closeDate'>): string | null => i.closeDate ?? (i.week === null ? null : `Week ${i.week}, ${yearName(i.year ?? 1)}`);
 /** The same for a file name: "week-40", "year-2-week-3". */
 const whenFile = (i: { year: number | null; week: number | null }): string => `${i.year !== null && i.year > 1 ? `year-${i.year}-` : ''}week-${i.week ?? 0}`;
 /** A run's record as it starts (D162): the world it opened on, its scenario, opening or draft, and difficulty. */
@@ -1988,7 +1989,12 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
   else if (tab === 'calendar' && document.getElementById('feuds-board-title')) {
     // The next show's date lands on the Feuds page's own heading, not the tab (the 0.66.0 playtest, proposal A).
     document.getElementById('feuds-board-title')!.focus({ preventScroll: true });
-  } else document.getElementById(`tab-${view}`)?.focus({ preventScroll: true });
+  } else {
+    // A More choice closes its sheet. Its tab is about to become hidden, so start reading the named page.
+    const button = document.getElementById(`tab-${view}`);
+    const target = button?.closest('#more') ? document.getElementById(`view-${view}`) : button;
+    target?.focus({ preventScroll: true });
+  }
 }
 /** The towns the Books were opened for (I207): their recent visits lead the file until another file is opened. */
 let booksTowns: string[] | null = null;
@@ -3042,6 +3048,15 @@ function goTitle(focus: string): void { leaveTest(); if (!game) selectLast(); sc
 /** Settings (BACKLOG 94 pass 1): its own screen, opening on Options each visit, focus on that tab. */
 type SettingsTab = 'options' | 'about' | 'credits' | 'feedback';
 let settingsTab: SettingsTab = 'options';
+function resumeAction(i: SaveInfo, fallback: string): string {
+  if (i.closeDate) return 'View the close';
+  if (i.reviewYear !== undefined) return `Review ${yearName(i.reviewYear)}`;
+  return i.finished ? 'Read the final paper' : fallback;
+}
+function resumeDetail(i: SaveInfo): string {
+  const p = infoParts(i);
+  return continueLine(p.promotion, p.when, i.finished && !i.closeDate && i.reviewYear === undefined);
+}
 function goSettings(): void { titleMenu = null; settingsTab = 'options'; screen = 'settings'; focusAfter = 'tab-options'; render(); window.scrollTo({ top: 0 }); }
 function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; loadPick = null; loadDeleting = null; focusAfter = 'load-title'; render(); }
 /** The Start button's id: Promotion Mode's own, else the storyline's. */
@@ -3094,8 +3109,8 @@ function titleScreen(): HTMLElement[] {
             h('button', { class: 'primary', id: 'play-demo', title: `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`, onclick: playDemo }, ic('play', 16), 'Play Demo'), guideSetting()) : null,
           saved ? h('div', { class: 'menu-item lead' },
             // Continue resumes at once (BACKLOG 94); only a save to rebuild on this version opens its card first.
-            h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-what', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue'),
-            h('p', { class: 'note continue-what', id: 'continue-what' }, continueLine(infoParts(saved.info).promotion, whenText(saved.info), !!saved.info.finished))) : null,
+            h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-what', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), resumeAction(saved.info, 'Continue')),
+            h('p', { class: 'note continue-what', id: 'continue-what' }, resumeDetail(saved.info))) : null,
           // The promotion a detour left (Promotion Mode §5.4), while Continue resumes something else.
           ((rp) => (rp && autosaveKey() !== PROMO_PREFIX + rp.id ? h('div', { class: 'menu-item lead' }, h('button', { id: 'return-promotion', onclick: () => backToPromotion(rp) }, ic('back', 16), `Back to ${rp.name} · Week ${rp.week}`)) : null))(returnPoint()),
           // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
@@ -3128,13 +3143,13 @@ function settingsScreen(): HTMLElement[] {
     h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': note ? `${id}-note` : null, onclick: () => { flip(); focusAfter = id; render(); } },
       h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
   const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
-    sw('sound-toggle', SOUND_SETTING_TEXT, soundOn(), null, () => {
-      const on = !soundOn();
-      setSound(on);
+    sw('sound-toggle', SOUND_SETTING_TEXT, sound.on(), null, () => {
+      const on = !sound.on();
+      sound.set(on);
       showAudio?.mixer.mute(!on);
     }),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
-    h('p', { class: 'note' }, 'Saved in this browser.')]
+    h('p', { class: 'note', role: 'status' }, sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
@@ -3173,12 +3188,12 @@ function titleMenuDialog(which: 'continue'): HTMLDialogElement | null {
     return h('dialog', { class: 'file-dialog title-dialog', id: 'continue-menu', 'aria-labelledby': 'continue-menu-title', 'aria-describedby': 'continue-menu-detail', oncancel: (e: Event) => { e.preventDefault(); shut(); } },
       head('continue-menu-title', 'Your game'),
       h('div', { class: 'cm-detail', id: 'continue-menu-detail' },
-        h('p', { class: 'cm-promo' }, continueLine(p.promotion, p.when, !!saved.info.finished)),
+        h('p', { class: 'cm-promo' }, resumeDetail(saved.info)),
         h('p', {}, `${p.scenario}, on ${p.difficulty}`),
         saved.info.status === 'rebuild' ? h('p', { class: 'note', id: 'continue-rebuild' }, 'Rebuilt on this version when you resume.') : null),
       h('div', { class: 'row cm-actions' },
         h('button', { class: 'link', id: 'other-saves', onclick: goLoad }, 'Other saves'),
-        h('button', { class: 'primary', id: 'resume', onclick: () => { titleMenu = null; continueAuto(); } }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Resume'))) as HTMLDialogElement;
+        h('button', { class: 'primary', id: 'resume', onclick: () => { titleMenu = null; continueAuto(); } }, ic('play', 16), resumeAction(saved.info, 'Resume')))) as HTMLDialogElement;
   }
   return null;
 }
@@ -3394,7 +3409,8 @@ function loadScreen(): HTMLElement[] {
     const i = r.info, p = infoParts(i), prof = promotionProfile((r.parsed as { world?: World } | null)?.world?.promotion);
     const what = `${r.label}, ${[p.promotion, p.scenario, whenText(i)].filter(Boolean).join(', ')}`;
     const wk = i.week !== null ? ` Week ${i.week}` : '';
-    const loadText = i.status === 'rebuild' ? 'Rebuild and load' : r.kind === 'auto' || r.kind === 'promo' ? (i.finished ? 'Read the final paper' : `Resume${wk}`) : `Load${wk}`;
+    const loadText = i.status === 'rebuild' ? 'Rebuild and load' : r.kind === 'auto' || r.kind === 'promo'
+      ? resumeAction(i, `Resume${wk}`) : `Load${wk}`;
     const status = statusText(i, r.parsed);
     const bix = backups.indexOf(r.id);
     const backupNote = r.kind !== 'backup' ? null : heldBackups.has(r.id) ? 'Kept when you switched games, so it isn\'t dropped while this page is open.'
@@ -3437,7 +3453,7 @@ function loadScreen(): HTMLElement[] {
       h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
         h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
         h('span', { class: 'save-week' }, whenText(i) ?? 'Week unknown'),
-        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
+        h('span', { class: 'save-step' }, shortStatus(i) ?? (i.finished && i.scenarioId === PROMOTION.id ? i.stage : null) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
       on ? poster(r) : null);
   };
   const byId = new Map(full.map((r) => [r.id, r]));
@@ -6293,7 +6309,7 @@ function viewPanel(v: Exclude<View, 'home'>): HTMLElement {
     // taken, read-only, with Change. Visiting never changes an answer.
     : v === 'card' ? [step?.kind === 'decision' && at === 'cards' ? desk() : stepBefore('cards') ? stepElsewhere('card') : cardsOffStep()]
     : [step?.kind === 'decision' && at === 'owner' ? desk() : officeOffStep('tab')];
-  return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, 'aria-label': title }, ...body);
+  return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, tabindex: -1, 'aria-label': title }, ...body);
 }
 /** The engine's order: a broken finish, the renewals, the Office, the cards, a refusal, the broadcast pick, the run. */
 const STEP_ORDER: StepKind[] = ['recovery', 'renewal', 'owner', 'cards', 'refusal', 'broadcast', 'run'];
@@ -6346,13 +6362,12 @@ function firstReveal(key: string): boolean {
  * The one motion setting (D167): on or off, defaulting to the system's reduced-motion preference. With it off, every
  * scene is drawn as its still. Kept in this browser, not in a save.
  */
-const MOTION_KEY = 'payoff-motion';
-function motionOn(): boolean {
-  try { const v = localStorage.getItem(MOTION_KEY); if (v === 'on' || v === 'off') return v === 'on'; } catch { /* the default */ }
+const motion = browserSwitch('payoff-motion', () => {
   try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
-}
+});
+const motionOn = motion.on;
 function applyMotion(): void { document.documentElement.dataset.motion = motionOn() ? 'on' : 'off'; }
-function setMotion(on: boolean): void { try { localStorage.setItem(MOTION_KEY, on ? 'on' : 'off'); } catch { /* this session only */ } applyMotion(); }
+function setMotion(on: boolean): void { motion.set(on); applyMotion(); }
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
 const skipReveal = (root: ParentNode = document) => {
@@ -6614,7 +6629,7 @@ try { for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, (
  */
 function uiSound(id: 'turnstile' | 'wire-desk'): void {
   try {
-    if (!soundOn() || !uiClicked) return;
+    if (!sound.on() || !uiClicked) return;
     void playDesk(showMixer(), id);
   } catch { /* silent */ }
 }
@@ -6720,7 +6735,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
       load(files);
       return null;
     },
-    mixer: showMixer(), bed: `house-${state}`, soundOn: soundOn(), onSound: (on) => setSound(on),
+    mixer: showMixer(), bed: `house-${state}`, soundOn: sound.on(), onSound: sound.set,
     name: (id) => nameOf(id),
     // The falls slip's heading: the promotion, then the night's weekday and year in the calendar's words.
     slipHead: { promotion: world.promotion?.name ?? profile().shortName, edition: `${dayName(nightDate(r.week, big.day as Weekday)).toUpperCase()} • ${yearName(calendarWeek(r.week).year)}` },
@@ -6911,6 +6926,7 @@ function courierPhoto(r: WeekReport): HTMLElement | null {
 
 /** The takeover (D128 H1): who the promotion is, before the first week. */
 function introPanel(): HTMLElement {
+  const dismiss = () => { introDismissed = true; focusAfter = 'home-title'; render(); };
   const p = profile(), w = game!.world;
   if (scorecard()) {
     const roster = w.promotion?.roster.length ?? 0, first = (() => { for (let wk = w.week + 1; wk <= horizon(); wk++) if (calendarWeek(wk).isBigShowWeek) return wk; return 0; })();
@@ -6923,14 +6939,14 @@ function introPanel(): HTMLElement {
         h('div', { class: 'intro-text' }, h('h3', {}, `You've opened ${w.promotion?.name ?? 'the promotion'}`),
           h('p', { class: 'note', id: 'intro-opening' }, `${game!.drafted?.mine ? 'You' : Cap(bookerName())} drafted ${roster} wrestlers.${first ? ` Your first big show is ${dayName(saturdayOf(first))}, ${dateFull(saturdayOf(first)).replace(/, \d{4}$/, '')}, in ${w.towns[0]?.name ?? 'the home town'}.` : ''}`)),
         h('button', { class: 'ghost', id: 'intro-note', 'aria-expanded': String(introNoteOpen), 'aria-controls': 'intro-booker', onclick: () => { introNoteOpen = !introNoteOpen; render(); } }, `${first_}'s note`),
-        h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
+        h('button', { class: 'ghost', id: 'intro-close', onclick: dismiss }, 'Dismiss')),
       h('blockquote', { class: 'advice', id: 'intro-booker', hidden: !introNoteOpen }, bookerFace(), h('p', {}, '“I\'ve set an opening ticket price and put together a card. We\'ll see what each town draws this week.”'), h('p', { class: 'note' }, `${bookerName()}, your booker`)));
   }
   return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' },
       h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, p.shortName),
         h('div', {}, h('h3', {}, `You've taken over ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, p.tagline))),
-      h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
+      h('button', { class: 'ghost', id: 'intro-close', onclick: dismiss }, 'Dismiss')),
     // Three Saturdays leads with the wire (the text pilot, TEXT-PLAN §1): the history is on the promotion's card.
     satRun() ? null : h('p', {}, p.history),
     champRun() ? h('p', { id: 'intro-champion' }, `In all that time it has never had a champion. Three Saturdays decide whether it gets one people will pay to see: announce the belt at week ${wkNo(FIRST_CHAMPION.announceWeek)}'s show, crown its first champion at week ${wkNo(FIRST_CHAMPION.crownWeek)}'s, and put it on the line at week ${wkNo(FIRST_CHAMPION.defenseWeek)}'s.`) : null,

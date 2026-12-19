@@ -369,6 +369,40 @@ describe('save info for Load Game (D132 K1)', () => {
     const g = whole(); g.reports = [{ week: g.world.week }]; g.resultsDue = g.world.week;
     expect(saveInfo(g, id, woy).paperDue).toBe(false);
   });
+  it('a promotion resumes at the last unread paper, the review, then the close, in that order', () => {
+    const f = whole();
+    f.scenario.id = 'promotion-1952';
+    f.world.week = 416;
+    f.verdict = { finished: true, won: true, goals: [] };
+    f.reports = [{ week: 416 }];
+    f.reviews = [{ year: 8, weeks: 52, first: 365, last: 416, cashStart: 0, cashEnd: 0, gate: 0, blowoffs: 0,
+      apart: 0, folded: false, best: null, crowd: null, classic: null, plans: [], profit: null, prestige: null }];
+    f.lastReviewedYear = 7;
+    f.resultsDue = 416;
+    const info = () => saveInfo(f, { ...id, scenarioIds: [f.scenario.id] }, woy);
+    expect(info().stage).toBe('Final paper unread');
+    expect(info().closeDate).toBeUndefined();
+    delete f.resultsDue;
+    expect(info()).toMatchObject({ stage: '1959 review pending', reviewYear: 8 });
+    expect(info().closeDate).toBeUndefined();
+    f.lastReviewedYear = 8;
+    expect(info()).toMatchObject({ stage: 'Promotion closed', closeDate: 'January 1, 1960', week: 52 });
+    f.scenario.id = ROAD_TO_DECEMBER.id;
+    expect(info().closeDate).toBeUndefined();
+    expect(info().stage).toBe('Classic finished');
+  });
+  it('a promotion that folded uses the last Saturday, including if the promotion has gone', () => {
+    const f = whole();
+    f.scenario.id = 'promotion-1952';
+    f.world.week = 1;
+    f.reports = [{ week: 1 }];
+    f.verdict = { finished: false, won: false, goals: [] };
+    f.world.status = 'folded';
+    const info = () => saveInfo(f, { ...id, scenarioIds: [f.scenario.id] }, woy);
+    expect(info()).toMatchObject({ stage: 'Promotion folded', closeDate: 'January 5, 1952' });
+    delete f.world.promotion;
+    expect(info().closeDate).toBe('January 5, 1952');
+  });
   it('plans about wrestlers the world doesn\'t know are dropped on load (Codex, I141)', () => {
     const r = whole();
     const someone = Object.keys(r.world.wrestlers)[0];

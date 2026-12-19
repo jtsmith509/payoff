@@ -21,6 +21,9 @@ export interface CloseLines { title: string; dateLine: string; years: string[]; 
 /** The date a promotion that plays all eight seasons closes on. */
 export const CLOSE_DATE = 'January 1, 1960';
 
+/** Both the saved game and the close itself use the Saturday of an early fold. */
+export const closeDate = (foldWeek?: number): string => foldWeek === undefined ? CLOSE_DATE : dateFull(nightDate(foldWeek, 'Sat'));
+
 const STORY_NAME: Record<Story, string> = {
   'first-champion': 'The First Champion', road: 'Road to December', channel6: 'Channel 6', vacant: 'The Vacant Belt', saturdays: 'Three Saturdays', bids: 'The Television Bids',
 };
@@ -34,10 +37,10 @@ function yearLine(r: YearReview): string {
 }
 
 export function closeLines(o: CloseInput): CloseLines {
-  const fold = o.folded ? nightDate(o.folded.week, 'Sat') : null;
+  const dateLine = closeDate(o.folded?.week);
   return {
-    title: fold ? `${o.name} closed its doors in ${dateFull(fold).replace(/ \d+,/, '')}` : o.name,
-    dateLine: fold ? dateFull(fold) : CLOSE_DATE,
+    title: o.folded ? `${o.name} closed its doors in ${dateLine.replace(/ \d+,/, '')}` : o.name,
+    dateLine,
     years: o.reviews.map(yearLine),
     earned: o.winsSince.map((w) => `${STORY_NAME[w.story] ?? w.story} · won ${dateLongLocal(w.at)}, ${o.difficultyName ? o.difficultyName(w.difficulty) : w.difficulty}`),
   };

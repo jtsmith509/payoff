@@ -316,6 +316,21 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   const skip = (): void => end(true);
   doc.defaultView?.addEventListener('pagehide', skip);
 
+  // A silent show needs no audio files. Start loading on the first Sound on, once per
+  // show. Only the house can start late. Never replay a cue from a missed beat.
+  let requested = false;
+  const startSound = (): void => {
+    if (o.bed) o.mixer.bed(o.bed);
+    if (requested) return;
+    requested = true;
+    // A missing cue must never hold up the house or the show.
+    if (o.bed) void o.mixer.ready([o.bed]).then(() => { if (!ended && sound && o.bed) o.mixer.bed(o.bed); }, () => {});
+    const ids = new Set<string>(['bell-open', 'bell-finish', ...takes.values()]);
+    if (o.plan.bouts.some(bt => bt.finish && bt.ending.pin)) ids.add('count-fast');
+    if (o.plan.bouts.some((bt) => bt.slip?.order)) ids.add('pencil-tick');
+    void o.mixer.ready([...ids]).catch(() => {});
+  };
+
   next.addEventListener('click', advance);
   skipBtn.addEventListener('click', skip);
   canvas.addEventListener('click', advance);
@@ -323,7 +338,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     sound = !sound;
     generation++;
     o.mixer.mute(!sound);
-    if (sound && o.bed) o.mixer.bed(o.bed);
+    if (sound) startSound();
     soundBtn.setAttribute('aria-pressed', String(sound));
     soundBtn.textContent = `Sound: ${sound ? 'on' : 'off'}`;
     o.onSound(sound);
@@ -340,15 +355,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
   next.focus();
 
-  // start the bed now (a no-op until its sound decodes), and again once the mixer says it is ready; `ready` is only
-  // listened to, so a fetch that hangs leaves the show silent but running
-  if (sound && o.bed) o.mixer.bed(o.bed);
-  // the bed loads on its own, so a one-shot that hangs never keeps the house silent
-  if (o.bed) void o.mixer.ready([o.bed]).then(() => { if (!ended && sound && o.bed) o.mixer.bed(o.bed); }, () => {});
-  const ids = new Set<string>(['bell-open', 'bell-finish', ...takes.values()]);
-  if (o.plan.bouts.some(bt => bt.finish && bt.ending.pin)) ids.add('count-fast');
-  if (o.plan.bouts.some((bt) => bt.slip?.order)) ids.add('pencil-tick');
-  void o.mixer.ready([...ids]).catch(() => {});
+  if (sound) startSound();
 
   run(0);
   return { next: advance, skip };

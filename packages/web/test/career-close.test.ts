@@ -39,7 +39,7 @@ describe('closeLines', () => {
     expect(c.dateLine).toBe('May 2, 1953');
   });
   it('earned: one line for each win since the promotion began; none when empty', () => {
-    const win: Win = { story: 'first-champion', at: Date.UTC(2026, 11, 17), difficulty: 'standard', rulesVersion: 'x' };
+    const win: Win = { story: 'first-champion', at: new Date(2026, 11, 17).getTime(), difficulty: 'standard', rulesVersion: 'x' };
     expect(closeLines({ name: 'X', reviews: eight, winsSince: [] }).earned).toEqual([]);
     const e = closeLines({ name: 'X', reviews: eight, winsSince: [win], difficultyName: () => 'Normal' }).earned;
     expect(e).toEqual(['The First Champion · won Dec. 17, 2026, Normal']);

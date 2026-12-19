@@ -1767,6 +1767,7 @@ body:has(.settings) { background: #142337; }
 .settings-tabs [role="tab"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .settings-pane { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px 22px 22px; min-width: 0; }
 .settings-pane p { margin: 0; }
+.settings-pane a { color: var(--accent-text); }
 .settings-pane .title-foot, .settings-pane #credits { display: grid; gap: 10px; font-size: 14px; color: var(--ink-2); }
 .set-head { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; color: var(--muted); }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -2888,6 +2889,22 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .dollar-field { display: inline-flex; align-items: center; gap: 4px; }
 .dollar-field .df-sign { color: var(--muted); font-variant-numeric: tabular-nums; }
 .dollar-field input[type="number"] { width: 104px; text-align: right; font-variant-numeric: tabular-nums; }
+/* In a narrow Office, print each effect under its dollar field. Keep the table's
+   headings and input labels, and the committed and change amounts side by side. */
+@media (max-width: 540px) {
+  .budget-grid { display: block; }
+  .budget-grid tr { display: grid; grid-template-columns: 1fr 84px 124px; align-items: center; border-bottom: 1px solid var(--line); }
+  .budget-grid tr:last-child { border: 0; }
+  .budget-grid tr > :is(th, td) { padding: 6px 2px; border: 0; overflow-wrap: anywhere; }
+  .budget-grid th[scope="row"] { padding-left: 0; white-space: normal; }
+  .budget-grid .r { padding-right: 10px; }
+  .budget-grid tr:first-child th:nth-child(3) { text-align: center; }
+  .budget-grid tr:first-child th:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .budget-grid .bg-field { width: auto; }
+  .budget-grid td.note { grid-column: 1 / -1; padding: 0 0 8px; }
+  .budget-grid .bg-total td:empty { display: none; }
+  .budget-grid .bg-total td:last-child { grid-column: 2 / -1; }
+}
 /* The Office folded to its line once it's set, with Change. */
 .office-fold { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .office-fold .label { min-width: 80px; }
@@ -3249,6 +3266,19 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .fp-col .paper { margin-bottom: 12px; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 .evidence .paper { margin: 4px 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 4px 12px rgba(0, 0, 0, .18); }
 /* UI */
+/* Give the small front-door and file controls the same touch area as the desk.
+   Keep the switch track at its printed size inside the larger button. */
+@media (max-width: 760px), (pointer: coarse) {
+  .title-screen .menu button, .title-rare summary, #back-to-title,
+  .settings-head .quiet, .settings-tabs [role="tab"], .settings-pane .switch, #feedback-title,
+  .load-screen :is(button, .import-label, summary), .talent-tabs .tab,
+  :is(#talent-screen, #feuds-board-panel) .help-btn, #feud-start {
+    min-height: 44px; min-width: 44px; box-sizing: border-box;
+  }
+  #feedback-title { display: inline-flex; align-items: center; }
+  .title-rare summary, .load-screen summary { align-content: center; }
+}
+
 /* Tap areas on phones (Ringside A06): every control on Home, the card, the Office panel and the action bar answers a
    44×44 tap. Buttons, summaries, selects and fields grow to 44 px; an inline link keeps its text where it is and grows an
    invisible hit area around it. */

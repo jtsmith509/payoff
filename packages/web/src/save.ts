@@ -19,8 +19,9 @@ import type { CareerFeature, CareerOpening, ScenarioVerdict, ScenarioState, Week
 import { ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
-import { packReports, payrollOk, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
-import type { Drafted } from './scenarios';
+import { packReports, payrollOk, reviewDue, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
+import { PROMOTION, type Drafted } from './scenarios';
+import { closeDate } from './career-close';
 import type { LaunchStamp } from './wins';
 import type { CallRecord } from './call-lead';
 import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './records';
@@ -495,6 +496,9 @@ export interface SaveInfo {
   year: number | null; week: number | null; engine: string | null; finished: boolean;
   /** A finished run whose last week's paper hasn't been read (Codex R13): Continue still offers it. */
   paperDue: boolean;
+  /** A promotion's last unread review precedes its close. Derived for display, never stored. */
+  reviewYear?: number;
+  closeDate?: string;
   /** Where in the week it was saved (D133): "At the Office", "Office done", "Cards approved", "Classic finished". */
   stage: string | null;
   /** The name it was exported under, if any (D133: a branch keeps its name across export and import). */
@@ -558,15 +562,25 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   const lastReport = Array.isArray(r.reports) ? r.reports.at(-1) as unknown : undefined;
   const paperDue = finished && isInt(r.resultsDue) && isObj(lastReport) && lastReport.week === r.resultsDue;
   // A closed year whose review the player hasn't read yet (Codex R9): the save sits at that checkpoint, not in the next week.
-  const lastReview = validReviews(r.reviews) ? (r.reviews as YearReview[]).at(-1) : undefined;
-  const reviewPending = !finished && lastReview !== undefined && lastReview.year > (isInt(r.lastReviewedYear) ? r.lastReviewedYear as number : 0);
+  const careerEnd = finished && sc.id === PROMOTION.id;
+  const review = validReviews(r.reviews) && (!finished || careerEnd)
+    ? reviewDue(r.reviews, isInt(r.lastReviewedYear) ? r.lastReviewedYear : undefined) : null;
+  const reviewPending = !paperDue && review !== null;
   // A finished run shows the week it finished; one in play, the week to play next. A week that isn't a sane whole number shows none.
   const wk = Number.isInteger(w.week) && (w.week as number) >= 0 && (w.week as number) < 100_000 ? (w.week as number) : null;
   let week: number | null = null, year: number | null = null;
   if (wk !== null) { try { const c = when(finished || reviewPending ? wk : wk + 1); week = c.weekOfYear; year = c.year; } catch { week = null; } }
   const answers = isObj(r.answers) ? r.answers : {};
-  const stage = reviewPending ? `${yearName(lastReview!.year)} review pending` : paperDue ? 'Final paper unread' : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? bookingStage(r) ?? 'Office done' : wk !== null ? 'At the Office' : null;
+  const closed = careerEnd && !paperDue && !reviewPending;
+  const folded = w.status === 'folded' || !promo;
+  const lastWeek = isObj(lastReport) && isInt(lastReport.week) && lastReport.week > 0 && lastReport.week <= (wk ?? 0) ? lastReport.week : wk;
+  const stage = paperDue ? 'Final paper unread' : reviewPending ? `${yearName(review.year)} review pending`
+    : closed ? (folded ? 'Promotion folded' : 'Promotion closed')
+    : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over')
+    : answers.cards ? 'Cards approved' : answers.owner ? bookingStage(r) ?? 'Office done' : wk !== null ? 'At the Office' : null;
   const base = {
+    ...(careerEnd && reviewPending ? { reviewYear: review.year } : {}),
+    ...(closed && lastWeek !== null ? { closeDate: closeDate(folded ? Math.max(1, lastWeek) : undefined) } : {}),
     stage, name: isStr(r.name) && r.name.trim() ? r.name.trim().slice(0, 60) : null,
     promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,
     difficulty, year, week, engine: isStr(r.engine) ? r.engine : null, finished, paperDue,

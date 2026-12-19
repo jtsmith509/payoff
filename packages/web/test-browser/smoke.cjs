@@ -61,7 +61,7 @@ function serve() {
     if (req.url.startsWith('/api/')) { answerApi(req, res); return; }
     if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8'); res.end(demoSite ? html.replace('<meta name="payoff-site" content="beta">', '<meta name="payoff-site" content="demo">') : html); return; }
     if (req.url.startsWith('/finishes/')) {
-      // Test hook (check 188, set from Node): 'block' answers 404, a number delays the answer by that many ms.
+      // Check 188 can request a 404, delay each file in ms or hold all answers until the player skips.
       const name = safeDecode(req.url.slice('/finishes/'.length).split('?')[0]);
       const hook = globalThis.__finishBlock;
       const file = path.join(site, 'finishes', name ?? '');
@@ -69,7 +69,9 @@ function serve() {
         if (hook === 'block' || !name || name.includes('/') || name.includes('..') || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
         res.writeHead(200, { 'content-type': 'image/webp', ...finishHeaders }); res.end(fs.readFileSync(file));
       };
-      if (typeof hook === 'number') setTimeout(answer, hook); else answer();
+      if (hook instanceof Promise) void hook.then(answer);
+      else if (typeof hook === 'number') setTimeout(answer, hook);
+      else answer();
       return;
     }
     // The match show's art and sounds (the match-show plan, Task 7): served as the finishes are. `globalThis.__flashBlock`
@@ -409,10 +411,11 @@ async function fresh(browser, init, opts = {}) {
  * its ring moment. `motionOff` switches Motion off on the title page first; `ordinary` runs week 1 instead.
  * Resolves with the page after Run's click, so the show (or the Show File) is on its way.
  */
-async function toShowRun(browser, { motionOff = false, ordinary = false, viewport = null } = {}) {
+async function toShowRun(browser, { motionOff = false, muted = false, ordinary = false, viewport = null } = {}) {
   const x = await fresh(browser, undefined, { show: true });
   const { page } = x;
   if (viewport) await page.setViewportSize(viewport);
+  if (muted) { await titleInfo(page); await page.click('#sound-toggle'); await settingsBack(page); }
   if (motionOff) { await titleInfo(page); await page.click('#motion-toggle'); await settingsBack(page); }
   await page.click('#new-game');
   await page.click('#scenario-promotion-1952');
@@ -12783,16 +12786,22 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       brokeNow = { ...(await state(bn.page)), errors: [...bn.errors, ...bn.w.errors], notes: bn.w.notes };
       await bn.ctx.close();
       hook(undefined);
-      // Skipped while the art loads (BACKLOG 90): a first visit again (the save's reveals cleared), the files 2 s each;
-      // Escape while the frame waits in view, and the painting that arrives shows its result still, the moment not played.
+      // Skip while the art loads (BACKLOG 90). Hold the files until Escape. Two batches of delayed requests
+      // could otherwise reach the four-second fallback, which the slow-file case checks separately.
       const first = { ...store };
       // The game's own key (a promotion's autosave has its description line first, Task 5): the story's key for a Road run.
       { const key = Object.keys(first).find((k) => k.startsWith('payoff-promo-')) ?? 'payoff-road-' + 'to-december'; const at = key.startsWith('payoff-promo-') ? first[key].indexOf('\n') + 1 : 0;
         const sv = JSON.parse(nodeUnpack(first[key].slice(at))); sv.revealed = []; first[key] = first[key].slice(0, at) + JSON.stringify(sv); }
-      const sk = await reopen(first, 2000);
-      await until(sk.page, '#ring-moment .finish-frame[style*="--rs0"]', 5000);
-      const skWait = await sk.page.$eval('#ring-moment', (f) => f.dataset.art ?? null);
-      await sk.page.keyboard.press('Escape');
+      const art = Promise.withResolvers();
+      const sk = await reopen(first, art.promise);
+      let skWait;
+      try {
+        await sk.page.waitForFunction(() => !!document.querySelector('#ring-moment .finish-frame[style*="--rs0"]'), null, { timeout: 5000 });
+        skWait = await sk.page.$eval('#ring-moment', (f) => f.dataset.art ?? null);
+        await sk.page.keyboard.press('Escape');
+      } finally {
+        art.resolve();
+      }
       await until(sk.page, '#ring-moment[data-art="painted"]', 8000);
       await sk.page.waitForTimeout(300);
       skipped = { ...(await state(sk.page)), wait: skWait, errors: [...sk.errors, ...sk.w.errors], notes: sk.w.notes };
@@ -18786,7 +18795,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && detour.checked === 'scenario-road-to-december' && detour.title === 'Road to December' && detour.noList && errors.length === 0,
       `New Game opens on Promotion Mode with the feature list, Championships not yet open, The Vacant Belt locked (${JSON.stringify({ zero, detour, errors })})`);
     // A First Champion win in the record: the row reads earned, and The Vacant Belt can be chosen and started.
-    await page.evaluate(() => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: { 'first-champion': { story: 'first-champion', at: Date.UTC(2026, 11, 17), difficulty: 'standard', rulesVersion: 'x' } } })));
+    // The earned date is local to the browser. Midnight UTC is still the previous day in the Americas.
+    await page.evaluate(() => localStorage.setItem('payoff-wins', JSON.stringify({ schema: 1, wins: { 'first-champion': { story: 'first-champion', at: new Date(2026, 11, 17).getTime(), difficulty: 'standard', rulesVersion: 'x' } } })));
     await page.reload();
     await page.click('#new-game');
     const earned = await page.evaluate(() => {
@@ -19579,6 +19589,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `Week 416 leads to the 1959 review, then January 1, 1960 with eight year lines, the wins since it began and three buttons; no Week 417, no grant (${JSON.stringify({ wk416, next, review, fin: { ...fin, text: undefined }, wins1, errors })})`);
     // Reload: Continue offers the closed promotion, and the final screen comes back without the review.
     await page.reload();
+    const titleClose = await R.textContent('#continue');
+    const titleWhen = await R.textContent('#continue-what');
+    await R.click('#load-game');
+    await R.waitForSelector('#save-poster');
+    const poster = await R.textContent('#save-poster');
+    check(titleClose.includes('View the close') && titleWhen.includes(fin.date) && poster.includes(fin.date)
+      && poster.includes('View the close') && !/final paper|Classic finished|Season over/.test(poster),
+      'The title and Load Game both lead to the dated close after the final review');
+    await R.click('#load-back');
     await continueRun(page);
     await R.waitForSelector('#promotion-close', { timeout: 60000 });
     const again = await closeState();
@@ -20649,7 +20668,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       delete g.resultsDue;
       await page.evaluate((x) => { localStorage.clear(); localStorage.setItem('payoff-road-to-december', JSON.stringify(x)); }, g);
       await page.reload();
-      await page.raw.click('#load-game'); await page.raw.click('button:has-text("Read the final paper")', { timeout: 10000 });
+      await page.raw.click('#load-game');
+      const action = g.scenario.id === 'promotion-1952' ? 'View the close' : 'Read the final paper';
+      await page.raw.click(`#save-poster button:has-text("${action}")`, { timeout: 10000 });
       await page.raw.waitForSelector('.verdict', { timeout: 10000 });
       const result = await page.evaluate(() => {
         const t = s => document.querySelector(s)?.textContent ?? '';
@@ -21916,6 +21937,186 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const suggestion = !!(await page.$('#bout-details')) && !(await page.$('#bout-settled, #bout-warnings .booking-warn'));
     check(before > 0 && kept && empty && restored && otherPairs > 0 && suggestion && !errors.length,
       `Feuds stays selected when every feud is hidden, and the booker can still find an unflagged pairing (${JSON.stringify({ before, kept, empty, restored, otherPairs, suggestion, errors })})`);
+    await ctx.close();
+  }
+  // 345. The introduction and More both disappear on selection. Keep the keyboard on the page that opens.
+  {
+    const { ctx, errors } = await fresh(browser, null, { touch: true });
+    const p = ctx.pages()[0];
+    await newRun(p, 2);
+    const active = () => p.evaluate(() => document.activeElement.id);
+    await p.locator('#intro-close').press('Enter');
+    const home = await active();
+    const pages = [];
+    for (const view of ['books', 'inbox', 'circuit', 'office']) {
+      await p.locator('#more-open').press('Enter');
+      await p.locator('#tab-' + view).press('Enter');
+      await p.waitForSelector('#more:not([open])');
+      pages.push(await active());
+    }
+    await p.locator('#more-open').press('Enter');
+    await p.locator('#tab-books').press('Escape');
+    const closed = await active();
+    await p.locator('#tab-roster').press('Enter');
+    check(home === 'home-title' && pages.join() === 'view-books,view-inbox,view-circuit,view-office'
+      && closed === 'more-open' && await active() === 'tab-roster' && !errors.length,
+      `Dismiss moves into Home, More into the selected page, Escape back to More and visible tabs keep focus (${JSON.stringify({ home, pages, closed, errors })})`);
+    await ctx.close();
+  }
+  // 346. A newcomer can reach the start screens and an existing promotion's file on a small touch screen.
+  {
+    demoSite = true;
+    const { ctx, errors } = await fresh(browser, null, { touch: true, newcomer: true });
+    const p = ctx.pages()[0], issues = [];
+    const measure = async (where, selector) => {
+      const bad = await p.evaluate((s) => {
+        const controls = [...document.querySelectorAll(s)].filter(el => el.checkVisibility());
+        const small = controls.filter(el => {
+          const r = el.getBoundingClientRect();
+          return r.width < 44 || r.height < 44;
+        }).map(el => el.id || el.className || el.tagName);
+        if (!controls.length || document.documentElement.scrollWidth > window.innerWidth) small.push('layout');
+        return small;
+      }, selector);
+      if (bad.length) issues.push([where, p.viewportSize().width, bad]);
+    };
+    for (const width of [320, 390, 430]) {
+      await p.setViewportSize({ width, height: 660 });
+      for (const colorScheme of ['dark', 'light']) {
+        await p.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        await measure('title', '.title-screen .menu button');
+        await p.tap('#title-info');
+        await measure('settings', '#settings button');
+        await p.keyboard.press('End');
+        await measure('feedback', '#feedback-title');
+        const contrast = await p.evaluate(() => {
+          const lum = color => {
+            const [r, g, b] = color.match(/\d+/g).slice(0, 3).map(n => {
+              const v = Number(n) / 255;
+              return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const fg = lum(getComputedStyle(document.getElementById('feedback-title')).color);
+          const bg = lum(getComputedStyle(document.getElementById('settings-feedback')).backgroundColor);
+          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        });
+        if (contrast < 4.5) issues.push(['Send feedback', width, colorScheme, contrast]);
+        await p.tap('#settings-back');
+        await p.tap('#new-game');
+        await measure('setup', '#back-to-title');
+        await p.tap('#back-to-title');
+      }
+    }
+    await p.setViewportSize({ width: 320, height: 640 });
+    await newRun(p, 2);
+    await p.waitForSelector('#home');
+    await p.tap('#intro-close');
+    await p.tap('#tab-roster');
+    await measure('roster', '.talent-tabs button, #talent-help-open');
+    await p.tap('#talent-tab-free');
+    await measure('free agents', '.talent-tabs button, #talent-help-open');
+    await p.tap('#tab-feuds');
+    await measure('feuds', '#feuds-help-open, #feud-start');
+    await p.reload();
+    await measure('return', '#continue');
+    await p.tap('#load-game');
+    await p.waitForSelector('#save-poster');
+    await measure('load', '.load-screen button, .load-screen summary, .load-screen .import-label');
+    check(!issues.length && !errors.length, `44 px controls fit the title, Settings, setup, talent, feuds and saves (${JSON.stringify({ issues, errors })})`);
+    await ctx.close();
+    demoSite = false;
+  }
+  // 347. Privacy settings can block the storage getter. A full store can also refuse writes while still returning old values.
+  {
+    const issues = [];
+    for (const blocked of ['getter', 'writes', 'neither']) {
+      const ctx = await browser.newContext({ reducedMotion: 'no-preference' });
+      await ctx.addInitScript((mode) => {
+        if (mode === 'getter') Object.defineProperty(window, 'localStorage', { get() { throw new window.DOMException('blocked', 'SecurityError'); } });
+        if (mode === 'writes') {
+          localStorage.setItem('payoff-sound', 'on');
+          localStorage.setItem('payoff-motion', 'on');
+          Storage.prototype.setItem = () => { throw new window.DOMException('full', 'QuotaExceededError'); };
+        }
+      }, blocked);
+      const p = await ctx.newPage();
+      p.on('pageerror', e => issues.push([blocked, String(e)]));
+      await p.goto(PAGE);
+      await p.click('#title-info');
+      if (!await p.isVisible('#settings')) issues.push([blocked, 'Settings did not open']);
+      else {
+        await p.locator('#sound-toggle').press('Space');
+        await p.locator('#motion-toggle').press('Space');
+        if (await p.evaluate(() => document.activeElement.id) !== 'motion-toggle') issues.push([blocked, 'focus']);
+        await p.click('#settings-back');
+        if (blocked === 'neither') await p.reload();
+        await p.click('#title-info');
+        const state = await p.evaluate(() => ({
+          off: ['sound', 'motion'].every(k => document.getElementById(k + '-toggle').getAttribute('aria-checked') === 'false'),
+          motion: document.documentElement.dataset.motion,
+          label: document.querySelector('#settings-options p.note')?.textContent,
+        }));
+        if (!state.off || state.motion !== 'off' || state.label !== (blocked === 'neither' ? 'Saved in this browser.' : 'Changes last until you reload.')) issues.push([blocked, state]);
+      }
+      await ctx.close();
+    }
+    check(!issues.length, `Sound and Motion still turn off with blocked storage, and saved settings survive reloading (${JSON.stringify(issues)})`);
+  }
+  // 348. The December budget must fit inside the Office sheet, even when the page itself has no overflow.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const issues = [];
+    const measure = async (field) => {
+      for (const width of [320, 390, 430, 1280]) {
+        await page.setViewportSize({ width, height: 820 });
+        for (const colorScheme of ['dark', 'light']) {
+          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+          const result = await page.evaluate((id) => {
+            const g = document.getElementById('budget-grid'), box = g.parentElement;
+            const fields = [...g.querySelectorAll('input')], notes = [...g.querySelectorAll('td.note')];
+            const widthOf = el => el.getBoundingClientRect().width;
+            return { extra: box.scrollWidth - box.clientWidth, field: fields[0].id,
+              fields: fields.length === 2 && fields.every(el => widthOf(el) >= 90 && el.labels.length && el.checkVisibility()),
+              notes: notes.length === 2 && notes.every(el => widthOf(el) >= 160 && el.checkVisibility() && el.textContent.trim()),
+              live: document.getElementById(id).value };
+          }, field);
+          if (result.extra > 0 || !result.fields || !result.notes || result.field !== field || result.live !== '1000') issues.push([width, colorScheme, result]);
+        }
+      }
+    };
+    await page.fill('#prod', '1000');
+    await measure('prod');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#run-week, #results-continue', { timeout: 60000 });
+    if (await page.$('#run-week')) await page.click('#run-week');
+    await page.waitForSelector('#budget-adjust, #office-change', { timeout: 60000 });
+    if (await page.$('#office-change')) await page.click('#office-change');
+    await page.waitForSelector('#budget-adjust', { timeout: 60000 });
+    await page.fill('#prod-change', '1000');
+    await measure('prod-change');
+    check(!issues.length && !errors.length, `Read both budget effects and edit both dollar fields without scrolling sideways (${JSON.stringify({ issues, errors })})`);
+    await ctx.close();
+  }
+  // 349. A silent show needs no audio downloads. Turning sound on mid-bout still fetches the house and the bells.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, viewport: { width: 390, height: 820 } });
+    await showUp(page);
+    const p = ctx.pages()[0];
+    const soundFiles = () => p.evaluate(() => window.performance.getEntriesByType('resource').filter(e => e.name.includes('/sounds/')).length);
+    const silent = await soundFiles();
+    await p.click('#ms-sound');
+    await p.waitForFunction(() => {
+      const files = window.performance.getEntriesByType('resource').map(e => e.name);
+      return files.some(n => n.includes('/sounds/house-')) && files.some(n => n.includes('/sounds/bell-open.mp3'));
+    }, null, { timeout: 15000 });
+    const ready = await soundFiles();
+    await p.click('#ms-skip');
+    await resultsTop(page);
+    check(!silent && ready > 0 && !errors.length, `A muted big night loads no audio until Sound on, then reaches the paper (${silent} then ${ready}, ${errors})`);
     await ctx.close();
   }
   await browser.close();
