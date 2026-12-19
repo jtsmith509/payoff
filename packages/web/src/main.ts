@@ -7897,10 +7897,19 @@ function keepRosterFocus(el: HTMLElement): void {
 }
 
 function talentPick(current: RosterMoves, kind: MoveKind, id: string, focus: string): void {
-  pendingRoster = { moves: changePick(current, kind, id, !!(officeStep()?.view ?? lastOwnerView)?.pointLimit), focus };
+  const many = !!(officeStep()?.view ?? lastOwnerView)?.pointLimit;
+  const index = [...talentShown].indexOf(id);
+  pendingRoster = { moves: changePick(current, kind, id, many), focus };
   focusAfter = focus;
   render();
-  const el = document.getElementById(focus);
+  let el = document.getElementById(focus);
+  // Available hides a new signing. Keep the same place in the filtered list, or move to Review when it empties.
+  if (!el && many && kind === 'hire' && index >= 0) {
+    const next = [...talentShown][Math.min(index, talentShown.size - 1)];
+    pendingRoster.focus = next ? `row-sign-${next}` : 'roster-review';
+    el = document.getElementById(pendingRoster.focus);
+    el?.focus();
+  }
   if (el) keepRosterFocus(el);
 }
 
@@ -12416,8 +12425,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const pick = (patch: Partial<PromoDraft>, next: string) => () => pickPromo(which, p.id, patch, next);
     const slotOf = (id: string) => { const k = card.matches.findIndex((m) => m.wrestlers.includes(id)); return k < 0 ? null : (SLOT_NAMES[positionLabel(k, card.matches.length)] ?? positionLabel(k, card.matches.length)).toLowerCase(); };
     // 1. Speaker: any fit wrestler on the roster without a promo on this card; one with no bout tonight is promo only.
-    const fit = (id: string) => game!.world.wrestlers[id]?.status === 'active' && (workers.has(id) || !game!.world.wrestlers[id]!.attraction);
-    const speakers = d.view.roster.filter((r) => fit(r.id) && !others.has(r.id)).sort((a, b) => Number(workers.has(b.id)) - Number(workers.has(a.id)));
+    const speakers = d.view.roster.filter(r => {
+      if (others.has(r.id)) return false;
+      // The active booking roster includes signings confirmed in the Office. The pre-week world still has prospects.
+      if (game!.world.economy?.version === 2) return workers.has(r.id) || !r.attraction;
+      const before = game!.world.wrestlers[r.id];
+      return before?.status === 'active' && (workers.has(r.id) || !before.attraction);
+    }).sort((a, b) => Number(workers.has(b.id)) - Number(workers.has(a.id)));
     const s1 = speakers.map((r) => opt(`promo-speaker-${r.id}`, p.wrestlerId === r.id, false, r.name, slotOf(r.id) ? `in the ${slotOf(r.id)}` : 'promo only', pick({ wrestlerId: r.id }, 'promo-step-2')));
     // 2. Target: no one, or a wrestler on the card in his division; his feud rival first.
     const rival = (x: string) => (p.wrestlerId && d.view.pairs.get(pairKeyOf(p.wrestlerId, x))?.program ? 1 : 0);

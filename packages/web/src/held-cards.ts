@@ -70,6 +70,14 @@ export function restoreEditedCard(mine: Card, was: Card | undefined, now: Card, 
       const booked = options.rebook?.(slots, rows?.length ?? own?.length);
       if (booked) { base = booked; slots = undefined; }
     }
+    // Builder slots omit the title and a shorter card renumbers the bouts. Restore the owner's checkbox by pair
+    // before the Office checks eligibility against this week's champion.
+    const choice = mine.matches.some(m => m.title) ? edits.find(m => m?.title) : edits.find((m, i) => m && was?.matches[i]?.title);
+    if (choice && !slots) {
+      const bout = base.matches.find(m => choice.wrestlers.every(id => m.wrestlers.includes(id)));
+      if (bout) base = { ...base, matches: base.matches.map(({ title: _title, ...m }) =>
+        m.id === bout.id && choice.title ? { ...m, title: choice.title } : m) };
+    }
   }
   const workers = new Set(base.matches.flatMap(m => m.wrestlers));
   // A speaker can appear solely for a promo. Targets can be speakers too. Fit places after dropping unavailable targets.

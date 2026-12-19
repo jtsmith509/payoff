@@ -48,6 +48,25 @@ describe('edited cards after several roster changes', () => {
   const mine = card([{ ...was.matches[0]!, finish: 'dq' }, was.matches[1]!, { ...was.matches[2]!, finish: 'dirty' }]);
   const available = (ids: readonly string[]) => !ids.includes('B');
   const signature = (x: MatchBooking) => JSON.stringify(x);
+  const saturday = (...matches: MatchBooking[]): Card => ({ id: 'C4-B', kind: 'big', matches });
+  const proposed = saturday(was.matches[0]!, was.matches[1]!, { ...was.matches[2]!, title: 'heavyweight' });
+  const smaller = saturday(m('a', 'C', 'D'), { ...m('b', 'E', 'F'), title: 'heavyweight' });
+  it('keeps the title off the champion’s surviving bout on a smaller card', () => {
+    const off = saturday(...was.matches);
+    const r = restoreEditedCard(off, proposed, smaller, signature, available, { rebook: () => smaller });
+    expect(r.card.matches.some(x => x.title)).toBe(false);
+  });
+  it('keeps the chosen bout for a vacant title when the booker renumbers the card', () => {
+    const chosen = saturday(was.matches[0]!, { ...was.matches[1]!, title: 'heavyweight' }, was.matches[2]!);
+    const r = restoreEditedCard(chosen, proposed, smaller, signature, available, { rebook: () => smaller });
+    expect(r.card.matches.map(x => x.title)).toEqual(['heavyweight', undefined]);
+  });
+  it('leaves the new title proposal alone when the chosen pairing was lost', () => {
+    const chosen = saturday({ ...was.matches[0]!, title: 'heavyweight' }, was.matches[1]!, was.matches[2]!);
+    const r = restoreEditedCard(chosen, proposed, smaller, signature, available, { rebook: () => smaller });
+    expect(r.lost).toEqual([['A', 'B']]);
+    expect(r.card.matches).toEqual(smaller.matches);
+  });
   it('rebooks the released pairing while keeping the other finish', () => {
     const now = card([m('a', 'A', 'G'), ...was.matches.slice(1)]);
     const r = restoreEditedCard(mine, was, now, signature, available);
