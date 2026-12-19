@@ -22038,6 +22038,44 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     check(!issues.length, `Sound and Motion still turn off with blocked storage, and saved settings survive reloading (${JSON.stringify(issues)})`);
   }
+  // 348. The December budget must fit inside the Office sheet, even when the page itself has no overflow.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const issues = [];
+    const measure = async (field) => {
+      for (const width of [320, 390, 430, 1280]) {
+        await page.setViewportSize({ width, height: 820 });
+        for (const colorScheme of ['dark', 'light']) {
+          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+          const result = await page.evaluate((id) => {
+            const g = document.getElementById('budget-grid'), box = g.parentElement;
+            const fields = [...g.querySelectorAll('input')], notes = [...g.querySelectorAll('td.note')];
+            const widthOf = el => el.getBoundingClientRect().width;
+            return { extra: box.scrollWidth - box.clientWidth, field: fields[0].id,
+              fields: fields.length === 2 && fields.every(el => widthOf(el) >= 90 && el.labels.length && el.checkVisibility()),
+              notes: notes.length === 2 && notes.every(el => widthOf(el) >= 160 && el.checkVisibility() && el.textContent.trim()),
+              live: document.getElementById(id).value };
+          }, field);
+          if (result.extra > 0 || !result.fields || !result.notes || result.field !== field || result.live !== '1000') issues.push([width, colorScheme, result]);
+        }
+      }
+    };
+    await page.fill('#prod', '1000');
+    await measure('prod');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#run-week, #results-continue', { timeout: 60000 });
+    if (await page.$('#run-week')) await page.click('#run-week');
+    await page.waitForSelector('#budget-adjust, #office-change', { timeout: 60000 });
+    if (await page.$('#office-change')) await page.click('#office-change');
+    await page.waitForSelector('#budget-adjust', { timeout: 60000 });
+    await page.fill('#prod-change', '1000');
+    await measure('prod-change');
+    check(!issues.length && !errors.length, `Read both budget effects and edit both dollar fields without scrolling sideways (${JSON.stringify({ issues, errors })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
