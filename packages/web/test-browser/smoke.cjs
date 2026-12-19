@@ -22119,6 +22119,149 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(!silent && ready > 0 && !errors.length, `A muted big night loads no audio until Sound on, then reaches the paper (${silent} then ${ready}, ${errors})`);
     await ctx.close();
   }
+  // 350. March 31 playtest (114). Set the three opening guarantees against this territory's Week 14 market.
+  // The fourth request is already due for renewal. A closed Office must stay closed until Apply.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playAheadTo(page, 'Week 14 ');
+    const g = await saved(page);
+    for (const [id, name, guarantee] of [['C0016', 'The Phantom Terror', 7600], ['C0018', 'Sailor Elmer Tully', 7100], ['C0024', 'Sergeant Stan Yates', 8200]]) {
+      const w = g.world.wrestlers[id];
+      w.ringName = name;
+      w.weeksShort = 3;
+      w.deal.guarantee = guarantee;
+    }
+    g.world.wrestlers.C0015.weeksShort = 2;
+    g.world.wrestlers.C0015.deal.guarantee = 5500;
+    const load = async (save, difficulty) => {
+      await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), { ...save, difficulty });
+      await page.reload();
+      await continueRun(page);
+      await page.raw.waitForSelector('#home');
+    };
+    await load(g, 'easy');
+    await takeRenewals(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#confirm-owner');
+    await page.raw.waitForSelector('[data-week-button]');
+    const closed = await saved(page);
+    const openPay = async () => {
+      await page.click('#tab-inbox');
+      await page.raw.click('#inbox-row-underpaid');
+    };
+    await openPay();
+    const ready = !!(await page.raw.$('#pay-all'));
+    check(ready, 'The dressing room can select several raises before reopening the Office');
+    if (ready) {
+      const total = () => page.textContent('#pay-total');
+      const inspect = () => page.evaluate(() => {
+        const letter = document.querySelector('#inbox-underpaid');
+        const dock = document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight;
+        const bar = letter.querySelector(':is(.pay-choices, #pay-sheet):not([hidden]) .action-bar').getBoundingClientRect();
+        const targets = [...letter.querySelectorAll('button')].map(b => b.getBoundingClientRect()).filter(r => r.width);
+        return { fits: document.documentElement.scrollWidth <= window.innerWidth && letter.scrollWidth <= letter.clientWidth,
+          taps: targets.every(r => r.width >= 44 && r.height >= 44), visible: bar.bottom <= dock + 1 && bar.top > 0 && !document.querySelector('.week-dock .week-button')?.offsetHeight };
+      });
+      const samples = [];
+      for (const [width, scheme] of [[1280, 'dark'], [320, 'light'], [390, 'dark'], [430, 'light']]) {
+        await page.setViewportSize({ width, height: 680 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.raw.click('#pay-all');
+        const all = await total();
+        await page.locator('#pay-pick-C0018').focus();
+        await page.keyboard.press('Space');
+        const two = await total();
+        const place = () => page.evaluate(() => [document.activeElement.id, window.scrollY]);
+        const before = await place();
+        const list = await inspect();
+        await page.raw.click('#pay-review');
+        const sheet = await page.textContent('#pay-sheet');
+        const review = await inspect();
+        await page.raw.click('#pay-back');
+        const after = await place();
+        samples.push({ width, all, two, list, review, before, after, names: /Phantom Terror/.test(sheet) && /Sergeant Stan Yates/.test(sheet)
+          && !/Sailor Elmer Tully|Midnight Condor/.test(sheet) && /\+\$67 a week/.test(sheet), kept: two === await total() });
+        if (width !== 430) {
+          await page.raw.click('#pay-all');
+          await page.raw.click('#pay-all');
+        }
+      }
+      const untouched = await saved(page);
+      check(samples.every(x => /3 selected.*\+\$87 a week/.test(x.all) && /2 selected.*\+\$67 a week/.test(x.two) && x.names && x.kept
+        && x.before[0] === 'pay-pick-C0018' && x.after[0] === x.before[0] && Math.abs(x.after[1] - x.before[1]) <= 1
+        && [x.list, x.review].every(v => v.fits && v.taps && v.visible))
+        && /Renewal in Week 17 · Mon\. April 21/.test(await page.textContent('#inbox-underpaid'))
+        && closed.answers.owner && JSON.stringify(untouched.answers) === JSON.stringify(closed.answers),
+      `Three requests cost $87, Undo leaves $67 and Back restores the row without changing the Office (${JSON.stringify(samples)})`);
+      await page.raw.click('#pay-review');
+      await page.raw.click('#pay-apply');
+      await page.raw.waitForSelector('#confirm-owner');
+      const edited = await saved(page);
+      const due = await page.textContent('#owner-commit-line');
+      check(edited.draft.key === 'owner' && edited.draft.value.raises.join() === 'C0016,C0024' && !edited.answers.owner
+        && edited.draft.value.price === closed.answers.owner.ticketPrice && /Phantom Terror/.test(due) && /Sergeant Stan Yates/.test(due) && !/Elmer Tully/.test(due),
+      `Apply brings just the two names to Office confirmation with the ticket price intact (${due})`);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await toWeek(page);
+      await openPay();
+      const pending = await total();
+      await page.raw.click('#pay-all');
+      await page.raw.click('#pay-all');
+      await page.raw.click('#pay-review');
+      const withdrawn = await page.textContent('#pay-sheet');
+      await page.raw.click('#pay-apply');
+      const cleared = await saved(page);
+      check(/2 selected.*\+\$67 a week/.test(pending) && /Phantom Terror/.test(withdrawn) && /Sergeant Stan Yates/.test(withdrawn)
+        && /withdraw/i.test(withdrawn) && cleared.draft.key === 'owner' && !cleared.draft.value.raises?.length,
+      `Clear all can withdraw outstanding raises together in an open Office (${pending}, ${withdrawn})`);
+      for (const difficulty of ['standard', 'hard']) {
+        await load(closed, difficulty);
+        await openPay();
+        await page.raw.click('#pay-pick-C0016');
+        await page.raw.click('#pay-pick-C0024');
+        const amount = await total();
+        const letter = await page.textContent('#inbox-underpaid');
+        await page.raw.click('#pay-review');
+        const review = await page.textContent('#pay-sheet');
+        check(/2 selected/.test(amount) && (difficulty === 'hard' ? !/\$/.test(letter + review) && /one year/i.test(review)
+          : [amount, review].every(t => /\+\$32–\$102 a week/.test(t))), `The letter and payroll respect ${difficulty} (${amount}, ${review})`);
+      }
+      const long = JSON.parse(JSON.stringify(closed));
+      long.answers.owner.release = 'C0016';
+      for (const id of ['C0022', 'C0026', 'C0027', 'C0028', 'C0029', 'C0030', 'C0031']) {
+        const w = long.world.wrestlers[id];
+        w.deal.guarantee = 1000;
+        w.weeksShort = 5;
+      }
+      await load(long, 'easy');
+      await page.setViewportSize({ width: 320, height: 620 });
+      await openPay();
+      await page.raw.click('#pay-all');
+      const list = await page.textContent('#underpaid-list');
+      const focus = [];
+      for (let i = 0; i < 9; i++) {
+        await page.keyboard.press('Tab');
+        focus.push(await page.evaluate(() => {
+          const a = document.activeElement, r = a.getBoundingClientRect(), bar = document.querySelector('#pay-bar').getBoundingClientRect();
+          return { id: a.id, clear: r.top >= 0 && r.bottom <= bar.top && bar.bottom <= document.querySelector('.week-dock').getBoundingClientRect().top + 1 };
+        }));
+      }
+      await page.raw.click('#pay-review');
+      const longReview = await page.textContent('#pay-sheet');
+      check(/Being released this week/.test(list) && !/Phantom Terror|Midnight Condor/.test(longReview) && /9 selected/.test(longReview)
+        && focus.every(x => x.clear && x.id.startsWith('pay-pick-')) && (await inspect()).visible,
+      `Select all skips releases and renewals and keyboard focus stays clear of the total on a long letter (${JSON.stringify(focus)})`);
+      await page.raw.click('#pay-back');
+      const restored = await page.evaluate(() => {
+        const a = document.activeElement, r = a.getBoundingClientRect();
+        return { id: a.id, visible: r.top >= 0 && r.bottom <= document.querySelector('#pay-bar').getBoundingClientRect().top };
+      });
+      check(restored.id === 'pay-pick-C0031' && restored.visible, `Back restores the last row visited by keyboard on a long letter (${JSON.stringify(restored)})`);
+      check(!errors.length, `A pay review runs without page errors (${errors})`);
+    }
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -98,7 +98,7 @@ import { gateLead } from './gate-lead';
 import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, powerAt, roadGoals, stationNext, VACANT_FINISH } from './story-goals';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
-import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from './underpay-copy';
+import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
 import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airedBouts, airNote, airSlot, LOCAL_SLOT_LABEL, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -831,7 +831,7 @@ let resultsOpen = false;
  */
 /** Exports waiting on the viewer's file-save service, by button id: a render while one waits keeps it busy (check 40). */
 const exporting = new Set<string>();
-type BarWhere = 'owner' | 'cards' | 'results' | 'run';
+type BarWhere = 'raises' | 'owner' | 'cards' | 'results' | 'run';
 let committed: { text: string; where: BarWhere; fresh: boolean; week: number } | null = null;
 function commitNote(text: string, where: BarWhere): void { committed = { text, where, fresh: true, week: game?.world.week ?? -1 }; }
 /** The note, if it belongs to the week on screen: a week played since (Play ahead, the 0.67.0 review) leaves it behind. */
@@ -8444,10 +8444,115 @@ function replySlip(l: DeskLetter): HTMLElement {
   const menu = d && (l.kind === 'renewal' || l.kind === 'refusal') && d.kind === l.kind && d.key === l.key && !l.stamp ? h('div', { class: 'row end reply-delegate' }, delegateMenu(`${game!.world.week}:${d.key}`)) : null;
   return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp, body, menu);
 }
-/** The underpaid letter's slip: each name with the Office's Raise, which reopens the Office when it's closed. */
+/** The dressing room's reply is local to the open letter. Only Apply changes the week's Office. */
+function groupPaySlip(people: ReturnType<typeof payWriters>): HTMLElement {
+  const week = game!.world.week + 1;
+  const rows = people.map(({ id, r, name, sore }) => ({ id, name, sore, r, deal: r.deal!, ...underpaidNow(r, week) }));
+  const eligible = rows.filter(x => x.state === 'raise' || x.state === 'raised');
+  const selected = new Set(eligible.filter(x => x.state === 'raised').map(x => x.id));
+  const cost = (picks: typeof rows) => weeklyRaiseCost(level(), picks.map(x => x.deal), dollars);
+  const choices = h('div', { class: 'pay-choices' });
+  const sheet = h('div', { id: 'pay-sheet', hidden: true });
+  const all = h('button', { id: 'pay-all', class: 'link', onclick: () => {
+    if (selected.size === eligible.length) selected.clear();
+    else for (const x of eligible) selected.add(x.id);
+    update(all);
+  } });
+  const total = h('div', { id: 'pay-total', class: 'pay-line num', role: 'status', 'aria-atomic': 'true' });
+  const review = h('button', { id: 'pay-review', class: 'primary', onclick: reviewPay }, 'Review raises') as HTMLButtonElement;
+  const buttons = new Map<string, HTMLElement>();
+  let last = all;
+  const list = h('ul', { id: 'underpaid-list' }, rows.map(({ id, name, deal, r, sore, state }) => {
+    const canPick = state === 'raise' || state === 'raised';
+    const pick = h('button', { id: `pay-pick-${id}`, 'aria-describedby': `pay-info-${id}`, onclick: () => {
+      if (selected.has(id)) selected.delete(id); else selected.add(id);
+      update(pick);
+    } });
+    if (canPick) buttons.set(id, pick);
+    const reason = canPick ? null : payControls(r, 'office') ?? h('span', { class: 'note' },
+      deal.endsWeek <= week ? 'At renewal' : 'No raise due');
+    return h('li', { class: 'pay-line' },
+      h('div', {}, h('b', {}, name),
+        h('div', { class: 'note num', id: `pay-info-${id}` },
+          h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), ` ${deal.weeksShort} wk`,
+          canPick ? h('div', { class: 'pay-cost' }, weeklyRaiseCost(level(), [deal], dollars)) : reason)),
+      canPick ? pick : null);
+  }));
+  function update(at?: HTMLElement): void {
+    all.textContent = selected.size === eligible.length ? 'Clear all' : 'Select all';
+    for (const { id, name } of eligible) {
+      const button = buttons.get(id)!;
+      const on = selected.has(id);
+      button.textContent = on ? 'Undo' : 'Select';
+      button.setAttribute('aria-pressed', String(on));
+      button.setAttribute('aria-label', `${button.textContent} · ${name}`);
+    }
+    total.replaceChildren(h('b', {}, `${selected.size} selected`), h('b', { class: 'pay-cost' }, cost(eligible.filter(x => selected.has(x.id)))));
+    review.disabled = !eligible.some(x => selected.has(x.id) !== (x.state === 'raised'));
+    if (at) {
+      last = at;
+      at.focus({ preventScroll: true });
+    }
+  }
+  function apply(): void {
+    if (!officeStep()) reopenOffice();
+    const d = officeStep();
+    if (!d) return;
+    const o = weekOfficeDraft(d);
+    const raises = replaceRaises(o.raises ?? [], eligible.map(x => x.id), selected);
+    setDraft(d.key, { ...o, raises }, false);
+    if (view === 'inbox') landOn('desk');
+    focusAfter = 'confirm-owner';
+    render();
+  }
+  function reviewPay(): void {
+    const y = window.scrollY;
+    const picks = eligible.filter(x => selected.has(x.id));
+    const withdrawn = eligible.filter(x => x.state === 'raised' && !selected.has(x.id));
+    const title = h('h3', { tabindex: -1 }, 'Weekly payroll');
+    const back = () => {
+      sheet.hidden = true;
+      choices.hidden = false;
+      last.focus({ preventScroll: true });
+      window.scrollTo({ top: y, behavior: 'instant' });
+    };
+    sheet.replaceChildren(h('div', { class: 'pay-summary' }, title, h('p', {}, 'Raises for one year'),
+      h('ul', {}, picks.map(x => h('li', { class: 'pay-line' }, h('span', {}, x.name), h('b', { class: 'num' }, cost([x]))))),
+      withdrawn.length ? h('p', { class: 'pay-withdraw' }, h('b', {}, 'Withdraw raises'), ' · ', withdrawn.map(x => x.name).join(', ')) : null,
+      h('div', { class: 'pay-line pay-sum num' }, h('b', {}, `${picks.length} selected`), h('b', {}, cost(picks)))),
+      actionBar({ where: 'raises', status: 'Starts when the week runs.', actions: [
+        h('button', { id: 'pay-back', onclick: back }, 'Back to the letter'),
+        h('button', { id: 'pay-apply', class: 'primary', onclick: apply }, 'Apply raises'),
+      ] }, 'pay-review-bar'));
+    choices.hidden = true;
+    sheet.hidden = false;
+    title.focus({ preventScroll: true });
+    sheet.closest('article')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+  choices.append(h('div', { class: 'pay-line' }, h('b', {}, 'Raises for one year'), eligible.length ? all : null), list);
+  if (eligible.length) {
+    const bar = actionBar({ where: 'raises', status: [total, h('span', { class: 'note' }, 'Starts when the week runs.')], actions: [review] }, 'pay-bar');
+    choices.append(bar);
+    // A browser can Tab behind a sticky footer even though the button is in the viewport.
+    list.addEventListener('focusin', (event) => {
+      const button = event.target;
+      if (!(button instanceof HTMLButtonElement) || !button.matches(':focus-visible')) return;
+      last = button;
+      const rect = button.getBoundingClientRect();
+      const top = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+      if (rect.bottom + 4 > bar.getBoundingClientRect().top || rect.top < top + 4) {
+        button.closest('li')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
+  }
+  update();
+  return h('div', { class: 'pay-letter' }, choices, sheet);
+}
+
 function underpaidSlip(l: DeskLetter): HTMLElement | null {
   const group = underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.key === l.key);
   if (!group) return null;
+  if (group.people.length > 1) return groupPaySlip(group.people);
   return h('ul', { class: 'plain underpaid', id: l.waiting ? `underpaid-list${l.key === 'underpaid' ? '' : `-${domId(l.key)}`}` : undefined }, group.people.map(({ r, name, sore }) => {
     const dl = r.deal!;
     return h('li', { class: 'stack', style: 'gap: 4px' },
