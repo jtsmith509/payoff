@@ -1,3 +1,4 @@
+import { boutGroups } from '../src/courier';
 import { describe, expect, it } from 'vitest';
 import type { MatchBooking, WeekCards } from '@payoff/engine';
 import { finishReview, omissions } from '../src/running-order';
@@ -97,4 +98,18 @@ describe('Harbor City, Oct. 25', () => {
       { a: 'E', b: 'F', ends: true },
     ]);
   });
+});
+
+it('prints all six October 25 decisions in order, including a clean fourth only if it stood', () => {
+  for (const clean of [false, true]) {
+    const matches = actual.map(({ winner, loser, finish, minutes, stars }, i) => ({
+      slot: String(i), a: winner, b: loser, winner, finish: clean && i === 3 ? 'clean' : finish, minutes,
+      critic: stars, official: null, blowoff: false, broken: false,
+    }));
+    const rows = boutGroups([{ day: 'Sat', kind: 'big', town: card.town, attendance: card.paid, capacity: card.paid, gate: card.paid * card.price, matches }]);
+    expect(rows.map(r => r.runs[0]!.m.winner)).toEqual(actual.map(r => r.winner));
+    expect(rows.filter(r => r.decision.includes('by DQ'))).toHaveLength(clean ? 2 : 3);
+    expect(rows[3]!.critic).toContain('1.75★');
+    expect(rows[3]!.decision).toBe(clean ? 'Lefty Logan won clean' : 'Lefty Logan won by DQ');
+  }
 });

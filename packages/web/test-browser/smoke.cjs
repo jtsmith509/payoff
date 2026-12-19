@@ -2867,6 +2867,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.click('#advanced summary');
+    await page.fill('#seed', '2');
     const offered = !(await page.isChecked('#guide-on'));
     await page.check('#guide-on');
     await page.click('label[for="difficulty-easy"]');
@@ -2890,7 +2891,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const s4 = { text: await page.textContent('#guide-coach'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) };
     await runCards(page);
     await page.waitForSelector('#guide-done', { timeout: 60000 });
-    const s5 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#week-headline', (e) => e.classList.contains('coach-target')) };
+    const s5 = { lead: await page.textContent('#review-call'), text: await page.textContent('#guide-coach'), target: await page.$eval('#week-headline', (e) => e.classList.contains('coach-target')) };
     await page.click('#guide-done');
     const gone = !(await page.$('#guide-coach'));
     const flagged = await page.evaluate(() => localStorage.getItem('payoff-guide-done'));
@@ -2898,7 +2899,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /Step 2 of 4 · Main event/.test(s2.text) && /Choose a winner\./.test(s2.text) && s2.target && s2.inCall
       && finish && s3.text === 'Lock the bout.' && s3.target === 'call-lock'
       && /Step 3 of 4 · Undercard/.test(s4.text) && s4.text.includes('Card ready · Approve & run ▶') && s4.target === 'approve-run'
-      && /Step 4 of 4/.test(s5.text) && s5.target && gone && flagged === '1' && errors.length === 0,
+      && /Step 4 of 4/.test(s5.text) && s5.target && s5.lead.includes("Their feud's heat went from") && gone && flagged === '1' && errors.length === 0,
       `the optional guide outlines each control and explains ticket prices on request (${JSON.stringify({ s1, tradeoff, s2, finish, s3, s4, s5 })}; ${errors.join('; ')})`);
     await ctx.close();
   }
@@ -12319,7 +12320,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       }
     };
     const a = await fresh(browser);
-    await newRun(a.page);
+    await newRun(a.page, 2);
     await a.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await a.page.$('#intro-close')) await a.page.click('#intro-close');
     await a.page.click('#confirm-owner');
@@ -12328,6 +12329,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toResults(a.page);
     const courier = ((await a.page.textContent('#courier-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
     const review = ((await a.page.textContent('#review-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+    const main = await a.page.locator('#fp-nights .fp-bout').last().innerText();
+    const once = courier.includes("Their feud's heat went from") && !main.includes('Heat this week');
     // Reloaded, the paper still leads with the call: the lead is kept with the week's report.
     await a.page.reload();
     await continueRun(a.page);
@@ -12351,7 +12354,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const fc = /Forecast ([\d,]+)–([\d,]+) a night; they drew ([\d,]+)\./.exec(courier);
     const num = (x) => Number(x.replace(/,/g, ''));
     const sameUnit = !fc || (num(fc[1]) <= 2 * num(fc[3]) && num(fc[2]) >= num(fc[3]) / 2);
-    check(/^You called /.test(courier) && pair.length === 2 && pair.every((n) => courier.includes(n)) && /^Next week: /.test(review) && kept && delegated && sameUnit && errs.length === 0,
+    check(once && /^You called /.test(courier) && pair.length === 2 && pair.every((n) => courier.includes(n)) && /^Next week: /.test(review) && kept && delegated && sameUnit && errs.length === 0,
       `the Courier leads with the call and the review with next week's decision; a delegated week doesn't (${JSON.stringify({ pair, courier, review, kept, delegated })}; ${errs.join(' | ').slice(0, 200)})`);
   }
   // 181. Call the main event, the final review (BACKLOG 78): on a big week the loop card's tab doesn't run the week past
@@ -21147,12 +21150,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       }
     }
     let focus = false, credit = '', night = false;
-    if (await page.raw.$('#fp-nights .open-bout')) {
-      await page.raw.click('#fp-nights .open-bout');
+    // Credit belongs to the main event. The first link now opens the opener.
+    if (await page.raw.$('#series-Mon')) {
+      await page.raw.click('#series-Mon');
       await page.raw.waitForSelector('#bout-file');
       credit = await page.textContent('#bout-file');
       await page.keyboard.press('Escape');
-      focus = !!(await page.waitForFunction(() => document.activeElement?.matches('#fp-nights .open-bout'), null, { timeout: 3000 }).catch(() => null));
+      focus = !!(await page.waitForFunction(() => document.activeElement?.matches('#series-Mon'), null, { timeout: 3000 }).catch(() => null));
     }
     if (facts.cards.length) {
       await page.raw.click('#fp-nights .night-link');
@@ -21656,6 +21660,119 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#lock-bout');
     if (await page.isVisible('#bout-warnings')) issues.push('carried to opener');
     check(!issues.length && !errors.length, `The current warning stays above the choices, puts blocks first and clears with the bout (${JSON.stringify({ a: roster[a].name, b: roster[b].name, issues, errors })})`);
+    await ctx.close();
+  }
+  // 340. Around the territory covers the undercard and the real four-night series. Each pairing opens its own results.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), r = g.reports.at(-1);
+    const reload = async () => {
+      await page.evaluate(data => localStorage.setItem('payoff-road-to-december', JSON.stringify(data)), g);
+      await page.reload(); await continueRun(page); await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    };
+    const reads = r.nights.flatMap(n => n.matches.filter(m => m.weekly?.heat).map(m => [...m.ids].sort().join('|')));
+    const actual = await page.$$eval('#fp-nights .fp-weekly', rows => rows.map(row => row.textContent));
+    const issues = [];
+    const lead = await page.locator('#courier-call').allTextContents();
+    const inLead = lead.filter(t => t.includes("Their feud's heat went from")).length;
+    if (!reads.length || new Set(reads).size !== reads.length || actual.filter(t => t.includes('Heat this week')).length + inLead !== reads.length) issues.push(['weekly', reads.length, actual.length, inLead]);
+    const portraitIds = r.nights[0].matches[0].ids;
+    r.nights = r.nights.slice(1);
+    delete r.call; delete r.forecast; delete r.decisions;
+    for (const [i, n] of r.nights.entries()) {
+      const base = { minutes: 15, blowoff: false, broken: false, official: 5 };
+      n.matches = [
+        { ...base, id: 'road-1', slot: 'opener', a: 'Lefty Becker', b: 'Frank Mercer', winner: 'Lefty Becker', finish: i === 1 ? 'dq' : 'clean',
+          critic: i === 1 ? null : 2.75 },
+        { ...base, id: 'road-2', slot: 'main', a: 'Pyotr Zaitsev', b: 'Jake Zane', winner: 'Pyotr Zaitsev', finish: 'clean', critic: 3.5,
+          ...(i === 3 ? { weekly: { heat: [1.1, 1.32] } } : {}) },
+      ];
+    }
+    await reload();
+    const text = () => page.$$eval('#fp-nights .fp-bout', rows => rows.map(row => row.innerText.replace(/\s+/g, ' ')));
+    const rows = await text();
+    if (rows.length !== 2 || !/Becker.*Mercer.*clean three times.*by DQ/.test(rows[0]) || !rows[0].includes('3 of 4 rated')
+      || !/Zaitsev.*Zane.*clean four times.*3.5 stars on average.*1.10 → 1.32/.test(rows[1])
+      || await page.locator('#fp-nights .night-link').count() !== 4) issues.push(rows);
+    for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 430]) {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 800 });
+      if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth || [...document.querySelectorAll('#fp-nights button')].some(b => {
+        const rect = b.getBoundingClientRect();
+        return rect.width < 44 || rect.height < 44 || rect.right > window.innerWidth || rect.left < 0;
+      }))) issues.push([width, colorScheme]);
+    }
+    if (rows.length) {
+      const opener = page.locator('#fp-nights .open-bout').first();
+      await opener.click();
+      const detail = await page.innerText('#bout-nights');
+      if (!detail.includes('Millbrook') || !detail.includes('Lone Pine') || !detail.includes('unrated') || !detail.includes('Mercer')
+        || await page.$eval('#bout-nights', table => table.scrollWidth > table.parentElement.clientWidth + 1)) issues.push(['detail', detail]);
+      await page.keyboard.press('Escape');
+      if (!await page.waitForFunction(() => document.activeElement === document.querySelector('#fp-nights .open-bout'), null, { timeout: 3000 }).catch(() => null)) issues.push('focus');
+    }
+    // A substitute takes the same number. An old report can lack its number and its weekly read.
+    for (const n of r.nights) {
+      n.matches[1].critic = null;
+      Object.assign(n.matches[0], { a: 'The Masked Midnight Executioner', winner: 'The Masked Midnight Executioner', ids: portraitIds });
+    }
+    r.nights[1].matches[0].b = 'Hank Rourke';
+    delete r.nights[1].matches[0].ids;
+    delete r.nights[3].matches[1].weekly;
+    delete r.nights[3].matches[1].id;
+    r.cancelled = ['Mon · Harbor City'];
+    await reload();
+    const changed = await text();
+    if (!/Rourke.*DQ/.test(changed[1]) || changed.some(t => /Heat this week|four times/.test(t))
+      || !changed.some(t => /Lone Pine/.test(t)) || !(await page.innerText('#front-page')).includes('Cancelled')) issues.push(changed);
+    const reviewed = await page.textContent('.review-bouts');
+    if (!reviewed.includes('unrated') || reviewed.includes('0★')) issues.push(['review', reviewed]);
+    if (changed.length) {
+      await page.setViewportSize({ width: 320, height: 800 });
+      const button = page.locator('#fp-nights .open-bout').first();
+      await button.click();
+      if (await page.$eval('#file-dialog', d => {
+        const rect = d.querySelector('#dialog-close').getBoundingClientRect();
+        const table = d.querySelector('#bout-nights');
+        return rect.width < 44 || rect.height < 44 || d.scrollWidth > d.clientWidth + 1 || table.scrollWidth > table.parentElement.clientWidth + 1;
+      })) issues.push('long names or Close at 320');
+      await page.raw.click('#dialog-close');
+      if (!await page.waitForFunction(() => document.activeElement === document.querySelector('#fp-nights .open-bout'), null, { timeout: 3000 }).catch(() => null)) issues.push('Close focus');
+    }
+    check(!issues.length && !errors.length, `Four road nights give each pairing one entry, separate changed opponents and keep dated details within reach (${JSON.stringify(issues)}, ${errors})`);
+    await ctx.close();
+  }
+  // 341. Saturday prints all six decisions as they stood on October 25, with either fourth bout.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { motionOff: true, viewport: { width: 320, height: 840 } });
+    await page.raw.waitForSelector('#sf-continue', { timeout: 120000 });
+    await page.raw.click('#sf-continue');
+    await page.raw.waitForSelector('#results-title');
+    const g = await saved(page), r = g.reports.at(-1);
+    const saturday = r.nights.find(n => n.kind !== 'loop');
+    const names = [['Rocky Oakes', 'Professor Kruger'], ['Phantom Terror', 'Flash Earl Radford'], ['The Weasel', 'Steady Sam Calder'],
+      ['Lefty Logan', 'Otto Rourke'], ['The Midnight Condor', 'Sid Tully'], ['Sunny Sam Hale', 'Red Gil Boyle']];
+    const issues = [];
+    r.week = 43;
+    g.resultsDue = 43;
+    for (const fourth of ['dq', 'clean']) {
+      saturday.matches = names.map(([a, b], i) => ({
+        id: 'S' + i, slot: ['opener', 'fifth', 'fourth', 'third', 'semi', 'main'][i], a, b, winner: a, minutes: [11, 16, 15, 16, 18, 17][i],
+        finish: ['clean', 'dirty', 'dirty', fourth, 'dq', 'dq'][i], critic: [2, 2.25, 2, 1.75, 3, 2.75][i], official: 5, broken: false, blowoff: false,
+      }));
+      await page.evaluate(data => localStorage.setItem('payoff-road-to-december', JSON.stringify(data)), g);
+      await page.reload(); await continueRun(page); await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+      const rows = await page.$$eval('#fp-nights .fp-saturday .fp-bout', els => els.map(e => e.textContent));
+      if (rows.length !== 6 || rows.some((t, i) => !t.includes(names[i][0]) || !t.includes(names[i][1]) || !t.includes(saturday.matches[i].critic + '★'))
+        || rows.filter(t => t.includes('by DQ')).length !== (fourth === 'dq' ? 3 : 2)
+        || rows.some(t => /boo|lost the crowd|heat this week/i.test(t)) || await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) issues.push([fourth, rows]);
+    }
+    check(!errors.length && !issues.length, `Saturday prints the whole card in order and the real fourth finish without inventing a reaction (${JSON.stringify(issues)}, ${errors})`);
     await ctx.close();
   }
   await browser.close();

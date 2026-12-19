@@ -3,7 +3,7 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import type { Constants } from '@payoff/constants';
-import { JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
+import { beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -20,6 +20,8 @@ import type { Difficulty } from './save';
 import { ringside, type Scene, type BeltResult } from './official';
 
 export interface MatchLine {
+  /** On the pair's last appearance only. Heat is the booker's estimate for the whole week. */
+  weekly?: { heat?: [number, number]; ended?: true; note?: string };
   scene?: Scene;
   belt?: BeltResult;
   /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string; /** The stipulation (D207; absent on a plain bout and in older reports). */ stip?: StipulationKind; /** A falls match's score as it went (D207). */ falls?: FallScore; /** Who took the first fall of a falls match, by billed name (D207). */ firstFall?: string }
@@ -134,7 +136,7 @@ export interface WeekReport {
   /** The week's last change to the championship, as a fact (Codex R12): a new champion (by name) or a vacancy. */
   champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
   /** The Courier's lead when the owner called the main event (BACKLOG 78): the call against what happened, and next week's decision. */
-  call?: { lead: string[]; next: string | null };
+  call?: { lead: string[]; next: string | null; heatPair?: string };
   /**
    * Each time a belt changed hands this week, as the title result settled it (absent in older saves and archived weeks):
    * the bout by its match ID and night, the new holder and the one he beat by wrestler ID (null: it was vacant). Only a
@@ -341,9 +343,44 @@ function promosOn(after: World, r: TickResult, day: string, cardId: unknown): Pr
 }
 
 interface CrowdReport {
+  estimate?: (world: World, key: string) => number | undefined;
   difficulty: Difficulty;
   priorNights: (townId: string) => number;
   constants: Constants;
+}
+
+/** Read the pair's settlement once. A sound, an empty seat or a critic's rating is no evidence of a reaction. */
+function recordPairWeeks(nights: NightLine[], before: World, r: TickResult, estimate: CrowdReport['estimate']): void {
+  const last = new Map<string, MatchLine>();
+  for (const n of nights) for (const m of n.matches) if (m.ids) last.set(pairKey(...m.ids), m);
+  for (const e of r.events) {
+    if (e.type !== 'heat' || e.participants.length !== 2) continue;
+    const key = pairKey(e.participants[0]!, e.participants[1]!);
+    const match = last.get(key);
+    if (!match) continue;
+    const week: NonNullable<MatchLine['weekly']> = {};
+    const end = r.events.find(x => feudEndOf(x) && x.participants.length === 2 && pairKey(x.participants[0]!, x.participants[1]!) === key);
+    if (end?.type === 'blowoff') {
+      week.ended = true;
+      if (typeof e.payload.paidOff === 'boolean') week.note = e.payload.paidOff
+        ? 'The crowd got the finish it wanted.' : 'The crowd wanted a different finish.';
+    } else if (!end) {
+      const from = estimate?.(before, key), to = estimate?.(r.world, key);
+      if (from !== undefined && to !== undefined) week.heat = [from, to];
+      // The town remembers only featured bouts, with dirty wins and DQs both counting as escapes.
+      const repeats = e.payload.townRepeats as { townId: string; winner: string; kind: string; count: number }[] | undefined;
+      for (const t of repeats ?? []) {
+        const night = nights.find(n => n.townId === t.townId && n.matches.some(m => m.ids && pairKey(...m.ids) === key
+          && (m.slot === 'main' || m.slot === 'semi') && m.winnerId === t.winner && beatKind(m.finish as FinishType) === t.kind));
+        if (!night || t.count < 2) continue;
+        const what = t.kind === 'escape' ? 'escape' : 'win clean';
+        week.note = `${night.town} has seen ${nameIn(r.world, t.winner)} ${what} ${t.count === 2 ? 'twice' : t.count + ' times'}.`;
+        break;
+      }
+      if (!week.note && e.payload.stale === true) week.note = 'This feud is wearing thin.';
+    }
+    if (week.heat || week.note || week.ended) match.weekly = week;
+  }
 }
 
 /** Buzz settles once per town, after the house has paid. Count this completed visit toward Normal's read. */
@@ -390,6 +427,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
       ...(typeof show?.payload.closerLift === 'number' ? { closerLift: show.payload.closerLift } : {}),
     };
   });
+  if (mode === 'live') recordPairWeeks(nights, before, r, crowd?.estimate);
   const cancelled = r.events.filter((e) => e.type === 'show_cancelled').map((e) => `${e.day ?? ''} · ${townIn(after, String(e.payload.townId))}`);
   const budget = r.events.find((e) => e.type === 'event_budget');
   // The week's mail: what arrived during it, what's on the desk the next morning (a Saturday's clipping, Codex R13), and

@@ -315,6 +315,17 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
   const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [CHANNEL_SIX.id as string] };
   const saveOf = (rs: WeekReport[]): Save => ({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: rs, verdict: null, draft: null });
 
+  it('keeps a weekly read in packed results and rejects a damaged estimate', () => {
+    const rs = compactReports(structuredClone(reports));
+    const m = rs[0]!.nights[0]!.matches[0]!;
+    m.weekly = { heat: [1.1, 1.25], note: 'This feud is wearing thin.' };
+    const loaded = checkSave(JSON.parse(saveText(saveOf(rs))), id);
+    if (typeof loaded === 'string') throw new Error(loaded);
+    expect(loaded.reports[0]!.nights[0]!.matches[0]!.weekly).toEqual(m.weekly);
+    Object.assign(m.weekly, { heat: [null, 1.25] });
+    expect(checkSave(JSON.parse(saveText(saveOf(rs))), id)).toMatch(/weekly/);
+  });
+
   it('keeps the local result through a packed season, allows absent facts and rejects a damaged observation', () => {
     const rs = compactReports(structuredClone(reports));
     const n = rs[0]!.nights[0]!;
@@ -507,5 +518,47 @@ describe('the Courier injury lead', () => {
     expect(hurt.injured).toBe(nameIn(result.world, m.participants[0]));
     expect(report(false).injured).toBeUndefined();
     expect(unpackReports(packReports([{ ...hurt, archived: true }]))[0]).toMatchObject({ injured: hurt.injured });
+  });
+});
+
+describe('a pair’s week in the Courier', () => {
+  const played = play(start);
+  const bout = played.events.find(e => e.type === 'match_result' && e.day === 'Tue' && e.payload.position === 'main')!;
+  const [a, b] = bout.participants;
+  const read = { difficulty: 'easy' as const, priorNights: () => 0, constants: C, estimate: (world: World) => world === start ? 1.1 : 1.25 };
+  const heat: SimEvent = { ...bout, day: null, type: 'heat', participants: [b!, a!], payload: { townRepeats: [{ townId: 'T-B', winner: a, kind: 'escape', count: 2 }] } };
+  const bill = played.events.filter(e => e.type !== 'heat').map(e => e === bout ? { ...e, payload: { ...e.payload, winnerId: a, finish: 'dq' } } : e);
+  const issued = (events: SimEvent[], mode: 'live' | 'rebuild' = 'live') => weekReport(start, { ...played, events: [...bill, ...events] }, mode, read);
+  const notes = (r: WeekReport) => r.nights.flatMap(n => n.matches.flatMap(m => m.weekly ? [m.weekly] : []));
+  it('recognizes the actual repeat, even when the pair gained heat, only once for the week', () => {
+    expect(notes(issued([heat]))).toEqual([{ heat: [1.1, 1.25], note: `Millbrook has seen ${nameIn(played.world, a!)} escape twice.` }]);
+    expect(notes(issued([{ ...heat, payload: { stale: true } }]))[0]?.note).toBe('This feud is wearing thin.');
+    expect(notes(issued([], 'live'))).toEqual([]);
+    expect(notes(issued([heat], 'rebuild'))).toEqual([]);
+    expect(notes(issued([{ ...heat, payload: { townRepeats: [{ townId: 'absent', winner: a, kind: 'escape', count: 3 }] } }]))[0]?.note).toBeUndefined();
+  });
+  it('prints one weekly estimate on Saturday when the same pair worked the road as well', () => {
+    const stop = played.summary.nights[0]!;
+    const show = played.events.find(e => e.type === 'show' && e.day === stop.day)!;
+    const result = weekReport(start, {
+      ...played,
+      summary: { ...played.summary, nights: [...played.summary.nights, { ...stop, day: 'Sat' }] },
+      events: [...bill,
+        { ...show, day: 'Sat', payload: { ...show.payload, kind: 'big' } },
+        { ...bout, day: 'Sat', payload: { ...bout.payload, matchId: 'S6', winnerId: b, finish: 'clean' } }, heat],
+    }, 'live', read);
+    expect(result.nights.slice(0, -1).some(n => n.matches.some(m => m.weekly))).toBe(false);
+    const saturday = result.nights.at(-1)!.matches[0]!;
+    expect(saturday.winnerId).toBe(b);
+    expect(saturday.weekly?.heat).toEqual([1.1, 1.25]);
+    expect(saturday.weekly?.note).toBe(`Millbrook has seen ${nameIn(played.world, a!)} escape twice.`);
+    expect(notes(result)).toHaveLength(1);
+  });
+  it('uses the recorded payoff instead of calling a reset a loss of interest', () => {
+    const settled: SimEvent = { ...heat, type: 'blowoff', payload: {} };
+    for (const paidOff of [true, false]) {
+      expect(notes(issued([{ ...heat, payload: { paidOff } }, settled]))).toEqual([{ ended: true,
+        note: paidOff ? 'The crowd got the finish it wanted.' : 'The crowd wanted a different finish.' }]);
+    }
   });
 });
