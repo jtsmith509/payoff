@@ -10704,8 +10704,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#tab-roster');
       if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
       const t = (await page.textContent('#view-roster')).replace(/\s+/g, ' ');
+      const canSign = !!(await page.raw.$('#free-agents [id^="row-sign-"]:enabled'));
       await toWeek(page);
-      return t;
+      return { text: t, canSign };
     };
     await page.click('#tab-roster');
     if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
@@ -10744,9 +10745,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
-    // past the Office step the tab still says what's left, not the room to hire (the branch review)
+    // The retirement returns its charge before the Office makes its decisions. After confirmation the
+    // same balance must still be available for a signing when editing the card.
     await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
-    const offStep = await freeText();
+    const { text: offStep, canSign } = await freeText();
     for (let k = 0; k < 14; k++) {
       await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
       if (await page.$('#results-continue')) break;
@@ -10765,7 +10767,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await toWeek(page);
     const inbox = (await viewText(page, 'inbox')).replace(/\s+/g, ' ');
     await toWeek(page);
-    const after = await freeText();
+    const { text: after } = await freeText();
     // to week 10, after the allowance has closed (play on past the championship's pause)
     await playAheadTo(page, 'Week 10 ', '#recap');
     await toWeek(page);
@@ -10782,13 +10784,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && help.open && help.kicker === 'Help' && help.border !== 'rgb(0, 0, 0)' && help.bad === 0 && help.pinned && helpAfter.closed && helpAfter.stillHere
       && /A release gives nothing back\. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open\./.test(help.text)
       && why === 'Hiring allowance: $0 left, for signings through week 8'
-      && /Hiring allowance: \$0 left, for signings through week 8/.test(offStep) && /A release gives nothing back\./.test(offStep) && !/room to hire/.test(offStep)
+      && offStep.includes(`Hiring allowance: ${money(pick.left + pick.charge)} left, for signings through week 8`) && canSign
+      && /A release gives nothing back\./.test(offStep) && !/room to hire/.test(offStep)
       && pick.charge > 0 && line.includes(`the ${money(pick.charge)} charge is back in the hiring allowance, ${money(pick.left + pick.charge)} left through week 8.`)
       && new RegExp(memo).test(inbox)
       && after.includes(`Hiring allowance: ${money(pick.left + pick.charge)} left`)
       && !rule && /^Room to hire: (\$[\d,]+ a week|none, \$[\d,]+ a week short) · gate \$[\d,]+, payroll \$[\d,]+ \(the last 4 weeks\)$/.test(room ?? '')
       && !/Hiring allowance:/.test(closed) && at >= 9 && errors.length === 0,
-      `the hiring allowance: said once above the table while open, its rule in the help card, a retirement's charge returned and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, help: { ...help, text: help.text.slice(0, 60) }, helpAfter, off: offStep.match(/Hiring allowance: [^,]*left|Room to hire[^(]*/)?.[0], pick, line, after: after.match(/Hiring allowance: [^,]*left/)?.[0], room, at, errors })})`);
+      `the hiring allowance: said once above the table while open, its rule in the help card, a retirement's charge available after confirmation and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, help: { ...help, text: help.text.slice(0, 60) }, helpAfter, off: offStep.match(/Hiring allowance: \$[\d,]+ left|Room to hire[^(]*/)?.[0], canSign, pick, line, after: after.match(/Hiring allowance: \$[\d,]+ left/)?.[0], room, at, errors })})`);
     await ctx.close();
   }
 
