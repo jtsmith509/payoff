@@ -8,7 +8,7 @@ After reading the Courier a promoter should know how each pairing fared, what is
 
 ## Approaches
 
-Listing the full card for every stop repeats most of the week. Leaving the undercard behind the date links made the playtester hunt. Use one road entry per actual pairing on a bill, with each night in reach, and the full Saturday card. Keep the paper's voice. Use facts from the completed week. The owner approved a separate design for measuring engagement or carrying excitement and fatigue through a card.
+Listing the full card for every stop repeats most of the week. Leaving the undercard behind the date links made the playtester hunt. Use one road entry per actual pairing on a bill, with each night in reach, and the full Saturday card. Keep the paper's voice. Use facts from the completed week. The owner agreed to leave a new measure of engagement and any carryover of excitement or fatigue for a separate design.
 
 ## On the road
 

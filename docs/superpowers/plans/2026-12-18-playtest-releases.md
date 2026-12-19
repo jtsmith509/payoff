@@ -2,7 +2,7 @@
 
 **Proposed order for owner review · December 18, 2026**
 
-[Backlog](../../BACKLOG.md#101-art-direction-for-the-whole-game-raised-2026-12-18) 101–113, plus 89 and 100. Versions 239 (I372) and 240 (I373) have shipped. Later numbers are provisional and each release needs its own design and approval before code.
+[Backlog](../../BACKLOG.md#101-art-direction-for-the-whole-game-raised-2026-12-18) 101–113, plus 89 and 100. Versions 239 (I372), 240 (I373) and 241 (I374) have shipped. Later numbers are provisional and each release needs its own design and approval before code.
 
 **First, let the player make a decision and see what it did.** Fix the controls, put the undercard in the paper and give the promoter a running picture of the roster. Those improvements will help a player judge the cost and value of new signings. Review the existing art alongside that work using the approved direction below.
 

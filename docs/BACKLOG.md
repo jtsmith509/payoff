@@ -1295,9 +1295,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 107. How every bout went (raised 2026-12-18)
 
-**Status:** raised. The Courier reports Zaitsev's four wins over Zane and the houses. A promoter still has to hunt for the undercard and work out what the crowd thought. See 11, 83, 93, 99 and 100.
+**Status:** shipped in Version 241 (I374). Around the territory gives every bout's result and critic's rating, groups the road nights by pairing and prints the full Saturday card. Open a pairing for its dated results or a town for the whole show. Weekly heat appears once. The paper reports repeated finishes, stale feuds and payoffs when the week supplies the evidence. See 11, 83, 93, 99 and 100.
 
-**Open:** Give every bout a short result, critic's rating and a read on crowd interest and feud direction where known. Keep a touring week easy to scan with each actual night available. Distinguish heat for the week from a reaction at the bell and a town's change in interest. Decide separately whether a crowd carries excitement or fatigue from one bout to the next.
+**Open:** Design any new measure of crowd reaction at the bell with the owner. Decide separately whether excitement or fatigue carries from bout to bout. Keep both distinct from weekly heat and each town's interest in the next visit.
 
 ## 108. Let the promoter overspend (raised 2026-12-18)
 

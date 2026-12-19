@@ -24,22 +24,22 @@ Node 22 and pnpm 10 from the root. Paths below are relative to packages/web. Fol
 
 ## Task 1. The actual cards
 
-- [ ] Add tests in test/courier.test.ts and test/october.test.ts for four nights, splits, reversed order, substitutions, missing IDs, partial ratings, broken finishes, falls, draws and both October finishes. Assert the six results in order and the correct count of DQs.
-- [ ] Run pnpm exec vitest run packages/web/test/{courier,october}.test.ts and see the missing report fail.
-- [ ] In src/courier.ts build boutGroups(nights) from NightLine and MatchLine, with one list of runs per road pairing and one entry per Saturday bout. Sum only rated nights and summarise the different decisions. Keep seriesOf's headline rules.
-- [ ] Rerun the tests. Expect green and commit the grouping.
+- [x] Add tests in test/courier.test.ts and test/october.test.ts for four nights, splits, reversed order, substitutions, missing IDs, partial ratings, broken finishes, falls, draws and both October finishes. Assert the six results in order and the correct count of DQs.
+- [x] Run pnpm exec vitest run packages/web/test/{courier,october}.test.ts and see the missing report fail.
+- [x] In src/courier.ts build boutGroups(nights) from NightLine and MatchLine, with one list of runs per road pairing and one entry per Saturday bout. Sum only rated nights and summarise the different decisions. Keep seriesOf's headline rules.
+- [x] Rerun the tests. Expect green and commit the grouping.
 
 ## Task 2. What the week proved
 
-- [ ] In test/report.test.ts and test/courier.test.ts cover repeated escapes, payoff, staleness, missing evidence, ended feuds, level precision, a pair working both cards, packing and corrupt data. Run the tests and see the missing observations fail.
-- [ ] In src/report.ts and src/courier.ts attach the optional weekly read from the settled events and booker estimates at the live close in src/main.ts. Avoid duplicate heat in the called lead. Validate in src/save.ts and retain the field in src/year.ts.
-- [ ] Run pnpm exec vitest run packages/web/test/{courier,report,year,save,call-lead}.test.ts and commit on green.
+- [x] In test/report.test.ts and test/courier.test.ts cover repeated escapes, payoff, staleness, missing evidence, ended feuds, level precision, a pair working both cards, packing and corrupt data. Run the tests and see the missing observations fail.
+- [x] In src/report.ts and src/courier.ts attach the optional weekly read from the settled events and booker estimates at the live close in src/main.ts. Avoid duplicate heat in the called lead. Validate in src/save.ts and retain the field in src/year.ts.
+- [x] Run pnpm exec vitest run packages/web/test/{courier,report,career-close,save,call-lead}.test.ts and commit on green.
 
 ## Task 3. Around the territory
 
-- [ ] Add numbered checks from 340 in test-browser/smoke.cjs for the road example, opening the right nights, returning focus, Saturday's order, reload and the two October outcomes. Run on the previous page. Expect the undercard to be absent.
-- [ ] Replace the last-match selection in nightLines in src/main.ts. Keep the links, cancellation, single promo summaries, business and local buzz. Fit the entries and dated detail in src/page.html.
-- [ ] Build with pnpm build:web and run the new checks with 313–318, 328 and 332–333, both palettes and 320, 390 and 430 px. Migrate affected assertions, retain their coverage and commit.
+- [x] Add numbered checks from 340 in test-browser/smoke.cjs for the road example, opening the right nights, returning focus, Saturday's order, reload and the two October outcomes. Run on the previous page. Expect the undercard to be absent.
+- [x] Replace the last-match selection in nightLines in src/main.ts. Keep the links, cancellation, single promo summaries, business and local buzz. Fit the entries and dated detail in src/page.html.
+- [x] Build with pnpm build:web and run the new checks with 313–318, 328 and 332–333, both palettes and 320, 390 and 430 px. Migrate affected assertions, retain their coverage and commit.
 
 ## Release
 
