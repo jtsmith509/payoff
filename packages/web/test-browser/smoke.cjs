@@ -4308,7 +4308,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ids = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.slice(0, 10).map((x) => x.id));
     for (const id of ids) await page.click('#' + id);
     const over = (await page.textContent('#draft-warnings')).replace(/\s+/g, ' '), overOff = await page.$eval('#draft-start', (x) => x.disabled);
-    check(start0 === 14 && /\$0 left of \$35,000/.test(meters) && /14 of 10–18 · 14 recommended/.test(meters) && /\$[\d,]+ a week in guarantees, each pick's own opening deal/.test(meters)
+    const overStatus = await page.innerText('#draft-status');
+    check(overStatus.includes('$5,000 over') && overStatus.includes('Thin cover') && start0 === 14 && /\$0 left of \$35,000/.test(meters) && /14 of 10–18 · 14 recommended/.test(meters) && /\$[\d,]+ a week in guarantees, each pick's own opening deal/.test(meters)
       && /needs at least 10/.test(cleared) && clearedOff && /over the \$35,000 allowance/.test(over) && /Thin cover: with 10/.test(over) && overOff && errors.length === 0,
       `the draft opens on Booker's picks; Clear and an over-allowance draft can't start, with the reasons and warnings (${over.slice(0, 160)})`);
     // Booker's picks less two: a legal 12, which becomes the roster
@@ -4320,7 +4321,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const s = await saved(page);
-    check(/^12 picked · \$[\d,]+ of the allowance left$/.test(status.trim()) && JSON.stringify(s.drafted.picks) === JSON.stringify(chosen) && JSON.stringify(s.world.promotion.roster) === JSON.stringify(chosen)
+    check(/^12 picked · \d+ faces? · \d+ heels? · \$[\d,]+ left · \$[\d,]+ a week/.test(status.trim()) && JSON.stringify(s.drafted.picks) === JSON.stringify(chosen) && JSON.stringify(s.world.promotion.roster) === JSON.stringify(chosen)
       && s.world.promotion.allowance.left > 0 && /drafted 12 wrestlers/.test(await page.textContent('#intro')) && errors.length === 0,
       `a draft of 12 becomes the roster, with what it left of the allowance (${status.trim()})`);
     await ctx.close();
@@ -21481,6 +21482,68 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#back-to-title');
     }
     check(!issues.length && !errors.length, `Advanced keeps the choices out of the way until needed (${JSON.stringify({ issues, errors })})`);
+    await ctx.close();
+  }
+  // 338. Territory 19688. Move in the displayed order and see the sides and costs even when Start is blocked.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '19688');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table', { timeout: 60000 });
+    const rows = () => page.$$eval('#draft-table input', xs => xs.map(x => x.id));
+    const status = () => page.innerText('#draft-status');
+    const issues = [];
+    const at = async (key, id) => {
+      await page.keyboard.press(key);
+      const state = await page.evaluate(() => {
+        const el = document.activeElement, r = el.closest('tr')?.getBoundingClientRect();
+        return [el.id, !!r && r.top >= 0 && r.bottom <= document.querySelector('.draft-foot').getBoundingClientRect().top + 1];
+      });
+      if (state[0] !== id || !state[1]) issues.push([key, id, state]);
+    };
+    const initial = await rows(), original = await status();
+    await at('ArrowUp', initial.at(-1));
+    await page.focus('#draft-title');
+    await at('ArrowDown', initial[0]);
+    await page.click('#draft-clear');
+    if (!/0 picked · 0 faces · 0 heels/.test(await status())) issues.push('clear');
+    const pair = await page.$$eval('#draft-table input', xs => xs.slice(0, 2).map(x => x.getAttribute('aria-label')));
+    if (!pair[0].includes('Pyotr Zaitsev') || !pair[1].includes('Jake Zane')) issues.push(pair);
+    await page.focus('#' + initial[0]);
+    await at('Space', initial[0]);
+    await at('ArrowDown', initial[1]);
+    await at('Space', initial[1]);
+    const two = await status();
+    if (!/2 picked · 1 face · 1 heel/.test(two) || !two.includes('$25,000 left') || !two.includes(await page.innerText('#draft-cost')) || !/needs at least 10/.test(two)) issues.push(two);
+    await at('Space', initial[1]);
+    if (!/1 picked · 0 faces · 1 heel/.test(await status())) issues.push('unpick');
+    await page.click('#draft-booker');
+    if (await status() !== original || !/14 picked/.test(original)) issues.push('reset');
+    await page.click('#draft-sort-name');
+    const sorted = await rows();
+    if (sorted.join() === initial.join()) issues.push('sort');
+    for (const width of [1280, 320, 390, 430]) {
+      await page.setViewportSize({ width, height: 580 });
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        await page.focus('#' + sorted[1]);
+        await at('ArrowUp', sorted[0]);
+        await at('ArrowUp', sorted[0]);
+        await at('ArrowDown', sorted[1]);
+        await at('End', sorted.at(-1));
+        await at('ArrowDown', sorted.at(-1));
+        await at('Space', sorted.at(-1));
+        await at('Space', sorted.at(-1));
+        await at('Home', sorted[0]);
+        if (!await page.evaluate(() => {
+          const foot = document.querySelector('.draft-foot').getBoundingClientRect(), table = document.querySelector('.draft-scroll');
+          return foot.bottom <= innerHeight + 1 && foot.top > 0 && document.documentElement.scrollWidth <= innerWidth && table.scrollWidth <= table.clientWidth;
+        })) issues.push([width, colorScheme, 'fit']);
+      }
+    }
+    check(!issues.length && !errors.length, `Arrow keys follow the sorted rows above a live draft tally (${JSON.stringify({ issues: issues.slice(0, 15), errors })})`);
     await ctx.close();
   }
   await browser.close();

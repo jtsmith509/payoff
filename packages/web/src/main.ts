@@ -27,6 +27,7 @@ import type { FeudEndReason } from '@payoff/engine';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
+import { draftRow, draftSides } from './draft-controls';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
@@ -3731,11 +3732,10 @@ const draftGrade = (v: number) => (setup.difficulty === 'easy' ? String(Math.rou
 const bandRank = (v: number) => { const l = grade(v); return 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' ? -1 : 0); };
 
 /** The draft's warnings (D135): thin cover, a one-sided roster. */
-function draftWarnings(pool: DraftPool, picks: readonly string[]): string[] {
+function draftWarnings(pool: DraftPool, picks: readonly string[], { faces, heels }: ReturnType<typeof draftSides>): string[] {
   const out: string[] = [];
   const n = picks.length, card = 2 * C.MIN_CARD_MATCHES;
   if (n >= DRAFT.MIN && n < 12) out.push(`Thin cover: with ${n}, only ${n - card} can be hurt, suspended or refuse before a ${C.MIN_CARD_MATCHES}-bout card (${card} wrestlers) can't be filled.`);
-  const faces = picks.filter((id) => pool.wrestlers[id]!.alignment === 'face').length, heels = n - faces;
   if (n >= 4 && Math.min(faces, heels) < n / 3) out.push(`One-sided: ${faces} face${faces === 1 ? '' : 's'} and ${heels} heel${heels === 1 ? '' : 's'}. Few face-against-heel bouts, the ones crowds come for; a turn can even it later.`);
   // A mixed pool recommends four women and warns below that (D142, D143): shown, not enforced.
   if (isMixed(pool)) {
@@ -3754,7 +3754,9 @@ function draftScreen(): HTMLElement[] {
   const mixed = isMixed(pool);
   const { spent, left } = draftSpend(pool, picks);
   const problem = draftProblem(pool, picks);
-  const warnings = draftWarnings(pool, picks);
+  const sides = draftSides(picks.map((id) => pool.wrestlers[id]!.alignment));
+  const balance = `${sides.faces} face${sides.faces === 1 ? '' : 's'} · ${sides.heels} heel${sides.heels === 1 ? '' : 's'}`;
+  const warnings = draftWarnings(pool, picks, sides);
   const total = pool.allowance.left;
   const tierRank: Record<DraftTier, number> = { star: 0, regular: 1, prospect: 2 };
   const key = (id: string): number | string => {
@@ -3773,6 +3775,22 @@ function draftScreen(): HTMLElement[] {
     }
   };
   const rows = pool.candidates.map((c) => c.id).sort((a, b) => { const x = key(a), y = key(b); const o = x < y ? -1 : x > y ? 1 : (a < b ? -1 : 1); return d.desc ? -o : o; });
+  const move = (index: number | null) => (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const row = draftRow(e.key, index, rows.length);
+    if (row === null) return;
+    e.preventDefault();
+    document.getElementById(`draft-pick-${rows[row]}`)?.focus({ preventScroll: true });
+  };
+  // A change in the picks can change both the warnings above the table and the height of its footer.
+  const revealRow = (e: FocusEvent) => {
+    const row = e.target instanceof Element ? e.target.closest('tr') : null;
+    const foot = document.querySelector('.draft-foot');
+    if (!row || !foot) return;
+    const r = row.getBoundingClientRect(), bottom = foot.getBoundingClientRect().top;
+    if (r.bottom > bottom) window.scrollBy(0, Math.ceil(r.bottom - bottom));
+    else if (r.top < 0) window.scrollBy(0, Math.floor(r.top));
+  };
   // The grades' keys are negated, so the first order shows high to low: say what is shown (Version 226), ▼ descending, ▲ ascending.
   const shownDown = (k: DraftSort) => (['sp', 'ring', 'talk', 'look', 'pot'].includes(k) ? !d.desc : d.desc);
   const head = (k: DraftSort, label: string, cls = '', short?: string) => h('th', { class: cls, 'aria-sort': d.sort === k ? (shownDown(k) ? 'descending' : 'ascending') : 'none' },
@@ -3784,19 +3802,21 @@ function draftScreen(): HTMLElement[] {
   const eco = d.rules === undefined ? NEW_GAME_ECONOMY : d.rules.economy;
   const opening = eco ? draftOpeningPay(pool, C, eco) : null;
   const weekly = opening ? picks.reduce((sum, id) => sum + (opening[id] ?? 0), 0) : n * C.RETAINER_WEEKLY * 100;
+  const allowance = left >= 0 ? `${dollars(left)} left` : `${dollars(-left)} over`;
+  const cost = `${opening ? '' : 'about '}${dollars(weekly)} a week`;
   const pct = (x: number) => `${Math.max(0, Math.min(100, Math.round((100 * x) / Math.max(1, total))))}%`;
   return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
-    h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `${scenarioTitle(setup.scenarioId) ?? 'A year from scratch'} · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1 }, 'Draft your roster')),
+    h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `${scenarioTitle(setup.scenarioId) ?? 'A year from scratch'} · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1, onkeydown: move(null) }, 'Draft your roster')),
     mixed ? h('p', { class: 'msg warn', id: 'draft-mixed' }, 'Mixed divisions (development build): bouts stay within a division from cycle 2; until then the booker may still book a mixed bout.') : null,
     h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
     h('div', { class: 'draft-meters', id: 'draft-meters' },
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Allowance'),
         h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(spent / 100), 'aria-label': 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
-        h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, left >= 0 ? `${dollars(left)} left` : `${dollars(-left)} over`), h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
+        h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, allowance), h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Roster'),
         h('b', { class: `num ${n < DRAFT.MIN || n > DRAFT.MAX ? 'bad' : ''}`, id: 'draft-count' }, `${n}`), h('span', { class: 'note' }, ` of ${DRAFT.MIN}–${DRAFT.MAX} · ${DRAFT.RECOMMENDED} recommended`)),
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Running cost'),
-        h('b', { class: 'num', id: 'draft-cost' }, `${opening ? '' : 'about '}${dollars(weekly)} a week`),
+        h('b', { class: 'num', id: 'draft-cost' }, cost),
         opening
           ? h('span', { class: 'note' }, ` in guarantees, each pick's own opening deal, plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, split by each deal's points among whoever works it, so it doesn't grow with the roster.`)
           : h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
@@ -3808,12 +3828,12 @@ function draftScreen(): HTMLElement[] {
     h('div', { class: 'row draft-actions' },
       h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker')); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
       h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
-    h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table' },
+    h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table', onfocusin: revealRow },
       h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
-      rows.map((id) => {
+      rows.map((id, index) => {
         const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!, on = d.picks.has(id);
         return h('tr', { class: on ? 'picked' : '' },
-          h('td', {}, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, 'aria-label': `Draft ${w.ringName ?? w.name}`, onchange: () => toggle(id) })),
+          h('td', {}, h('label', { class: 'draft-check' }, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, onkeydown: move(index), 'aria-label': `Draft ${w.ringName ?? w.name}`, onchange: () => toggle(id) }))),
           h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), mixed && c.division === 'women' ? h('span', { class: 'badge div-women', id: `draft-div-${id}` }, 'Women') : null, h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`)),
           h('td', {}, h('span', { class: `badge tier-${c.tier}` }, TIER_WORDS[c.tier]), h('span', { class: 'note num' }, ` ${dollars(c.charge)}`)),
           h('td', { class: 'wide-only' }, w.alignment === 'face' ? 'Face' : 'Heel'),
@@ -3823,9 +3843,12 @@ function draftScreen(): HTMLElement[] {
       }))),
     h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
     h('div', { class: 'row draft-foot' },
-      h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
+      h('div', { class: 'note num draft-status', id: 'draft-status', role: 'status' },
+        h('b', {}, `${n} picked · ${balance}`), ' · ', h('span', { class: left < 0 ? 'bad' : '' }, allowance), ` · ${cost}`,
+        problem ? h('p', { class: 'bad' }, `${Cap(problem)}.`) : null,
+        warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = startId(); render(); } }, ic('back', 14), 'Back'),
-      h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-status draft-problem' : undefined,
+      h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
         onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */

@@ -1790,23 +1790,45 @@ body:has(.settings) { background: #142337; }
 .draft-table { width: 100%; }
 .draft-table th button.sort { font-weight: 700; text-decoration: none; color: inherit; padding: 0; }
 .draft-table tr.picked td { background: var(--accent-soft); }
+.draft-table tr:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+.draft-foot button, .draft-actions button { min-height: 44px; }
+.draft-scroll { min-width: 0; }
 .draft-table td:first-child { width: 28px; }
 .draft-table .narrow-only { display: none; }
 .badge.tier-star { background: var(--accent); color: var(--accent-ink); }
 .badge.tier-regular { background: var(--accent-soft); color: var(--accent-text); }
 .badge.div-women { margin-left: 6px; background: transparent; border: 1px solid currentColor; color: var(--accent-text); }
 .badge.tier-prospect { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
-.draft-status { flex: 1 1 100%; margin: 0; } .draft-status.bad { color: var(--bad); }
-.draft-foot { justify-content: space-between; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line-2); }
+.draft-status { flex: 1 1 100%; margin: 0; } .draft-status b { color: var(--ink); }
+.draft-foot { z-index: 1; justify-content: space-between; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line-2); }
 .year-review .review-table td, .year-review .review-table th { vertical-align: top; }
 @media (max-width: 640px) {
   .draft-meters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .draft-table .wide-only { display: none; }
+  .draft-table th button.sort, .draft-table td label { display: inline-grid; align-content: center; min-height: 44px; min-width: 44px; }
+  .draft-table th button.sort { display: inline-flex; justify-content: center; align-items: center; }
+  .draft-table td:first-child { width: 44px; text-align: center; }
+  .draft-table td:first-child input { margin: 0; }
+  .draft-table .draft-check { justify-items: center; cursor: pointer; }
+  .draft-table td { vertical-align: middle; }
+  .draft-foot { gap: 4px; padding-block: 6px; }
   .draft-table .narrow-only { display: inline; }
   .draft-table td, .draft-table th { padding-left: 4px; padding-right: 4px; font-size: 13px; }
   .year-review .review-table th[scope="row"] { width: 34%; }
   .year-review .review-table td, .year-review .review-table th { font-size: 13px; padding-left: 4px; padding-right: 4px; }
 }
+@media (max-width: 540px) {
+  /* Fit the sort keys and the figures beneath the name and charge. */
+  .draft-table, .draft-table tbody { display: block; }
+  .draft-table tr { display: grid; grid-template-columns: 44px repeat(3, minmax(0, 1fr)) minmax(78px, 1.4fr); border-bottom: 1px solid var(--line); }
+  .draft-table tr > :first-child { grid-row: span 2; }
+  .draft-table tr > :nth-child(2) { grid-column: span 3; overflow-wrap: anywhere; }
+  .draft-table tr > :is(td, th) { display: grid; align-content: center; border: 0; padding: 3px 2px; }
+  .draft-table tr > .wide-only { display: none; }
+  .draft-table tr > .r { text-align: center; }
+  .draft-table td:nth-child(3) { justify-items: end; }
+}
+
 .detail .victory > summary { font-weight: 600; }
 .victory ul { padding-left: 18px; margin-top: 6px; display: grid; gap: 3px; }
 
