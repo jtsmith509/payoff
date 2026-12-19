@@ -3,16 +3,12 @@
  * The match show's sound (the match-show plan, Task 4): the setting, the folder the mp3s ship in, and a small Web Audio
  * mixer. The mixer never throws: no AudioContext, a failed fetch or a failed decode leaves that sound silent.
  */
+import { browserSwitch } from './browser-switch';
 import { flashBase } from './flash-index';
 
 /** The one sound setting, kept in this browser like `payoff-motion`: `'on'` (the default) or `'off'`. */
 export const SOUND_KEY = 'payoff-sound';
-export function soundOn(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): boolean {
-  try { return store?.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
-}
-export function setSound(on: boolean, store: Pick<Storage, 'setItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): void {
-  try { store?.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* this session only */ }
-}
+export const sound = browserSwitch(SOUND_KEY, () => true);
 
 /** The single switch for both the match show and the desk. */
 export const SOUND_SETTING_TEXT = 'Sound';

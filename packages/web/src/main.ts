@@ -36,7 +36,8 @@ import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flas
 import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
-import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn, type Mixer } from './show-sound';
+import { browserSwitch } from './browser-switch';
+import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
@@ -3137,13 +3138,13 @@ function settingsScreen(): HTMLElement[] {
     h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': note ? `${id}-note` : null, onclick: () => { flip(); focusAfter = id; render(); } },
       h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
   const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
-    sw('sound-toggle', SOUND_SETTING_TEXT, soundOn(), null, () => {
-      const on = !soundOn();
-      setSound(on);
+    sw('sound-toggle', SOUND_SETTING_TEXT, sound.on(), null, () => {
+      const on = !sound.on();
+      sound.set(on);
       showAudio?.mixer.mute(!on);
     }),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
-    h('p', { class: 'note' }, 'Saved in this browser.')]
+    h('p', { class: 'note', role: 'status' }, sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
@@ -6356,13 +6357,12 @@ function firstReveal(key: string): boolean {
  * The one motion setting (D167): on or off, defaulting to the system's reduced-motion preference. With it off, every
  * scene is drawn as its still. Kept in this browser, not in a save.
  */
-const MOTION_KEY = 'payoff-motion';
-function motionOn(): boolean {
-  try { const v = localStorage.getItem(MOTION_KEY); if (v === 'on' || v === 'off') return v === 'on'; } catch { /* the default */ }
+const motion = browserSwitch('payoff-motion', () => {
   try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
-}
+});
+const motionOn = motion.on;
 function applyMotion(): void { document.documentElement.dataset.motion = motionOn() ? 'on' : 'off'; }
-function setMotion(on: boolean): void { try { localStorage.setItem(MOTION_KEY, on ? 'on' : 'off'); } catch { /* this session only */ } applyMotion(); }
+function setMotion(on: boolean): void { motion.set(on); applyMotion(); }
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
 const skipReveal = (root: ParentNode = document) => {
@@ -6624,7 +6624,7 @@ try { for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, (
  */
 function uiSound(id: 'turnstile' | 'wire-desk'): void {
   try {
-    if (!soundOn() || !uiClicked) return;
+    if (!sound.on() || !uiClicked) return;
     void playDesk(showMixer(), id);
   } catch { /* silent */ }
 }
@@ -6730,7 +6730,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
       load(files);
       return null;
     },
-    mixer: showMixer(), bed: `house-${state}`, soundOn: soundOn(), onSound: (on) => setSound(on),
+    mixer: showMixer(), bed: `house-${state}`, soundOn: sound.on(), onSound: sound.set,
     name: (id) => nameOf(id),
     // The falls slip's heading: the promotion, then the night's weekday and year in the calendar's words.
     slipHead: { promotion: world.promotion?.name ?? profile().shortName, edition: `${dayName(nightDate(r.week, big.day as Weekday)).toUpperCase()} • ${yearName(calendarWeek(r.week).year)}` },

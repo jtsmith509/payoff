@@ -21927,6 +21927,42 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `Feuds stays selected when every feud is hidden, and the booker can still find an unflagged pairing (${JSON.stringify({ before, kept, empty, restored, otherPairs, suggestion, errors })})`);
     await ctx.close();
   }
+  // 347. Privacy settings can block the storage getter. A full store can also refuse writes while still returning old values.
+  {
+    const issues = [];
+    for (const blocked of ['getter', 'writes', 'neither']) {
+      const ctx = await browser.newContext({ reducedMotion: 'no-preference' });
+      await ctx.addInitScript((mode) => {
+        if (mode === 'getter') Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });
+        if (mode === 'writes') {
+          localStorage.setItem('payoff-sound', 'on');
+          localStorage.setItem('payoff-motion', 'on');
+          Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+        }
+      }, blocked);
+      const p = await ctx.newPage();
+      p.on('pageerror', e => issues.push([blocked, String(e)]));
+      await p.goto(PAGE);
+      await p.click('#title-info');
+      if (!await p.isVisible('#settings')) issues.push([blocked, 'Settings did not open']);
+      else {
+        await p.locator('#sound-toggle').press('Space');
+        await p.locator('#motion-toggle').press('Space');
+        if (await p.evaluate(() => document.activeElement.id) !== 'motion-toggle') issues.push([blocked, 'focus']);
+        await p.click('#settings-back');
+        if (blocked === 'neither') await p.reload();
+        await p.click('#title-info');
+        const state = await p.evaluate(() => ({
+          off: ['sound', 'motion'].every(k => document.getElementById(k + '-toggle').getAttribute('aria-checked') === 'false'),
+          motion: document.documentElement.dataset.motion,
+          label: document.querySelector('#settings-options p.note')?.textContent,
+        }));
+        if (!state.off || state.motion !== 'off' || state.label !== (blocked === 'neither' ? 'Saved in this browser.' : 'Changes last until you reload.')) issues.push([blocked, state]);
+      }
+      await ctx.close();
+    }
+    check(!issues.length, `Sound and Motion still turn off with blocked storage, and saved settings survive reloading (${JSON.stringify(issues)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

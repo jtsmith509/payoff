@@ -2,12 +2,43 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { browserSwitch } from '../src/browser-switch';
 import { flashBase } from '../src/flash-index';
-import { SHOW_GAIN, SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, setSound, soundBase, soundOn } from '../src/show-sound';
+import { SHOW_GAIN, SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, SOUND_KEY } from '../src/show-sound';
 
-describe('soundOn / setSound', () => {
+describe('browser switches', () => {
+  it('keeps a failed choice ahead of a stale value until writes recover', () => {
+    let blocked = true, value = 'on';
+    const sw = browserSwitch('payoff-sound', () => true, () => ({
+      getItem: () => value, setItem: (_, next) => { if (blocked) throw new Error('full'); value = next; },
+    }));
+    sw.set(false);
+    expect(sw.on()).toBe(false);
+    expect(sw.temporary()).toBe(true);
+    blocked = false;
+    sw.set(true);
+    expect(sw.temporary()).toBe(false);
+    value = 'off';
+    expect(sw.on()).toBe(false);
+  });
+  it('honours the system default until the player chooses, even with storage disabled', () => {
+    let motion = false;
+    const sw = browserSwitch('payoff-motion', () => motion, () => { throw new Error('blocked'); });
+    expect(sw.on()).toBe(false);
+    motion = true;
+    expect(sw.on()).toBe(true);
+    sw.set(false);
+    expect(sw.on()).toBe(false);
+  });
+});
+
+describe('sound preference', () => {
+  const soundOn = (storage: Pick<Storage, 'getItem'>) =>
+    browserSwitch(SOUND_KEY, () => true, () => ({ setItem: vi.fn(), ...storage })).on();
+  const setSound = (on: boolean, storage: Pick<Storage, 'setItem'> | null) =>
+    browserSwitch(SOUND_KEY, () => true, () => storage && { getItem: () => null, ...storage }).set(on);
   it('defaults to on, and reads off and on', () => {
-    expect(soundOn()).toBe(true);
+    expect(sound.on()).toBe(true);
     expect(soundOn({ getItem: () => null })).toBe(true);
     expect(soundOn({ getItem: () => 'off' })).toBe(false);
     expect(soundOn({ getItem: () => 'on' })).toBe(true);
