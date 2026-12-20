@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00 and 01 have decisions recorded. Next up is the first booking decision in Review 02. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–02 have decisions recorded. Next up is the opening wrestler introductions in Review 03. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -973,17 +973,25 @@ Keep the arena painting, period lettering and existing layout. On the public dem
 >
 > Free browser demo · No account required
 
-Replace “Play Demo” with “Play Road to December” and keep its existing one-click start on Easy. Keep the optional first-week guide beside the start action. Leave Load Game, New Game and Settings easy to reach. Show the introduction only in the public demo when there is no game to continue. Preserve Continue and the save details for returning players. Leave the beta title screen unchanged.
+**Persistent demo button.** Always show “Play Road to December” on the public splash page, including when a saved game, a promotion or an unfinished roster draft exists. Keep it visible directly on the splash page without opening another menu or scrolling. Only the introduction is conditional on having no game to continue. Keep the optional first-week guide beside the demo action. Preserve Continue, save details, draft recovery, Load Game, New Game and Settings. Leave the beta menu unchanged.
 
-**Open:** Check that a first-time visitor can identify the job, five-town circuit, 12-week deadline and December goal, then start with the guide on or off. Test desktop and 320, 390 and 430 px phone widths. Keep the copy legible and controls reachable without scrolling, clipping or overlap. Verify that a returning player can resume directly and that the beta retains its existing menu.
+With no story save at risk, one click starts a fresh demo on Easy. If starting would replace a story in progress, reuse the existing replacement confirmation and backup behavior. Cancel keeps the current game intact and returns focus to the demo button. Continue resumes the saved game directly. Keep promotions and drafts intact.
+
+**Open:** Verify a first-time visitor can identify the job, five-town circuit, 12-week deadline and December goal. Test the demo button on first visit, after returning to the menu, after a reload, with a story save, with a promotion and with a draft. Check start, cancel, backup recovery and Continue. Test desktop and 320, 390 and 430 px phone widths for legibility, reachability and fit. Check that both actions stay visible without clipping, overlap or scrolling when Continue is present.
 
 ### Review 02. Make the first meaningful decision a wrestling decision
 
-**Status:** Raised. See 103 and I369. Coordinate with Reviews 03 and 06.
+**Status:** Accepted for every fresh start through the public “Play Road to December” button, including repeat plays. Implementation is pending. See 103 and I369. Coordinate with Reviews 01, 03 and 06.
 
-In the guided opening, have Stan prepare provisional prices, the December budget and the undercard. Present the recommended main event and let the player call the finish first. Offer a chance to review the office decisions before committing them. Preserve immediate access to full management for experienced players.
+The first-week guide controls the amount of coaching only. Both guide settings use the same opening sequence. Keep the traditional Office-first sequence for New Game, including Road to December selected there. Continue and Load Game resume at the saved step. Preserve the existing beta flow.
 
-**Open:** Compare the guided and independent routes. With identical choices, both should produce the same card, one budget commitment and the same opening balance after the show.
+1. Introduce Port Quinlan Wrestling and the current week's situation on the opening screen. Have Stan Colter prepare provisional ticket prices, the December budget and the remaining bouts.
+2. Put Stan's suggested main event first. Introduce the actual pairing using Review 03. Suggested line from Stan — “I've put the card together, boss. How do you want the main event to finish?”
+3. Let the player call the finish before asking about prices or budgets. Use the existing legal choices for that pairing. A clean victory can build the winner, a dirty finish gives the loser a grievance, a disqualification risks frustrating the crowd and a time-limit draw can build demand for a rematch. Use the game's actual forecasts. Keep the options to change the pairing, book every bout or open the Office immediately.
+4. Show Stan's financial proposals and remaining card together for optional review. Let the player accept or edit them before running the week. Preserve the chosen finish across edits when legal. If a change makes it impossible, identify the conflict and let the player revise it.
+5. Run the week once on approval. Show how the finish affected the wrestlers, feud and five-town tour. Return to the standard management flow in week two.
+
+**Open:** Play fresh demos with the guide on and off, delegate or edit the undercard, adjust prices, and save and resume midweek. Confirm that the guide never changes the choices or result, and that a reload preserves the pending decisions. Compare with a New Game run using the same territory, difficulty and decisions. Expect the same card, one budget charge and the same results and closing balance. Preserve the existing financial rules, roster approvals and simulation.
 
 ### Review 03. Introduce the opening wrestlers through their personal histories
 
