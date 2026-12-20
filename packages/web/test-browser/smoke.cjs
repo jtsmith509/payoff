@@ -20244,9 +20244,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const out = [], seen = new Set();
       for (const s of scopes) for (const root of document.querySelectorAll(s)) for (const el of [root, ...root.querySelectorAll(sel)]) {
         if (!el.matches(sel) || seen.has(el)) continue;
-        seen.add(el);
         if (el.disabled || el.closest('.visually-hidden, .sr-only') || !el.checkVisibility({ visibilityProperty: true })) continue;
         if (el.getBoundingClientRect().width === 0) continue;
+        seen.add(el);
         el.scrollIntoView({ block: 'center', inline: 'nearest' });
         const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         const x0 = Math.max(0, cx - 21), x1 = Math.min(window.innerWidth - 1, cx + 21), y0 = Math.max(0, cy - 21), y1 = Math.min(window.innerHeight - 1, cy + 21);
@@ -20338,6 +20338,37 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     };
     await sweepOn(page2, 'road-office', ['dialog.panel[open]']);
     await page2.click('#confirm-owner');
+    // Review 35: the locked card has its own controls. Try them between the phone and desktop breakpoints too.
+    await lineup(page2);
+    const locked = ['#change-office', '#plan-december', '#loop-details > summary', '#loop-warn-0-0', '#loop-warn-0-1',
+      '#loop-add-promo', '#cards-more > summary', '#book-main', '#delegate-summary'];
+    for (const colorScheme of ['dark', 'light']) {
+      await page2.emulateMedia({ colorScheme });
+      const sizes = {};
+      states['locked-' + colorScheme] = sizes;
+      for (const [width, height] of [[320, 568], [390, 844], [430, 932], [667, 375], [768, 1024], [844, 390], [1024, 768]]) {
+        await page2.setViewportSize({ width, height });
+        await page2.evaluate(() => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done))));
+        const result = await page2.evaluate(TAPS, locked);
+        if (result.n !== locked.length) result.out.push('missing booking control');
+        sizes[width] = result;
+        // Open the narrow More menu and the two short-screen Delegate menus. Check where they land before any scroll.
+        if ([320, 667, 844].includes(width)) {
+          const summary = width === 320 ? '#cards-more > summary' : '#delegate-summary';
+          const trigger = page2.locator(summary);
+          await trigger.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+          await trigger.tap({ position: { x: 12, y: 4 } });
+          const reachable = await page2.evaluate((sel) => {
+            const el = document.querySelector(sel), r = el.getBoundingClientRect();
+            return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= window.innerWidth
+              && [r.top + 2, r.bottom - 2].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          }, width === 320 ? '#approve-cards' : '#delegate-run');
+          if (!reachable) result.out.push(summary + ' opened out of reach');
+          if (width === 320) await trigger.tap(); else await page2.keyboard.press('Escape');
+        }
+      }
+    }
+    await page2.setViewportSize({ width: 430, height: 932 });
     await runCards(page2);
     // The week's results, where Your calls carries the Open bout links (the final review's I3).
     await page2.raw.waitForSelector('#results-continue', { timeout: 120000 });
@@ -20351,7 +20382,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const fails = Object.entries(states).flatMap(([s, ws]) => Object.entries(ws).flatMap(([w, x]) => [...x.out.map((o) => `${s}@${w}: ${o}`), ...(x.scroll > 0 ? [`${s}@${w}: scrolls ${x.scroll}px`] : [])]));
     const seen = Object.fromEntries(Object.entries(states).map(([s, ws]) => [s, ws[390].n]));
     const cardShown = Object.values(seen).every((n) => n > 0) && pauseShown;
-    check(fails.length === 0 && cardShown && errors.length === 0, `every control on Home, the Office panel and the card answers a 44×44 tap at 320, 390 and 430 px, with no sideways scroll (${JSON.stringify({ fails, seen, pauseShown, bouts, errors })})`);
+    check(fails.length === 0 && cardShown && errors.length === 0, `Home, the Office and the card answer 44×44 taps on phones, including the locked card in landscape and on tablets in both themes, without sideways scroll (${JSON.stringify({ fails, seen, pauseShown, bouts, errors })})`);
 
     // The desk: focus rings, 200% zoom, focus handed back.
     const d = await fresh(browser);
