@@ -125,7 +125,7 @@ function witness(f: Frame): Observed {
   for (const worker of office.roster) {
     const x = before.wrestlers[worker]!;
     if (x.pendingDeparture && !x.pendingRetirement) {
-      trace.exits.push({ worker, deal: x.deal!.key, leaving: x.leaving ?? null, office: x.jumpedTo ?? null });
+      trace.exits.push({ worker, leaving: x.leaving ?? null, deal: x.deal!.key, office: x.jumpedTo ?? null });
     } else if (x.deal?.endsWeek === week + 4 && x.status === 'active') {
       trace.notices.push({
         worker,
