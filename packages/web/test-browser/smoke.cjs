@@ -1745,11 +1745,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#delegate-run');
     await page.waitForSelector('.verdict', { timeout: 60000 });
     const end = await page.textContent('.panel.desk');
-    check(/The (best blowoff|blowoff|main event)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#main-menu')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
+    check(/(The feud payoff|Best feud payoff|Main event and feud payoff)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#main-menu')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
     // The featured match is the one the goal judged, by its official grade, with how close it came (D126 F3). Road's
     // blowoff bar is 3.25★ under the feud rules every new game has (D209; 4★ before).
     const judged = await page.textContent('#judged-match');
-    const goal = (await page.textContent('.goals')).match(/best blowoff: ([\d.]+)★/);
+    const goal = (await saved(page)).verdict.goals.find(g => g.id === 'blowoff').detail.match(/best blowoff: ([\d.]+)★/);
     check(!goal || (new RegExp(`${goal[1].replace('.', '\\.')}★ official`).test(judged) && /(short of|over|Right on) the 3\.25★ target/.test(judged)), `the end features the match the goal judged, and how close it came (${judged.trim()} | ${goal?.[0]})`);
     await page.click('#replay');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -7615,7 +7615,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /With \w+ programs on the air/.test(review) && /your trial programs have averaged an audience of \d+\.\d\d.*we judge the six programs from the week of .+ through the week of .+, and renew if they average 20\.50 or better/.test(review)
       && judged.length > 0 && judged.every((j) => (!j.mean || /^\d+\.\d\d$/.test(j.mean)) && /average/i.test(j.need))
       // One renewal count (D184): the Office's goal and the Books say the same "N of 6 counted", and the earlier episodes are auditions.
-      && judged.every((j) => { const m = j.need.match(/^\d of 6 counted · Average (?:—|\d+\.\d\d) · Need 20\.50/); return m ? j.goal.includes(m[0]) && j.auditions > 1 : /^Trial broadcast \d+ · Ratings count from Week 21\./.test(j.need); }) && /an audience of \d+\.\d\d over weeks 21–26 against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
+      && judged.every((j) => { const m = j.need.match(/^\d of 6 counted · Average (?:—|\d+\.\d\d) · Need 20\.50/); return m ? j.goal.includes(m[0]) && j.auditions > 1 : /^Trial broadcast \d+ · Ratings count from Week 21\./.test(j.need); }) && /an audience of \d+\.\d\d over weeks 21–26 against \d+\.\d\d · (\d+\.\d\d (short|over)|Right on target)/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
       && /^(You won Wrestling stays on Channel 6|You lost (Channel 6 passed|Channel 6 renewed\. September’s gate fell \$[\d,.]+ short|The office broke even|The office lost \$[\d,.]+))\.$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,
       `Wrestling on Channel 6: the offer, the first broadcast at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk: { ...desk, words: (desk.words.match(/.{0,60}(\btap(e|es|ed|ing)\b|audition|pilot fee|\bepisodes?\b).{0,60}/gi) ?? []) }, mine, receipt: receipt.slice(0, 300), rundown, books: { ...books, words: (books.words.match(/.{0,60}(\btap(e|es|ed|ing)\b|audition|pilot fee|\bepisodes?\b).{0,60}/gi) ?? []) }, stops, judged, review: review.slice(0, 600), kept, end, errors })})`);
   }
@@ -20950,8 +20950,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           mail: !!document.querySelector('#end-feedback,#feedback-end') || /How did that feel/.test(document.body.innerText) };
       });
       if (result.mail) bad.push(g.scenario.id + ' feedback');
+      if (g.scenario.id === 'road-to-december' && !await page.evaluate(v =>
+        JSON.stringify(JSON.parse(localStorage.getItem('payoff-road-to-december')).verdict) === JSON.stringify(v) &&
+        !localStorage.getItem('payoff-wins'), g.verdict)) bad.push('opening the verdict changed the result or awards');
       if (g.scenario.id !== 'promotion-1952' && (result.buttons.join() !== 'Replay,Save or export,Main menu' ||
-          !result.replay.includes('territory ' + g.world.identity.seed) || !result.replay.includes(g.difficulty === 'hard' ? 'Hard' : 'Normal'))) bad.push([g.scenario.id, result.buttons, result.replay]);
+          !result.replay.includes('territory ' + g.world.identity.seed) || !result.replay.includes(g.difficulty === 'hard' ? 'Hard' : g.difficulty === 'easy' ? 'Easy' : 'Normal'))) bad.push([g.scenario.id, result.buttons, result.replay]);
       return result;
     };
     const compareSheet = async () => {
@@ -21004,9 +21007,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     road.world.promotion.cash = road.scenario.startCash + 100;
     road.verdict = { finished: true, won: false, goals: [goal('blowoff', true, 'best blowoff: 4★'), goal('house', false, '3,999 of 4,000 (100%)'), goal('cash', true)] };
     const short = await read(road);
-    const stats = await page.textContent('.headline-stats');
-    if (short.heading !== 'You lost The Classic fell 1 seat short.' || !stats.includes('3,999 of 4,000') || !stats.includes('4★ target') ||
-        !short.goals.includes('3,999 of 4,000') || /100%/.test(short.goals + stats)) bad.push([short, stats]);
+    if (short.heading !== 'You lost The Classic fell 1 seat short.' || !short.goals.includes('1 seat short') || !short.goals.includes('4★ target') ||
+        !short.goals.includes('3,999 of 4,000') || /100%/.test(short.goals)) bad.push(short);
 
     await compareSheet();
     road.world.feuds = { version: 1 };
@@ -21019,6 +21021,62 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const sheet = await compareSheet();
     if (!separate.heading.includes('2.25 stars') || !sheet.blowoff.includes('2.25★ official') || sheet.blowoff.includes('3.75')
       || !sheet.blowoff.includes('3.25 official stars') || !sheet.cash.includes('$0.01 needed') || !sheet.house.includes('4,000 paid')) bad.push([separate, sheet]);
+
+    // A higher-rated headline bout doesn't qualify. Confirm the original record and the way back.
+    const payoff = classic.matches[0], main = classic.matches.at(-1);
+    if (![payoff.a, payoff.b, '2.25★ official', '1★ short of the 3.25★ target', main.a, main.b, '3.75★ official',
+          'didn’t settle a feud', 'Broke even', '$0.01 needed'].every(t => separate.goals.includes(t))) bad.push(separate);
+    for (const width of [320, 390, 430, 1280]) for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 850 });
+      if (!await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+        document.querySelector('#end-goals').getBoundingClientRect().bottom <= document.querySelector('.panel.desk .event-poster').getBoundingClientRect().top &&
+        [...document.querySelectorAll('#end-goals button')].every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44))) bad.push([width, colorScheme]);
+    }
+    const link = '#judged-match .open-bout';
+    if (!await page.raw.$(link)) bad.push('missing payoff record');
+    else {
+      await page.raw.click(link);
+      await page.raw.waitForSelector('#file-dialog[open] #bout-file', { timeout: 5000 });
+      const text = await page.textContent('#bout-file');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(s => document.activeElement?.matches(s), link, { timeout: 5000 });
+      if (!text.includes(payoff.a) || !text.includes('2.25★')) bad.push(text);
+      await page.raw.click('#end-goals [data-goal="house"] button');
+      if (!await page.raw.$('#night-51-Sat[open] > summary:focus')) bad.push('card focus');
+      await page.raw.click('#end-goals [data-goal="cash"] button');
+      if (!await page.raw.$('.panel.report:focus')) bad.push('accounts focus');
+    }
+    road.world.promotion.cash += 3304534;
+    road.verdict.goals[2].met = true;
+    const profit = await read(road);
+    if (!['+$33,045.34', '$178,853.08', '$211,898.42'].every(t => profit.goals.includes(t))) bad.push(profit);
+    // An exact tie stays in card order. A better headliner that also settled a feud earns both credits just once.
+    road.verdict.won = road.verdict.goals[0].met = true;
+    main.blowoff = true;
+    main.official = payoff.official = 3.25;
+    const tied = await read(road);
+    if (!tied.heading.includes(payoff.a) || !tied.goals.includes('Right on the 3.25★ target') ||
+        !tied.goals.includes(main.a) || !await page.raw.$('#judged-match details')) bad.push(tied);
+    main.official = 4;
+    road.difficulty = 'easy';
+    const dual = await read(road);
+    await compareSheet();
+    if (!dual.heading.includes(main.a) || dual.goals.split(main.a).length !== 2 || !dual.goals.includes('0.75★ over') ||
+        !/main event/i.test(dual.goals) || !dual.goals.includes(payoff.a)) bad.push(dual);
+    road.verdict.won = road.verdict.goals[0].met = false;
+    main.blowoff = false;
+    payoff.official = null;
+    if (!(await read(road)).goals.includes('unrated')) bad.push('unrated payoff');
+    payoff.blowoff = false;
+    if (!(await read(road)).goals.includes('No feud payoff')) bad.push('no payoff');
+    december.nights.pop();
+    road.verdict.goals[1].met = false;
+    if (!(await read(road)).goals.includes('didn’t run')) bad.push('cancelled');
+    road.reports.pop();
+    road.verdict.won = road.verdict.goals[0].met = road.verdict.goals[1].met = true;
+    const missing = await read(road);
+    if (!missing.heading.startsWith('You won') || !missing.goals.includes('unavailable') || /didn’t run|No feud payoff|0 paid/.test(missing.goals)) bad.push(missing);
 
     // Three profitable home dates and a local who headlined the return. The town route wasn't needed.
     const tour = fixture('three-saturdays-0.57.0');
@@ -21056,7 +21114,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     bids.verdict = { finished: true, won: false, goals: ['money', 'face', 'market', 'house'].map(id => goal(id, false)) };
     const blocked = await read(bids);
     await compareSheet();
-    if (blocked.heading !== 'You lost The Classic fell $0.01 short.' || !blocked.miss || blocked.route || !blocked.goals.includes('Target met')) bad.push(blocked);
+    if (blocked.heading !== 'You lost The Classic fell $0.01 short.' || !blocked.miss.includes('$0.01 short') || blocked.route || !blocked.goals.includes('Target met')) bad.push(blocked);
     // Every other renderer, including the legacy sandbox and the promotion close, on a fold before the first show.
     const fold = fixture('sandbox-year-0.68.0');
     fold.world.status = 'folded';

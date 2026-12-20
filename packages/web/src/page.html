@@ -1750,6 +1750,18 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 .verdict.won { color: var(--ok); } .verdict.lost { color: var(--bad); }
 .verdict.headed .season-head { display: block; color: var(--ink); font-size: clamp(28px, 5vw, 46px); line-height: 1; }
 .verdict.headed .verdict-line { display: block; font-size: 16px; letter-spacing: .05em; margin-bottom: 8px; }
+#end-goals { border-block: 2px solid var(--ink); gap: 0; font-size: 14px; line-height: 1.35; }
+#end-goals .goal { grid-template-columns: 16px minmax(0,1fr) auto; align-items: center; padding: 7px 0; gap: 0 8px; overflow-wrap: anywhere; }
+#end-goals .goal + .goal { border-top: 1px solid var(--line); }
+#end-goals .goal i { font-size: 16px; align-self: start; font-weight: 700; }
+#end-goals .link, #end-goals summary { min-width: 44px; min-height: 44px; }
+#end-goals summary { line-height: 44px; }
+#end-goals #judged-match b { display: block; font-size: 17px; }
+#end-goals p.note { margin-top: 4px; }
+@media (max-width: 480px) {
+  #end-goals .goal { grid-template-columns: 16px minmax(0,1fr); }
+  #end-goals .link { grid-column: 2; justify-self: start; }
+}
 .row.end-buttons button { min-height: 44px; }
 .headline-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .headline-stats > div { display: grid; gap: 2px; padding: 10px 14px 10px 0; }
