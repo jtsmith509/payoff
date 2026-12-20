@@ -138,12 +138,21 @@ export function readSlot(id: string): string | null {
   const v = store()?.getItem(PREFIX + id);
   return v == null ? null : decode(id, v).data();
 }
+/** Read the body and any local write time from one value. A denied read never means an empty destination. */
+export function readAutoSnapshot(): { key: string; text: string | null; savedAt: number | null } | { error: 'blocked' } {
+  const key = autoKey, st = store();
+  if (!st) return { error: 'blocked' };
+  try {
+    const text = st.getItem(key);
+    if (text === null || !key.startsWith(PROMO_PREFIX)) return { key, text, savedAt: null };
+    const entry = decodePromo(key.slice(PROMO_PREFIX.length), text);
+    return { key, text: entry.data(), savedAt: entry.meta.savedAt || null };
+  } catch { return { error: 'blocked' }; }
+}
 /** The raw text of the autosave (a promotion's without its description line), or null. */
 export function readAuto(): string | null {
-  try {
-    const v = store()?.getItem(autoKey) ?? null;
-    return v !== null && autoKey.startsWith(PROMO_PREFIX) ? decodePromo(autoKey.slice(PROMO_PREFIX.length), v).data() : v;
-  } catch { return null; }
+  const snapshot = readAutoSnapshot();
+  return 'text' in snapshot ? snapshot.text : null;
 }
 /** The story autosave's text, whichever autosave is in use. */
 export function readStory(): string | null {

@@ -1281,6 +1281,131 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(/isn't keeping a save/.test(alert), 'blocked storage shows a lasting warning on the play screen');
     await ctx.close();
   }
+  // A failed in-place edit must be retryable without accepting the card or running the week.
+  for (const promotion of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser);
+    if (promotion) { await scratchRun(page); await page.click('#confirm-owner'); await lineup(page); }
+    else await toCards(page);
+    const bout = (await plainBouts(page))[0], field = `#loop-${bout}-minutes`;
+    await page.fill(field, '11');
+    const readStatus = () => page.evaluate(() => {
+      const key = localStorage.getItem('payoff-last'), el = document.getElementById('save-state');
+      return { key, raw: localStorage.getItem(key), time: el?.dataset.savedAt, state: el?.innerText,
+        retry: !!document.getElementById('retry-save'), warning: document.getElementById('save-warning')?.innerText };
+    });
+    const good = await readStatus();
+    const before = await saved(page);
+    const interrupt = () => page.evaluate(key => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === key) throw new window.DOMException('blocked', 'SecurityError');
+        return original.call(this, k, v);
+      };
+      window.restoreWrites = () => { Storage.prototype.setItem = original; };
+    }, good.key);
+    await interrupt();
+    await page.fill(field, '12');
+    const blocked = await readStatus();
+    const editing = () => page.evaluate(sel => document.activeElement === document.querySelector(sel), field);
+    const focused = await editing();
+    if (blocked.retry) await page.raw.click('#retry-save');
+    const failedAgain = await readStatus();
+    await page.evaluate(() => window.restoreWrites());
+    if (failedAgain.retry) await page.raw.click('#retry-save');
+    const retried = await readStatus(), after = await saved(page);
+    const restoredFocus = await editing();
+    const length = g => g.draft.value.loop.matches.find(m => m.id === bout).minutes;
+    const same = before.world.week === after.world.week && before.world.promotion.cash === after.world.promotion.cash && before.log.length === after.log.length;
+    check(good.time > 0 && good.state === 'Saved' && blocked.retry && /Unsaved changes/.test(blocked.warning)
+      && blocked.time === good.time && blocked.raw === good.raw && failedAgain.time === good.time && failedAgain.raw === good.raw
+      && !retried.retry && retried.state === 'Saved' && Number(retried.time) > Number(good.time)
+      && length(before) === 11 && length(after) === 12 && same && focused && restoredFocus && !errors.length,
+    `${promotion ? 'A promotion' : 'A story'} keeps the last confirmed time and saves an interrupted edit on retry without running a week`);
+    await page.reload();
+    await continueRun(page);
+    const resumed = await readStatus();
+    check(resumed.raw === retried.raw && (promotion ? resumed.time === retried.time : !resumed.time)
+      && length(await saved(page)) === 12 && !errors.length, `${promotion ? 'A promotion' : 'A story'} resumes the same booking without inventing a new write time`);
+    if (promotion) {
+      // A removal in this window sends no storage event. The edit must catch it before writing the key back.
+      await page.evaluate(key => localStorage.removeItem(key), good.key);
+      await page.fill(field, '15');
+      await page.raw.waitForSelector('#reload-tab');
+      check(!!(await page.raw.$('#export-stopped')) && (await readStatus()).raw === null && !errors.length,
+        'An inline edit catches a deleted promotion even without a storage event and leaves it deleted');
+    } else {
+      await interrupt();
+      await page.fill(field, '13');
+      const risk = await readStatus();
+      await page.evaluate(() => window.restoreWrites());
+      await page.fill(field, '12');
+      const automatic = await readStatus();
+      check(risk.retry && !automatic.retry && automatic.state === 'Saved' && automatic.raw === resumed.raw && !automatic.time && await editing(),
+        'Reverting to the confirmed booking clears the warning without dating an old save or losing focus');
+      await interrupt();
+      await page.fill(field, '13');
+      await page.evaluate(() => window.restoreWrites());
+      await page.fill(field, '10');
+      const changed = await readStatus();
+      check(!changed.retry && changed.state === 'Saved' && changed.time > 0 && length(await saved(page)) === 10 && await editing(),
+        'A later edit saves automatically, clears the warning and keeps the minutes field focused');
+      // A second tab saved a different length. Cancelling Reload still leaves this tab's edit exportable.
+      await interrupt();
+      await page.fill(field, '13');
+      const other = await ctx.newPage();
+      await other.goto(PAGE);
+      const written = await other.evaluate(({ key, id }) => {
+        const game = JSON.parse(localStorage.getItem(key));
+        game.draft.value.loop.matches.find(m => m.id === id).minutes = 14;
+        const text = JSON.stringify(game);
+        localStorage.setItem(key, text);
+        return text;
+      }, { key: good.key, id: bout });
+      await page.raw.waitForSelector('#reload-tab');
+      const staleFocus = await page.evaluate(() => document.activeElement.id);
+      let recovered = false;
+      if (await page.raw.$('#export-stopped')) {
+        await page.raw.click('#reload-tab');
+        await page.raw.click('#keep-stopped');
+        const back = await page.evaluate(() => document.activeElement.id);
+        const [file] = await Promise.all([page.waitForEvent('download'), page.click('#export-stopped')]);
+        recovered = staleFocus === 'stale-title' && back === 'reload-tab' && length(JSON.parse(fs.readFileSync(await file.path(), 'utf8'))) === 13;
+      }
+      check(recovered && (await readStatus()).raw === written && !errors.length,
+        'The stopped tab can cancel Reload and export its unfinished card without replacing the other tab’s save');
+    }
+    await ctx.close();
+  }
+
+  // Repeated attempts to save a completed week must neither run it again nor rotate the same backup away.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner');
+    const initial = await saved(page);
+    await page.evaluate(() => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'payoff-road-to-december') throw new window.DOMException('blocked', 'SecurityError');
+        return original.call(this, key, value);
+      };
+      window.restoreWrites = () => { Storage.prototype.setItem = original; };
+    });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#retry-save');
+    const copies = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('payoff-save-backup-')));
+    const first = await copies();
+    await page.raw.click('#retry-save');
+    await page.raw.click('#retry-save');
+    const still = await saved(page);
+    await page.evaluate(() => window.restoreWrites());
+    await page.raw.click('#retry-save');
+    const settled = await saved(page), final = await copies();
+    check(first.length === 1 && final.length === 1 && first[0] === final[0] && still.world.week === initial.world.week
+      && settled.world.week === initial.world.week + 1 && settled.log.length === initial.log.length + 1 && !errors.length,
+      'Retrying a completed week keeps one backup of the original and settles the week exactly once');
+    await ctx.close();
+  }
 
   // 5. Several edits across the card all reach the saved draft, survive a refresh, and are what gets approved.
   {

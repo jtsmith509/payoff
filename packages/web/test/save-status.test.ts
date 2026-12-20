@@ -69,6 +69,11 @@ describe.each([
 
   it('resuming twice leaves the original and its time alone even when validation normalises the JSON', () => {
     const previous = st.data.get(key);
+    const snapshot = slots.readAutoSnapshot();
+    if ('error' in snapshot) throw new Error(snapshot.error);
+    expect(snapshot.text === original).toBe(true);
+    expect(snapshot.savedAt).toBe(time);
+    expect(snapshot.key).toBe(key);
     const first = beginSave(loaded(), resumed, read());
     const second = beginSave(first, resumed, read());
     expect(second.state).toBe('unchanged');
@@ -82,7 +87,7 @@ describe.each([
     const previous = st.data.get(key);
     vi.stubGlobal('window', { get localStorage() { throw new Error('blocked'); } });
     expect(slots.readAuto()).toBeNull();
-    const stopped = beginSave(loaded(), current, { error: 'blocked' });
+    const stopped = beginSave(loaded(), current, slots.readAutoSnapshot());
     expect(stopped).toMatchObject({ state: 'failed', reason: 'blocked' });
     expect(stopped.confirmed?.savedAt).toBe(time);
     expect(stopped.current === current).toBe(true);
@@ -171,4 +176,16 @@ it('does not mix story and promotion confirmations, or advance a known story tim
   if (pending.state !== 'saving') throw new Error(pending.state);
   const failed = finishSave(pending, { error: 'blocked' });
   expect(failed).toMatchObject({ state: 'failed', reason: 'blocked', current: 'next', confirmed: { text: 'first', savedAt: 100 } });
+});
+
+it('keeps an empty key distinct from a refused read and an undated promotion', () => {
+  const st = storage();
+  vi.stubGlobal('window', { localStorage: st });
+  expect(slots.readAutoSnapshot()).toEqual({ key: slots.AUTO_KEY, text: null, savedAt: null });
+  slots.usePromotion('p-1');
+  const key = slots.autosaveKey();
+  st.setItem(key, '{"world":{}}');
+  expect(slots.readAutoSnapshot()).toEqual({ key, text: '{"world":{}}', savedAt: null });
+  st.getItem = () => { throw new DOMException('blocked', 'SecurityError'); };
+  expect(slots.readAutoSnapshot()).toEqual({ error: 'blocked' });
 });

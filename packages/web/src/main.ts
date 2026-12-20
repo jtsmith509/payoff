@@ -126,7 +126,8 @@ import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, 
 import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
-import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, saveStep, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
+import { beginSave, finishSave, saveStatus, type SaveStatus } from './save-status';
+import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readAutoSnapshot, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
@@ -1560,16 +1561,22 @@ const pairFaces = (a: string, b: string, size = 26) => h('span', { class: 'pair-
 
 // ---- saving ------------------------------------------------------------------
 
-/**
- * Another tab saved over this game (I141): this one stops writing, so an older tab can't overwrite newer progress, and
- * says so until it's reloaded.
- */
-let otherTab = false;
-/**
- * The autosave as this tab expects to find it: what it last wrote, or what it found when it took the game over. Every
- * write checks the stored autosave still holds it, so a tab that missed another's save can't write over it (Codex R8).
- */
-let lastWritten: string | null = null;
+/** One destination at a time. Story writes have no persisted timestamp before a reload. */
+let localSave: SaveStatus | null = null;
+/** Until the main write succeeds, protect this copy and never rotate it out by retrying the same week. */
+let pendingBackup: string | null = null;
+let retryField: string | null = null;
+const stopped = () => localSave?.state === 'failed' && localSave.reason === 'other-tab';
+
+function openAutosave(text: string | null, savedAt: number | null = null, resumed?: string): void {
+  const key = autosaveKey();
+  const same = localSave?.key === key && localSave.confirmed?.text === text ? localSave.confirmed : null;
+  const local = text === null ? undefined : { text, savedAt: savedAt ?? same?.savedAt, resumed };
+  localSave = saveStatus(key, resumed ?? text ?? '', local);
+  pendingBackup = null;
+  retryField = null;
+  storageWarning = '';
+}
 /** The backup made when this session switched games (New Game, Load, a rebuild): never dropped to make room this session. */
 let heldBackups = new Set<string>();
 try {
@@ -1577,23 +1584,21 @@ try {
     // The title and Load Game describe the saves as they are now, never as they were when they were drawn (Codex R8):
     // the story autosave, any promotion, and the key that names the game last played.
     if (!game && (screen === 'title' || screen === 'load') && (e.key === null || e.key === AUTO_KEY || e.key === LAST_GAME_KEY || e.key.startsWith(PROMO_PREFIX))) { render(); return; }
-    if (e.key !== autosaveKey()) return;
-    if (!game || otherTab || autoData(e.key, e.newValue) === lastWritten) return;
-    otherTab = true;
+    if (e.key !== null && e.key !== autosaveKey()) return;
+    if (!game || !localSave || stopped() || autoData(autosaveKey(), e.newValue) === (localSave.confirmed?.text ?? null)) return;
+    localSave = beginSave(localSave, bookingText(game), { error: 'other-tab' });
     render();
   });
 } catch { /* no storage events */ }
 
 /** A promotion's description line for its key (Load Game's list): its name, the calendar year and week it stands at, and what it is. */
-function promoMeta(g: Save): PromoMeta {
+function promoMeta(g: Save, savedAt: number): PromoMeta {
   const c = calendarWeek(g.verdict ? Math.max(1, g.world.week) : g.world.week + 1);
-  return { id: autosaveKey().slice(PROMO_PREFIX.length), name: g.world.promotion?.name ?? 'Promotion', year: civilYear(c.year), week: c.weekOfYear, savedAt: Date.now(), scenarioId: g.scenario.id };
+  return { id: autosaveKey().slice(PROMO_PREFIX.length), name: g.world.promotion?.name ?? 'Promotion', year: civilYear(c.year), week: c.weekOfYear, savedAt, scenarioId: g.scenario.id };
 }
 
-/** Write the game to the autosave. `keep` names backups that mustn't be dropped to make room. False if it wasn't saved. */
-function save(keep: ReadonlySet<string> = new Set()): boolean {
-  if (!game) return false;
-  if (otherTab) return false;
+/** Include the live card and its held edits even if this tab cannot write. */
+function bookingText(game: Save): string {
   const live = builds.week === game.world.week + 1 && (builds.loop || builds.big || builds.started || builds.keep?.length || builds.promos);
   const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}), ...(b.choose ? { choose: true } : {}), ...(b.resized ? { resized: true } : {}), ...(b.suggested?.length ? { suggested: b.suggested } : {}), ...(b.call ? { call: true as const } : {}) });
   game.build = live ? { week: builds.week, tab: cardTab, ...(builds.started ? { started: true } : {}), ...(builds.keep?.length ? { keep: [...builds.keep] } : {}), ...(builds.promos ? { promos: structuredClone(builds.promos) } : {}), ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
@@ -1602,21 +1607,118 @@ function save(keep: ReadonlySet<string> = new Set()): boolean {
     const { loop, big, ...rest } = heldCards;
     game.heldCards = { ...rest, ...(loop ? { loop: kept(loop) } : {}), ...(big ? { big: kept(big) } : {}) };
   } else delete game.heldCards;
-  const data = saveText(game!);
-  // Another tab saved since this one last did, whether or not it heard about it: stop rather than write over it (Codex R8).
-  const prev = readAuto();
-  const next = saveStep(prev, lastWritten, data);
-  if (next === 'other-tab') { otherTab = true; return false; }
-  // The autosave already holds this text (Suggest this bout and Not yet save twice; a load of the autosave itself): it
-  // stands as written, with no second deflate (F3).
-  if (next === 'unchanged') { savedWeek = game.world.week; storageWarning = ''; if (testId === null) setLast(autosaveKey()); return true; }
-  // The first save of a new week keeps the last week's autosave as a backup; the marker moves only once the write lands,
-  // so a failed write is backed up and tried again next time (Codex, I141).
-  const extra = new Set([...keep, ...heldBackups]);
-  if (savedWeek !== null && savedWeek !== game.world.week && prev && prev !== data) { const b = backUp(prev, extra); if (b) extra.add(b); }
-  if (writeAuto(data, extra, inPromotion() ? promoMeta(game) : undefined)) { savedWeek = game.world.week; lastWritten = data; storageWarning = ''; if (testId === null) setLast(autosaveKey()); return true; }
-  storageWarning = 'This browser isn\'t keeping a save (its storage is full or blocked), so refreshing or closing the page will lose your progress since the last save. Export the game, or delete old saves from Load Game.';
-  return false;
+  return saveText(game);
+}
+
+/** A retry only writes the latest snapshot. Running the week and charging the Office happen elsewhere. */
+function save(keep: ReadonlySet<string> = new Set()): boolean {
+  if (!game || !localSave || stopped()) return false;
+  const data = bookingText(game);
+  const pending = beginSave(localSave, data, readAutoSnapshot());
+  localSave = pending;
+  if (pending.state === 'saving') {
+    const extra = new Set([...keep, ...heldBackups]);
+    const prev = pending.confirmed?.text;
+    let backup: 'saved' | 'failed' | undefined;
+    if (savedWeek !== null && savedWeek !== game.world.week && prev) {
+      try {
+        if (!pendingBackup || (!inTest() && readSlot(pendingBackup) !== prev)) pendingBackup = backUp(prev, extra);
+        backup = pendingBackup ? 'saved' : 'failed';
+      } catch { backup = 'failed'; }
+      if (pendingBackup) extra.add(pendingBackup);
+    }
+    const savedAt = Date.now();
+    const ok = writeAuto(data, extra, inPromotion() ? promoMeta(game, savedAt) : undefined);
+    localSave = finishSave(pending, ok ? { savedAt } : { error: 'storage' }, backup);
+  }
+  queueMicrotask(refreshSaveFrame);
+  if (localSave.state === 'failed') {
+    if (!stopped()) {
+      const field = document.activeElement;
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) retryField = field.id;
+      storageWarning = "This browser isn't keeping a save. Closing this tab will lose your unsaved changes.";
+    }
+    return false;
+  }
+  savedWeek = game.world.week;
+  pendingBackup = null;
+  retryField = null;
+  storageWarning = '';
+  if (testId === null) setLast(autosaveKey());
+  return true;
+}
+
+/** Inline edits may skip render(). Only refresh the frame if the caller left it out of date. */
+function refreshSaveFrame(): void {
+  if (!game || !localSave || (screen !== 'play' && screen !== 'end')) return;
+  if (stopped()) {
+    if (!document.getElementById('stale-title')) render();
+    return;
+  }
+  const badge = document.getElementById('save-state');
+  if (!badge) return;
+  if (badge.dataset.savedAt !== localSave.confirmed?.savedAt?.toString()
+    || Boolean(storageWarning) !== Boolean(document.getElementById('save-warning'))
+    || localSave.backupFailed !== Boolean(document.getElementById('backup-warning'))) refreshFrame();
+}
+
+const localTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'medium' });
+function lastSaveLine(): string {
+  const copy = localSave?.confirmed;
+  if (!copy) return 'No local save yet.';
+  return 'Last saved in this browser · ' + (copy.savedAt === null ? 'Time unknown' : localTime.format(copy.savedAt));
+}
+
+function saveIndicator(): HTMLElement {
+  const state = localSave?.state;
+  const label = state === 'failed' ? 'Save failed' : state === 'saving' ? 'Saving' : state === 'unsaved' ? 'Unsaved' : 'Saved';
+  return h('span', { class: 'tb-when', id: 'save-state', tabindex: -1, title: lastSaveLine(), 'data-saved-at': localSave?.confirmed?.savedAt }, label);
+}
+
+/** Keep the last successful time in view while newer work is only in memory. */
+function saveWarning(): HTMLElement | null {
+  if (!storageWarning || !game) return null;
+  const work = game.build || game.heldCards || game.draft?.key === 'cards' ? 'Card in progress' : game.draft ? 'Decision in progress' : 'Current game';
+  return h('div', { class: 'msg bad row', id: 'save-warning', role: 'alert' },
+    h('div', { style: 'flex: 1 1 24ch' },
+      h('strong', {}, 'Unsaved changes · ', work),
+      h('div', {}, localSave?.confirmed ? lastSaveLine() : "This browser isn't keeping a save."),
+      h('div', {}, 'Keep this tab open until you save.')),
+    h('button', { id: 'retry-save', style: 'min-height: 44px', onclick: () => {
+      const field = retryField;
+      const ok = save();
+      if (stopped()) { render(); return; }
+      refreshFrame();
+      const target = ok && field ? document.getElementById(field) : null;
+      (target ?? document.getElementById(ok ? 'save-state' : 'retry-save'))?.focus();
+      if (ok) announce('Saved in this browser.');
+    } }, 'Retry save'));
+}
+
+/** A stale tab can export its own unfinished work, never write over the other tab. */
+function stoppedScreen(status: SaveStatus): HTMLElement {
+  const atRisk = status.current !== status.confirmed?.text && status.current !== status.confirmed?.resumed;
+  const reload = () => window.location.reload();
+  const ask = h('div', { id: 'reload-confirm', hidden: true },
+    h('p', {}, 'Reload and lose the unsaved changes in this tab?'),
+    h('div', { class: 'row' }, h('button', { id: 'keep-stopped', onclick: () => {
+      ask.hidden = true;
+      document.getElementById('reload-tab')?.focus();
+    } }, 'Keep this tab open'), h('button', { class: 'danger', id: 'discard-stopped', onclick: reload }, 'Discard and reload')));
+  const note = h('p', { role: 'status', class: 'note' });
+  return h('section', { class: 'panel desk stale-tab', 'aria-labelledby': 'stale-title' },
+    h('h2', { id: 'stale-title', tabindex: -1 }, 'This game is open in another tab'),
+    h('p', {}, 'The local save changed in another tab. This tab has stopped saving.'),
+    atRisk ? h('p', { role: 'alert', class: 'msg bad' }, 'Your unsaved changes are still in this tab. Export them before you reload.') : null,
+    h('div', { class: 'row' },
+      atRisk ? h('button', { id: 'export-stopped', class: 'primary', onclick: (e: Event) => {
+        runExport(e.currentTarget as HTMLButtonElement, status.current, fileName(infoOf(JSON.parse(status.current))), (m) => { note.textContent = m; });
+      } }, 'Export current game') : null,
+      h('button', { class: atRisk ? 'secondary' : 'primary', id: 'reload-tab', onclick: () => {
+        if (!atRisk) { reload(); return; }
+        ask.hidden = false;
+        document.getElementById('keep-stopped')?.focus();
+      } }, 'Reload')), ask, note);
 }
 
 /**
@@ -2070,8 +2172,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       if (promoId) game.promo = { id: promoId, begun: Date.now() };
       game.stars = sampleStars(undefined, world, world.week);
       savedWeek = null;
-      otherTab = false;
-      lastWritten = old;
+      openAutosave(old);
       if (testId === null) try { localStorage.setItem(LAST_KEY, String(seed)); } catch { /* a convenience only */ }
       rejectedSave = null;
       resetViews();
@@ -2837,7 +2938,7 @@ let frameContent: readonly Node[] | null = null;
 function refreshFrame(): void {
   const app = document.getElementById('app');
   // Only the frame's root in #app: no dialog beside it, and not the stale-tab screen in its place.
-  if (!app || !frameContent || !game || otherTab || (screen !== 'play' && screen !== 'end') || app.childElementCount !== 1 || app.firstElementChild?.id !== 'frame-root') return;
+  if (!app || !frameContent || !game || stopped() || (screen !== 'play' && screen !== 'end') || app.childElementCount !== 1 || app.firstElementChild?.id !== 'frame-root') return;
   const frame = frameProps();
   mountApp(app, { inGame: true, content: frameContent, ...frame });
   // Editing a time in place can turn Approve into Fix the card, or back again.
@@ -2858,11 +2959,8 @@ function renderScreen(): void {
   const newDecision = focusDesk;
   focusDesk = false;
   // A tab whose game was moved on in another tab stops here: nothing it does would be kept (I141).
-  if (otherTab && game && (screen === 'play' || screen === 'end')) {
-    app.replaceChildren(h('section', { class: 'panel desk stale-tab', 'aria-labelledby': 'stale-title' },
-      h('h2', { id: 'stale-title', tabindex: -1 }, 'This game is open in another tab'),
-      h('p', {}, 'It was saved from another tab after this one, so this tab has stopped: anything done here wouldn\'t be kept. Reload to pick up where the other tab left off.'),
-      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'reload-tab', onclick: () => window.location.reload() }, 'Reload'))));
+  if (stopped() && game && (screen === 'play' || screen === 'end')) {
+    app.replaceChildren(stoppedScreen(localSave!));
     document.getElementById('stale-title')?.focus();
     return;
   }
@@ -3278,7 +3376,10 @@ function loadRaw(text: string, fromAuto = false, from?: string): void {
   // promotions (`from`: the promotion its slot names), never the story's, where the next boot would move it again as a
   // duplicate (F9); else the story's. The autosave being resumed is already under its own.
   if (testId === null && !fromAuto) useKey(loadKeyFor(s, { from, current: { key: autosaveKey(), game: game ? gameKey(game) : null }, newId: newPromotionId }));
-  const cur = readAuto();
+  const snapshot = readAutoSnapshot();
+  if ('error' in snapshot) { fail("This browser can't read the current save. Nothing was replaced."); return; }
+  const cur = snapshot.text;
+  if (fromAuto && cur !== text) { fail('The autosave changed in another tab. Open it again to continue.'); return; }
   const keep = new Set<string>();
   // Rebuilt by this load (not a save that was rebuilt once and kept: `rebuilt` is where it came from, Codex R8).
   const migrating = infoOf(parsed).status === 'rebuild';
@@ -3294,8 +3395,10 @@ function loadRaw(text: string, fromAuto = false, from?: string): void {
     keep.add(b);
   }
   rejectedSave = null;
-  otherTab = false;
-  lastWritten = cur;
+  // Validation may reorder fields. Keep the original text for stale-tab checks and the untouched
+  // validated position for comparison, before settling any award or accepting a repair.
+  const resumed = fromAuto && !migrating && !s.dropped ? saveText(s) : undefined;
+  openAutosave(cur, snapshot.savedAt, resumed);
   heldBackups = keep;
   resume(s);
   save();
@@ -3332,7 +3435,7 @@ function deleteRow(id: string): void {
   if (!id.startsWith('promo-')) { deleteSlot(id); return; }
   const pid = id.slice(6);
   deletePromotion(pid);
-  if (autosaveKey() === PROMO_PREFIX + pid) { game = null; savedWeek = null; lastWritten = null; selectLast(); }
+  if (autosaveKey() === PROMO_PREFIX + pid) { game = null; savedWeek = null; localSave = null; selectLast(); }
 }
 /** A save's text with the name it's exported under, so an import comes back under the same name (D133). */
 function withName(text: string, name: string | null): string {
@@ -4122,12 +4225,14 @@ function frameBrand(): FrameBrand {
     dates: h('div', { class: 'tb-title' }, h('span', { class: 'promo' }, p?.name ?? 'Out of business'),
       h('span', { class: 'tb-when' }, h('span', { class: 'tb-week' }, 'Week ', h('b', { id: 'mast-week' }, `${c.weekOfYear}`)), ' ',
         h('span', { id: 'mast-dates' }, `${spanOf(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
+      saveIndicator(),
       // A standalone story opened from a promotion carries the way back (Promotion Mode §5.4).
       ((rp) => (rp && !inPromotion() ? h('button', { class: 'link quiet', id: 'back-to-promotion', onclick: () => backToPromotion(rp) }, `Back to ${rp.name} · Week ${rp.week}`) : null))(returnPoint())),
     nextShow: screen === 'play' ? nextShowLink(shown) : null,
     menu: [
       h('p', { class: 'menu-facts' }, h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`),
         runStyle() ? h('span', { class: 'note mast-style', id: 'mast-style', title: styleSentence(runStyle()!) }, styleLabel(runStyle()!)) : null),
+      h('span', { class: 'note', id: 'save-time' }, lastSaveLine()),
       h('button', { class: 'link', id: 'save-as', onclick: openSaveAs }, 'Save as…'),
       h('button', { class: 'link', id: 'feedback-open', onclick: () => openFeedback(back()) }, 'Feedback'),
       h('button', { class: 'link to-menu', id: 'to-menu', title: storageWarning ? 'Your game isn\'t saved: you\'ll be asked first' : 'Your game is saved', onclick: () => leaveFinale(() => goTitle('continue')) }, ic('home'), 'Main menu')],
@@ -4208,7 +4313,8 @@ function playScreen(): HTMLElement[] {
 }
 /** What stands above the page in the frame: the storage warning, an unsaved finale, the playtest banner, the start notice. */
 function banners(): HTMLElement[] {
-  return [storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
+  return [saveWarning(),
+    localSave?.backupFailed ? h('p', { class: 'msg warn', role: 'alert', id: 'backup-warning' }, 'The last weekly backup could not be kept.') : null,
     unsavedPanel(),
     testBanner(),
     game ? noticeLine() : null].filter((x): x is HTMLElement => x !== null);
@@ -8587,7 +8693,7 @@ function beginDetour(): void {
   const id = g.promo!.id;
   const ok = save();
   const back = readPromotion(id);
-  if (!ok || back === null || back !== lastWritten) { fail(); return; }
+  if (!ok || back === null || back !== localSave?.confirmed?.text) { fail(); return; }
   setReturn({ id, name: g.world.promotion?.name ?? 'Promotion', week });
   detourSet = true;
   detourAsk = { kind: 'confirm', week };
@@ -16843,7 +16949,7 @@ let finaleLeave: (() => void) | null = null;
 /** Leave the finale: save first; if that fails, stay and offer Export or Leave without saving (Codex R8). */
 function leaveFinale(go: () => void): void {
   if (save()) { finaleLeave = null; go(); return; }
-  if (otherTab) { render(); return; }
+  if (stopped()) { render(); return; }
   finaleLeave = go;
   focusAfter = 'finale-unsaved';
   render();
