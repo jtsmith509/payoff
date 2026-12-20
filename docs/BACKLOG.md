@@ -1364,9 +1364,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 117. Booking review
 
-**Status:** Review 00 shipped in Version 250 (I383). Keep the review numbers when referring to individual items.
+**Status:** Review 00 shipped in Version 250 (I383) and Review 01 in Version 251 (I384). Keep the review numbers when referring to individual items.
 
-**Open:** See [Reviews 01–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 01, 23, 24, 32, 37, 39 and 40.
+**Open:** See [Reviews 02–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
 
 ### Review 00. Replace Harbor City and Harbor City Wrestling
 
@@ -1377,3 +1377,11 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 **Open:** None for the rename. The illustrated Millbrook Armory sheet remains under 111.
 
 **Checks:** `port-quinlan.test.ts`, `identity.test.ts` and browser checks 378–379 cover both a new game and the earlier names, including direct export, import and backup recovery. Keep the two October 25 cards under 100.
+
+### Review 01. Improve the title screen and communicate the game's premise
+
+**Status:** Shipped in Version 251 (I384). The public cover introduces Port Quinlan Wrestling, the five towns, twelve weeks and the Lamplight Classic. Play Road to December stays beside Continue with the optional first-week guide. See the [design](superpowers/specs/2026-12-20-demo-title-design.md).
+
+**Open:** None for the cover. The opening booking decision belongs to Review 02.
+
+**Checks:** Browser checks 110, 320 and 380–381 cover the introduction, both palettes, phone and desktop layouts, guide, story replacement, backup recovery, promotions and unfinished drafts.
