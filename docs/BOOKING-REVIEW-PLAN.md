@@ -8,15 +8,15 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
-**Current work · 20 December 2026.** All four Round 3 assignments have started in parallel from `fb691218e`. The coordinator is testing that fixed Round 2 revision separately. None of these local changes have shipped.
+**Current work · 20 December 2026.** C returned the first Round 3 change. A, B and D are checking recovery, booking menus and verdicts. The coordinator is running both full Round 2 suites on `fb691218e` in a separate checkout. None of these local changes have shipped.
 
 All four original assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 · recovery | `round3/36-recovery` · All ten storage and recovery cases pass. Both career types failed the new browser check before the controls were added. Test independent play and reload next. |
-| B · Design | 35 · booking controls | `round3/35-booking-touch` · Check 312 found 72 undersized cases across nine controls. Opening More at 320 px and Delegate in landscape also hid choices. |
-| C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · All seven name tests pass. The 14 reference saves still match their expected migrations. The export and import check is running. |
+| A · Saves | 36 · recovery | `round3/36-recovery` · Story export captured 12 minutes with 11 saved. Cancel restored focus and a full store kept all copies. Check both paths through the following week. |
+| B · Design | 35 · booking controls | `round3/35-booking-touch` · The first CSS fix cleared all 72 undersized cases. Six opened menus still failed at 320, 667 and 844 px across the two themes. Retest the adjusted positions. |
+| C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · Returned at `1b6ceaa1a`. All 175 focused tests and four browser assertions passed. The original 14 fixtures stayed intact. |
 | D · Verdicts | 31 · campaign results | `round3/31-verdicts` · Reproduced a Hard loss where the poster pushed the deciding result down the page. D is extending check 322 and the verdict matrix. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
 | Introductions | 03 · released separately | [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) includes checks 385–388. Preserve the optional career record when an edit is retried. Use the program profile for 07. |
@@ -25,7 +25,7 @@ All four original assignments started from [Version 251 on main](https://github.
 
 **Round 2 release tests · fb691218e.** The full `pnpm test:web` suite is running on `review/117-save-status-and-books` with Version 253, the save changes, the booking row and the Books fixes. Run `VITEST_MAX_WORKERS=1 pnpm check` when Chromium exits. Keep the release time limits unchanged. The earlier 762 browser assertions and 3,409 unit tests cover the original two repairs only.
 
-**Round 3 integration.** Each branch has its own checkout based on `fb691218e`. The coordinator combines changes in `review/117-round-3`. A owns recovery and the save controls, B the booking sheet, C the name reader and D the scorecard. Preserve the separate biography work and check new browser numbers against 389–392. Leave the simulation and judge unchanged.
+**Round 3 integration.** The coordinator applied C to `review/117-round-3` at `e88c0d0eb`. Its tree matches C’s handoff, and it applies cleanly alongside the separate biography work. Keep checks 389–392 available for biographies. A, B and D continue in separate checkouts.
 
 **Round 2 handoffs.** A added status, retry and backup cleanup on `review/36-save-safety` at `91899a1a7`, with 123 focused unit tests passing. B fixed Books on `review/40-design-guide` at `4c3a579f`. All 40 links passed in 22 cases. See the compatibility and release results below.
 

@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** All 42 decisions recorded. Reviews 00, 01, 05 and 03 shipped in Versions 250 through 253 respectively. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
-**Open:** Full release testing is under way for Round 2 at `fb691218e`. A–D are working in parallel on recovery, booking controls, name preservation and verdicts. These changes are separate from the release build. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+**Open:** Full Round 2 release testing continues on `fb691218e`. C’s import fix is local. A, B and D are checking recovery, phone and tablet menus and campaign verdicts. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -951,9 +951,9 @@ Replace the default city “Harbor City” with “Port Quinlan”, the promotio
 
 Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Use the Tidewater Circuit as approved in I383. Preserve internal identifiers, unrelated geographic references and player-created names.
 
-**Round 3 · C.** The reader preserves a personal name in letters and headlines while updating the actual venue on that line. Seven tests pass, including a short name that could be mistaken for the start of Memorial Hall. Check 379 covers the file transfer and original backup.
+**Round 3 · C.** Verified locally at `1b6ceaa1a`. Archived contracts, headlines and letters preserve recorded names, including “Harbor City Jack”, while the actual town and venue on the same line change to Port Quinlan. Export, import and reload passed with the original backup intact. All 175 focused tests and four browser assertions in 378–379 passed.
 
-**Open:** C reproduced a narrow wording error in a customised older import. Use a copy of the Road 0.63.0 fixture with the wrestler name “Harbor City Jack”. The roster and bout still say “Harbor City Jack”, but an archived contract changes the name to “Port Quinlan Jack”. In the [name reader](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/port-quinlan.ts#L12-L40), preserve player names inside prose while still translating actual house names. Check the memo, headline, body, bout, export and reload, and leave the source backup intact. Retain 378–379. The broader rename has shipped. Millbrook stays under 111.
+**Open:** Include the local name correction in a future release and retain browser checks 378–379. Use the original backup where a previous export already changed a recorded name. The reader cannot recover a spelling absent from the source. Millbrook stays under 111.
 
 ### Review 01. Improve the title screen and communicate the game's premise
 
