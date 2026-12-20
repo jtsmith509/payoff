@@ -154,7 +154,7 @@ export async function observer() {
       engine.attach(trace);
       try {
         const answer = engine.stepWeek(...args);
-        if (answer.kind === 'done') traces.push(trace);
+        if (answer.kind === 'done') traces.push(structuredClone(trace));
         return answer;
       } finally {
         engine.attach(null);
