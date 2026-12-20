@@ -62,8 +62,8 @@ describe('Three Saturdays at the Office', () => {
     expect(visitorEventLine({ wrestlerId: v, towns: [{ week: 27, townIndex: 1 }], counter: true, deal: THREE_SATURDAYS.counter }, name, () => 'Millbrook'))
       .toBe('Week 27\'s Saturday moved to Millbrook. The office took Vane\'s counteroffer: $250 a date plus 30% above $7,000.');
     expect(visitorEventLine({ wrestlerId: v, local: 'p', agreed: true, fee: 50_000 }, name, () => '')).toBe('Vane\'s manager agreed to put Pat over, for $500.');
-    expect(visitorDateLine('Vane', { townName: 'Harbor City', attendance: 4000, gate: 1_400_000, fee: 205_000, net: -10_000 }, 'her'))
-      .toBe('Vane in Harbor City: 4,000 paid $14,000; her cut $2,050, and the office kept −$100 before production and travel.');
+    expect(visitorDateLine('Vane', { townName: 'Port Quinlan', attendance: 4000, gate: 1_400_000, fee: 205_000, net: -10_000 }, 'her'))
+      .toBe('Vane in Port Quinlan: 4,000 paid $14,000; her cut $2,050, and the office kept −$100 before production and travel.');
   });
   it('says a Star Power gain in whole points, signed (the 0.66.0 playtest: −16.471518930457194 so far)', () => {
     expect(gainWords(-16.471518930457194)).toBe('−16');
@@ -83,7 +83,7 @@ describe('Three Saturdays at the Office', () => {
     expect(tourSurplus(1_449_999, 1_000_000)).toBe('+$4,499.99');
     expect(tourSurplus(1_450_000, 1_000_000)).toBe('+$4,500');
     expect(tourSurplus(999_999, 1_000_000)).toBe('−$0.01');
-    const [money] = satEndings({ money: 450001, hall: 'Harbor City', without3: 994299, originalPrice: 175, starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 });
+    const [money] = satEndings({ money: 450001, hall: 'Port Quinlan', without3: 994299, originalPrice: 175, starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 });
     expect(money?.text).toContain('at least $4,500.01. Three full houses at $1.75 net $9,942.99.');
   });
   it('settles his date as the accountant does: in, out, and what the office kept', () => {
@@ -101,10 +101,10 @@ describe('Three Saturdays at the Office', () => {
   });
   it("prices a full house at the next date's hall, and says nothing once the dates are done (BACKLOG 95)", () => {
     expect(fullHouseLine({ left: 2, hall: 'Millbrook', price: '$2.00', fee: '$1,400' })).toBe(' A full Millbrook house at $2.00 pays the star $1,400.');
-    expect(fullHouseLine({ left: 0, hall: 'Harbor City', price: '$2.00', fee: '$2,100' })).toBe('');
+    expect(fullHouseLine({ left: 0, hall: 'Port Quinlan', price: '$2.00', fee: '$2,100' })).toBe('');
   });
   it('gives the Courier a line on his dates and on the first house without him', () => {
-    expect(courierVisitorLine('Jack Vane', 1, 3, 'Harbor City', 4000)).toBe('Jack Vane drew 4,000 to Harbor City, the second of three Saturdays on the tour.');
+    expect(courierVisitorLine('Jack Vane', 1, 3, 'Port Quinlan', 4000)).toBe('Jack Vane drew 4,000 to Port Quinlan, the second of three Saturdays on the tour.');
     // The playtest (BACKLOG 95): his third date was his first in Millbrook, not the third of three there.
     expect(courierVisitorLine('Jack Vane', 2, 3, 'Millbrook', 2900)).toBe('Jack Vane drew 2,900 to Millbrook, the third of three Saturdays on the tour.');
     expect(courierAfterLine('Jack Vane', 'Millbrook', 2310, 3900)).toBe('The first house without Jack Vane: 2,310 in Millbrook, against 3,900 a Saturday during the tour.');
@@ -113,8 +113,8 @@ describe('Three Saturdays at the Office', () => {
 
 describe('the text pilot: the opening and the slip', () => {
   it('writes the three endings once, for the opening and for Goals', () => {
-    expect(satEndings({ money: 450000, hall: 'Harbor City', without3: 994300, originalPrice: 175, starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 })).toEqual([
-      { id: 'money', title: 'The money', text: 'After the visitor’s cut, beat three full Harbor City houses at the original price by at least $4,500. Three full houses at $1.75 net $9,943.' },
+    expect(satEndings({ money: 450000, hall: 'Port Quinlan', without3: 994300, originalPrice: 175, starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 })).toEqual([
+      { id: 'money', title: 'The money', text: 'After the visitor’s cut, beat three full Port Quinlan houses at the original price by at least $4,500. Three full houses at $1.75 net $9,943.' },
       { id: 'star', title: 'A local star', text: 'Have a local who faced the visitor gain at least 10 Star Power since takeover and headline the return before 3,000 or more.' },
       { id: 'town', title: 'Millbrook', text: 'Run one of the visitor’s dates in Millbrook and draw at least 2,350 there on the return.' },
     ]);

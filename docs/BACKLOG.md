@@ -4,12 +4,6 @@ Every development idea not yet built lives here, in one list. Each entry has a s
 
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
-**Booking review 117 / 01** — [Play Road to December from the cover](superpowers/specs/2026-12-20-demo-title-design.md)
-
-**Status:** Implemented in Version 250 (I383). The public cover introduces the campaign and keeps the demo available alongside Continue. An active story gets a replacement prompt and a backup. Promotions and drafts stay separate.
-
-**Open:** None for the cover. The name follows the standard territory in Review 00. The opening booking decision belongs to Review 02.
-
 ## 1. Era attributes as letter grades (raised 2026-11-28)
 
 **Status:** raised — an idea; nothing planned or built
@@ -1367,3 +1361,27 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 **Open:** None for the seven fixes or card approval. See 114 for raises, 108–109 for roster rules and 101 for art. The delivery budget remains separate.
 
 **Checks:** `save.test.ts`, `career-close.test.ts`, `show-sound.test.ts`, `show-play.test.ts`, `hub-next.test.ts`, `draft-controls.test.ts` and browser checks 299, 306, 322, 335, 338, 345–349 and 373–377. Keep both October 25 cards under 100.
+
+## 117. Booking review
+
+**Status:** Review 00 shipped in Version 250 (I383) and Review 01 in Version 251 (I384). Keep the review numbers when referring to individual items.
+
+**Open:** See [Reviews 02–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
+
+### Review 00. Replace Harbor City and Harbor City Wrestling
+
+**Status:** Shipped in Version 250 (I383). The owner chose **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Keep Payoff Wrestling as the title and the 1952 waterfront setting. See the [design](superpowers/specs/2026-12-20-port-quinlan-design.md).
+
+Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lamplight Classic. Earlier saves use the new house names throughout the career. Keep the four other stops, player names, save labels and internal identifiers.
+
+**Open:** None for the rename. The illustrated Millbrook Armory sheet remains under 111.
+
+**Checks:** `port-quinlan.test.ts`, `identity.test.ts` and browser checks 378–379 cover both a new game and the earlier names, including direct export, import and backup recovery. Keep the two October 25 cards under 100.
+
+### Review 01. Improve the title screen and communicate the game's premise
+
+**Status:** Shipped in Version 251 (I384). The public cover introduces Port Quinlan Wrestling, the five towns, twelve weeks and the Lamplight Classic. Play Road to December stays beside Continue with the optional first-week guide. See the [design](superpowers/specs/2026-12-20-demo-title-design.md).
+
+**Open:** None for the cover. The opening booking decision belongs to Review 02.
+
+**Checks:** Browser checks 110, 320 and 380–381 cover the introduction, both palettes, phone and desktop layouts, guide, story replacement, backup recovery, promotions and unfinished drafts.

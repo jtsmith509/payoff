@@ -9,6 +9,7 @@
  * Storage is small and synchronous: a save is ~150–300 KB. When a write doesn't fit, the oldest backups go first and the
  * write is tried again; a slot the player named is never dropped to make room.
  */
+import { promotionName } from './port-quinlan';
 import { calendarWeek } from '@payoff/engine';
 import { civilYear } from './civil';
 import { gameKey } from './load-list';
@@ -210,7 +211,7 @@ function decodePromo(id: string, value: string): { meta: PromoMeta; data: () => 
   // The body is opened only when `data()` is called: a list reads the description line and nothing else.
   const nl = value.indexOf('\n');
   if (nl > 0) {
-    try { const m = JSON.parse(value.slice(0, nl)) as unknown; if (validPromoMeta(m, id)) return { meta: m, data: () => safeUnpack(value.slice(nl + 1)) }; } catch { /* not a description line */ }
+    try { const m = JSON.parse(value.slice(0, nl)) as unknown; if (validPromoMeta(m, id)) return { meta: { ...m, name: promotionName(m.name) }, data: () => safeUnpack(value.slice(nl + 1)) }; } catch { /* not a description line */ }
   }
   return { meta: plainMeta(id), data: () => safeUnpack(value) };
 }
@@ -260,7 +261,7 @@ export function setReturn(p: ReturnPoint): void {
 export function readReturn(): ReturnPoint | null {
   try {
     const v = JSON.parse(store()?.getItem(RETURN_KEY) ?? 'null') as ReturnPoint | null;
-    return v && typeof v === 'object' && typeof v.id === 'string' && typeof v.name === 'string' && Number.isFinite(v.week) ? { id: v.id, name: v.name, week: v.week } : null;
+    return v && typeof v === 'object' && typeof v.id === 'string' && typeof v.name === 'string' && Number.isFinite(v.week) ? { id: v.id, name: promotionName(v.name), week: v.week } : null;
   } catch { return null; }
 }
 export function clearReturn(): void {
@@ -288,7 +289,7 @@ export function migrateSandboxAutosave(now: number): string | null {
     if (!g || typeof g !== 'object' || g.scenario?.id !== SANDBOX.id) return null;
     const id = newPromotionId();
     const week = Number.isInteger(g.world?.week) ? g.world!.week as number : 0;
-    const name = typeof g.world?.promotion?.name === 'string' && g.world.promotion.name ? g.world.promotion.name : 'Sandbox promotion';
+    const name = typeof g.world?.promotion?.name === 'string' && g.world.promotion.name ? promotionName(g.world.promotion.name) : 'Sandbox promotion';
     // Described as its own key's next save describes it (main.ts `promoMeta`): the calendar year and the week of that year.
     const c = calendarWeek(g.verdict ? Math.max(1, week) : week + 1);
     // Written straight, with no backups dropped to make room: a migration that doesn't fit changes nothing, at any boot.

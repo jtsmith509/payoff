@@ -47,14 +47,14 @@ describe('crowningChoices', () => {
 });
 
 describe('proposalLetter', () => {
-  const base = { hasTitle: false, week: 3, later: true, town: 'Harbor City' };
+  const base = { hasTitle: false, week: 3, later: true, town: 'Port Quinlan' };
   it('files the proposal as a letter after Not yet', () => {
     const l = proposalLetter({ ...base, career: earned });
     expect(l?.key).toBe('proposal');
     expect(l?.stamp).toBe('FILED');
     expect(l?.waiting).toBe(false);
     expect(l?.invite).toBe(true);
-    expect(l?.heading).toBe('A belt for Harbor City?');
+    expect(l?.heading).toBe('A belt for Port Quinlan?');
     expect(l?.body).toMatch(/Week 8/);
     expect(l?.actions?.map((a) => a.id)).toEqual(['open']);
   });
@@ -68,7 +68,7 @@ describe('proposalLetter', () => {
   it('never shows beside the zero-win belt letter', () => {
     for (const career of [earned, zero]) for (const week of [1, 2, 3, 4, 9]) {
       const a = proposalLetter({ ...base, career, week });
-      const b = beltLetter({ week, window: career.window, earned: false, filed: false, town: 'Harbor City' });
+      const b = beltLetter({ week, window: career.window, earned: false, filed: false, town: 'Port Quinlan' });
       // beltLetter is only drawn for a world lacking championships; the proposal only for one that has them.
       const beltDrawn = b !== null && !career.features.includes('championships');
       expect(a !== null && beltDrawn).toBe(false);

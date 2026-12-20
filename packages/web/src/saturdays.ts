@@ -157,7 +157,7 @@ export function settlementRows(show: { gate: number; concessions: number; payoff
 
 const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
-/** The Courier on one of his dates: "Jack Vane drew 4,000 to Harbor City, the second of three Saturdays on the tour." */
+/** The Courier on one of his dates: "Jack Vane drew 4,000 to Port Quinlan, the second of three Saturdays on the tour." */
 export const courierVisitorLine = (who: string, k: number, of: number, town: string, attendance: number): string =>
   `${who} drew ${n(attendance)} to ${town}, the ${ORDINAL[k] ?? `${k + 1}th`} of ${COUNT[of] ?? of} Saturdays on the tour.`;
 /** The Courier on the first Saturday after he left: the house without him, against his average. */

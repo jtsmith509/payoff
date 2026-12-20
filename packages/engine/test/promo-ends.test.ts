@@ -3,11 +3,12 @@
  * main event lifts its town's next show's crowd; a world without the ends plays as before.
  */
 import { describe, expect, it } from 'vitest';
+import { earlierWorldHash } from './fixtures/earlier-world';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, PROMO_CLOSER_LIFT, PROMO_OPENER_LIFT, RULESET_VERSION, STANDARD_SCENARIO,
   cardMinutes, createDraftWorld, generateDraftPool, greedyBooker, officeDraft, showMinutes, tick, weekNights, calendarWeek,
-  withPromoEnds, withPromos, worldHash,
+  withPromoEnds, withPromos,
   type AttendanceContext, type Card, type MatchContext, type PromoEffect, type SegmentBooking, type SimHooks, type TickResult,
   type WeekCards, type World,
 } from '../src/index';
@@ -61,7 +62,7 @@ describe('a world without the ends', () => {
     let w: World = withPromos({ ...draft(7), feuds: { version: 1 } });
     for (let k = 0; k < 12; k++) w = step(w).world;
     const { identity: _i, ...x } = w;
-    expect(worldHash(x as World)).toBe('28827eb00fb8a4435e6c9d186c9d969062af31823634a7287badc9036d62ac32');
+    expect(earlierWorldHash(x)).toBe('28827eb00fb8a4435e6c9d186c9d969062af31823634a7287badc9036d62ac32');
   });
   it('the same promos lift nothing', () => {
     const o = weekWith(W0, (cards) => [

@@ -2,7 +2,7 @@
  * `sim stylefit` (D182 release 3, docs/VARIETY-PLAN.md): ring styles that fit, on matched seeds. Each seed is played
  * twice from the same start, the booker booking every card, without the style rules for the ring and with them: Road
  * to December from the takeover to the Classic, judged as the scenario is, and the stock world for a year (premise
- * rules and Harbor City's style in both).
+ * rules and Port Quinlan's style in both).
  *
  * Read from the events: every bout between two styles that fit (by the program's styles, in both arms), its length,
  * whether the fit landed (both worked its phase together, with the time for it) and its stars, by length; and the

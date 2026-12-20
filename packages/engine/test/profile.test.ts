@@ -58,7 +58,7 @@ describe('the profile catalog (D164 step 4)', () => {
     expect(face.blurb[1]).not.toBe(heel.blurb[1]);
   });
 
-  it('leads with a role\'s line: a specialist\'s skill, or Road\'s great talker in Harbor City', () => {
+  it('leads with a role\'s line: a specialist\'s skill, or Road\'s great talker in Port Quinlan', () => {
     const { w, x, p } = everyone[3]!;
     const talker = wrestlerProfile(subject(w, x, { role: { kind: 'specialist', skill: 'storytelling' } }));
     expect(talker.role).toBe('Talker');
@@ -67,7 +67,7 @@ describe('the profile catalog (D164 step 4)', () => {
     expect(wrestlerProfile(subject(w, x, { role: { kind: 'specialist', skill: 'persona' } })).role).toBe('Showstopper');
     const road = wrestlerProfile(subject(w, x, { role: { kind: 'roadTalker' } }));
     expect(road.role).toBe('Talker');
-    expect(road.blurb[0]).toMatch(/Harbor City/);
+    expect(road.blurb[0]).toMatch(/Port Quinlan/);
     expect({ ...road, blurb: null, role: null }).toEqual({ ...p, blurb: null, role: null });
   });
 

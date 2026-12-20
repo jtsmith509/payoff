@@ -27,7 +27,7 @@ describe('the cash line on a story ending', () => {
 describe('The First Champion\'s loss heading', () => {
   const goals = (crowned: boolean, defense: boolean, cash: boolean, defenseDetail = '3.5★, 4,000 of 4,000 (100%)') => [
     { id: 'crowned', met: crowned, detail: '' }, { id: 'defense', met: defense, detail: defenseDetail }, { id: 'cash', met: cash, detail: '' }];
-  const base = { won: false, folded: false, titled: true, crowned: true, defenseMonth: 'June', target: 3, first: 'Reed', home: 'Harbor City' };
+  const base = { won: false, folded: false, titled: true, crowned: true, defenseMonth: 'June', target: 3, first: 'Reed', home: 'Port Quinlan' };
   it('blames the cash, not the defense, when cash was the only miss (the audit\'s case: 3.5★ against 3★, cash flat)', () => {
     expect(championHeading({ ...base, goals: goals(true, true, false), gained: 0 })).toBe('The office broke even.');
     expect(championHeading({ ...base, goals: goals(true, true, false), gained: -250_000 })).toBe('The office lost $2,500.');
@@ -46,7 +46,7 @@ describe('The First Champion\'s loss heading', () => {
     expect(championHeading(miss)).toBe('The defense fell short.');
   });
   it('keeps the win, fold and vacant headings', () => {
-    expect(championHeading({ ...base, won: true, goals: goals(true, true, true), gained: 100 })).toBe('Reed became Harbor City’s first champion.');
+    expect(championHeading({ ...base, won: true, goals: goals(true, true, true), gained: 100 })).toBe('Reed became Port Quinlan’s first champion.');
     expect(championHeading({ ...base, folded: true, goals: goals(true, true, false), gained: -1 })).toBe('The promotion went out of business');
     expect(championHeading({ ...base, titled: false, crowned: false, goals: goals(false, false, true), gained: 1 })).toBe('The territory never had a champion');
     expect(championHeading({ ...base, crowned: false, goals: goals(false, false, true), gained: 1 })).toBe('The belt never found its champion');

@@ -4,6 +4,7 @@
  * UPDATE_DIGESTS=1 rewrites the fixture.
  */
 import { createHash } from 'node:crypto';
+import { earlierWorldJSON } from './fixtures/earlier-world';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -35,7 +36,7 @@ const starts: Record<string, (seed: number) => World> = {
 function digest(make: (seed: number) => World, seed: number): string {
   let w = make(seed);
   for (let k = 0; k < WEEKS && w.status === 'running'; k++) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
-  return createHash('sha256').update(JSON.stringify(w)).digest('hex');
+  return createHash('sha256').update(earlierWorldJSON(w)).digest('hex');
 }
 
 describe('golden storyline digests', () => {

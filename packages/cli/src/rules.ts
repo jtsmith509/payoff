@@ -1,6 +1,6 @@
 /**
  * The scenario harnesses' shared rules switch (I276): with `--moves on|off`, each harness starts its scenario as a new
- * game does (Harbor City's style, the premise, town and style-fit rules, and Presence for Channel 6), with or without the
+ * game does (Port Quinlan's style, the premise, town and style-fit rules, and Presence for Channel 6), with or without the
  * move rules (D196), so its two runs differ only in the moves. Without any flag a harness runs as it was built.
  *
  * `--halls on|off` (D198) does the same for the hall rules, and `--admission on|off` (D199) for the admission rules

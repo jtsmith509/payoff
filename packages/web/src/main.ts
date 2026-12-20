@@ -4,13 +4,13 @@
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
-import { renewalRoom, STANDARD_LOOP, sumPoints } from '@payoff/engine';
+import { renewalRoom, sumPoints } from '@payoff/engine';
 import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
 import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, givenKey, givenSince, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, givenKey, givenSince, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, firstChampionCommission, promotionProfile, HOME_TOWN, HOME_PROMOTION, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -105,6 +105,7 @@ import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, po
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
+import { homeNames } from './port-quinlan';
 import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airedBouts, airNote, airSlot, LOCAL_SLOT_LABEL, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -165,7 +166,7 @@ const LEGACY_DEV = (() => {
 })();
 /**
  * The style rules (D158, docs/STYLE-PLAN.md) are the game's rules since the style plan's acceptance test (step 5): every
- * new game starts under them: Harbor City's scenarios Feud-first, the sandbox's New Game offering the two choices, the
+ * new game starts under them: Port Quinlan's scenarios Feud-first, the sandbox's New Game offering the two choices, the
  * circuit's crowds. `?legacy` (or `payoff-dev = legacy`) starts a new game under the old rules, pay and style alike, for
  * development and testing. (`?style`, the old way in, is now the default and changes nothing.) A run keeps its own
  * rules either way (a Replay, a redraft or a rebuild inherits them).
@@ -1009,7 +1010,7 @@ function cardCrowdRange(d: CardsDecision, mine: Card): { lo: number; hi: number;
   const [lo, hi] = level() === 'easy' ? easyBand(sc.crowd) : [Math.round(sc.crowd.low), Math.round(sc.crowd.high)];
   return { lo, hi, nights: got.size, towns: Math.max(all.length, got.size), missing };
 }
-/** What a road forecast covers (audit A02): "5 nights", or "4 of 5 towns · No estimate yet for Harbor City". */
+/** What a road forecast covers (audit A02): "5 nights", or "4 of 5 towns · No estimate yet for Port Quinlan". */
 function roadCover(r: { nights: number; towns?: number; missing?: readonly string[] }): string {
   const gap = forecastGap(r.missing);
   return gap ? `${r.nights} of ${r.towns ?? r.nights} towns · ${gap}` : `${r.nights} ${r.nights === 1 ? 'night' : 'nights'}`;
@@ -1051,7 +1052,7 @@ function satPriceOf(o: Pick<OwnerDecisions, 'ticketPrice' | 'saturdayPrice'> | u
 }
 /**
  * The next Saturday show (D199), for the Saturday price's note: this week's, or the next big week's, with its town:
- * "This Saturday: Harbor City (4,000 seats)" or "Next Saturday show: Oct. 25 in Harbor City (4,000 seats)".
+ * "This Saturday: Port Quinlan (4,000 seats)" or "Next Saturday show: Oct. 25 in Port Quinlan (4,000 seats)".
  */
 function nextSaturday(): { week: number; town: Town } | null {
   const g = game!, now = g.world.week + 1;
@@ -1466,7 +1467,7 @@ function plannedWords(m: Pick<MatchBooking, 'plannedWinner' | 'finish' | 'minute
 const pairKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 /** The promotion's identity (D128 H1); older saves get the standard loop's profile. */
 const profile = () => promotionProfile(game?.world.promotion);
-/** "Harbor City Lamplight Classic" and "the Lamplight Classic", for the December tentpole. */
+/** "Port Quinlan Lamplight Classic" and "the Lamplight Classic", for the December tentpole. */
 const classic = () => profile().tentpoleName;
 /** One date on Home, whether the headliner is waiting for a pick or already chosen. */
 const classicDated = () => scorecard() ? classic() : `${classic()} · Week ${wkNo(classicWeek())} · ${nightLabel(classicWeek(), 'Sat')}`;
@@ -1676,7 +1677,7 @@ function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
   const s = checkSave(parsed, SAVE_ID);
   if (typeof s !== 'string') return withRecords(s);
   if (status.status !== 'rebuild') return s;
-  const r = rebuildSave(parsed as Record<string, unknown>);
+  const r = rebuildSave(homeNames(parsed as Record<string, unknown>));
   return typeof r === 'string' ? r : withRecords(r);
 }
 /**
@@ -3104,7 +3105,7 @@ function titleScreen(): HTMLElement[] {
             h('p', { class: 'note continue-what', id: 'continue-what' }, resumeDetail(saved.info))) : null,
           demo ? h('div', { class: 'menu-item lead demo-start' },
             !saved ? h('div', { class: 'demo-intro' },
-              h('p', {}, `You've taken over ${STANDARD_LOOP[0]!.name} Wrestling. Five towns depend on you to bring them a show every week.`),
+              h('p', {}, `You've taken over ${HOME_PROMOTION}. Five towns depend on you to bring them a show every week.`),
               h('p', {}, 'You have twelve weeks to build a rivalry, sell out Memorial Hall and settle the score at the Lamplight Classic.')) : null,
             h('button', { class: saved ? 'secondary' : 'primary', id: 'play-demo', onclick: playDemo }, ic('play', 16), `Play ${ROAD.title}`),
             !saved ? h('p', { class: 'demo-free' }, 'Free browser demo · No account required') : null,
@@ -3335,8 +3336,13 @@ function deleteRow(id: string): void {
 }
 /** A save's text with the name it's exported under, so an import comes back under the same name (D133). */
 function withName(text: string, name: string | null): string {
-  if (!name) return text;
-  try { return JSON.stringify({ ...(JSON.parse(text) as object), name }); } catch { return text; }
+  try {
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    // A direct download can precede the first load. Recovery exports keep the original bytes.
+    const save = homeNames(raw);
+    if (save !== raw && !['ok', 'rebuild'].includes(infoOf(raw).status)) return text;
+    return name ? JSON.stringify({ ...save, name }) : save === raw ? text : JSON.stringify(save);
+  } catch { return text; }
 }
 /** A parsed save without its launch stamp and award, so nothing in it can earn. */
 function unearned(parsed: unknown): unknown {
@@ -3618,7 +3624,7 @@ function noRoomPanel(): HTMLElement {
   return h('div', { class: 'stack', id: 'no-room', role: 'alert', tabindex: -1 },
     h('p', { class: 'error' }, NO_ROOM),
     h('div', { class: 'row' },
-      text && info ? h('button', { id: 'room-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, text, fileName(info!), (m) => { const el = document.getElementById('room-status'); if (el) el.textContent = m; }) }, 'Export your current game') : null,
+      text && info ? h('button', { id: 'room-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(text, null), fileName(info!), (m) => { const el = document.getElementById('room-status'); if (el) el.textContent = m; }) }, 'Export your current game') : null,
       h('button', { id: 'room-load', onclick: () => { roomShort = false; dialogFor = null; detourAsk = null; goLoad(); } }, 'Load Game')),
     h('p', { class: 'note', id: 'room-status', role: 'status' }, 'Nothing has been deleted. Export your game, or delete a save you no longer need from Load Game.'));
 }
@@ -4086,16 +4092,16 @@ function setupScreen(): HTMLElement[] {
  */
 const VENUE_W = 200;
 
-/** A scenario's scene on New Game (D154): the Harbor City arena with the Classic on its marquee, or an empty small hall. Snow on both. */
+/** A scenario's scene on New Game (D154): the Port Quinlan arena with the Classic on its marquee, or an empty small hall. Snow on both. */
 function scenarioScene(sc: ScenarioDef): string {
-  if (sc.id === CHANNEL_SIX.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE AIR', bill: 'CHANNEL 6', sign: true, width: 400, label: 'The Harbor City arena on a spring evening, its marquee announcing wrestling on Channel 6' });
-  if (sc.id === VACANT_BELT.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE VACANT', bill: 'WHO WILL WEAR IT', sign: true, width: 400, label: 'The Harbor City arena on a spring evening, its marquee asking who will wear the vacant title' });
-  if (sc.id === TV_BIDS.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE NETWORK?', bill: 'TWO OFFERS', sign: true, width: 400, label: 'The Harbor City arena on an autumn evening, its marquee asking whether the show goes to a network' });
-  if (sc.id === THREE_SATURDAYS.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'IN PERSON', bill: 'THREE SATURDAYS', sign: true, width: 400, label: 'The Harbor City arena on a summer evening, its marquee billing a national star in person for three Saturdays' });
-  if (sc.id === FIRST_CHAMPION.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE NIGHT', bill: 'CHAMPION CROWNED', sign: true, width: 400, label: 'The Harbor City arena on a spring evening, its marquee promising a champion crowned' });
+  if (sc.id === CHANNEL_SIX.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE AIR', bill: 'CHANNEL 6', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee announcing wrestling on Channel 6' });
+  if (sc.id === VACANT_BELT.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE VACANT', bill: 'WHO WILL WEAR IT', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee asking who will wear the vacant title' });
+  if (sc.id === TV_BIDS.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE NETWORK?', bill: 'TWO OFFERS', sign: true, width: 400, label: 'The Port Quinlan arena on an autumn evening, its marquee asking whether the show goes to a network' });
+  if (sc.id === THREE_SATURDAYS.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'IN PERSON', bill: 'THREE SATURDAYS', sign: true, width: 400, label: 'The Port Quinlan arena on a summer evening, its marquee billing a national star in person for three Saturdays' });
+  if (sc.id === FIRST_CHAMPION.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE NIGHT', bill: 'CHAMPION CROWNED', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee promising a champion crowned' });
   return sc.drafts
     ? smallHallSvg({ key: sc.id, width: 400, snow: true, label: 'A small cinder-block hall at dusk, one window lit, a board out front saying Opening Night' })
-    : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'LAMPLIGHT', bill: 'CLASSIC', sign: true, width: 400, snow: true, label: 'The Harbor City arena on a snowy night, the Lamplight Classic on its marquee' });
+    : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'LAMPLIGHT', bill: 'CLASSIC', sign: true, width: 400, snow: true, label: 'The Port Quinlan arena on a snowy night, the Lamplight Classic on its marquee' });
 }
 
 /**
@@ -6387,7 +6393,7 @@ function posterInfo(main?: readonly [string, string], result?: { line: string; s
   const p = profile(), end = calendarWeek(classicWeek());
   const home = townById(p.homeTownId);
   const d = bill ? fromIsoDay(bill.date) : null;
-  return { promotion: game!.world.promotion?.name ?? 'Harbor City Wrestling', short: p.shortName, town: homeTown(), event: classicShort().replace(/^the /, ''),
+  return { promotion: game!.world.promotion?.name ?? HOME_PROMOTION, short: p.shortName, town: homeTown(), event: classicShort().replace(/^the /, ''),
     date: d ? `${dayName(d)}, ${dateFull(d).replace(/, \d{4}$/, '')}` : `Saturday, ${end.monthName} · week ${end.weekOfYear}`,
     hall: bill ? bill.venue.name : `${homeTown()} · ${home ? home.capacity.toLocaleString('en-US') : ''} seats`, ...(main ? { main } : {}), ...(result ? { result } : {}) };
 }
@@ -6425,7 +6431,7 @@ function arenaPreview(): HTMLElement {
   const cap = 4000, houses: ReadonlyArray<[string, number]> = [['a', 0.38], ['b', 0.78], ['c', 1]];
   return h('section', { class: 'panel arena-preview', id: 'arena-preview', 'aria-labelledby': 'ap-title' },
     h('h2', { id: 'ap-title' }, 'The house you drew'),
-    h('p', { class: 'note' }, 'The same shot of the Harbor City arena with three houses. Which is the sellout? (Each is labelled for a screen reader.)'),
+    h('p', { class: 'note' }, 'The same shot of the Port Quinlan arena with three houses. Which is the sellout? (Each is labelled for a screen reader.)'),
     h('div', { class: 'ap-row' }, houses.map(([k, f]) => h('figure', { id: `ap-${k}`, 'data-fill': String(f) },
       raw(arenaInsideSvg({ key: `preview-${k}`, attendance: Math.round(cap * f), capacity: cap, label: `House ${k.toUpperCase()}: ${Math.round(f * 100)}% full` }), 'venue-pic pv-anim'),
       h('figcaption', { class: 'note' }, `House ${k.toUpperCase()}`)))),
@@ -9181,7 +9187,7 @@ function booksFile(): HTMLElement {
   const fullest = last.nights.filter((n) => n.capacity > 0).reduce<WeekReport['nights'][number] | null>((b, n) => (!b || n.attendance / n.capacity > b.attendance / b.capacity ? n : b), null);
   // One open ledger (I208): the promotion and the week at its head, the cash first, then the sections under rules.
   const head = h('header', { class: 'ledger-head' },
-    h('div', {}, h('p', { class: 'ledger-promo' }, g.world.promotion?.name ?? 'Harbor City Wrestling'), h('h2', { class: 'ledger-title' }, 'The Books')),
+    h('div', {}, h('p', { class: 'ledger-promo' }, g.world.promotion?.name ?? HOME_PROMOTION), h('h2', { class: 'ledger-title' }, 'The Books')),
     // The ledger is dated by the week its accounts close on, while the game's header shows the week being played (the review after I218).
     h('p', { class: 'ledger-week', id: 'ledger-week' }, closedWeek(last.week, !!calendarWeek(last.week).quietMonday, scorecard())));
   const figure = (id: string, label: string, value: Child, sub: Child, tone = '') =>
@@ -10617,7 +10623,7 @@ function beltIntro(): HTMLElement {
   const gone = sc.departed ? w.wrestlers[sc.departed] : undefined;
   const office = sc.departedTo;
   // The books, not a stock story (I245): each Saturday's price, house and gate, and what they add up to. A save from
-  // before the capacity was recorded reads Harbor City's hall.
+  // before the capacity was recorded reads Port Quinlan's hall.
   const hall = w.towns[0]?.capacity;
   const slip = (sc.slip ?? []).map((n) => (n.capacity === undefined && hall !== undefined ? { ...n, capacity: hall } : n));
   const { veteran, prospect } = beltMen();
@@ -11948,7 +11954,7 @@ function visitorSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerende
   const { id, a } = x, g = game!, now = g.world.week + 1, d = o.visitor ?? {};
   const put = (patch: Partial<VisitorDraft>) => set({ visitor: { ...d, ...patch } });
   // His fee at the price Saturday is actually charged (the effective Saturday price, not the road's).
-  // A full house at the hall of his next date, as the town picker has it (BACKLOG 95: the sheet priced Harbor City wherever he went).
+  // A full house at the hall of his next date, as the town picker has it (BACKLOG 95: the sheet priced Port Quinlan wherever he went).
   const hall = g.world.towns[0]!, satPrice = satDraftPrice(), dates = barsOf(THREE_SATURDAYS, g.world).dates, nextDate = dates.find((w) => w >= now);
   const nextHall = (nextDate === undefined ? undefined : g.world.towns[d.towns?.[nextDate] ?? g.world.saturdays?.find((s) => s.week === nextDate)?.townIndex ?? 0]) ?? hall;
   const fullGate = nextHall.capacity * satPrice;
@@ -14477,7 +14483,7 @@ function worldCard(c: WorldCard): HTMLElement {
  * A from-scratch sandbox is a company opened that run: founded that year, with no past.
  */
 function promotionCard(): HTMLElement {
-  const g = game!, w = g.world, p = profile(), promo = w.promotion, name = promo?.name ?? 'Harbor City Wrestling';
+  const g = game!, w = g.world, p = profile(), promo = w.promotion, name = promo?.name ?? HOME_PROMOTION;
   const openedWeek = g.run?.first ?? g.reports[0]?.week ?? w.week + 1;
   const co = companyOf(p, scorecard() ? { year: civilYear(calendarWeek(Math.max(1, openedWeek)).year), name } : null);
   const home = w.towns.find((t) => t.id === p.homeTownId) ?? w.towns[0];
@@ -14490,7 +14496,7 @@ function promotionCard(): HTMLElement {
         h('dl', { class: 'tf-fields', id: 'promo-fields' }, wcField('Founded', String(co.founded), 'promo-founded'), wcField('Home base', home?.name ?? '—', 'promo-home'), wcField('Colours', Cap(p.brand.label))))),
     wcSec('promo-history', co.newCompany ? 'The company' : 'The history', h('p', { class: 'tf-blurb' }, co.history)),
     wcSec('promo-known', 'Known for', h('p', { class: 'wc-known', id: 'promo-known-1' }, co.knownFor[0]), h('p', { class: 'tf-note', id: 'promo-known-2' }, co.knownFor[1])),
-    wcSec('promo-event', 'Signature event', h('p', {}, h('b', {}, p.tentpoleName), noClassic() ? ' · each December, past this run\'s end' : ' · each December, in Harbor City')),
+    wcSec('promo-event', 'Signature event', h('p', {}, h('b', {}, p.tentpoleName), noClassic() ? ' · each December, past this run\'s end' : ` · each December, in ${homeTown()}`)),
     territorySketch(),
     wcSec('promo-today', 'The office today', h('dl', { class: 'tf-fields tf-record' },
       wcField('Roster', promo ? `${promo.roster.length} under contract` : 'Out of business', 'promo-roster'),
@@ -14580,7 +14586,7 @@ function weekFile(week: number): HTMLElement {
 const cents2 = (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** The office's bank: the home town's trust company. */
 const payBank = () => `${homeTown()} Trust Company`;
-/** The circuit as the envelope writes it: "Harbor Circuit". */
+/** The circuit as the envelope writes it: "Tidewater Circuit". */
 const circuitWord = () => Cap(profile().circuitName.replace(/^the /i, ''));
 const weekEnding = (week: number) => dateShort(saturdayOf(week));
 /** What a payoff line says about its night: the main event, the Classic. */
@@ -14597,7 +14603,7 @@ const signature = () => raw('<svg viewBox="0 0 120 30" width="130" height="30" a
  * the guarantee (or the retainer), a payoff line for each night he worked and the total.
  */
 function payPaper(c: PayCheck): HTMLElement {
-  const g = game!, w = g.world.wrestlers[c.id], promo = g.world.promotion?.name ?? 'Harbor City Wrestling';
+  const g = game!, w = g.world.wrestlers[c.id], promo = g.world.promotion?.name ?? HOME_PROMOTION;
   const legal = w?.name ?? nameIn(g.world, c.id), billed = nameIn(g.world, c.id);
   const check = h('div', { class: 'pp-check', id: `check-${c.no}` },
     h('div', { class: 'pp-top' },
@@ -14671,7 +14677,7 @@ function billSource(week: number, kind: 'big' | 'tentpole', price: number, mainI
   const belt = titleOf(g.world);
   return {
     week, kind, townId: town.id, town: town.name, capacity: town.capacity, price,
-    promotion: g.world.promotion?.name ?? 'Harbor City Wrestling', short: profile().shortName, ...(kind === 'tentpole' ? { event: classic() } : {}),
+    promotion: g.world.promotion?.name ?? HOME_PROMOTION, short: profile().shortName, ...(kind === 'tentpole' ? { event: classic() } : {}),
     ...((sl) => (sl ? { slogan: sl } : {}))(runStyle() ? posterSlogan(runStyle()!) : null),
     name: (id) => nameIn(g.world, id),
     // A belt that has never had a champion bills its crowning (D168).
@@ -14765,7 +14771,7 @@ const cardFront = (c: PictureCard, cls = 'pc-card'): HTMLElement =>
 function cardBack(c: PictureCard): HTMLElement {
   const g = game!;
   return h('span', { class: 'pc-back', id: `pc-back-${c.no}`, style: `--pc-ink:${seriesInk(c.series)}` },
-    h('span', { class: 'pc-b-mast' }, `${g.world.promotion?.name ?? 'Harbor City Wrestling'} · Picture Card No. ${c.no}`),
+    h('span', { class: 'pc-b-mast' }, `${g.world.promotion?.name ?? HOME_PROMOTION} · Picture Card No. ${c.no}`),
     h('span', { class: 'pc-b-name' }, c.name),
     h('span', { class: 'pc-b-line' }, c.kind === 'champion' ? `${c.line} Champion` : c.line),
     h('span', { class: 'pc-b-bill' }, `${c.from} · ${c.height} · ${c.weight}`),
@@ -14811,7 +14817,7 @@ function billOfWeek(week: number): ShowBill | null {
   const night = r.nights.find((n) => n.kind !== 'loop');
   // An older save kept no price with the week: the night's gate over its house, to the nickel.
   const price = night && night.attendance > 0 ? Math.round(night.gate / night.attendance / 5) * 5 : g.world.promotion?.ticketPrice ?? 0;
-  return billFromReport(r, { date: isoDay(saturdayOf(week)), price, promotion: g.world.promotion?.name ?? 'Harbor City Wrestling', short: profile().shortName, ...(night?.kind === 'tentpole' ? { event: classic() } : {}) });
+  return billFromReport(r, { date: isoDay(saturdayOf(week)), price, promotion: g.world.promotion?.name ?? HOME_PROMOTION, short: profile().shortName, ...(night?.kind === 'tentpole' ? { event: classic() } : {}) });
 }
 function openShow(week: number, back: string): void {
   dialogFor = { kind: 'show', week, back };
@@ -14859,7 +14865,7 @@ function posterSheet(b: ShowBill): HTMLElement {
 /**
  * The Classic's deluxe bill (Show File slice 3): the wall poster's card, from the same bill, in the Classic's livery
  * (D151): cream type and aged gold on oxblood newsprint, the promotion on a gold band, the event's name in two lines,
- * then the night, the hall and the card by size, admission at the foot over Harbor City's skyline. No faces: the
+ * then the night, the hall and the card by size, admission at the foot over Port Quinlan's skyline. No faces: the
  * Classic's paper is set in type.
  */
 function deluxeSheet(b: ShowBill): HTMLElement {
@@ -15028,8 +15034,8 @@ function adSheet(b: ShowBill): HTMLElement {
     others ? h('p', { class: 'sf-ad-others', id: 'sf-ad-others' }, `and ${countWord(others)} other ${others === 1 ? 'bout' : 'bouts'}`) : null,
     main && b.bouts.length === 1 ? h('p', { class: 'sf-ad-others' }, 'Supporting bouts to be announced') : null];
   const foot = h('p', { class: 'sf-ad-foot' }, h('b', {}, `Admission ${admission(b.price)}`), h('span', {}, `Tickets at the box office, ${b.venue.street}`));
-  return h('figure', { class: `sf-ad-clip${classicNight ? ' classic' : ''}`, id: 'sf-ad', 'aria-label': `${paperName(game!.world.towns[0]?.name ?? 'Harbor City')} ad, ${dayName(thu)}, ${dateFull(thu)}` },
-    h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? 'Harbor City'), h('span', { id: 'sf-ad-date' }, `${dayName(thu)}, ${dateFull(thu)}`)),
+  return h('figure', { class: `sf-ad-clip${classicNight ? ' classic' : ''}`, id: 'sf-ad', 'aria-label': `${paperName(game!.world.towns[0]?.name ?? HOME_TOWN)} ad, ${dayName(thu)}, ${dateFull(thu)}` },
+    h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? HOME_TOWN), h('span', { id: 'sf-ad-date' }, `${dayName(thu)}, ${dateFull(thu)}`)),
     h('div', { class: 'sf-ad' },
       classicNight
         ? [h('p', { class: 'sf-ad-presents' }, `${b.promotion} presents`), h('p', { class: 'sf-ad-band' }, b.event ?? classic()),
@@ -15188,7 +15194,7 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
   const ids = f ? f.m.ids ?? [idByName(f.m.a), idByName(f.m.b)] : null;
   const sun = morningAfter(r.week);
   return h('figure', { class: 'sf-clip', id: 'sf-clip' },
-    h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? 'Harbor City'), h('span', {}, `${dayName(sun)}, ${dateFull(sun)}`)),
+    h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? HOME_TOWN), h('span', {}, `${dayName(sun)}, ${dateFull(sun)}`)),
     h('p', { class: 'sf-clip-head' }, frontHeadline(r)),
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f!.m.a} and ${f!.m.b}`), 'sf-clip-pic') : null,
@@ -16255,7 +16261,7 @@ function callLeadView(r: WeekReport, id: string, part: 'all' | 'lead' | 'next' =
   return h('div', { class: 'call-lead', id }, r.call.lead.map((l, k) => h('p', { class: k ? 'note' : 'call-lead-first' }, k ? l : h('b', {}, l))), next);
 }
 function frontPage(r: WeekReport): HTMLElement {
-  const home = game!.world.towns[0]?.name ?? 'Harbor City';
+  const home = game!.world.towns[0]?.name ?? HOME_TOWN;
   const big = r.nights.find((n) => n.kind !== 'loop');
   const papers = mailOf(r).filter((it) => it.channel === 'sports_page');
   const net = r.cashAfter - r.cashBefore;
@@ -16712,7 +16718,7 @@ function satEnd(): HTMLElement[] {
           over != null ? [h('b', { class: `num ${met('money') ? 'good' : ''}` }, cashCell(over).text), h('span', { class: 'note num' }, `against three sellouts · ${amount(x.money)} wanted`)] : h('span', { class: 'note' }, rows.money)),
         h('div', { id: 'end-final' }, h('span', { class: 'label' }, 'The Saturday after'), final ? [h('b', { class: 'num' }, final.attendance.toLocaleString('en-US')), h('span', { class: 'note num' }, `in ${final.town}, ${dollars(final.gate)}`)] : h('span', { class: 'note' }, final === null ? 'Not run' : 'Record unavailable')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(sc.startCash)}`))) : null,
-      final ? ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'end-courier' }, h('b', {}, `${paperName(g.world.towns[0]?.name ?? 'Harbor City')}: `), x) : null))(visitorCourier(x.endWeek, final.town, final.attendance)) : null,
+      final ? ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'end-courier' }, h('b', {}, `${paperName(g.world.towns[0]?.name ?? HOME_TOWN)}: `), x) : null))(visitorCourier(x.endWeek, final.town, final.attendance)) : null,
       dates.length ? h('h3', { id: 'end-dates-title' }, 'The accountant\'s settlement of the tour dates') : null,
       dates.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-books', id: 'end-dates', 'aria-labelledby': 'end-dates-title' },
         h('tr', {}, h('th', {}, 'Date'), h('th', {}, 'Town'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Visitor’s cut'), h('th', { class: 'r' }, 'Office net')),
@@ -17122,7 +17128,7 @@ function listingsClip(id: string, week?: number): HTMLElement | null {
   const rows = listings({ start, minutes: net ? net.slot.minutes : LOCAL_SLOT.minutes }, { title: 'Wrestling', note });
   const sat = nightDate(e.week, 'Sat');
   return h('figure', { class: 'sf-clip tv-listings', id },
-    h('p', { class: 'sf-clip-mast' }, paperName(w.towns[0]?.name ?? 'Harbor City'), h('span', {}, `${dayName(sat)}, ${dateFull(sat)}`)),
+    h('p', { class: 'sf-clip-mast' }, paperName(w.towns[0]?.name ?? HOME_TOWN), h('span', {}, `${dayName(sat)}, ${dateFull(sat)}`)),
     h('p', { class: 'sf-clip-head' }, `Television · ${st.callSign}`),
     h('figcaption', {}, `${st.name}${net ? `, for ${net.name}` : ''}. Saturday evening.`),
     h('table', {}, rows.map((r) => h('tr', { class: r.ours ? 'ours' : '' }, h('td', { class: 't' }, r.time), h('td', {}, r.title, r.note ? h('span', { class: 'ln' }, r.note) : null)))));

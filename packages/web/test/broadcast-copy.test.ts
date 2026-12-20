@@ -39,11 +39,11 @@ describe('the broadcast desk', () => {
     expect(reachText({ low: 19, high: 19 }, null)).toBe('19.0');
   });
   it('a station goes out live on the loop night; a network airs in its slot, filmed on the loop night (the TV audit)', () => {
-    expect(airNote(null, 'Monday', 'Harbor City')).toBe('Live Monday from Harbor City');
-    expect(airNote('Saturday 7:00–8:00 p.m.', 'Monday', 'Harbor City')).toBe('Filmed Monday in Harbor City for Saturday 7:00–8:00 p.m.');
+    expect(airNote(null, 'Monday', 'Port Quinlan')).toBe('Live Monday from Port Quinlan');
+    expect(airNote('Saturday 7:00–8:00 p.m.', 'Monday', 'Port Quinlan')).toBe('Filmed Monday in Port Quinlan for Saturday 7:00–8:00 p.m.');
     expect(airNote('Saturday 11:00–11:30 p.m.', 'Tuesday', null)).toBe('Filmed Tuesday for Saturday 11:00–11:30 p.m.');
-    expect(airNote(null, 'Mon', 'Harbor City')).toBe('Live Mon from Harbor City');
-    expect(airNote('Saturday 7:00–8:00 p.m.', 'Mon', 'Harbor City')).toBe('Filmed Mon in Harbor City for Saturday 7:00–8:00 p.m.');
+    expect(airNote(null, 'Mon', 'Port Quinlan')).toBe('Live Mon from Port Quinlan');
+    expect(airNote('Saturday 7:00–8:00 p.m.', 'Mon', 'Port Quinlan')).toBe('Filmed Mon in Port Quinlan for Saturday 7:00–8:00 p.m.');
   });
   it('the counter week\'s target: gone after an outright accept, "your counter" only with one out (the TV audit)', () => {
     expect(counterTarget({ recordWeek: false, accepted: false, counterOut: true }, 22.5)).toBeNull();

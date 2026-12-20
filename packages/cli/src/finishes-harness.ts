@@ -133,7 +133,7 @@ export function finishesReport(runs: readonly FinishesRun[], seeds: readonly num
   const f = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
   const lines = [
     '# sim finishes: falls, draws and stipulations (D207)', '',
-    `Seeds ${seeds[0]}–${seeds.at(-1)} (${seeds.length}); engine ${ENGINE_VERSION}. Each seed is a new sandbox year (a new game's rules: Harbor City's style, the premise, town, style-fit and settled rules, the hall and admission rules; the office's draft), the booker booking every card, played without the finishes rules and with them from the same start.`, '',
+    `Seeds ${seeds[0]}–${seeds.at(-1)} (${seeds.length}); engine ${ENGINE_VERSION}. Each seed is a new sandbox year (a new game's rules: Port Quinlan's style, the premise, town, style-fit and settled rules, the hall and admission rules; the office's draft), the booker booking every card, played without the finishes rules and with them from the same start.`, '',
     `The booker's habits: P_DRAW ${P_DRAW} between men within ${100 * DRAW_EVEN_SHARE}% of each other's Star Power, P_TITLE_DRAW ${f(P_TITLE_DRAW, 3)}, P_FALLS ${P_FALLS}, P_SWEEP ${P_SWEEP}, P_FALL_APIECE ${P_FALL_APIECE}, P_STIP ${P_STIP}, loser leaves town never on the roster's top ${LLT_KEEP_TOP} Star Powers. The rules: SWEEP_STARS ${SWEEP_STARS}, SWEEP_TRANSFER ${SWEEP_TRANSFER}, PACED_STAMINA ${PACED_STAMINA}.`, '',
     '`pnpm sim finishes --seeds ' + `${seeds[0]}-${seeds.at(-1)}` + (setup.length ? ` --setup ${setup[0]}-${setup.at(-1)}` : '') + '` (packages/cli/src/finishes-harness.ts).', '',
     `**${passed ? 'Passed' : 'Failed'}.**`, '',

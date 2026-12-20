@@ -5,15 +5,15 @@ import type { YearReview } from '../src/year';
 
 const review = (year: number, over: Partial<YearReview> = {}): YearReview => ({
   year, weeks: 52, first: (year - 1) * 52 + 1, last: year * 52, cashStart: 0, cashEnd: 1_234_500 * year, gate: 0, best: null, crowd: null,
-  classic: { week: year * 52 - 2, town: 'Harbor City', attendance: 4200, capacity: 5000, main: { week: year * 52 - 2, a: 'Rex Tanner', b: 'Mick Doyle', winner: 'Rex Tanner', finish: 'clean', official: 3.5, blowoff: true } },
+  classic: { week: year * 52 - 2, town: 'Port Quinlan', attendance: 4200, capacity: 5000, main: { week: year * 52 - 2, a: 'Rex Tanner', b: 'Mick Doyle', winner: 'Rex Tanner', finish: 'clean', official: 3.5, blowoff: true } },
   blowoffs: 0, apart: 0, plans: [], folded: false, profit: null, prestige: null, ...over,
 });
 const eight = Array.from({ length: 8 }, (_, i) => review(i + 1));
 
 describe('closeLines', () => {
   it('a finished promotion: its name, January 1, 1960 and a line for each of eight years', () => {
-    const c = closeLines({ name: 'Harbor City Wrestling', reviews: eight, winsSince: [] });
-    expect(c.title).toBe('Harbor City Wrestling');
+    const c = closeLines({ name: 'Port Quinlan Wrestling', reviews: eight, winsSince: [] });
+    expect(c.title).toBe('Port Quinlan Wrestling');
     expect(c.dateLine).toBe('January 1, 1960');
     expect(c.years).toHaveLength(8);
     expect(c.years[0]).toMatch(/^1952 · cash \$12,345 · the Classic: Rex Tanner vs Mick Doyle · 4,200 of 5,000 · champion none$/);
@@ -33,8 +33,8 @@ describe('closeLines', () => {
     expect(c.years[0]).not.toContain('-');
   });
   it('a fold: the title carries the civil month of the fold week, years run to the last closed year', () => {
-    const c = closeLines({ name: 'Harbor City Wrestling', reviews: [review(1)], folded: { week: 70 }, winsSince: [] });
-    expect(c.title).toBe('Harbor City Wrestling closed its doors in May 1953');
+    const c = closeLines({ name: 'Port Quinlan Wrestling', reviews: [review(1)], folded: { week: 70 }, winsSince: [] });
+    expect(c.title).toBe('Port Quinlan Wrestling closed its doors in May 1953');
     expect(c.years).toHaveLength(1);
     expect(c.dateLine).toBe('May 2, 1953');
   });

@@ -1,6 +1,6 @@
 /**
  * The world cards' authored words (D161 second slice, `docs/PROFILES-PLAN.md`): the promotion's "Known for", the
- * sandbox's own company, and the Harbor Circuit's five buildings, each with the one detail a fan would remember and a
+ * sandbox's own company, and the Tidewater Circuit's five buildings, each with the one detail a fan would remember and a
  * line for its stop on the route. Display data only: nothing simulated reads it, and nothing here draws from a game
  * stream. Lines are grounded in what the game knows (the building's size, its town, its night); none claims a crowd
  * rewards something the simulation doesn't model. Pure, tested directly.
@@ -13,7 +13,7 @@ export interface Building { detail: string; passage: string; stop: string }
 /** Keep the town on the route when it isn't part of the building's name. */
 export const townPrefix = (town: string, venue: string): string => venue.includes(town) ? '' : `${town} · `;
 
-/** The Harbor Circuit's five buildings, by their stable town IDs (the names and streets are `VENUES` in bill.ts). */
+/** The Tidewater Circuit's five buildings, by their stable town IDs (the names and streets are `VENUES` in bill.ts). */
 export const BUILDINGS: Readonly<Record<string, Building>> = Object.freeze({
   'T-A': {
     detail: 'The marquee over Water Street, and a balcony that hangs over the ring.',
@@ -42,7 +42,7 @@ export const BUILDINGS: Readonly<Record<string, Building>> = Object.freeze({
   },
 });
 
-/** A town's building card; a town off the Harbor Circuit gets a plain one from its size. */
+/** A town's building card; a town off the Tidewater Circuit gets a plain one from its size. */
 export function buildingOf(townId: string | undefined, town: string, capacity: number): Building {
   const b = townId ? BUILDINGS[townId] : undefined;
   if (b) return b;
@@ -57,7 +57,7 @@ export function buildingOf(townId: string | undefined, town: string, capacity: n
 export interface CompanyCard { profile: PromotionProfile; knownFor: [string, string]; founded: number; history: string; newCompany: boolean }
 
 /**
- * The promotion's card: Harbor City Wrestling's 1946 history in every scenario that inherits it, and in a from-scratch
+ * The promotion's card: Port Quinlan Wrestling's 1946 history in every scenario that inherits it, and in a from-scratch
  * sandbox the company opened that run (D161): founded the year it opened, no past, the same circuit and buildings.
  */
 export function companyOf(profile: PromotionProfile, opened: { year: number; name: string } | null): CompanyCard {

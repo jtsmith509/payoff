@@ -8,7 +8,7 @@ import { FIRST_CHAMPION_WINDOW } from '@payoff/engine';
 import { beltLetter, deskLetters, emptyDeskLine, inboxGroups, letterSeen, replyStamp, type DeskInput } from '../src/desk-letters';
 
 const base: DeskInput = {
-  date: 'March 3, 1952', stampDate: 'Mar. 3', booker: 'Stan Colter', promoter: 'The promoter', office: 'Harbor City Wrestling',
+  date: 'March 3, 1952', stampDate: 'Mar. 3', booker: 'Stan Colter', promoter: 'The promoter', office: 'Port Quinlan Wrestling',
   renewals: [], refusals: [], underpaid: [], prices: null,
 };
 const x = (o: Partial<DeskInput>): DeskInput => ({ ...base, ...o });
@@ -127,7 +127,7 @@ describe('inboxGroups', () => {
 });
 
 describe('the belt letter as an invitation (Ringside A04)', () => {
-  const o = { window: FIRST_CHAMPION_WINDOW, earned: false, filed: false, town: 'Harbor City' };
+  const o = { window: FIRST_CHAMPION_WINDOW, earned: false, filed: false, town: 'Port Quinlan' };
   const renewal = () => deskLetters(x({ renewals: [{ key: 'renewal:k2', name: 'B', answer: null, pending: true }] }))[0]!;
   it('the belt letter is an invitation, never under Needs your answer', () => {
     const belt = beltLetter({ ...o, week: 10 })!;
@@ -161,14 +161,14 @@ describe('emptyDeskLine', () => {
 });
 
 describe('beltLetter (Promotion Mode, Task 7)', () => {
-  const o = { window: FIRST_CHAMPION_WINDOW, earned: false, filed: false, town: 'Harbor City' };
+  const o = { window: FIRST_CHAMPION_WINDOW, earned: false, filed: false, town: 'Port Quinlan' };
   it('week 2: the fixed words and both actions', () => {
     const l = beltLetter({ ...o, week: 2 })!;
     expect(l).toMatchObject({ key: 'belt', kind: 'belt', waiting: true, owed: false, stamp: null });
-    expect(l.heading).toBe('A belt for Harbor City?');
+    expect(l.heading).toBe('A belt for Port Quinlan?');
     expect(l.body).toBe('Stan has sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.');
     expect(l.actions).toEqual([{ id: 'play', label: 'Play The First Champion · 12 weeks' }, { id: 'carry', label: 'Carry on' }]);
-    expect(l.paper).toMatchObject({ kind: 'memo', re: 'A belt for Harbor City?', paragraphs: [l.body] });
+    expect(l.paper).toMatchObject({ kind: 'memo', re: 'A belt for Port Quinlan?', paragraphs: [l.body] });
   });
   it('the town is the promotion\'s, not a literal', () => {
     expect(beltLetter({ ...o, week: 2, town: 'Port Alder' })!.heading).toBe('A belt for Port Alder?');

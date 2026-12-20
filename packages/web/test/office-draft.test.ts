@@ -42,12 +42,12 @@ describe('the office\'s talent advice', () => {
 describe('an Office answer the owner changed', () => {
   // Built in the same key order the page's answer builder uses, so equal answers print the same.
   const base = { ticketPrice: 150, hire: null, release: null };
-  const belt = { name: 'Harbor City Heavyweight Championship', crowning: 21 };
+  const belt = { name: 'Port Quinlan Heavyweight Championship', crowning: 21 };
   it('counts a belt chosen at the Office as an edit', () => {
     expect(officeEdited({ ...base, commission: belt }, { ...base }, false)).toBe(true);
   });
   it('counts a renamed belt as an edit', () => {
-    expect(officeEdited({ ...base, commission: belt }, { ...base, commission: { ...belt, name: 'Harbor City Championship' } }, false)).toBe(true);
+    expect(officeEdited({ ...base, commission: belt }, { ...base, commission: { ...belt, name: 'Port Quinlan Championship' } }, false)).toBe(true);
   });
   it('counts the Saturday price, the visitor and the bids as edits', () => {
     expect(officeEdited({ ...base, saturdayPrice: 200 }, { ...base, saturdayPrice: 150 }, false)).toBe(true);

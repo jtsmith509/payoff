@@ -1,5 +1,5 @@
 /**
- * Three Saturdays (D192): the takeover in Harbor City at week 23 with the champion, an authored prospect and the
+ * Three Saturdays (D192): the takeover in Port Quinlan at week 23 with the champion, an authored prospect and the
  * visiting star; his three dates and the Saturday after he leaves; the judge's three endings.
  */
 import { describe, expect, it } from 'vitest';
@@ -23,7 +23,7 @@ const playOut = (world: World, endWeek: number, hooks: SimHooks = DEFAULT_HOOKS)
 describe('Three Saturdays (D192)', () => {
   const { world, scenario } = start(1);
   const v = scenario.visitor!;
-  it('hands over Harbor City before week 23 with the champion, the prospect and the visiting star', () => {
+  it('hands over Port Quinlan before week 23 with the champion, the prospect and the visiting star', () => {
     expect(world.week).toBe(THREE_SATURDAYS.startWeek - 1);
     expect(scenario).toMatchObject({ id: 'three-saturdays', startWeek: 23, endWeek: 28 });
     expect(world.promotion!.title!.holder).toBe(scenario.champion);
@@ -33,7 +33,7 @@ describe('Three Saturdays (D192)', () => {
     expect(world.wrestlers[v]!.starPower).toBeGreaterThan(Math.max(...others));
     expect(world.wrestlers[v]!.attraction).toMatchObject({ from: 25, to: 27, dates: 3, deal: THREE_SATURDAYS.deal, counter: THREE_SATURDAYS.counter, manager: THREE_SATURDAYS.manager });
     expect(world.wrestlers[v]!.deal).toBeUndefined();
-    // The money ending's line: one full Harbor City house at the takeover's price, after the payoffs and the rent.
+    // The money ending's line: one full Port Quinlan house at the takeover's price, after the payoffs and the rent.
     expect(scenario.without).toBeGreaterThan(0);
     expect(scenario.without).toBeLessThan(world.towns[0]!.capacity * world.promotion!.ticketPrice);
     expect(scenario.takeoverStarPower![scenario.prospect!]).toBe(world.wrestlers[scenario.prospect!]!.starPower);

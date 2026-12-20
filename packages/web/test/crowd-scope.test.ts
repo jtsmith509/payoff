@@ -13,10 +13,10 @@ describe('roadChip (the 0.66.0 playtest (proposal A))', () => {
     expect(roadChip({ kind: 'range', lo: 4000, hi: 4000, nights: 4 }).value).toBe('4,000 paid');
   });
   it('an incomplete week names the towns it covers and the gap (audit A02)', () => {
-    expect(roadChip({ kind: 'range', lo: 1910, hi: 2780, nights: 4, towns: 5, missing: ['Harbor City'] }))
-      .toEqual({ label: 'Forecast for 4 of 5 towns', value: '1,910–2,780 paid', gap: 'No estimate yet for Harbor City' });
-    expect(roadChip({ kind: 'range', lo: 900, hi: 1300, nights: 3, towns: 5, missing: ['Harbor City', 'Lone Pine'] }).gap)
-      .toBe('No estimate yet for Harbor City and Lone Pine');
+    expect(roadChip({ kind: 'range', lo: 1910, hi: 2780, nights: 4, towns: 5, missing: ['Port Quinlan'] }))
+      .toEqual({ label: 'Forecast for 4 of 5 towns', value: '1,910–2,780 paid', gap: 'No estimate yet for Port Quinlan' });
+    expect(roadChip({ kind: 'range', lo: 900, hi: 1300, nights: 3, towns: 5, missing: ['Port Quinlan', 'Lone Pine'] }).gap)
+      .toBe('No estimate yet for Port Quinlan and Lone Pine');
   });
   it('words (Hard) pass through', () => {
     expect(roadChip({ kind: 'words', text: 'A bigger draw than his card' })).toEqual({ label: 'Forecast', value: 'A bigger draw than his card' });

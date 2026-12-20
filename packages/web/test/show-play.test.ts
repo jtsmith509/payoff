@@ -458,7 +458,7 @@ describe('the Regulars in the player', () => {
     ],
   };
   const two: ShowPlan = { bouts: [covered, { ...bout(1, 1), index: 1 }] };
-  const slipOpts = (o: Partial<PlayOpts> = {}) => opts({ plan: two, matches: [falls], slipHead: { promotion: 'Harbor City Wrestling', edition: 'SATURDAY • 1952' }, ...o });
+  const slipOpts = (o: Partial<PlayOpts> = {}) => opts({ plan: two, matches: [falls], slipHead: { promotion: 'Port Quinlan Wrestling', edition: 'SATURDAY • 1952' }, ...o });
   const find = (e: El, pred: (x: El) => boolean): El | null => { if (pred(e)) return e; for (const k of e.children) { const r = find(k, pred); if (r) return r; } return null; };
   const cell = (doc: Doc, who: string, fall: string) => find(id(doc, 'ms-slip'), (x) => x.attrs['data-fall'] === fall && x.parent?.attrs['data-who'] === who)!;
   const t0 = OPEN_MS; // the first frame starts here
@@ -524,7 +524,7 @@ describe('the Regulars in the player', () => {
     playShow(root as unknown as HTMLElement, o);
     await vi.advanceTimersByTimeAsync(t0 + 1);
     expect(find(id(doc, 'ms-slip'), (x) => x.text === 'Best two falls in three')).toBeTruthy();
-    expect(find(id(doc, 'ms-slip'), (x) => x.text === 'Harbor City Wrestling')).toBeTruthy();
+    expect(find(id(doc, 'ms-slip'), (x) => x.text === 'Port Quinlan Wrestling')).toBeTruthy();
     expect(id(doc, 'ms-slip-standing').text).toBe('No falls yet');
     expect(cell(doc, idB, '1').text).toBe('');
     await vi.advanceTimersByTimeAsync(reactAt + COVER.pencil - t0);

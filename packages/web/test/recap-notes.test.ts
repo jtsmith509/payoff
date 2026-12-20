@@ -5,7 +5,7 @@ import { audienceText, recapNotes, type RecapWeek } from '../src/recap-notes';
 const week = (x: Partial<RecapWeek> = {}): RecapWeek => ({ nights: [], feudsEnded: [], cancelled: [], ...x });
 const bout = (a: string, b: string) => ({ a, b, winner: a, finish: 'clean', stars: 2.5, decisive: true });
 const ep = (x: Partial<NonNullable<NonNullable<RecapWeek['tv']>['episode']>> = {}) => ({
-  day: 'Mon', town: 'Harbor City', pickedBy: 'booker' as const, bout: bout('Sid Tully', 'The Midnight Condor'), interview: null, audience: 18, production: 60000, rights: 140000, ...x });
+  day: 'Mon', town: 'Port Quinlan', pickedBy: 'booker' as const, bout: bout('Sid Tully', 'The Midnight Condor'), interview: null, audience: 18, production: 60000, rights: 140000, ...x });
 
 describe('Play Ahead\'s notes for a skipped week (Version 225: it said nothing of the TV market)', () => {
   it('keeps the notes it gave before: broken finishes, ended feuds, cancellations, titles, plans', () => {

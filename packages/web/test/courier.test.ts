@@ -4,7 +4,7 @@ import type { MatchLine, NightLine } from '../src/report';
 
 const top: MatchLine = { id: 'card-6', slot: 'main', a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', finish: 'dq', minutes: 15,
   ids: ['L', 'R'], winnerId: 'L', blowoff: false, critic: 2.5, official: 3, broken: false };
-const towns = ['Harbor City', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'];
+const towns = ['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'];
 const nights: NightLine[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day, i) => {
   const attendance = [4000, 1308, 800, 398, 142][i]!;
   return { day, kind: 'loop', town: towns[i]!, capacity: [4000, 2400, 1600, 1200, 600][i]!, attendance, gate: 225 * attendance, matches: [{ ...top }] };
@@ -13,7 +13,7 @@ const changed = (patch: Partial<MatchLine>) => nights.map((n, i) => i === 2 ? { 
 
 describe('the Courier reads each night on the bill', () => {
   it('names the disqualified wrestler and contrasts the real houses, with separate business and critic figures', () => {
-    expect(loopLead(nights)).toEqual({ headline: 'Rourke disqualified five nights running', lead: 'Lefty Logan took the whole series. All 4,000 seats were full in Harbor City, but only 142 fans came out in Lone Pine.' });
+    expect(loopLead(nights)).toEqual({ headline: 'Rourke disqualified five nights running', lead: 'Lefty Logan took the whole series. All 4,000 seats were full in Port Quinlan, but only 142 fans came out in Lone Pine.' });
     expect(seriesOf(nights)?.critic).toBe('Critic · 2.5 stars on average');
     expect(business(nights, 61600)).toBe('6,648 paid · $14,958 gate · +$616 net');
     expect(business(nights, -1)).toContain('−$0.01 net');
