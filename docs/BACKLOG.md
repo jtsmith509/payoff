@@ -1364,9 +1364,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 117. Booking review
 
-**Status:** Review 00 shipped in Version 250 (I383) and Review 01 in Version 251 (I384). Keep the review numbers when referring to individual items.
+**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384) and Review 02 in Version 252 (I385). Keep the review numbers when referring to individual items.
 
-**Open:** See [Reviews 02–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
+**Open:** See [Reviews 03–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
 
 ### Review 00. Replace Harbor City and Harbor City Wrestling
 
@@ -1382,6 +1382,14 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 
 **Status:** Shipped in Version 251 (I384). The public cover introduces Port Quinlan Wrestling, the five towns, twelve weeks and the Lamplight Classic. Play Road to December stays beside Continue with the optional first-week guide. See the [design](superpowers/specs/2026-12-20-demo-title-design.md).
 
-**Open:** None for the cover. The opening booking decision belongs to Review 02.
+**Open:** None for the cover. See Review 02 for the opening booking decision.
 
 **Checks:** Browser checks 110, 320 and 380–381 cover the introduction, both palettes, phone and desktop layouts, guide, story replacement, backup recovery, promotions and unfinished drafts.
+
+### Review 02. Make the first meaningful decision a wrestling decision
+
+**Status:** Shipped in Version 252 (I385). Every fresh Play Road to December start opens with Stan's main event. The player can call the finish, change the pairing, book every bout or open the Office. One review covers the card, admission and December spending. The Courier follows the call across the tour. The guide adds coaching only. See the [design](superpowers/specs/2026-12-20-demo-opening-design.md).
+
+**Open:** None for the demo opening. Review 03 covers recurring wrestler introductions throughout the game. Review 06 covers further coaching.
+
+**Checks:** `save.test.ts` and browser checks 320, 380 and 382–386 cover fresh and repeat starts, both guide settings, editing, delegation, conflicts, restoring the week and parity with New Game. Keep both October 25 variants under 100.
