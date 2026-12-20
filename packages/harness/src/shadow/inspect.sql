@@ -48,4 +48,3 @@ SELECT j.value ->> '$.account' AS report, j.value ->> '$.finding' AS hypothetica
 FROM evidence e, json_each(e.body,'$.beliefs') j
 WHERE e.kind = 'source' AND e.type = 'ownerPolicy'
 ORDER BY j.key;
-

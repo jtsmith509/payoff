@@ -35,3 +35,17 @@ The P1 tables are `format`, `ops`, `points` and `evidence`. The trial uses manif
 
 This is a native capture proof. It does not implement the V4.2 physical schema, migrate saves, measure browser reliability or certify the full P2 exit. No UI was rendered. Manual edits, changed offers, delegation, AI handoff, Play Ahead, terminal stops, alternate sanctions, amendments, careers with overlapping restrictions and other worlds require separate studies. The recording is intentionally rich in duplicate context. Do not extrapolate the file size to a production career.
 
+## Reference result for this slice
+
+The unmodified and instrumented careers agreed across 83 session calls, including 57 decision pauses. Both copies restored 1,612 events, 1,340 facts, 2,341 postings, 11 routing rows, 57 actions and 27 case observations. The opening and 26 weekly records bring the evidence count to 5,415. All 1,376 ordered booker pair entries survived. Views are rebuilt from scratch at all seven cutoffs for each of six audiences.
+
+| Source | What this run proved |
+| --- | --- |
+| E650, E940, E941 | C0034 entered the world in week 11 and signed deal C0034/1 in week 16. |
+| E1250, E1251 | The owner called the bluff. The 255,707.5-cent forecast and the unpaid 55,775-cent offer remain separate. |
+| E1290 through E1292 | A forced finish overrode Shadow’s ordinary cooperative choice. One match and one deviation refer to the same bout. |
+| E1298 | An outside office reported Shadow reliable. The owner’s two hypothetical findings never became actual reports. |
+| E1310, E1311, L1972 | One accepted plan caused the four-week term and recovery. The same queued charge reached the single −137,154-cent debit. |
+| E1541, E1551 | The zero counter in week 25 still accompanied suspended status. Clearance and the first real appearance are distinct records in week 26. |
+
+The next candidate is the separate WH04 five-date tour with a failed substitution. It would challenge identity across a partial cancellation, two credits for a single result and omissions on later dates. No such case qualifies on the strength of this run.
