@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–03 have decisions recorded. Next up is the opening strategy in Review 04. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–04 have decisions recorded. Next up is campaign goals in Review 05. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1007,11 +1007,21 @@ On later bookings, show a shorter update only when something significant has cha
 
 ### Review 04. Give new players a recommended opening strategy
 
-**Status:** Raised. See 91 and the opening note in I283.
+**Status:** Accepted. Stan Colter sends a Booker's Report at takeover and at the start of each subsequent calendar month, with urgent correspondence between reports when a significant development needs immediate attention. Implementation is pending. See 91 and I283. Coordinate with Reviews 02, 05 and 29.
 
-Have Stan identify the strongest draw, a promising feud, a financial concern and a possible direction for the next major event. Link each observation to the relevant decision. Keep advice brief and retire it when circumstances change.
+Use a dated note from Stan in the existing correspondence system. Keep it available from Home and in the Inbox for later reading. Let the player dismiss it and go straight to booking. In the demo, the opening report must leave the main-event finish as the first decision. A takeover at the beginning of a month counts as that month's report.
 
-**Open:** Check the advice after the player changes the headliner or releases a suggested wrestler. A resolved concern should disappear and a stale link should never lead to an unavailable action.
+At takeover, draw three to five brief observations from the actual promotion. Cover the strongest attraction, a promising feud, a financial concern and a possible direction for the next major event where the evidence supports them. Link each observation to the relevant wrestler, feud, card or financial decision. Use Stan's judgment and the information available to the office. Keep all decisions in the player's hands.
+
+At each new month, summarize what changed and what deserves attention next. Keep quiet months short. Send an urgent letter only when waiting until the next report could cost the player an opportunity or jeopardize a plan, such as a headliner becoming unavailable before a major show. Use an existing letter for the same issue where possible. Avoid repeated warnings unless the facts change. Retain dated reports as history, retire resolved advice and disable obsolete actions.
+
+**Difficulty proposal for review.** Keep the schedule and important deadlines consistent. Vary how much help Stan gives within the game's existing information rules.
+
+- **Easy** — Recommend a specific action, explain the tradeoff and show available forecasts and costs.
+- **Normal** — Describe the options and risks using staff estimates and ranges. Let the player weigh the alternatives.
+- **Hard** — Give a brief judgment grounded in known events, grades and observations. Leave the solution to the player and keep hidden forecasts and estimates private.
+
+**Open:** Confirm the level of guidance on each difficulty. Test takeover on and between month boundaries, a quiet month, Play Ahead across a month change, an urgent development and saving and reloading. Verify that reports arrive once, that no alert delays the opening booking decision and that replacing a headliner or releasing a suggested wrestler leaves no stale action.
 
 ### Review 05. Make campaign victory conditions permanently accessible
 
