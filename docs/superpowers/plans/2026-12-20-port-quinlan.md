@@ -24,7 +24,7 @@ Work on port-quinlan-250 from ec0d52e. Track tasks with checkboxes.
 ### Task 3. Verify and release
 
 - [x] Record I383 and Review 00. Leave other reviews on the active booking-review branch. Review the diff and commit named files.
-- [ ] Run pnpm check and the full pnpm test:web. Keep dist unchanged during browser runs.
+- [x] Run pnpm check and the full pnpm test:web. All 3,393 unit tests and 758 browser checks passed. Keep dist unchanged during browser runs.
 
 ## Release
 

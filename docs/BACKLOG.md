@@ -1366,7 +1366,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Status:** Review 00 shipped in Version 250 (I383). Keep the review numbers when referring to individual items.
 
-**Open:** Reviews 01–40 remain on the [booking review branch](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#117-booking-review). Use the names below for later work, including Reviews 01, 23, 24, 32, 37, 39 and 40.
+**Open:** See [Reviews 01–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 01, 23, 24, 32, 37, 39 and 40.
 
 ### Review 00. Replace Harbor City and Harbor City Wrestling
 
