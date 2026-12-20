@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–21 have decisions recorded. Next up is Review 22 on major feud conclusions. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–22 have decisions recorded. Next up is Review 23 on giving each town a stronger individual identity. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1296,11 +1296,17 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 22. Give major feud conclusions a stronger presentation
 
-**Status:** Raised. See 100 and I367. Coordinate with Reviews 15 and 31.
+**Status:** Accepted. Scale the presentation to the rivalry's importance, make it skippable and preserve every ending in the Territory Record Book. Implementation is pending. See 100 and I367. Coordinate with Reviews 15, 16, 20, 21 and 31.
 
-Before a major conclusion, recall the key meeting, outstanding grievance and stakes. After the match, show the audience response, what changed for each wrestler and what remains possible. Scale the treatment to the feud's importance and let the player skip it.
+1. **Choose the treatment before the bell.** Give a minor feud a brief results summary. For an established rivalry, add a short retrospective and Stan's assessment. Give a major feud the full retrospective, an enhanced finish and an aftermath. Expand the retrospective for a historic rivalry and feature it prominently in the record book. Use the heat, longevity, championship stakes, audience interest and booking history known going in. A disappointing finish still deserves the coverage the rivalry earned. Keep the treatment independent of eligibility, match ratings and campaign scoring.
+2. **Recall what is at stake.** Before a planned conclusion, use dated Courier clippings, photographs or handbills in the style of 1952 to recall how the feud began, a key encounter, an outstanding grievance and tonight's stakes. Draw on the saved history of this particular feud, including disputed decisions, betrayals, injuries and title changes where relevant. Avoid spoilers. Recheck the participants and stakes after any change to the card. A substitute cannot inherit the original pair's payoff.
+3. **Let the finish breathe.** Build on the existing Saturday presentation. Give the deciding sequence, referee's ruling, recorded crowd response and any title change enough time to register before the next bout. Use only events the simulation established. A sound cue or star rating alone cannot establish how the crowd reacted. Omit missing details and provide a readable version with motion off.
+4. **Explain what the result settled.** Show the official winner and finish, title outcome, feud status, success of the advertised premise or private objective where known, official match rating and applicable campaign result separately. Logan might win by disqualification while Keller keeps the belt. Use the recorded feud outcome to say whether that settled their grievance. Identify the exact bout that counted toward the campaign, even when another bout headlined, changed a title or earned more stars.
+5. **Give Stan a private assessment.** Have him explain what each wrestler gained or lost, whether the loser retained credibility, whether the audience got the promised payoff, whether a return could draw and where each wrestler could go next. Ground his opinions in what he could know at that difficulty. Distinguish observations from judgment. Keep booking instructions and backstage details out of public coverage.
+6. **Keep the ending with the rivalry.** Extend Review 15's permanent file with the retrospective and aftermath. Link the dates, participants, meetings, turning points, championships, highest-rated encounter, decisive match and reason for closure to the original records. Record a feud that faded, was dropped or was interrupted by an injury or departure with its actual history. Leave the decisive match blank if none took place.
+7. **Respect the player's pace.** Simulate gives an expandable written account. Watch and Run the Show include the appropriate presentation automatically and allow the player to skip it. Play Ahead saves it for later without stopping. Opening, skipping or replaying the account must leave results, simulation state and pending decisions unchanged.
 
-**Open:** Compare a major rivalry, a minor conclusion and a card with two endings. Keep each account tied to the correct match and preserve the official verdict.
+**Open:** Compare all four levels, including a major feud with a poor finish. Test a disqualification with the champion retaining, a late substitution, a feud ending without a match and two conclusions on one card. Check the bout and feud links against Review 31's case where the higher-rated match did not settle the feud. Verify no spoilers, invented history or duplicate consequences across all viewing modes, skipping, motion off, older saves and reloading.
 
 ### Review 23. Give each town a stronger individual identity
 
