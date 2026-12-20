@@ -8,7 +8,7 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
-**Current work · 20 December 2026.** All four Round 3 assignments are combined locally. Their first joint checks passed. Version 254 shipped separately with the public opening. The coordinator is checking compatibility with it while the two Round 2 builds complete their full suites. No Round 2 or Round 3 game change has shipped.
+**Current work · 20 December 2026.** The combined Round 3 changes passed targeted tests with the released Version 254 opening. The two Round 2 builds remain in full release testing. The separate biography branch now includes the new opening. No game change from these assignments has shipped.
 
 All four original assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
@@ -20,12 +20,12 @@ All four original assignments started from [Version 251 on main](https://github.
 | D · Verdicts | 31 · campaign results | `round3/31-verdicts` · Returned at `3a2e11b8e` with 51 focused tests and browser checks 1, 15, 101 and 322 passing. Six campaigns fit both themes at four widths. |
 | Opening | 02 · released separately | [Version 254](https://github.com/jtsmith509/payoff/commit/a48ff4b7b96e4c894b2049b3017f65d427407ee3) includes checks 389–393. Keep the first call, interrupted draft, guide, and single week approval in sync with saves. |
 | Introductions | 03 · released separately | [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) includes checks 385–388. Preserve the optional career record when an edit is retried. Use the program profile for 07. |
-| Biographies | 07 · separate assignment | [Review 07](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) predates Version 254. Its 389–392 overlap the released opening. Reconcile the booking introduction, test numbering, and release records with current main. |
+| Biographies | 07 · separate assignment | [Review 07](https://github.com/jtsmith509/payoff/commit/f8a23ba72c559129b57cbf0cee2c0628c6947e7d) incorporates the released opening and uses 394–397. Keep the complete recovery case as 398 when testing it alongside the four assignments. |
 | Goals | 05 · released separately | [Version 252](https://github.com/jtsmith509/payoff/commit/b32b3689e23ed027f2445a0ad5877932f6bdd96c) includes checks 382–384. Reuse [campaign-goals.ts](https://github.com/jtsmith509/payoff/blob/b32b3689e23ed027f2445a0ad5877932f6bdd96c/packages/web/src/campaign-goals.ts) for 04 and 31. Retain the phone dock and the ability to return to the same edit. |
 
 **Round 2 release tests · fb691218e.** Unmodified browser check 125 failed on `fb691218e` at 451.58 px, 1.58 px past the limit. Putting the save state beside the date on wide screens restored 437.84 px. The unchanged check passed on `dfac4573f`. The full `pnpm test:web` and `VITEST_MAX_WORKERS=1 pnpm check` sequence is running for each revision in a separate checkout. Retain the original results for comparison.
 
-**Round 3 integration.** `009fade1a` on the Version 253 base passed the web build, web typecheck, focused lint, 229 tests across 15 suites and all 103 assertions from 25 browser checks. The four patches plus the header correction produced the same tree as the combined branch. Both hosting builds for Version 254 succeeded and the public site reported `a48ff4b`. The local integration branch `review/117-round-3` now includes that opening at `b80da5144`. Checks 389–393 are intact. Recovery moved to 394. Targeted tests are running.
+**Round 3 integration.** `009fade1a` on the Version 253 base passed the web build, web typecheck, focused lint, 229 tests across 15 suites and all 103 assertions from 25 browser checks. The four patches plus the header correction produced the same tree. Both hosting builds for Version 254 succeeded and the public site reported `a48ff4b`. On `review/117-round-3` at `b80da5144`, all 231 focused tests and 126 assertions across 29 browser checks passed. The first call and price edits survived a reload and one approval ran once. Checks 389–393 stayed intact. Recovery is 394 on this build.
 
 **Round 2 handoffs.** A added status, retry and backup cleanup on `review/36-save-safety` at `91899a1a7`, with 123 focused unit tests passing. B fixed Books on `review/40-design-guide` at `4c3a579f`. All 40 links passed in 22 cases. See the compatibility and release results below.
 
