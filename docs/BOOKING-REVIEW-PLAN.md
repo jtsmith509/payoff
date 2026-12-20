@@ -8,14 +8,14 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
-**Current work · 20 December 2026.** The owner approved two concurrent repairs. A has the save writer and focused tests. B has the locked booking sheet and its browser check. Verify both changes together on a clean branch based on main. Keep the design studies, status helper and other feature work separate. Both repairs are in progress.
+**Current work · 20 December 2026.** Both issues reproduced on Version 251 before the changes. A's focused storage checks pass. B corrected the card grid and is verifying separate line heights for wrapped names at 320 px. Combined checks are running in a clean checkout of the two repairs. The design studies, status helper and separate Goals work are outside this test.
 
 All four assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 · save retry | In progress on `review/36-save-safety`. Reproduce blocked storage with a bounded test. Preserve existing careers and protected backups. Verify an actual quota retry and an unsuccessful removal. |
-| B · Design | 35 · locked booking sheet | In progress on `review/40-design-guide`. Reproduce the overlap, then check text bounds and editing on phone, tablet and desktop in both themes. Keep the existing visual treatment. |
+| A · Saves | 36 · save retry | Focused tests passed on `review/36-save-safety`, including 16 new cases. The blocked probe returned after one attempt with no backup removal. Verify recovery while editing a card. |
+| B · Design | 35 · locked booking sheet | Browser check 260 caught all 28 affected combinations of width, theme and editor state. On `review/40-design-guide` the first correction left a 320 px and enlarged type defect. Retest the line-height change. |
 | C · Regression | 00 and 01, already released | Ten targeted browser assertions passed across 110, 320 and 378–381. All 396 focused unit cases passed across reruns with the pinned Node version. Fourteen earlier fixtures checked. One customised import failed the archived name check in 00. The original stayed intact. |
 | D · Verdicts | 31, using 05's facts | Verdict matrix and eight new cases ready locally. All 47 focused tests passed. Get the dated bout key, saved target, actuals and exact cents from 05. Check Hard and the final screen during integration. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
