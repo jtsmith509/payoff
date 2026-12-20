@@ -5,6 +5,7 @@ import type { Observed } from './observe';
 // Native IDs repeat across trial paths. A loop slot alone cannot identify
 // a performance. Resolve it within the career, date and held show.
 export function history(group: Observed[]) {
+  check(group.length > 0, 'empty path');
   const path = group[0]!.path,
     { offender: worker, pair, parent } = plans[path],
     c = rules(path);
