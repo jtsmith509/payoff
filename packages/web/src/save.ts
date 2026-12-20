@@ -6,6 +6,7 @@
 import { constantsHash, sha256Hex } from '@payoff/constants';
 import { homeNames, promotionName } from './port-quinlan';
 import { isPaper } from '@payoff/media';
+import { validRosterEvents } from './career-file';
 import { readIntroductions, type Introductions } from './booking-intros';
 import { readRosterHistory, type RosterHistory } from './roster-history';
 import { yearName } from './civil';
@@ -180,6 +181,7 @@ const promoNightOk = (p: unknown): boolean => isObj(p) && isStr(p.segmentId) && 
 function checkReport(r: unknown, k: number): void {
   const bad = (what: string) => new Error(`week report ${k + 1} is damaged (${what})`);
   if (!isObj(r)) throw bad('not a report');
+  if (r.rosterEvents !== undefined && !validRosterEvents(r.rosterEvents)) throw bad('roster notices');
   if (!isNum(r.week) || !isStr(r.label) || !isNum(r.cashBefore) || !isNum(r.cashAfter)) throw bad('week or cash');
   if (!isArr(r.nights) || !isArr(r.cancelled) || !isArr(r.items) || !isArr(r.feudsEnded ?? [])) throw bad('lists');
   for (const n of r.nights) {
