@@ -23556,8 +23556,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         await page.waitForTimeout(80);
         const small = await page.evaluate(s => [...document.querySelectorAll(s)].filter(b => {
           const r = b.getBoundingClientRect();
-          return r.height && (r.left < 0 || r.right > innerWidth || r.height < 44 || r.width < 44);
-        }).map(b => b.id || b.className).concat(document.documentElement.scrollWidth > innerWidth ? ['overflow'] : []), selector);
+          return r.height && (r.left < 0 || r.right > window.innerWidth || r.height < 44 || r.width < 44);
+        }).map(b => b.id || b.className).concat(document.documentElement.scrollWidth > window.innerWidth ? ['overflow'] : []), selector);
         if (small.length) bad.push([width, colorScheme, small]);
       }
     };
