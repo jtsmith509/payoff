@@ -935,6 +935,334 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 - **Watch the elite tentpole 5★ rate:** after the speaker's promo (I194) it reads 10.1%, at the floor of its 10–25% target. Most of the drop is run-to-run swing, but read it again once step 3's specialists land.
 - **Opening note (built, I283):** the year from scratch opens on the booker's short note; the cold start, feuds and finish flavor moved to the price, the Feuds page and booking. Apply the same rule (explanation where it changes a decision, flavor where it marks a consequence) to the other scenarios' takeovers as they're revisited.
 
+## 117. Booking review
+
+**Status:** Raised 2026-12-20. Forty proposals for individual review. No implementation has been assigned.
+
+**Open:** Review each item on its own merits. Keep the Review 01–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+
+Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
+
+### Review 01. Improve the title screen and communicate the game's premise
+
+**Status:** Raised. See 92, 99, 113 and I339.
+
+Keep the arena painting and period lettering. Establish 1952, the player's job and the five-town circuit in a short introduction. Give the demo a descriptive action such as “Play Road to December” and communicate its 12-week length and account-free start. Keep Load Game and New Game easy to find.
+
+**Open:** Check whether a first-time visitor can describe the job and start the intended campaign from one screen, including on a phone.
+
+### Review 02. Make the first meaningful decision a wrestling decision
+
+**Status:** Raised. See 103 and I369. Coordinate with Reviews 03 and 06.
+
+In the guided opening, have Stan prepare provisional prices, the December budget and the undercard. Present the recommended main event and let the player call the finish first. Offer a chance to review the office decisions before committing them. Preserve immediate access to full management for experienced players.
+
+**Open:** Compare the guided and independent routes. With identical choices, both should produce the same card, one budget commitment and the same opening balance after the show.
+
+### Review 03. Introduce the opening wrestlers through their personal histories
+
+**Status:** Raised. See 56, I243 and I244.
+
+Give each participant in the first suggested main event a short introduction. Draw on current standing, recent encounters and the feud's premise to explain why this pairing matters and what each wrestler risks. Put longer histories in the wrestler files.
+
+**Open:** Try the opening in two territories and change the pairing. Verify the names, stakes and recent results follow the actual participants, including a pair with no prior meeting.
+
+### Review 04. Give new players a recommended opening strategy
+
+**Status:** Raised. See 91 and the opening note in I283.
+
+Have Stan identify the strongest draw, a promising feud, a financial concern and a possible direction for the next major event. Link each observation to the relevant decision. Keep advice brief and retire it when circumstances change.
+
+**Open:** Check the advice after the player changes the headliner or releases a suggested wrestler. A resolved concern should disappear and a stale link should never lead to an unavailable action.
+
+### Review 05. Make campaign victory conditions permanently accessible
+
+**Status:** Raised. See 98, 99 and I369. Coordinate with Review 31.
+
+Make a compact goals panel reachable from the main game screens. Show requirements, current progress, remaining time and risks. Separate projections from completed objectives. For Road to December, track attendance, cash and the qualifying feud conclusion independently.
+
+**Open:** Test stories requiring all goals and those offering alternative paths. A forecast sellout must remain provisional. The final panel and the campaign verdict should agree.
+
+### Review 06. Explain the consequences of the first week's decisions
+
+**Status:** Raised. See I365 and I369.
+
+Extend the optional guide with concise explanations of how a finish affects Star Power, feud heat, audience reaction and the next booking. Preserve the original forecast and compare it with the result after the show. Let the player dismiss the explanation and revisit the guide through Settings.
+
+**Open:** Try a clean win and a draw for the same pairing. Explain why they can receive the same critic rating yet leave different rematch prospects. Respect the selected difficulty and the guide preference.
+
+### Review 07. Expand individual wrestler biographies
+
+**Status:** Raised. See 41, the talent follow-ups and I370.
+
+Give starting wrestlers a period-appropriate background, experience, style, personality, reputation and career highlights. Offer a short introduction while booking and a longer biography in the profile. Keep established history separate from events in the player's career.
+
+**Open:** Check that a new achievement adds to the career record without rewriting the starting biography. Cover generated wrestlers, both divisions and profiles with little history.
+
+### Review 08. Give wrestlers personal ambitions
+
+**Status:** Raised. Coordinate with Reviews 09 and 10.
+
+Model goals such as becoming a top draw, pursuing a title, improving pay, working a particular opponent, receiving main events or travelling less. Tie priorities to personality, experience, age and standing. Show ambitions the promoter knows and how recent decisions helped or frustrated them.
+
+**Open:** Decide how the player learns a goal and when it changes. Check that a fulfilled ambition stops generating demands and that private motives stay out of public reports.
+
+### Review 09. Introduce promises made by the promoter
+
+**Status:** Raised. See 100 for public promises. Coordinate with Reviews 10 and 17.
+
+Let the promoter commit to a main event, title opportunity, pay change or protected finish. Record the agreed terms, deadline and status. Warn before the due date, recognize fulfillment from actual results and apply a consequence once for a broken promise. Distinguish a private commitment from a public announcement.
+
+**Open:** Specify how injury, release or a cancelled date affects a promise. Test fulfillment on the deadline, an unfulfilled promise, Play Ahead and reloading before the deadline.
+
+### Review 10. Expand wrestler negotiations
+
+**Status:** Raised. See 109, 114 and I377–I379.
+
+Build on the existing raises and renewals. Consider counters involving compensation, guaranteed appearances, opportunities or time off. Use each wrestler's priorities and limits. Show payroll and scheduling consequences before acceptance, then carry agreed terms into the roster, schedule and subsequent satisfaction checks.
+
+**Open:** Decide which concessions to support first. Verify that a rejected offer leaves current terms intact and that accepting one agreement in a group affects only its participants.
+
+### Review 11. Expand resistance to booking decisions
+
+**Status:** Raised. See 91, 100 and I367.
+
+Review existing refusal warnings and resolution rules. Where a consequential objection is warranted, explain the known reason before the card locks. Let the promoter negotiate, change the finish, replace a participant, insist where permitted or abandon the booking. Keep ordinary cooperative bookings quick.
+
+**Open:** Test a routine finish, a credible objection and a revised finish. Preserve existing contractual protections and avoid a second penalty or prompt for a settled refusal.
+
+### Review 12. Develop relationships between wrestlers
+
+**Status:** Raised. See 7 and 84.
+
+Audit the relationship data already in the simulation. Consider persistent friendship, respect, jealousy, resentment, mentorship and dislike. Let repeated interactions and incidents affect cooperation, chemistry and morale. Show what the office knows separately from the rivalry the audience sees.
+
+**Open:** Check that friends can work a heated public feud and that a private grievance can exist without a public storyline. Decide which relationship changes the player can discover.
+
+### Review 13. Expand the consequences of backstage incidents
+
+**Status:** Raised. See 84. Coordinate with Review 12.
+
+Let disputes, personal problems and the promoter's responses carry into later weeks. Offer reasonable responses with different effects on availability, loyalty or working relationships. Record consequential incidents in the relevant private history and allow unresolved cases to generate follow-ups.
+
+**Open:** Compare two responses to the same incident. Ensure follow-ups respect the chosen response, survive a save and stop after resolution. Keep confidential details out of the Courier.
+
+### Review 14. Make individual wrestler development more visible
+
+**Status:** Raised. See 106 and I380 for the existing roster history.
+
+Extend individual profiles with dated changes in popularity, drawing power, performance, experience and relevant attributes. Compare with takeover, season start and recent weeks. Explain changes where the records support a cause. Recognize milestones such as first main event, first sellout and best match.
+
+**Open:** Identify what is missing from existing history. Check a new signing, a veteran and an older save with incomplete records. Keep unknown values distinct from zero.
+
+### Review 15. Create a visual feud history
+
+**Status:** Raised. See 56, I251 and I309.
+
+Build a chronological view of matches, finishes, promos, turning points and recorded heat changes. Show who won, whether the issue was settled and how the audience responded. Link to the original bout or show report. Keep the timeline available after the feud ends.
+
+**Open:** Reconstruct an active and a completed feud. Make a five-night tour easy to scan while keeping individual town reports accessible. Verify dates, order and links after loading a save.
+
+### Review 16. Give feuds identifiable stages of development
+
+**Status:** Raised. See 56 and I309. Coordinate with Reviews 15 and 19.
+
+Consider descriptive stages such as developing, building momentum, nearing a peak, ready to settle, going stale and concluded. Use heat, encounters, audience reaction, repetition and recent developments. Let Stan explain the assessment on request and suggest a next step. Keep the player free to end a feud early.
+
+**Open:** Decide what evidence moves a feud between stages. Compare two feuds with similar heat and different recent histories. Avoid giving the stage its own second scoring bonus.
+
+### Review 17. Expand long-term booking plans
+
+**Status:** Raised. See 59, I251, I297 and I299.
+
+Extend current plans and scripts to cover several future matches, finishes, promos and turning points. Show the intended story on actual calendar dates. Flag scheduling clashes, injuries, departures and decisions that could settle the rivalry early. Support changing one date without rebuilding the rest of the plan.
+
+**Open:** Move a planned October encounter while preserving the December conclusion. Confirm conflicts are recalculated and unrelated bookings survive editing, saving and reloading.
+
+### Review 18. Make booking conflicts into creative opportunities
+
+**Status:** Raised. See 105 and I299. Coordinate with Review 17.
+
+When a booking threatens a future plan, identify the affected pairing, date and intended outcome. Show legal alternatives appropriate to that conflict, such as a different finish, substitution, postponement or inconclusive result. Explain the likely effect of each. Retain the choice to proceed where the rules permit it.
+
+**Open:** Reproduce an October finish that threatens a December plan. Check the alternative, restore and proceed paths. Each should preserve the player's other decisions and identify any remaining risk.
+
+### Review 19. Explain when repeated booking hurts interest
+
+**Status:** Raised. See 11, 115, I252, I261 and I375.
+
+Extend the existing matchup warnings where a town-specific cause is missing. Distinguish a repeated pairing, finish, card position or appearance pattern from a rivalry that has stopped progressing. Use the simulation's actual memory and exceptions, including rematches that still have demand.
+
+**Open:** Compare an anticipated return with a recently settled feud. Verify which town objects, when the warning expires and whether the existing option to show hidden matchups still works.
+
+### Review 20. Expand match psychology options
+
+**Status:** Raised. See 14, 79, 91 and 100.
+
+Consider optional instructions to make a younger wrestler competitive, protect a veteran in defeat, establish a dominant challenger, build sympathy or encourage a rematch. Connect each supported intention to the existing finish and performance rules. Keep simple winner selection and delegation available.
+
+**Open:** Decide which intentions the existing finishes already express. Test a compatible finish, contradictory instructions and a delegated match. Explain any tradeoff before confirmation.
+
+### Review 21. Offer occasional decisions during a show
+
+**Status:** Raised. See 83, 84, 100 and I367.
+
+Explore an optional interactive mode for injuries, surprising crowd reactions, disappointing openings, late arrivals or a shortage of time. Give the promoter a choice to intervene, accept Stan's recommendation or delegate. Preserve uninterrupted Play Ahead and automatic booking.
+
+**Open:** Define the moments when changes remain legal. Run the same starting state with an explicit choice and its delegated equivalent. Verify that resuming an interrupted show never repeats a decision or payment.
+
+### Review 22. Give major feud conclusions a stronger presentation
+
+**Status:** Raised. See 100 and I367. Coordinate with Reviews 15 and 31.
+
+Before a major conclusion, recall the key meeting, outstanding grievance and stakes. After the match, show the audience response, what changed for each wrestler and what remains possible. Scale the treatment to the feud's importance and let the player skip it.
+
+**Open:** Compare a major rivalry, a minor conclusion and a card with two endings. Keep each account tied to the correct match and preserve the official verdict.
+
+### Review 23. Give each town a stronger individual identity
+
+**Status:** Raised. See 8, 16, 41 and 111.
+
+Build on the five existing venue files. Surface local traditions, economic conditions, audience preferences, wrestling styles and history with particular wrestlers when reviewing the circuit or booking. Tie claims about play to actual rules. Keep the writing specific to Harbor City, Millbrook, Fairview, Cedar Falls and Lone Pine where those towns are present.
+
+**Open:** Pick two contrasting stops and identify a booking decision their differences might change. Check generated territories for mismatched town names, venue descriptions and crowd traits.
+
+### Review 24. Explain why the same card drew differently in five towns
+
+**Status:** Raised. See 111, I288 and I370. Coordinate with Reviews 23, 27 and 28.
+
+Add a five-town comparison to the results. Show the house, capacity, forecast, price, result and the largest supported reasons for the difference. Consider local popularity, prior visits, finishes, feud interest and capacity. Separate attendance drivers from reactions that affect the next visit.
+
+**Open:** Revisit a tour that sells out Harbor City and draws poorly in Lone Pine. Check the explanation against the night reports and avoid claiming that the finish changed tickets already sold.
+
+### Review 25. Explain the full consequences of ticket prices
+
+**Status:** Raised. See I259, I286, I289 and I292.
+
+Extend price comparisons to include projected attendance, gate, concessions, wrestler payoffs and estimated net. Show the current and proposed prices together. Let the player inspect why a higher gate might leave less cash. Use the forecast detail allowed by the difficulty level.
+
+**Open:** Replay the same opening card at $2.00, $2.25 and $2.50. In the reviewed setup the highest price added $72 in gate over $2.25, lost $159 in concessions and added $35.05 in payoffs. Reconcile the $122.05 net decline using the ledger. Treat these figures as a recorded example, not fixed tuning targets.
+
+### Review 26. Investigate individual town ticket prices
+
+**Status:** Raised for investigation. See I289 and I292. Coordinate with Review 25.
+
+Evaluate a standard road price with optional per-venue overrides and delegation to Stan. Compare projected results by town and across the circuit. Keep the existing separate Saturday price in view. Assess historical plausibility, strategy and the burden of maintaining five prices.
+
+**Open:** Decide whether to adopt this option after comparing a flat price, one override and full delegation. The existing road price should reproduce the current outcome when no override applies.
+
+### Review 27. Make local drawing power visible
+
+**Status:** Raised. See 10, 38 and 111.
+
+Show where each wrestler attracts an audience, using existing local estimates and records where available. Indicate how appearances, key wins, memorable performances and local history relate to that standing. Surface the relevant information in the wrestler file and at the point of booking.
+
+**Open:** Check whether two wrestlers with comparable overall Star Power have distinct local records. Avoid presenting a shared card's entire gate as one wrestler's personal contribution. Mark limited evidence clearly.
+
+### Review 28. Expand persistent local crowd memory
+
+**Status:** Raised. See I252, I261 and I375. Coordinate with Reviews 19 and 24.
+
+Start with the existing town repeat costs and settled-feud rules. Assess the remaining value of remembering disputed decisions, repeated disqualifications, important title matches, outstanding performances and advertised returns. Let the player inspect relevant memories and when they lose influence.
+
+**Open:** Compare different histories for the same pairing in two towns. Confirm a local event affects the intended audience, expires under the applicable rule and incurs no duplicate penalty.
+
+### Review 29. Expand Stan Colter's analytical advice
+
+**Status:** Raised. See 91 and I336. Coordinate with Review 04.
+
+Give Stan a short recurring assessment of emerging opportunities and problems. Examples include a wrestler gaining popularity, a declining gate, a feud nearing its peak or a costly performer drawing poorly. Prioritize observations the player can act on and link to the relevant decision. Suppress unchanged advice.
+
+**Open:** Check several consecutive weeks, including a quiet week and one with competing concerns. Verify that advice changes after action, respects difficulty and never reveals protected information.
+
+### Review 30. Improve historical financial comparisons
+
+**Status:** Raised. See 9, 32, 42, I361 and I380.
+
+Extend the Books to compare weeks, months, seasons and equivalent prior-year periods. Include paid attendance, occupancy, gate, concessions, payroll, venue costs, production and net. Offer filters by town, venue and event type. Link significant changes to the underlying records.
+
+**Open:** Reconcile a filtered period with its night reports and the full week with the ledger. Account for weekly costs once, distinguish incomplete periods and calculate occupancy from total seats available.
+
+### Review 31. Clarify campaign victory and defeat explanations
+
+**Status:** Raised. See 99, I369 and Review 05.
+
+Keep the existing scoring rules. Before the decorative poster, identify what each objective measured, the required result, the actual result and the difference. When the headliner and best qualifying feud conclusion differ, name both matches and label their official ratings. Handle a card with no qualifying conclusion explicitly.
+
+**Open:** In the reviewed loss, Calder against The Weasel earned 3.75 stars. Terror against Oakes settled a feud at 2.25, one star short of the required 3.25. Check that case, a winning headliner that also settles the feud and a show with no qualifying match.
+
+### Review 32. Expand the Harbor City Courier
+
+**Status:** Raised. See 12, 27, 99 and I370.
+
+Build continuing stories from match results, interviews, public challenges, announcements, attendance records, disputed finishes and major rivalries. Allow a story to refer to a previous edition. Make dated editions accessible in an archive and keep earlier editions faithful to the news available at publication.
+
+**Open:** Follow one story across three editions. Check the published facts against show records, preserve prior editions after reloading and keep private motives, negotiations and backstage incidents out of public coverage unless disclosed.
+
+### Review 33. Create memorable end-of-season summaries
+
+**Status:** Raised. See 32, 98, I363 and I380.
+
+Build on existing annual reviews. Recognize the biggest draw, most improved performer, leading rivalry, best match, largest crowd, most profitable event and biggest financial disappointment. Include significant moments and prior-season comparisons. Keep past summaries available in a continuing career.
+
+**Open:** Define each award from recorded evidence. Test ties, a short campaign, an early closure and a second full season. Preserve past winners if a wrestler leaves or later results change a record.
+
+### Review 34. Improve wrestler history and statistical records
+
+**Status:** Raised. See 9, 35, 42 and I380.
+
+Extend the existing record books and profiles where gaps remain. Cover match lists, opponent records, wins and losses, reigns, major appearances, attendance, earnings and achievements. Support sorting and filtering by date, opponent, town, match type and event. Link wrestlers, shows, bouts and feuds.
+
+**Open:** Trace a match from both participants' files to the same report. Keep records for departed and retired wrestlers. Distinguish individual nights from a whole tour so totals have a clear meaning.
+
+### Review 35. Review mobile usability throughout the game
+
+**Status:** Raised for audit. See 78, 97, 102, 116 and I344.
+
+Test at 320, 360, 390 and 430 pixels. Walk through creation, booking, Office decisions, simulation, financial tables, profiles, saving, loading and campaign completion. Review dialogs, scrolling, tap targets, navigation, keyboard focus and legibility. Record the screen, width and reproduction steps for each remaining problem.
+
+**Open:** Prioritize controls that prevent play. Confirm the primary action remains reachable, controls meet the project's touch-target guidance and closing a panel returns the player to the original position.
+
+### Review 36. Improve save and recovery visibility
+
+**Status:** Raised. See I264, I298, I347, I349 and I350.
+
+Make the storage location, last successful save and latest failure visible. Review campaign, promotion, game date and save date in the load list. Explain export and restore, including moving a game between addresses. Investigate recovery from interrupted or damaged saves and guard against accidental replacement of newer progress.
+
+**Open:** Test blocked browser storage, an incomplete import, an older save, a failed export and a successful round trip. Keep the last good save recoverable and never report success after a failed write.
+
+### Review 37. Create downloadable event posters
+
+**Status:** Raised. See 63, 76, 101 and I324.
+
+Let the player download a high-quality image of an upcoming card or completed event. Include the promotion, venue, date and billed wrestlers. Offer versions with and without results and optional attendance, ratings or achievements. Preserve the period design with subtle Payoff Wrestling branding and the website address.
+
+**Open:** Test long names, narrow phones, a changed main event and a completed card. Inspect the saved image for clipped text, missing art, accidental spoilers and private save information.
+
+### Review 38. Introduce shareable booking challenges
+
+**Status:** Raised. See 31, 37 and 98. Coordinate with Reviews 36 and 37.
+
+Explore a code or link that reproduces the starting territory, roster, financial position, rules, difficulty and objective. Include enough version information to identify incompatible challenges. At completion, compare attendance, profit, match quality and campaign outcomes. Exclude private information and unrelated saved progress.
+
+**Open:** Open the same challenge in two fresh sessions. Verify identical initial conditions and results for identical choices. Reject damaged or incompatible codes clearly without overwriting an existing game.
+
+### Review 39. Improve the public website and search visibility
+
+**Status:** Raised for launch planning. See [Hosting](HOSTING.md) and Review 01.
+
+Plan a public landing page with the premise, authentic screenshots, campaigns, supported devices, save guidance and a direct route to the demo. Review titles, descriptions, social previews, sitemap and indexing directives. The current demo exclusion is intentional. Keep the existing playtest policy until the owner chooses public discovery.
+
+**Open:** Decide which public URLs should be discoverable at launch. Check their deployed headers and metadata, retain beta access protection and preserve existing browser saves and demo links.
+
+### Review 40. Establish a consistent historical brand identity
+
+**Status:** Raised. See 76, 99, 101, 111 and the [art direction guide](art/README.md).
+
+Review the title screen, typography, illustrations, posters, newspapers, interface, website and promotional material together. Document reusable colors, type, visual treatments, terminology and period writing conventions. Use Payoff Wrestling consistently in public materials. Establish the 1952 territory setting while leaving room for future eras.
+
+**Open:** Compare representative screens, a downloadable poster and public copy against existing guidance. Record specific inconsistencies and which conventions belong to the game as a whole or to a particular era.
+
 ## Shipped
 
 Built in full. Kept here with their numbers so old references still resolve.
