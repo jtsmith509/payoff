@@ -14,7 +14,7 @@ All four assignments started from [Version 251 on main](https://github.com/jtsmi
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 · save status and retry | The first 121 focused tests passed. The story retry kept the new minutes, week and cash. Reload preserved the booking without inventing a write time. Check the promotion path, competing tabs, inline focus and repeated attempts after a week has run. |
+| A · Saves | 36 · save status and retry | First pass verified both story and promotion retries. The draft survived reload, week and cash stayed fixed, and the stopped tab exported its edits without replacing the other copy. Checking inline focus, automatic recovery and backup rotation after failed weekly writes. |
 | B · Design | 35 and 40 · Books on tablets | The Circuit forecasts now fit across 11 widths in both themes. All 40 links in the first completed week passed the hit tests. Check the year-end Books, Channel 6, and keyboard return. |
 | C · Regression | 00 and 01, already released | Ten targeted browser assertions passed across 110, 320 and 378–381. All 396 focused unit cases passed across reruns with the pinned Node version. Fourteen earlier fixtures checked. One customised import failed the archived name check in 00. The original stayed intact. |
 | D · Verdicts | 31, using 05's facts | Verdict matrix and eight new cases ready locally. All 47 focused tests passed. Get the dated bout key, saved target, actuals and exact cents from 05. Check Hard and the final screen during integration. |
@@ -25,7 +25,7 @@ All four assignments started from [Version 251 on main](https://github.com/jtsmi
 
 **First two repairs.** A’s `7bf203a0` is isolated as `23f28b95` on the combined branch. All 16 new retry tests passed. B’s `bf110447` is isolated as `3cf70cb1`. Check 260 went from 28 failures in 36 combinations to zero, including a separate 320 px trial at 150% text.
 
-**Release tests · 3cf70cb1.** Type checking and lint passed. The unit suite is running. The browser suite completed the first campaign and confirmed that edited cards survived refresh. Running `pnpm check` and `pnpm test:web` on the same local revision with Node 22.23.5, pnpm 10.28.0 and Playwright’s pinned Chromium. No release or deployment.
+**Release tests · 3cf70cb1.** Both full suites are running on the same local revision with Node 22.23.5, pnpm 10.28.0 and Playwright’s pinned Chromium. Type checking and lint passed. Under concurrent load, the unchanged 10,000-name test took 40.4 seconds against its own 20-second limit. Run it independently and repeat the full project check with one worker at the same limits. The browser suite has completed the first campaign and confirmed that edited cards survive refresh. Hold release pending the final results.
 
 **Combined checks.** The web build, scoped lint and all 157 tests across nine focused suites passed on Node 22.23.5. Chromium preserved the draft, last save and backup when a mid-booking write was denied. A subsequent edit survived reload. With Chromium filled to its native quota, the autosave advanced to week index 43 and rolling copies went from three to two. Named saves, export, import and resuming an old backup passed. Checks 4, 37, 125, 260, 261, 312 and 379, plus the full-storage portion of 40, covered the save and display changes, including both themes, changed finishes, 44 × 44 px targets, keyboard focus and zoom. A conflict check against Goals `743897e` found no textual conflicts. The two branches have not been tested together.
 
