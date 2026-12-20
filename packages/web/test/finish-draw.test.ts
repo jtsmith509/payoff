@@ -48,10 +48,10 @@ describe('finish-draw', () => {
     expect(shadeAmount(0, 200, 0.5, 'right')).toBeCloseTo(0.5);
   });
 
-  it('headPixel: mid-grey becomes the skin, black the ink, white the stock', () => {
+  it('headPixel: mid-grey becomes the skin, black the ink, white a muted skin highlight', () => {
     expect(headPixel([169, 169, 169], 0, 100, '#D9A274', 0, 'left')).toEqual([0xd9, 0xa2, 0x74]);
     expect(headPixel([0, 0, 0], 0, 100, '#D9A274', 0, 'left')).toEqual([0x14, 0x23, 0x38]);
-    expect(headPixel([255, 255, 255], 0, 100, '#D9A274', 0, 'left')).toEqual([0xf3, 0xeb, 0xdd]);
+    expect(headPixel([255, 255, 255], 0, 100, '#D9A274', 0, 'left')).toEqual([224, 181, 143]);
   });
 
   it("headPixel keeps a saturated pixel's colour", () => {
@@ -86,4 +86,11 @@ describe('finish-draw', () => {
     expect(alphas).toEqual([1, 0.25]);
     expect(alpha).toBe(1);
   });
+});
+
+it('keeps a publicity portrait’s highlights close to the body colour under the ring light', () => {
+  const dark = headPixel([255, 255, 255], 0, 100, '#875c3e', 0, 'left');
+  expect(dark[0]).toBeLessThan(175);
+  expect(dark[1]).toBeLessThan(135);
+  expect(dark[2]).toBeLessThan(115);
 });

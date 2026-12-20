@@ -1,0 +1,39 @@
+{
+  "gear": {
+    "forearm": [
+      "pose-forearm-kit-a.8270ec3d.webp",
+      "pose-forearm-kit-b.41ec48e4.webp"
+    ],
+    "armbar": [
+      "pose-armbar-kit-a.559e59a0.webp",
+      "pose-armbar-kit-b.ef4edbf1.webp"
+    ],
+    "condor": [
+      "pose-condor-kit-a.e07620e3.webp"
+    ],
+    "victory": [
+      "pose-victory-kit-a.7977dc35.webp"
+    ]
+  },
+  "hall": "pose-hall.7508e90b.webp",
+  "thin": "pose-thin.e9dab875.webp",
+  "forearm": [
+    "pose-forearm-body.c8bed62b.webp",
+    "pose-forearm-a.d50cab4c.webp",
+    "pose-forearm-b.e61bdd12.webp"
+  ],
+  "armbar": [
+    "pose-armbar-ref.c852a44b.webp",
+    "pose-armbar-body.8cd6cd88.webp",
+    "pose-armbar-a.66cb3ac5.webp",
+    "pose-armbar-b.d534e326.webp"
+  ],
+  "condor": [
+    "pose-condor-body.4d66da9f.webp",
+    "pose-condor-a.93b08094.webp"
+  ],
+  "victory": [
+    "pose-victory-body.3fcece39.webp",
+    "pose-victory-a.da93b364.webp"
+  ]
+}

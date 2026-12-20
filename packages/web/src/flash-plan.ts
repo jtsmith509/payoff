@@ -1,8 +1,9 @@
+import { withPose } from './ringside-poses';
 /**
  * One flash frame for two fighters (the match-show plan, Task 3): the finishes' draw steps, drawn unchanged by
  * `drawPainting`. A wide frame lays base (thin for a thin house), react, then each figure whole in `order` as the
  * painted finish does, ropes, and the cage last; an insert lays base then each fighter's part (b first, so the striking a is on top), the women's version for
- * women. `a` is the side on top at that beat. The burst comes back apart for the player to flash on the hit.
+ * women. `a` is the side on top at that beat.
  * Head files live in the finishes' folder (`heads`), every other file in the flashes' (`files`); the cage layer comes
  * from the caller and its file is in neither list, the caller loads it.
  */
@@ -71,7 +72,6 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
     if (s.op === 'head') headFiles.add(s.head.file);
     else files.add(s.layer.file);
   }
-  if (frame.burst) files.add(frame.burst.file);
   if (o.cage) files.delete(o.cage.file);
-  return { ok: true, plan: { id: frame.id, steps }, burst: frame.burst ?? null, files: [...files], heads: [...headFiles], hit: frame.hit };
+  return { ok: true, plan: withPose({ id: frame.id, steps }, da, db, o.thin, o.cage ?? undefined), burst: null, files: [...files], heads: [...headFiles], hit: frame.hit };
 }
