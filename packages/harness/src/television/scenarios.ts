@@ -27,6 +27,7 @@ export const plans = {
   decline: 13,
   silence: 13,
   earlier: 47,
+  original: 47,
   refused: 47,
   fee: 43,
   station: 42,
@@ -79,6 +80,7 @@ export function recordView(value: unknown): unknown {
   );
 }
 function bid(lane: Lane, week: number): BidsDecision | undefined {
+  if (lane === 'original' && week === 41) return { accept: 'network', market: 46 };
   if (lane === 'local' && week === 41) return { accept: 'local' };
   if (lane === 'empty' && week === 40) return { accept: 'challenger' };
   if (lane === 'earlier' || lane === 'refused' || lane === 'weeks') {
@@ -112,7 +114,7 @@ function reply(lane: Lane, week: number, d: Decision, answers: WeekAnswers) {
   if (d.kind === 'broadcast') {
     if (lane === 'empty' && week === 41)
       return { ...kept, broadcast: { ...d.proposal, second: null, interview: null } };
-    if (week === 40 && bid(lane, week)?.counter && lane !== 'refused')
+    if (week === 40 && (lane === 'original' || bid(lane, week)?.counter) && lane !== 'refused')
       return { ...kept, broadcast: { ...d.proposal, matchId: d.card.matches.at(-1)!.id } };
   }
   return kept;

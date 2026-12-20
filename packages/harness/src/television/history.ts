@@ -118,15 +118,13 @@ function port(x: Observed, schedule: string | null, terms: string | null) {
     matches.map((e) => e.participants),
     'market card',
   );
-  const draws = m.card
-    .slice(-2)
-    .flatMap((c, i) =>
-      c.wrestlers.map((person) => ({
-        person,
-        known: before.tv!.recognition[person]?.[market.id] ?? 0,
-        weight: i === 0 ? 0.5 : 1,
-      })),
-    );
+  const draws = m.card.slice(-2).flatMap((c, i) =>
+    c.wrestlers.map((person) => ({
+      person,
+      known: before.tv!.recognition[person]?.[market.id] ?? 0,
+      weight: i === 0 ? 0.5 : 1,
+    })),
+  );
   const interest = 0.15 + 0.5 * draws.reduce((n, d) => n + d.weight * d.known, 0);
   const attendance = Math.round(market.capacity * Math.min(1, interest));
   same(

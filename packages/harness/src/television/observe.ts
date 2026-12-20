@@ -23,7 +23,8 @@ export type Trace = {
   due?: { next: number; week: number; cash: number; due: boolean };
 };
 export type Observed = Frame & { trace: Trace };
-type Engine = { attach: (t: Trace | null) => void; stepWeek: typeof stepWeek };
+type Suppression = 'quiet' | 'charge' | 'face';
+type Engine = { attach: (t: Trace | null, loss?: Suppression) => void; stepWeek: typeof stepWeek };
 // The trace lives in the in-memory copy only. Attach at the actual calculation,
 // before the working variables leave scope. No extra simulation calls or draws.
 function inject(file: string, src: string) {
@@ -35,7 +36,7 @@ function inject(file: string, src: string) {
     insert("pickedBy: 'booker' };", '__tv.air=structuredClone({...broadcast,protect,card:cards.loop});');
     insert(
       'ledger.push({ seq: ledgerSeq++, week: cal.week, day, townId, account, amount, party });',
-      "if(account==='tv_production'||account==='tv_rights') __tv.charges.push({...ledger.at(-1),source:tv0.network?.id??'local',from:tv0.from,status:tv0.status});",
+      "if(account==='tv_production'||account==='tv_rights') __tv.charges.push({...ledger.at(-1),...(__loss==='charge'?{}:{source:tv0.network?.id??'local'}),from:tv0.from,status:tv0.status});",
     );
     insert(
       "const attendance = typeof drawn === 'number' ? drawn : drawn.attendance;",
@@ -44,7 +45,12 @@ function inject(file: string, src: string) {
     const due =
       'offerDue(station, tvNext, cal.week + 1, [...world.history.slice(-(HISTORY_WEEKS - 1)), weekRecord], cash)';
     check(src.split(due).length === 2, 'station check');
-    src = src.replace(due, '(__tv.due={next:station.next,week:cal.week+1,cash,due:' + due + '}).due');
+    src = src.replace(
+      due,
+      '((due)=>{if(due||__loss!=="quiet")__tv.due={next:station.next,week:cal.week+1,cash,due};return due})(' +
+        due +
+        ')',
+    );
   }
   if (file === 'sim/tv.ts') {
     insert(
@@ -54,7 +60,7 @@ function inject(file: string, src: string) {
     );
     insert(
       '(out[id] ??= {})[t] = v + (1 - v) * Math.min(1, g * teach * r);',
-      '__tv.gains.push({id,town:t,before:v,after:out[id][t],reach:r,teach,gain:g});',
+      'if(__loss!=="face")__tv.gains.push({id,town:t,before:v,after:out[id][t],reach:r,teach,gain:g});',
     );
     insert(
       'const score = pool.length ? round2(pool.reduce((a, e) => a + e.audience, 0) / pool.length) : 0;',
@@ -83,7 +89,7 @@ async function isolated() {
     write: false,
     bundle: true,
     logLevel: 'silent',
-    banner: { js: 'let __tv;export function attach(t){__tv=t}' },
+    banner: { js: 'let __tv,__loss;export function attach(t,l){__tv=t;__loss=l}' },
     plugins: [
       {
         name: 'tv-study',
@@ -107,12 +113,12 @@ async function isolated() {
 }
 export async function observer() {
   const engine = await isolated();
-  return (lane: Lane): Observed[] => {
+  return (lane: Lane, loss?: Suppression): Observed[] => {
     const control = play(lane, open(lane));
     const traces: Trace[] = [];
     const parallel = play(lane, open(lane), (...args) => {
       const trace: Trace = { charges: [], gains: [] };
-      engine.attach(trace);
+      engine.attach(trace, loss);
       try {
         const r = engine.stepWeek(...args);
         if (r.kind === 'done') traces.push(trace);
