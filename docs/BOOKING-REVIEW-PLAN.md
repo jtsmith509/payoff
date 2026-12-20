@@ -8,18 +8,20 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
+**Current work · 20 December 2026.** The owner approved two concurrent repairs. A has the save writer and focused tests. B has the locked booking sheet and its browser check. Verify both changes together on a clean branch based on main. Keep the design studies, status helper and other feature work separate. Both repairs are in progress.
+
 All four assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 and the transfer boundary in 35A | Local save-status helper and 12 new cases ready. All 104 focused tests passed. The existing writer is unchanged. Fix the retry first. Give 02 a live draft snapshot before the second-tab check. |
-| B · Design | 40 and the device audit in 35 | First guide and audit ready locally. Five screens, two themes and nine sizes. Seven widths showed overlapping text. Review the studies separately from the defect. Physical devices remain untested. |
+| A · Saves | 36 · save retry | In progress on `review/36-save-safety`. Reproduce blocked storage with a bounded test. Preserve existing careers and protected backups. Verify an actual quota retry and an unsuccessful removal. |
+| B · Design | 35 · locked booking sheet | In progress on `review/40-design-guide`. Reproduce the overlap, then check text bounds and editing on phone, tablet and desktop in both themes. Keep the existing visual treatment. |
 | C · Regression | 00 and 01, already released | Ten targeted browser assertions passed across 110, 320 and 378–381. All 396 focused unit cases passed across reruns with the pinned Node version. Fourteen earlier fixtures checked. One customised import failed the archived name check in 00. The original stayed intact. |
 | D · Verdicts | 31, using 05's facts | Verdict matrix and eight new cases ready locally. All 47 focused tests passed. Get the dated bout key, saved target, actuals and exact cents from 05. Check Hard and the final screen during integration. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
-| Goals | 05 · separate assignment | Owns the Goals controls and shared facts. Pass the relevant requirements and recorded results to D. |
+| Goals | 05 · separate assignment | [Work on the Goals branch](https://github.com/jtsmith509/payoff/commit/743897e890766c4542e4ce559909a01d50640683) includes checks 382–384. Check current main before integrating any new browser coverage. |
 
-**First assignments returned.** A delivered an isolated helper, B a design proposal and device audit, C a check of the released build and D a verdict specification and tests. A and C supplied separate probes that reproduce the two outstanding defects on Version 251. No screen, save writer or scoring change has shipped from these assignments.
+**First assignments returned.** A delivered an isolated helper with 12 new cases and 104 focused tests passing. B delivered a design proposal and audit of five screens in both themes at nine sizes. C checked the released build and D supplied a verdict specification and tests. A and C supplied separate probes that reproduce the two outstanding defects on Version 251. No screen, save writer or scoring change has shipped from these assignments.
 
 **Integration priorities.** Fix and test the blocked-storage retry before expanding saves. The existing opening owner can use the booking overlap as a phone regression case now. Keep the custom-name example isolated from the storage work. The Goals owner and D should share the same saved facts before changing the verdict screen.
 
