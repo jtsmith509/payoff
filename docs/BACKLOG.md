@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–10 have decisions recorded. Next up is resistance to booking decisions in Review 11. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–11 have decisions recorded. Next up is Review 12 on relationships between wrestlers. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1124,11 +1124,18 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 11. Expand resistance to booking decisions
 
-**Status:** Raised. See 91, 100 and I367.
+**Status:** Accepted. Combine Stan's early warnings with immediate objections to contentious bookings and the possibility of a late backstage refusal. Let Stan handle minor disagreements when authorised. Implementation is pending. See 91, 100 and I367. Coordinate with Reviews 08–10, 12 and 13.
 
-Review existing refusal warnings and resolution rules. Where a consequential objection is warranted, explain the known reason before the card locks. Let the promoter negotiate, change the finish, replace a participant, insist where permitted or abandon the booking. Keep ordinary cooperative bookings quick.
+1. **Give objections a reason.** Consider the opponent's standing, repeated defeats, the proposed finish, card position, personal animosity, safety concerns, physical condition, title prestige, promises and creative direction. Use actual history and supported booking choices. A wrestler might agree to lose to a newcomer but object to a third clean defeat. State what the wrestler objects to and what remains acceptable.
+2. **Vary the response.** A reluctant wrestler may cooperate while expressing concern. A stronger objection can mean a request to reconsider, conditional acceptance, an outright refusal or, rarely, an ultimatum. Let personality, standing, relationships and previous treatment shape the response. Keep routine bookings quick.
+3. **Choose the right moment.** Build on existing booking warnings and the backstage refusal check. Let Stan flag foreseeable trouble beside the bout while the player can still edit it. Base his assessment on what he knows about the wrestler and their working relationship. Distinguish his suspicion from a direct objection. Bring serious known conflicts to the promoter before the card locks. Leave room for a surprise backstage when the matter is still unsettled.
+4. **Offer a way through.** Let the wrestler suggest an alternative. Show the legal choices, including accepting or negotiating a different finish, offering compensation or a return victory, replacing a participant, dropping the bout, leaning on the wrestler or calling a bluff where permitted. Preview the revised result, cost, risks and effects on the feud, title, stipulation and existing agreements before confirmation. Respect contractual protections and visiting stars' agreed terms. Record explicit new promises under Review 09.
+5. **Delegate minor disagreements.** Let Stan resolve routine concerns privately, including during Play Ahead. Summarise the outcome. Reserve significant spending, new promises and changes to important matches for the promoter. Stop for those decisions while there is still time to act.
+6. **Remember the outcome.** Carry the response into loyalty, cooperation, relationships, locker-room respect and the risk of future refusals or double-crosses. Repeated payoffs may encourage further demands. Apply each cost and consequence once. Reopening the card or reaching the backstage check must not restart a settled dispute. Reassess only when relevant terms change.
 
-**Open:** Test a routine finish, a credible objection and a revised finish. Preserve existing contractual protections and avoid a second penalty or prompt for a settled refusal.
+**Difficulty.** Easy gives early warnings, clear reasons and suggested resolutions. Normal uses Stan's assessment and the reasons wrestlers give. Hard offers fewer advance hints and leaves more uncertainty about cooperation. Keep direct demands and binding terms clear on every difficulty.
+
+**Open:** Compare a routine booking, a warning followed by cooperation, an immediate objection settled by a revised finish and an unexpected backstage refusal. Check a protected visitor, a changed feud ending and an agreed return match. Test delegation, Play Ahead, editing an unrelated bout and reloading before and after settlement. Verify that the final card reflects the chosen terms and that no duplicate prompt, payment, promise or penalty occurs.
 
 ### Review 12. Develop relationships between wrestlers
 
