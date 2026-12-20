@@ -186,7 +186,7 @@ details#broadcast-stakes.note { padding: 0; }
 @media (min-width: 761px) { .tv-parlor-row { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); } }
 .title-line { display: flex; gap: 6px; align-items: baseline; margin: 6px 0; font-weight: 600; } .title-line svg { flex: none; color: var(--accent-text); align-self: center; }
 .move-lines { list-style: none; margin: 6px 0; padding: 0; } .move-lines .title-line { font-weight: 500; }
-.move-call { display: grid; gap: 6px; margin: 4px 0 10px; } .move-call .move-who { margin: 0; } .tf-move { margin: 0 0 6px; }
+.move-call { display: grid; gap: 6px; margin: 4px 0 10px; } .move-call .move-who { margin: 0; }
 
 /* ---- tables and ruled lists ---- */
 table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
@@ -1053,6 +1053,16 @@ button.pay-open { font-variant-numeric: tabular-nums; }
 .tf-note { margin: 0; font-size: 12.5px; color: var(--tf-muted); }
 .tf-program { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .tf-program p { margin: 0; font-size: 15px; }
+.tf-bio { margin: 0; font: 16px/1.5 var(--serif); }
+#card-move { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+#card-move .tf-h { padding: 0; border: 0; }
+#card-assessment p { margin: 0; border-left: 3px solid var(--tf-navy); padding: 8px 12px; background: var(--tf-cream); font-size: 15px; line-height: 1.45; }
+.tf-history { margin: 0; padding: 0; list-style: none; }
+.tf-history li { display: grid; gap: 2px 12px; padding: 6px 0; font-size: 14px; line-height: 1.45; }
+.tf-history li + li { border-top: 1px dotted var(--tf-rule); }
+.tf-history b { color: var(--tf-navy); }
+#card-history summary { min-height: 44px; }
+@media (min-width: 620px) { .tf-history li { grid-template-columns: 10em 1fr; } }
 .tf-blurb { margin: 0; font-family: var(--serif); font-size: 16.5px; font-style: italic; line-height: 1.5; }
 .talent-file .tf-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1.5px solid var(--tf-ink); border-radius: 3px; background: transparent; color: var(--tf-ink); font-size: 13px; font-weight: 650; }
 .talent-file .tf-btn:hover:not(:disabled) { background: var(--tf-ink); color: var(--tf-paper); }

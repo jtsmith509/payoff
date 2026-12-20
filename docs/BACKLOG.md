@@ -1409,3 +1409,11 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 **Open:** None for the Goals control. Use the same evidence for Stan's reports in Review 04 and the expanded verdict in Review 31.
 
 **Checks:** `campaign-goals.test.ts`, `story-goals.test.ts`, `season-head.test.ts` and browser checks 100, 190–191, 202, 298, 312, 321–322 and 382–384 cover the six stories, earlier saves, the three difficulty levels, mid-booking focus, milestones, margins and the final marks.
+
+### Review 07. Expand individual wrestler biographies
+
+**Status:** Shipped in Version 255 (I388). Each Talent File separates the personal biography, spectator program, booker's assessment and dated career history. Booking introductions use a detail from the same background. The 17 established wrestlers have individual stories. Generated wrestlers in both divisions keep a consistent background.
+
+**Open:** None for the four sections. Leave changing ambitions to Review 08, wider development and comparisons to Reviews 14 and 34, and a possible background editor to Create a Wrestler. Keep the source of a personal history separate from the displayed program and the record earned in play.
+
+**Checks:** `biography.test.ts`, `career-file.test.ts`, `save.test.ts` and browser checks 394–397 cover the cast, generated names, masks, sparse records, both divisions, a title change, signings, release, return, retirement and older saves.
