@@ -111,7 +111,7 @@ function review(path: Path, before: World, d: Issue, call: number): Review {
   );
   const beliefs = incident.offenders.map((worker) => ({ worker, belief: reliabilityBelief(worker, incident, c) }));
   const label = bookerTrustLabel(incident.bookerAccuracy);
-  let reply = proposal;
+  let reply: RecoveryPlan;
   if (path === 'advice') reply = advice.plan;
   else if (path === 'discipline' || path === 'showman') reply = proposal;
   else if (incident.phase === 'first' && (path === 'wait' || (path === 'refresh' && incident.id.includes('Fri'))))
