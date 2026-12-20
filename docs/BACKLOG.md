@@ -1364,9 +1364,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 117. Booking review
 
-**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384) and Review 02 in Version 252 (I385). Keep the review numbers when referring to individual items.
+**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384), Review 05 in Version 252 (I385) and Review 02 in Version 253 (I386). Keep the review numbers when referring to individual items.
 
-**Open:** See [Reviews 03–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
+**Open:** See [Reviews 03–04, 06–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
 
 ### Review 00. Replace Harbor City and Harbor City Wrestling
 
@@ -1388,8 +1388,16 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 
 ### Review 02. Make the first meaningful decision a wrestling decision
 
-**Status:** Shipped in Version 252 (I385). Every fresh Play Road to December start opens with Stan's main event. The player can call the finish, change the pairing, book every bout or open the Office. One review covers the card, admission and December spending. The Courier follows the call across the tour. The guide adds coaching only. See the [design](superpowers/specs/2026-12-20-demo-opening-design.md).
+**Status:** Shipped in Version 253 (I386). Every fresh Play Road to December start opens with Stan's main event. The player can call the finish, change the pairing, book every bout or open the Office. One review covers the card, admission and December spending. The Courier follows the call across the tour. The guide adds coaching only. See the [design](superpowers/specs/2026-12-20-demo-opening-design.md).
 
 **Open:** None for the demo opening. Review 03 covers recurring wrestler introductions throughout the game. Review 06 covers further coaching.
 
-**Checks:** `save.test.ts` and browser checks 320, 380 and 382–386 cover fresh and repeat starts, both guide settings, editing, delegation, conflicts, restoring the week and parity with New Game. Keep both October 25 variants under 100.
+**Checks:** `save.test.ts` and browser checks 320, 380 and 385–389 cover fresh and repeat starts, both guide settings, editing, delegation, conflicts, restoring the week and parity with New Game. Keep both October 25 variants under 100.
+
+### Review 05. Make campaign victory conditions permanently accessible
+
+**Status:** Shipped in Version 252 (I385). The campaign countdown, phone dock and working panels open Goals without leaving the current decision. Keep the saved requirements and the official results visible on every difficulty. See the [design](superpowers/specs/2026-12-20-campaign-goals-design.md).
+
+**Open:** None for the Goals control. Use the same evidence for Stan's reports in Review 04 and the expanded verdict in Review 31.
+
+**Checks:** `campaign-goals.test.ts`, `story-goals.test.ts`, `season-head.test.ts` and browser checks 100, 190–191, 202, 298, 312, 321–322 and 382–384 cover the six stories, earlier saves, the three difficulty levels, mid-booking focus, milestones, margins and the final marks.

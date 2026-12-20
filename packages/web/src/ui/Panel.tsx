@@ -4,6 +4,7 @@
  * while it stays mounted, so a re-render (a price stepped, a step chosen) neither replays its slide nor moves its
  * scroll; the hosted nodes are today's section renderers, swapped in place through `Legacy`.
  */
+import { render } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { STRAY_TAP_MS } from '../tapguard';
 import type { PanelKey } from '../hub/facts';
@@ -15,12 +16,15 @@ export interface PanelProps {
   nodes: readonly Node[];
   /** Escape, ✕, or anything else that closes it without an answer. */
   onClose: () => void;
+  onGoals?: ((opener: HTMLElement) => void) | undefined;
+  reference?: boolean;
 }
 
 /** The pointer events a stray second tap or click brings, ignored while the panel is new. */
 const POINTER = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'] as const;
 
-export function Panel({ kind, title, nodes, onClose }: PanelProps) {
+export function Panel({ kind, title, nodes, onClose, onGoals, reference }: PanelProps) {
+  const prefix = reference ? 'campaign' : 'panel';
   const dlg = useRef<HTMLDialogElement>(null);
   // Read by the listeners, which are added once: the latest close handler, not the first.
   const close = useRef(onClose);
@@ -31,7 +35,7 @@ export function Panel({ kind, title, nodes, onClose }: PanelProps) {
     const opened = performance.now();
     d.dataset.opened = String(Math.round(opened));
     if (!d.open) d.showModal();
-    document.getElementById('panel-title')?.focus({ preventScroll: true });
+    d.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
     // The second half of the press that opened the panel (spec §3, the mobile playtest's High 01): a tap by touch, or a
     // mouse double-click's second click, landing on what just slid in under the finger. A single deliberate click
     // goes through.
@@ -52,7 +56,7 @@ export function Panel({ kind, title, nodes, onClose }: PanelProps) {
     // itself) scroll the body, as they would a page (I343). From anything inside the body they scroll it natively.
     const keys = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null, body = d.querySelector<HTMLElement>('.panel-body');
-      if (!body || e.altKey || e.ctrlKey || e.metaKey || (t !== d && t?.id !== 'panel-title')) return;
+      if (!body || e.altKey || e.ctrlKey || e.metaKey || (t !== d && t?.id !== `${prefix}-title`)) return;
       const page = Math.max(40, body.clientHeight * 0.9);
       const by: Record<string, number> = { PageDown: page, PageUp: -page, ArrowDown: 40, ArrowUp: -40, ' ': e.shiftKey ? -page : page };
       if (e.key === 'Home') body.scrollTop = 0;
@@ -72,12 +76,31 @@ export function Panel({ kind, title, nodes, onClose }: PanelProps) {
     };
   }, []);
   return (
-    <dialog class="panel" data-kind={kind} ref={dlg} aria-labelledby="panel-title">
+    <dialog class="panel" data-kind={kind} ref={dlg} id={reference ? 'campaign-goals' : undefined} aria-labelledby={`${prefix}-title`}>
       <header class="panel-head">
-        <h2 id="panel-title" tabindex={-1}>{title}</h2>
-        <button type="button" id="panel-close" class="panel-close" aria-label="Close" onClick={() => close.current()}>✕</button>
+        <h2 id={`${prefix}-title`} tabindex={-1}>{title}</h2>
+        {onGoals && kind !== 'goals' ? <button type="button" id="panel-goals" class="goals-button" aria-haspopup="dialog" onClick={e => onGoals(e.currentTarget)}>Goals</button> : null}
+        <button type="button" id={`${prefix}-close`} class="panel-close" aria-label="Close" onClick={() => close.current()}>✕</button>
       </header>
-      <div class="panel-body" id="panel-body"><Legacy nodes={nodes} /></div>
+      <div class="panel-body" id={`${prefix}-body`}><Legacy nodes={nodes} /></div>
     </dialog>
   );
+}
+
+/** A separate mount leaves the booking form, the hub and any dialog underneath entirely in place. */
+export function showGoals(opener: HTMLElement, content: HTMLElement): void {
+  const root = document.createElement('div');
+  const { scrollX, scrollY } = window;
+  const dismiss = () => {
+    render(null, root);
+    root.remove();
+    (opener.isConnected ? opener : document.getElementById(opener.id))?.focus({ preventScroll: true });
+    window.scrollTo(scrollX, scrollY);
+  };
+  // A record button deliberately changes pages. Unmount before its click handler opens the record.
+  content.addEventListener('click', e => {
+    if (e.target instanceof Element && e.target.closest('.goal-link')) dismiss();
+  }, true);
+  document.body.append(root);
+  render(<Panel reference kind="goals" title="Goals" nodes={[content]} onClose={dismiss} />, root);
 }
