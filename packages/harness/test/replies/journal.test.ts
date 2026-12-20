@@ -125,3 +125,8 @@ it('separates a private recheck from changed authorization and keeps unknown con
   expect([referenceRule(a.terms), referenceRule(b.terms)]).toEqual(['threaten', 'threaten']);
   expect(project(makeCase('delegate', 49))).toBeNull();
 });
+it('never attaches unissued booker advice to a policy choice', () => {
+  const automatic = makeCase('delegate', 51);
+  expect(automatic.opening.advice).toBeNull();
+  expect(automatic.offer.terms.advice).toBeNull();
+});

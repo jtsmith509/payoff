@@ -120,3 +120,18 @@ export async function compilePage(observe: boolean) {
   });
   return result.outputFiles[0]!.text;
 }
+
+// Original engine in the same runtime, without the page or recording taps.
+export async function compileNative() {
+  const entry = fileURLToPath(new URL('../../../engine/src/play/session.ts', import.meta.url));
+  const result = await build({
+    entryPoints: [entry],
+    write: false,
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    globalName: 'wh06Original',
+    target: 'es2022',
+  });
+  return result.outputFiles[0]!.text;
+}

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
+
 import type { RefusalResponse, TickResult, WeekAnswers } from '@payoff/engine';
-import { check, equal, prepare, type Grade, type Mode, type Opening } from './reference';
+import { check, equal, sameOffer, prepare, type Grade, type Mode, type Opening } from './reference';
 export const modes = ['manual', 'delegate', 'ahead', 'pause'] as const;
 export const grades = [49, 51] as const;
 const options: RefusalResponse[] = ['pay', 'change_finish', 'threaten', 'call_bluff'];
@@ -29,7 +29,7 @@ export function version(id: string, p: Opening, manual = true) {
 }
 type Version = ReturnType<typeof version>;
 export function revalidate(a: Version, b: Version, mode: Mode) {
-  if (a.key !== b.key || a.id !== b.id || !isDeepStrictEqual(a.terms, b.terms)) return 'reissue';
+  if (a.id !== b.id || !sameOffer(a, b)) return 'reissue';
   return mode === 'manual' ? 'carry' : 'recheck-policy';
 }
 // A design comparison only. This function receives no true willingness or
@@ -75,7 +75,8 @@ export type Session = {
   result: TickResult | null;
 };
 export function makeCase(mode: Mode, grade: Grade): Session {
-  const opening = prepare(grade),
+  const source = prepare(grade),
+    opening = { ...source, advice: mode === 'manual' ? source.advice : null },
     id = mode + '-' + grade;
   return {
     id,
@@ -130,6 +131,7 @@ export function bind(x: Session) {
         button: button.id,
       };
   if (manual) {
+    check(x.opening.advice, 'no booker advice in reference fixture');
     equal(
       confirm.buttons.map((b) => b.id),
       options.map((s) => 'refusal-' + s),

@@ -54,7 +54,12 @@ export function prepare(grade: Grade) {
   equal(doBusiness, grade, 'private input');
   return { world, answers, decision, terms, advice: bookerRefusalAdvice(decision.situation, C) };
 }
-export type Opening = ReturnType<typeof prepare>;
+export type Opening = Omit<ReturnType<typeof prepare>, 'advice'> & {
+  advice: ReturnType<typeof bookerRefusalAdvice> | null;
+};
+export function sameOffer(a: { key: string; terms: unknown }, b: { key: string; terms: unknown }) {
+  return a.key === b.key && isDeepStrictEqual(a.terms, b.terms);
+}
 export function native(p: Opening, mode: Exclude<Mode, 'pause'>) {
   const response = mode === 'manual' ? 'threaten' : p.decision.proposal;
   const answers = { ...p.answers, refusals: { [p.decision.key]: response } };
@@ -100,5 +105,12 @@ export function shadowEdit() {
     debits.length === 1 && before.key === after.key && before.situation.opponentId !== after.situation.opponentId,
     'changed terms',
   );
-  return { before, after, debit: debits[0]!, disposition: 'requires-new-reply' as const };
+  function scope(d: Refusal) {
+    const { doBusiness, ...terms } = d.situation;
+    check(Number.isFinite(doBusiness), 'protected willingness');
+    return { key: d.key, terms: { ...terms, currency: 'USD' } };
+  }
+  const disposition = sameOffer(scope(before), scope(after)) ? 'eligible' : 'requires-new-reply';
+  check(disposition === 'requires-new-reply', 'stale answer cannot carry');
+  return { before, after, debit: debits[0]!, disposition };
 }
