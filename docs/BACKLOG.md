@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** All 42 decisions recorded. Reviews 00, 01, 05 and 03 shipped in Versions 250 through 253 respectively. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
-**Open:** The full Round 2 runs are still in progress. The current combined branch `review/117-biographies-and-opening` passed 242 focused tests and 146 browser assertions on the Version 255 tree. Keep full Round 3 release checks and physical-device trials open. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+**Open:** Finish full verification on `dfac4573f`. The combined Round 3 branch passed 242 focused tests and 146 browser assertions with Version 255. Retain the coaching branch’s own packaging if Review 06 lands first. Keep full Round 3 release checks and physical-device trials open. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1051,7 +1051,7 @@ Use the same evidence and difficulty rules for Stan's reports in Review 04. Keep
 
 ### Review 06. Explain the consequences of the first week's decisions
 
-**Status:** Accepted. End the structured guide after the first week's results. Then offer optional, one-time explanations when the player first encounters an unfamiliar situation. Implementation is pending. See I365 and I369. Coordinate with Reviews 02–05.
+**Status:** Accepted. End the structured guide after the first week's results. Then offer optional, one-time explanations when the player first encounters an unfamiliar situation. A [separate coaching branch](https://github.com/jtsmith509/payoff/commit/4daf2f8b7dcc4cdeae56bafcf93caf6223894afc) is prepared for Version 256. It uses checks 398–402. See I365 and I369. Coordinate with Reviews 02–05.
 
 Keep the guide optional. Put each short lesson beside the decision it explains, with extra detail available on request. In the public demo follow the booking-first order in Review 02. In New Game follow the existing order of play. Turning coaching on or off must leave the booking choices, simulation and outcomes unchanged.
 

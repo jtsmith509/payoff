@@ -8,7 +8,7 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
-**Current work · 20 December 2026.** All four Round 3 changes passed targeted checks with Version 255 on `6bada58cb`. The opening and biographies shipped independently. The Round 2 release runs continue in their original checkouts. The four assignments and the header correction remain local.
+**Current work · 20 December 2026.** The original Round 2 browser run finished with 797 passes and one desktop layout failure. The correction passed that check in its full run. Project verification is still in progress. The four Round 3 assignments passed targeted tests with Version 255 and remain local.
 
 All four original assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
@@ -21,9 +21,10 @@ All four original assignments started from [Version 251 on main](https://github.
 | Opening | 02 · released separately | [Version 254](https://github.com/jtsmith509/payoff/commit/a48ff4b7b96e4c894b2049b3017f65d427407ee3) includes checks 389–393. Keep the first call, interrupted draft, guide, and single week approval in sync with saves. |
 | Introductions | 03 · released separately | [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) includes checks 385–388. Preserve the optional career record when an edit is retried. Use the program profile for 07. |
 | Biographies | 07 · released separately | [Version 255](https://github.com/jtsmith509/payoff/commit/bc902dd6454fd76b47c91e4cca91b49788c3afff) includes checks 394–397. Both hosting builds succeeded and the public site reported `bc902dd`. The release tree matches `f8a23ba72`. Recovery is 398 on the combined local branch. |
+| Coaching | 06 · separate assignment | [Review 06](https://github.com/jtsmith509/payoff/commit/4daf2f8b7dcc4cdeae56bafcf93caf6223894afc) has its own font packaging change and checks 398–402. On the local compatibility branch, retain that packaging and move the recovery test to 403. |
 | Goals | 05 · released separately | [Version 252](https://github.com/jtsmith509/payoff/commit/b32b3689e23ed027f2445a0ad5877932f6bdd96c) includes checks 382–384. Reuse [campaign-goals.ts](https://github.com/jtsmith509/payoff/blob/b32b3689e23ed027f2445a0ad5877932f6bdd96c/packages/web/src/campaign-goals.ts) for 04 and 31. Retain the phone dock and the ability to return to the same edit. |
 
-**Round 2 release tests · fb691218e.** The full browser run on `fb691218e` reproduced check 125 at 451.58 px, beyond the 450 px cutoff. On `dfac4573f`, the full run passed that check at 437.84 px with the same limit, thanks to a six-line change putting save status beside the date on wide screens. Finish Chromium before running `VITEST_MAX_WORKERS=1 pnpm check` on each checkout.
+**Round 2 release tests · fb691218e.** `pnpm test:web` completed on `fb691218e` with 797 passes and one failure. Check 125 put the first billed bout at 451.58 px, beyond the 450 px cutoff at 1280 × 720. The six-line change on `dfac4573f` puts save status beside the date on wide screens. The full corrected run passed the same check at 437.84 px. The rest of its browser suite and the project checks are pending.
 
 **Round 3 integration.** `009fade1a` on the Version 253 base passed the web build, web typecheck, focused lint, 229 tests across 15 suites and all 103 assertions from 25 browser checks. The four patches plus the header correction produced the same tree. Both hosting builds for Version 254 succeeded and the public site reported `a48ff4b`. On `review/117-round-3` at `b80da5144`, all 231 focused tests and 126 assertions across 29 browser checks passed. The first call and price edits survived a reload and one approval ran once. Checks 389–393 stayed intact. Recovery is 394 on this build.
 
