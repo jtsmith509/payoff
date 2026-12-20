@@ -527,7 +527,9 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 ## 61. Playing by keyboard in a short window (raised 2026-12-06, D190)
 
-**Status:** partly built — in a short window only the primary action stays in the Cards' sticky bar (D191, I263); the rest is not built (item 69 still lists the keyboard pass) · D190
+**Status:** partly built. Only the primary action stays in the Cards' sticky bar in a short window (D191, I263). Version 249 (I382) keeps the draft's help, buttons, sorts and picks clear of the live totals at 640 × 360. See D190 and item 69.
+
+**Open:** Check focus on Cards and results in a short window. Keep the Play ahead sheet, the shortcut to card actions and the narrow Roster on the list below.
 
 - **Sticky bars that never cover focus (first):** at 640×360 the results headline sits under the Continue panel, the booking bar takes 176 of 360 pixels, and Edit buttons take focus behind the top navigation. One compact row for the primary action, the secondary actions out of the sticky area, and every focused control scrolled clear of both bars (a browser check that tabs through each screen at 640×360 and asserts it).
 - **Play ahead in a short window:** a dialog or full-width sheet when the window is short, with one scroll area and the confirmation in view.
@@ -1223,7 +1225,9 @@ The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of 
 
 **Release 3, the Books on phones, is done** (I361, Version 228): a jump row pinned under the top bar on a phone, the occupancy and TV ledgers as long lists (sort, town or station, latest 10, Show all), and every Books table fitting from 320 px.
 
-**Open, for the refinement cycle:** Active feuds on phones (next: a purpose-built table with the sorts and filters the audit lists); a type scale; Contracts' Deal column split and its renames; near-equal forecasts behind a disclosure, with the plain sentence only where the forecasts support it; label proofreads; the Night-by-night Back button's position.
+**Status:** partly built. Version 249 (I382) puts the first complete wrestler above the running totals on entry to the draft, down to 320 × 568. How contracts work holds the full breakdown. See 61 and 116.
+
+**Open:** Give Active feuds a phone table with the sorts and filters in the audit. Set the type scale, split and rename the Contracts columns, proofread labels and check the position of Back in Night-by-night. Fold away near-equal forecasts and give the plain sentence only where the figures support it.
 
 ## 98. Promotion Mode: an eight-season career from 1952 (raised 2026-12-17)
 
@@ -1352,8 +1356,8 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 116. Keep settings, Office figures and the way back in reach (raised 2026-12-19)
 
-**Status:** shipped in Version 243 (I376). See the [audit](PLAYABILITY-AUDIT.md) and [design](superpowers/specs/2026-12-19-playability-audit-design.md). Sound and Motion take effect even when the browser refuses storage. A muted show waits for Sound on before loading sounds. Send feedback reads clearly on navy. The Office shows both December budget effects on a phone. More and Dismiss keep keyboard focus in the new view. Small touch targets on the first screens and in files have room for a 44 px tap. A finished promotion names its unread paper, year review or dated close. See 94, 98 and 114.
+**Status:** shipped in Versions 243 (I376) and 249 (I382). See the [audit](PLAYABILITY-AUDIT.md) and [design](superpowers/specs/2026-12-19-playability-audit-design.md). Sound and Motion take effect even when the browser refuses storage. A muted show waits for Sound on before loading sounds. Send feedback reads clearly on navy. The Office shows both December budget effects on a phone. More and Dismiss keep keyboard focus in the new view. Small touch targets on the first screens and in files have room for a 44 px tap. A finished promotion names its unread paper, year review or dated close. The week button names the booker's card while browsing an untouched proposal and says when the broadcast comes next. See 94, 98 and 114.
 
-**Open:** The seven audit fixes are complete. Decide how to name the booker's proposal when Approve & run is available before the first lock. The proposal for one review of several raises stays under 114. The art studies, roster rules and delivery budget need separate decisions.
+**Open:** None for the seven fixes or card approval. See 114 for raises, 108–109 for roster rules and 101 for art. The delivery budget remains separate.
 
-**Checks:** `save.test.ts`, `career-close.test.ts`, `show-sound.test.ts`, `show-play.test.ts` and browser checks 299, 306, 322, 335 and 345–349. Keep both October 25 cards under 100.
+**Checks:** `save.test.ts`, `career-close.test.ts`, `show-sound.test.ts`, `show-play.test.ts`, `hub-next.test.ts`, `draft-controls.test.ts` and browser checks 299, 306, 322, 335, 338, 345–349 and 373–377. Keep both October 25 cards under 100.

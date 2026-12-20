@@ -16,17 +16,17 @@ Follow AGENTS.md. Page only. Keep both October 25 cards, all previous checks, th
 
 ### Task 1. Reproduce both first-week problems
 
-- [ ] In packages/web/test/hub-next.test.ts separate an untouched proposal from the player’s call and completed card on ordinary and TV weeks. Test the visible outcome of draft focus protection in packages/web/test/draft-controls.test.ts.
-- [ ] Add numbered checks from 373 in packages/web/test-browser/smoke.cjs. Measure the visible and tappable first row, live summary, disclosure, invalid selection, arrow and Tab focus, and short window. Reproduce the 43 hidden matchups in 19688. Exercise a reload, a resized card, a locked bout, a broadcast stop and a one-press run. Watch the tests fail on Version 248.
+- [x] In packages/web/test/hub-next.test.ts separate an untouched proposal from the player’s call and completed card on ordinary and TV weeks. Test the visible outcome of draft focus protection in packages/web/test/draft-controls.test.ts.
+- [x] Add numbered checks from 373 in packages/web/test-browser/smoke.cjs. Measure the visible and tappable first row, live summary, disclosure, invalid selection, arrow and Tab focus, and short window. Reproduce the 43 hidden matchups in 19688. Exercise a reload, a resized card, a locked bout, a broadcast stop and a one-press run. Watch the tests fail on Version 248.
 
 ### Task 2. Update the draft and the week button
 
-- [ ] In packages/web/src/main.ts and src/page.html bring the wrestlers up, group help and costs, retain warnings and keep the focused control above the sticky summary. Use src/draft-controls.ts for the measured scroll adjustment.
-- [ ] In packages/web/src/hub/next.ts distinguish the booker’s proposal in the existing approval branch. Keep action IDs, other calls, delegated choices and the broadcast stop.
-- [ ] Run the focused Vitest tests and browser checks, including draft, guide, card and October regressions. Inspect both colour schemes and the 320, 390, 430 and 640 × 360 layouts. Record any migrated assertion in its commit.
+- [x] In packages/web/src/main.ts and src/page.html bring the wrestlers up, group help and costs, retain warnings and keep the focused control above the sticky summary. Use src/draft-controls.ts for the measured scroll adjustment.
+- [x] In packages/web/src/hub/next.ts distinguish the booker’s proposal in the existing approval branch. Keep action IDs, other calls, delegated choices and the broadcast stop.
+- [x] Run the focused Vitest tests and browser checks, including draft, guide, card and October regressions. Inspect both colour schemes and the 320, 390, 430 and 640 × 360 layouts. Record any migrated assertion in its commit.
 
 ### Task 3. Verify and release
 
-- [ ] Record I382 and the remaining work for 116, 97 and 61. Check the diff and commit named files.
+- [x] Record I382 and the remaining work for 116, 97 and 61. Check the diff and commit named files.
 - [ ] Run pnpm check and pnpm test:web to completion before merging. Keep dist unchanged while the browser suite runs.
 - [ ] Merge with --no-ff, push main and verify both Workers Builds and the public build hash.
