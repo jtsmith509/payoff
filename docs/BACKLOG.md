@@ -937,25 +937,25 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 ## 117. Booking review
 
-**Status:** All 42 decisions recorded, including Review 35A. The reviews describe the approved direction. Implementation and verification are tracked separately. See the [proposed priorities, dependencies and coding assignments](BOOKING-REVIEW-PLAN.md).
+**Status:** All 42 decisions recorded. Reviews 00 and 01 shipped in Versions 250 and 251. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
-**Open:** Check current work before claiming a task. Keep the original numbers 00–40 and the additional 35A. Use the plan to separate work that can start together from changes that need a shared decision, record or screen. Carry Review 40's design checks into every visual change. Keep the public discovery decision in Review 39 separate from development.
+**Open:** Coordinate A–D against the existing 02 and 05 assignments. Check the register before starting a new branch. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
 ### Review 00. Replace Harbor City and Harbor City Wrestling
 
-**Status:** Accepted. The owner approved **Port Quinlan** as the home city and **Port Quinlan Wrestling (PQW)** as the promotion. Implementation is pending. Coordinate with Reviews 01, 23, 24, 32, 37, 39 and 40.
+**Status:** Shipped in [Version 250](https://github.com/jtsmith509/payoff/commit/13dc1432453bb3125720556368eb6ab4bd7fd66b) (I383). The owner approved **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Coordinate with Reviews 01, 23, 24, 32, 37, 39 and 40.
 
 Replace the default city “Harbor City” with “Port Quinlan”, the promotion “Harbor City Wrestling” with “Port Quinlan Wrestling” and the abbreviation “HCW” with “PQW”. Keep **Payoff Wrestling** as the game's title. Retain the 1952 waterfront setting. Use the approved names when working from later review items that still refer to the old setting.
 
-Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Consider the Harbor Circuit name separately. Preserve internal identifiers, unrelated geographic references and player-created names.
+Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Use the Tidewater Circuit as approved in I383. Preserve internal identifiers, unrelated geographic references and player-created names.
 
-**Open:** Implement and verify the rename. Test a fresh campaign and a save from before the change. Check the title screen, card, newspaper, results, history and exported saves for mixed default names. Confirm that loading an older save preserves the roster, bookings, records, finances and custom names.
+**Open:** No remaining rename. Keep checks 378–379 for new and older careers, custom names, financial and roster continuity, direct export and backup restoration. The illustrated Millbrook venue remains under 111.
 
 ### Review 01. Improve the title screen and communicate the game's premise
 
-**Status:** Accepted. Keep **PAYOFF** as the displayed title. Payoff Wrestling remains the full game name. Implementation is pending. See Reviews 00 and 02, items 92, 99 and 113, and I339 and I369.
+**Status:** Shipped in [Version 251](https://github.com/jtsmith509/payoff/commit/27283e39f3ef70c523ba309eb71a8ae66a7946b6) (I384). Keep **PAYOFF** as the displayed title and Payoff Wrestling as the full game name. See Reviews 00 and 02, items 92, 99 and 113, and I339 and I369.
 
 Keep the arena painting, period lettering and existing layout. On the public demo's first visit, put the premise beside the primary action so players can read it without hovering. Use the approved Port Quinlan setting from Review 00. Keep the cover to one screen with no extra menu or introductory step.
 
@@ -977,11 +977,11 @@ Keep the arena painting, period lettering and existing layout. On the public dem
 
 With no story save at risk, one click starts a fresh demo on Easy. If starting would replace a story in progress, reuse the existing replacement confirmation and backup behavior. Cancel keeps the current game intact and returns focus to the demo button. Continue resumes the saved game directly. Keep promotions and drafts intact.
 
-**Open:** Verify a first-time visitor can identify the job, five-town circuit, 12-week deadline and December goal. Test the demo button on first visit, after returning to the menu, after a reload, with a story save, with a promotion and with a draft. Check start, cancel, backup recovery and Continue. Test desktop and 320, 390 and 430 px phone widths for legibility, reachability and fit. Check that both actions stay visible without clipping, overlap or scrolling when Continue is present.
+**Open:** No remaining cover work. Keep regression checks 110, 320 and 380–381. Review 02 owns the first booking decision. Verify a first-time visitor can identify the job, five-town circuit, 12-week deadline and December goal. Test the demo button on first visit, after returning to the menu, after a reload, with a story save, with a promotion and with a draft. Check start, cancel, backup recovery and Continue. Test desktop and 320, 390 and 430 px phone widths for legibility, reachability and fit. Check that both actions stay visible without clipping, overlap or scrolling when Continue is present.
 
 ### Review 02. Make the first meaningful decision a wrestling decision
 
-**Status:** Accepted for every fresh start through the public “Play Road to December” button, including repeat plays. Implementation is pending. See 103 and I369. Coordinate with Reviews 01, 03 and 06.
+**Status:** Accepted for every fresh start through the public “Play Road to December” button, including repeat plays. Opening design is assigned separately. Coordinate interrupted booking with A before integration. See 103 and I369. Coordinate with Reviews 01, 03 and 06.
 
 The first-week guide controls the amount of coaching only. Both guide settings use the same opening sequence. Keep the traditional Office-first sequence for New Game, including Road to December selected there. Continue and Load Game resume at the saved step. Preserve the existing beta flow.
 
@@ -1025,7 +1025,7 @@ At each new month, summarize what changed and what deserves attention next. Keep
 
 ### Review 05. Make campaign victory conditions permanently accessible
 
-**Status:** Accepted. On Hard, keep exact requirements, deadlines and confirmed results visible. Allow occasional qualitative assessments from Stan without numerical forecasts or suggested solutions. Implementation is pending. See 98, 99 and I369. Coordinate with Reviews 04 and 31.
+**Status:** Accepted. On Hard, keep exact requirements, deadlines and confirmed results visible. Allow occasional qualitative assessments from Stan without numerical forecasts or suggested solutions. The Goals implementation has a separate owner. D is responsible for the verdict evidence under 31. See 98, 99 and I369. Coordinate with Reviews 04 and 31.
 
 Make the existing Goals panel available in one action from every main campaign screen, including while booking. Use a clearly labeled Goals control, incorporating the countdown where it fits. On phones, keep the control in reach without requiring a trip back to Home. Opening and closing the panel must preserve the current screen, unfinished decisions, scroll position and focus.
 
@@ -1460,7 +1460,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 31. Clarify campaign victory and defeat explanations
 
-**Status:** Accepted. Lead with the verdict and objective scorecard, then offer an optional campaign review, Stan's assessment, turning points, accomplishments and a permanent comparison of attempts. Implementation is pending. Preserve scoring, difficulty, campaign balance and unlock requirements. See 32, 91, 99, I369 and the Progress over time design. Coordinate with Reviews 05, 15, 17, 22, 29, 30 and 33.
+**Status:** Accepted. Lead with the verdict and objective scorecard, then offer an optional campaign review, Stan's assessment, turning points, accomplishments and a permanent comparison of attempts. D is checking saved evidence and threshold cases. Integration depends on the 05 handoff. Preserve scoring, difficulty, campaign balance and unlock requirements. See 32, 91, 99, I369 and the Progress over time design. Coordinate with Reviews 05, 15, 17, 22, 29, 30 and 33.
 
 1. **Put the reason before the poster.** Show the outcome, decisive reason and scorecard ahead of the commemorative artwork. Make the verdict understandable in a few seconds on desktop and phone. Keep the detailed review optional. If the promotion folded, give the date and financial reason first. Preserve the save warning, export and exit controls.
 2. **Use the same objectives as Goals.** For every campaign show the requirement, actual result, margin, status and link to the decisive record. Read thresholds and comparison rules from the current save and use the game's official verdict. Keep exact cents, paid admissions and official ratings when they decide the outcome. Distinguish meeting a minimum from needing to exceed it. Show every required condition, lead with a winning alternative when any route suffices and keep shared requirements separate. An unused route is not a failed objective. Show an achieved route even if a mandatory condition blocked victory.
@@ -1535,7 +1535,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 35. Review mobile usability throughout the game
 
-**Status:** Accepted. Audit and improve phone and tablet play, including one-handed booking, navigation, reading, interruption recovery and long-career performance. Make mobile usability a continuing acceptance criterion for new work. Implementation is pending. Build on 78, 97, 102, 116, I344, I360, I361, I366, I373, I376 and I382. Coordinate with Reviews 01, 02, 30, 32–34, 35A and 36.
+**Status:** Accepted. Audit and improve phone and tablet play, including one-handed booking, navigation, reading, interruption recovery and long-career performance. Make mobile usability a continuing acceptance criterion for new work. B is auditing the current build alongside 40. Screen changes remain with their owners. Build on 78, 97, 102, 116, I344, I360, I361, I366, I373, I376 and I382. Coordinate with Reviews 01, 02, 30, 32–34, 35A and 36.
 
 1. **Audit complete playing sessions.** Walk through the splash page and demo, new game, draft, Office decisions, roster management, guided and manual booking, simulation, results, the Books, Talent Files, saving, loading, annual review and campaign completion. Test portrait phones at 320 × 568, 360 × 800, 390 × 844 and 430 × 932, landscape phones at 667 × 375 and 844 × 390, and tablets at 768 × 1024 and 1024 × 768. Check both themes, larger text, zoom, browser bars and display cutouts. Record build, device, browser, dimensions, steps, screenshot, expected and actual behaviour and severity for each reproducible issue. Verify earlier fixes before reopening them.
 2. **Keep navigation within reach.** Measure how much playable space remains beneath the header and above the shared action bar with browser controls visible. Keep the date, cash, current section, pending decisions and one clear primary action easy to find. Test a more compact header during long reads if space is tight. Keep the demo button visible on the splash page and prevent fixed controls from covering the last row, focused input or confirmation.
@@ -1554,7 +1554,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 35A. Platform architecture and distribution strategy
 
-**Status:** Accepted. Keep one game across desktop, tablet and phone. Continue browser development and plan a desktop release through Steam. Investigate an installable web app and reserve dedicated mobile apps for a later decision. This extends [backlog item 5's web and Steam plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#L62-L86). The browser demo is live. Further implementation is pending. Coordinate interface testing with Review 35 and save portability and recovery with Review 36.
+**Status:** Accepted. Keep one game across desktop, tablet and phone. Continue browser development and plan a desktop release through Steam. Investigate an installable web app and reserve dedicated mobile apps for a later decision. This extends [backlog item 5's web and Steam plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#L62-L86). The browser demo is live. A is checking the local save boundary alongside 36. Packaging remains unassigned. Coordinate interface testing with Review 35 and save portability and recovery with Review 36.
 
 1. **Maintain a shared game.** Use one TypeScript engine, set of simulation rules, game data model and versioned save format. Keep device storage, file access, installation, updates and storefront services outside the engine. A given save and the same decisions on equivalent builds should yield the same wrestling results, financial settlements and career progress on every supported device.
 2. **Adapt the interface to the available space and controls.** Let desktop players use multiple panels, detailed tables, side-by-side comparisons and mouse and keyboard shortcuts. Give tablets a two-panel view where space permits, touch controls, readable ledgers, portrait and landscape layouts and external keyboard support. Use a single column, expandable statistics, persistent primary actions and one-handed booking on phones. Preserve the player's selections when resizing or rotating. Keep the same gameplay options available within each edition.
@@ -1569,7 +1569,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 36. Improve save and recovery visibility
 
-**Status:** Accepted. Give save reliability high priority before expanding long-term career histories. Extend the existing autosaves, named saves, weekly backups, import and export with a Recovery Centre, protected checkpoints, alternate careers and portable save files. Plan optional cloud synchronisation for a later phase. Implementation is pending. See I141, I264, I298, I347, I349, I350, I363 and I366. Coordinate with Reviews 02, 30–35, 35A and 38.
+**Status:** Accepted. Give save reliability high priority before expanding long-term career histories. Extend the existing autosaves, named saves, weekly backups, import and export with a Recovery Centre, protected checkpoints, alternate careers and portable save files. Plan optional cloud synchronisation for a later phase. A is checking confirmed writes and draft recovery before changing storage. See I141, I264, I298, I347, I349, I350, I363 and I366. Coordinate with Reviews 02, 30–35, 35A and 38.
 
 1. **Show whether progress is safe.** Put a compact status indicator on the main interface. Distinguish Saved, Saving, Unsaved changes and Save failed. Flag low storage and available recovery copies separately. Keep successful saves quiet. Make failures conspicuous, accessible to screen readers and visible across tabs in the game until resolved. A failed or cancelled operation must never display a success message.
 2. **Date the last successful save.** On demand, show the real date and local time of the last confirmed write, time since that write, the in-game date and week it captured, storage location and number of usable recovery copies. Keep the last successful time unchanged after a failed write, a reload or an unchanged save. Show the latest failure and any work at risk. Label missing timestamps on older saves as unknown.
@@ -1658,11 +1658,11 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 40. Establish a consistent historical brand identity
 
-**Status:** Accepted. Option C covers the PAYOFF Brand and Design Guide, a complete set of brand assets, reusable interface and print components, guidance for future eras and a standing review for every release. Implementation is pending. Build on 76, 99, 101, 110–113, D151, D183, D237, the [art direction guide](art/README.md) and [writing guidance](TEXT-PLAN.md). Coordinate with Reviews 00, 01, 23, 32–35, 35A and 37–39.
+**Status:** Accepted. Option C covers the PAYOFF Brand and Design Guide, a complete set of brand assets, reusable interface and print components, guidance for future eras and a standing review for every release. B is preparing a first guide and mobile audit against Version 251. Build on 76, 99, 101, 110–113, D151, D183, D237, the [art direction guide](art/README.md) and [writing guidance](TEXT-PLAN.md). Coordinate with Reviews 00, 01, 23, 32–35, 35A and 37–39.
 
 **Standing design direction.** Continually move away from the generic fonts, interchangeable layouts and colour combinations common in automatically generated interfaces. For each changed surface, identify the job and its period reference, compare the current version with a more specific treatment and record what improved. Revisit inherited defaults as well as new work. A parchment background alone does little for a screen still built from identical rounded panels. Keep proven controls, readable text and the player's way back familiar.
 
-1. **Keep one register of names.** PAYOFF is the displayed title, Payoff Wrestling the full game name and payoffwrestling.com the public address. The 1952 opening uses Port Quinlan, Port Quinlan Wrestling (PQW), Port Quinlan Memorial Hall, The Port Quinlan Courier, the Lamplight Classic and Stan Colter. Extend the register to titles, towns, publications, stations and recurring characters. Follow Review 00 for existing saves, custom names and stable internal identifiers. Keep the Harbor Circuit question separate.
+1. **Keep one register of names.** PAYOFF is the displayed title, Payoff Wrestling the full game name and payoffwrestling.com the public address. The 1952 opening uses Port Quinlan, Port Quinlan Wrestling (PQW), Port Quinlan Memorial Hall, The Port Quinlan Courier, the Lamplight Classic and Stan Colter. Extend the register to titles, towns, publications, stations and recurring characters. Follow Review 00 for existing saves, custom names and stable internal identifiers. Use the Tidewater Circuit as confirmed in I383.
 2. **Prepare the wordmark package.** Preserve the existing condensed PAYOFF lettering. Supply title, horizontal, compact icon, square avatar, single-ink and reversed versions, store artwork and a small printer's mark. Specify clear space, minimum sizes, permitted backgrounds and examples at phone, print and storefront sizes. Keep the promotion's emblem and billing foremost on its own paperwork.
 3. **Assign colours a purpose.** Record today's cream paper (#F1E8D4), light stock (#F8F1E1), navy ink (#1C2742), rust (#A2312A) and gold (#B8892C) as the starting palette. Reserve oxblood (#582A33), aged gold (#C6A15B) and cream for the Classic. Derive new combinations from a specific venue, ink, paper or broadcast reference. Review both themes, financial signs, warning symbols, focus and contrast. Avoid interchangeable purple gradients, glowing accents, generic navy dashboards and uniform beige washes. Use words and symbols alongside state colours.
 4. **Review type by role.** Inventory Big Shoulders Display for the wordmark and bills, Public Sans for controls, IBM Plex Mono for figures and Georgia or an appropriate newspaper serif for editorial text. Treat these as the current baseline. Compare alternatives against real uses such as a tall fight bill, a dense sports column and a ruled cash ledger. Keep the approved wordmark. Evaluate distinctive letterforms, small-size clarity, long billed names, tabular digits, fractions, currency, loading cost and licence terms before adopting a face. Document sizes, leading, spacing, fallbacks and print behaviour.

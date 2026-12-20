@@ -1,49 +1,64 @@
 # PAYOFF production order for the booking review
 
-[Open all 42 decisions](BACKLOG.md#117-booking-review) · [First assignments](#first-assignments) · [Ranked list](#ranked-list) · [Integration order](#integration-order) · [Release checks](#release-checks)
+[Open all 42 decisions](BACKLOG.md#117-booking-review) · [Assignment register](#assignment-register) · [First assignments](#first-assignments) · [Ranked list](#ranked-list) · [Integration order](#integration-order) · [Release checks](#release-checks)
 
 **First outcome.** A player can open the public demo, recognise Port Quinlan Wrestling, call a finish, leave mid-booking, come back to the same card and understand the result. Existing careers must survive the trip. Save safety comes before adding years of new history.
 
-The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. The order and allocation below are recommendations. No chat has been assigned by this document. Use the review numbers in every handoff. Backlog 118 is a separate salary decision and 119 remains deferred.
+The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. The ranking gives integration priority. The register below shows actual ownership and supersedes earlier proposed assignments. Use the review numbers in every handoff. Backlog 118 is a separate salary decision and 119 remains deferred.
+
+## Assignment register
+
+All four assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
+
+| Assignment | Reviews and responsibility | Evidence and next step |
+|---|---|---|
+| A · Saves | 36 and the transfer boundary in 35A | Checking the last confirmed write, failure states and two-tab recovery. Give 02 a safe resume example before changing any writer. |
+| B · Design | 40 and the device audit in 35 | Preparing a guide and measured audit. Hand the screen owner an example, reference and acceptance checks. |
+| C · Regression | 00 and 01, already released | Checking the new and returning player paths. Only a reproducible issue reopens work. |
+| D · Verdicts | 31, using 05's facts | Verifying the recorded bout and exact margins. Agree on the fields with the existing Goals owner before connecting the verdict. |
+| Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
+| Goals | 05 · separate assignment | Owns the Goals controls and shared facts. Pass the relevant requirements and recorded results to D. |
+
+**Shared edits.** Opening and Goals both touch navigation. Take turns with the shared page, browser checks and release records. Recheck current main and the next free numbers at integration. A–D have no release reservation. E and F have no active assignment.
+
+**Updating the register.** On each handoff, compare against the current branch, record what was tested and identify the next owner. Mark shipped only with release evidence. Keep unverified findings separate. The coordinator reconciles the two documents on the planning branch. Leave game releases with their assigned owners.
 
 ## Work already visible
 
-- **01 has an implementation.** At inspection, [main at ec0d52e](https://github.com/jtsmith509/payoff/tree/ec0d52ee4a92ffc5ebbb3b59c9f3aa9bbd3eb90f) was Version 249. [The demo cover branch](https://github.com/jtsmith509/payoff/compare/ec0d52ee4a92ffc5ebbb3b59c9f3aa9bbd3eb90f...ccd91461d615fa13df809ce9217472a1a15a066b) recorded Version 250, I383, four commits ahead. Verify its current status with the cover owner. Keep the cover, guide, replacement prompt and checks 110, 320, 378 and 379 together. The cover reads the territory name, so 00 can follow. The fresh-demo decision order in 02 remains separate.
+- **00 and 01 shipped.** [Review 00, Version 250](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/docs/DECISIONS.md#L5854-L5862) settled Port Quinlan Wrestling, PQW and the Tidewater Circuit. Read standard names from the engine and custom names from the open career. [Review 01, Version 251](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/docs/DECISIONS.md#L5863-L5868) added the persistent demo action. The cover checks are 110, 320 and 380–381. Checks 378–379 cover identity and old saves. Keep 02's opening decision separate.
 - **History has a design.** Read the [weekly record, town file and annual edition](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md) alongside the shipped roster history in I380. Reconcile 14, 15, 23, 31, 33 and 34 with that design. Use Review 33's separate official and critic awards. Check the [week and plan design](https://github.com/jtsmith509/payoff/blob/a3502e9008fdbc84cf1e9475143a6dcc64e3625b/docs/superpowers/specs/2026-12-14-game-hub-design.md) against current Home, proposal and forecast code before 02, 04 or 17. Both linked branches contained design or planning changes. Read the relevant decisions without merging the old branches.
 - **Millbrook has earlier work.** Coordinate 23, 24, 27 and 28 with 101, 111, I371 and the [Millbrook exercise](https://github.com/jtsmith509/payoff/blob/ec0d52ee4a92ffc5ebbb3b59c9f3aa9bbd3eb90f/docs/superpowers/plans/2026-12-18-playtest-releases.md#L77-L81). Reuse Circuit Returns and the venue file. No separate unmerged Millbrook implementation or open pull request was visible at inspection. Local work in other chats may still exist. Reserve the town file with one owner before editing it.
 - **Retain work already shipped.** Check I365–I375 for the guide, results, Courier, goals, matchups and review screens, I377–I380 for raises, payroll, hiring and roster history, and I381–I382 for match art and first-week approval. The earlier playtest plan used provisional version numbers. Read the current decisions before allocating any release or test number.
 
 ## First assignments
 
-Start with **A–D** alongside the existing cover owner. Add **E and F** if two more chats are available. Their initial tasks use separate files and can proceed while the cover is checked. The later connection to a shared screen or save file happens in turn. If there is only one free chat, begin with A.
+A–D have started on separate local branches. Use these briefs to continue the existing work. Confirm a handoff in the register before extending a task. E and F are available for a later decision.
 
-Give each chat the common brief and one letter below. Check that each suggested branch name is free before claiming it.
-
-> Read AGENTS.md on current main, then open the [review decisions](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#117-booking-review) and [this coordination plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BOOKING-REVIEW-PLAN.md). Verify the current branch, commits, open work and approved specs for your area. Base implementation on current main in a separate checkout. The documentation branch is a reference. Reuse existing work and follow the repository's spec, approval and test process. Start with the limited assignment below. Coordinate shared edits before extending it. Apply Reviews 40 and 35 to every visible change. Compare type, layout and colour against a specific period reference. Show what you replaced or deliberately kept and why, with before and after views at playing size on phone and desktop. Return the branch, base revision, files touched, evidence, remaining blockers and exact handoff to the next owner. Leave integration and deployment to the release owner.
+> Read AGENTS.md on current main, then open the [review decisions](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#117-booking-review) and [this coordination plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BOOKING-REVIEW-PLAN.md). Verify the current branch, commits, open work and approved specs for your area. For a new assignment, start from current main in a separate checkout. For an existing assignment, keep its branch and check for newer changes before integration. The documentation branch is a reference. Reuse existing work and follow the repository's spec, approval and test process. Start with the limited assignment below. Coordinate shared edits before extending it. Apply Reviews 40 and 35 to every visible change. Compare type, layout and colour against a specific period reference. Show what you replaced or deliberately kept and why, with before and after views at playing size on phone and desktop. Return the branch, base revision, files touched, evidence, remaining blockers and exact handoff to the next owner. Leave integration and deployment to the release owner.
 
 ### A. Save safety and portability
 
-**36 and 35A · suggested branch `review/36-save-safety`**
+**36 and 35A · local branch `review/36-save-safety`**
 
 > Establish the last confirmed local write for both story and promotion saves. Read slots.ts, save.ts and load-list.ts under packages/web/src. Use isolated storage tests and a save-status helper first. Preserve a previous valid save when a write is blocked, full or unchanged. Verify the time cannot advance falsely, and identify how to export newer work still in memory. Include old saves without timestamps, a second tab and a failed backup with a successful main write. Return the small status and recovery interface that 02, 14 and 15 need. Reserve save.ts, slots.ts and the week commit with the integrator before changing stored data. Leave cloud accounts, launchers and store builds for later.
 
 ### B. Design direction and mobile checks
 
-**40 and 35 · suggested branch `review/40-design-guide`**
+**40 and 35 · local branch `review/40-design-guide`**
 
 > Read docs/art/README.md, all four approved paintings, docs/TEXT-PLAN.md and the existing type and colour definitions in packages/web. Produce a proposed docs/PAYOFF-DESIGN-GUIDE.md and a phone and tablet audit. Compare the cover, booking sheet, Books, Courier and Classic poster at playing size. Show a distinct alternative for the booking sheet and ledger first. Identify the generic font treatment, layout or colour choice being improved and what becomes easier to read or decide. Keep the PAYOFF wordmark. Report touch, contrast and navigation failures separately from taste. No global restyle or changes to the shared CSS in this assignment.
 
-### C. Port Quinlan identity
+### C. Port Quinlan and demo regression checks
 
-**00 · suggested branch `review/00-port-quinlan`**
+**00 and 01 · local branch `review/00-port-quinlan`**
 
-> Inventory visible Harbor City and HCW references across campaigns, media, venue art, bill copy and exports. Begin with tests around packages/engine/src/gen/towns.ts, identity.ts and world.ts. Separate the standard presentation from stable town and wrestler IDs, generated towns, historical facts and player names. Prove a fresh standard world uses Port Quinlan Wrestling and PQW without changing its finances or roster. Test an older career and a custom promotion. Preserve Harbor Circuit pending its separate decision. Send the cover owner the exact name source and reserve the remaining web copy, old-save handling and screenshot changes with the integrator.
+> Verify the shipped names and demo across the Version 251 build. Check the standard world, generated towns, earlier careers, custom names, labelled backups and exported saves. Trace old references before proposing a change. Confirm both demo and Continue remain available, including with a promotion and a draft. Report any reproducible regression separately. Preserve the Tidewater Circuit, stable identifiers and player labels.
 
-### D. Goals and verdicts
+### D. Campaign verdict evidence
 
-**05 and 31 · suggested branch `review/05-goal-evidence`**
+**31 · local branch `review/05-goal-evidence`**
 
-> Start with packages/web/src/story-goals.ts, verdict-rows.ts, season-head.ts and their tests. Use the current scenario judge. Produce one read-only set of requirements, actuals, margins, deadlines, evidence and pending or settled states for Goals and the final scorecard. Reproduce the 3.75-star headliner with a different 2.25-star feud payoff against 3.25 required. Test a threshold tie, one-cent miss, alternate paths and Hard with no numerical forecast. Hand the facts and tests to the opening and advice owners. Leave Home and the shared screen code to integration.
+> Use existing judge output and the saved report for Review 31. Check a 3.75-star headliner with a separate 2.25-star feud payoff against 3.25 required, a tie, a one-cent miss, alternate paths and Hard with no numerical forecast. Write down what 31 must receive from 05. Reserve only a verdict design and isolated tests. Leave the Goals implementation, judge, Home and shared tests to their owners.
 
 ### E. Historical records
 
@@ -67,10 +82,10 @@ The first twelve protect careers and make the first week playable. Next, record 
 
 | Rank | Review | Owner | Needs | First deliverable and check |
 |---:|:---:|---|---|---|
-| 1 | [01](BACKLOG.md#review-01-improve-the-title-screen-and-communicate-the-games-premise) | Cover | — | **Verify the existing demo branch.** Test its always-visible demo action alongside Continue, draft, replacement prompt and backup. Record what actually reached main. |
+| 1 | [01](BACKLOG.md#review-01-improve-the-title-screen-and-communicate-the-games-premise) | Cover | — | **Shipped in Version 251.** Keep the demo visible beside Continue. Retain the guide, replacement prompt and backup checks. |
 | 2 | [36](BACKLOG.md#review-36-improve-save-and-recovery-visibility) | Saves | — | **Protect the last successful save.** Distinguish a confirmed write, unchanged data and a failed write. Preserve the original, show work at risk and export the current position. |
 | 3 | [40](BACKLOG.md#review-40-establish-a-consistent-historical-brand-identity) | Design | — | **Establish the design review.** Compare the cover, booking order, Books, Courier and Classic poster. Publish type, layout and ink decisions with real-size examples. |
-| 4 | [00](BACKLOG.md#review-00-replace-harbor-city-and-harbor-city-wrestling) | Names | — | **Retire the default Harbor City identity.** Map the standard town, promotion, hall and Courier to Port Quinlan and PQW. Keep IDs, player names and historical records safe. Recheck the 01 cover. |
+| 4 | [00](BACKLOG.md#review-00-replace-harbor-city-and-harbor-city-wrestling) | Names | — | **Shipped in Version 250.** Keep Port Quinlan, PQW and the Tidewater Circuit consistent. Preserve IDs, player names and older careers. |
 | 5 | [05](BACKLOG.md#review-05-make-campaign-victory-conditions-permanently-accessible) | Goals | — | **Share one set of objective facts.** Use saved targets, dates and eligible results. Expose Goals in one action, including on phones, without leaking forecasts on Hard. |
 | 6 | [35](BACKLOG.md#review-35-review-mobile-usability-throughout-the-game) | Design | — | **Audit phone and tablet play.** Reproduce blockers and lost work first. Capture all eight sizes, then check focus, touch and real interruptions as each feature changes. |
 | 7 | [35A](BACKLOG.md#review-35a-platform-architecture-and-distribution-strategy) | Saves | — | **Agree how careers move between devices.** Document compatible fields, storage boundaries and transfer examples. Keep the engine portable. Installation and store work can wait. |
@@ -136,7 +151,7 @@ The first twelve protect careers and make the first week playable. Next, record 
 
 | As soon as this is ready | Work that can proceed together | Bring it together here |
 |---|---|---|
-| Current cover checked and A–D started | Opening writes 03 from actual profiles. Goals tests 31 against 05. Advice drafts 04. E and F run historical examples. | Connect 01 and 00. Bring in 36's recovery. Wire 05 once. Keep the existing cover owner until that work is reconciled. |
+| Versions 250 and 251 on main | Opening can design 02 using actual profiles and specify its needs from 03. A checks 36. B audits the existing game. C verifies the released work. D tests 31 against current records. | Reconcile draft recovery with 02 before changing the shared writer. The 05 owner supplies objective facts to 31. |
 | 01 entry, 03 pairing and 36 draft protection | Opening connects 02. Advice checks duplicate reports. History and Books agree what to retain before old results expire. | Connect 06 after 02 and 05. Run the first playable checkpoint. Add 04 without delaying the first call. |
 | Stable dates, bout IDs, old-save defaults and one agreed weekly write | History prepares 14 and 15. Circuit prepares 23 and 24. Books checks 30. Press tests public and private facts for 32. | Add each record through the same writer. Prove one tour survives compaction and replay. Then connect 34, 25 and 29 to the evidence they need. |
 | Proven bout links and town files | Booking prepares 19 and 16. Talent can expand 07. Circuit can calculate 27. Press can lay out 37. Show can stage 22 once 16 is clear. | Share the original bill, revised bill and actual result. Connect 17 before 18. Connect 33 once the annual records reconcile. |
@@ -151,9 +166,9 @@ Name one integration owner at a time for each row. Other chats can work on examp
 
 | Shared area | Edit ownership and safe handoff |
 |---|---|
-| Web screens | One chat connects changes to `packages/web/src/main.ts`, `page.html`, `ui/Frame.tsx`, `ui/Home.tsx` and `ui/frame.css` at a time. Follow the cover, recovery, Goals and opening sequence above. Design supplies reviewed examples. The screen owner applies them. |
+| Web screens | One chat connects changes to `packages/web/src/main.ts`, `page.html`, `ui/Frame.tsx`, `ui/Home.tsx` and `ui/frame.css` at a time. Coordinate 02 and 05 on the latest main before either connects shared screens. Preserve the shipped cover and verify interrupted booking. Design supplies reviewed examples. The screen owner applies them. |
 | Save and weekly records | Saves owns `save.ts`, `slots.ts`, migration and the weekly write. History proposes the dated fields, keys and defaults. Agree on missing values, correction and retention before editing `records.ts`, `report.ts` or `year.ts`. Reuse the same record for both participants, towns and awards. |
-| Places and promotion | Names owns standard generation and visible identity first. Circuit reads it. After 00, one Circuit owner reconciles item 111, `places.ts` and the Millbrook venue file. Record attendance separately from local opinions. |
+| Places and promotion | Use the defaults released in I383. One Circuit owner reconciles item 111, `places.ts` and the Millbrook venue file. Record attendance separately from local opinions. |
 | Goals and correspondence | Goals owns the judge's inputs and verdict rows. Opening and Advice consume the same results. Advice owns Stan's delivery, memory and difficulty limits. Press owns the public selection. Test that private facts stay private. |
 | Planning and shows | One Booking owner edits the draft, schedule, legal alternatives and conflict rules. Talent supplies promise and objection examples. Show owns execution and interruption recovery. Agree on one recorded result per bout before adding live decisions. |
 | Money and simulation | Books owns settlement examples and exact cents. Contracts and Circuit supply scenarios. Reserve engine rules, `packages/constants/constants.json` and version changes in turn. Compare the same starting save and choices, including delegated play, before and after each rule. |
