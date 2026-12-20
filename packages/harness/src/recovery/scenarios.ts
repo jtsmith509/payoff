@@ -158,8 +158,7 @@ function choose(lane: Lane, d: Issue) {
     return plan({ fire: lane === 'fire' || lane === 'edit' });
   return plan({ makeItRight: true });
 }
-export function play(lane: Lane, step: typeof stepWeek = stepWeek) {
-  let before = opening(lane);
+export function play(lane: Lane, step: typeof stepWeek = stepWeek, before = opening(lane)) {
   const frames: Frame[] = [];
   while (before.week < plans[lane]) {
     check(before.status === 'running', 'terminal world ' + lane);
