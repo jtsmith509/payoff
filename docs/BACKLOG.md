@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** All 42 decisions recorded. Reviews 00, 01, 05 and 03 shipped in Versions 250 through 253 respectively. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
-**Open:** Full release verification of the desktop correction is pending on `dfac4573f`. The first Round 3 handoffs are combined locally. Finish the headliner return and check the four changes together. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+**Open:** A–D returned their Round 3 work. The coordinator is checking `009fade1a` together and running both full release suites on the corrected Round 2 build `dfac4573f`. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1564,7 +1564,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Touch and tablet checks.** Check the Office, headliner, Forecast, warnings and booking controls at 667, 768, 844 and 1024 px. Nine controls missed part of a 44 × 44 hit area at those widths. At 768 px the Circuit returns table needs 735 px in a 668 px space. Keep the forecast readable at first view. Four Books jump links measure 25 px high at 768, 844 and 1024 px. Give each a 44 px hit area without obscuring its destination. Repeat the checks at larger text sizes and on a physical device.
 
-**Round 3 · B.** The nine booking controls pass a 25-point tap test in 31 layouts, including larger type. More and Delegate stay on screen at 320, 667 and 844 px. Closing a warning returns to the correct bout. Check the headliner link separately. Escape currently lands on Home instead of returning to the card.
+**Round 3 · B.** The nine controls passed 25-point tap tests in 31 layouts, including larger type. More and Delegate stayed within the screen. After Escape or Close, Choose a headliner returned focus to the card link. After choosing a pair, the link disappeared and focus went to the card heading. All 14 touch trials kept the edited finish.
 
 **Open:** Run the full route on the agreed sizes and document remaining failures by device. Verify a short landscape screen, an enlarged-text phone with the keyboard open, a tablet rotating during booking, a deep archive visit and a phone locked immediately before and after week approval. Compare fresh and mature saves. Report automated coverage separately from physical-device results and the five-player exercise.
 

@@ -8,14 +8,14 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
-**Current work · 20 December 2026.** The original Round 2 build and a six-line desktop header correction are under separate full release checks. The Round 3 build already includes both the correction and the first four handoffs. B is finishing the return to the card. These builds are local.
+**Current work · 20 December 2026.** A–D returned their Round 3 changes. The coordinator combined them locally and is testing the result separately from both Round 2 builds. No change from these assignments has shipped.
 
 All four original assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 · recovery | `round3/36-recovery` · Returned at `8ad3f7efe`. All 160 focused tests passed. Both careers advanced independently. Named saves and backups reopened the correct copy. |
-| B · Design | 35 · booking controls | `round3/35-booking-touch` · Booking controls returned at `62dbdd8cf`. Check 312 passed. A separate check 125 failure also occurs on the Round 2 base. B is testing the return to the card. |
+| A · Saves | 36 · recovery | `round3/36-recovery` · Returned at `8ad3f7efe`. All 160 focused tests and 53 browser assertions passed. Named saves and backups reopened the copy, with the original intact. |
+| B · Design | 35 · booking controls | `round3/35-booking-touch` · Returned at `62dbdd8cf` and `ab35bb87c`. Checks 209, 260 and 312 passed. All 14 headliner return trials kept the edited finish. Check 125 is covered by the coordinator’s correction. |
 | C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · Returned at `1b6ceaa1a`. All 175 focused tests and four browser assertions passed. The original 14 fixtures stayed intact. |
 | D · Verdicts | 31 · campaign results | `round3/31-verdicts` · Returned at `3a2e11b8e` with 51 focused tests and browser checks 1, 15, 101 and 322 passing. Six campaigns fit both themes at four widths. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
@@ -25,7 +25,7 @@ All four original assignments started from [Version 251 on main](https://github.
 
 **Round 2 release tests · fb691218e.** Unmodified browser check 125 failed on `fb691218e` at 451.58 px, 1.58 px past the limit. Putting the save state beside the date on wide screens restored 437.84 px. The unchanged check passed on `dfac4573f`. The full `pnpm test:web` and `VITEST_MAX_WORKERS=1 pnpm check` sequence is running for each revision in a separate checkout. Retain the original results for comparison.
 
-**Round 3 integration.** Combined the header correction with all four first handoffs at `c249fb5ae`. Recheck the headliner return and run the combined browser and unit cases once B returns. Biography checks 389–392 and recovery check 393 append in the same place in the browser suite. Keep both sets when combining the branches.
+**Round 3 integration.** `review/117-round-3` at `009fade1a` combines recovery, booking controls, the headliner return, custom names and verdicts with the desktop correction. The web build, typecheck, focused lint, 15 unit suites and 25 numbered browser checks are in progress. Biography checks 389–392 and recovery check 393 append in the same place. Preserve both sets during integration.
 
 **Round 2 handoffs.** A added status, retry and backup cleanup on `review/36-save-safety` at `91899a1a7`, with 123 focused unit tests passing. B fixed Books on `review/40-design-guide` at `4c3a579f`. All 40 links passed in 22 cases. See the compatibility and release results below.
 
