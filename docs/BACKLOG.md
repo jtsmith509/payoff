@@ -937,9 +937,9 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 ## 117. Booking review
 
-**Status:** All 42 decisions recorded. Reviews 00 and 01 shipped in Versions 250 and 251. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
+**Status:** All 42 decisions recorded. Reviews 00, 01 and 05 shipped in Versions 250, 251 and 252. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
-**Open:** Full release testing continues for the save retry and locked booking row. The first project run had three engine timeouts. See the register for the rerun and full browser results. A completed save status and manual retry in 36. B completed the Books forecasts and links in 35. Both follow-ups passed their combined browser checks in a separate build. Keep the separate 02 and 05 assignments coordinated through the register. Check the register before starting a new branch. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+**Open:** Full release testing continues for the save retry and locked booking row. The first project run had three engine timeouts. See the register for the rerun and full browser results. A completed save status and manual retry in 36. B completed the Books forecasts and links in 35. Both follow-ups passed their combined browser checks in a separate build. Coordinate the unfinished booking with 02 and preserve the released Goals action from 05. Check the register before starting a new branch. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1025,7 +1025,7 @@ At each new month, summarize what changed and what deserves attention next. Keep
 
 ### Review 05. Make campaign victory conditions permanently accessible
 
-**Status:** Accepted. On Hard, keep exact requirements, deadlines and confirmed results visible. Allow occasional qualitative assessments from Stan without numerical forecasts or suggested solutions. The Goals implementation has a separate owner. D is responsible for the verdict evidence under 31. See 98, 99 and I369. Coordinate with Reviews 04 and 31.
+**Status:** Shipped in [Version 252](https://github.com/jtsmith509/payoff/commit/b32b3689e23ed027f2445a0ad5877932f6bdd96c) (I385). Open Goals from the countdown, phone dock or working panel and return to the same decision. On Hard, keep exact requirements, deadlines and confirmed results visible. Allow occasional qualitative assessments from Stan without numerical forecasts or suggested solutions. Reuse the evidence from [campaign-goals.ts](https://github.com/jtsmith509/payoff/blob/b32b3689e23ed027f2445a0ad5877932f6bdd96c/packages/web/src/campaign-goals.ts) in Reviews 04 and 31. See 98, 99 and I369.
 
 Make the existing Goals panel available in one action from every main campaign screen, including while booking. Use a clearly labeled Goals control, incorporating the countdown where it fits. On phones, keep the control in reach without requiring a trip back to Home. Opening and closing the panel must preserve the current screen, unfinished decisions, scroll position and focus.
 
@@ -1041,7 +1041,9 @@ For Road to December, track the Classic's paid house against the required attend
 
 Use the same evidence and difficulty rules for Stan's reports in Review 04. Keep the requirements themselves equally clear at every difficulty. A report can point to the relevant goal without repeating the whole panel.
 
-**Open:** Test all three difficulties, a campaign requiring all goals and one with alternative paths. Check a forecast sellout, a cash lead that later disappears, a balance exactly equal to opening cash, and a 3.75-star main event with a separate 2.25-star feud conclusion against a 3.25-star target. Verify that the panel matches the verdict, protects hidden information on Hard, and can be opened and dismissed mid-booking on desktop and phone without losing an edit.
+**Open:** None for the Goals control. Keep the saved requirements and official outcome consistent with Stan’s reports in 04 and the expanded verdict in 31.
+
+**Checks:** Retain the campaign goals, story goals and season headline tests, plus browser checks 100, 190–191, 202, 298, 312, 321–322 and 382–384. Verify the six stories, alternative routes, all difficulties, forecast sellouts, disappearing cash leads, exact ties, qualifying bouts and focus on return to an unfinished booking.
 
 ### Review 06. Explain the consequences of the first week's decisions
 
