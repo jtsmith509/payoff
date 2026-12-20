@@ -48,7 +48,7 @@ The coordinator chat is the **release owner**. It merges, numbers, publishes and
 
 1. Fold `docs/booking-review-backlog` into the branch. The coordinator owns both, and both edit `docs/BACKLOG.md`.
 2. Keep Review 06's font-packaging change in `packages/web/build.ts`. Drop the other two copies (`6bada58` on the Round 3 branch, `0e9ce16`'s packaging part on Review 04).
-3. **Gate.** `VITEST_MAX_WORKERS=1 pnpm check` and the full browser suite pass, the two slow original tests pass in isolation, and **both Cloudflare builds (`payoff` and `payoff-demo`) pass for the branch head.** Both builds failed for Review 06's head `4daf2f8` and for Review 04's head `0e9ce16`, while `main` builds. Find and record the cause before merging. The 6 MiB page limit is one suspect, unconfirmed.
+3. **Gate.** `VITEST_MAX_WORKERS=1 pnpm check` and the full browser suite pass, the two slow original tests pass in isolation, and the web build stays within the 6 MiB page limit. After the merge, **both Cloudflare builds (`payoff` and `payoff-demo`) pass on `main`** and the public site reports the new commit. A failing Cloudflare check on a branch does not block a merge: see [Cloudflare branch builds](#cloudflare-branch-builds).
 4. After it ships, close the branches it replaces: `review/06-first-week-coaching`, `fix/117-save-header` and `review/117-biographies-and-opening`.
 
 ### Version 257 · Review 04
@@ -58,7 +58,7 @@ The coordinator chat is the **release owner**. It merges, numbers, publishes and
 1. Rebase onto Version 256.
 2. Renumber its browser checks from 398–403 to 404–409.
 3. Drop its own font-packaging change in favour of the one already in 256.
-4. Rerun the focused tests, the full browser suite and both Cloudflare builds.
+4. Rerun the focused tests and the full browser suite. Both Cloudflare builds must pass on `main` after the merge.
 
 ### After 257
 
@@ -111,6 +111,6 @@ The release owner edits this table. Everyone else reads it.
 
 ## Open items
 
-- **Cloudflare builds** fail for Reviews 04 and 06. The cause is unknown. The release owner records it before Version 256.
+- **Cloudflare branch builds.** <a id="cloudflare-branch-builds"></a>Cause found on 20 December 2026. Every non-`main` push has failed on both Workers since about 15 December, including documents-only and art-only branches. The failures were not caused by Reviews 04 or 06. Cloudflare's default branch deploy command had become the beta `npx wrangler preview`, which stops with ``Your Wrangler configuration is missing a `previews` block``. The owner sets the branch commands explicitly in the dashboard (`npx wrangler versions upload` for `payoff`, `npx wrangler versions upload -c wrangler.demo.jsonc` for `payoff-demo`), as [HOSTING.md](HOSTING.md) now says. Until then, ignore red Cloudflare checks on branches. They never gated a merge, because `main` runs `npx wrangler deploy`.
 - **The world-history study's base** is Version 247, eight releases behind. Step 3 of Track 2 must happen before any capture work in game code.
 - **Owner decisions.** None outstanding. V4.2 settled the database questions. Backlog 118 (salary) and 119 (match scripting) stay deferred.
