@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–08 have decisions recorded. Next up is promoter promises in Review 09. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–09 have decisions recorded. Next up is wrestler negotiations in Review 10. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1094,11 +1094,18 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 09. Introduce promises made by the promoter
 
-**Status:** Raised. See 100 for public promises. Coordinate with Reviews 10 and 17.
+**Status:** Accepted. Enforce promises according to the circumstances and let wrestlers accept, reject or counter proposed revisions. Implementation is pending. See 100 for public promises. Coordinate with Reviews 08, 10, 11 and 17.
 
-Let the promoter commit to a main event, title opportunity, pay change or protected finish. Record the agreed terms, deadline and status. Warn before the due date, recognize fulfillment from actual results and apply a consequence once for a broken promise. Distinguish a private commitment from a public announcement.
+1. **Give your word.** Let the promoter offer a commitment voluntarily or in response to an ambition, contract negotiation, dispute or refusal to accept a finish. Show the wrestler, exact terms and inclusive deadline before agreement. Allow the promoter to decline or ask for cooperation without committing. Only explicit agreement binds both parties. Keep private promises separate from pinned plans and public announcements.
+2. **Define what counts.** Support a title challenge or title victory, a main event, protection from a specified defeat, a win over a named opponent, a raise at renewal, a minimum number of appearances, time off or a specific creative opportunity. Translate a vague offer such as a singles push into measurable terms both sides can see. A title shot is fulfilled when the wrestler competes for the belt, even in defeat. A promised championship win requires winning it.
+3. **Track the agreement.** Give the Office and the wrestler's private profile the same record of terms, deadline, progress, status and outcome. Reuse the pinned plan checks where they fit. Warn when a booking, finish or release puts a promise at risk and flag the last eligible date before the card locks. Changing or deleting a plan must leave the agreement intact.
+4. **Renegotiate before the deadline.** Offer a new date or equivalent opportunity. Let the wrestler weigh the reason, proposed remedy, personality, loyalty and the promoter's history. An injury, cancellation or departing champion makes an extension easier to negotiate. Replacing a headliner for a better gate is harder to justify. Preserve the original terms until both parties agree to a revision. Keep the original deal and any revision in the same record.
+5. **Settle from actual events.** Check results, appearances, absences and effective pay terms through the agreed date. A substitution can leave an advertised promise outstanding. Explain why a commitment was kept, broken or excused. Weigh unavoidable setbacks more leniently than deliberate reversals. A release that makes delivery impossible triggers review of the circumstances immediately. The promoter cannot erase an obligation by firing the wrestler.
+6. **Remember the promoter's record.** Keeping promises can improve loyalty, cooperation and confidence in later offers. Broken promises can increase resistance, financial demands or interest in leaving. Repeated breaches should erode locker-room trust in the promoter's word while keeping private terms confidential. Apply each outcome once and avoid duplicate penalties from the original ambition, dispute or refusal.
 
-**Open:** Specify how injury, release or a cancelled date affects a promise. Test fulfillment on the deadline, an unfulfilled promise, Play Ahead and reloading before the deadline.
+**Difficulty.** Easy gives advance reminders, flags conflicts and suggests remedies. Normal gives deadline reminders and warnings from Stan. Hard keeps the agreement, progress and deadline available with limited advice. Use the same terms and settlement rules on every difficulty.
+
+**Open:** Promise a Saturday main event by October 25. Test fulfilment on the deadline, a substitution, an injury, a cancelled show and a deliberate replacement. Compare an accepted extension with a rejected revision and a counter awaiting agreement. Check release, a protected finish that changes in the ring, a raise at renewal, delegation, Play Ahead and a reload either side of settlement. Verify that each promise resolves once, no private terms reach the press and a pinned plan alone creates no debt.
 
 ### Review 10. Expand wrestler negotiations
 
