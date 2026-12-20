@@ -24,7 +24,7 @@ import { ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPri
 import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, reviewDue, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
-import { PROMOTION, type Drafted } from './scenarios';
+import { PROMOTION, ROAD, type Drafted } from './scenarios';
 import { closeDate } from './career-close';
 import type { LaunchStamp } from './wins';
 import type { CallRecord } from './call-lead';
@@ -76,7 +76,9 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   resultsDue?: number;
   /** The week the player reopened the Office with its Change (BACKLOG 78): that week the Office waits for an answer. */
   officeOpen?: number;
-  /** In a new promotion, Apply may leave both a pending Office draft and the work it has to restore on Confirm. */
+  /** Only a fresh start from Play Road to December carries its opening week. */
+  demoOpening?: number;
+  /** Apply can leave both an Office draft and the work it has to restore on Confirm. */
   heldCards?: SavedHeldCards;
   /** The week the Office was taken as it stood (BACKLOG 78), so the Cards show its one line with Change. */
   officeAuto?: number;
@@ -463,7 +465,8 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
     const draftFits = answersFit && isObj(draft) && draft.week === thisWeek;
     const hadAnswers = Object.keys(raw.answers as object).length > 0;
     const built = answersFit ? checkBuild(raw.build, thisWeek) : { damaged: false };
-    const pendingOffice = answersFit && isObj(w.economy) && w.economy.version === 2 && raw.officeOpen === thisWeek
+    const demoOpening = answersFit && sc.id === ROAD.id && raw.demoOpening === thisWeek && sc.startWeek === thisWeek && !reports.length;
+    const pendingOffice = answersFit && (demoOpening || (isObj(w.economy) && w.economy.version === 2)) && raw.officeOpen === thisWeek
       && !raw.answers.owner && !raw.answers.cards && (!draft0 || (draftFits && draft.key === 'owner'));
     const held = checkHeldCards(pendingOffice ? raw.heldCards : undefined, thisWeek);
     const dropped: Dropped = { answers: !answersFit && hadAnswers, draft: isObj(draft) && !draftFits, keptAnswers: answersFit && hadAnswers, ...(built.damaged || held.damaged ? { build: true } : {}), ...(edit ? { edit: true } : {}) };
@@ -474,6 +477,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       reports: withTv((reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), w as unknown as World), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
       draft: draftFits ? fitHeldDraft(draft as unknown as Draft) : null,
       ...(built.build ? { build: built.build } : {}),
+      ...(demoOpening ? { demoOpening: thisWeek } : {}),
       ...(held.heldCards ? { heldCards: held.heldCards } : {}),
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),
       ...(rosterHistory ? { rosterHistory } : {}),
