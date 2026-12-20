@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** All 42 decisions recorded. Reviews 00, 01, 05 and 03 shipped in Versions 250 through 253 respectively. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
-**Open:** Targeted Round 3 checks passed with Version 254 on `b80da5144` and with the separate biographies on `6bada58cb`. Finish the Round 2 release suites on `dfac4573f`. Keep full Round 3 release checks and physical-device trials open. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+**Open:** The full Round 2 runs are still in progress. The current combined branch `review/117-biographies-and-opening` passed 242 focused tests and 146 browser assertions on the Version 255 tree. Keep full Round 3 release checks and physical-device trials open. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1068,7 +1068,7 @@ Keep the guide optional. Put each short lesson beside the decision it explains, 
 
 ### Review 07. Expand individual wrestler biographies
 
-**Status:** Accepted. Use individually written backgrounds for established characters, generate consistent backgrounds for new wrestlers and let individual stories emerge from play. A separate [biography branch](https://github.com/jtsmith509/payoff/commit/f8a23ba72c559129b57cbf0cee2c0628c6947e7d) incorporates the Version 254 opening. It uses browser checks 394–397. On `6bada58cb`, all 242 focused tests and 146 browser assertions passed with the opening and recovery, including the complete recovery check as 398. This combination needs the packaging change recorded in the assignment register to fit the 6 MiB page limit. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
+**Status:** Shipped separately in [Version 255](https://github.com/jtsmith509/payoff/commit/bc902dd6454fd76b47c91e4cca91b49788c3afff) (I388). All 17 established wrestlers have individual stories. Generated backgrounds remain stable, and dated career records reflect play. Keep the private assessment separate from the public program. Preserve checks 394–397. On `6bada58cb`, all 242 focused tests and 146 browser assertions passed with the opening and recovery, including the complete recovery check as 398. This combination needs the packaging change recorded in the assignment register to fit the 6 MiB page limit. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
 
 Give each wrestler a full profile with four sections. Use the same material for the brief booking introductions and significant updates in Review 03.
 
