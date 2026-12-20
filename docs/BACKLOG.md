@@ -1386,6 +1386,14 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 
 **Checks:** Browser checks 110, 320 and 380–381 cover the introduction, both palettes, phone and desktop layouts, guide, story replacement, backup recovery, promotions and unfinished drafts.
 
+### Review 03. Introduce each wrestler at first booking and revisit significant changes
+
+**Status:** Shipped in Version 253 (I386). The call, builder and expanded running order introduce unfamiliar wrestlers and explain the stakes of the actual bout. A career remembers what the player has seen. See the [design](superpowers/specs/2026-12-20-wrestler-introductions-design.md).
+
+**Open:** None for the introductions. Use the same call for Review 02 and the permanent program profile for Review 07. Keep the optional introductions record through Review 36.
+
+**Checks:** `booking-intros.test.ts`, `save.test.ts` and browser checks 385–388 cover the demo, two territories, a free agent, a rematch, a breakthrough, guide choices, profiles, skipping, old and current saves, separate careers and Promotion Mode.
+
 ### Review 05. Make campaign victory conditions permanently accessible
 
 **Status:** Shipped in Version 252 (I385). The campaign countdown, phone dock and working panels open Goals without leaving the current decision. Keep the saved requirements and the official results visible on every difficulty. See the [design](superpowers/specs/2026-12-20-campaign-goals-design.md).
