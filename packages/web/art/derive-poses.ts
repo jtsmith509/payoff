@@ -88,7 +88,7 @@ const index = {
     condor: [await kit('condor', 'a')], victory: [await kit('victory', 'a')],
   },
   hall: await pack('hall', ['hall']), thin: await pack('thin', ['thin']),
-  forearm: await pair('forearm'), armbar: await pair('armbar'),
+  forearm: await pair('forearm'), armbar: [await pack('armbar-ref', Array(3).fill('armbar-ref')), ...await pair('armbar')],
   condor: await single('condor'), victory: await single('victory'),
 };
 writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 2) + '\n');

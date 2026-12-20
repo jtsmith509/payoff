@@ -411,7 +411,7 @@ async function fresh(browser, init, opts = {}) {
  * its ring moment. `motionOff` switches Motion off on the title page first; `ordinary` runs week 1 instead.
  * Resolves with the page after Run's click, so the show (or the Show File) is on its way.
  */
-async function toShowRun(browser, { motionOff = false, muted = false, ordinary = false, viewport = null } = {}) {
+async function toShowRun(browser, { motionOff = false, muted = false, ordinary = false, viewport = null, beforeFinish = null } = {}) {
   const x = await fresh(browser, undefined, { show: true });
   const { page } = x;
   if (viewport) await page.setViewportSize(viewport);
@@ -432,6 +432,7 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
   await page.waitForSelector('#card-tab-big', { timeout: 60000 });
   await page.click('#card-tab-big');
   await page.waitForSelector('#big-card .bout.main');
+  if (beforeFinish) await beforeFinish(page);
   await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
   // The page notes when the finish's own painting is first drawn on the show's canvas (its moment, 1.6 s before its result).
   await page.evaluate(() => {
@@ -23057,8 +23058,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await showUp(page);
     await page.evaluate(() => {
       window.__lift = [];
+      const bursts = Object.values(JSON.parse(document.getElementById('flash-data').textContent).frames).map(f => f.burst).filter(Boolean);
+      window.__burst = false;
       const draw = window.CanvasRenderingContext2D.prototype.drawImage;
       window.CanvasRenderingContext2D.prototype.drawImage = function (img, ...args) {
+        if (this.canvas.id === 'ms-canvas' && bursts.some(b => img.src?.endsWith('/' + b.file)
+          && args[0] === b.src.x && args[1] === b.src.y && args[2] === b.src.w && args[3] === b.src.h)) window.__burst = true;
         if (this.canvas.id === 'ms-canvas' && /\/finishes\/pose-condor-/.test(img.src ?? '')) window.__lift.push(args[1]);
         return draw.call(this, img, ...args);
       };
@@ -23067,9 +23072,38 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 30000 });
     await page.waitForTimeout(1100);
-    const view = await page.evaluate(() => [document.querySelector('#ms-bout')?.textContent, new Set(window.__lift).size, window.__shook]);
-    check(view[0]?.includes('Midnight Condor') && view[1] >= 3 && !view[2] && !errors.length,
-      'Keene lifts the Midnight Condor’s wrist through three painted poses with no screen shake on the first Saturday (' + JSON.stringify(view) + ')');
+    const view = await page.evaluate(() => [document.querySelector('#ms-bout')?.textContent, new Set(window.__lift).size, window.__shook, window.__burst]);
+    check(view[0]?.includes('Midnight Condor') && view[1] === 3 && !view[2] && !view[3] && !errors.length,
+      'Keene lifts the Midnight Condor’s wrist through three painted poses without a burst or screen shake on the first Saturday (' + JSON.stringify(view) + ')');
+    await ctx.close();
+  }
+  // 372. Put the Condor in the main event. The regular pictures arrive behind the show, the new ones later.
+  {
+    let release;
+    const hold = new Promise(resolve => { release = resolve; });
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: async page => {
+      const order = await boutIds(page, 'big');
+      for (let i = 1; i < order.length; i++) await page.click(`#big-${order.at(-1)}-up`);
+      await page.route('**/finishes/pose-condor-*', async route => { await hold; await route.continue(); });
+    } });
+    await showUp(page);
+    await toLastBout(page);
+    await page.evaluate(() => {
+      window.__sawLift = false;
+      const draw = window.CanvasRenderingContext2D.prototype.drawImage;
+      window.CanvasRenderingContext2D.prototype.drawImage = function (img, ...args) {
+        if (this.canvas.id === 'ms-canvas' && img.src?.includes('/pose-condor-body.') && args[1] === 864) window.__sawLift = true;
+        return draw.call(this, img, ...args);
+      };
+    });
+    release();
+    await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 45000 });
+    const last = await page.evaluate(() => [document.querySelector('#ms-result').textContent, document.querySelector('#ms-canvas').toDataURL(), window.__sawLift]);
+    await resultsTop(page, 30000);
+    await page.waitForSelector('#ring-moment .fp-result[data-drawn]', { state: 'attached' });
+    const matches = await page.evaluate(ended => document.querySelector('#ring-moment .fp-result').toDataURL() === ended, last[1]);
+    check(last[0].startsWith('The Midnight Condor beat') && last[2] && matches && !errors.length,
+      "The Midnight Condor’s last drawing stays on the results when the new art arrives during the show (" + last[0] + ", " + matches + ")");
     await ctx.close();
   }
   await browser.close();

@@ -116,18 +116,20 @@ function drawPose(ctx: CanvasRenderingContext2D, pose: Pose, images: ReadonlyMap
   later?: ScheduleCel, hit = 400): boolean {
   const { house, layers, cage, scene, gear = [] } = pose;
   if (!images.has(house) || layers.some(file => !images.has(file)) || gear.some(g => !images.has(g.file)) || (cage && !images.has(cage.file))) return false;
+  // Read the kit pixels once up front. A later cut only draws prepared images.
+  const kit = gear.map(({ file, colour }) => redrawn(images.get(file)!,
+    { x: 0, y: 0, w: 720, h: 1296 }, px => tintPixels(px, colour)));
   const draw = (n: number) => {
     ctx.drawImage(images.get(house)!, 0, 0, 720, 432);
     for (const file of layers) ctx.drawImage(images.get(file)!, 0, n * 432, 720, 432, 0, 0, 720, 432);
-    for (const { file, colour } of gear) {
-      const rect = { x: 0, y: n * 432, w: 720, h: 432 };
-      ctx.drawImage(redrawn(images.get(file)!, rect, px => tintPixels(px, colour)), 0, 0);
-    }
+    for (const cloth of kit) ctx.drawImage(cloth, 0, n * 432, 720, 432, 0, 0, 720, 432);
     if (cage) ctx.drawImage(images.get(cage.file)!, cage.src.x, cage.src.y, cage.src.w, cage.src.h, ...cage.at, cage.src.w, cage.src.h);
   };
-  if (!later) draw(scene === 'strike' ? 1 : 2);
+  if (!later) draw(scene === 'strike' || scene === 'hold' ? 1 : 2);
   else {
     draw(0);
+    // A working hold ends on the reach. Only a recorded submission can play the third drawing.
+    if (scene === 'hold') { later(() => draw(1), 300); return true; }
     // The strike lands on the sound. The tap is the third drawing. Hold the raised wrist for the call.
     const times = scene === 'strike' ? [hit, hit + 230] as const : scene === 'tap' ? [300, 550] as const : [250, 525] as const;
     later(() => draw(1), times[0]);

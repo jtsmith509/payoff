@@ -6615,7 +6615,7 @@ const finishPixel = new Set<string>();
 const finishNoted = new Set<string>();
 const finishNote = (key: string, reason: string) => { if (!finishNoted.has(key)) { finishNoted.add(key); console.info(`finish: ${reason}`); } };
 /** The last shot's canvases, kept across the page's redraws so each is painted once a visit (drawPainting recolours per call). */
-let finishCanvases: { key: string; moment?: HTMLCanvasElement; react?: HTMLCanvasElement; result?: HTMLCanvasElement } | null = null;
+let finishCanvases: { key: string; resultImages?: Map<string, HTMLImageElement>; moment?: HTMLCanvasElement; react?: HTMLCanvasElement; result?: HTMLCanvasElement } | null = null;
 type FinishReady = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan; fighters: [string, string] };
 /** A wrestler as the paintings draw him, by ID: his build, his painted head (null: drawn only in pixels) and his trunks. */
 function fighterLook(id: string): { build: PaintedBuild; head: string | null; trunks: string } {
@@ -6765,7 +6765,13 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
       const images = loadedImages(fin.files, finBase);
       if (!images) return false;
       const view = fin[which];
-      drawPainting(ctx, view, withPoseImages(view, images, finBase), { react: which === 'moment' ? 0 : 1, later });
+      const ready = withPoseImages(view, images, finBase);
+      drawPainting(ctx, view, ready, { react: which === 'moment' ? 0 : 1, later });
+      // The covered results may have painted before the poses arrived. Keep the exact choice at the bell,
+      // even if the missing files arrive between the decision and the end of the show.
+      if (which === 'result' && view.pose && ringKey) {
+        finishCanvases = { key: drawnKey(ringKey, [fin.moment, fin.result]), resultImages: ready };
+      }
       return true;
     } : null,
     images: (files) => {
@@ -6830,7 +6836,8 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
         if (c.dataset.drawn) return;
         if (!ctx) throw new Error('no 2d canvas');
         const view = k === 'result' ? plan.result : plan.moment;
-        drawPainting(ctx, view, withPoseImages(view, images, base), { react: k === 'moment' ? 0 : 1 });
+        const ready = k === 'result' && kept.resultImages ? kept.resultImages : withPoseImages(view, images, base);
+        drawPainting(ctx, view, ready, { react: k === 'moment' ? 0 : 1 });
         c.dataset.drawn = '1';
       });
       return true;

@@ -82,3 +82,29 @@ it('takes kit colours from both wrestlers and uses the mask swatch for the Condo
   expect(finish(abe, flash, 'tap').moment.pose?.gear?.map(g => g.colour)).toEqual([abe.trunks, flash.trunks]);
   expect(finish(condor, flash).result.pose?.gear?.map(g => g.colour)).toEqual([index.heads[condor.head]?.mask]);
 });
+
+it('shows the arm lock during a bout with the referee watching, saving the tap for a recorded submission', async () => {
+  const { drawPainting } = await import('../src/finish-draw');
+  const hold = planFlash(flashes.frames.hold, abe, flash, index.heads, { thin: false, cage: null });
+  if (!hold.ok) throw Error(hold.reason);
+  const tap = finish(abe, flash, 'tap').moment;
+  expect(hold.plan.pose?.scene).toBe('hold');
+  expect(hold.plan.pose?.layers).toEqual(tap.pose?.layers);
+  expect(tap.pose?.layers[0]).toContain('armbar-ref');
+  const reverse = planFlash(flashes.frames.hold, flash, abe, index.heads, { thin: false, cage: null });
+  expect(reverse.ok && reverse.plan.pose).toBeUndefined();
+  for (const plan of [hold.plan, tap]) {
+    const pose = plan.pose!;
+    const files = poseFiles(plan);
+    const drawn: number[] = [];
+    const ctx = { drawImage(file: string, _x: number, y: number) {
+      if (file === pose.layers[0]) drawn.push(y);
+    } } as unknown as CanvasRenderingContext2D;
+    const images = new Map(files.map(f => [f, f as unknown as CanvasImageSource]));
+    const p = { ...plan, pose: { ...pose, gear: [] } };
+    drawPainting(ctx, p, images, { react: 1, later: fn => fn() });
+    expect(drawn).toEqual(plan === tap ? [0, 432, 864] : [0, 432]);
+    drawPainting(ctx, p, images, { react: 1 });
+    expect(drawn.at(-1)).toBe(plan === tap ? 864 : 432);
+  }
+});

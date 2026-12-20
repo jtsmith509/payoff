@@ -1312,7 +1312,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** three scenes ready for owner review on the Version 248 branch (I381). The forearm strike, arm lock and raised wrist each have three drawings. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
+**Status:** three scenes ready for owner review on the Version 248 branch (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
 
 **Open:** Await the owner's approval of the comparisons before release. Only the [listed portraits and builds](../packages/web/art/poses/README.md) have these drawings. Plan the other views and pairings after review. Keep a wrestler's own likeness throughout.
 
