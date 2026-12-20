@@ -21605,6 +21605,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (!/0 picked · 0 faces · 0 heels/.test(await status())) issues.push('clear');
     const pair = await page.$$eval('#draft-table input', xs => xs.slice(0, 2).map(x => x.getAttribute('aria-label')));
     if (!pair[0].includes('Pyotr Zaitsev') || !pair[1].includes('Jake Zane')) issues.push(pair);
+    // Compare the live tally with the breakdown under How contracts work.
+    await page.click('#draft-help > summary');
     const cap = parseFloat(await page.innerText('#draft-left'));
     const terms = await page.$$eval('#draft-table .draft-terms', xs => xs.slice(0, 2).map(x => x.textContent));
     const points = terms.map(t => Number(t.match(/(\d+\.\d{2}) points/)?.[1]));
@@ -21617,6 +21619,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (!/2 picked · 1 face · 1 heel/.test(two) || !two.includes(left) || !two.includes(await page.innerText('#draft-cost')) || !/needs at least 10/.test(two)) issues.push([two, terms, left]);
     await at('Space', initial[1]);
     if (!/1 picked · 0 faces · 1 heel/.test(await status())) issues.push('unpick');
+    await page.click('#draft-help > summary');
     await page.click('#draft-booker');
     if (await status() !== original || !/14 picked/.test(original)) issues.push('reset');
     await page.click('#draft-sort-name');
@@ -23111,6 +23114,165 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const matches = await page.evaluate(ended => document.querySelector('#ring-moment .fp-result').toDataURL() === ended, last[1]);
     check(last[0].startsWith('The Midnight Condor beat') && last[2] && matches && !errors.length,
       "The Midnight Condor’s last drawing stays on the results when the new art arrives during the show (" + last[0] + ", " + matches + ")");
+    await ctx.close();
+  }
+  // 373. The first pick in territory 19688 fits above the running costs without any scrolling.
+  {
+    const issues = [];
+    for (const [width, height] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) {
+      const { ctx, page, errors } = await fresh(browser, undefined, { touch: width < 500 });
+      await page.setViewportSize({ width, height });
+      await page.click('#new-game');
+      await page.click('label[for="difficulty-easy"]');
+      await page.click('#advanced summary');
+      await page.fill('#seed', '19688');
+      await page.click('#start-promotion');
+      await page.waitForSelector('#draft-table');
+      await page.evaluate(() => document.fonts.ready);
+      const first = page.locator('#draft-table input').first();
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        const fit = await first.evaluate(el => {
+          const row = el.closest('tr').getBoundingClientRect(), box = el.getBoundingClientRect();
+          const footer = document.querySelector('.draft-foot').getBoundingClientRect();
+          const info = document.querySelector('#draft-status');
+          return !window.scrollY && row.top >= 0 && row.bottom <= footer.top && footer.bottom <= window.innerHeight + 1
+            && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el
+            && document.documentElement.scrollWidth <= window.innerWidth && info.querySelectorAll('dd').length === 5
+            && /14 picked · 8 faces · 6 heels/.test(info.innerText) && /20.38 points left/.test(info.innerText)
+            && info.innerText.includes('$3,087 a week') && info.innerText.includes('−$2,678');
+        });
+        if (!fit) issues.push([width, colorScheme, 'first pick or summary']);
+      }
+      const help = page.locator('#draft-help summary');
+      if (!await help.count() || (await help.textContent()).trim() !== 'How contracts work'
+          || await page.isVisible('#draft-estimate')) issues.push([width, 'rules should start folded']);
+      else {
+        if (width < 500 && (await help.boundingBox()).height < 44) issues.push([width, 'tap size']);
+        await help.click();
+        const estimate = await page.innerText('#draft-estimate');
+        if (!/Sample gate/.test(estimate) || !/1%/.test(await page.innerText('#draft-help'))) issues.push([width, 'missing terms']);
+        await first.uncheck();
+        await page.click('#draft-sort-name');
+        if (!await page.isVisible('#draft-estimate') || estimate === await page.innerText('#draft-estimate')) issues.push([width, 'stale or closed']);
+        await help.click();
+        await page.click('#draft-clear');
+        if (!await page.isDisabled('#draft-start') || !/needs at least 10/.test(await page.innerText('#draft-status'))
+          || !await page.locator('#draft-status .bad').last().evaluate(e => e.getBoundingClientRect().bottom <= window.innerHeight)) issues.push([width, 'no warning']);
+      }
+      issues.push(...errors);
+      await ctx.close();
+    }
+    check(!issues.length, 'The first wrestler is ready to pick above the live totals, with contract details on demand and warnings in sight (' + JSON.stringify(issues) + ')');
+  }
+
+  // 374. Tabbing out of expanded rules and moving through picks in a short window keeps focus above the footer.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.click('#new-game');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    const issues = [];
+    if (await page.isVisible('#draft-help summary')) await page.click('#draft-help summary');
+    else issues.push('no rules');
+    const inspect = async key => {
+      await page.keyboard.press(key);
+      const hidden = await page.evaluate(() => {
+        const el = document.activeElement, box = el.getBoundingClientRect();
+        const foot = document.querySelector('.draft-foot').getBoundingClientRect();
+        return el.closest('.draft') && box.top >= 0 && box.bottom <= foot.top + 1 ? '' : el.id || el.tagName;
+      });
+      if (hidden) issues.push([key, hidden]);
+    };
+    for (let i = 0; i < 15 && !await page.locator('#draft-table input:focus').count(); i++) await inspect('Tab');
+    if (!await page.locator('#draft-table input:focus').count()) issues.push('Tab missed the list');
+    else for (const key of ['End', 'Space', 'ArrowUp', 'Home', 'ArrowDown', 'Space']) await inspect(key);
+    check(!issues.length && !errors.length, 'The 640 × 360 draft keeps keyboard focus clear of the live totals through help, sorting and selection (' + JSON.stringify(issues) + ')');
+    await ctx.close();
+  }
+
+  // 375. Browsing and filtering before picking a match keeps the one-press run, with its author named.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '19688');
+    await page.click('#start-promotion');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.check('#hide-matchup-warnings');
+    const hidden = await page.innerText('.mu-filter');
+    await page.fill('#matchups-search', 'Jake');
+    const issues = [];
+    for (const width of [320, 430, 1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const wb = await weekButton(page);
+      if (wb?.label !== 'Run the booker’s card ▶' || wb.sub || wb.id !== 'approve-run'
+          || !await page.$eval('#approve-run', b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44)) issues.push([width, wb]);
+    }
+    const order = await page.innerText('.ot-text');
+    await page.raw.click('#approve-run');
+    await page.raw.waitForSelector('#front-page');
+    check(/43 hidden/.test(hidden) && /0 of 6/.test(order) && !issues.length && (await saved(page)).reports.length === 1 && !errors.length,
+      'Searching with 43 hidden and zero locks names the booker’s card and one press produces one Courier (' + JSON.stringify(issues) + ')');
+    await ctx.close();
+  }
+
+  // 376. A new length for the card counts even with no bout locked. Both kinds of draft survive Continue.
+  for (const resize of [true, false]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await scratchRun(page);
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const before = await weekButton(page);
+    if (resize) {
+      await page.locator('.ot-act').click();
+      await page.selectOption('#bout-count', '5');
+    } else {
+      await page.click('#suggest-bout');
+      await page.click('#lock-bout');
+    }
+    const draft = await weekButton(page);
+    await page.reload();
+    await continueRun(page);
+    const resumed = await weekButton(page);
+    check(before?.label === 'Run the booker’s card ▶' && [draft, resumed].every(b => b?.label === 'Finish card' && b.id === 'week-card')
+      && !(await saved(page)).reports.length && !errors.length, 'Finish card protects the ' + (resize ? 'resized card before a lock' : 'locked bout') + ' across a reload');
+    await ctx.close();
+  }
+
+  // 377. Approving an untouched card on a television week stops for the broadcast, as promised.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE + '?legacy');
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    for (let i = 0; i < 2; i++) {
+      await page.click('#tab-home');
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', os => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 180000 });
+    }
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const wb = await weekButton(page);
+    const reports = (await saved(page)).reports.length;
+    await page.setViewportSize({ width: 320, height: 568 });
+    const phone = await weekButton(page);
+    await page.raw.click('#approve-run');
+    await page.waitForSelector('#broadcast', { timeout: 60000 });
+    check([wb, phone].every(b => b?.label === 'Approve the booker’s card ▶' && b.sub === 'Broadcast next')
+      && (await saved(page)).reports.length === reports && !errors.length,
+      'The booker’s card leaves the broadcast to the player on Channel 6 (' + JSON.stringify(wb) + ')');
     await ctx.close();
   }
   await browser.close();

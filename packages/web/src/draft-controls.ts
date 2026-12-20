@@ -16,3 +16,13 @@ export function draftSides(picks: readonly Alignment[]): { faces: number; heels:
   const faces = picks.filter((side) => side === 'face').length;
   return { faces, heels: picks.length - faces };
 }
+
+type Bounds = { top: number; bottom: number };
+
+/** The distance to scroll to put a draft row above the sticky totals. */
+export function draftScroll(row: Bounds, control: Bounds, footerTop: number): number {
+  // Large text or a short window can leave room for just the focused control.
+  const target = row.bottom - row.top > footerTop ? control : row;
+  if (target.bottom > footerTop) return Math.ceil(target.bottom - footerTop);
+  return Math.min(0, Math.floor(target.top));
+}

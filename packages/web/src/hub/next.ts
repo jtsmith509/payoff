@@ -71,7 +71,9 @@ export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | n
   if (f.cardsBlocked) return { label: 'Fix the card', sub: f.cardsBlocked.reason, id: 'week-card', act: 'card', focus: f.cardsBlocked.focus };
   if (f.call === 'open') return { label: 'Call the main event', sub: 'Pick the finish, or book every bout', id: 'week-call', act: 'panel', panel: 'call' };
   if (f.call === 'building') return { label: 'Finish card', sub: null, id: 'week-card', act: 'card' };
+  // A shortlist or filter can be open while the whole proposal still belongs to the booker.
+  const proposal = f.call === 'booker';
   return f.broadcastLater
-    ? { label: 'Approve card ▶', sub: 'Broadcast next', id: 'approve-run', act: 'approve' }
-    : { label: 'Approve & run ▶', sub: null, id: 'approve-run', act: 'approve' };
+    ? { label: proposal ? 'Approve the booker’s card ▶' : 'Approve card ▶', sub: 'Broadcast next', id: 'approve-run', act: 'approve' }
+    : { label: proposal ? 'Run the booker’s card ▶' : 'Approve & run ▶', sub: null, id: 'approve-run', act: 'approve' };
 }

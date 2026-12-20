@@ -32,7 +32,7 @@ import { fitLine, fitOf, fitWords } from './fit';
 import { h, type Child } from './dom';
 import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
 import { averages, closingReading, measureName, measures, officeReading, readingText, recordRosterWeek, startHistory } from './roster-history';
-import { draftRow, draftSides } from './draft-controls';
+import { draftRow, draftScroll, draftSides } from './draft-controls';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
@@ -3723,6 +3723,7 @@ function resumeDraft(): void {
       const picks = d.picks.filter((id) => Object.hasOwn(pool.wrestlers, id));
       const rules = d.rules ?? openingRules(scenarioDef(d.setup.scenarioId)!, true);
       drafting = { seed: d.seed, recipe: d.recipe, pool, picks: new Set(picks), sort: d.sort, desc: d.desc, rules, contracts: draftContracts(pool, C, rules.economy) };
+      openDetails.delete('draft-help');
       screen = 'draft';
       focusAfter = 'draft-title';
     } catch (e) {
@@ -3747,6 +3748,7 @@ function openDraft(seed: number, inherit?: RunRules): void {
       const contracts = draftContracts(pool, C, rules.economy);
       drafting = { seed, recipe, pool, picks: new Set(officeDraft(pool, 'booker', contracts)), sort: 'tier', desc: false, rules, contracts };
       keepDraft();
+      openDetails.delete('draft-help');
       screen = 'draft';
       focusAfter = 'draft-title';
     } catch (e) {
@@ -3820,16 +3822,16 @@ function draftScreen(): HTMLElement[] {
     e.preventDefault();
     document.getElementById(`draft-pick-${rows[row]}`)?.focus({ preventScroll: true });
   };
-  // A change in the picks can change both the warnings above the table and the height of its footer.
-  const revealRow = (e: FocusEvent) => {
-    // Pointer focus comes before release. Let the press land, then reveal the row when the pick redraws.
-    if (!(e.target instanceof Element) || e.target.matches(':active')) return;
-    const row = e.target.closest('tr');
+  // The rules can expand above the controls and a pick can change the height of the footer.
+  const revealPick = (e: FocusEvent) => {
+    // Let a pointer press land before scrolling. A change restores focus on redraw.
+    if (!(e.target instanceof HTMLElement) || e.target.matches(':active') || e.target.closest('.draft-foot')) return;
     const foot = document.querySelector('.draft-foot');
-    if (!row || !foot) return;
-    const r = row.getBoundingClientRect(), bottom = foot.getBoundingClientRect().top;
-    if (r.bottom > bottom) window.scrollBy(0, Math.ceil(r.bottom - bottom));
-    else if (r.top < 0) window.scrollBy(0, Math.floor(r.top));
+    if (!foot) return;
+    const box = e.target.getBoundingClientRect();
+    const row = e.target.closest('tr')?.getBoundingClientRect() ?? box;
+    const dy = draftScroll(row, box, foot.getBoundingClientRect().top);
+    if (dy) window.scrollBy(0, dy);
   };
   // The grades' keys are negated, so the first order shows high to low: say what is shown (Version 226), ▼ descending, ▲ ascending.
   const shownDown = (k: DraftSort) => (['sp', 'ring', 'talk', 'look', 'pot'].includes(k) ? !d.desc : d.desc);
@@ -3849,39 +3851,42 @@ function draftScreen(): HTMLElement[] {
   const cash = HALL_OPENING_CASH * 100;
   const sample = terms && n >= DRAFT.MIN ? sampleWeek(terms, cash) : null;
   const pct = (x: number) => `${Math.max(0, Math.min(100, Math.round((100 * x) / Math.max(1, total))))}%`;
-  return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
+  return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title', onfocusin: revealPick },
     h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `${scenarioTitle(setup.scenarioId) ?? 'A year from scratch'} · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1, onkeydown: move(null) }, 'Draft your roster')),
     mixed ? h('p', { class: 'msg warn', id: 'draft-mixed' }, 'Mixed divisions (development build): bouts stay within a division from cycle 2; until then the booker may still book a mixed bout.') : null,
-    h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. `,
-      contracts ? `One point pays 1% of the gate each night a wrestler works. The bench counts toward the ${contracts.limit} points.`
-        : `Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
-    h('div', { class: 'draft-meters', id: 'draft-meters' },
-      h('div', { class: 'meter-box' }, h('span', { class: 'label' }, contracts ? `Contract points · limit ${contracts.limit}` : 'Allowance'),
-        h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(Math.min(spent, total) / 100), 'aria-label': contracts ? 'Points committed' : 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
-        contracts ? h('span', { class: 'note num', id: 'draft-spent' }, `${(spent / 100).toFixed(2)} points committed`) : null,
-        h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, room), contracts ? null : h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
-      h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Roster'),
-        h('b', { class: `num ${n < DRAFT.MIN || (!contracts && n > DRAFT.MAX) ? 'bad' : ''}`, id: 'draft-count' }, `${n}`),
-        h('span', { class: 'note' }, contracts ? ` · ${DRAFT.MIN} minimum · ${DRAFT.RECOMMENDED} recommended` : ` of ${DRAFT.MIN}–${DRAFT.MAX} · ${DRAFT.RECOMMENDED} recommended`)),
-      h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Running cost'),
-        h('b', { class: 'num', id: 'draft-cost' }, cost),
-        contracts ? h('span', { class: 'note' }, ' in guarantees, even for wrestlers left off the card.') : opening
-          ? h('span', { class: 'note' }, ` in guarantees, each pick's own opening deal, plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, split by each deal's points among whoever works it, so it doesn't grow with the roster.`)
-          : h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
-    contracts ? h('p', { class: 'note num', id: 'draft-estimate' },
-      `${dollars(cash)} in the bank`,
-      sample ? [' · ', h('b', { class: sample.net < 0 ? 'warn' : '' }, `Estimated ${signedDollars(sample.net)} a week`),
-        sample.weeks === null ? null : ` · About ${sample.weeks} weeks of cash at that loss`,
-        `. Sample gate of ${dollars(sample.gate)} a night for ${sample.nights} nights. The ${sample.workers} wrestlers with the most points take ${dollars(sample.payout)} a night between them.`] : null) : null,
     setupError ? h('p', { class: 'msg bad', id: 'draft-error', role: 'alert', tabindex: -1 }, setupError) : null,
     mixed ? h('p', { class: 'note', id: 'draft-cover' }, coverLine(picks.map((id) => draftDivision(pool, id)), C.MAX_CARD_MATCHES)) : null,
     problem || warnings.length ? h('div', { class: 'stack', id: 'draft-warnings', role: 'status' },
       problem ? h('p', { class: 'msg bad', id: 'draft-problem' }, `${Cap(problem)}.`) : null,
       warnings.map((w) => h('p', { class: 'msg warn' }, w))) : null,
-    h('div', { class: 'row draft-actions' },
-      h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker', contracts)); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
-      h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
-    h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table', onfocusin: revealRow },
+    h('div', { class: 'draft-tools' },
+      detailsBox('draft-help', 'How contracts work', [
+        h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. `,
+          contracts ? `One point pays 1% of the gate each night a wrestler works. The bench counts toward the ${contracts.limit} points.`
+            : `Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
+        h('div', { class: 'draft-meters', id: 'draft-meters' },
+          h('div', { class: 'meter-box' }, h('span', { class: 'label' }, contracts ? `Contract points · limit ${contracts.limit}` : 'Allowance'),
+            h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(Math.min(spent, total) / 100), 'aria-label': contracts ? 'Points committed' : 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
+            contracts ? h('span', { class: 'note num', id: 'draft-spent' }, `${(spent / 100).toFixed(2)} points committed`) : null,
+            h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, room), contracts ? null : h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
+          h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Roster'),
+            h('b', { class: `num ${n < DRAFT.MIN || (!contracts && n > DRAFT.MAX) ? 'bad' : ''}`, id: 'draft-count' }, `${n}`),
+            h('span', { class: 'note' }, contracts ? ` · ${DRAFT.MIN} minimum · ${DRAFT.RECOMMENDED} recommended` : ` of ${DRAFT.MIN}–${DRAFT.MAX} · ${DRAFT.RECOMMENDED} recommended`)),
+          h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Running cost'),
+            h('b', { class: 'num', id: 'draft-cost' }, cost),
+            contracts ? h('span', { class: 'note' }, ' in guarantees, even for wrestlers left off the card.') : opening
+              ? h('span', { class: 'note' }, ` in guarantees, each pick's own opening deal, plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, split by each deal's points among whoever works it, so it doesn't grow with the roster.`)
+              : h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
+        contracts ? h('p', { class: 'note num', id: 'draft-estimate' },
+          `${dollars(cash)} in the bank`,
+          sample ? [' · ', h('b', { class: sample.net < 0 ? 'warn' : '' }, `Estimated ${signedDollars(sample.net)} a week`),
+            sample.weeks === null ? null : ` · About ${sample.weeks} weeks of cash at that loss`,
+            `. Sample gate of ${dollars(sample.gate)} a night for ${sample.nights} nights. The ${sample.workers} wrestlers with the most points take ${dollars(sample.payout)} a night between them.`] : null) : null,
+      ]),
+      h('div', { class: 'row draft-actions' },
+        h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker', contracts)); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
+        h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear'))),
+    h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table' },
       h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
       rows.map((id, index) => {
         const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!, on = d.picks.has(id);

@@ -46,7 +46,12 @@ describe('nextAction', () => {
   });
   it('cards/called: Approve & run', () => {
     expect(next({ call: 'called' })).toEqual({ label: 'Approve & run ▶', sub: null, id: 'approve-run', act: 'approve' });
-    expect(next({ call: 'booker' })).toEqual({ label: 'Approve & run ▶', sub: null, id: 'approve-run', act: 'approve' });
+  });
+  it('names an untouched proposal and runs it directly on an ordinary week', () => {
+    expect(next({ call: 'booker' })).toEqual({ label: 'Run the booker’s card ▶', sub: null, id: 'approve-run', act: 'approve' });
+  });
+  it('names the proposal and the pending broadcast when approval stops at the station', () => {
+    expect(next({ call: 'booker', broadcastLater: true })).toEqual({ label: 'Approve the booker’s card ▶', sub: 'Broadcast next', id: 'approve-run', act: 'approve' });
   });
   it('cards/called with a broadcast pick to follow: Approve card, Broadcast next', () => {
     expect(next({ call: 'called', broadcastLater: true })).toEqual({ label: 'Approve card ▶', sub: 'Broadcast next', id: 'approve-run', act: 'approve' });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftRow, draftSides } from '../src/draft-controls';
+import { draftRow, draftScroll, draftSides } from '../src/draft-controls';
 
 describe('Draft keyboard and footer', () => {
   it('enters from the heading at either end and stops there', () => {
@@ -22,5 +22,20 @@ describe('Draft keyboard and footer', () => {
     expect(draftSides([])).toEqual({ faces: 0, heels: 0 });
     expect(draftSides(['heel', 'face'])).toEqual({ faces: 1, heels: 1 });
     expect(draftSides(['heel', 'face', 'heel'])).toEqual({ faces: 1, heels: 2 });
+  });
+});
+
+describe('Draft focus above the live totals', () => {
+  it('clears a partially covered row, rounding outwards and leaving a visible row still', () => {
+    const pick = { top: 359, bottom: 377 };
+    expect(draftScroll({ top: 340, bottom: 404.5 }, pick, 404)).toBe(1);
+    expect(draftScroll({ top: 340, bottom: 404 }, pick, 404)).toBe(0);
+    expect(draftScroll({ top: -3.2, bottom: 64 }, { top: 12, bottom: 30 }, 404)).toBe(-4);
+  });
+
+  it('keeps the actual control reachable when the row is taller than the space left', () => {
+    const row = { top: -10, bottom: 186 };
+    expect(draftScroll(row, { top: 10, bottom: 54 }, 140)).toBe(0);
+    expect(draftScroll(row, { top: 122, bottom: 166 }, 140)).toBe(26);
   });
 });

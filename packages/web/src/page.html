@@ -1869,9 +1869,14 @@ body:has(.settings) { background: #142337; }
 
 /* ---- New Game (D154, BACKLOG 94 pass 1): the campaign catalog beside the chosen campaign's scene, its setup and Start ---- */
 .setup { display: grid; gap: 16px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
-/* The draft (D135 S4): meters, the pool's table, picked rows; on a phone, fewer columns and the meters stacked. */
+/* The draft (D135 S4). The totals stay with the list and the contract breakdown opens on request. */
 .draft { display: grid; gap: 14px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.draft-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 20px; }
+#draft-help { max-width: 100%; }
+#draft-help[open] { flex-basis: 100%; }
+#draft-help > summary { min-height: 44px; margin-left: 0; padding: 11px 0; font-weight: 600; }
+#draft-help .draft-meters { margin-block: 10px; }
 .draft-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .meter-box { border: 1px solid var(--line-2); border-radius: 6px; padding: 10px 12px; background: var(--surface); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; }
 .meter-box .label { width: 100%; }
@@ -1901,6 +1906,9 @@ body:has(.settings) { background: #142337; }
 .draft-foot { z-index: 1; justify-content: space-between; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line-2); }
 .year-review .review-table td, .year-review .review-table th { vertical-align: top; }
 @media (max-width: 640px) {
+  .draft { gap: 6px; padding-top: 4px; }
+  .draft .setup-head { gap: 8px; padding-bottom: 6px; }
+  .draft-tools { gap: 0 10px; }
   .draft-meters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .draft-table .wide-only { display: none; }
   .draft-table th button.sort, .draft-table td label { display: inline-grid; align-content: center; min-height: 44px; min-width: 44px; }
