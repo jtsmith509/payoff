@@ -6,4 +6,4 @@ Introduce Port Quinlan Wrestling, the dates and the five-town stakes beside the 
 
 Stan prepares ordinary editable prices, December spending and the rest of the card. Review the week brings all of them together with the chosen finish. Leave the other bouts to Stan or edit them. Office changes preserve legal choices. Explain any conflict and require a revision. Save the unfinished week at each step, including an Office detour. Continue and Load Game resume that step.
 
-Run the week gives final approval once through the ordinary checks and simulation. Show the actual result, changes to the wrestlers and feud and the houses on the circuit in the Courier. Resume normal management the following week. The guide adds coaching only. Keep broader introductions and lessons for Reviews 03 and 06.
+Run the week gives final approval once through the ordinary checks and simulation. Show the actual result, changes to the wrestlers and feud and the houses on the circuit in the Courier. Resume normal management the following week. The guide adds coaching only. Use the introductions from Review 03 and keep further coaching for Review 06.

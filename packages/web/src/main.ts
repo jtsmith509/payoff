@@ -3,6 +3,7 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
+import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
 import { renewalRoom, sumPoints } from '@payoff/engine';
 import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
@@ -1861,6 +1862,8 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const filled = Object.keys(filledBouts).length || Object.keys(ownedBouts).length ? { filled: { week: thisWeek, bouts: filledBouts, ...(Object.keys(ownedBouts).length ? { owned: ownedBouts } : {}) } } : {};
     const turnsLog = Array.isArray(raw.turns) ? { turns: (raw.turns as unknown[]).filter(validTurn).slice(-12) as NonNullable<Save['turns']> } : {};
     const reveals = Array.isArray(raw.revealed) ? { revealed: (raw.revealed as unknown[]).filter((x): x is string => typeof x === 'string').slice(-REVEALS_KEPT) } : {};
+    const introductions = readIntroductions(raw.introductions, game.world);
+    if (introductions) game.introductions = introductions;
     const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, ...reveals, ...turnsLog, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...officeAuto, ...called, ...filled, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
     return out;
   } catch (e) {
@@ -2872,6 +2875,7 @@ function refreshFrame(): void {
 /** Draw the screen, then mark any export still waiting on the file-save service (`runExport`) on its rebuilt button. */
 function render(): void {
   renderScreen();
+  rememberIntro();
   for (const id of exporting) { const b = document.getElementById(id) as HTMLButtonElement | null; if (b) { b.disabled = true; b.textContent = 'Preparing…'; } }
 }
 function renderScreen(): void {
@@ -4223,7 +4227,7 @@ function openingPair(d: CardsDecision, [a, b]: readonly [string, string]): HTMLE
     const r = d.view.roster.find(x => x.id === id)!;
     return h('div', { class: 'demo-fighter' }, face(id, 72),
       h('div', {}, who(id), h('p', {}, Cap(r.alignment), ' · ', styleShort(id)),
-        h('p', { class: 'note num' }, 'Star power ', Math.round(r.starPower))));
+        h('p', { class: 'note num' }, 'Star Power ', Math.round(r.starPower))));
   };
   const pair = d.view.pairs.get(pairKeyOf(a, b)), met = pair?.recent?.at(-1);
   const last = met?.winner ? `${nameOf(met.winner)} won ${CALL_FINISH[met.finish]} last time.`
@@ -12531,6 +12535,60 @@ function cardsApproval(d: CardsDecision, fallback?: WeekCards): { run: () => voi
     get blocked() { return r.blocked(); },
   };
 }
+/** Keep the same brief while choosing a finish or opening a file. Closing the booking ends that visit. */
+interface IntroVisit { owner: Save; key: string; brief: BookingBrief }
+let currentIntro: IntroVisit | undefined;
+const introVisits = new WeakMap<HTMLElement, IntroVisit>();
+function rememberIntro(): void {
+  const node = document.getElementById('booking-intro');
+  const visit = node && node.getClientRects().length ? introVisits.get(node) : undefined;
+  if (visit === currentIntro) return;
+  currentIntro = visit;
+  if (visit && game === visit.owner) {
+    game.introductions = { ...game.introductions, ...visit.brief.marks };
+    if (!save()) renderScreen(); // Show the usual storage or other-tab warning.
+  }
+}
+
+function bookingIntro(d: CardsDecision, cards: WeekCards, a: string, b: string, slot: string): HTMLElement | null {
+  const g = game!, key = JSON.stringify([g.world.week, slot, a, b]);
+  // The opening bill already gives both styles and Star Power, even after Skip.
+  const onBill = !!g.demoOpening && slot === 'loop-call';
+  const billing = shortName(a) === shortName(b) ? nameOf : shortName;
+  let visit = currentIntro;
+  if (visit?.owner !== g || visit.key !== key) {
+    const person = (id: string) => {
+      const r = d.view.roster.find(x => x.id === id);
+      if (!r) return null;
+      const profile = profileOf(id);
+      return { id, name: nameOf(id), short: billing(id),
+        starPower: r.starPower, careerMatches: r.careerMatches,
+        background: profile ? (onBill ? profile.billedFrom : `${profile.billedFrom} · ${styleShort(id)}`) : '' };
+    };
+    const left = person(a), right = person(b);
+    if (!left || !right) return null;
+    const brief = bookingBrief({ pair: [left, right], week: g.world.week, reports: g.reports, seen: g.introductions, powerOnBill: onBill,
+      title: bookingBelt(titleOf(g.world), d.view), premise: g.world.premises ? premiseFor(d.view, cards, a, b)?.premise : undefined });
+    if (!brief) return null;
+    visit = { owner: g, key, brief };
+  }
+  const { lines, stan } = visit.brief;
+  const skip = () => {
+    const editor = box.closest('#call, #bout-details, .bout-body');
+    currentIntro = undefined;
+    box.remove();
+    editor?.querySelector<HTMLElement>('#step-winner button:enabled, .bout-fields select:enabled')?.focus();
+  };
+  const box = h('section', { id: 'booking-intro', 'aria-labelledby': 'booking-intro-title' },
+    h('div', { class: 'row' },
+      h('h4', { id: 'booking-intro-title' }, lines.every(x => x.first) ? 'Meet the wrestlers' : 'Since last time'),
+      h('button', { type: 'button', class: 'link', onclick: skip }, 'Skip')),
+    lines.map(x => h('p', { 'data-introduce': x.id }, h('b', {}, billing(x.id)), ' · ', x.text)),
+    h('p', { class: 'intro-stakes' }, h('b', {}, Cap(bookerName())), ` says, “${stan}”`));
+  introVisits.set(box, visit);
+  return box;
+}
+
 /**
  * The Cards step. `call` (hub T5, spec §3): the call's panel, the call's own section (callView) and what sits with it
  * (the premise, the manager's reply, the Saturday plan), its bar the desk's; never the builder, which is the Card tab's.
@@ -13076,6 +13134,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             h('div', { class: 'warns', id: id('warn'), 'aria-live': 'polite' }),
             open ? h('div', { class: 'bout-body', id: id('body') },
               h('p', { class: 'note bout-files' }, 'Files: ', who(a), ' · ', who(b)),
+              bookingIntro(d, latest(), a, b, id('row')),
               h('div', { class: 'bout-fields' },
                 h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
                   h('select', { id: id('winner'), disabled: draw, 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
@@ -14072,6 +14131,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           game!.demoOpening ? openingPair(d, pair) : h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(pair[0], 60), who(pair[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(pair[1]), face(pair[1], 60))),
           h('p', { class: 'note num', id: 'call-format' }, format),
           blowoff),
+        bookingIntro(d, latest(), pair[0], pair[1], which + '-call'),
         ...steps,
         // His warnings on the main event and his crowd note, as his running order shows them (the 0.64.0 playtest).
         ...warnNodes(cardWarnings(which, warnMain).get(cardOf(which).matches.length - 1)),
@@ -14177,6 +14237,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
               ? [`Feud ${program.grade} · week ${program.weeks} · `, h('span', { class: `fresh ${freshness(program.weeks, C)}` }, FRESHNESS_WORDS[freshness(program.weeks, C)]), program.canBlowoff ? ' · eligible for a payoff tonight' : '']
               : noFeudLine(cur.wrestlers[0], cur.wrestlers[1]),
               b.pick === 'feuds' && b.listOpen === false ? h('button', { class: 'link', id: 'change-feud', onclick: () => { b.listOpen = true; focusAfter = 'matchups-search'; render(); } }, 'Change matchup') : null)),
+          bookingIntro(d, latest(), cur.wrestlers[0], cur.wrestlers[1], which + '-slot-' + b.active),
           ideasBlock(),
           ...boutSteps(h('input', { type: 'number', id: 'bout-minutes', min: 1, max: 60, step: 1, inputmode: 'numeric', value: cur.minutes !== undefined && Number.isFinite(cur.minutes) ? cur.minutes : (cur.minutes !== undefined && b.typed?.slot === b.active ? b.typed.text : ''), 'aria-invalid': String(lockWhy?.key === 'minutes'), 'aria-describedby': 'bout-minutes-error lock-why',
               oninput: (e: Event) => {

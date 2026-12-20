@@ -2354,6 +2354,17 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 #call .call-goal { margin: 0; }
 #call .step-opt { min-height: 44px; }
 #call .link { min-height: 44px; }
+/* A short program column between the two files and the decision (Review 03). */
+#booking-intro { color: var(--ink); border-block: 1px solid var(--line-2); font-size: 13px; line-height: 1.36; overflow-wrap: anywhere; }
+#booking-intro .row { justify-content: space-between; gap: 4px; padding-inline-end: 4px; }
+#booking-intro h4 { font: 700 17px/1.1 var(--display); margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+#booking-intro button, .face-off button.name, .bout-files button.name { min-width: 44px; min-height: 44px; }
+#booking-intro p { margin: 0 0 5px; text-wrap: pretty; }
+#booking-intro .intro-stakes { padding: 3px 0; font-size: 14px; }
+dialog.panel #call .fo-side { flex-direction: column; align-items: center; justify-content: start; text-align: center; gap: 0; }
+dialog.panel #call .fo-side:last-child { flex-direction: column-reverse; }
+dialog.panel #call .fo-side .name { white-space: normal; overflow-wrap: anywhere; text-align: center; }
+:where(#call, #bout-details, .bout-body):has(#booking-intro) button.name { text-decoration: underline; text-underline-offset: 3px; }
 /* Phone folds above the call (BACKLOG 78): one line each at the 640 px rule; wider screens show the element whole. */
 .fold-wrap { min-width: 0; }
 .call-lead { margin: 4px 0 10px; } .call-lead p { margin: 0 0 4px; } .call-lead .call-next { font-weight: 600; }

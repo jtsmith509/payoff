@@ -15,6 +15,13 @@ const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestle
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
 
 describe('checking a save', () => {
+  it('keeps valid booking introductions and welcomes saves from before the introductions', () => {
+    const r = whole(), wrestler = Object.keys(world.wrestlers)[0]!;
+    expect(checkSave(r, id)).not.toHaveProperty('introductions');
+    const record = { [wrestler]: { week: world.week, power: 150 } };
+    r.introductions = { ...record, unknown: { week: 7, power: 36 } };
+    expect(checkSave(r, id)).toHaveProperty('introductions', record);
+  });
   it('resumes a demo call held in the Office only for the opening week of Road', () => {
     const r = whole(), week = r.answersWeek;
     r.reports = [];

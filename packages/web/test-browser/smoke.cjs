@@ -23586,7 +23586,186 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       'The cash lead disappears at the saved opening balance and the margin stays exact (' + JSON.stringify({ readings, errors }) + ')');
     await ctx.close();
   }
-  // 385. The public button puts the actual call on screen, before any Office work or tutorial.
+  // 385. The booking, not the Home suggestion, introduces the pair. Files and Skip keep the booking in place.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    const r = page.raw;
+    const call = async () => {
+      await r.waitForSelector('#home .big-panel', { timeout: 60000 });
+      await r.click('[data-week-button]');
+      await r.waitForSelector('#call #step-winner');
+    };
+    await newRun(page, 2);
+    await r.waitForSelector('#home .big-panel', { timeout: 60000 });
+    if (await r.$('#intro-close')) await r.click('#intro-close');
+    await r.click('[data-week-button]');
+    await r.click('dialog.panel[open] #confirm-owner');
+    await r.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 60000 });
+    const before = await saved(page);
+    await call();
+    const pair = await page.$$eval('#call .face-off [data-wrestler]', xs => xs.map(x => x.dataset.wrestler));
+    const met = () => page.$$eval('#booking-intro [data-introduce]', xs => xs.map(x => x.dataset.introduce));
+    const first = await met();
+    const note = await page.evaluate(() => document.querySelector('#booking-intro')?.textContent ?? '');
+    check(!before.introductions && first.length === 2 && first.join() === pair.join() && /Stan Colter/.test(note) && /Star Power/.test(note),
+      'Only opening the booking introduces both wrestlers and gives Stan the stakes');
+    if (first.length) {
+      for (const [width, height] of [[320, 648], [390, 844], [430, 930], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({ colorScheme: width === 320 || width === 430 ? 'dark' : 'light' });
+        const fits = await page.$eval('#booking-intro', box => {
+          const panel = box.closest('dialog');
+          return [box, panel, document.documentElement].every(x => x.scrollWidth <= x.clientWidth + 1) &&
+            [...panel.querySelectorAll('#booking-intro button, .face-off [data-wrestler]')].every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44);
+        });
+        check(fits, 'The introduction, Skip and both file buttons fit at ' + width + 'px');
+      }
+      for (const id of pair) {
+        const selector = '#call .face-off [data-wrestler="' + id + '"]';
+        await r.click(selector);
+        await r.waitForSelector('#file-dialog[open] #card-program');
+        const bio = await page.textContent('#card-program .tf-blurb');
+        await r.click('#dialog-close');
+        await r.waitForSelector('#file-dialog', { state: 'hidden' });
+        const returned = await r.waitForSelector(selector + ':focus', { timeout: 3000 }).catch(() => null);
+        check(bio.length > 20 && returned && (await met()).join() === pair.join(),
+          'Either biography returns focus to its own name with the introduction still open');
+      }
+      await r.click('#booking-intro button');
+      check(!await r.$('#booking-intro') && await page.evaluate(() => !!document.activeElement.closest('#step-winner')), 'Skip goes straight to the winner without choosing one');
+      await r.click('#panel-close');
+      await call();
+      check(!await r.$('#booking-intro'), 'Reopening the same call keeps both introductions out of the way');
+      const reload = async g => {
+        if (g) await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+        await page.reload();
+        await continueRun(page);
+        await call();
+      };
+      await reload();
+      const older = await saved(page);
+      check(!await r.$('#booking-intro') && pair.every(id => older.introductions?.[id]), 'Continue remembers both wrestlers after a skipped introduction');
+      delete older.introductions;
+      older.difficulty = 'hard';
+      await reload(older);
+      const hard = await page.textContent('#booking-intro');
+      check((await met()).join() === pair.join() && hard === note && !/forecast|odds|→|%/.test(hard),
+        'An earlier Hard save introduces both names with the same public record and no forecast');
+      await r.click('#step-winner .step-opt');
+      check(!!await r.$('#step-winner [aria-pressed="true"]'), 'A winner can be picked without dismissing the introduction');
+    }
+    check(!errors.length, 'The first call and reload run without page errors (' + errors + ')');
+    await ctx.close();
+  }
+  // 386. Two territories, different guide choices. A free agent signed this week can meet a familiar opponent.
+  {
+    for (const territory of [1, 2]) {
+      const guide = territory === 1;
+      const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: guide });
+      const r = page.raw;
+      await newRun(page, territory, { guide });
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#open-talent');
+      await r.waitForSelector('#free-agents');
+      const sign = await page.$$eval('#free-agents [id^="row-sign-"]:enabled', xs => xs.at(-1)?.id);
+      await r.click('#' + sign, { timeout: 5000 });
+      await applyRoster(page);
+      await r.click('#confirm-owner');
+      await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+      const hiring = sign.slice('row-sign-'.length);
+      const names = () => page.$$eval('.face-off [data-wrestler]', xs => xs.map(x => x.dataset.wrestler));
+      const met = () => page.$$eval('#booking-intro [data-introduce]', xs => xs.map(x => x.dataset.introduce));
+      const pair = await names();
+      check(pair.length === 2 && !pair.includes(hiring) && pair.join() === (await met()).join() && !!await r.$('#guide-coach') === guide,
+        'Territory ' + territory + ' introduces the actual pair with the guide ' + (guide ? 'on' : 'off'));
+      await r.click('#call-change');
+      if (await r.$('#change-feud')) await r.click('#change-feud');
+      await r.click('#pick-wrestlers');
+      await page.selectOption('#bout-b', hiring, { timeout: 5000 });
+      const newPair = await names();
+      check(newPair.join() === [pair[0], hiring].join() && (await met()).join() === hiring && (await saved(page)).answers.owner.hire === hiring,
+        'Only the new signing gets an introduction when the opponent changes in territory ' + territory);
+      await page.selectOption('#bout-b', pair[1]);
+      const clear = !await r.$('#booking-intro');
+      await page.selectOption('#bout-b', hiring);
+      check(clear && !await r.$('#booking-intro') && !errors.length, 'Neither pairing repeats its introductions in territory ' + territory + ' (' + errors + ')');
+      await ctx.close();
+    }
+  }
+  // 387. Play the five loop dates. A clean upset is one breakthrough and the return booking starts a new comparison.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner');
+    const pair = await page.$$eval('.face-off [data-wrestler]', xs => xs.map(x => x.dataset.wrestler));
+    await page.click('#step-winner .step-opt');
+    await page.click('#finish-clean');
+    await page.click('#call-lock');
+    await page.waitForSelector('#approve-run:not([hidden])');
+    await finishWeek(page);
+    const played = await saved(page);
+    const results = played.reports.at(-1).nights.map(n => n.matches.at(-1));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner');
+    await page.raw.click('#call-change');
+    if (await page.raw.$('#change-feud')) await page.raw.click('#change-feud');
+    await page.raw.click('#pick-wrestlers');
+    const other = await page.$eval('#bout-a', el => el.value);
+    await page.selectOption('#bout-b', pair[0], { timeout: 5000 });
+    const update = await page.evaluate(() => ({
+      met: [...document.querySelectorAll('[data-introduce]')].map(x => x.dataset.introduce),
+      text: document.querySelector('#booking-intro')?.textContent ?? '',
+    }));
+    check(results.length === 5 && results.every(x => x.upset && x.winnerId === pair[0]) && update.met.join() === pair[0]
+      && /upset over Otto Rourke/.test(update.text) && /Tully/.test(update.text),
+      'Five wins over Rourke give Logan one short update about facing Tully (' + update.text + ')');
+    await page.selectOption('#bout-a', pair[1], { timeout: 5000 });
+    const quiet = !await page.raw.$('#booking-intro');
+    await page.selectOption('#bout-a', other);
+    check(quiet && !await page.raw.$('#booking-intro') && !errors.length,
+      'The rematch and a second look at the new booking stay quiet (' + errors + ')');
+    await ctx.close();
+  }
+  // 388. Restart the same demo in this browser, then open the running order in a separate promotion.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    const r = page.raw;
+    const meetings = [];
+    for (const guide of [false, true]) {
+      if (guide) await page.check('#guide-on');
+      await r.click('#play-demo');
+      if (guide) await r.click('#confirm-replace');
+      await r.waitForSelector('#call #step-winner', { timeout: 60000 });
+      const ids = await page.$$eval('#call [data-introduce]', rows => rows.map(x => x.dataset.introduce));
+      const actual = await page.$$eval('#call [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
+      if (ids.length === 2 && ids.join() === actual.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
+      await page.click('#to-menu');
+    }
+    check(meetings.length === 2 && meetings[0] === meetings[1], 'The same suggested main event gets fresh introductions in a new demo career with or without the guide');
+    await scratchRun(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner');
+    const promo = await saved(page);
+    await takeCall(page);
+    await page.click('#tab-card');
+    await r.waitForSelector('#loop-card .bout-row');
+    const row = await page.$$eval('#loop-card .bout-row', rows => '#' + rows.at(-1).id);
+    await r.click(row);
+    const introduced = await page.$$eval('.bout-body [data-introduce]', rows => rows.map(x => x.dataset.introduce));
+    const files = await page.$$eval('.bout-body [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
+    await r.click(row);
+    await r.click(row);
+    check(Object.keys(promo.introductions ?? {}).length === 2 && introduced.length === 2 && introduced.join() === files.join()
+      && !await r.$('#booking-intro') && !errors.length, 'Promotion Mode introduces an undercard pair once, on opening the running order (' + errors + ')');
+    await ctx.close();
+    demoSite = false;
+  }
+  // 389. The public button puts the actual call on screen, before any Office work or tutorial.
   {
     demoSite = true;
     const { ctx, page, errors } = await fresh(browser);
@@ -23601,10 +23780,23 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }));
     check(opening.clear && opening.faces === 2 && /Logan.*dirty/.test(opening.prior) && opening.buttons && /Port Quinlan Wrestling.*Stan Colter.*main event/.test(opening.intro)
       && !errors.length, 'The opening introduces the pairing and offers a free call, change, full booking and Office ' + JSON.stringify({ opening, errors }));
+    const powers = () => page.evaluate(() => [...document.querySelectorAll('#call .demo-pair, #call #booking-intro')]
+      .reduce((n, el) => n + (el.innerText.match(/Star power/gi) || []).length, 0));
+    const first = await powers();
+    await page.raw.click('#booking-intro button');
+    check(first === 2 && await powers() === 2 && await page.evaluate(() => !!document.activeElement.closest('#step-winner')),
+      'The opening shows Star Power once for each wrestler and keeps it after Skip (' + first + ')');
+    await page.raw.click('#finish-draw');
+    await page.raw.click('#goals-open');
+    await page.raw.waitForSelector('#campaign-goals[open] #road-goals');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement.id === 'goals-open');
+    check(!!await page.raw.$('#finish-draw[aria-pressed=true]') && !errors.length,
+      'Closing Goals returns to the opening draw with the decision intact');
     await ctx.close();
     demoSite = false;
   }
-  // 386. One call and one review. The guide, saves and public route can't alter the approved week.
+  // 390. One call and one review. The guide, saves and public route can't alter the approved week.
   {
     demoSite = true;
     const play = async (route) => {
@@ -23683,7 +23875,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     demoSite = false;
   }
-  // 387. A draw needs no winner. Keep it through the Office, a wrestler file and Load Game.
+  // 391. A draw needs no winner. Keep it through the Office, a wrestler file and Load Game.
   {
     demoSite = true;
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
@@ -23732,7 +23924,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     demoSite = false;
   }
-  // 388. Change matchup goes straight to the alternatives. Stan can fill around a locked new main event.
+  // 392. Change matchup goes straight to the alternatives. Stan can fill around a locked new main event.
   {
     demoSite = true;
     const { ctx, page, errors } = await fresh(browser);
@@ -23764,7 +23956,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     demoSite = false;
   }
-  // 389. Releasing a headliner makes the call impossible. Stan must ask for a new decision.
+  // 393. Releasing a headliner makes the call impossible. Stan must ask for a new decision.
   {
     demoSite = true;
     const { ctx, page, errors } = await fresh(browser);
