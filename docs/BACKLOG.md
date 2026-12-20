@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** All 42 decisions recorded. Reviews 00, 01, 05 and 03 shipped in Versions 250 through 253 respectively. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
-**Open:** Full Round 2 release testing continues on `fb691218e`. C’s import fix is local. A, B and D are checking recovery, phone and tablet menus and campaign verdicts. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+**Open:** The release blocker is desktop booking check 125 on Round 2. Resolve the extra header height and verify the combined builds. Round 3 contains working recovery, booking controls, older contracts and campaign verdicts. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1480,7 +1480,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Delivery order.** Standardise the verdict and scorecard first. Add detailed explanations and supporting records, then the optional review, accomplishments and Stan's assessment. Integrate permanent campaign history and replay comparisons last.
 
-**Round 3 · D.** The delegated Hard loss shows which bout earned 2.25★ against the required 3.25★, separate from the 3.75★ headliner. In the phone test, all three objectives came before the poster. Check the return from Open bout, exact cash and attendance boundaries and the Three Saturdays routes.
+**Round 3 · D.** The delegated Hard loss explains which bout earned 2.25★ against 3.25★ required, separate from the 3.75★ headliner. The scorecard precedes the poster. Check 322 passed for the three difficulties, keyboard return, opening the bout, exact margins, alternative routes, folding and a missing report. The judge and unlock rules are unchanged.
 
 **Open:** Reproduce the delegated Road to December loss. Sam Calder against The Weasel earned 3.75 official stars in the main event. The Phantom Terror against Rocky Oakes was the only qualifying payoff and earned 2.25 official stars, one short of 3.25. The sellout of 4,000 and cash gain of $33,045.34 both passed. Compare the winning 4-star Condor–Radford main event that also settled their feud. Test multiple qualifying matches, a tie, none, an unrated payoff, an exact threshold, cash equal to opening cash, one-cent and one-admission margins, alternative routes, a missed shared requirement, folding, full delegation, old saves and reload. Verify identical verdicts and unlocks before and after the presentation changes.
 
