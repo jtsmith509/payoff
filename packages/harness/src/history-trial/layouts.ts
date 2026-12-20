@@ -1,3 +1,4 @@
+import { verifyBatch } from './oracle';
 export type Variant = { layout: 'detail' | 'group'; interval: 1 | 13 | 52 };
 export const variants: Variant[] = (['detail', 'group'] as const).flatMap((layout) =>
   ([1, 13, 52] as const).map((interval) => ({ layout, interval })),
@@ -19,7 +20,7 @@ export interface Driver {
 }
 export type TrialStore = {
   commit: (request: TrialRequest) => Promise<Receipt>;
-  inspect: (head?: number) => Promise<Observation>;
+  inspect: (head?: number, originals?: TrialRequest[]) => Promise<Observation>;
   page: () => Promise<string[]>;
   resume: () => Promise<Pick<Observation, 'head' | 'state' | 'draft'>>;
   read: (n: number) => Promise<TrialRequest>;
@@ -71,20 +72,22 @@ function apply(state: State, patch: Patch) {
 }
 
 function timeline(items: Item[], head: number) {
-  const keys = new Set(items.map((i) => i.key));
+  const row = (key: string) => items.find((x) => x.key === key);
+  const fields = (key: string) => row(key)?.value as Record<string, unknown> | undefined;
   const cuts = [2, 3, 6].filter((n) => n <= head);
+  const authorized = fields('result')?.result === row('result')?.release;
+  const sanction = fields('term');
   return {
-    public: cuts.map(() => (keys.has('result') ? 'no contest' : '')),
-    owner: cuts.map((n) =>
-      n >= 6 && keys.has('clear')
-        ? 'clearance'
-        : n >= 3 && keys.has('term')
-          ? '4 weeks'
-          : keys.has('replyB')
-            ? 'refusal'
-            : '',
+    public: cuts.map(() => (authorized ? (row('result')?.release ?? '') : '')),
+    owner: cuts.map((n) => {
+      if (n >= 6 && fields('clear')?.term === 'term') return row('clear')!.kind;
+      if (n >= 3 && sanction?.cause === 'result' && Number.isInteger(sanction.weeks))
+        return String(sanction.weeks) + ' weeks';
+      return fields('replyB')?.status === 'accepted' && fields('result')?.decision === 'replyB' ? 'refusal' : '';
+    }),
+    booker: cuts.map(() =>
+      fields('plan')?.bill === 'bill' && fields('plan')?.loser && fields('plan')?.winner ? 'plan' : '',
     ),
-    booker: cuts.map(() => (keys.has('plan') ? 'plan' : '')),
   };
 }
 const version = 1;
@@ -160,7 +163,7 @@ export async function connect(c: TrialConfig, driver: Driver): Promise<TrialStor
       throw Error('invalid manifest ' + n);
     return req;
   }
-  async function inspect(n = head()): Promise<Observation> {
+  async function inspect(n = head(), originals?: TrialRequest[]): Promise<Observation> {
     const inventory: Item[] = [],
       receipts: Receipt[] = [];
     let state: State = {},
@@ -169,6 +172,7 @@ export async function connect(c: TrialConfig, driver: Driver): Promise<TrialStor
     for (let j = 1; j <= n; j++) {
       state = apply(state, parse(scalar('SELECT patch FROM ops WHERE n=?', j)!));
       const r = await decoded(j, state);
+      if (originals) verifyBatch(originals[j - 1]!, r);
       const cp = scalar('SELECT body FROM points WHERE n=?', j);
       if ((j === 1 || j % c.interval === 0 || r.boundary) && cp !== json(state)) throw Error('checkpoint mismatch');
       inventory.push(...r.items);

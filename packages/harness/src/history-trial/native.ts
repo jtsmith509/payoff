@@ -5,6 +5,7 @@ import { connect, type TrialConfig, type TrialStore } from './layouts';
 export async function openNative(config: TrialConfig): Promise<TrialStore> {
   if (config.snapshot) writeFileSync(config.locator, config.snapshot, { flag: 'wx' });
   const existing = existsSync(config.locator);
+  if (config.existing && !existing) throw Error('missing career');
   const db = new DatabaseSync(config.locator);
   db.exec('PRAGMA busy_timeout=3000');
   const cache = new Map<string, ReturnType<typeof db.prepare>>();

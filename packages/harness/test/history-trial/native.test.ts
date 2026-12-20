@@ -53,3 +53,19 @@ it('will not silently reopen a lost career as a new game', async () => {
   writeFileSync(empty, new Uint8Array());
   await expect(openNative({ ...config, locator: empty })).rejects.toThrow(/empty|lost|missing/);
 });
+it('refuses a missing file on explicit reopen before creating it', async () => {
+  const locator = join(base, 'deleted');
+  await expect(openNative({ ...config, locator, existing: true })).rejects.toThrow(/missing/);
+  expect(readdirSync(base)).not.toContain('deleted');
+});
+it('compares intermediate data and reconstructs the answers from the recorded values', async () => {
+  const copy = structuredClone(rs);
+  copy[1]!.input = 'altered';
+  copy[2]!.items.find((i) => i.key === 'term')!.value = { weeks: 40, cause: 'result' };
+  const db = await openNative({ ...config, locator: join(base, 'changed') });
+  for (const r of copy) await db.commit(r);
+  const actual = await db.inspect();
+  expect(actual.pages.owner).toEqual(['refusal', '40 weeks', 'clearance']);
+  await expect(db.inspect(8, rs)).rejects.toThrow(/mismatch r2/);
+  await db.close();
+});

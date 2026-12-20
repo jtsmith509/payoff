@@ -13,7 +13,7 @@ import { publicPage, same, verifyBatch } from './oracle';
 import { type TrialRequest } from './protocol';
 import { referenceCase, settings } from './reference';
 import { edited, scale, trialMatrix } from './workloads';
-import { summarize, type TrialResult } from './report';
+import { omitted, checkName, summarize, type TrialResult } from './report';
 import { validate, catalog } from './source-map';
 
 type Probe = Awaited<ReturnType<typeof createProbe>>;
@@ -99,7 +99,7 @@ async function measure(
       if (timed) {
         await db.close();
         const cold = now();
-        db = await open(c); // connect() verifies the state hash and ordered tail before returning.
+        db = await open({ ...c, existing: true }); // connect() verifies the state hash and ordered tail before returning.
         times.resume.push(now() - cold);
         const query = now();
         const page = await db.page();
@@ -134,7 +134,7 @@ async function measure(
       const file = await db.exportSnapshot();
       const exportMs = now() - saved;
       check(file.byteLength === stats.bytes, 'partial file');
-      const dest = local + '-check' + n;
+      const dest = checkName(host, local, n);
       const restored = now();
       writeFileSync(dest, file, { flag: 'wx' });
       const reader = await openNative({ locator: dest, ...v });
@@ -149,8 +149,8 @@ async function measure(
           checked++;
         }
       } else {
-        const observed = await reader.inspect();
         const expected = reference.slice(0, n).map((t) => (heavy ? edited(t) : t));
+        const observed = await reader.inspect(n, expected);
         let offset = 0;
         for (const [j, req] of expected.entries()) {
           check(same(observed.receipts[j], { head: j + 1, id: req.id }), 'receipt ' + j);
@@ -248,4 +248,24 @@ for (const host of hosts) {
     await probe?.close();
   }
 }
-if (results.some((r) => r.errors.length)) process.exitCode = 1;
+const planned = trialMatrix()
+  .filter((spec) =>
+    mode === 'scale'
+      ? spec.name.startsWith('synthetic-') &&
+        (!process.env.TRIAL_WEEKS || process.env.TRIAL_WEEKS.split(',').includes(String(spec.weeks)))
+      : spec.real,
+  )
+  .map((x) => x.name);
+const skipped = hosts.flatMap((host) =>
+  variantsToRun.flatMap((v) => {
+    const measured = results.filter((r) => r.host === host && r.layout === v.layout && r.interval === v.interval);
+    return omitted(planned, measured).map((workload) => ({
+      host,
+      ...v,
+      workload,
+      reason: measured.some((r) => r.errors.length) ? 'previous failure' : 'host unavailable or interrupted',
+    }));
+  }),
+);
+emit('skipped', skipped);
+if (!planned.length || skipped.length || results.some((r) => r.errors.length)) process.exitCode = 1;

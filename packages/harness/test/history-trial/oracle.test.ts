@@ -46,3 +46,14 @@ it('delegation does not use private willingness', () => {
     [49, 51].map((w) => ({ private: w, band: 'Doubts', method: 'Old-Schooler', action: 'threaten' })),
   );
 });
+it('preserves actual people and draw order at the first checkpoint', async () => {
+  const { prefix } = await import('../../src/history-trial/oracle');
+  const e = prefix(1);
+  expect(e.state).toEqual({ roster: ['Jade', 'Rain', 'Shadow'], rng: [8, 5] });
+  for (const state of [
+    { ...e.state, roster: ['Jade', 'Rain', 'Rain'] },
+    { ...e.state, rng: [5, 8] },
+  ]) {
+    expect(compareCase(e, { ...e, state }).map((d) => d.address)).toEqual(['state']);
+  }
+});

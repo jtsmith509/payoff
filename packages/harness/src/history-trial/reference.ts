@@ -14,7 +14,11 @@ export const settings = {
   settledMemory: true,
   tvOffers: true,
 } as const;
-export function referenceCase(seed: number, weeks: 52 | 416): TrialCase {
+export function referenceCase(
+  seed: number,
+  weeks: 52 | 416,
+): TrialCase & { offer?: { cost: number; forecast: number } } {
+  let offer: { cost: number; forecast: number } | undefined;
   const c = loadPinnedConstants();
   let { world } = PROMOTION.start(seed, c, undefined, settings);
   const requests: TrialRequest[] = [];
@@ -25,6 +29,10 @@ export function referenceCase(seed: number, weeks: 52 | 416): TrialCase {
     for (;;) {
       const step = stepWeek(world, c, answers);
       if (step.kind === 'decision') {
+        const d = step.decision;
+        if (n === 21 && d.kind === 'refusal' && d.situation.wrestlerId === 'C0034') {
+          offer = { cost: d.situation.payoffCost, forecast: d.situation.expectedGate };
+        }
         answers = takeProposal(answers, step.decision);
         continue;
       }
@@ -51,6 +59,7 @@ export function referenceCase(seed: number, weeks: 52 | 416): TrialCase {
     }
   }
   return {
+    offer,
     workload: { name, requests, origin: '471fe82 / Promotion ' + seed },
     expected: expected(name, requests, { public: publicPage.slice(0, 25) }),
   };

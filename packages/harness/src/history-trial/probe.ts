@@ -135,7 +135,7 @@ export async function createProbe(name: BrowserName, privateContext = false) {
         locator: c.locator,
         layout: c.layout,
         interval: c.interval,
-        existing: seen.has(c.locator),
+        existing: c.existing || seen.has(c.locator),
         transfer: !!c.snapshot,
       });
       seen.add(c.locator);
@@ -146,7 +146,10 @@ export async function createProbe(name: BrowserName, privateContext = false) {
     return {
       commit: (r) => call('commit', r),
       page: () => call('page'),
-      inspect: (n) => call('inspect', n ?? undefined),
+      inspect: async (n, originals) => {
+        if (originals) throw Error('audit the independent native snapshot');
+        return call('inspect', n ?? undefined);
+      },
       resume: () => call('resume'),
       read: (n) => call('read', n),
       limit: () => call('limit'),

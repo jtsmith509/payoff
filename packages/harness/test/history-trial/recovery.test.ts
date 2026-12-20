@@ -35,3 +35,13 @@ it.skipIf(!host)(
   },
   600000,
 );
+it('a pending win in a playable draft stays inert on its return to a registered profile', async () => {
+  const copies = mkdtempSync(join(tmpdir(), 'payoff-loop-'));
+  const { openNative } = await import('../../src/history-trial/native');
+  const probe = {
+    openBrowser: (cfg: Parameters<typeof openNative>[0]) => openNative({ ...cfg, locator: join(copies, cfg.locator) }),
+    erase: async () => {},
+  };
+  const transfers = await roundTrip({ dir, variant: variants[2]!, probe });
+  expect(transfers.filter((t) => t.playablePending && t.continued && t.localGrants === 1)).toHaveLength(2);
+});

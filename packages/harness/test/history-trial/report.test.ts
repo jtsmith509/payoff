@@ -37,3 +37,13 @@ it('percentilesArePerHost', () => {
     ),
   ).toEqual([29, 4]);
 });
+it('a lone fast run cannot qualify a configuration', () => {
+  expect(summarize([valid])[0]!.decision).toBe('within timing budget');
+  const edited = { ...valid, workload: 'edited-416', errors: ['missing settlement'] };
+  expect(summarize([valid, edited]).map((r) => r.decision)).toEqual(['within timing budget', 'reject']);
+});
+it('reports missing mandatory runs and isolates verification files per host', async () => {
+  const { omitted, checkName } = await import('../../src/history-trial/report');
+  expect(omitted(['reference-416', 'edited-416'], [valid])).toEqual(['edited-416']);
+  expect(checkName('webkit', 'case', 52)).not.toBe(checkName('firefox', 'case', 52));
+});

@@ -30,6 +30,11 @@ it('reproduces the pinned weekly streams and tour', () => {
     ).toEqual(counts);
   }
   const week = (n: number) => ref.workload.requests[n - 1]!.items;
+  expect(ref.offer).toEqual({ cost: 55775, forecast: 255707.5 });
+  expect(week(21).find((i) => i.key === 'E1291')?.value).toMatchObject({
+    payload: { matchId: 'C21-B-1', finish: 'no_contest' },
+  });
+  expect(week(22).find((i) => i.key === 'E1310')?.value).toMatchObject({ payload: { weeks: 4 } });
   expect(week(7).filter((i) => i.type === 'show')).toHaveLength(5);
   expect(
     week(7)

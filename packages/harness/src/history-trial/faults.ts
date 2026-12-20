@@ -68,14 +68,14 @@ export async function exerciseRecovery({ probe, dir, variant }: TrialRun) {
     }
     let tabRestart = false;
     try {
-      db = await open(c);
+      db = await open({ ...c, existing: true });
     } catch (e) {
       // A killed worker can leave a SyncAccessHandle busy until the tab is closed.
       // Reopen the SAME directory and check the receipt. Never replay a write here.
       if (!probe || !String(e).includes('NoModificationAllowedError')) throw e;
       await probe.replaceTab();
       tabRestart = true;
-      db = await open(c);
+      db = await open({ ...c, existing: true });
     }
     const n = at === 'committed' || at === 'ack' ? 4 : 3;
     assert.deepEqual(compareCase(prefix(n), await db.inspect()), []);

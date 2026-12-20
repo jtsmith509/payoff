@@ -18,6 +18,9 @@ export function percentiles(ms: number[]) {
   const q = (p: number) => sorted[Math.ceil(p * sorted.length) - 1]!;
   return { count: ms.length, median: q(0.5), p95: q(0.95), max: q(1) };
 }
+export const checkName = (host: string, locator: string, n: number) => locator + '-check-' + host + '-' + n;
+export const omitted = (cases: string[], observed: TrialResult[]) =>
+  cases.filter((name) => !observed.some((r) => r.workload === name));
 export function summarize(results: TrialResult[]) {
   return results.map((r) => {
     const timings = {
@@ -45,7 +48,7 @@ export function summarize(results: TrialResult[]) {
         : slow
           ? 'measure again'
           : timed
-            ? 'continue investigation'
+            ? 'within timing budget'
             : 'integrity only';
     return { ...r, timings, decision };
   });
