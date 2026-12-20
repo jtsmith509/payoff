@@ -23275,6 +23275,75 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       'The booker’s card leaves the broadcast to the player on Channel 6 (' + JSON.stringify(wb) + ')');
     await ctx.close();
   }
+  // 378. The home promotion on the same five stops, from the takeover to the venue's booking sheet.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.raw.waitForSelector('#intro', { timeout: 60000 });
+    const intro = await page.textContent('#intro');
+    await page.click('#intro-close');
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promotion-card');
+    const company = await page.innerText('#promotion-card');
+    await page.click('#promo-circuit');
+    await page.waitForSelector('#circuit-card');
+    const route = await page.innerText('#circuit-card');
+    await page.click('#circuit-T-A-venue');
+    await page.waitForSelector('#venue-card');
+    const issues = [];
+    for (const width of [320, 390, 430, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme });
+        if (!await page.$eval('#venue-card', el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth
+          && /Port Quinlan Memorial Hall/i.test(el.innerText) && !/Harbor City|Harbor Circuit|\bHCW\b/i.test(el.innerText))) issues.push([width, colorScheme]);
+      }
+    }
+    check(!issues.length && !errors.length && /Port Quinlan Wrestling/.test(intro) && /Tidewater Circuit/.test(intro)
+      && /PQW/.test(company) && /Port Quinlan Lamplight Classic/i.test(company)
+      && /Tidewater Circuit/i.test(route) && /Port Quinlan Memorial Hall/i.test(route) && /Millbrook Armory/i.test(route),
+    'Port Quinlan Wrestling welcomes the player to the Tidewater Circuit and Memorial Hall fits at every width (' + JSON.stringify(issues) + ')');
+    await ctx.close();
+  }
+
+  // 379. Export an old named slot directly, before ever resuming it. A backup keeps its original bytes.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const old = fs.readFileSync(path.join(__dirname, 'fixtures', 'promo-w415.json'), 'utf8');
+    const label = 'My Harbor City season';
+    await page.evaluate(([data, name]) => {
+      for (const kind of ['slot', 'backup']) {
+        const id = kind + '-prior';
+        localStorage.setItem('payoff-save-' + id, JSON.stringify({ id, kind, name, savedAt: Date.now() }) + '\n' + data);
+      }
+    }, [old, label]);
+    await page.click('#load-game');
+    await page.click('#pick-slot-prior');
+    const poster = await page.textContent('#save-poster');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-slot-prior')]);
+    const file = await dl.path(), out = JSON.parse(fs.readFileSync(file, 'utf8')), prior = JSON.parse(old);
+    const { name, ...career } = out;
+    const original = await page.evaluate(() => localStorage.getItem('payoff-save-backup-prior'));
+    check(name === label && original.endsWith(old) && /Port Quinlan Wrestling/.test(poster) && /PQW/.test(poster)
+      && !/Harbor City|Harbor Circuit|\bHCW\b/i.test(JSON.stringify(career))
+      && career.world.promotion.cash === prior.world.promotion.cash && career.world.week === prior.world.week
+      && JSON.stringify(career.world.promotion.roster) === JSON.stringify(prior.world.promotion.roster)
+      && career.bills[0].venue.name === 'Port Quinlan Memorial Hall' && career.reports.length === prior.reports.length && !errors.length,
+    'Direct export updates the old bills, paper and archived nights, keeping the player’s save label, roster, balance and original backup');
+    await page.setInputFiles('#import-file', file);
+    await page.waitForSelector('#load-notice', { timeout: 120000 });
+    const imported = await page.textContent('#load-notice');
+    await page.click('#pick-backup-prior');
+    await page.click('#load-backup-prior');
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const restored = await saved(page);
+    check(imported.includes(label) && restored.world.promotion.name === 'Port Quinlan Wrestling'
+      && restored.bills[0].short === 'PQW' && restored.world.week === prior.world.week && restored.world.promotion.cash === prior.world.promotion.cash
+      && restored.reviews.length === prior.reviews.length && !errors.length,
+    'An export imports under its original label and the old backup resumes the same career in Port Quinlan');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
