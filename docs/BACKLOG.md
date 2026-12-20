@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–11 have decisions recorded. Next up is Review 12 on relationships between wrestlers. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–12 have decisions recorded. Next up is Review 13 on the consequences of backstage incidents. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1139,11 +1139,19 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 12. Develop relationships between wrestlers
 
-**Status:** Raised. See 7 and 84.
+**Status:** Accepted. Start with relationships between individuals. Let larger groups, influential veterans and locker-room divisions emerge through shared experiences over time. Implementation is pending. See 7 and 84. Coordinate with Reviews 07, 11, 13 and 14.
 
-Audit the relationship data already in the simulation. Consider persistent friendship, respect, jealousy, resentment, mentorship and dislike. Let repeated interactions and incidents affect cooperation, chemistry and morale. Show what the office knows separately from the rivalry the audience sees.
+1. **Build on existing relationships.** Reuse each wrestler's affinity toward the other and private memory of cooperation. Allow friendship, professional respect, mentorship, friendly competition, jealousy, resentment, dislike, distrust and grudges to overlap. Feelings can be one-sided. A veteran may respect an opponent's ability while disliking them personally.
+2. **Give the opening roster a past.** Establish a few credible ties such as travelling companions, former partners, a mentor and protégé or an unresolved disagreement. Check both biographies, ages, experience and any recorded history. Keep generated ties consistent across reloads. Leave room for newcomers to form relationships in play.
+3. **Let conduct change relationships.** Repeated cooperation, protecting an opponent or helping a newcomer can build trust. A double-cross or a pattern of being passed over can strain it. Consider each wrestler's personality and perspective. A booked defeat alone need not create resentment. Keep backstage relationships independent of public feud heat. Close friends can sell a bitter rivalry and two wrestlers can have a private grievance without a public feud.
+4. **Let groups emerge gradually.** Repeated support, shared loyalties and a veteran's influence can lead several wrestlers to recommend a signing, defend a colleague or resist a decision together. Let each person react according to what they know and their own ties. A friend can disagree, stay neutral or leave a group. Let alliances weaken and divisions heal. Avoid forcing every roster into factions.
+5. **Show what the office knows.** Add a private Backstage Relationships section to each profile. Distinguish direct statements, Stan's assessment and unverified locker-room talk. Give the source and date of significant developments. Surface a brief note when relevant to a booking, signing or release. Keep exact values, undiscovered relationships and private reports out of public coverage.
+6. **Connect relationships to decisions.** Use the existing cooperation rules when considering match chemistry, willingness to accept a finish and tag partnerships. Let mentorship affect development and trusted recommendations influence hiring. Consider the effects of negotiations, incidents and departures on connected wrestlers, including interest in following a colleague where supported. Count each consequence once.
+7. **Give the promoter ways to respond.** Offer a private meeting, mediation by Stan or a respected veteran, temporary separation, a chance to rebuild trust, monitoring or appropriate discipline. A serious betrayal should take sustained cooperation to repair. Carry unresolved disputes into Review 13.
 
-**Open:** Check that friends can work a heated public feud and that a private grievance can exist without a public storyline. Decide which relationship changes the player can discover.
+**Difficulty.** Easy summarises known relationships and suggests responses. Normal uses Stan's assessments and credible reports. Hard relies more on conversations, observations and incidents. Keep the underlying relationships and consequences consistent across difficulties.
+
+**Open:** Test friends working a heated feud, one-sided resentment without a public storyline and a veteran mentoring two wrestlers. Release the veteran and check that each protégé can react differently. Compare mediation with leaving a dispute unresolved. Verify gradual recovery, a group forming and dissolving, stable history across a save and reload, and no leak of private motives to the Courier.
 
 ### Review 13. Expand the consequences of backstage incidents
 
