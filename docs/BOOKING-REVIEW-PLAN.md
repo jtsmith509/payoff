@@ -12,12 +12,20 @@ All four assignments started from [Version 251 on main](https://github.com/jtsmi
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 and the transfer boundary in 35A | Checking the last confirmed write, failure states and two-tab recovery. Give 02 a safe resume example before changing any writer. |
-| B · Design | 40 and the device audit in 35 | Preparing a guide and measured audit. Hand the screen owner an example, reference and acceptance checks. |
-| C · Regression | 00 and 01, already released | Checking the new and returning player paths. Only a reproducible issue reopens work. |
-| D · Verdicts | 31, using 05's facts | Verifying the recorded bout and exact margins. Agree on the fields with the existing Goals owner before connecting the verdict. |
+| A · Saves | 36 and the transfer boundary in 35A | Local save-status helper and 12 new cases ready. All 104 focused tests passed. The existing writer is unchanged. Fix the retry first. Give 02 a live draft snapshot before the second-tab check. |
+| B · Design | 40 and the device audit in 35 | First guide and audit ready locally. Five screens, two themes and nine sizes. Seven widths showed overlapping text. Review the studies separately from the defect. Physical devices remain untested. |
+| C · Regression | 00 and 01, already released | Ten targeted browser assertions passed across 110, 320 and 378–381. All 396 focused unit cases passed across reruns with the pinned Node version. Fourteen earlier fixtures checked. One customised import failed the archived name check in 00. The original stayed intact. |
+| D · Verdicts | 31, using 05's facts | Verdict matrix and eight new cases ready locally. All 47 focused tests passed. Get the dated bout key, saved target, actuals and exact cents from 05. Check Hard and the final screen during integration. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
 | Goals | 05 · separate assignment | Owns the Goals controls and shared facts. Pass the relevant requirements and recorded results to D. |
+
+**First assignments returned.** A delivered an isolated helper, B a design proposal and device audit, C a check of the released build and D a verdict specification and tests. A and C supplied separate probes that reproduce the two outstanding defects on Version 251. No screen, save writer or scoring change has shipped from these assignments.
+
+**Integration priorities.** Fix and test the blocked-storage retry before expanding saves. The existing opening owner can use the booking overlap as a phone regression case now. Keep the custom-name example isolated from the storage work. The Goals owner and D should share the same saved facts before changing the verdict screen.
+
+**Reproducible verdict.** For 31, use Road to December, territory 2, opening 3. Take each proposal through the Office path and reload twice. Check 4,000 paid and a $33,045.34 gain. The decisive bout is `51.Sat.3` at 2.25, one star short of 3.25. `51.Sat.5` is a 3.75 headliner without a qualifying payoff. The weekly shortcut produces a different cash result on this build. Preserve the saved cents and the official grade from the qualifying bout.
+
+**Verification boundary.** The evidence above covers selected checks on Version 251 and local additions. Use Node 22.23.5 from `.nvmrc`. Five engine snapshots differed on Node 24 and passed on Node 22. The 10,000-name test passed on its own after timing out under concurrent load. Keep the two regression probes outside the release suite until their fixes are ready. Run both full project checks on the combined branch before shipping.
 
 **Shared edits.** Opening and Goals both touch navigation. Take turns with the shared page, browser checks and release records. Recheck current main and the next free numbers at integration. A–D have no release reservation. E and F have no active assignment.
 
@@ -32,7 +40,7 @@ All four assignments started from [Version 251 on main](https://github.com/jtsmi
 
 ## First assignments
 
-A–D have started on separate local branches. Use these briefs to continue the existing work. Confirm a handoff in the register before extending a task. E and F are available for a later decision.
+A–D started on separate local branches. Use these briefs alongside the register to continue the existing work. Confirm a handoff in the register before extending a task. E and F are available for a later decision.
 
 > Read AGENTS.md on current main, then open the [review decisions](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#117-booking-review) and [this coordination plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BOOKING-REVIEW-PLAN.md). Verify the current branch, commits, open work and approved specs for your area. For a new assignment, start from current main in a separate checkout. For an existing assignment, keep its branch and check for newer changes before integration. The documentation branch is a reference. Reuse existing work and follow the repository's spec, approval and test process. Start with the limited assignment below. Coordinate shared edits before extending it. Apply Reviews 40 and 35 to every visible change. Compare type, layout and colour against a specific period reference. Show what you replaced or deliberately kept and why, with before and after views at playing size on phone and desktop. Return the branch, base revision, files touched, evidence, remaining blockers and exact handoff to the next owner. Leave integration and deployment to the release owner.
 
@@ -94,7 +102,7 @@ The first twelve protect careers and make the first week playable. Next, record 
 
 | Rank | Review | Owner | Needs | First deliverable and check |
 |---:|:---:|---|---|---|
-| 8 | [31](BACKLOG.md#review-31-clarify-campaign-victory-and-defeat-explanations) | Goals | 05 | **Explain the campaign verdict.** Use the same objective facts for margins and the decisive bout. Preserve the judge. Add saved attempt comparisons with 36. |
+| 8 | [31](BACKLOG.md#review-31-clarify-campaign-victory-and-defeat-explanations) | Verdicts | 05 | **Explain the campaign verdict.** Use the same objective facts for margins and the decisive bout. Preserve the judge. Add saved attempt comparisons with 36. |
 | 9 | [03](BACKLOG.md#review-03-introduce-each-wrestler-at-first-booking-and-revisit-significant-changes) | Opening | — | **Introduce unfamiliar wrestlers.** Use existing profiles and the actual pair. Supply brief text first. Add once-per-career and significant-change tracking through 36. |
 | 10 | [02](BACKLOG.md#review-02-make-the-first-meaningful-decision-a-wrestling-decision) | Opening | 01, 03, 36 | **Let the player call the finish first.** Use the new public demo entry, preserve edits and resume one unfinished card. Charge the budget once. Leave New Game and beta flows intact. |
 | 11 | [06](BACKLOG.md#review-06-explain-the-consequences-of-the-first-weeks-decisions) | Opening | 02, 05 | **Show what that call changed.** Connect the chosen finish to recorded results and the next decision. End the guide after week one and keep later explanations optional. |
