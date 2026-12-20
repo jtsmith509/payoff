@@ -76,6 +76,8 @@ writeFileSync(
       sessions: frames.map(({ decisions, invalid, superseded, calls, answers, result }) => ({
         decisions,
         invalid,
+        superseded,
+        calls,
         answers,
         result,
       })),
