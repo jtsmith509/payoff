@@ -6,6 +6,7 @@
 import { constantsHash, sha256Hex } from '@payoff/constants';
 import { homeNames, promotionName } from './port-quinlan';
 import { isPaper } from '@payoff/media';
+import { readIntroductions, type Introductions } from './booking-intros';
 import { readRosterHistory, type RosterHistory } from './roster-history';
 import { yearName } from './civil';
 import { validShowBill, type ShowBill } from './bill';
@@ -57,6 +58,8 @@ export type PlanId = 'money' | 'face' | 'market' | 'star' | 'town';
 const PLAN_IDS: readonly string[] = ['money', 'face', 'market', 'star', 'town'];
 export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Feuds laid out week by week (D134 M2). */ scripts?: FeudScript[]; /** This week's bouts that are the owner's, not the booker's (D133 L3); `approved` when he approved the cards himself (D166 polish 2). */ mine?: { week: number; ids: string[]; approved?: boolean; /** The main event the owner called this week (BACKLOG 78), as it was going to run, with its forecast. */ call?: CallRecord }; /** The loop bout the owner marked Consider for TV this week (the Channel 6 review): the desk preselects it as his. */ tvFlag?: { week: number; pair: [string, string] }; /** Easy's advice in the Television Bids (D201): the plan the owner chose to follow (before 0.58.0, the plan the advice recommended) and its face, as it stood when the last week was played. */ bidsAdvice?: { plan: 'money' | 'face' | 'market'; face?: string }; /** Easy's advice in Three Saturdays (D202): the plan the owner chose to follow, as it stood when the last week was played (before 0.58.0, the plan the advice recommended). */ satAdvice?: { plan: 'money' | 'star' | 'town' }; /** A plan of the Office's the owner chose at this week's Office, kept with the save until the week runs (the 0.57.0 review); `set` once it was set into the Office's draft (the 0.58.0 review). */ planPick?: { week: number; plan: PlanId; set?: true }; /** The owner's premise choices this week (D178): merged into the cards. */ premiseDesk?: PremiseDesk; /** The owner's feud calls this week (D209): declarations and drops, merged into the cards. */ feudDesk?: FeudDesk; /** This week's bouts the booker filled in a build, as he booked them (D166 polish 2): his, though they differ from his proposal. */ filled?: { week: number; bouts: Record<string, string>; /** The bouts he locked in a build, as booked: his though they match the proposal. */ owned?: Record<string, string> }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean; /** This week's decisions kept through the upgrade (Codex R13). */ kept?: number; /** Keys of this week's decisions the player must make again. */ reentry?: string[] }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast };
   rosterHistory?: RosterHistory;
+  /** Last booking introduction or update shown for each wrestler in this career. */
+  introductions?: Introductions;
   /** This year's facts so far (D135 S1), recorded as each week commits. */
   year?: YearFacts;
   /** Closed years, oldest first (D135 S1): the year-end checkpoints. */
@@ -455,6 +458,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
     // This week's answers and draft count only for the week they were made in (I114): from another week, they're dropped.
     const thisWeek = (w.week as number) + 1;
     const rosterHistory = readRosterHistory(raw.rosterHistory, thisWeek - 1, sc.startWeek, raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard');
+    const introductions = readIntroductions(raw.introductions, { week: thisWeek - 1, wrestlers: w.wrestlers as object });
     const answersFit = raw.answersWeek === thisWeek;
     const draftFits = answersFit && isObj(draft) && draft.week === thisWeek;
     const hadAnswers = Object.keys(raw.answers as object).length > 0;
@@ -473,6 +477,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       ...(held.heldCards ? { heldCards: held.heldCards } : {}),
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),
       ...(rosterHistory ? { rosterHistory } : {}),
+      ...(introductions ? { introductions } : {}),
       ...(validLog(raw.log) ? { log: raw.log as WeekLog[] } : {}),
       // A plan about someone this world doesn't know is dropped (Codex, I141).
       ...(validDesk(raw.premiseDesk) ? { premiseDesk: raw.premiseDesk } : {}),
