@@ -53,6 +53,7 @@ type Roll<T> = { inputs: T; noise: number; sample: number; p: number; before: Rn
 export type Sources = {
   schedule: { host: string; night: NightPlan; town: string; assignment: string };
   plan: {
+    answer: string;
     document: string;
     slot: string;
     card: string;
@@ -63,7 +64,17 @@ export type Sources = {
   };
   checkRoll: Roll<RefusalInput>;
   check: { event: string; booking: string; setting: string; stakes: number; personal: number; roster: number };
+  refusalPolicy: { policy: string; record: number; threshold: number; choice: string };
+  ownerPolicy: {
+    policy: string;
+    canSideline: boolean;
+    canVerify: boolean;
+    fire: boolean;
+    beliefs: { subject: string; prior: number; account: string; finding: string | null; probability: number }[];
+  };
   hold: {
+    payRoll: boolean;
+    threatRoll: boolean;
     choices: string[];
     event: string;
     answer: string;
@@ -115,7 +126,15 @@ export type Sources = {
     stake: string;
     report: { account: string; honest: boolean };
   };
-  remedy: { action: string; answer: string; case: string; items: string[]; plan: RecoveryPlan };
+  remedy: {
+    findingRun: boolean;
+    verifyRequested: boolean;
+    action: string;
+    answer: string;
+    case: string;
+    items: string[];
+    plan: RecoveryPlan;
+  };
   effect: { before: RngStreamState; after: RngStreamState; loyalty: number; ego: number; z1: number; z2: number };
   term: { answer: string; action: string; event: string; weeks: number; restriction: string; person: string };
   components: { rentBase: number; travelC: number; productionC: number };
@@ -130,6 +149,11 @@ export type Sources = {
 export class Attempt {
   routes?: InboxItem[];
   readonly data: Partial<Sources> = {};
+  payRoll = false;
+  threatRoll = false;
+  findingRun = false;
+  reasoning = false;
+  beliefs: Sources['ownerPolicy']['beliefs'] = [];
   nightSample?: number;
   beforeEffect?: RngStreamState;
   draws?: { snapshot: () => RngStreamState };
@@ -166,6 +190,7 @@ export class Attempt {
     card.matches.forEach((m, i) => {
       if (this.selected(m))
         this.put('plan', {
+          answer: this.answer('cards'),
           document: this.keys.get(card, 'document'),
           slot: this.keys.get(m, 'slot'),
           match: m,
@@ -193,8 +218,14 @@ const edits: Record<string, Edit[]> = {
       `
    if(cal.week===21){
      const night=weekNights(cal).find(n=>n.card==='big');
-     __s.put('schedule',{host:promo0.id,night,town:townAtIndex(world,night.townIndex).id,assignment:__s.keys.bind(night,'bill')});
+     __s.put('schedule',{host:promo0.id,night,town:townAtIndex(world,night.townIndex).id,assignment:__s.keys.bind(cal,'bill')});
    }`,
+    ),
+    before('const f = bookerFinding({', "if(cal.week===22&&p.matchId==='C21-B-1')__s.findingRun=true;"),
+    before('outcome = rng.refusal.nextFloat() < PAYOFF_RESOLVES', 'if(__s.selected(match))__s.payRoll=true;'),
+    before(
+      'const comply = rng.refusal.nextFloat() < threatComplyProbability',
+      'if(__s.selected(match))__s.threatRoll=true;',
     ),
     after('checkCards(proposed);', '__s.proposal(proposed);'),
     before('const r = hooks.refusalCheck({', '__s.checking=__s.selected(match);'),
@@ -217,19 +248,19 @@ const edits: Record<string, Edit[]> = {
       `
     if(__s.selected(match)){
      const h=calledBluffs.get(match.id);
-     __s.put('hold',{choices:__options,event:events.at(-1).id,answer:__s.answer('refusal:'+match.id+':'+loser),booking:__s.booking(match),
+     __s.put('hold',{payRoll:__s.payRoll,threatRoll:__s.threatRoll,choices:__options,event:events.at(-1).id,answer:__s.answer('refusal:'+match.id+':'+loser),booking:__s.booking(match),
        hold:__s.keys.bind(h,'hold'),response,situation,night:h.night,sample:__s.nightSample,trailingPay:trailingPay(loser),gatePerShow,nights:nightsOf(card.kind)});
     }`,
     ),
     after(
       "emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });",
       `
-    if(cal.week===21)for(const m of cards.big.matches)if(__s.selected(m))__s.put('locked',{document:__s.data.plan.document,event:events.at(-1).id,booking:__s.booking(m),match:m});`,
+    if(cal.week===21)for(const m of cards.big.matches)if(__s.selected(m))__s.put('locked',{document:__s.keys.get(proposed.big,'document'),event:events.at(-1).id,booking:__s.booking(m),match:m});`,
     ),
     before(
       "if (night.cardKind === 'tentpole') lastTentpole =",
       `
-    if(cal.week===21 && night.card==='big')__s.put('show',{event:events.at(-1).id,assignment:__s.data.schedule.assignment,
+    if(cal.week===21 && night.card==='big')__s.put('show',{event:events.at(-1).id,assignment:__s.keys.get(cal,'bill'),
       occurrence:__s.keys.bind(night,'occurrence'),day:night.day,town:town.id});`,
     ),
     before('const dc = rollDoubleCross(', '__s.crossing=__s.selected(m);'),
@@ -291,7 +322,7 @@ const edits: Record<string, Edit[]> = {
       'const plan = hooks.recoveryDecision({ constants: c, view, incident, items });',
       `
     __s.settling=cal.week===22 && p.matchId==='C21-B-1';
-    if(__s.settling)__s.put('remedy',{action:__s.keys.bind(plan,'remedy'),answer:__s.answer('recovery:'+incident.id+':'+incident.phase),
+    if(__s.settling)__s.put('remedy',{findingRun:__s.findingRun,verifyRequested:!!plan.verify,action:__s.keys.bind(plan,'remedy'),answer:__s.answer('recovery:'+incident.id+':'+incident.phase),
         case:__s.keys.get(p,'case'),items:items.map(i=>i.id),plan});`,
     ),
     before(
@@ -354,6 +385,26 @@ const edits: Record<string, Edit[]> = {
     before(
       'return rentBase + travelC + productionC;',
       "if(__s.settling)__s.put('components',{rentBase,travelC,productionC});",
+    ),
+  ],
+  'ai/backstage.ts': [
+    [
+      "case 'old_schooler': return s.doBusiness >= 50 ? 'call_bluff' : 'threaten';",
+      `case 'old_schooler': {
+       const threshold=50,choice=s.doBusiness>=threshold?'call_bluff':'threaten';
+       if(__s?.week===21 && s.matchId==='C21-B-1')__s.put('refusalPolicy',{policy:archetype,record:s.doBusiness,threshold,choice});
+       return choice;
+      }`,
+    ],
+    before('if (findingDecides(i, c))', "__s.reasoning=__s.week===22&&i.id==='W21-Sat/C21-B-1';"),
+    before(
+      'return odds / (1 + odds);',
+      `if(__s?.reasoning)__s.beliefs.push({subject:o,prior,account:i.accounts[o],finding:i.findings[o]??null,probability:odds/(1+odds)});`,
+    ),
+    after(
+      'const fire = i.offenders.every((o) => believedUnreliable(o, i, c));',
+      `if(__s.reasoning)__s.put('ownerPolicy',{policy:archetype,canSideline:sideline,canVerify:i.canVerify,fire,beliefs:__s.beliefs});
+      __s.reasoning=false;`,
     ),
   ],
   'info/contacts.ts': [

@@ -141,3 +141,41 @@ it('rejects a shared leak even if a modified claim still agrees with the changed
       if (i.factRef === fact.id) Object.assign(i.content.booked as object, { grudge: 'secret' });
   expect(() => history(bad)).toThrow(/Unqualified Shadow record/);
 });
+it('keeps the three policy calculations apart from the actual account and skipped checks', () => {
+  const w = original.weeks[20]!,
+    b = original.weeks[21]!;
+  expect(w.sources.refusalPolicy).toMatchObject({ threshold: 50, policy: 'old_schooler', choice: 'call_bluff' });
+  expect(w.sources.hold).toMatchObject({ payRoll: false, threatRoll: false });
+  expect(w.sources.plan!.answer).toBe(w.actions[1]!.id);
+  expect(b.sources.ownerPolicy).toMatchObject({ fire: false, canSideline: true, canVerify: true });
+  const tests = b.sources.ownerPolicy!.beliefs;
+  expect(tests.map((t) => t.finding)).toEqual(['reliable', 'unreliable', null]);
+  expect(tests.every((t) => t.probability >= 0.5)).toBe(true);
+  expect(b.sources.remedy).toMatchObject({ findingRun: false, verifyRequested: false });
+  for (const k of [0, 1, 2]) {
+    const r = structuredClone(original);
+    r.weeks[21]!.sources.ownerPolicy!.beliefs[k]!.probability = 0.5;
+    r.weeks[21]!.actions[0]!.policyAtIssue = structuredClone(r.weeks[21]!.sources.ownerPolicy!);
+    expect(() => audit(r)).toThrow(/owner belief/);
+  }
+  const fake = structuredClone(original);
+  fake.weeks[20]!.sources.hold!.payRoll = true;
+  expect(() => audit(fake)).toThrow(/untaken/);
+});
+it('checks the observed event links and audience clock even if the raw number is unchanged', () => {
+  for (const [id, key, value] of [
+    ['E1292', 'matchId', 'C21-B-2'],
+    ['E1290', 'doubleCross', false],
+    ['E1298', 'honest', false],
+    ['E1250', 'refused', false],
+  ] as const) {
+    const bad = structuredClone(original);
+    Object.assign(bad.weeks[20]!.events.find((e) => e.id === id)!.payload, { [key]: value });
+    expect(() => audit(bad)).toThrow(/Unqualified Shadow/);
+  }
+  const bad = structuredClone(original);
+  const w = bad.weeks[20]!;
+  Object.assign(w.events.find((e) => e.id === 'E1298')!, { phase: 'start_of_week' });
+  Object.assign(w.facts.find((f) => f.id === 'E1298.0')!, { phase: 'start_of_week' });
+  expect(() => history(bad)).toThrow(/clock/);
+});

@@ -60,6 +60,7 @@ export type Action = {
   answer: Decision['proposal'];
   actor: string;
   policy: string;
+  policyAtIssue: Sources['ownerPolicy'] | Sources['refusalPolicy'] | null;
   controller: 'study';
   status: 'accepted';
   render: 'unobserved';
@@ -105,7 +106,10 @@ function record(expected: ReturnType<typeof control>, session: Session) {
       requireEvidence(s.kind === 'decision' || s.kind === 'done', 'trial step ' + week + '/' + attempt + ' ' + s.kind);
       if (s.kind === 'decision') {
         const d = s.decision;
-        equal(d, oracle.offers[attempt - 1], 'offer ' + week + '/' + attempt);
+        const reference = oracle.offers[attempt - 1];
+        equal(d, reference, 'offer ' + week + '/' + attempt);
+        if (d.kind === 'cards' && reference?.kind === 'cards')
+          equal([...d.view.pairs], [...reference.view.pairs], 'offer order ' + week);
         const id = 'w' + week + '/reply/' + attempt;
         requireEvidence(!replies.has(d.key), 'unexpected revised offer');
         // Capture the issuance and invocation here. Identical output alone can
@@ -129,6 +133,13 @@ function record(expected: ReturnType<typeof control>, session: Session) {
           id,
           actor: booker ? staff.booker.id : staff.owner.id,
           policy: booker ? 'booker' : staff.owner.archetype,
+          policyAtIssue: structuredClone(
+            d.kind === 'refusal'
+              ? (probe.data.refusalPolicy ?? null)
+              : d.kind === 'recovery'
+                ? (probe.data.ownerPolicy ?? null)
+                : null,
+          ),
           controller: 'study',
           status: 'accepted',
           kind: d.kind,

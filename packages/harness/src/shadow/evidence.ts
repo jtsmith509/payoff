@@ -1,6 +1,7 @@
 import { loadPinnedConstants } from '@payoff/constants';
 import {
   RngStream,
+  reliabilityBelief,
   coopProbability,
   refusalLogit,
   doubleCrossLogit,
@@ -26,6 +27,7 @@ const order: Record<number, string[]> = {
     'plan',
     'checkRoll',
     'check',
+    'refusalPolicy',
     'hold',
     'locked',
     'show',
@@ -40,7 +42,7 @@ const order: Record<number, string[]> = {
     'impacts',
     'recordChange',
   ],
-  22: ['remedy', 'effect', 'term', 'components', 'charge', 'recovery', 'post'],
+  22: ['ownerPolicy', 'remedy', 'effect', 'term', 'components', 'charge', 'recovery', 'post'],
   26: ['end'],
 };
 const subject = 'C0034',
@@ -53,7 +55,7 @@ function deliveries(run: ShadowRun) {
   return run.weeks[20]!.routes.filter((i) => i.incident === incident).sort(byDelivery);
 }
 const claims = ['E1251.0', 'E1291.0', 'E1291.1', 'E1298.0', 'E1310.0', 'E1311.0', 'E1541.0'];
-function caseFacts(run: ShadowRun) {
+export function caseFacts(run: ShadowRun) {
   return run.weeks.flatMap((w) => w.facts).filter((f) => claims.includes(f.id));
 }
 export function audit(run: ShadowRun) {
@@ -86,6 +88,11 @@ export function audit(run: ShadowRun) {
           'unobserved',
         ],
         'action ' + n,
+      );
+      equal(
+        a.policyAtIssue,
+        a.kind === 'refusal' ? week.sources.refusalPolicy : a.kind === 'recovery' ? week.sources.ownerPolicy : null,
+        'issuance ' + n,
       );
       equal(a.answer, a.offer.proposal, 'answer ' + n);
     }
@@ -225,6 +232,14 @@ export function audit(run: ShadowRun) {
     [owner, 'old_schooler', hold.answer, 'call_bluff', 'call_bluff'],
     'refusal action',
   );
+  equal(plan.answer, a.actions[1]!.id, 'card decision');
+  equal(
+    s.refusalPolicy,
+    { policy: decision.policy, record: hold.situation.doBusiness, threshold: 50, choice: decision.answer },
+    'refusal policy',
+  );
+  check(s.refusalPolicy!.record >= s.refusalPolicy!.threshold, 'bluff threshold');
+  equal([hold.payRoll, hold.threatRoll], [false, false], 'untaken responses');
   equal(hold.choices, ['change_finish', 'pay', 'threaten', 'call_bluff'], 'menu');
   equal(hold.situation, decision.offer.situation, 'original offer');
   equal(
@@ -277,7 +292,48 @@ export function audit(run: ShadowRun) {
     [[true, true], { wrestlerId: subject, cooperate: false }],
     'effective override',
   );
+  const rollEvent = requireEvent(s.check!.event, 'refusal_check', 21);
+  const refusal = requireEvent(hold.event, 'refusal', 21);
+  const show = requireEvent(s.show!.event, 'show', 21);
+  const cross = requireEvent(gate.event, 'double_cross_decision', 21);
+  const deviation = requireEvent(s.deviation!.event, 'blown_finish', 21);
+  equal(
+    [
+      rollEvent.payload.refused,
+      rollEvent.payload.loser,
+      rollEvent.payload.stakes,
+      s.check!.setting,
+      s.check!.personal,
+      s.check!.roster,
+      refusal.payload.response,
+      refusal.payload.cost,
+      refusal.payload.outcome,
+    ],
+    [true, subject, 1, 'big', p.refusalPrecedent, prior.promotion!.rosterPrecedent, hold.response, 0, 'bluff_called'],
+    'refusal source',
+  );
+  equal(
+    [requireEvent(s.locked!.event, 'cards_locked', 21).payload.big, show.payload.cardId, show.townId, show.day],
+    [plan.card, plan.card, s.schedule!.town, s.show!.day],
+    'show source',
+  );
+  equal(
+    [cross.payload.doubleCross, cross.payload.wrestlerId, deviation.payload.offenders, deviation.payload.booked],
+    [gate.decision, subject, s.deviation!.offenders, { winner: planned.plannedWinner, finish: planned.finish }],
+    'deviation source',
+  );
   const result = requireEvent(bout.event, 'match_result', 21);
+  for (const e of [cross, result, deviation])
+    equal(
+      [e.showId, e.payload.matchId, e.townId, e.participants],
+      [show.showId, planned.id, s.schedule!.town, planned.wrestlers],
+      'same occurrence',
+    );
+  equal(
+    [show.showId + '/' + planned.id, inc.pending.matchId, inc.pending.townId],
+    [incident, planned.id, show.townId],
+    'incident occurrence',
+  );
   const outcomes = a.events.filter(
     (e) => e.type === 'match_result' && e.day === 'Sat' && e.payload.matchId === planned.id,
   );
@@ -344,6 +400,12 @@ export function audit(run: ShadowRun) {
     ['X1', 'grudge', 'reliable', 'reliable'],
     'pinned contact',
   );
+  const phone = requireEvent(call.event, 'contact_call', 21);
+  equal(
+    [phone.payload.honest, phone.payload.stake, phone.payload.incident, phone.payload.account, phone.payload.about],
+    [call.report.honest, call.stake, incident, call.report.account, subject],
+    'phone source',
+  );
   const disposition = inc.pending.disposition[subject]!;
   equal(draw.before, prior.rng.info, 'information origin');
   const info = new RngStream(draw.before);
@@ -365,6 +427,41 @@ export function audit(run: ShadowRun) {
     [response.id, remedy.action, subject, 4, response.id, remedy.action],
     'discipline links',
   );
+  const review = response.offer.incident;
+  equal(
+    [review.legal, review.findings, review.accounts, review.phase],
+    [{ fire: true, suspendWeeks: [2, 8], storyAngle: true, verify: true }, {}, { [subject]: 'reliable' }, 'first'],
+    'recovery options',
+  );
+  equal([remedy.findingRun, remedy.verifyRequested, review.canVerify], [false, false, true], 'verification skipped');
+  const policy = t.ownerPolicy!;
+  equal(
+    [
+      policy.policy,
+      policy.fire,
+      policy.canSideline,
+      policy.canVerify,
+      review.available - review.activeOffenders >= 2 * game.MIN_CARD_MATCHES,
+    ],
+    ['old_schooler', false, true, true, true],
+    'recovery policy',
+  );
+  equal(
+    policy.beliefs.map((v) => v.finding),
+    ['reliable', 'unreliable', null],
+    'policy order',
+  );
+  for (const row of policy.beliefs) {
+    const input: typeof review = {
+      ...review,
+      findings: row.finding ? { [subject]: row.finding as 'reliable' | 'unreliable' } : {},
+    };
+    equal(
+      [row.subject, row.prior, row.account, row.probability, row.probability >= 0.5],
+      [subject, game.OWNER_PRIOR_RELIABLE_HIGH, call.report.account, reliabilityBelief(subject, input, game), true],
+      'owner belief',
+    );
+  }
   equal(remedy.plan, { storyAngle: false, suspendWeeks: 4, makeItRight: true, fire: false }, 'chosen plan');
   equal(response.answer, remedy.plan, 'applied recovery');
   const disciplinary = requireEvent(term.event, 'suspension', 22).payload;
@@ -487,6 +584,19 @@ export function audit(run: ShadowRun) {
     'recovery claim',
   );
   equal(facts[6]!.content, {}, 'status claim');
+  equal(
+    facts.map((f) => [f.week, f.phase, f.day]),
+    [
+      [21, 'start_of_week', null],
+      [21, 'night', 'Sat'],
+      [21, 'night', 'Sat'],
+      [21, 'end_of_week', null],
+      [22, 'start_of_week', null],
+      [22, 'start_of_week', null],
+      [26, 'start_of_week', null],
+    ],
+    'claim clock',
+  );
   equal(facts[3]!.recipients, [owner], 'caller privacy');
   equal(
     facts[1]!.content,

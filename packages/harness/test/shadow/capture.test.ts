@@ -111,3 +111,14 @@ it('retains the live menu and actor without inferring a player click or an extra
   });
   expect(run.weeks[21]!.sources.effect!.before).toEqual(w.world.rng.refusal);
 });
+it('captures rule evidence at issuance and agrees with the same rule when replayed', async () => {
+  const run = await runShadow();
+  for (const [n, i, field] of [
+    [20, 2, 'refusalPolicy'],
+    [21, 0, 'ownerPolicy'],
+  ] as const) {
+    const w = run.weeks[n]!;
+    expect(w.actions[i]!.policyAtIssue).toEqual(w.sources[field]);
+    expect(w.actions[i]!.policyAtIssue).not.toBe(w.sources[field]);
+  }
+}, 30000);

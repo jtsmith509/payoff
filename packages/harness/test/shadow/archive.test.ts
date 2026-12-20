@@ -56,3 +56,21 @@ it('reconstructs all 26 settlements and role views from a detached export, with 
     await expect(readTrial(damage, original)).rejects.toThrow(/manifest|checkpoint/);
   }
 }, 60000);
+it('builds review material only from a qualified archive, with one export per audience', async () => {
+  const { summarize } = await import('../../src/shadow/report');
+  const review = summarize(original);
+  expect(review.summary.counts.decisions).toBe(57);
+  expect(review.summary.orderedPairs).toBeGreaterThan(0);
+  expect(review.weeks).toHaveLength(26);
+  expect(review.summary.sources).toBe(27);
+  expect(review.views.map((x) => x.role)).toEqual(roles);
+  for (const { role, frames } of review.views) {
+    expect(frames).toHaveLength(7);
+    expect(frames.every((f) => f.role === role)).toBe(true);
+    expect(JSON.stringify(frames)).not.toMatch(/prior|sample|belief|grudge|honesty|honest|loyalty|disposition/i);
+  }
+  expect(review.internal.recovery.offer).toMatchObject({ kind: 'recovery' });
+  const edited = structuredClone(original);
+  edited.weeks[21]!.actions[0]!.policyAtIssue = null;
+  expect(() => summarize(edited)).toThrow(/issuance/);
+});
