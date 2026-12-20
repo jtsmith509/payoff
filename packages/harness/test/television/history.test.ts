@@ -14,6 +14,7 @@ it('uses the original deal through the final local week and resolves the signed 
   expect(h[1]!.terms?.offer).toBe(h[0]!.offers.find((o) => o.parent)!.id);
   expect(h[1]!.broadcast!.terms).toBe(h[0]!.opening?.id);
   expect(h[2]!.broadcast!.terms).toBe(h[1]!.terms!.id);
+  expect(h[1]!.actions.find((a) => a.event === 'tv_bid_market')!.terms).toBe(h[1]!.terms!.id);
   expect(h[6]!.market).toMatchObject({ attendance: 1407, gate: 281400, scheduledBy: 'earlier/E2798' });
 });
 it('retains an empty second position and a skipped interview without fictitious exposure', () => {

@@ -270,7 +270,9 @@ export function history(frames: Observed[]) {
         event: e.type,
         offer,
         decision: decision ? root + week + '/owner' : null,
-        terms: e === change ? next!.id : e.type === 'tv_offer' ? null : active,
+        // The added Saturday uses the new deal even though this week's
+        // broadcast still belongs to the preceding one.
+        terms: e === marketEvent ? terms : e === change ? next!.id : e.type === 'tv_offer' ? null : active,
         payload: e.payload,
       };
     });
