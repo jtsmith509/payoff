@@ -23762,6 +23762,180 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     demoSite = false;
   }
+  // 389. The introduction and file share a life story. Playing the bout changes the office's view and dated record.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner');
+    const note = await page.textContent('#booking-intro');
+    await r.click('#call .face-off [data-wrestler="C0008"]');
+    await r.waitForSelector('#file-dialog[open] #card-program');
+    const read = () => page.evaluate(() => {
+      const body = id => document.querySelector('#card-' + id)?.textContent ?? '';
+      return { life: body('biography p'), program: body('program'), view: body('assessment'), record: body('history') };
+    });
+    const before = await read();
+    check(/dock tally clerk/.test(note) && /tally clerk/.test(before.life) && /Otto Rourke/.test(before.view)
+      && /No career milestones/.test(before.record) && /Backbreaker/.test(before.program)
+      && !/Hal Logan|Star Power|tally clerk/.test(before.program), 'Logan’s dock work is in the introduction and private biography, the signature is in the program and the blank record makes no claims');
+    for (const [width, height] of [[320, 650], [390, 844], [430, 930], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: width === 320 || width === 430 ? 'dark' : 'light' });
+      const fits = await page.$eval('#file-dialog', file => [file, file.querySelector('.tf-sheet'), ...file.querySelectorAll('.tf-sec')]
+        .every(x => x.scrollWidth <= x.clientWidth + 1));
+      check(fits, 'The full Talent File fits at ' + width + 'px');
+    }
+    await page.keyboard.press('Escape');
+    await r.waitForSelector('#file-dialog', { state: 'hidden' });
+    await page.click('#step-winner .step-opt');
+    await page.click('#finish-clean');
+    await page.click('#call-lock');
+    await page.waitForSelector('#approve-run:not([hidden])');
+    await finishWeek(page);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#tab-roster');
+    await page.click('#roster-board button.name[data-wrestler="C0008"]');
+    const after = await read();
+    check(after.life === before.life && after.view !== before.view && /Otto Rourke/.test(after.view)
+      && /1952/.test(after.record) && /First main event/.test(after.record) && /Beat Otto Rourke/.test(after.record),
+      'The first main event and Stan’s new opinion survive a reload without rewriting Logan’s life');
+    await page.keyboard.press('Escape');
+    await page.click('#roster-board button.name[data-wrestler="C0015"]');
+    const masked = await read();
+    check(masked.life.split(/\s+/).length >= 75 && masked.program.length > 30 && !/Curt Stroud|Legal name|Star Power|Stan Colter/.test(masked.program)
+      && !errors.length, 'The Midnight Condor gets a full biography without private details in the program (' + errors + ')');
+    await ctx.close();
+  }
+  // 390. Start from the old sandbox save and crown the first champion. Only the next booking carries the news.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await sandboxRun(page);
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+    const pair = await page.$$eval('#call .face-off [data-wrestler]', xs => xs.map(x => x.dataset.wrestler));
+    const lives = {};
+    for (const id of pair) {
+      await r.click('#call .face-off [data-wrestler="' + id + '"]');
+      lives[id] = await page.textContent('#card-biography p');
+      await page.keyboard.press('Escape');
+      await r.waitForSelector('#file-dialog', { state: 'hidden' });
+    }
+    await page.click('#step-winner .step-opt');
+    await page.click('#finish-clean');
+    await page.click('#call-lock');
+    await page.waitForSelector('#approve-run:not([hidden])');
+    await runCards(page);
+    await page.waitForSelector('#week-review', { timeout: 120000 });
+    const champion = (await saved(page)).world.promotion.title.holder;
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+    const selected = await page.$$eval('.face-off [data-wrestler]', xs => xs.map(x => x.dataset.wrestler));
+    const news = () => page.evaluate(id => document.querySelector('[data-introduce="' + id + '"]')?.textContent ?? '', champion);
+    const first = await news();
+    await r.click('#call-change');
+    if (await r.$('#change-feud')) await r.click('#change-feud');
+    await r.click('#pick-wrestlers');
+    if (!selected.includes(champion)) await page.selectOption('#bout-b', champion, { timeout: 5000 });
+    const update = first || await news();
+    const slot = selected[0] === champion ? '#bout-a' : '#bout-b';
+    const sub = await page.$eval(slot, el => [...el.options].find(x => x.value && !x.selected && !x.disabled)?.value);
+    await page.selectOption(slot, sub);
+    await page.selectOption(slot, champion);
+    check(/Won the championship/.test(update) && !(await news()) && !errors.length, 'The new champion gets one booking update, even after changing the pairing (' + errors + ')');
+    await page.click('#tab-roster');
+    await page.click('#roster-board button.name[data-wrestler="' + champion + '"]');
+    const history = await page.textContent('#card-history');
+    const program = await page.textContent('#card-program');
+    check(lives[champion] === await page.textContent('#card-biography p') && (history.match(/Won the Heavyweight Championship/g) ?? []).length === 1
+      && /Holder of the Heavyweight Championship/.test(program) && !/Star Power|Stan Colter|Legal name/.test(program),
+      'An older promotion keeps the champion’s original biography, records the win once and prints only public honors');
+    await page.keyboard.press('Escape');
+    await ctx.close();
+  }
+  // 391. A generated free agent keeps the same life through a real hiring, a release and reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#open-talent');
+    await r.waitForSelector('#free-agents');
+    const sign = await page.$$eval('#free-agents [id^="row-sign-"]:enabled', xs => xs.at(-1).id);
+    const id = sign.slice('row-sign-'.length);
+    const file = async board => {
+      await r.click(board + ' button.name[data-wrestler="' + id + '"]', { timeout: 5000 });
+      const life = await page.textContent('#card-biography p');
+      const record = await page.textContent('#card-history');
+      await page.keyboard.press('Escape');
+      await r.waitForSelector('#file-dialog', { state: 'hidden' });
+      return { life, record };
+    };
+    const before = await file('#free-agents');
+    await r.click('#' + sign);
+    await applyRoster(page);
+    await r.click('#confirm-owner');
+    await finishWeek(page);
+    await page.click('#tab-roster');
+    await r.click('#talent-tab-roster');
+    const signed = await file('#roster-board');
+    check(before.life === signed.life && /Signed with the promotion/.test(signed.record) && /1952/.test(signed.record)
+      && !/Signed with the promotion/.test(before.record), 'A real signing puts a date on the free agent’s file and keeps the background');
+    await r.click('#row-release-' + id, { timeout: 5000 });
+    await applyRoster(page);
+    await r.click('#confirm-owner');
+    await finishWeek(page);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const run = await saved(page);
+    const events = run.reports.flatMap(x => x.rosterEvents ?? []).filter(x => x.id === id);
+    check(run.world.wrestlers[id].status === 'released' && events.map(x => x.kind).join() === 'hire,release'
+      && !errors.length, 'Both the signing and release remain on file after reloading (' + errors + ')');
+    await ctx.close();
+  }
+  // 392. Generated wrestlers in a mixed promotion start with equally detailed, individual lives.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
+    await page.reload();
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '1');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const { world } = await saved(page);
+    await page.click('#tab-roster');
+    const lives = new Set();
+    for (const division of ['women', 'men']) {
+      const id = world.promotion.roster.find(x => (world.characters[x].division ?? 'men') === division);
+      await page.click('#roster-board button.name[data-wrestler="' + id + '"]');
+      const life = await page.textContent('#card-biography p');
+      const words = life.split(/\s+/).length;
+      const program = await page.textContent('#card-program');
+      if (words >= 75 && words <= 125 && program.length > 35 && (await page.textContent('#card-assessment')).length > 30
+        && /No career milestones/.test(await page.textContent('#card-history'))) lives.add(life);
+      await page.keyboard.press('Escape');
+    }
+    check(lives.size === 2 && !errors.length, 'Both divisions start with personal histories, public programs and a booker waiting to see the first bout (' + errors + ')');
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

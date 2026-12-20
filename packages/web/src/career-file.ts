@@ -1,5 +1,5 @@
 /** The office's dated file. Read only actual bills, published decisions, title lineage and roster notices. */
-import { calendarWeek, type Championship, type SimEvent, type Weekday } from '@payoff/engine';
+import { calendarWeek, experienceBand, type Championship, type SimEvent, type Weekday } from '@payoff/engine';
 import { dateLong, nightDate, weekSpan } from './civil';
 import type { MatchLine, WeekReport } from './report';
 import type { Difficulty } from './save';
@@ -33,6 +33,9 @@ interface FileInput {
   classic: string;
   reports: readonly WeekReport[];
   title?: Championship;
+  /** The current running feud and public experience can predate our first saved card. */
+  rival?: string;
+  careerMatches?: number;
 }
 interface Highlight { date: string; text: string }
 interface Appearance {
@@ -46,8 +49,18 @@ function result(x: Appearance): string {
   return `${x.won ? 'Beat' : 'Lost to'} ${x.rival}${finish}`;
 }
 
-function assessment(last: Appearance | undefined, level: Difficulty, nights: number, champion: boolean): string {
-  if (!last) return 'I’ll reserve judgment until I see a bout on one of our cards.';
+function assessment(last: Appearance | undefined, input: FileInput, nights: number, champion: boolean, notice?: Notice['kind']): string {
+  const { level, careerMatches, rival: opponent } = input;
+  if (notice === 'retirement' || notice === 'release' || notice === 'departure' || notice === 'left_town') {
+    const parting = notice === 'retirement' ? 'Retired from the ring.' : notice === 'left_town' ? 'Out of town for now.' : 'Off our books now.';
+    return last ? `${parting} Last time out for us? ${result(last)} in ${last.town}.` : parting;
+  }
+  if (!last) {
+    if (opponent) return `There’s unfinished business with ${opponent}. I want to see what happens when the bell rings.`;
+    if (champion) return 'Carrying our belt means working under a magnifying glass.';
+    if (experienceBand(careerMatches ?? 0) === 'veteran') return 'Plenty of miles on the road. I’ll watch how the crowd takes to the first few holds.';
+    return 'I’ll reserve judgment until I see a bout on one of our cards.';
+  }
   const { rival, town, bout } = last;
   const evidence = `${result(last)} in ${town}.`;
   const read = champion ? 'The belt puts a target on this one.' :
@@ -69,20 +82,22 @@ function assessment(last: Appearance | undefined, level: Difficulty, nights: num
 const dated = (week: number, day?: string) => day && /^(Mon|Tue|Wed|Thu|Fri|Sat)$/.test(day)
   ? dateLong(nightDate(week, day as Weekday)) : weekSpan(week, calendarWeek(week).quietMonday);
 
-export function careerFile({ id, name, reports, title, level, classic }: FileInput): {
+export function careerFile(input: FileInput): {
   history: Highlight[]; assessment: string; distinction: string | null;
 } {
+  const { id, name, reports, title, classic } = input;
   const history: Array<Highlight & { week: number }> = [];
   const add = (week: number, text: string, day?: string) => history.push({ week, date: dated(week, day), text });
   const reigns = title?.lineage.filter(r => r.holder === id) ?? [];
   const seen = new Set<number>(), losses = new Set<number>();
   const appearances: Appearance[] = [];
-  let gone = false;
+  let notice: Notice['kind'] | undefined;
   for (const r of reports) {
     for (const event of r.rosterEvents ?? []) {
       if (event.id !== id) continue;
+      const gone = notice === 'departure' || notice === 'release';
       add(r.week, gone && event.kind === 'hire' ? 'Rejoined the promotion' : notices[event.kind]);
-      gone = event.kind === 'departure' || event.kind === 'release';
+      notice = event.kind;
     }
     for (const n of r.nights) for (const bout of n.matches) {
       const side = bout.ids ? bout.ids.indexOf(id) : [bout.a, bout.b].indexOf(name);
@@ -106,7 +121,7 @@ export function careerFile({ id, name, reports, title, level, classic }: FileInp
     if (x.kind === 'tentpole') reasons.push(classic);
     else if (x.kind === 'big') reasons.push('Big show');
     if (bout.blowoff) reasons.push('Feud payoff');
-    if (x === best && appearances.length > 1) reasons.push(`Best official mark · ${bout.official}★`);
+    if (x === best && appearances.length > 1 && (bout.official ?? 0) >= 2) reasons.push(`Best official mark · ${bout.official}★`);
     else if (bout.official !== null && bout.official >= 4) reasons.push(`${bout.official}★`);
     const reign = x.won && !x.draw ? reigns.find(r => r.won === week && r.day === day && (!r.from || !rivalId || r.from === rivalId)) : undefined;
     const belt = bout.belt;
@@ -120,11 +135,12 @@ export function careerFile({ id, name, reports, title, level, classic }: FileInp
       reasons.push('Unsuccessful title challenge');
       challenges.set(rivalId, dated(week, day));
     }
-    if (x.won && rivalId && challenges.has(rivalId)) {
-      reasons.push(`Reversed the earlier title bout loss of ${challenges.get(rivalId)}`);
+    let followUp = '';
+    if (x.won && !x.draw && rivalId && challenges.has(rivalId)) {
+      followUp = ` That settles a score with ${x.rival}, who turned back the earlier title challenge on ${challenges.get(rivalId)}.`;
       challenges.delete(rivalId);
     }
-    if (reasons.length) add(week, `${reasons.join(' · ')}. ${result(x)} in ${x.town}.`, day);
+    if (reasons.length || followUp) add(week, `${reasons.length ? reasons.join(' · ') + '. ' : ''}${result(x)} in ${x.town}.${followUp}`, day);
   }
   // Earlier reports may lack a belt ruling or the entire night. The title book still dates the reign.
   for (const r of reigns) {
@@ -135,5 +151,5 @@ export function careerFile({ id, name, reports, title, level, classic }: FileInp
   const champion = title?.holder === id;
   const distinction = champion ? `Holder of the ${title!.name}` : reigns.length ? `Former holder of the ${title!.name}` : null;
   return { history: history.reverse().sort((a, b) => b.week - a.week), distinction,
-    assessment: assessment(appearances.at(-1), level, appearances.length, champion) };
+    assessment: assessment(appearances.at(-1), input, appearances.length, champion, notice) };
 }

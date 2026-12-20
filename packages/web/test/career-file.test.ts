@@ -20,6 +20,11 @@ describe('the private assessment and dated record', () => {
     expect(file([week(1, { ...bout, ids: ['x', 'b'] })])).toEqual(file([]));
     expect(text([week(1, { ...bout, ids: undefined, winnerId: undefined })])).toContain('Dale');
   });
+  it('lets the booker use an established rivalry without pretending to have seen the earlier bouts', () => {
+    const old = careerFile({ id: 'a', name: 'Kit', reports: [], level: 'standard', classic: 'Spring Classic', rival: 'Jess', careerMatches: 1900 });
+    expect(old.assessment).toMatch(/Jess/);
+    expect(old.history).toEqual([]);
+  });
   it('records the first appearance, main event, rivalry, standout match and big night from the real results', () => {
     const reports = [week(40, { ...bout, slot: 'third' }), week(51, { ...bout, blowoff: true, official: 4.5 }, 'tentpole')];
     const result = file(reports);
@@ -48,6 +53,10 @@ describe('the private assessment and dated record', () => {
     const older = week(40, { ...bout, belt: undefined }, 'big');
     expect(text([older, win], title)).not.toMatch(/earlier|first challenge|first try/i);
     expect(text([challenge, win].map(r => unpackWeek(packWeek(archiveWeek(r)))), title)).toBe(story);
+  });
+  it('stops recommending another booking after retirement', () => {
+    const retirement = { ...week(2), nights: [], rosterEvents: [{ kind: 'retirement' as const, id: 'a' }] };
+    expect(file([week(1), retirement], undefined, 'easy').assessment).toMatch(/retired/i);
   });
   it('follows a reign in the title book despite a missing night, including the end of the reign', () => {
     const title: Championship = { name: 'Circuit title', holder: 'b', prestige: 1, lineage: [
