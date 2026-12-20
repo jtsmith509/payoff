@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–06 have decisions recorded. Next up is wrestler biographies in Review 07. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–07 have decisions recorded. Next up is personal ambitions in Review 08. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1062,11 +1062,20 @@ Keep the guide optional. Put each short lesson beside the decision it explains, 
 
 ### Review 07. Expand individual wrestler biographies
 
-**Status:** Raised. See 41, the talent follow-ups and I370.
+**Status:** Accepted. Use individually written backgrounds for established characters, generate consistent backgrounds for new wrestlers and let individual stories emerge from play. Implementation is pending. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
 
-Give starting wrestlers a period-appropriate background, experience, style, personality, reputation and career highlights. Offer a short introduction while booking and a longer biography in the profile. Keep established history separate from events in the player's career.
+Give each wrestler a full profile with four sections. Use the same material for the brief booking introductions and significant updates in Review 03.
 
-**Open:** Check that a new achievement adds to the career record without rewriting the starting biography. Cover generated wrestlers, both divisions and profiles with little history.
+1. **Personal biography.** In about 75–125 words, tell a period-appropriate story about the wrestler's upbringing, work before wrestling, entry into the business, early motivations, distinctive habits and the origins of the ring persona. Keep these facts stable throughout a career. Leave changing ambitions to Review 08.
+2. **From the program.** Keep the existing short description for spectators. Sell the wrestler's style, reputation and signature moves in the voice of a 1952 wrestling program. Respect the distinction between a billed story and a personal history. Protect masked identities and private information.
+3. **The booker's assessment.** Give Stan a short, private assessment that develops as the office works with the wrestler. Ground it in what the promotion has learned, respect difficulty settings and keep hidden traits out of the copy. Allow Stan to reserve judgment on a newcomer.
+4. **Career history.** Build a dated record from actual events. Include the promotion debut, first main event, title wins and reigns, important rivalries, standout matches, major shows, departures, returns and retirement. Connect related milestones into short stories when the record supports them. A wrestler who lost a first title challenge and later beat the same champion has a story worth telling. Preserve the original biography when that happens.
+
+Give both divisions the same depth. Match generated backgrounds to age, era, experience and established profile details. Reuse the existing seeded profile generation where practical. Keep identities consistent through reloads and changes of employer without an external text service. Never invent prior accomplishments or fill gaps in a sparse record with fictional results.
+
+**Future Create a Wrestler.** The owner may revisit the backstory system if this feature is introduced. Keep the source of a background separate from its display and the earned career record. A player-written background should eventually be able to appear in the same profile and booking introductions. Preserve existing identities and history in older saves. Leave the editor and any wider overhaul for a separate decision.
+
+**Open:** Check established and generated wrestlers in both divisions, including a masked wrestler and a newcomer with no match history. Confirm that a title win updates the record and booking introduction once, leaves the biography intact and reveals no private information in the program. Compare profiles before and after signing, release, return and reload, including an older save.
 
 ### Review 08. Give wrestlers personal ambitions
 
