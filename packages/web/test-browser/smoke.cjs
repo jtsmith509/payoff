@@ -18686,7 +18686,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(ok, `the TV ledgers sort and show the latest 10 broadcasts (${JSON.stringify(out)})`);
   }
   // 294. Every Books ledger fits from 320 px (Version 228). On Road at the year's end (a town's history open, the
-  // occupancy table open) and on Channel 6 at week 38 (Who draws where, the TV tables), at 320, 360, 375, 390 and 430 px
+  // occupancy table open) and on Channel 6 at week 38 (Who draws where, the TV tables), from phones through tablets
   // every table under the Books fits its box and the page, and nothing in a cell runs out of it. At 390 px the Circuit
   // returns put the ticket under the house strip, the forecast under the night, and (with no main event shared) the main
   // event on a row of its own; at 1440 px they keep their columns, the payroll its three and the draws table its four.
@@ -18701,6 +18701,24 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const shown = (e) => e.getClientRects().length > 0;
         const bad = [];
         const tables = [...document.querySelectorAll('#view-books ' + sel.split(', ').join(', #view-books '))].filter(shown);
+        // A fitting page can still hide the forecast inside its own scroll box. Each night prints it once.
+        for (const fc of document.querySelectorAll('.visits-table td.fc')) {
+          const printed = [...fc.parentElement.querySelectorAll('td.fc, .fc-line')].filter(shown);
+          if (printed.length !== 1 || printed[0].textContent !== fc.textContent
+            || !inside(printed[0].getBoundingClientRect(), fc.closest('.scroll').getBoundingClientRect())) bad.push('forecast: ' + fc.textContent);
+        }
+        // Check the centre and edges of the target, including the short names in the sideways jump row.
+        if (window.matchMedia('(max-width: 760px), (pointer: coarse)').matches) {
+          for (const link of document.querySelectorAll('.books :is(button.link, button.name)')) {
+            if (!link.checkVisibility({ visibilityProperty: true })) continue;
+            link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+            const b = link.getBoundingClientRect();
+            const x = b.left + b.width / 2, y = b.top + b.height / 2;
+            const hit = (dx, dy) => link.contains(document.elementFromPoint(x + dx, y + dy));
+            if (b.width < 44 || b.height < 44 || !hit(0, 0) || !hit(0, -21) || !hit(0, 21) || !hit(-21, 0) || !hit(21, 0))
+              bad.push(`${link.id}: ${Math.round(b.width)}×${Math.round(b.height)}`);
+          }
+        }
         for (const t of tables) {
           const name = t.id || t.className.split(' ')[0], box = t.closest('.scroll') ?? t.parentElement;
           if (t.scrollWidth > t.clientWidth + 1 || box.scrollWidth > box.clientWidth + 1) bad.push(`${name}:wide ${t.scrollWidth}/${box.clientWidth}`);
@@ -18715,10 +18733,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         return { n: tables.length, names: tables.map((t) => t.id || t.className.split(' ')[0]), bad: [...new Set(bad)].slice(0, 12), page: document.documentElement.scrollWidth <= window.innerWidth };
       }, TABLES);
     };
-    const sweep = async (page) => { const r = {}; for (const w of [320, 360, 375, 390, 430]) r[w] = await fitAll(page, w); return r; };
-    // Road at the year's end.
+    const sweep = async (page) => { const r = {}; for (const w of [320, 360, 375, 390, 430, 760, 761, 768, 844, 1024]) r[w] = await fitAll(page, w); return r; };
+    // Road at the year's end on a touch screen, including tablets where the jump row isn't pinned.
     {
-      const { ctx, page, errors } = await fresh(browser);
+      const { ctx, page, errors } = await fresh(browser, null, { touch: true });
       await page.setViewportSize({ width: 390, height: 844 });
       await booksAtYearEnd(page);
       const toggle = await page.raw.$('.visits-table .town-toggle');
@@ -18756,6 +18774,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForSelector('#test-banner', { timeout: 240000 });
       await page.click('#tab-books');
       await page.waitForSelector('#view-books', { timeout: 10000 });
+      if (await page.raw.$('#occupancy-table:not([open]) summary')) await page.click('#occupancy-table summary');
       out.c6.fit = await sweep(page);
       // Where the nights don't share a main event, on a phone each visit has a row of its own for it; where they do, none.
       await page.setViewportSize({ width: 390, height: 844 });
@@ -18779,7 +18798,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /^Town,Night,House,Ticket(,Office forecast)?(,Main event)?$/.test(out.road.wide.heads) && out.road.wide.phRows === 0 && out.road.wide.payroll === 3 && out.c6.draws === 4
       && out.c6.ph.rows > 0 && (/,Main event$/.test(out.c6.wide.heads) ? out.c6.ph.ok : out.c6.ph.none) && out.c6.wide.phRows === 0
       && out.road.errors.length === 0 && out.c6.errors.length === 0;
-    check(ok, `every Books ledger fits from 320 px (${JSON.stringify(out)})`);
+    check(ok, `every Books ledger fits from 320 px, with forecasts in view and 44 px links on touch screens (${JSON.stringify(out)})`);
   }
 
   // 295. The Books scroll freely above 760 px, and the TV archive stays open (Version 228's final review). Where the jump
