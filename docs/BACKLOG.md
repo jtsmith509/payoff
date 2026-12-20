@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–04 have decisions recorded. Next up is campaign goals in Review 05. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–05 have decisions recorded. Next up is the first-week guide in Review 06. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1025,11 +1025,23 @@ At each new month, summarize what changed and what deserves attention next. Keep
 
 ### Review 05. Make campaign victory conditions permanently accessible
 
-**Status:** Raised. See 98, 99 and I369. Coordinate with Review 31.
+**Status:** Accepted. On Hard, keep exact requirements, deadlines and confirmed results visible. Allow occasional qualitative assessments from Stan without numerical forecasts or suggested solutions. Implementation is pending. See 98, 99 and I369. Coordinate with Reviews 04 and 31.
 
-Make a compact goals panel reachable from the main game screens. Show requirements, current progress, remaining time and risks. Separate projections from completed objectives. For Road to December, track attendance, cash and the qualifying feud conclusion independently.
+Make the existing Goals panel available in one action from every main campaign screen, including while booking. Use a clearly labeled Goals control, incorporating the countdown where it fits. On phones, keep the control in reach without requiring a trip back to Home. Opening and closing the panel must preserve the current screen, unfinished decisions, scroll position and focus.
 
-**Open:** Test stories requiring all goals and those offering alternative paths. A forecast sellout must remain provisional. The final panel and the campaign verdict should agree.
+Show the active campaign, deadline, time remaining and the requirements for the current save. Identify whether the player must meet every condition or can choose among routes. Link each objective to the relevant decision or record. Distinguish a forecast, a condition currently met that can still change, and a confirmed result. Reserve completion marks for settled outcomes. Use text labels alongside any color cues.
+
+For Road to December, track the Classic's paid house against the required attendance, closing cash against the actual opening balance, and the best qualifying feud conclusion against the required official rating. A predicted sellout is pending until the show runs. A positive cash margin can disappear before December. A high-rated headliner only counts toward the feud goal if it settles a feud. Read thresholds from the run's rules and reconcile each result with the final verdict.
+
+**Guidance by difficulty**
+
+- **Easy** — Show detailed forecasts where available, labeled progress indicators, early warnings and a specific next action with its likely consequences.
+- **Normal** — Use staff estimates in ranges, general assessments, limited warnings and broad advice about the tradeoffs.
+- **Hard** — Show confirmed facts and critical deadlines. Stan may occasionally comment on the situation in words. Keep numerical projections, odds, color-coded predictions and recommended solutions out of the panel and linked advice.
+
+Use the same evidence and difficulty rules for Stan's reports in Review 04. Keep the requirements themselves equally clear at every difficulty. A report can point to the relevant goal without repeating the whole panel.
+
+**Open:** Test all three difficulties, a campaign requiring all goals and one with alternative paths. Check a forecast sellout, a cash lead that later disappears, a balance exactly equal to opening cash, and a 3.75-star main event with a separate 2.25-star feud conclusion against a 3.25-star target. Verify that the panel matches the verdict, protects hidden information on Hard, and can be opened and dismissed mid-booking on desktop and phone without losing an edit.
 
 ### Review 06. Explain the consequences of the first week's decisions
 
