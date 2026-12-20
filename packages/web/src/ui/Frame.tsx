@@ -23,6 +23,7 @@ export interface FrameProps {
   week: NextAction | null;
   order?: Node | null;
   onWeek: () => void;
+  onGoals?: PanelProps['onGoals'];
   onTab: (v: View) => void;
   /** The storage warning, the unsaved finale, the playtest banner and the start notice, above the page. */
   banners: readonly Node[];
@@ -121,7 +122,7 @@ function Stat({ stat, id, label, value }: { stat: string; id?: string; label: st
 
 function Countdown({ frame }: { frame: FrameModel }) {
   const c = frame.countdown;
-  return c ? <Stat stat="countdown" id={c.id} label={c.label} value={`${c.weeks} wk`} /> : null;
+  return c ? <span class="tb-stat" data-stat="countdown" id={c.id}><small>{c.label}</small> <b>{c.weeks} wk</b></span> : null;
 }
 
 /**
@@ -168,15 +169,18 @@ function TopBar(p: FrameProps & { phone: boolean }) {
       {!p.phone && p.brand.nextShow ? <div class="tb-next"><Legacy nodes={[p.brand.nextShow]} /></div> : null}
       <div class="tb-stats">
         <Stat stat="cash" id="mast-cash" label="Cash" value={p.frame.cash} />
-        {p.phone ? null : <Countdown frame={p.frame} />}
+        {p.phone || p.onGoals ? null : <Countdown frame={p.frame} />}
         <Stat stat="prestige" id="mast-prestige" label="Prestige" value={p.frame.prestige.replace(/^Prestige /, '')} />
       </div>
-      {/* The week button comes first after the brand in the tab order (spec §9), so the menu sits after it, at the end;
-          the two wrap together when the bar runs to two rows. */}
+      {/* The week button comes first after the brand in the tab order (spec §9), so Goals and the menu follow it;
+          the actions wrap together when the bar runs to two rows. */}
       {p.phone ? null : (
         <div class="tb-act">
           {p.order ? <Legacy nodes={[p.order]} /> : null}
           {p.week ? <WeekButton week={p.week} onWeek={p.onWeek} guard={p.guard} /> : null}
+          {p.onGoals ? <button type="button" class="goals-button" id="goals-open" aria-label="Goals" aria-describedby={p.frame.countdown?.id} aria-haspopup="dialog" onClick={e => p.onGoals?.(e.currentTarget)}>
+            <Countdown frame={p.frame} /><span class="goals-label">Goals</span>
+          </button> : null}
           <Sheet id="tb-menu" buttonId="menu-open" sheetId="menu-sheet" label="Menu" summary={<><span aria-hidden="true">☰</span><span class="tb-menu-word">Menu</span></>}>
             <Legacy nodes={p.brand.menu} />
           </Sheet>
@@ -190,7 +194,7 @@ function Tabs({ frame, onTab }: { frame: FrameModel; onTab: (v: View) => void })
   return <nav class="frame-tabs" aria-label="Views">{frame.tabs.map((t) => <TabButton key={t.view} tab={t} onTab={onTab} />)}</nav>;
 }
 
-/** On a phone (spec §1): the week button full width over a bottom bar of Home, Card, Roster, Feuds and More. */
+/** On a phone (spec §1): the week button full width over a bottom bar of Home, Card, Roster, Feuds, campaign Goals and More. */
 function BottomBar(p: FrameProps) {
   const dock = useHeightVar<HTMLDivElement>('--dock-h');
   const tab = (v: View) => p.frame.tabs.find((t) => t.view === v)!;
@@ -202,6 +206,7 @@ function BottomBar(p: FrameProps) {
       {p.week ? <WeekButton week={p.week} onWeek={p.onWeek} guard={p.guard} /> : null}
       <nav class="bottombar" aria-label="Views">
         {p.frame.tabsHidden ? null : p.frame.phoneTabs.map((v) => <TabButton key={v} tab={tab(v)} onTab={p.onTab} />)}
+        {p.onGoals ? <button type="button" id="goals-open" class="goals-button" aria-haspopup="dialog" onClick={e => p.onGoals?.(e.currentTarget)}>Goals</button> : null}
         <Sheet id="more" buttonId="more-open" sheetId="more-sheet" label="More" summary={<span class="tab-label">More</span>}>
           {p.frame.tabsHidden ? null : <div class="more-views">{more.map((t) => <TabButton key={t.view} tab={t} onTab={p.onTab} />)}</div>}
           <div class="more-facts">
@@ -227,7 +232,7 @@ export function Frame(p: FrameProps & { content: readonly Node[] }) {
       {p.home && p.calls ? <Home home={p.home} calls={p.calls} face={p.callFace} onCall={p.onCall} promotion={p.promotion} phone={phone} /> : null}
       <Legacy nodes={p.content} />
       {phone ? <BottomBar {...p} /> : null}
-      {p.panel ? <Panel key={p.panel.id} kind={p.panel.kind} title={p.panel.title} nodes={p.panel.nodes} onClose={p.panel.onClose} /> : null}
+      {p.panel ? <Panel key={p.panel.id} kind={p.panel.kind} title={p.panel.title} nodes={p.panel.nodes} onClose={p.panel.onClose} onGoals={p.onGoals} /> : null}
     </>
   );
 }
