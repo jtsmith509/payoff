@@ -937,11 +937,21 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 ## 117. Booking review
 
-**Status:** Raised 2026-12-20. Forty proposals for individual review. No implementation has been assigned.
+**Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Review each item on its own merits. Keep the Review 01–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Start with Review 00 before settling the title screen copy in Review 01. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
+
+### Review 00. Replace Harbor City and Harbor City Wrestling
+
+**Status:** Name overlap confirmed. The owner wants a replacement. The new name is open. Coordinate with Reviews 01, 23, 24, 32, 37, 39 and 40.
+
+Choose a distinctive fictional home city that fits the waterfront setting in 1952. Before approval, check the proposed city, full promotion name and initials against existing wrestling games and promotions. Read the name in a newspaper masthead, a venue billing and a ring announcement. Keep Payoff Wrestling as the game's title.
+
+Once approved, update the default city, promotion, initials, Memorial Hall, Courier, championship and event names, scenario text, posters and public copy. Check whether the Harbor Circuit name and lettering in artwork also need changes. Keep internal identifiers stable and preserve player-created names. Use the approved replacement wherever later review items refer to the old setting.
+
+**Open:** Approve the new city and promotion name together. Test a fresh campaign and a save from before the rename. Check the title screen, card, newspaper, results, history and exported saves for mixed names. Confirm that loading a save preserves the roster, bookings, records and finances.
 
 ### Review 01. Improve the title screen and communicate the game's premise
 
