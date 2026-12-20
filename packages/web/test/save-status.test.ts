@@ -189,3 +189,29 @@ it('keeps an empty key distinct from a refused read and an undated promotion', (
   st.getItem = () => { throw new DOMException('blocked', 'SecurityError'); };
   expect(slots.readAutoSnapshot()).toEqual({ error: 'blocked' });
 });
+
+it('returns a confirmed backup even if older copies cannot be listed, then resumes rotation on the next backup', () => {
+  const st = storage();
+  vi.stubGlobal('window', { localStorage: st });
+  for (let i = 0; i < slots.BACKUPS; i++) expect(slots.backUp('old-' + i)).toBeTruthy();
+  const list = st.key;
+  st.key = () => { throw new DOMException('blocked', 'SecurityError'); };
+  const id = slots.backUp('before the retry');
+  expect(id).toBeTruthy();
+  expect(slots.readSlot(id!)).toBe('before the retry');
+  expect(st.data.size).toBe(slots.BACKUPS + 1);
+  st.key = list;
+  const next = slots.backUp('next week');
+  expect(slots.readSlot(next!)).toBe('next week');
+  expect(slots.listSlots()).toHaveLength(slots.BACKUPS);
+});
+
+it('still reports a denied backup write as a failure and leaves the existing copies alone', () => {
+  const st = storage();
+  vi.stubGlobal('window', { localStorage: st });
+  const old = slots.backUp('already saved');
+  st.setItem.mockImplementationOnce(() => { throw new DOMException('blocked', 'SecurityError'); });
+  expect(slots.backUp('refused')).toBeNull();
+  expect(slots.readSlot(old!)).toBe('already saved');
+  expect(st.data.size).toBe(1);
+});

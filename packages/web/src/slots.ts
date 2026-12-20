@@ -365,7 +365,10 @@ export function backUp(raw: string, keep: ReadonlySet<string> = new Set()): stri
   // A promotion's backups are its own, and only the newest BACKUPS_PROMO are kept.
   const promo = inPromotion() ? autoKey.slice(PROMO_PREFIX.length) : undefined;
   if (!writeKey(PREFIX + id, `${JSON.stringify({ id, kind: 'backup', name: 'Backup', savedAt: Date.now(), ...(promo ? { promo } : {}) } satisfies SlotMeta)}\n${promo ? storedPacked(raw) : raw}`, new Set([...keep, id]))) return null;
-  for (const old of listSlots().filter((m) => m.kind === 'backup' && m.id !== id && !keep.has(m.id) && m.promo === promo).slice((promo ? BACKUPS_PROMO : BACKUPS) - 1)) deleteSlot(old.id);
+  // The copy is already stored. If listing is denied, keep its ID and leave trimming to the next backup.
+  let slots: SlotMeta[];
+  try { slots = listSlots(); } catch { return id; }
+  for (const old of slots.filter((m) => m.kind === 'backup' && m.id !== id && !keep.has(m.id) && m.promo === promo).slice((promo ? BACKUPS_PROMO : BACKUPS) - 1)) deleteSlot(old.id);
   return id;
 }
 /**
