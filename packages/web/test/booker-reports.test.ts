@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { reportDue, issueReport, planThreat, watchPlans, activeNote, type Brief, type Issue, type Threat } from '../src/booker-reports';
+
+const start: Brief = {
+  week: 40, office: 'Port Quinlan Wrestling', from: 'Stan Colter', level: 'easy', takeover: true,
+  star: { id: 'a', name: 'Kit', power: 557 },
+  pair: { ids: ['a', 'b'], names: ['Kit', 'Ace'], weeks: 3, forecast: '2–3★', last: 'Ace won by DQ last time.' },
+  show: { week: 43, town: 'Millbrook' }, cash: 1200000, costs: 200000,
+  classic: { needed: 3600, target: 3.25, week: 51, margin: '$0.01 needed' },
+};
+const first = () => issueReport(start);
+const threat: Threat = { key: 'plan1', who: ['a','b'], until: 43, reason: 'Kit was released.' };
+const alert = (issues: Issue[], threats = [threat], week = 41) => watchPlans(issues, { ...start, week }, threats);
+
+describe('the booker’s private correspondence', () => {
+  it('counts takeover once even at the month boundary and follows the four, four, five booking calendar', () => {
+    expect(reportDue([], 40, true)).toBe(true);
+    expect(reportDue([first()], 40, true)).toBe(false);
+    expect(reportDue([], 42, true)).toBe(true);
+    expect(reportDue([first()], 43, false)).toBe(false);
+    expect(reportDue([first()], 44, false)).toBe(true);
+    expect(reportDue([], 13, false)).toBe(false);
+    expect(reportDue([], 14, false)).toBe(true);
+    expect(reportDue([], 53, false)).toBe(true);
+  });
+  it('recommends a concrete move and gives the bookable date, costs and qualifying target on Easy', () => {
+    const r = first(), lines = r.notes.map(n => n.title + ' ' + n.text).join(' ');
+    expect(r.notes.length).toBeGreaterThanOrEqual(3);
+    expect(r.notes.length).toBeLessThanOrEqual(5);
+    for (const s of ['Kit', 'Ace won by DQ', '2–3★', 'Millbrook', 'Oct. 25', '3,600', '3.25', '$2,000', '$0.01 needed']) expect(lines).toContain(s);
+    expect(r.notes.map(n => n.to)).toEqual(expect.arrayContaining(['file','feud','books','card']));
+  });
+  it('keeps the same dates, ranges on Normal and private estimates out of Hard', () => {
+    const text = (level: Brief['level']) => issueReport({ ...start, level }).notes.map(n => n.title + ' ' + n.text).join(' ');
+    expect(text('standard')).toContain('2–3★');
+    expect(text('standard')).not.toContain('I’d');
+    expect(text('hard')).toContain('Oct. 25');
+    expect(text('hard')).toContain('Ace won by DQ');
+    expect(text('hard')).not.toMatch(/2–3|557|I’d|forecast|estimate/i);
+  });
+  it('lets a quiet month pass without making up a trend or another opening pitch', () => {
+    const notes = issueReport({ ...start, week: 44, takeover: false, change: 0, show: undefined }).notes;
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.text).not.toMatch(/Kit|Ace|lost|grew/);
+  });
+  it('files a changed threat once, retires it and keeps the original words', () => {
+    const sent = alert([first()]), again = alert(sent, [threat], 42);
+    expect(sent).toHaveLength(2);
+    expect(again).toEqual(sent);
+    const closed = alert(again, [], 42);
+    expect(closed[1]?.closed).toBe(true);
+    expect(closed[1]?.notes[0]?.text).toContain('Kit was released.');
+    expect(sent[1]?.closed).toBeUndefined();
+    expect(alert(closed, [{ ...threat, key: 'other' }], 43)).toHaveLength(3);
+  });
+  it('withdraws advice about a released wrestler or a replaced headline without altering the paper', () => {
+    const r = first(), file = r.notes.find(n => n.to === 'file')!, pair = r.notes.find(n => n.to === 'feud')!;
+    expect(activeNote(file, 41, new Set(['a']), undefined)).toBe(true);
+    expect(activeNote(file, 41, new Set(['b']), undefined)).toBe(false);
+    expect(activeNote(pair, 41, new Set(['a','b']), ['c','d'])).toBe(false);
+    expect(activeNote(pair, 41, new Set(['a','b']), ['b','a'])).toBe(true);
+    expect(activeNote(r.notes.find(n => n.to === 'card')!, 44, new Set(), undefined)).toBe(false);
+  });
+});
+
+it('distinguishes a temporary absence from losing the bill and only calls out a new draw once', () => {
+  const plan = { id: 'date', kind: 'end' as const, made: 40, who: ['a','b'], until: 43, headliner: true };
+  const absent = () => ({ reason: 'Kit is away.', gone: false });
+  expect(planThreat(plan, 41, absent)).toBeNull();
+  expect(planThreat(plan, 43, absent)?.reason).toBe('Kit is away.');
+  expect(planThreat(plan, 41, () => ({ reason: 'Kit was released.', gone: true }))).toBeTruthy();
+  expect(planThreat(plan, 44, absent)).toBeNull();
+  const month = { ...start, week: 44, takeover: false, newDraw: true };
+  expect(issueReport(month).notes.find(n => n.to === 'file')?.text).toMatch(/now/);
+  expect(issueReport({ ...month, newDraw: false }).notes.some(n => n.to === 'file')).toBe(false);
+});

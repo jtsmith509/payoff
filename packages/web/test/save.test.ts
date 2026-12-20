@@ -15,6 +15,13 @@ const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestle
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
 
 describe('checking a save', () => {
+  it('keeps dated booker reports, drops damaged or future letters and accepts an older career', () => {
+    const s = whole();
+    expect(checkSave(s, id)).not.toHaveProperty('bookerMail');
+    const letter = { week: 40, from: 'Stan', office: 'The office', dismissed: true, notes: [{ title: 'Cash', text: 'Watch the payroll.', to: 'books' }] };
+    s.bookerMail = [letter, null, { ...letter, week: 42 }, { ...letter, notes: [null] }, letter];
+    expect(checkSave(s, id)).toHaveProperty('bookerMail', [letter]);
+  });
   it('keeps valid booking introductions and welcomes saves from before the introductions', () => {
     const r = whole(), wrestler = Object.keys(world.wrestlers)[0]!;
     expect(checkSave(r, id)).not.toHaveProperty('introductions');
