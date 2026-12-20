@@ -28,5 +28,8 @@ Follow AGENTS.md. Page only. Keep both October 25 cards, all previous checks, th
 ### Task 3. Verify and release
 
 - [x] Record I382 and the remaining work for 116, 97 and 61. Check the diff and commit named files.
-- [ ] Run pnpm check and pnpm test:web to completion before merging. Keep dist unchanged while the browser suite runs.
-- [ ] Merge with --no-ff, push main and verify both Workers Builds and the public build hash.
+- [x] Run pnpm check and pnpm test:web to completion before merging. All 3,388 tests passed in 233 files. The complete browser run passed all 755 assertions, including both October 25 cards, without rebuilding dist during the run.
+
+## Release
+
+Merge with --no-ff, push main and verify both Workers Builds and the public build hash.
