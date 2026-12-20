@@ -8,20 +8,24 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
-**Current work · 20 December 2026.** A and B reproduced both defects on Version 251 and completed their repairs in parallel. The coordinator verified them together on the local branch `fix/117-save-retry-and-booking`. Its two commits contain just the repairs and tests. The design study, separate status helper, Opening and Goals work stay on their own branches. Both fixes await integration and release. Reviews 35 and 36 remain open.
+**Current work · 20 December 2026.** The coordinator is running both full release suites on `fix/117-save-retry-and-booking` at `3cf70cb1`. Only the blocked retry and locked booking row repairs are in that build. In parallel A owns save status and manual retry. B owns the Books forecasts and jump links. These two new assignments have separate checkouts. Reviews 35 and 36 remain open.
 
 All four assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 · save retry | Verified locally. A’s `7bf203a0` is isolated as `23f28b95` on the combined branch. All 16 new tests passed. One denied write made zero removal attempts. A real quota failure freed an eligible rolling backup and saved the week. |
-| B · Design | 35 · locked booking sheet | Verified locally. B’s `bf110447` is isolated as `3cf70cb1` on the combined branch. Browser check 260 went from 28 failures in 36 cases to zero. Wrapped names at 320 px with 150% text passed too. |
+| A · Saves | 36 · save status and retry | In progress on `review/36-save-safety`. Show the last confirmed save separately from unsaved booking changes. Retry the current position once, preserve later changes from another tab and keep unknown times honest. Coordinate with 02. |
+| B · Design | 35 and 40 · Books on tablets | In progress on `review/40-design-guide`. Fit all five Circuit forecasts at 768 px. Verify 44 × 44 px hits on the four Books jump links, including rotated tablets, keyboard navigation and both themes. Preserve the printed ledger. |
 | C · Regression | 00 and 01, already released | Ten targeted browser assertions passed across 110, 320 and 378–381. All 396 focused unit cases passed across reruns with the pinned Node version. Fourteen earlier fixtures checked. One customised import failed the archived name check in 00. The original stayed intact. |
 | D · Verdicts | 31, using 05's facts | Verdict matrix and eight new cases ready locally. All 47 focused tests passed. Get the dated bout key, saved target, actuals and exact cents from 05. Check Hard and the final screen during integration. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
 | Goals | 05 · separate assignment | [Work on the Goals branch](https://github.com/jtsmith509/payoff/commit/743897e890766c4542e4ce559909a01d50640683) includes checks 382–384. Check current main before integrating any new browser coverage. |
 
 **First assignments returned.** A delivered an isolated helper with 12 new cases and 104 focused tests passing. B delivered a design proposal and audit of five screens in both themes at nine sizes. C checked the released build and D supplied a verdict specification and tests. A and C supplied separate probes for the blocked save retry and the custom-name import defect on Version 251. No screen, save writer or scoring change has shipped from these assignments.
+
+**First two repairs.** A’s `7bf203a0` is isolated as `23f28b95` on the combined branch. All 16 new retry tests passed. B’s `bf110447` is isolated as `3cf70cb1`. Check 260 went from 28 failures in 36 combinations to zero, including a separate 320 px trial at 150% text.
+
+**Release tests · 3cf70cb1.** Running `pnpm check` and `pnpm test:web` on the same local revision with Node 22.23.5, pnpm 10.28.0 and Playwright’s pinned Chromium. No release or deployment.
 
 **Combined checks.** The web build, scoped lint and all 157 tests across nine focused suites passed on Node 22.23.5. Chromium preserved the draft, last save and backup when a mid-booking write was denied. A subsequent edit survived reload. With Chromium filled to its native quota, the autosave advanced to week index 43 and rolling copies went from three to two. Named saves, export, import and resuming an old backup passed. Checks 4, 37, 125, 260, 261, 312 and 379, plus the full-storage portion of 40, covered the save and display changes, including both themes, changed finishes, 44 × 44 px targets, keyboard focus and zoom. A conflict check against Goals `743897e` found no textual conflicts. The two branches have not been tested together.
 
