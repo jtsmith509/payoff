@@ -4,7 +4,7 @@ export function need(ok: unknown, label: string): asserts ok {
   if (!ok) throw Error('Tour evidence rejected · ' + label);
 }
 type Predicate = { name: string; input: string | boolean; pass: boolean };
-export type Check = { person: string; tests: Predicate[] };
+export type Check = { person: string; tests: Predicate[]; skipped: string[] };
 type Score = {
   person: string;
   opponent: string;
@@ -150,20 +150,24 @@ export class Recorder {
     };
     this.resolutions.push(this.current);
   }
-  private checking(person: string) {
-    const c: Check = { person, tests: [] };
+  private checking(person: string, kind: 'original' | 'other' | 'candidate' = 'candidate') {
+    const skipped = ['roster', 'status', 'out'];
+    if (kind === 'other') skipped.push('onCard', 'reserved');
+    if (kind === 'candidate') skipped.push('visitor', 'booked', 'provisional', 'division');
+    const c: Check = { person, tests: [], skipped };
     this.watch = c;
     return c;
   }
   startSide(k: number, original: string) {
     this.side = this.current.sides[k]!;
     need(this.side.original === original, 'scheduled side');
-    this.side.check = this.checking(original);
+    this.side.check = this.checking(original, 'original');
   }
   // Return the exact observed outcome to preserve short-circuit evaluation.
   test(person: string, name: string, input: string | boolean, pass: boolean) {
     if (this.watch) {
       need(this.watch.person === person, 'predicate subject');
+      need(this.watch.skipped.shift() === name, 'predicate order');
       this.watch.tests.push({ name, input, pass });
     }
     return pass;
@@ -198,7 +202,7 @@ export class Recorder {
     this.side.search = {
       id: this.side.id + '/search',
       other,
-      otherCheck: this.checking(other),
+      otherCheck: this.checking(other, 'other'),
       alignment: null,
       pool: [],
       tiers: [],
