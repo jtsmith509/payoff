@@ -1,4 +1,20 @@
 {
+  "gear": {
+    "forearm": [
+      "pose-forearm-kit-a.8270ec3d.webp",
+      "pose-forearm-kit-b.41ec48e4.webp"
+    ],
+    "armbar": [
+      "pose-armbar-kit-a.559e59a0.webp",
+      "pose-armbar-kit-b.ef4edbf1.webp"
+    ],
+    "condor": [
+      "pose-condor-kit-a.e07620e3.webp"
+    ],
+    "victory": [
+      "pose-victory-kit-a.7977dc35.webp"
+    ]
+  },
   "hall": "pose-hall.7508e90b.webp",
   "thin": "pose-thin.e9dab875.webp",
   "forearm": [

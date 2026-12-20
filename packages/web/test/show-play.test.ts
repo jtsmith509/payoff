@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FlashPlan } from '../src/flash-plan';
-import { COVER, FINISH_MS, FIRST_WAIT_MS, GAP_MS, HELD_MS, HIT_MS, OPEN_MS, RESULT_MS, THIN_GAIN, WIDE_MS, type ShowPlan } from '../src/show-plan';
+import { COVER, FINISH_MS, FIRST_WAIT_MS, GAP_MS, HELD_MS, OPEN_MS, RESULT_MS, THIN_GAIN, WIDE_MS, type ShowPlan } from '../src/show-plan';
 import type { MatchLine } from '../src/report';
 import { RESPONSE_MS, soundTakes } from '../src/show-cues';
 import type { Mixer } from '../src/show-sound';
@@ -223,7 +223,7 @@ describe('playShow', () => {
     expect(id(doc, 'match-show').open).toBe(false);
   });
 
-  it('plays a frame at its hit: the burst flashes, the sound plays, the push-in lasts HIT_MS', async () => {
+  it('keeps the impact sound on cue without shaking the canvas or painting a comic burst', async () => {
     const { doc, root } = setup();
     const { o, m } = opts();
     playShow(root as unknown as HTMLElement, o);
@@ -231,8 +231,9 @@ describe('playShow', () => {
     expect(m.play.mock.calls).toEqual([['bell-open']]);
     await vi.advanceTimersByTimeAsync(WIDE_MS * 0.25);
     expect(m.play).toHaveBeenCalledWith('snd-0-0');
-    expect(id(doc, 'ms-canvas').hasAttribute('data-hit')).toBe(true);
-    await vi.advanceTimersByTimeAsync(HIT_MS);
+    expect(id(doc, 'ms-canvas').hasAttribute('data-hit')).toBe(false);
+    expect(id(doc, 'ms-canvas').calls.filter(x => x === 'drawImage')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(120);
     expect(id(doc, 'ms-canvas').hasAttribute('data-hit')).toBe(false);
   });
 
@@ -656,4 +657,39 @@ it('waits until the decision to show the clean signal and paints it even in the 
   expect(decision).toHaveBeenCalledTimes(1);
   expect(id(doc, 'ms-bout').text).toBe(caption);
   expect(id(doc, 'ms-result').text).toBe('Result 0');
+});
+
+describe('registered drawings in the player', () => {
+  const frame = () => {
+    const fp = okPlan('original');
+    if (!fp.ok) throw Error(fp.reason);
+    return { ...fp, plan: { ...fp.plan, pose: { scene: 'strike' as const, house: 'stands', layers: ['bodies', 'faces'] } } };
+  };
+  it('changes pose on the chop and cancels the recoil on skip', async () => {
+    const { doc, root } = setup();
+    const { o, m } = opts({ frame });
+    const show = playShow(root as unknown as HTMLElement, o);
+    const draws = () => id(doc, 'ms-canvas').calls.filter(x => x === 'drawImage').length;
+    await vi.advanceTimersByTimeAsync(OPEN_MS + WIDE_MS / 4 - 1);
+    expect(draws()).toBe(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(m.play).toHaveBeenCalledWith('snd-0-0');
+    expect(draws()).toBe(6);
+    show.skip();
+    await vi.advanceTimersByTimeAsync(WIDE_MS);
+    expect(draws()).toBe(6);
+  });
+  it('keeps the original picture for the whole beat if even one view is late', async () => {
+    const { doc, root } = setup();
+    let late = true;
+    const { o } = opts({ frame, images: files => late && files.includes('faces') ? null : new Map(files.map(f => [f, {} as CanvasImageSource])) });
+    const show = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS + 1);
+    late = false;
+    await vi.advanceTimersByTimeAsync(WIDE_MS - 2);
+    expect(id(doc, 'ms-canvas').calls.filter(x => x === 'drawImage')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(WIDE_MS);
+    expect(id(doc, 'ms-canvas').calls.filter(x => x === 'drawImage')).toHaveLength(10);
+    show.skip();
+  });
 });

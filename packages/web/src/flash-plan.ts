@@ -73,5 +73,5 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
     else files.add(s.layer.file);
   }
   if (o.cage) files.delete(o.cage.file);
-  return { ok: true, plan: withPose({ id: frame.id, steps }, a, b, o.thin, o.cage ?? undefined), burst: null, files: [...files], heads: [...headFiles], hit: frame.hit };
+  return { ok: true, plan: withPose({ id: frame.id, steps }, da, db, o.thin, o.cage ?? undefined), burst: null, files: [...files], heads: [...headFiles], hit: frame.hit };
 }

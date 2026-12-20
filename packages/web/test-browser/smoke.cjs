@@ -23051,6 +23051,27 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       'Browse the archive keeps the final roster and the names on the last bills after the doors close');
     await ctx.close();
   }
+  // 371. The first decision in territory 2. The Midnight Condor's own mask as Keene lifts the wrist.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, viewport: { width: 390, height: 844 } });
+    await showUp(page);
+    await page.evaluate(() => {
+      window.__lift = [];
+      const draw = window.CanvasRenderingContext2D.prototype.drawImage;
+      window.CanvasRenderingContext2D.prototype.drawImage = function (img, ...args) {
+        if (this.canvas.id === 'ms-canvas' && /\/finishes\/pose-condor-/.test(img.src ?? '')) window.__lift.push(args[1]);
+        return draw.call(this, img, ...args);
+      };
+      window.__shook = false;
+      document.addEventListener('animationstart', e => { if (e.animationName === 'ms-hit') window.__shook = true; });
+    });
+    await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 30000 });
+    await page.waitForTimeout(1100);
+    const view = await page.evaluate(() => [document.querySelector('#ms-bout')?.textContent, new Set(window.__lift).size, window.__shook]);
+    check(view[0]?.includes('Midnight Condor') && view[1] >= 3 && !view[2] && !errors.length,
+      'Keene lifts the Midnight Condor’s wrist through three painted poses with no screen shake on the first Saturday (' + JSON.stringify(view) + ')');
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

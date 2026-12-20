@@ -4,6 +4,7 @@
  * the grey-layer multiply tint, the per-pixel head recolour and its shading) need no DOM; only `drawPainting` touches
  * a canvas.
  */
+import type { Pose } from './ringside-poses';
 import type { DrawStep, Head, Layer, PaintingPlan } from './finish-plan';
 
 const INK: [number, number, number] = [0x14, 0x23, 0x38];
@@ -53,12 +54,12 @@ export function shadeAmount(u: number, w: number, shade: number, light: 'left' |
   return shade * (0.24 + 0.76 * z * z * (3 - 2 * z));
 }
 
-/** The head recolour for one pixel: the source's luminance ramped ink, skin, stock; a saturated pixel keeps its colour; then shaded. */
+/** The head recolour for one pixel: the source's luminance ramped from ink to a highlight mixed from the body's swatch; a saturated pixel keeps its colour; then shaded. */
 export function headPixel(rgb: [number, number, number], u: number, w: number, skin: string, shade: number, light: 'left' | 'right'): [number, number, number] {
   const [r, g, b] = rgb;
   const t = sat((0.24 * r + 0.66 * g + 0.1 * b - 29) / 200);
   const sk = hex(skin);
-  const face = t < 0.7 ? mix(INK, sk, Math.pow(t / 0.7, 1.13)) : mix(sk, STOCK, (t - 0.7) / 0.3);
+  const face = t < 0.7 ? mix(INK, sk, Math.pow(t / 0.7, 1.13)) : mix(sk, STOCK, (t - 0.7) * 0.85);
   const q: RGB = Math.max(r, g, b) - Math.min(r, g, b) > 45 ? [r, g, b] : face;
   const out = mix(q, INK, 0.65 * shadeAmount(u, w, shade, light));
   return [Math.round(out[0]), Math.round(out[1]), Math.round(out[2])];
@@ -108,8 +109,36 @@ const drawHead = (ctx: CanvasRenderingContext2D, img: CanvasImageSource, head: H
   ctx.restore();
 };
 
+export type ScheduleCel = (draw: () => void, ms: number) => void;
+
+/** Always commit a whole drawing. Keep the same images for the complete beat, even on a late load. */
+function drawPose(ctx: CanvasRenderingContext2D, pose: Pose, images: ReadonlyMap<string, CanvasImageSource>,
+  later?: ScheduleCel, hit = 400): boolean {
+  const { house, layers, cage, scene, gear = [] } = pose;
+  if (!images.has(house) || layers.some(file => !images.has(file)) || gear.some(g => !images.has(g.file)) || (cage && !images.has(cage.file))) return false;
+  const draw = (n: number) => {
+    ctx.drawImage(images.get(house)!, 0, 0, 720, 432);
+    for (const file of layers) ctx.drawImage(images.get(file)!, 0, n * 432, 720, 432, 0, 0, 720, 432);
+    for (const { file, colour } of gear) {
+      const rect = { x: 0, y: n * 432, w: 720, h: 432 };
+      ctx.drawImage(redrawn(images.get(file)!, rect, px => tintPixels(px, colour)), 0, 0);
+    }
+    if (cage) ctx.drawImage(images.get(cage.file)!, cage.src.x, cage.src.y, cage.src.w, cage.src.h, ...cage.at, cage.src.w, cage.src.h);
+  };
+  if (!later) draw(scene === 'strike' ? 1 : 2);
+  else {
+    draw(0);
+    // The strike lands on the sound. The tap is the third drawing. Hold the raised wrist for the call.
+    const times = scene === 'strike' ? [hit, hit + 230] as const : scene === 'tap' ? [300, 550] as const : [250, 525] as const;
+    later(() => draw(1), times[0]);
+    later(() => draw(2), times[1]);
+  }
+  return true;
+}
+
 /** Draw the plan's steps in order. `t.react` (0 to 1) is the alpha of a react layer that carries `fadeAt`. */
-export function drawPainting(ctx: CanvasRenderingContext2D, plan: PaintingPlan, images: ReadonlyMap<string, CanvasImageSource>, t: { react: number }): void {
+export function drawPainting(ctx: CanvasRenderingContext2D, plan: PaintingPlan, images: ReadonlyMap<string, CanvasImageSource>, t: { react: number; later?: ScheduleCel; hit?: number }): void {
+  if (plan.pose && drawPose(ctx, plan.pose, images, t.later, t.hit)) return;
   const place = (img: CanvasImageSource, l: Layer) => ctx.drawImage(img, l.src.x, l.src.y, l.src.w, l.src.h, l.at[0], l.at[1], l.src.w, l.src.h);
   plan.steps.forEach((step, i) => {
     if (step.op === 'head') {

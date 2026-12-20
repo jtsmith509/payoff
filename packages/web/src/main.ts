@@ -44,6 +44,7 @@ import { playShow, type PlayOpts } from './show-play';
 import { browserSwitch } from './browser-switch';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { guardedPlay, guardedShow, showDue } from './show-after';
+import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
 import { readSceneData, type SceneEntry } from './scenes';
@@ -6580,8 +6581,13 @@ function ringScene(r: WeekReport): HTMLElement | null {
 /** The painted finishes' index, shipped in the page (`#finish-data`), read once. */
 let finishIdx: FinishIndex | null | undefined;
 const finishIndex = (): FinishIndex | null => (finishIdx === undefined ? (finishIdx = readFinishIndex(document)) : finishIdx);
-/**
- * The owner's review sheet (painted-finishes plan, Task 6): with `?sheet` on the address, `window.__finishSheet.render`
+/** Add only complete, already loaded views. The standard layers still own the wait and fallback. */
+function withPoseImages(p: PaintingPlan, images: Map<string, HTMLImageElement>, base: string) {
+  const extra = p.pose && loadedImages(poseFiles(p), base);
+  return extra ? new Map([...images, ...extra]) : images;
+}
+
+/** The owner's review sheet (painted-finishes plan, Task 6): with `?sheet` on the address, `window.__finishSheet.render`
  * composites a painting for any two fighters through the game's own planner and compositor and answers a PNG data URL
  * (or the planner's reason). Never defined on a normal page.
  */
@@ -6593,10 +6599,12 @@ if (/[?&]sheet\b/.test(location.search)) {
       const p = planFinish(input, index);
       if (!p.ok) return p;
       const base = finishBase(location);
+      const view = p[which];
       const images = await loadImages(p.files, base);
+      await loadImages(poseFiles(view), base).catch(() => {});
       const c = document.createElement('canvas');
       c.width = 720; c.height = 432;
-      drawPainting(c.getContext('2d')!, which === 'moment' ? p.moment : p.result, images, { react: 1 });
+      drawPainting(c.getContext('2d')!, view, withPoseImages(view, images, base), { react: 1 });
       return { ok: true, url: c.toDataURL('image/png') };
     },
   };
@@ -6719,11 +6727,12 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
   // Each file from its own folder: the heads and the cage from the finishes', the rest from the flashes'.
   const finBase = finishBase(location), flashDir = flashBase(location);
   const finSide = new Set([...Object.values(heads).map((x) => x.file), ...(cage ? [cage.file] : [])]);
-  const split = (files: readonly string[]) => ({ fin: files.filter((x) => finSide.has(x)), fl: files.filter((x) => !finSide.has(x)) });
+  const inFinishes = (file: string) => finSide.has(file) || file.startsWith('pose-');
+  const split = (files: readonly string[]) => ({ fin: files.filter(inFinishes), fl: files.filter(x => !inFinishes(x)) });
   const load = (files: readonly string[]) => { const s = split(files); prefetch(s.fl, flashDir); prefetch(s.fin, finBase); };
-  const boutFiles = (bout: number) => (plan.bouts[bout]?.frames ?? []).flatMap((_, i) => { const p = frameAt(bout, i); return p.ok ? [...p.files, ...p.heads] : []; });
+  const boutFiles = (bout: number) => (plan.bouts[bout]?.frames ?? []).flatMap((_, i) => { const p = frameAt(bout, i); return p.ok ? [...p.files, ...p.heads, ...poseFiles(p.plan)] : []; });
   load(boutFiles(0));
-  if (fin?.ok) prefetch(fin.files, finBase);
+  if (fin?.ok) prefetch([...fin.files, ...poseFiles(fin.moment), ...poseFiles(fin.result)], finBase);
   for (let i = 1; i < plan.bouts.length; i++) load(boutFiles(i));
   // A clean win below the featured bout needs a signal too. Use the existing raised-hand
   // picture on the decision beat, with no extra time or effect on the featured reveal.
@@ -6737,25 +6746,26 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     const p = planFinish({ kind: 'decisive', a, b, house: state, cage: line.stip === 'cage' }, finIdx);
     if (!p.ok) continue;
     decisions.set(bt.index, p);
-    prefetch(p.files, finBase);
+    prefetch([...p.files, ...poseFiles(p.result)], finBase);
   }
   const ringKey = fin?.ok && m ? ringRevealKey(m) : null;
   return {
     plan,
     nightLine: `${big.kind === 'tentpole' ? classic() : dayName(nightDate(r.week, big.day as Weekday))} · ${big.town} · ${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`,
     frame: frameAt,
-    decision: (ctx, index) => {
+    decision: (ctx, index, later) => {
       const p = decisions.get(index);
       if (!p) return false;
       const images = loadedImages(p.files, finBase);
       if (!images) return false;
-      drawPainting(ctx, p.result, images, { react: 1 });
+      drawPainting(ctx, p.result, withPoseImages(p.result, images, finBase), { react: 1, later });
       return true;
     },
-    finish: fin?.ok ? (ctx, which) => {
+    finish: fin?.ok ? (ctx, which, later) => {
       const images = loadedImages(fin.files, finBase);
       if (!images) return false;
-      drawPainting(ctx, which === 'moment' ? fin.moment : fin.result, images, { react: which === 'moment' ? 0 : 1 });
+      const view = fin[which];
+      drawPainting(ctx, view, withPoseImages(view, images, finBase), { react: which === 'moment' ? 0 : 1, later });
       return true;
     } : null,
     images: (files) => {
@@ -6813,13 +6823,14 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
     if (finishCanvases?.key === key) finishCanvases = null;
   };
   /** Paints the canvases; false when the painting can't be drawn (its pixels unreadable, say). */
-  const draw = (images: ReadonlyMap<string, CanvasImageSource>): boolean => {
+  const draw = (images: Map<string, HTMLImageElement>): boolean => {
     try {
       kinds.forEach((k, i) => {
         const c = cs[i]!, ctx = c.getContext('2d');
         if (c.dataset.drawn) return;
         if (!ctx) throw new Error('no 2d canvas');
-        drawPainting(ctx, k === 'result' ? plan.result : plan.moment, images, { react: k === 'moment' ? 0 : 1 });
+        const view = k === 'result' ? plan.result : plan.moment;
+        drawPainting(ctx, view, withPoseImages(view, images, base), { react: k === 'moment' ? 0 : 1 });
         c.dataset.drawn = '1';
       });
       return true;
@@ -6843,6 +6854,7 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
     fallBack(reason);
     frame.replaceWith(pixel(seen));
   };
+  prefetch([...poseFiles(plan.result), ...(play ? poseFiles(plan.moment) : [])], base);
   const ready = loadedImages(plan.files, base);
   if (ready) {
     // Not in the page yet: a painting that can't be drawn hands back the pixel shot in its place.

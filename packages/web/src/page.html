@@ -2626,8 +2626,8 @@ button:disabled .kbd-hint { opacity: .5; }
 @media (max-width: 640px) { .ring-moment { grid-template-columns: 1fr; gap: 10px; } .ring-moment b { font-size: 19px; } }
 /* The match show: a full-viewport sheet over the results, in the dark of the arena with a warm light on the ring (playtest
    0.67.0). The frame is 5:3 at the full width up to the drawing's own 720px, the names above it, the result and the
-   buttons below; nothing scrolls. A low landscape phone puts the frame left and the words and buttons right. A frame's hit
-   pushes the canvas in and shakes it for 120ms (data-hit). */
+   buttons below; nothing scrolls. A low landscape phone puts the frame left and the words and buttons right.
+   Registered drawings move inside a stationary frame. */
 .match-show { --ms-ink: #ece6d8; border: 0; padding: 12px 16px; margin: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; box-sizing: border-box; overflow: hidden; background: radial-gradient(ellipse 70% 60% at 50% 42%, #2b2519 0%, #151a28 58%, #090c14 100%); color: var(--ms-ink); }
 .match-show:not([open]) { display: none; }
 .match-show[open] { display: grid; grid-template-rows: auto auto auto minmax(2.6em, auto) auto; align-content: center; justify-items: center; gap: 10px; text-align: center; }
@@ -2635,8 +2635,6 @@ button:disabled .kbd-hint { opacity: .5; }
 .match-show .ms-night { margin: 0; font-size: 11.5px; letter-spacing: .3em; text-transform: uppercase; color: #d8b46a; font-weight: 700; }
 .match-show .ms-bout { margin: 0; min-height: 2.6em; display: grid; align-items: end; max-width: 720px; line-height: 1.3; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
 .match-show .ms-canvas { display: block; width: min(100%, 720px, calc((100dvh - 250px) * 5 / 3)); aspect-ratio: 5 / 3; height: auto; background: #0b0f18; border: 1px solid #3a3426; border-radius: 4px; cursor: pointer; overflow: hidden; box-shadow: 0 0 60px rgba(255, 214, 140, .12), 0 10px 40px rgba(0, 0, 0, .6); }
-.match-show .ms-canvas[data-hit] { animation: ms-hit .12s linear; }
-@keyframes ms-hit { 0% { transform: scale(1.04) translate(0, 0); } 25% { transform: scale(1.04) translate(-3px, 2px); } 50% { transform: scale(1.04) translate(3px, -2px); } 75% { transform: scale(1.02) translate(-2px, 1px); } 100% { transform: none; } }
 .match-show .ms-result { margin: 0; max-width: 720px; min-height: 2.6em; font-size: 15px; font-weight: 650; }
 .match-show .ms-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; }
 .match-show .ms-bar button { min-height: 44px; min-width: 44px; padding-inline: 16px; }

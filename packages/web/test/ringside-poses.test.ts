@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { poseFiles } from '../src/ringside-poses';
 import { planFlash } from '../src/flash-plan';
-import { planFinish, type Fighter, type FinishIndex, type MomentKind } from '../src/finish-plan';
+import { planFinish, type Fighter, type FinishIndex } from '../src/finish-plan';
 import type { FlashIndex } from '../src/flash-index';
+import type { MomentKind } from '../src/moment';
 
 const art = join(__dirname, '../art');
 const flashes = JSON.parse(readFileSync(join(art, 'flashes/derived/index.json'), 'utf8')) as FlashIndex;
@@ -54,10 +56,29 @@ it('packs three complete positions for each role, including alternate crowds and
   for (const p of [strike(bill, jake), finish(abe, flash, 'tap').moment, finish(condor, flash).result,
     finish(fighter('w-strong-u30-01', 'strong'), fighter('w-lean-u30-01', 'lean')).result]) {
     expect(p.pose).toBeDefined();
-    for (const file of [p.pose!.house, ...p.pose!.layers]) {
+    for (const file of poseFiles(p)) {
       const buf = readFileSync(join(art, 'poses/derived', file));
       expect(file).toContain(createHash('sha256').update(buf).digest('hex').slice(0, 8));
       expect(await sharp(buf).metadata()).toMatchObject({ width: 720, height: file === p.pose!.house ? 432 : 1296 });
     }
   }
+});
+
+it('keeps the held wrist overhead for a still and lays the cage last', async () => {
+  const { drawPainting } = await import('../src/finish-draw');
+  const p = planFinish({ a: condor, b: flash, house: 'strong', cage: true, kind: 'decisive' }, index);
+  if (!p.ok || !p.result.pose) throw Error('expected a raised hand');
+  const v = p.result.pose;
+  const order: [string, number][] = [];
+  const ctx = { drawImage(file: string, _x: number, y: number) { order.push([file, y]); } } as unknown as CanvasRenderingContext2D;
+  const files = [v.house, ...v.layers, v.cage!.file];
+  drawPainting(ctx, { ...p.result, pose: { ...v, gear: [] } }, new Map(files.map(f => [f, f as unknown as CanvasImageSource])), { react: 1 });
+  expect(order).toEqual([[v.house, 0], ...v.layers.map(f => [f, 864]), [v.cage!.file, v.cage!.src.y]]);
+});
+
+it('takes kit colours from both wrestlers and uses the mask swatch for the Condor', () => {
+  const red = { ...bill, trunks: '#8a1f22' }, blue = { ...jake, trunks: '#1f3a6b' };
+  expect(strike(red, blue).pose?.gear?.map(g => g.colour)).toEqual([red.trunks, blue.trunks]);
+  expect(finish(abe, flash, 'tap').moment.pose?.gear?.map(g => g.colour)).toEqual([abe.trunks, flash.trunks]);
+  expect(finish(condor, flash).result.pose?.gear?.map(g => g.colour)).toEqual([index.heads[condor.head]?.mask]);
 });

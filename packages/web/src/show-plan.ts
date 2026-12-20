@@ -13,8 +13,6 @@ export const WIDE_MS = 1600;
 export const HELD_MS = 1800;
 export const RESULT_MS = 2500; // a result line, read on a phone beside the picture (playtest 0.67.0: 1.5 s was too short); a five-bout card stays under 55 s
 export const GAP_MS = 300;
-/** The push-in and shake on a frame's hit. */
-export const HIT_MS = 120;
 /** The first bout has this long to show something drawable before the show gives up. */
 export const FIRST_WAIT_MS = 1500;
 /** The painted finish's moment (1600) plus its result (1600). */

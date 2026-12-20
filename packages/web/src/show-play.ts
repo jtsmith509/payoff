@@ -1,25 +1,26 @@
 /// <reference lib="dom" />
 /**
  * The match show's player (the match-show plan, Task 5): a `<dialog>` that walks `showTimeline` over the results. It
- * draws each frame's painting on one 720 x 432 canvas, flashes the burst and plays the frame's sound at its hit, ends a
+ * draws each frame's painting on one 720 x 432 canvas, plays the frame's sound at its hit, ends a
  * bout on its result line, and ends the whole show on its own or when skipped. It never waits on anything unbounded: a
  * frame whose images are not loaded is skipped, the mixer's `ready` is only listened to, and a first bout with nothing
  * drawable by `FIRST_WAIT_MS` ends the show. Elements are built through `root.ownerDocument`, so a minimal fake works.
  */
 import { slipStanding } from './fall-slip';
 import type { FlashPlan } from './flash-plan';
-import { drawPainting } from './finish-draw';
+import { poseFiles } from './ringside-poses';
+import { drawPainting, type ScheduleCel } from './finish-draw';
 import type { MatchLine } from './report';
-import { FINISH_MS, FIRST_WAIT_MS, GAP_MS, HIT_MS, OPEN_MS, RESULT_MS, THIN_GAIN, showTimeline, type Beat, type ShowBout, type ShowPlan, type SlipMark } from './show-plan';
+import { FINISH_MS, FIRST_WAIT_MS, GAP_MS, OPEN_MS, RESULT_MS, THIN_GAIN, showTimeline, type Beat, type ShowBout, type ShowPlan, type SlipMark } from './show-plan';
 import type { Mixer } from './show-sound';
 import { RESPONSE_MS, soundTakes } from './show-cues';
 
 export interface PlayOpts {
   plan: ShowPlan; nightLine: string;
   frame: (bout: number, frame: number) => FlashPlan;
-  finish: ((ctx: CanvasRenderingContext2D, which: 'moment' | 'result') => boolean) | null;
+  finish: ((ctx: CanvasRenderingContext2D, which: 'moment' | 'result', later?: ScheduleCel) => boolean) | null;
   /** A clean undercard decision, painted in the result's own time. */
-  decision?: (ctx: CanvasRenderingContext2D, index: number) => boolean;
+  decision?: (ctx: CanvasRenderingContext2D, index: number, later?: ScheduleCel) => boolean;
   images: (files: readonly string[]) => Map<string, CanvasImageSource> | null;
   mixer: Mixer; bed: string | null; soundOn: boolean; onSound: (on: boolean) => void;
   onEnd: (r: { skipped: boolean; finishShown: boolean }) => void;
@@ -154,7 +155,6 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (ended) return;
     ended = true;
     clearTimers();
-    canvas.removeAttribute('data-hit');
     doc.defaultView?.removeEventListener('pagehide', skip);
     if (skipped) o.mixer.stop();
     o.mixer.bed(null);
@@ -170,7 +170,9 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
       const fp = o.frame(bout, frame);
       if (!fp.ok) return null;
       const images = o.images([...fp.files, ...fp.heads]);
-      return images ? { fp, images } : null;
+      if (!images) return null;
+      const extra = fp.plan.pose && o.images(poseFiles(fp.plan));
+      return { fp, images: extra ? new Map([...images, ...extra]) : images };
     } catch { return null; }
   };
 
@@ -180,7 +182,8 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     const f = o.plan.bouts[bout]!.frames[frame]!;
     const d = ctx ? drawable(bout, frame) : null;
     if (!d || !ctx) return 0;
-    try { paper(); drawPainting(ctx, d.fp.plan, d.images, { react: 1 }); } catch { return 0; }
+    const at = Math.max(0, Math.min(1, d.fp.hit ?? DEFAULT_HIT)) * f.ms;
+    try { paper(); drawPainting(ctx, d.fp.plan, d.images, { react: 1, later, hit: at }); } catch { return 0; }
     canvas.setAttribute('data-frame', f.frame);
     const bt = o.plan.bouts[bout]!;
     if (opened !== bout) {
@@ -189,7 +192,6 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     }
     const stamp = generation;
     if (bt.caption && !bt.captionAtBell && frame === bt.frames.length - 1) boutLine.textContent = bt.caption;
-    const at = Math.max(0, Math.min(1, d.fp.hit ?? DEFAULT_HIT)) * f.ms;
     if (f.words) live.textContent = f.words;
     // the plan's timed sounds; each fires once, never after Next bout, skip or the end (cleared), never with Sound off
     for (const c of f.cues ?? []) later(() => { if (audible(stamp)) o.mixer.play(takes.get(c)!, c.quiet ? THIN_GAIN : 1); }, c.at);
@@ -197,17 +199,13 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (ruling !== undefined) later(() => rule(bout, stamp, f.ms - ruling), ruling);
     if (f.mark) { const mk = f.mark; later(() => markFall(mk, true), mk.at); }
     later(() => {
-      const burst = d.fp.burst;
-      if (burst) { try { drawPainting(ctx, { id: d.fp.plan.id, steps: [{ op: 'layer', layer: burst }] }, d.images, { react: 1 }); } catch { /* the flash is only a flourish */ } }
       if (f.sound && audible(stamp)) playQuiet(takes.get(f)!, f.quiet);
-      canvas.setAttribute('data-hit', '');
-      later(() => canvas.removeAttribute('data-hit'), HIT_MS);
     }, at);
     return f.ms;
   };
 
-  const tryFinish = (fin: NonNullable<PlayOpts['finish']>, c: CanvasRenderingContext2D, which: 'moment' | 'result'): boolean => {
-    try { return fin(c, which); } catch { return false; }
+  const tryFinish = (fin: NonNullable<PlayOpts['finish']>, c: CanvasRenderingContext2D, which: 'moment' | 'result', animate = false): boolean => {
+    try { return fin(c, which, animate ? later : undefined); } catch { return false; }
   };
 
   const run = (i: number): void => {
@@ -225,7 +223,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         result.textContent = '';
         openSlip(bt);
         live.textContent = `Bout ${b.bout + 1} of ${total}, ${x} against ${y}`;
-        canvas.removeAttribute('data-hit');
+
         paper();
         if (b.bout === 0) {
           // the first bout has until FIRST_WAIT_MS after the open to show anything at all
@@ -247,12 +245,12 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
       case 'finish': {
         const fin = o.finish;
         paper();
-        if (!ctx || !fin || !tryFinish(fin, ctx, 'moment')) { go(0); return; }
+        if (!ctx || !fin || !tryFinish(fin, ctx, 'moment', true)) { go(0); return; }
         const stamp = generation;
         if (sound && o.plan.bouts[b.bout]!.ending.pin) o.mixer.play('count-fast');
         later(() => {
           if (ended) return;
-          const shown = tryFinish(fin, ctx, 'result');
+          const shown = tryFinish(fin, ctx, 'result', true);
           if (shown) { finishShown = true; rule(b.bout, stamp, FINISH_MS / 2); }
         }, FINISH_MS / 2);
         go(FINISH_MS);
@@ -261,7 +259,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
       case 'result': {
         const bt = o.plan.bouts[b.bout]!;
         if (ctx && bt.captionAtBell && !bt.finish && o.decision) {
-          try { o.decision(ctx, bt.index); } catch { /* the decision still reads without the picture */ }
+          try { o.decision(ctx, bt.index, ruled === b.bout ? undefined : later); } catch { /* the decision still reads without the picture */ }
         }
         if (bt.caption) boutLine.textContent = bt.caption;
         result.textContent = bt.result;
@@ -305,7 +303,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     generation++;
     o.mixer.stop();
     if (sound && o.bed) o.mixer.bed(o.bed);
-    canvas.removeAttribute('data-hit');
+
     if (cur.kind === 'bout' || cur.kind === 'frame' || cur.kind === 'finish') {
       ruled = cur.bout;
       closing(cur.bout); settleSlip(cur.bout);
