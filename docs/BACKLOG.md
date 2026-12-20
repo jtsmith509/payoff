@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–16 have decisions recorded. Next up is Review 17 on long-term booking plans. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–17 have decisions recorded. Next up is Review 18 on resolving booking conflicts. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1217,11 +1217,19 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 17. Expand long-term booking plans
 
-**Status:** Raised. See 59, I251, I297 and I299.
+**Status:** Accepted. Offer an optional, flexible Booking Calendar. Let the promoter set broad objectives, reserve individual bookings, script a rivalry or lay out entire future cards. Stan fills the gaps within the promoter's instructions. Implementation is pending. See 59, I251, I297 and I299. Coordinate with Reviews 09, 15, 16 and 18.
 
-Extend current plans and scripts to cover several future matches, finishes, promos and turning points. Show the intended story on actual calendar dates. Flag scheduling clashes, injuries, departures and decisions that could settle the rivalry early. Support changing one date without rebuilding the rest of the plan.
+1. **Use the actual calendar.** Extend the calendar, pinned plans and feud scripts with weekly, monthly, quarterly and annual views and filters for a wrestler, feud or championship. Show real dates, towns, venues, road loops, major events, visiting dates and commitments. Make clear when a change affects several nights on the same loop. Use the style of a 1952 office desk calendar with pencilled entries and circled dates.
+2. **Plan at any level of detail.** Let the promoter aim to establish a challenger by December, schedule an interview in November or specify both wrestlers, the title, position, winner and finish of the December main event. Support matches, promos, challenges, stipulations, title defences and changes, turning points, feud conclusions, debuts, returns and rest. Add turns and tag team developments as their mechanics become available. Leave unscheduled details to Stan or the player.
+3. **Reserve part or all of a card.** Let the player hold a main event or a title bout while leaving other positions open. An idea is a note. A tentative entry is a preference Stan may adjust. He should preserve a firm booking whenever possible and flag any change. A locked booking requires the promoter's permission to alter. Keep these priorities separate from a private promise or a public announcement. Editing a plan cannot silently change either commitment.
+4. **Check feasibility as plans change.** Identify the affected date, wrestlers, booking and objective. Check double bookings, injuries, suspensions, absences, contract expiry, departures, visitor terms, title eligibility, promises, financial commitments, repeated finishes, projected staleness, an early payoff and too few weeks to build a feud. Distinguish confirmed restrictions from risks. Recheck affected plans as the week advances. Review 18 covers alternative bookings.
+5. **Revise only what the player chooses.** Allow a single edit or move, replanning the next four weeks, rebuilding the lead-up while keeping the conclusion, asking Stan to revise the whole storyline or abandoning it. Preview affected dates and remaining conflicts before applying changes. Preserve locked bookings, manual edits outside the chosen scope and completed results. Provide undo for planning edits.
+6. **Compare intentions with results.** Retain the original plan, approved revisions and what actually happened. Link played bouts to the Territory Record Book in Review 15. If a refusal changes a planned title victory into a disqualification, show what happened to the belt and the rivalry. Keep unplayed plans and backstage reasons private.
+7. **Keep planning optional.** Support weekly manual booking, partial delegation and Play Ahead without requiring a calendar entry. When an injury makes a locked match impossible, keep the intended match visible and return the decision to the promoter. Never silently replace it or run an illegal card.
 
-**Open:** Move a planned October encounter while preserving the December conclusion. Confirm conflicts are recalculated and unrelated bookings survive editing, saving and reloading.
+**Difficulty.** Easy gives detailed forecasts, warnings and suggested schedules. Normal offers estimates, calendar warnings and Stan's recommendations. Hard shows confirmed commitments and known restrictions with limited advice. Keep the player's controls and authority the same on every difficulty.
+
+**Open:** Reserve Logan vs. Keller for the December 20 Lamplight Classic main event. Move an October encounter, preserve a November interview and let Stan fill the open slots. Verify the December booking, unrelated manual edits and promise terms survive. Check an injury, an expiring deal, a changed champion, a locked conflict, preview and undo, a save and reload, delegation and Play Ahead. Compare the plan with the actual finish and confirm that week-by-week play still works without a plan.
 
 ### Review 18. Make booking conflicts into creative opportunities
 
