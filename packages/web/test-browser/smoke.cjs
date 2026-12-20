@@ -24015,6 +24015,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         }
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => document.activeElement.id === 'report-home');
+        if (!guide) {
+          await r.click('#report-home');
+          await page.evaluate(() => localStorage.setItem('payoff-list-feuds-board', JSON.stringify({ sort: 'heat', dir: -1, on: ['ended'] })));
+          await r.click('#booker-paper button:has-text("Open the feud")');
+          const target = await page.evaluate(() => document.activeElement.matches('.feud-toggle[aria-expanded=true]'));
+          check(target, 'Open the feud lands on the recommended pair with keyboard focus');
+          await page.keyboard.press('Escape');
+        }
         await r.click('#report-dismiss');
         await page.reload();
         await continueRun(page);
@@ -24044,6 +24052,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await continueRun(page);
       await page.click('#tab-inbox');
       await page.raw.click('#report-archive');
+      const dates = await page.$$eval('#report-date option', os => os.map(o => o.textContent));
+      check(dates.join('|') === 'November 24, 1952|October 27, 1952|September 29, 1952', 'Each report bears the civil date of its first working day ' + dates);
       await page.selectOption('#report-date', '0');
       const weeks = (await saved(page)).bookerMail.filter(r => !r.alert).map(r => r.week);
       const past = await page.textContent('#booker-paper article');
@@ -24074,6 +24084,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const current = await page.textContent('#booker-paper article');
       await page.keyboard.press('Escape');
       await reload(await saved(page));
+      await page.click('#tab-inbox');
+      await page.raw.click('#report-archive');
+      await page.raw.click('#booker-paper button:has-text("Review the headliner")');
+      await page.raw.waitForSelector('dialog.panel[open]');
+      await page.keyboard.press('Escape');
+      await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached' });
+      check(await page.evaluate(() => document.activeElement.id === 'report-archive'), 'Leaving the headliner decision returns to the reports in the Inbox');
       const once = await saved(page);
       once.plans = [];
       await reload(once);
@@ -24116,6 +24133,23 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       check(fit && filed && !errors.length, 'The ' + level + ' report keeps the original draw and only current links, within the office’s knowledge ' + JSON.stringify({ fit, filed, errors }));
       await ctx.close();
     }
+  }
+  // 398. The first promotion letter outlives the full weekly reports.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    const first = (await saved(page)).bookerMail[0];
+    await playAheadTo(page, 'Week 14 ');
+    await page.reload();
+    await continueRun(page);
+    await page.click('#tab-inbox');
+    await page.raw.click('#report-archive');
+    await page.selectOption('#report-date', '0');
+    const g = await saved(page);
+    check(g.bookerMail.filter(x => !x.alert).map(x => x.week).join() === '1,5,9,14' &&
+      (await page.textContent('#booker-paper article')).includes(first.notes[0].text) && !errors.length,
+      'The opening report and the three following months survive a quarter of Promotion Mode and Continue');
+    await ctx.close();
   }
   await browser.close();
   server.close();

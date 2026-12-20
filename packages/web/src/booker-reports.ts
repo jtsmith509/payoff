@@ -1,5 +1,5 @@
 /** Private, dated correspondence. Only the facts the office can give this player go on file. */
-import { calendarWeek } from '@payoff/engine';
+import { attractionOpen, calendarWeek, type WrestlerState } from '@payoff/engine';
 import { dayDate, saturdayOf } from './civil';
 import { goalMoney } from './story-goals';
 import type { Difficulty } from './save';
@@ -30,6 +30,17 @@ export interface Brief extends Letterhead {
   objective?: string;
 }
 export interface Threat { key: string; who: string[]; until: number; reason: string }
+
+export function reportPick(mail: Issue[]): Issue | undefined {
+  return mail.findLast(x => x.alert && !x.closed && !x.dismissed) ?? mail.findLast(x => !x.alert) ?? mail.at(-1);
+}
+
+/** Between Play Ahead weeks the owner view isn't available yet. Use the opening roster rules. */
+export function availableAtOpening(x: Pick<WrestlerState, 'status' | 'pendingDeparture' | 'pendingRetirement'
+  | 'suspendedWeeksLeft' | 'awayWeeksLeft' | 'attraction'>, week: number): boolean {
+  if (x.pendingDeparture || x.pendingRetirement || !attractionOpen(x.attraction, week)) return false;
+  return x.status === 'active' || (x.status === 'suspended' && !x.suspendedWeeksLeft) || (x.status === 'away' && !x.awayWeeksLeft);
+}
 
 export function reportDue(mail: readonly Issue[], week: number, takeover: boolean): boolean {
   return (takeover || calendarWeek(week).weekOfMonth === 1) && !mail.some(r => !r.alert && r.week === week);
@@ -90,28 +101,43 @@ export function issueReport(b: Brief): Issue {
 }
 
 /** A week away does not cost a future booking. A departure, or missing the date itself, does. */
-export function planThreat(plan: Plan, week: number, out: (id: string) => { reason: string; gone: boolean; returns?: number } | undefined, openKey?: string): Threat | null {
+export function planThreat(plan: Plan, week: number, out: (id: string) => { reason: string; gone: boolean; returns?: number } | undefined,
+  timing?: { minimum: number; built: number; openKey?: string }): Threat | null {
   if (!plan.headliner || plan.result?.met || plan.until < week) return null;
   for (const id of plan.who) {
     const why = out(id);
-    if (!why || (!why.gone && (why.returns ?? week + 1) <= plan.until)) continue;
+    if (!why) continue;
+    const lastStart = plan.until - (timing ? Math.max(0, timing.minimum - timing.built) : 0);
+    const returns = why.returns ?? week + 1;
+    if (!why.gone && (returns <= week || returns <= lastStart)) continue;
     const key = JSON.stringify([plan.id, plan.made, plan.until, plan.who, id]);
     // Losing the wrestler can settle the plan before the next morning's post. Don't revive a previous loss.
-    if (plan.result && (key !== openKey && (plan.result.week !== week - 1 || !why.gone))) continue;
+    if (plan.result && (key !== timing?.openKey && (plan.result.week !== week - 1 || !why.gone))) continue;
     return { key, who: plan.who, until: plan.until, reason: why.reason };
   }
   return null;
 }
 
-export function watchPlans(mail: Issue[], head: Letterhead & { level: Difficulty }, threats: Threat[]): Issue[] {
+export function watchPlans(mail: Issue[], head: Letterhead & { level: Difficulty; minimum: number }, threats: Threat[]): Issue[] {
   const next = mail.map(r => r.alert && !r.closed && !threats.some(t => t.key === r.alert) ? { ...r, closed: true } : r);
   for (const t of threats) {
-    if (next.some(r => r.alert === t.key && (!r.closed || r.week === head.week))) continue;
+    const previous = next.findIndex(r => r.alert === t.key && (!r.closed || r.week === head.week));
+    if (previous >= 0) {
+      const r = next[previous]!;
+      if (r.closed) {
+        const reopened = { ...r };
+        delete reopened.closed;
+        delete reopened.dismissed;
+        next[previous] = reopened;
+      }
+      continue;
+    }
+    const late = t.until - head.week < head.minimum;
+    const advice = head.level === 'hard' ? '' : head.level === 'easy'
+      ? late ? 'I’d look for a running feud. There’s no time to build one from scratch.' : 'I’d pick a new pair now. We’ll have less time to build the feud if we wait.'
+      : late ? 'Only a running feud can be ready in time.' : 'A new pair could carry the bill, but there’s less time to build a feud.';
     next.push({ ...bill(head), alert: t.key, notes: [{ title: 'The Classic · ' + date(t.until), to: 'plans', until: t.until,
-      text: t.reason + ' That puts our main event in doubt.' + (head.level === 'hard' ? ''
-        : t.until === head.week ? (head.level === 'easy' ? ' I’d change the bill before we open the doors.' : 'The bill goes up today.')
-        : head.level === 'easy' ? ' I’d pick a new pair now. We’ll have less time to build the feud if we wait.'
-        : ' A new pair could carry the bill, but there’s less time to build a feud.') }] });
+      text: prose(t.reason, 'That puts our main event in doubt.', advice) }] });
   }
   return next;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reportDue, issueReport, planThreat, watchPlans, activeNote, type Brief, type Issue, type Threat } from '../src/booker-reports';
+import { reportPick, availableAtOpening, reportDue, issueReport, planThreat, watchPlans, activeNote, type Brief, type Issue, type Threat } from '../src/booker-reports';
 
 const start: Brief = {
   week: 40, office: 'Port Quinlan Wrestling', from: 'Stan Colter', level: 'easy', takeover: true,
@@ -10,7 +10,7 @@ const start: Brief = {
 };
 const first = () => issueReport(start);
 const threat: Threat = { key: 'plan1', who: ['a','b'], until: 43, reason: 'Kit was released.' };
-const alert = (issues: Issue[], threats = [threat], week = 41) => watchPlans(issues, { ...start, week }, threats);
+const alert = (issues: Issue[], threats = [threat], week = 41) => watchPlans(issues, { ...start, week, minimum: 4 }, threats);
 
 describe('the booker’s private correspondence', () => {
   it('counts takeover once even at the month boundary and follows the four, four, five booking calendar', () => {
@@ -83,4 +83,45 @@ it('warns while a replacement is possible when a departure settled the plan in t
   expect(planThreat(failed, 42, () => undefined)).toBeNull();
   expect(planThreat(failed, 43, gone)).toBeNull();
   expect(planThreat({ ...failed, until: 41 }, 42, gone)).toBeNull();
+});
+
+it('respects a known return date and avoids suggesting a rebuild on the last night', () => {
+  const plan = { id: 'date', kind: 'end' as const, made: 40, who: ['a','b'], until: 43, headliner: true };
+  const away = (returns: number) => () => ({ reason: 'Kit cannot work the show.', gone: false, returns });
+  expect(planThreat(plan, 41, away(43))).toBeNull();
+  expect(planThreat(plan, 41, away(44))).toBeTruthy();
+  const urgent = watchPlans([], { ...start, level: 'standard', week: 43, minimum: 4 }, [threat]);
+  expect(urgent[0]?.notes[0]?.text).not.toMatch(/today|new pair/);
+});
+
+it('does not let a dismissed warning bury a new report', () => {
+  const file = alert([first()]);
+  file[1]!.dismissed = true;
+  const monthly = issueReport({ ...start, takeover: false, week: 44 });
+  expect(reportPick([...file, monthly])).toBe(monthly);
+  expect(reportPick(alert([first()]))?.alert).toBe('plan1');
+});
+
+it('counts departures and returns before naming a draw between weeks', () => {
+  const x = { status: 'active' as const, suspendedWeeksLeft: 0, pendingDeparture: false, pendingRetirement: false };
+  expect(availableAtOpening(x, 44)).toBe(true);
+  expect(availableAtOpening({ ...x, pendingDeparture: true }, 44)).toBe(false);
+  expect(availableAtOpening({ ...x, pendingRetirement: true }, 44)).toBe(false);
+  expect(availableAtOpening({ ...x, status: 'away', awayWeeksLeft: 0 }, 44)).toBe(true);
+  expect(availableAtOpening({ ...x, status: 'suspended', suspendedWeeksLeft: 1 }, 44)).toBe(false);
+});
+
+it('points to a running feud when there is no time to build one', () => {
+  const sent = watchPlans([], { ...start, week: 41, minimum: 4 }, [threat]);
+  expect(sent[0]?.notes[0]?.text).toContain('running feud');
+});
+
+it('uses the last possible start and reopens an undone release without another copy', () => {
+  const plan = { id: 'pair', kind: 'end' as const, made: 40, who: ['a','b'], until: 51, headliner: true };
+  const away = (returns: number) => () => ({ reason: 'Kit is out.', gone: false, returns });
+  expect(planThreat(plan, 46, away(47), { minimum: 4, built: 0 })).toBeNull();
+  expect(planThreat(plan, 47, away(48), { minimum: 4, built: 0 })).toBeTruthy();
+  expect(planThreat(plan, 47, away(48), { minimum: 4, built: 1 })).toBeNull();
+  const sent = alert([first()]), reopened = alert(alert(sent, []));
+  expect(reopened).toEqual(sent);
 });

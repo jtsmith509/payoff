@@ -3,7 +3,7 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
-import { issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
+import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
 import { renewalRoom, sumPoints } from '@payoff/engine';
@@ -4546,6 +4546,7 @@ function closePanel(): void {
   if (!panel) return;
   const back = panelOpener;
   dropPanel();
+  if (back === 'report-archive') view = 'inbox';
   focusAfter = back;
   render();
   if (!document.activeElement || document.activeElement === document.body) document.getElementById('home-title')?.focus();
@@ -8652,7 +8653,7 @@ function fileReport(): void {
   // Channel 6 opens before the first scouting estimates. Billing, sides and Star Power are already public.
   const roster = [...available].flatMap(id => {
     const x = w.wrestlers[id];
-    if (!x || (x.attraction && !attractionOpen(x.attraction, week))) return [];
+    if (!x) return [];
     return [{ id, name: nameIn(w, id), division: divOfId(id), alignment: x.alignment, starPower: x.starPower }];
   }).sort((a, b) => b.starPower - a.starPower);
   const best = roster[0];
@@ -8690,9 +8691,10 @@ function fileReport(): void {
 
 function reportRoster(): Set<string> {
   const w = game!.world;
-  const ids = deskRoster()?.available ?? new Set(w.promotion?.roster.filter(id => {
+  const desk = deskRoster();
+  const ids = new Set([...(desk?.available ?? w.promotion?.roster ?? [])].filter(id => {
     const x = w.wrestlers[id];
-    return x?.status === 'active' || (x?.status === 'suspended' && !x.suspendedWeeksLeft) || (x?.status === 'away' && !x.awayWeeksLeft);
+    return desk ? attractionOpen(x?.attraction, w.week + 1) : x && availableAtOpening(x, w.week + 1);
   }));
   for (const id of namesFor(game!.answers.owner, 'release')) ids.delete(id);
   return ids;
@@ -8706,35 +8708,41 @@ function checkHeadlinerMail(): void {
   if (rebuilding || g.verdict || !w.promotion || (!plan && !open)) return;
   const ids = reportRoster();
   const why = (id: string) => unavailableWhy(id, ids);
+  const built = plan && w.relationships.find(r => r.key === pairKeyOf(plan.who[0]!, plan.who[1]!))?.program?.weeks;
   const threat = plan && planThreat(plan, week, id => {
-    const x = w.wrestlers[id], status = why(id);
+    const x = w.wrestlers[id];
+    if (ids.has(id)) return;
+    if (x?.pendingDeparture || x?.pendingRetirement) return { gone: true, reason: nameOf(id) + ' is leaving the promotion.' };
+    const status = why(id);
     if (!status) return;
     const gone = departedOf([id], why).length > 0;
     const returns = x?.status === 'away' ? backWeek(x, w.week) ?? undefined
       : x?.status === 'suspended' ? week + x.suspendedWeeksLeft : undefined;
-    return { gone, returns, reason: nameOf(id) + ' ' + (gone ? status : 'can’t work the show') + '.' };
-  }, open?.alert);
-  const mail = watchPlans(g.bookerMail ?? [], { week, from: bookerName(), office: w.promotion.name, level: level() }, threat ? [threat] : []);
+    const line = returns && returns <= plan.until ? 'will miss the last chance to build the feud' : 'can’t work the show';
+    return { gone, returns, reason: nameOf(id) + ' ' + (gone ? status : line) + '.' };
+  }, { openKey: open?.alert, minimum: C.BLOWOFF_MIN_WEEKS, built: built ?? 0 });
+  const mail = watchPlans(g.bookerMail ?? [], { week, from: bookerName(), office: w.promotion.name,
+    level: level(), minimum: C.BLOWOFF_MIN_WEEKS }, threat ? [threat] : []);
   if (mail.length) g.bookerMail = mail;
 }
 
 function reportEntry(archive = false): HTMLElement | null {
   const mail = game!.bookerMail;
   if (!mail?.length) return null;
-  const issue = mail.findLast(x => x.alert && !x.closed) ?? mail.findLast(x => !x.alert) ?? mail.at(-1)!;
+  const issue = reportPick(mail)!;
   const urgent = issue.alert && !issue.closed && !issue.dismissed;
   const id = archive ? 'report-archive' : 'report-home';
   const read = h('button', { id, class: 'link' + (urgent ? ' urgent' : ''), 'aria-haspopup': 'dialog',
     onclick: () => showReport(read, mail, issue) },
-    urgent ? 'Urgent · ' : '', archive ? 'Booker’s reports (' + mail.length + ')' : 'Booker’s report · ' + dayDate(openDate(issue.week)));
+    urgent ? 'Urgent · ' : '', archive ? 'Booker’s reports (' + mail.length + ')' :
+      issue.dismissed || issue.closed ? 'Booker’s reports' : 'Booker’s report · ' + dayDate(openDate(issue.week)));
   return h('div', { class: 'report-entry' }, read, archive || issue.dismissed || issue.closed ? null :
     h('button', { class: 'ghost', id: 'report-dismiss', 'aria-label': 'Dismiss report', onclick: () => {
       issue.dismissed = true;
       save();
-      document.getElementById('report-dismiss')?.remove();
-      read.classList.remove('urgent');
-      read.textContent = 'Booker’s report';
-      read.focus({ preventScroll: true });
+      const entry = reportEntry()!;
+      read.parentElement?.replaceWith(entry);
+      entry.querySelector('button')?.focus({ preventScroll: true });
     } }, 'Dismiss'));
 }
 
@@ -8745,11 +8753,20 @@ function followReport(n: ReportNote, opener: HTMLElement): void {
     case 'books': openFile('books'); break;
     case 'card': openFile('card'); break;
     case 'file': dialogFor = { kind: 'wrestler', id: n.who![0]!, back: opener.id }; render(); break;
-    case 'feud':
+    case 'feud': {
+      const target = 'feud-toggle-' + n.who!.join('-');
       feudOpen = pairKey(n.who![0]!, n.who![1]!);
-      focusAfter = 'feud-toggle-' + n.who!.join('-');
       openFile('feuds');
+      if (!document.getElementById(target)) {
+        // A search or filter can hide the very pair the letter named. Keep the stored board preferences.
+        const board = listStateOf('feuds-board', 'heat', -1);
+        board.q = '';
+        board.on = [];
+        render();
+      }
+      (document.getElementById('feud-sheet-title') ?? document.getElementById(target))?.focus();
       break;
+    }
   }
 }
 
