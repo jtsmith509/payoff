@@ -54,7 +54,7 @@ export async function createProbe(name:BrowserName,privateContext=false){
   const session=privateContext?await browser.launch(name==='webkit'?{executablePath:webkit.executablePath()}:{}):undefined;
   const context=await (session?session.newContext(options):browser.launchPersistentContext(join(dir,'profile'),options))
     .catch(e=>{server.close();throw e;});
-  const page=await context.newPage();
+  let page=await context.newPage();
   await page.goto(origin);
   const call=<T>(op:string,arg?:unknown)=>page.evaluate<T>(
     '(async()=>window.call('+JSON.stringify([op,arg])+'))()');
@@ -73,6 +73,7 @@ export async function createProbe(name:BrowserName,privateContext=false){
       await call('close');
       return {...db,...permission,name,version:context.browser()?.version(),privateContext};
     },
+    async replaceTab(){await page.close();page=await context.newPage();await page.goto(origin);},
     arm:(point:Cut)=>call('arm',point),
     erase:(locator:string)=>call('erase',locator),
     async close(){await context.close();await session?.close();server.close();},

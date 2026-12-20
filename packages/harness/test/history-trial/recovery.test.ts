@@ -1,0 +1,31 @@
+import {it,expect} from 'vitest';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {variants} from '../../src/history-trial/layouts';
+import {createProbe,type BrowserName} from '../../src/history-trial/probe';
+import {exerciseRecovery} from '../../src/history-trial/faults';
+import {roundTrip,damage,profileTest} from '../../src/history-trial/transfer';
+
+const dir=mkdtempSync(join(tmpdir(),'payoff-faults-'));
+it('crashMatrixIsAtomic',async()=>{
+  for(const variant of variants){
+    expect(await exerciseRecovery({dir,variant})).toHaveLength(7);
+    await damage(dir,variant);
+  }
+},180000);
+it('returnedImportCannotEarn',()=>{
+  expect(profileTest()).toEqual({grants:1,launches:1,imports:0});
+});
+const host=process.env.TRIAL_BROWSER as BrowserName|undefined;
+it.skipIf(!host)('interrupts a real worker and moves careers in both directions',async()=>{
+  const probe=await createProbe(host!);
+  try{
+    for(const variant of variants){
+      const cuts=await exerciseRecovery({dir,variant,probe});
+      console.log(host,variant.layout,variant.interval,'tab restarts',cuts.filter(r=>r.tabRestart).length);
+      expect(cuts).toHaveLength(7);
+      expect(await roundTrip({dir,variant,probe})).toHaveLength(10);
+    }
+  }finally{await probe.close();}
+},600000);

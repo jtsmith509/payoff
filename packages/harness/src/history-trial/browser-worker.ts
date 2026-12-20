@@ -12,7 +12,8 @@ function interrupt(name:Cut){
   if(cut!==name)return;
   worker.postMessage({cut:name});
   // Hold the exact failure boundary until the parent terminates this worker.
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,120000);
+  const deadline=performance.now()+8000;
+  while(performance.now()<deadline){ /* Kill while JS is running, outside a blocking native wait. */ }
   throw Error('parent failed to interrupt');
 }
 async function open(c:TrialConfig & {transfer?:boolean}){
