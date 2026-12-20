@@ -45,7 +45,7 @@ export interface ScenarioDef {
   /** The player drafts the roster before the run starts (D135 S4). */
   readonly drafts?: boolean;
   /**
-   * The promotion's style under the style rules (D158): authored for a scenario in a written territory (Harbor City is
+   * The promotion's style under the style rules (D158): authored for a scenario in a written territory (Port Quinlan is
    * Feud-first). Absent: the player chooses it at New Game.
    */
   readonly style?: StyleChoice;
@@ -157,7 +157,7 @@ export const ROAD: ScenarioDef = {
  */
 export const FIRST: ScenarioDef = {
   id: FIRST_CHAMPION.id, title: FIRST_CHAMPION.title, badge: 'Beta scenario', era: 'The 1950s', span: 'April to June, year one',
-  premise: 'Harbor City’s never had a champion. Crown one in May. The first defense is in June.',
+  premise: 'Port Quinlan’s never had a champion. Crown one in May. The first defense is in June.',
   startLabel: `Start ${FIRST_CHAMPION.title}`,
   requirement: 'All three.',
   schedule: championSchedule({ now: FIRST_CHAMPION.startWeek }),
@@ -177,7 +177,7 @@ export const FIRST: ScenarioDef = {
   judge: judgeFirstChampion,
 };
 
-/** Wrestling on Channel 6 (D166, D172): a television pilot on Harbor City's circuit, January to September. */
+/** Wrestling on Channel 6 (D166, D172): a television pilot on Port Quinlan's circuit, January to September. */
 export const CHANNEL6: ScenarioDef = {
   id: CHANNEL_SIX.id, title: CHANNEL_SIX.title, badge: 'Beta scenario', era: 'The 1950s', span: 'January to September, year one',
   premise: 'Channel 6 wants a match and an interview every week. Give away too much and September’s gate could suffer.',
@@ -200,9 +200,9 @@ export const CHANNEL6: ScenarioDef = {
 };
 
 /**
- * The Vacant Belt (D177, the style plan's step 5b): Harbor City in spring, its champion gone to another office and the
+ * The Vacant Belt (D177, the style plan's step 5b): Port Quinlan in spring, its champion gone to another office and the
  * belt vacant after three Saturdays at falling prices. Two Saturdays to crown a champion the crowd will pay to see: a
- * reliable veteran, or a prospect worth building. The booking philosophy is the player's, Harbor City's own to start.
+ * reliable veteran, or a prospect worth building. The booking philosophy is the player's, Port Quinlan's own to start.
  */
 export const VACANT: ScenarioDef = {
   id: VACANT_BELT.id, title: VACANT_BELT.title, badge: 'Beta scenario', era: 'The 1950s', span: 'April and May, year one',
@@ -226,7 +226,7 @@ export const VACANT: ScenarioDef = {
 };
 
 /**
- * Three Saturdays (D192, docs/THREE-SATURDAYS-PLAN.md): Harbor City in early summer, and a national star's manager
+ * Three Saturdays (D192, docs/THREE-SATURDAYS-PLAN.md): Port Quinlan in early summer, and a national star's manager
  * offering three Saturdays in a row for a guarantee and a share of the gate. Decide what the territory has when he
  * leaves: money, a local star, or a second Saturday town. Judged on the Saturday after his last date.
  */
@@ -236,7 +236,7 @@ export const SATURDAYS: ScenarioDef = {
   startLabel: `Start ${THREE_SATURDAYS.title}`,
   requirement: `Any one in Week ${THREE_SATURDAYS.endWeek} · ${saturday(THREE_SATURDAYS.endWeek)}`,
   victory: [
-    `After the visitor’s cut, beat ${count(THREE_SATURDAYS.dates.length)} full Harbor City houses at the original price by at least ${money(TOUR.money)}.`,
+    `After the visitor’s cut, beat ${count(THREE_SATURDAYS.dates.length)} full Port Quinlan houses at the original price by at least ${money(TOUR.money)}.`,
     `Or have a local who faced the visitor gain at least ${TOUR.starGain} Star Power since takeover and headline the return before ${TOUR.starHouse.toLocaleString('en-US')} or more.`,
     `Or run one of the visitor’s dates in Millbrook and draw at least ${TOUR.townHouse.toLocaleString('en-US')} there on the return.`,
   ],

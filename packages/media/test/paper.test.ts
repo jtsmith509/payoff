@@ -11,7 +11,7 @@ const taken = new Set(['Al Dolan', 'Sid Sabre', 'Bob Booker', 'Walt Draper']);
 const dir: Directory = {
   townName: (id) => ({ 'T-A': 'Millbrook' } as Record<string, string>)[id] ?? id,
   officeOf: (id) => (id === 'X1' ? 'the Lakeshore office' : undefined),
-  office: { name: 'Harbor City Wrestling', town: 'Harbor City', building: 'the Armory' },
+  office: { name: 'Port Quinlan Wrestling', town: 'Port Quinlan', building: 'the Armory' },
   buildingOf: () => 'the Millbrook Arena',
   taken,
 };
@@ -88,7 +88,7 @@ describe('each claim on its paper', () => {
       if (p.kind !== 'memo') throw new Error(`${k}: ${p.kind}`);
       expect(p.fromName, k).toBe('Bob Booker');
       expect(p.to, k).toBe('The Boss');
-      expect(p.office, k).toBe('Harbor City Wrestling');
+      expect(p.office, k).toBe('Port Quinlan Wrestling');
       expect(p.initial, k).toBe('B');
       expect(p.paragraphs.length, k).toBeGreaterThan(0);
       expect(p.re.length, k).toBeGreaterThan(0);
@@ -139,7 +139,7 @@ describe('the same paper every time', () => {
     expect(madeUpName('x', new Set())).toBe(madeUpName('x', new Set()));
   });
   it('a rival office\'s town is never one of the game\'s towns', () => {
-    const GAME = ['Harbor City', 'Millbrook', 'Cedar Falls', 'Fairview', 'Lone Pine', 'Port Adair'];
+    const GAME = ['Port Quinlan', 'Millbrook', 'Cedar Falls', 'Fairview', 'Lone Pine', 'Port Adair'];
     for (let k = 0; k < 60; k++) {
       const first = rivalTown(`o${k}`, new Set());
       expect(GAME).not.toContain(first);
@@ -201,7 +201,7 @@ describe('isPaper', () => {
 });
 
 describe('the wire (D205): a rival office wires the news of a jump', () => {
-  const GAME = new Set(['Harbor City', 'Millbrook', 'Cedar Falls', 'Fairview', 'Lone Pine', 'Port Adair']);
+  const GAME = new Set(['Port Quinlan', 'Millbrook', 'Cedar Falls', 'Fairview', 'Lone Pine', 'Port Adair']);
   const wired = item({ channel: 'telegram', claim: 'jumped', sender: 'X1', subjects: ['S'], deliveredDay: null, deliveredPhase: 'start_of_week', content: { wrestlerId: 'S', office: 'the Lakeshore office', promoter: 'Walt Draper', officeId: 'X1', age: 34 } });
   it('is a telegram in capitals with STOP, naming him, signed by the promoter of that office', () => {
     const p = renderItem(wired, { ...dir, gameTowns: GAME });
@@ -211,7 +211,7 @@ describe('the wire (D205): a rival office wires the news of a jump', () => {
     for (const s of p.strips) { expect(s).toBe(s.toUpperCase()); expect(s).toMatch(/ STOP$/); }
     expect(p.strips.join(' ')).toContain('SID SABRE');
     expect(p.signed).toBe('WALT DRAPER LAKESHORE OFFICE');
-    expect(p.to).toBe('HARBOR CITY WRESTLING HARBOR CITY');
+    expect(p.to).toBe('PORT QUINLAN WRESTLING PORT QUINLAN');
     const town = /=(.+?) \d+ \d{3,4}[AP]=$/.exec(p.routing)?.[1];
     expect(town).toBeTruthy();
     for (const g of GAME) expect(town).not.toBe(g.toUpperCase());

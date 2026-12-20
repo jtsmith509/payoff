@@ -14,13 +14,13 @@
  * owner's hire is read against Mixed's on the same view.
  *
  * The circuit's crowds (step 4, the Smart grade) are played as one more arm, Harbor: Feud-first and Mixed as a new run
- * starts them (`withStyle`), with Harbor City mark-leaning and Millbrook smart. Against the Feud-first arm (the same
+ * starts them (`withStyle`), with Port Quinlan mark-leaning and Millbrook smart. Against the Feud-first arm (the same
  * style, every town ordinary) it reads what the crowds' tastes do to each town's buzz, and how soon the difference shows.
  *
  * Gates (the plan's): parity (Balanced and Mixed under the style rules play byte for byte as the legacy rules); style is felt
  * (each style changes something in at least FELT of the weeks it can act in); every change is explained; no style is a
  * trap (D135: year-one folds ≤ 2%, median closing cash ≥ $100,000, p10 lowest cash ≥ $25,000, Prestige ≥ 90% of
- * Balanced's); crowd taste is learnable (Millbrook's buzz lower and Harbor City's higher than without their tastes over
+ * Balanced's); crowd taste is learnable (Millbrook's buzz lower and Port Quinlan's higher than without their tastes over
  * year one, and Millbrook's finishes cost at least LEARN_RATIO of an ordinary town's within its first LEARN_VISITS shows).
  *
  *   pnpm sim style --seeds 1-40 [--years 2] [--out out/style]
@@ -67,7 +67,7 @@ export interface StyleRun {
   hires: number; hiresChanged: number; hireAge: number;
   /** Mean weekly pay in the second year (dollars); wrestlers who arrived during the run and are on the roster at its end, and their mean Star Power. */
   payY2: number; arrivals: number; arrivalsStar: number;
-  /** Year one's mean buzz in Harbor City, Millbrook and Fairview (the crowd-taste arms are read against each other). */
+  /** Year one's mean buzz in Port Quinlan, Millbrook and Fairview (the crowd-taste arms are read against each other). */
   buzzA: number; buzzB: number; buzzC: number;
   /** Over Millbrook's first LEARN_VISITS shows: what its finishes cost its buzz over what the same finishes would cost an ordinary town (NaN without a screwy finish). */
   earlyRatio: number;
@@ -273,8 +273,8 @@ export function renderStyleReport(runs: readonly StyleRun[], seeds: readonly num
     const same = bal.filter((r, i) => r.eventsHash === legacy[i]!.eventsHash).length;
     gates.push([`${world}: Balanced and Mixed under the style rules play as the legacy rules`, 'every seed', `${same} of ${bal.length}`, same === bal.length]);
   }
-  L.push('', '## Crowd taste (step 4)', '', `The Harbor arm is Feud-first and Mixed with the circuit's crowds (Harbor City Smart ${CIRCUIT_TASTE[MARK_TOWN]}, Millbrook Smart ${CIRCUIT_TASTE[SMART_TOWN]}, the others ordinary), read against the Feud-first arm on the same seeds. Year one's mean buzz by town (medians across seeds; the paired gap is Harbor's minus Feud-first's, seed by seed), and over Millbrook's first ${LEARN_VISITS} shows what its finishes cost against an ordinary town's for the same cards.`, '');
-  L.push('| World | Arm | Harbor City buzz | Millbrook buzz | Fairview buzz | Millbrook\'s early cost against an ordinary town |', '|---|---|---|---|---|---|');
+  L.push('', '## Crowd taste (step 4)', '', `The Harbor arm is Feud-first and Mixed with the circuit's crowds (Port Quinlan Smart ${CIRCUIT_TASTE[MARK_TOWN]}, Millbrook Smart ${CIRCUIT_TASTE[SMART_TOWN]}, the others ordinary), read against the Feud-first arm on the same seeds. Year one's mean buzz by town (medians across seeds; the paired gap is Harbor's minus Feud-first's, seed by seed), and over Millbrook's first ${LEARN_VISITS} shows what its finishes cost against an ordinary town's for the same cards.`, '');
+  L.push('| World | Arm | Port Quinlan buzz | Millbrook buzz | Fairview buzz | Millbrook\'s early cost against an ordinary town |', '|---|---|---|---|---|---|');
   for (const world of ['stock', 'sandbox'] as const) {
     for (const arm of ['feud', 'harbor'] as const) {
       const rs = of(world, arm), ratios = rs.map((r) => r.earlyRatio).filter(Number.isFinite);
@@ -284,7 +284,7 @@ export function renderStyleReport(runs: readonly StyleRun[], seeds: readonly num
     const gap = (k: 'buzzA' | 'buzzB' | 'buzzC') => median(harbor.map((r, i) => r[k] - feud[i]![k]));
     L.push(`| ${world} | paired gap | ${gap('buzzA') >= 0 ? '+' : ''}${gap('buzzA').toFixed(3)} | ${gap('buzzB') >= 0 ? '+' : ''}${gap('buzzB').toFixed(3)} | ${gap('buzzC') >= 0 ? '+' : ''}${gap('buzzC').toFixed(3)} | |`);
     gates.push([`${world}: Millbrook's smart crowd leaves it less buzz than an ordinary crowd would, year one`, 'paired gap ≤ −0.010', gap('buzzB').toFixed(3), gap('buzzB') <= -0.01]);
-    gates.push([`${world}: Harbor City's mark-leaning crowd leaves it more buzz, year one`, 'paired gap ≥ +0.005', gap('buzzA').toFixed(3), gap('buzzA') >= 0.005]);
+    gates.push([`${world}: Port Quinlan's mark-leaning crowd leaves it more buzz, year one`, 'paired gap ≥ +0.005', gap('buzzA').toFixed(3), gap('buzzA') >= 0.005]);
     const learned = harbor.filter((r) => r.earlyRatio >= LEARN_RATIO).length / harbor.length;
     gates.push([`${world}: Millbrook's finishes cost ≥ ${LEARN_RATIO}× an ordinary town's within its first ${LEARN_VISITS} shows`, `≥ ${pct(LEARN_SHARE)} of seeds`, pct(learned), learned >= LEARN_SHARE]);
   }

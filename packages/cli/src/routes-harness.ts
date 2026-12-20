@@ -9,7 +9,7 @@
  * blown it off by then, the rest is laid out again to the next one (the route kept). Laid-out beats replace the winner
  * and finish of the AI's bout for the pair (never a title match); its slot, length and blowoff stay the AI's.
  *
- * Two worlds: Road to December from the takeover (week 40, with the premise rules and Harbor City's style) to the
+ * Two worlds: Road to December from the takeover (week 40, with the premise rules and Port Quinlan's style) to the
  * Classic, judged as the scenario is; and the stock world for a year under the same rules.
  *
  * Read from the events: each program's weekly results (one a week, the pair's first bout), its longest run of the same

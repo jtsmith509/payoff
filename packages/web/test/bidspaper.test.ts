@@ -11,17 +11,17 @@ import { accountantRows, bidsLetters, choiceLetters, counterLetter, listings, LO
 const C = loadPinnedConstants();
 const { world } = BIDS.start(3, C, undefined, { economy: { version: 1 }, style: BIDS.style!, presence: true, moves: true });
 const bids = world.bids!;
-const ctx: LetterContext = { saturday: (wk) => `Saturday of week ${wk}`, monday: (wk) => `Monday of week ${wk}`, town: (id) => id, term: (o, t) => offerTerms(bids, o).counters.find((c) => c.id === t)?.label ?? t, local: 'Channel 6', localCall: 'WXYZ', to: { name: 'Harbor City Wrestling', building: 'the Armory', town: 'Harbor City' }, taken: new Set() };
+const ctx: LetterContext = { saturday: (wk) => `Saturday of week ${wk}`, monday: (wk) => `Monday of week ${wk}`, town: (id) => id, term: (o, t) => offerTerms(bids, o).counters.find((c) => c.id === t)?.label ?? t, local: 'Channel 6', localCall: 'WXYZ', to: { name: 'Port Quinlan Wrestling', building: 'the Armory', town: 'Port Quinlan' }, taken: new Set() };
 
 describe('The Television Bids on paper', () => {
   it('writes each offer letter from its terms', () => {
     const ch = offerLetter(bids, 'challenger', ctx), nw = offerLetter(bids, 'network', ctx);
     expect(ch).toMatchObject({ id: 'bids-offer-challenger', week: 40, channel: 'tv_letter', masthead: 'The Keystone Television Network' });
-    expect(ch.body).toContain('a full hour, Saturday 7:00–8:00 p.m., for two bouts and an interview, on our three stations: WHQZ Harbor City, WMBK Millbrook and WFVT Fairview.');
+    expect(ch.body).toContain('a full hour, Saturday 7:00–8:00 p.m., for two bouts and an interview, on our three stations: WHQZ Port Quinlan, WMBK Millbrook and WFVT Fairview.');
     expect(ch.body).toContain('We guarantee 26 weeks at $1,100 a week');
     expect(ch.body).toContain('one point (a fourth station, in Cedar Falls, or a fee of $1,350 a week)');
     expect(ch.body).toMatch(/answer by Saturday of week 41\.$/);
-    expect(nw.body).toContain('a half-hour, Saturday 11:00–11:30 p.m., for one bout and an interview, on our twelve stations: WZHC Harbor City, WPAJ Port Adair and ten more stations in cities where you have never run.');
+    expect(nw.body).toContain('a half-hour, Saturday 11:00–11:30 p.m., for one bout and an interview, on our twelve stations: WZHC Port Quinlan, WPAJ Port Adair and ten more stations in cities where you have never run.');
   });
   it('each letter is on its sender\'s letterhead, signed, dated, in the words of 1952 (Parking lot 73)', () => {
     const b: BidsState = { ...bids, counter: { offer: 'network', term: 'slot', week: 40, bar: 22.5, score: 20, agreed: false }, chosen: { offer: 'challenger', week: 41, answered: true } };
@@ -70,9 +70,9 @@ describe('The Television Bids on paper', () => {
   });
   it('lists the show in its slot among the evening\'s programmes', () => {
     expect([slotStart('Saturday 7:00–8:00 p.m.'), slotStart('Saturday 11:00–11:30 p.m.'), slotStart('evening')]).toEqual([19 * 60, 23 * 60, null]);
-    const hour = listings({ start: 19 * 60, minutes: 60 }, { title: 'Wrestling', note: 'from Harbor City' });
+    const hour = listings({ start: 19 * 60, minutes: 60 }, { title: 'Wrestling', note: 'from Port Quinlan' });
     const ours = hour.filter((r) => r.ours);
-    expect(ours).toEqual([{ start: 1140, time: '7:00', title: 'Wrestling', note: 'from Harbor City', ours: true }]);
+    expect(ours).toEqual([{ start: 1140, time: '7:00', title: 'Wrestling', note: 'from Port Quinlan', ours: true }]);
     // The hour pushes out the half-hours it covers, and the evening keeps its order.
     expect(hour.map((r) => r.time)).toEqual(['6:00', '6:15', '6:30', '7:00', '8:00', '9:00', '9:30', '10:00', '11:00', '11:15', '11:30']);
     const local = listings(LOCAL_SLOT, { title: 'Wrestling', note: '' });

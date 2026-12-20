@@ -52,7 +52,7 @@ describe('the Books\' long lists (Version 228)', () => {
   });
   it('short names', () => {
     expect(shortName('Channel 6', 'TV')).toBe('Channel 6');
-    expect(shortName('Harbor City Heavyweight Championship', 'Title')).toBe('Title');
+    expect(shortName('Port Quinlan Heavyweight Championship', 'Title')).toBe('Title');
   });
   it('jump names', () => expect(JUMP_NAMES).toEqual({ 'books-visits': 'Returns', 'books-money': 'Accounts', 'books-crowds': 'Crowds', 'books-tv': 'TV', 'books-draws': 'Draws', 'books-records': 'Records', 'books-title': 'Title', 'books-years': 'Years' }));
   it('the current section is the last whose top is at or above the line', () => {

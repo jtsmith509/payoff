@@ -35,22 +35,41 @@ export interface BrandPreset {
   readonly secondary: string;
 }
 
-/** The authored profile for the standard loop's promotion, Harbor City Wrestling (D128 H1). */
+export const HOME_TOWN = STANDARD_LOOP[0]!.name;
+export const HOME_PROMOTION = `${HOME_TOWN} Wrestling`;
+
+function labels(town: string, shortName: string, circuitName: string) {
+  return {
+    shortName, circuitName,
+    tagline: `Promoting wrestling on ${circuitName} since 1946.`,
+    history: `${shortName} made its name on weeknight cards in five towns. In the smaller halls, the same fans sit ringside every week and remember who cheated whom. ${town} gets the big Saturday cards, and the Lamplight Classic is where the promotion settles its biggest score of the year.`,
+    tentpoleName: `${town} Lamplight Classic`,
+  };
+}
+
+/** Keep the profile identifier and colour preset stable for earlier worlds (D128, I383). */
 export const HARBOR_CITY_PROFILE: PromotionProfile = Object.freeze({
-  shortName: 'HCW',
+  ...labels(HOME_TOWN, 'PQW', 'the Tidewater Circuit'),
   founded: 1946,
   homeTownId: STANDARD_LOOP[0]!.id,
-  tagline: 'Promoting wrestling on the Harbor Circuit since 1946.',
-  history: 'HCW made its name on weeknight cards in five towns. In the smaller halls, the same fans sit ringside every week and remember who cheated whom. Harbor City gets the big Saturday cards, and the Lamplight Classic is where the promotion settles its biggest score of the year.',
   bookingIdentity: 'Long-running grudges and big Saturday rematches',
   brand: Object.freeze({ id: 'harbor', label: 'navy and oxblood', primary: '#1f3a5f', secondary: '#7a2430' }),
-  circuitName: 'the Harbor Circuit',
-  tentpoleName: 'Harbor City Lamplight Classic',
 });
 
-/** A promotion's profile; a world made before profiles existed gets the standard loop's (D128: older saves). */
+const old = labels('Harbor City', 'HCW', 'the Harbor Circuit');
+const fields = Object.keys(old) as (keyof typeof old)[];
+
+/** Replace only authored defaults, including the Winter Classic from before I146. */
 export function promotionProfile(p: Pick<Promotion, 'profile'> | null | undefined): PromotionProfile {
   const pr = p?.profile ?? HARBOR_CITY_PROFILE;
-  // The tentpole was the "Winter Classic" until I146; a world saved before then reads with the new name.
-  return pr.tentpoleName === 'Harbor City Winter Classic' ? { ...pr, tentpoleName: HARBOR_CITY_PROFILE.tentpoleName, history: pr.history.replace('the Winter Classic', 'the Lamplight Classic') } : pr;
+  if (pr === HARBOR_CITY_PROFILE) return pr;
+  const changed: Partial<typeof old> = {};
+  for (const key of fields) if (pr[key] === old[key]) changed[key] = HARBOR_CITY_PROFILE[key];
+  if (pr.tentpoleName === 'Harbor City Winter Classic') {
+    changed.tentpoleName = HARBOR_CITY_PROFILE.tentpoleName;
+    if ([old.history, HARBOR_CITY_PROFILE.history].some(h => pr.history === h.replace('the Lamplight Classic', 'the Winter Classic'))) {
+      changed.history = HARBOR_CITY_PROFILE.history;
+    }
+  }
+  return Object.keys(changed).length ? { ...pr, ...changed } : pr;
 }

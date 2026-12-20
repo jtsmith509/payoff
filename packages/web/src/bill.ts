@@ -5,7 +5,7 @@
  * attractions, never results, finishes or forecasts. A substitution on the night leaves the bill as it was and shows as
  * a change of bill beside it. Pure: no DOM or storage, tested directly.
  */
-import { STIPULATION_RULES, type MatchBooking } from '@payoff/engine';
+import { HOME_TOWN, STIPULATION_RULES, type MatchBooking } from '@payoff/engine';
 import type { WeekReport } from './report';
 import { isoDay, saturdayOf } from './civil';
 
@@ -13,11 +13,11 @@ import { isoDay, saturdayOf } from './civil';
 export interface Venue { name: string; street: string; bell: string; doors: string }
 
 /**
- * The Harbor Circuit's five buildings (I202): the town's one venue, with the street a fan would look for and when the
+ * The Tidewater Circuit's five buildings (I202): the town's one venue, with the street a fan would look for and when the
  * doors open and the first bout starts. Any other town gets a plain auditorium on Main Street.
  */
 export const VENUES: Readonly<Record<string, Venue>> = Object.freeze({
-  'T-A': { name: 'Harbor City Memorial Hall', street: 'Water Street at Pier Road', bell: '8:30 P.M.', doors: '7:30' },
+  'T-A': { name: `${HOME_TOWN} Memorial Hall`, street: 'Water Street at Pier Road', bell: '8:30 P.M.', doors: '7:30' },
   'T-B': { name: 'Millbrook Armory', street: 'Mill Street and Canal', bell: '8:30 P.M.', doors: '7:30' },
   'T-C': { name: 'Fairview Sports Arena', street: 'Route 9, east of the fairgrounds', bell: '8:30 P.M.', doors: '7:30' },
   'T-D': { name: 'Cedar Falls Legion Hall', street: 'Main and Third', bell: '8:15 P.M.', doors: '7:15' },
@@ -30,7 +30,7 @@ export interface BillBout {
   /** The card's match ID, to set the night's actual bout beside it. */
   id: string;
   a: string; b: string; ids: [string, string];
-  /** "FOR THE HARBOR CITY HEAVYWEIGHT CHAMPIONSHIP" */
+  /** "FOR THE PORT QUINLAN HEAVYWEIGHT CHAMPIONSHIP" */
   title?: string;
   /** "STEEL CAGE" */
   stip?: string;

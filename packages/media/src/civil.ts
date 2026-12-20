@@ -1,6 +1,6 @@
 /**
  * The civil calendar under the simulation's weeks (I202). The simulation counts 52 weeks a year in months of 4, 4 and 5
- * weeks; the printed pieces and the desk give each night a real date. Year 1 is 1952 in both scenarios (Harbor City
+ * weeks; the printed pieces and the desk give each night a real date. Year 1 is 1952 in both scenarios (Port Quinlan
  * Wrestling was founded in 1946), and each simulation year opens on the Monday on or before January 1 that year, so
  * every week keeps its weekday and every big Saturday (the fourth week of its month) falls in the month the game calls
  * it, in every year (any opening Monday from December 11 to January 3 would; this one keeps New Year's in week 1). The

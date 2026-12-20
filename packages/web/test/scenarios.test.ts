@@ -22,7 +22,7 @@ describe('the scenario registry and the calendar dates', () => {
     expect(scenarioDef('nope')).toBeUndefined();
     expect(ROAD).toMatchObject({ goals: 'verdict', firstWeek: 40, guide: true });
   });
-  it('registers the Vacant Belt (D177): Harbor City in April with its belt vacant, the style the player\'s, Harbor City\'s to start', () => {
+  it('registers the Vacant Belt (D177): Port Quinlan in April with its belt vacant, the style the player\'s, Port Quinlan\'s to start', () => {
     const a = VACANT.start(2, C, undefined, { economy: { version: 1 }, style: VACANT.defaultStyle! });
     expect(a.world.week).toBe(13);
     expect(a.world.promotion!.title!.holder).toBeNull();
@@ -32,7 +32,7 @@ describe('the scenario registry and the calendar dates', () => {
     expect(VACANT.horizon(a.scenario, 14)).toBe(21);
     expect(VACANT.over(a.scenario, { ...a.world, week: 21 })).toBe(true);
   });
-  it('registers Three Saturdays (D192): Harbor City before week 23 with the visiting star, judged the Saturday after his last date', () => {
+  it('registers Three Saturdays (D192): Port Quinlan before week 23 with the visiting star, judged the Saturday after his last date', () => {
     const a = SATURDAYS.start(2, C, undefined, { economy: { version: 1 }, style: SATURDAYS.defaultStyle! });
     expect(a.world.week).toBe(22);
     expect(a.scenario).toMatchObject({ id: 'three-saturdays', startWeek: 23, endWeek: 28 });
@@ -225,8 +225,8 @@ describe('the save identity (D135 S1)', () => {
 /** A week's report, made up: one loop night and, in a big-show week, Saturday. */
 function rep(week: number, o: Partial<WeekReport> = {}): WeekReport {
   const m = (a: string, b: string, official: number | null, blowoff = false) => ({ slot: 'main', a, b, winner: a, finish: 'clean', minutes: 15, blowoff, critic: official, official, broken: false });
-  const nights = [{ day: 'Mon', town: 'Harbor City', kind: 'loop', attendance: 1000 + week, capacity: 2000, gate: 50000, matches: [m('A', 'B', 2.5), m('C', 'D', null)] }];
-  if (week % 52 === 51) nights.push({ day: 'Sat', town: 'Harbor City', kind: 'tentpole', attendance: 4000, capacity: 4500, gate: 300000, matches: [m('E', 'F', 3), m('G', 'H', 4.25, true)] });
+  const nights = [{ day: 'Mon', town: 'Port Quinlan', kind: 'loop', attendance: 1000 + week, capacity: 2000, gate: 50000, matches: [m('A', 'B', 2.5), m('C', 'D', null)] }];
+  if (week % 52 === 51) nights.push({ day: 'Sat', town: 'Port Quinlan', kind: 'tentpole', attendance: 4000, capacity: 4500, gate: 300000, matches: [m('E', 'F', 3), m('G', 'H', 4.25, true)] });
   return { week, label: `week ${week}`, nights, cancelled: [], cashBefore: week * 100, cashAfter: week * 100 + 50, budget: null, folded: false, items: [], feudsEnded: [], ...o };
 }
 
@@ -350,7 +350,7 @@ describe('the year\'s facts and the year-end checkpoint (D135 S1)', () => {
     expect(w.history.at(-1)!.shows.some((x) => x.kind !== 'loop' && x.townId === 'T-M')).toBe(true);
   });
   it('continues a genuine 0.54.0 Television Bids save with Saturday\'s own price committed before the Classic (the 0.54.0 review)', () => {
-    // Recorded from the 0.54.0 page: the network with Port Adair in week 44 at its own $1.75 (the road $2.00), Harbor City's
+    // Recorded from the 0.54.0 page: the network with Port Adair in week 44 at its own $1.75 (the road $2.00), Port Quinlan's
     // week-47 Saturday back at the road's, and $2.50 set for the Classic in week 50 (the road $2.25). Check 138 plays it.
     const raw = JSON.parse(readFileSync(new URL('./fixtures/tv-bids-0.54.0-classic.json', import.meta.url), 'utf8')) as Record<string, unknown> & { world: World & Record<string, unknown> };
     expect(raw.engine).toBe('0.54.0');
@@ -497,7 +497,7 @@ describe('New Game, copy release 2', () => {
     const stories = [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS];
     expect(stories.map((story) => story.premise)).toEqual([
       'The Lamplight Classic is in December. You need a feud that can fill the hall.',
-      'Harbor City’s never had a champion. Crown one in May. The first defense is in June.',
+      'Port Quinlan’s never had a champion. Crown one in May. The first defense is in June.',
       'Channel 6 wants a match and an interview every week. Give away too much and September’s gate could suffer.',
       'Your champion left for another promotion. You’ve been cutting ticket prices to fill the hall. Who can bring the gate back up?',
       'A national star has three Saturdays free. Who’ll draw a crowd on the fourth?',

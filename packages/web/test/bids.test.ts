@@ -94,7 +94,7 @@ describe('The Television Bids at the Office', () => {
   it('says each letter\'s reach and money', () => {
     const ch = offerTerms(bids, 'challenger'), nw = offerTerms(bids, 'network');
     expect(reachWord(0.9)).toBe('strong');
-    expect(reachText(reachOf(ch), world.towns)).toMatch(/^Harbor City strong, Millbrook strong, Fairview strong/);
+    expect(reachText(reachOf(ch), world.towns)).toMatch(/^Port Quinlan strong, Millbrook strong, Fairview strong/);
     expect(reachText(reachOf(nw), [...world.towns, market])).toContain(`${market.name} strong`);
     // The new market apart from the circuit (backlog 67): the late half-hour reaches it, so its Saturday; the hour doesn't.
     expect(reachText(reachOf(nw), world.towns)).not.toContain(market.name);

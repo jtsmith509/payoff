@@ -15,9 +15,9 @@ describe('the front end (BACKLOG 94 pass 1)', () => {
     }
   });
   it('names what Continue resumes', () => {
-    expect(continueLine('Harbor City Wrestling', 'Week 40, 1952', false)).toBe('Harbor City Wrestling · Week 40, 1952');
-    expect(continueLine('Harbor City Wrestling', 'Week 52, 1952', true)).toBe('Harbor City Wrestling · the final paper');
-    expect(continueLine('Harbor City Wrestling', null, false)).toBe('Harbor City Wrestling');
+    expect(continueLine('Port Quinlan Wrestling', 'Week 40, 1952', false)).toBe('Port Quinlan Wrestling · Week 40, 1952');
+    expect(continueLine('Port Quinlan Wrestling', 'Week 52, 1952', true)).toBe('Port Quinlan Wrestling · the final paper');
+    expect(continueLine('Port Quinlan Wrestling', null, false)).toBe('Port Quinlan Wrestling');
   });
   it('lists this career\'s saves, newest first, slots only', () => {
     const s = [
@@ -29,9 +29,9 @@ describe('the front end (BACKLOG 94 pass 1)', () => {
     expect(careerSaves(s, null)).toEqual([]);
   });
   it('keeps a slot\'s name unless a new one was typed', () => {
-    expect(keptName('Before the Classic', 'HCW — Week 40, 1952', 'HCW — Week 40, 1952')).toBe('Before the Classic');
-    expect(keptName('Before the Classic', '  Opening week ', 'HCW — Week 40, 1952')).toBe('Opening week');
-    expect(keptName('Before the Classic', '   ', 'HCW — Week 40, 1952')).toBe('Before the Classic');
+    expect(keptName('Before the Classic', 'PQW — Week 40, 1952', 'PQW — Week 40, 1952')).toBe('Before the Classic');
+    expect(keptName('Before the Classic', '  Opening week ', 'PQW — Week 40, 1952')).toBe('Opening week');
+    expect(keptName('Before the Classic', '   ', 'PQW — Week 40, 1952')).toBe('Before the Classic');
   });
   it('moves between tabs, wrapping', () => {
     expect(tabStep('ArrowRight', 3, 4)).toBe(0);

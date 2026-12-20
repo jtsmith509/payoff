@@ -73,7 +73,7 @@ describe('frameModel', () => {
 const fighter = (id: string, name: string, side: string) => ({ id, name, side, style: 'Brawler' });
 const hf: HubFacts = {
   step: 'cards', call: 'open', started: false, owedTitle: null,
-  night: { kind: 'big', label: 'Saturday night', date: 'Oct. 4', town: 'Harbor City', seats: 4000 },
+  night: { kind: 'big', label: 'Saturday night', date: 'Oct. 4', town: 'Port Quinlan', seats: 4000 },
   pair: [fighter('c', 'Condor', 'Heel'), fighter('t', 'Tully', 'Face')],
   heat: { text: '1.56', arrow: '▲', pct: 28 }, price: '$1.75', house: null, take: null, road: { kind: 'range', lo: 2754, hi: 3100, nights: 4 }, classic: null,
   called: null, bookerName: 'Stan', goal: null, plannedEnd: null,
@@ -123,7 +123,7 @@ describe('hubModel', () => {
     expect(big({ pairBy: 'booker', night: loop }).night).toBe("Stan's pick · Mon–Fri · 5 towns");
     expect(big({ pairBy: 'booker', bookerName: 'Stan Colter', night: loop }).night).toBe("Stan's pick · Mon–Fri · 5 towns");
     expect(big({ pairBy: 'booker', night: { ...loop, towns: 1 } }).night).toBe("Stan's pick · Mon–Fri · 1 town");
-    expect(big({ pairBy: 'booker' }).night).toBe("Stan's pick · Saturday night · Oct. 4 · Harbor City · 4,000 seats");
+    expect(big({ pairBy: 'booker' }).night).toBe("Stan's pick · Saturday night · Oct. 4 · Port Quinlan · 4,000 seats");
     expect(big({ pairBy: 'editing', call: 'building', night: loop }).night).toBe('Editing · Mon–Fri · 5 towns');
     expect(big({ pairBy: 'locked', call: 'building', night: loop }).night).toBe('Locked · Mon–Fri · 5 towns');
     expect(big({ pairBy: null, call: 'called', night: loop }).night).toBe('Mon–Fri · 5 towns');
@@ -160,8 +160,8 @@ describe('hubModel', () => {
     expect(st({ step: 'run', call: 'mine' })).toBe('mine');
   });
   it('the night: a Saturday, the Classic, or the loop (B4)', () => {
-    expect(big({}).night).toBe('Saturday night · Oct. 4 · Harbor City · 4,000 seats');
-    expect(big({ night: { kind: 'tentpole', label: 'The Lamplight Classic', date: 'Dec. 20', town: 'Harbor City', seats: null } }).night).toBe('The Lamplight Classic · Dec. 20 · Harbor City');
+    expect(big({}).night).toBe('Saturday night · Oct. 4 · Port Quinlan · 4,000 seats');
+    expect(big({ night: { kind: 'tentpole', label: 'The Lamplight Classic', date: 'Dec. 20', town: 'Port Quinlan', seats: null } }).night).toBe('The Lamplight Classic · Dec. 20 · Port Quinlan');
     expect(big({ night: { kind: 'loop', days: 'Mon–Fri', towns: 5 } }).night).toBe('Mon–Fri · 5 towns');
     expect(big({ night: null }).night).toBeNull();
   });
@@ -208,7 +208,7 @@ describe('hubModel', () => {
     expect(b.chips.find((c) => c.key === 'crowd')).toEqual({ key: 'crowd', label: 'Forecast', value: 'A smaller draw than his card' });
   });
   it('the Classic: its seats and the gate at a sellout, no house estimate (the 0.66.0 playtest (proposal A))', () => {
-    const b = big({ night: { kind: 'tentpole', label: 'The Lamplight Classic', date: 'Dec. 20', town: 'Harbor City', seats: 4000 },
+    const b = big({ night: { kind: 'tentpole', label: 'The Lamplight Classic', date: 'Dec. 20', town: 'Port Quinlan', seats: 4000 },
       classic: { seats: '4,000 seats', take: '$7,000 at a sellout' }, house: '3,500–4,000 of 4,000', take: '$10,500–$12,000' });
     expect(b.chips.map((c) => [c.key, c.label, c.value])).toEqual([
       ['heat', 'Heat', '1.56'], ['price', 'Tickets', '$1.75'], ['seats', 'Seats', '4,000 seats'],
@@ -222,9 +222,9 @@ describe('hubModel', () => {
     expect(hubModel(hf, []).tiles.map((t) => t.kind)).toEqual(['star', 'feud', 'gate', 'date', 'courier']);
   });
   it('an unopened letter takes the Hottest feud tile\'s place', () => {
-    const m = hubModel({ ...hf, letter: { from: 'Stan', heading: 'A belt for Harbor City?' } }, []);
+    const m = hubModel({ ...hf, letter: { from: 'Stan', heading: 'A belt for Port Quinlan?' } }, []);
     expect(m.tiles.map((t) => t.kind)).toEqual(['star', 'letter', 'gate', 'date', 'courier']);
-    expect(m.tiles[1]).toMatchObject({ kind: 'letter', from: 'Stan', heading: 'A belt for Harbor City?' });
+    expect(m.tiles[1]).toMatchObject({ kind: 'letter', from: 'Stan', heading: 'A belt for Port Quinlan?' });
     expect(hubModel({ ...hf, letter: null }, []).tiles.map((t) => t.kind)).toEqual(['star', 'feud', 'gate', 'date', 'courier']);
   });
   it('a scenario goal replaces the date tile', () => {

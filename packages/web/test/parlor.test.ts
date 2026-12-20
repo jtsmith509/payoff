@@ -5,7 +5,7 @@ import { fakeSource } from './scene-fixture';
 
 type Ep = NonNullable<WeekTv['episode']>;
 const episode = (interview: string | null): Ep => ({
-  day: 'Tue', town: 'Harbor City', pickedBy: 'owner', bout: null, interview: interview ? { name: interview, talk: 60 } : null,
+  day: 'Tue', town: 'Port Quinlan', pickedBy: 'owner', bout: null, interview: interview ? { name: interview, talk: 60 } : null,
   audience: 5, production: 400, rights: 600,
 });
 const wk = (week: number, ep: Ep | null, slot?: string) => ({ week, tv: { station: 'Channel 6', ...(slot ? { slot } : {}), ...(ep ? { episode: ep } : {}) } });
@@ -46,7 +46,7 @@ describe('the couple at home (the Regulars, spec §2)', () => {
     const card = parlorSvg({ scene, station: 'Channel 6', portrait: null });
     expect(card).toMatch(/<clipPath id="tube[\w-]*">/);
     expect(card).toContain('>Channel 6</text>');
-    expect(card).not.toContain('HARBOR CITY');
+    expect(card).not.toContain('PORT QUINLAN');
     expect(card).not.toContain('WHCV');
     expect(card).not.toContain('id="guest"');
     const guest = parlorSvg({ scene, station: 'Channel 6', portrait: 'data:image/webp;base64,AAAA' });

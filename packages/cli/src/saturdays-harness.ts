@@ -42,11 +42,11 @@ export interface SaturdaysRun {
   seed: number; policy: SaturdaysPolicy; price: number;
   folded: boolean;
   /**
-   * His dates: their net after his cut, his fee, the shipped line (three full Harbor City houses at the takeover's
+   * His dates: their net after his cut, his fee, the shipped line (three full Port Quinlan houses at the takeover's
    * price, without him), the margin over it, and the baseline's same Saturdays as actually played without him.
    */
   net: number; fee: number; without: number; margin: number; baseline: number; dates: number;
-  /** The dates' demand over capacity, mean, in Harbor City and in Millbrook (0: none there). */
+  /** The dates' demand over capacity, mean, in Port Quinlan and in Millbrook (0: none there). */
   demandHC: number; demandMB: number;
   /** The final Saturday: its town, house and capacity. */
   finalTown: string; finalHouse: number; finalCapacity: number;
@@ -183,7 +183,7 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
   throw new Error('too many decisions');
 }
 
-/** The scenario's start for a seed, once, under the rules New Game starts it with (Harbor City's style, the premise, town, ring-style and settled rules, and the switched ones). */
+/** The scenario's start for a seed, once, under the rules New Game starts it with (Port Quinlan's style, the premise, town, ring-style and settled rules, and the switched ones). */
 export function saturdaysStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
   const identity = { seed, scenarioId: THREE_SATURDAYS.id, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
   return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}), ...(pageRules().halls ? { halls: true } : {}), ...(pageRules().admission ? { admission: true } : {}), ...(pageRules().finishes ? { finishes: true } : {}), ...(pageRules().feuds ? { feuds: true } : {}), ...(pageRules().promos ? { promos: true } : {}), ...(pageRules().promoEnds ? { promoEnds: true } : {}) });
@@ -274,8 +274,8 @@ export function renderSaturdaysReport(runs: readonly SaturdaysRun[], seeds: read
   const out: string[] = [];
   out.push('# Three Saturdays — terms, lift and bars', '');
   out.push(`Engine ${ENGINE_VERSION}, ruleset ${RULESET_VERSION}, constants \`${constantsHash(c)}\`. ${seeds.length} territories (seeds ${seeds[0]}–${seeds.at(-1)}), economy 1; weeks ${x.startWeek}–${x.endWeek}, his dates in weeks ${x.dates.join(', ')}, judged on the final Saturday (week ${x.endWeek}). His terms: ${money(x.deal.guarantee)} plus ${Math.round(x.deal.share * 100)}% of each gate over ${money(x.deal.over)}; the counter ${money(x.counter.guarantee)} plus ${Math.round(x.counter.share * 100)}%. His lift ${x.appeal} (the touring giant's 0.125). His manager puts a local over at the last date for ${money(x.manager.fee)} after a first meeting of ${x.manager.stars}★ before ${n(x.manager.house)}. The shipped bars${rules}: money ${money(x.money)} over three full houses at the takeover's price without him; a local in the final main event ${x.starGain} Star Power up on the takeover, before ${n(x.starHouse)}; Millbrook's final house ${n(x.townHouse)}.`, '');
-  out.push('`none` takes his dates away (the baseline: the same Saturdays as the office books them without him). The **line** is what the money ending measures against: three full Harbor City houses at the takeover\'s price.', '');
-  out.push('## By policy', '', '| Policy | His dates net p25 / median / p75 | Over the line, median | Below the line | Baseline − line, median | His fee median | Demand ÷ capacity: Harbor City / Millbrook | Final house median (town) | Judged headliner (faced him): found, gain median, prospect | Prospect SP start → end | Manager | Refusals | Fallbacks | Money / star / town / won (shipped) |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  out.push('`none` takes his dates away (the baseline: the same Saturdays as the office books them without him). The **line** is what the money ending measures against: three full Port Quinlan houses at the takeover\'s price.', '');
+  out.push('## By policy', '', '| Policy | His dates net p25 / median / p75 | Over the line, median | Below the line | Baseline − line, median | His fee median | Demand ÷ capacity: Port Quinlan / Millbrook | Final house median (town) | Judged headliner (faced him): found, gain median, prospect | Prospect SP start → end | Manager | Refusals | Fallbacks | Money / star / town / won (shipped) |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const g of GROUPS) {
     const rs = runs.filter((r) => r.policy === g.policy && r.price === g.price);
     if (!rs.length) continue;

@@ -363,10 +363,10 @@ export function clippingPhotoSvg(_key: string, subjects: ReadonlyArray<{ id: str
 // ---- the Lamplight Classic's show art (D131 J5) ---------------------------------------------------
 
 export interface PosterInfo {
-  /** "HARBOR CITY WRESTLING" and the crest's initials. */
+  /** "PORT QUINLAN WRESTLING" and the crest's initials. */
   promotion: string;
   short: string;
-  /** "Harbor City", "Lamplight Classic" (the event's name split at the home town). */
+  /** "Port Quinlan", "Lamplight Classic" (the event's name split at the home town). */
   town: string;
   event: string;
   /** "Saturday, December · week 51" and "4,000 seats". */
@@ -381,7 +381,7 @@ export interface PosterInfo {
 /** The Lamplight Classic's colours (D151): cream type and the skyline, aged gold for the bands and rules, on oxblood. */
 const P_INK = '#f1e6cf', P_RED = '#c6a15b', P_PAPER = '#582a33';
 
-/** Harbor City's skyline and harbour, flat, in two colours, across `w` at baseline `y`. */
+/** Port Quinlan's skyline and harbour, flat, in two colours, across `w` at baseline `y`. */
 function skyline(w: number, y: number, scale: number): string {
   const r = seeded('harbor-skyline');
   let x = 0, out = '';
@@ -405,7 +405,7 @@ const halftone = (id: string) => `<defs><pattern id="${id}" width="7" height="7"
 const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800"';
 
 /**
- * The foot of the Classic's deluxe bill (Show File slice 3): Harbor City's skyline and harbour in cream and gold, on the
+ * The foot of the Classic's deluxe bill (Show File slice 3): Port Quinlan's skyline and harbour in cream and gold, on the
  * sheet's own oxblood (viewBox 600×104). Decoration: the bill above it carries every fact.
  */
 export function classicSkylineSvg(): string {
@@ -423,7 +423,7 @@ function paintedSkyline(href: string, x0: number, x1: number, bottom: number, h:
 
 /**
  * The Lamplight Classic's poster (D131 J5, D151): a two-colour letterpress fight poster in cream and aged gold on oxblood, the
- * main event set in type, Harbor City's skyline and harbour, no faces. `wide` for the booking screen's header, `tall`
+ * main event set in type, Port Quinlan's skyline and harbour, no faces. `wide` for the booking screen's header, `tall`
  * for the result (with a RESULT stamp when `result` is given), `tile` for a calendar cell.
  */
 /**
@@ -493,7 +493,7 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
   return `${s}</svg>`;
 }
 
-// ---- Harbor City on a Saturday night (D152): the world in pixels --------------------------------------------------
+// ---- Port Quinlan on a Saturday night (D152): the world in pixels --------------------------------------------------
 
 /**
  * A 3×5 pixel font for signs in the pixel world (D152): capitals, digits and a little punctuation. Each glyph is five
@@ -566,7 +566,7 @@ function signText(text: string, x: number, y: number, fill: string): string {
 /** A marquee's name for a wrestler: the last word of the ring name, without its quotes, in capitals ("STEADY" SAM CALDER → CALDER). */
 export const marqueeName = (name: string): string => (name.replace(/["“”]/g, '').trim().split(/\s+/).at(-1) ?? name).toUpperCase();
 
-/** How a Saturday night at the Harbor City arena looks: the promise before it, or the crowd it drew against the hall. */
+/** How a Saturday night at the Port Quinlan arena looks: the promise before it, or the crowd it drew against the hall. */
 export type VenueState = 'before' | 'light' | 'strong' | 'sellout';
 /**
  * The crowd's state from the hall's own capacity (D152): a sellout only on the actual result, a strong crowd from two
@@ -642,7 +642,7 @@ function pixelSnow(r: () => number, w: number, h: number, n: number): string {
 }
 
 /**
- * The Harbor City arena before the show, painted (BACKLOG 76, scenes): the same frame and crop as the pixels (the
+ * The Port Quinlan arena before the show, painted (BACKLOG 76, scenes): the same frame and crop as the pixels (the
  * building in the left 160 units), the snow variant in December, the marquee's bulbs and two walkers as layers the page
  * animates as before, and the bill set on the marquee and ARENA down the blade. Every state draws the same painting: the
  * game shows only the night before.
@@ -658,7 +658,7 @@ function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
 }
 
 /**
- * The Harbor City arena on a Saturday night (D152), in pixels (viewBox 160×90, drawn at whole pixels): a narrow brick
+ * The Port Quinlan arena on a Saturday night (D152), in pixels (viewBox 160×90, drawn at whole pixels): a narrow brick
  * front, a tall vertical sign, the marquee with the bill, and a ticket booth set off to the left. Always the same angle, so
  * it's recognisable at thumbnail size. The state changes the street: before the show the lights are on and the window's
  * ready; a light crowd leaves stretches of empty sidewalk; a strong one queues at the booth and the doors open on a warm
@@ -803,7 +803,7 @@ export interface ArenaInsideInfo {
   belt?: boolean;
 }
 /**
- * The Harbor City arena from inside on the night (D167 slice 1), in pixels (viewBox 200×90): one fixed shot from the
+ * The Port Quinlan arena from inside on the night (D167 slice 1), in pixels (viewBox 200×90): one fixed shot from the
  * back corner, the ring lit in the middle, ringside rows in front of it, a raked side stand on the left and the far stand
  * across the back. The house filled is the night's attendance over the hall's capacity, seat for seat in a stable order
  * (ringside, the side stand front to back, the far stand from the floor up), so a light house leaves the back rows red
@@ -1002,7 +1002,7 @@ export interface MarqueeSide { was: string; now?: string }
 export interface MarqueeSwapInfo {
   /** Seeds the brickwork's stars and the crate's letters. */
   key: string;
-  /** The marquee's top line ("HCW WRESTLING"), and the main event's two sides, left and right of VS. */
+  /** The marquee's top line ("PQW WRESTLING"), and the main event's two sides, left and right of VS. */
   top: string;
   left: MarqueeSide;
   right: MarqueeSide;
@@ -1010,7 +1010,7 @@ export interface MarqueeSwapInfo {
   label: string;
 }
 /**
- * The marquee substitution (D167 slice 3), a close-up of the Harbor City marquee in pixels (viewBox 150×60): the main
+ * The marquee substitution (D167 slice 3), a close-up of the Port Quinlan marquee in pixels (viewBox 150×60): the main
  * event as it stands after a change of bill, with a ladder against the marquee and the billed name's letters down in a
  * crate on the sidewalk. Each side of VS is set from the middle outward, so a change on one side never moves the other.
  * For the reveal, the page animates `mq-old` (the billed letters, coming down), `mq-hand` (an arm with a letter, from
@@ -1131,7 +1131,7 @@ const SH = {
 /**
  * An empty small-town hall at dusk (D154), for the sandbox: a squat cinder-block hall with a striped awning, CIVIC HALL
  * over the door, one window lit and a letter board out front saying OPENING NIGHT. Nobody's there yet. Cooler and plainer
- * than the Harbor City arena, and drawn in the same pixels, so it can be a second venue later.
+ * than the Port Quinlan arena, and drawn in the same pixels, so it can be a second venue later.
  */
 export function smallHallSvg(v: { key: string; label: string; width?: number; snow?: boolean }): string {
   const W = v.width ?? 160;
@@ -1316,7 +1316,7 @@ const BD = {
   clap: '#c9c2b2', clapLo: '#a39c8c', white: '#e4e0d4', whiteLo: '#bdb8aa', shingle: '#4a3a32', red: '#9c3b30', blue: '#2f4a6e',
   smoke: '#9aa5b4', lamp: '#ffe3a3',
 };
-/** The sky, the far hills and firs, the lot and the road behind every building but Harbor City's (as the small hall's). */
+/** The sky, the far hills and firs, the lot and the road behind every building but Port Quinlan's (as the small hall's). */
 function duskStreet(r: () => number, W: number): string {
   let s = `<rect width="${W}" height="90" fill="${SH.sky[0]}"/><rect y="26" width="${W}" height="20" fill="${SH.sky[1]}"/><rect y="46" width="${W}" height="26" fill="${SH.sky[2]}"/>`;
   for (let k = 0; k < Math.round((8 * W) / 160); k++) s += `<rect x="${Math.floor(r() * W)}" y="${Math.floor(r() * 24)}" width="1" height="1" fill="${SH.star}" opacity="${(0.3 + r() * 0.4).toFixed(2)}"/>`;
@@ -1345,7 +1345,7 @@ const PAINTED_BUILDINGS: Readonly<Record<string, { scene: string; words: Readonl
  * One of the circuit's buildings at dusk (D161 world cards), in the pixel world's frame (viewBox 160×90): each a
  * different silhouette and one detail to remember. The Millbrook Armory's crenellated towers and its drill-hall arch;
  * the Fairview Sports Arena's Quonset roof and its roller-skating board; the Cedar Falls Legion Hall's long low siding
- * and the flag out front; the Lone Pine Grange Hall's gable and the wood stove's smoke. Harbor City's arena has its own
+ * and the flag out front; the Lone Pine Grange Hall's gable and the wood stove's smoke. Port Quinlan's arena has its own
  * scene (`harborVenueSvg`); any other town gets the small hall.
  */
 export function buildingSvg(townId: string, label: string, width = 160): string {

@@ -45,14 +45,14 @@ describe('import', () => {
 });
 
 const first: Win = { story: 'first-champion', at: Date.UTC(2026, 11, 17, 12), difficulty: 'standard', rulesVersion: 'r' };
-const ret = { id: 'p1', name: 'Harbor City Wrestling', week: 9 };
+const ret = { id: 'p1', name: 'Port Quinlan Wrestling', week: 9 };
 
 describe('verdictBand', () => {
   it('win, first time', () => {
     const b = verdictBand({ won: true, first, earnedNow: true, returnTo: ret, storyLabel: 'The First Champion' });
     expect(b.lines).toEqual(['Championships earned for new promotions. The Vacant Belt is now playable.', 'Normal · Dec. 17, 2026']);
     expect(b.actions).toEqual([
-      { id: 'return', label: 'Return to Harbor City Wrestling' },
+      { id: 'return', label: 'Return to Port Quinlan Wrestling' },
       { id: 'new-promotion', label: 'Start a new promotion' },
       { id: 'vacant', label: 'Play The Vacant Belt' },
     ]);
@@ -69,7 +69,7 @@ describe('verdictBand', () => {
   it('loss with a return point', () => {
     const b = verdictBand({ won: false, earnedNow: false, returnTo: ret, storyLabel: 'x' });
     expect(b.lines).toEqual(['Championships still need a win.']);
-    expect(b.actions).toEqual([{ id: 'retry', label: 'Try again' }, { id: 'return', label: 'Return to Harbor City Wrestling' }]);
+    expect(b.actions).toEqual([{ id: 'retry', label: 'Try again' }, { id: 'return', label: 'Return to Port Quinlan Wrestling' }]);
   });
   it('loss without one', () => {
     const b = verdictBand({ won: false, earnedNow: false, storyLabel: 'x' });

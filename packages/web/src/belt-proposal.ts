@@ -28,7 +28,7 @@ export function proposalLetter(o: { career?: CareerOpening; hasTitle: boolean; w
   if (!o.later || !o.career || o.hasTitle || !careerAllows({ career: o.career }, 'championships') || o.week < o.career.window.introduction) return null;
   const choices = crowningChoices(o.week, o.career.lastTurn);
   const crowning = choices.includes(SUGGESTED_CROWNING) ? SUGGESTED_CROWNING : choices[0];
-  const heading = `A belt for ${o.town ?? 'Harbor City'}?`;
+  const heading = `A belt for ${o.town ?? 'Port Quinlan'}?`;
   const body = `Stan's proposal is on file: a Heavyweight Championship${crowning === undefined ? '' : `, its first champion crowned at Week ${calendarWeek(crowning).weekOfYear}`}. It comes back to the Office at each month's show.`;
   const booker = o.booker ?? 'Stan Colter';
   const paper: Paper = { kind: 'memo', date: o.date ?? '', subject: heading, from: booker, office: o.office ?? '', to: o.promoter ?? 'The Boss', fromName: booker, re: heading, paragraphs: [body], initial: 'S.' };

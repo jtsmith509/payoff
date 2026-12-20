@@ -1,5 +1,5 @@
 /**
- * Picture cards (D194): a Harbor City Wrestling series handed out at Saturday shows. Each card is kept exactly as it
+ * Picture cards (D194): a Port Quinlan Wrestling series handed out at Saturday shows. Each card is kept exactly as it
  * was issued (the name, billing, pitch and portrait of that week), so a later turn, a new ring name or a lost belt
  * never reprints it. Pure: the page gathers the facts and asks these functions what the printer issues.
  */

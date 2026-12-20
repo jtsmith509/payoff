@@ -215,11 +215,11 @@ const GIANT_LINES: readonly string[] = [
 /** A billed giant's height and weight (D164 step 5): from his own body draw, raised to a giant's billing. */
 const GIANT = Object.freeze({ MIN_IN: 82, MAX_IN: 88, ADD_IN: 9, MIN_LB: 330, LB_PER_IN: 6 });
 
-/** Road to December's great talker (opening 2): his own lines, written for Harbor City. */
+/** Road to December's great talker (opening 2): his own lines, written for Port Quinlan. */
 const ROAD_TALKER_LINES: readonly string[] = [
-  'Harbor City knows {his} voice before it knows {his} face: hand {him} a microphone and the hall leans in.',
-  'On a Tuesday in Harbor City {he} can talk a half-empty hall into coming back on Saturday.',
-  'When {he} picks up the microphone in Harbor City, the beer line stops moving.',
+  'Port Quinlan knows {his} voice before it knows {his} face: hand {him} a microphone and the hall leans in.',
+  'On a Tuesday in Port Quinlan {he} can talk a half-empty hall into coming back on Saturday.',
+  'When {he} picks up the microphone in Port Quinlan, the beer line stops moving.',
 ];
 
 // ---- the generator ----------------------------------------------------------------------------------------------------

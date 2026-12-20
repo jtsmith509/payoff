@@ -344,7 +344,7 @@ describe('starting under the style rules (step 3)', () => {
   };
   const legacyOf = (w: World): World => { const { style: _s, ...rest } = w; return rest as World; };
 
-  it('hands over the same territory, under the rules from the takeover with Harbor City\'s style', () => {
+  it('hands over the same territory, under the rules from the takeover with Port Quinlan\'s style', () => {
     const legacy = startRoadToDecember(id(7), c).world, feud = startRoadToDecember(id(7), c, { style: HARBOR_STYLE }).world;
     expect(feud.style).toEqual({ version: 1 });
     expect(styleOf(feud)).toBe('feud');
@@ -352,7 +352,7 @@ describe('starting under the style rules (step 3)', () => {
     expect(styleChoiceOf(feud)).toEqual(HARBOR_STYLE);
     expect(styleChoiceOf(legacy)).toBeNull();
     const { featureStyle: _f, rosterStyle: _r, ...plain } = feud.promotion!;
-    // The circuit's crowds come with the rules (step 4): Harbor City mark-leaning, Millbrook smart, the rest ordinary.
+    // The circuit's crowds come with the rules (step 4): Port Quinlan mark-leaning, Millbrook smart, the rest ordinary.
     expect(feud.towns.map((t) => t.smart)).toEqual([35, 75, undefined, undefined, undefined]);
     const towns = feud.towns.map(({ smart: _s, ...t }) => t);
     const handed: Record<string, unknown> = { ...feud, promotion: plain, towns };
@@ -421,10 +421,10 @@ describe('the Smart grade (step 4)', () => {
     expect(nextBuzz({ buzz: 0, show, credibility: 50, damageControl: 50, smart: 50 }, c)).toBe(nextBuzz({ buzz: 0, show, credibility: 50, damageControl: 50 }, c));
   });
 
-  it('comes with the style rules: Harbor City mark-leaning, Millbrook smart, the rest ordinary', () => {
+  it('comes with the style rules: Port Quinlan mark-leaning, Millbrook smart, the rest ordinary', () => {
     expect(CIRCUIT_TASTE).toEqual({ 'T-A': 35, 'T-B': 75 });
     const w = withStyle(generateWorld(id(3), c), HARBOR_STYLE);
-    expect(w.towns.map((t) => [t.name, t.smart])).toEqual([['Harbor City', 35], ['Millbrook', 75], ['Fairview', undefined], ['Cedar Falls', undefined], ['Lone Pine', undefined]]);
+    expect(w.towns.map((t) => [t.name, t.smart])).toEqual([['Port Quinlan', 35], ['Millbrook', 75], ['Fairview', undefined], ['Cedar Falls', undefined], ['Lone Pine', undefined]]);
   });
 
   it('does nothing without the style rules, even on a town that carries a grade', () => {
@@ -434,7 +434,7 @@ describe('the Smart grade (step 4)', () => {
     expect(b.towns.map((t) => t.buzz)).toEqual(a.towns.map((t) => t.buzz));
   });
 
-  it('costs Millbrook more buzz and Harbor City less for the same week\'s finishes, and the ordinary towns the same', () => {
+  it('costs Millbrook more buzz and Port Quinlan less for the same week\'s finishes, and the ordinary towns the same', () => {
     let tasted = withStyle(play(generateWorld(id(5), c), 4).world, HARBOR_STYLE);
     let plain: World = Object.freeze({ ...tasted, towns: tasted.towns.map(({ smart: _s, ...t }) => t) });
     // The same cards on the same draws: a week's buzz differs only by the crowds' tastes, which reach the draw a week later.

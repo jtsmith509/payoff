@@ -1,5 +1,5 @@
 /**
- * Harbor City on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
+ * Port Quinlan on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { arenaInsideSvg, roadSceneSvg, courierPhotoSvg, harborVenueSvg, marqueeSwapSvg, sectionShares, setSceneSource, titleArtSvg, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
@@ -7,7 +7,7 @@ import { archiveWeek } from '../src/year';
 import { fakeSource } from './scene-fixture';
 import type { WeekReport } from '../src/report';
 
-const scene = (state: VenueState, fill: number, key = 'w43') => harborVenueSvg({ key, state, fill, top: 'HCW WRESTLING', bill: 'WEASEL VS CALDER', label: 'the arena' });
+const scene = (state: VenueState, fill: number, key = 'w43') => harborVenueSvg({ key, state, fill, top: 'PQW WRESTLING', bill: 'WEASEL VS CALDER', label: 'the arena' });
 const people = (svg: string) => (svg.match(/<g class="pv-people">(.*?)<\/g><\/svg>$/s)?.[1]?.match(/fill="#b98a6b"/g) ?? []).length;
 
 describe('the arena\'s crowd (D152)', () => {
@@ -81,7 +81,7 @@ describe('New Game\'s scenes (D154)', () => {
     expect(wide).toContain('class="pv-snow"');
     expect(plain).not.toContain('pv-snow');
     // the people stand where they did: the snow draws from the generator after them
-    expect(harborVenueSvg({ key: 'road', state: 'before', fill: 0, top: 'HCW WRESTLING', bill: 'WEASEL VS CALDER', label: 'the arena', snow: true }).startsWith(plain.replace(/<\/svg>$/, ''))).toBe(true);
+    expect(harborVenueSvg({ key: 'road', state: 'before', fill: 0, top: 'PQW WRESTLING', bill: 'WEASEL VS CALDER', label: 'the arena', snow: true }).startsWith(plain.replace(/<\/svg>$/, ''))).toBe(true);
   });
 
   it('draws the sandbox\'s small hall the same way every time, empty, with one window lit', () => {
@@ -109,8 +109,8 @@ describe('the Classic\'s sign lettering (D154)', () => {
     expect(big).not.toBe(night('LAMPLIGHT', 'CLASSIC'));
     expect(big).toContain('<rect x="46" y="35" width="70" height="24"');
     // a bill the lettering can't draw falls back to the 3×5 font, exactly as without the option
-    expect(night('HCW WRESTLING', 'WEASEL VS CALDER', true)).toBe(night('HCW WRESTLING', 'WEASEL VS CALDER'));
-    expect(night('HCW WRESTLING', 'WEASEL VS CALDER')).toContain('<rect x="46" y="42" width="70" height="17"');
+    expect(night('PQW WRESTLING', 'WEASEL VS CALDER', true)).toBe(night('PQW WRESTLING', 'WEASEL VS CALDER'));
+    expect(night('PQW WRESTLING', 'WEASEL VS CALDER')).toContain('<rect x="46" y="42" width="70" height="17"');
   });
 });
 
@@ -178,7 +178,7 @@ describe('the arena\'s sections (BACKLOG 76, scenes)', () => {
 describe('the Saturday night, painted (BACKLOG 76, scenes)', () => {
   afterEach(() => setSceneSource(null));
   const classic = (width: number) => harborVenueSvg({ key: 'ng', state: 'before', fill: 0, top: 'LAMPLIGHT', bill: 'CLASSIC', label: 'x', width, snow: true });
-  const swap = (right: { was: string; now?: string }) => marqueeSwapSvg({ key: 'w12', top: 'HCW WRESTLING', left: { was: 'BULL MORAN' }, right, label: 'x' });
+  const swap = (right: { was: string; now?: string }) => marqueeSwapSvg({ key: 'w12', top: 'PQW WRESTLING', left: { was: 'BULL MORAN' }, right, label: 'x' });
   const arena = (attendance: number, belt = false) => arenaInsideSvg({ key: 'w43', attendance, capacity: 4000, label: 'x', belt });
 
   it('draws today\'s pixels without a source', () => {
@@ -236,7 +236,7 @@ describe('the Saturday night, painted (BACKLOG 76, scenes)', () => {
     expect(narrow).toContain('viewBox="0 0 160 90"');
     for (const m of narrow.matchAll(/<text x="([\d.]+)"/g)) expect(Number(m[1])).toBeLessThan(160);
     expect(classic(401)).not.toContain('painted');
-    expect(harborVenueSvg({ key: 'k', state: 'before', fill: 0, top: 'HCW', bill: 'A VS B', label: 'x' })).not.toContain('pv-snow');
+    expect(harborVenueSvg({ key: 'k', state: 'before', fill: 0, top: 'PQW', bill: 'A VS B', label: 'x' })).not.toContain('pv-snow');
   });
 
   it('puts the new name up a letter at a time on the close-up, with the ladder, the crate and the arm', () => {
