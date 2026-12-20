@@ -21605,6 +21605,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (!/0 picked · 0 faces · 0 heels/.test(await status())) issues.push('clear');
     const pair = await page.$$eval('#draft-table input', xs => xs.slice(0, 2).map(x => x.getAttribute('aria-label')));
     if (!pair[0].includes('Pyotr Zaitsev') || !pair[1].includes('Jake Zane')) issues.push(pair);
+    // Compare the live tally with the breakdown under How contracts work.
+    await page.click('#draft-help > summary');
     const cap = parseFloat(await page.innerText('#draft-left'));
     const terms = await page.$$eval('#draft-table .draft-terms', xs => xs.slice(0, 2).map(x => x.textContent));
     const points = terms.map(t => Number(t.match(/(\d+\.\d{2}) points/)?.[1]));
@@ -21617,6 +21619,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (!/2 picked · 1 face · 1 heel/.test(two) || !two.includes(left) || !two.includes(await page.innerText('#draft-cost')) || !/needs at least 10/.test(two)) issues.push([two, terms, left]);
     await at('Space', initial[1]);
     if (!/1 picked · 0 faces · 1 heel/.test(await status())) issues.push('unpick');
+    await page.click('#draft-help > summary');
     await page.click('#draft-booker');
     if (await status() !== original || !/14 picked/.test(original)) issues.push('reset');
     await page.click('#draft-sort-name');
