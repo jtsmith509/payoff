@@ -17,6 +17,7 @@ import { airSlot } from './broadcast-copy';
 import { crowdHeard } from './styles';
 import type { Difficulty } from './save';
 
+import { rosterEvents } from './career-file';
 import { ringside, type Scene, type BeltResult } from './official';
 
 export interface MatchLine {
@@ -110,6 +111,8 @@ export function newestFirst<T extends { paper: { date: string } }>(mail: readonl
 }
 
 export interface WeekReport {
+  /** Dated personnel notices for the private Talent File. Earlier reports may have no notices. */
+  rosterEvents?: ReturnType<typeof rosterEvents>;
   /** Public injury in the ring serious enough to interrupt the run. Older papers have no such record. */
   injured?: string;
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
@@ -475,10 +478,12 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     }),
   } : undefined;
   const tv = tvOf(after, r.events, mode);
+  const changes = rosterEvents(r.events);
   // Only the name goes to print. A minor knock or a change of opponents alone is no injury story.
   const injury = r.events.find(e => e.type === 'injury' && e.participants[0] && e.payload.unavailableRestOfWeek === true);
   return {
     ...(injury ? { injured: nameIn(after, injury.participants[0]) } : {}),
+    ...(changes.length ? { rosterEvents: changes } : {}),
     ...(title.length ? { title } : {}),
     ...(visitor.length ? { visitor } : {}),
     ...(bids.length ? { bids } : {}),

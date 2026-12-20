@@ -3,6 +3,8 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
+import { biography } from './biography';
+import { careerFile } from './career-file';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
 import { renewalRoom, sumPoints } from '@payoff/engine';
@@ -1339,6 +1341,10 @@ function profileOf(id: string): WrestlerProfile | null {
     profileCache.set(key, p);
   }
   return p;
+}
+function backgroundOf(id: string, pf: WrestlerProfile | null) {
+  const ch = game!.world.characters[id];
+  return ch && pf ? biography(game!.world.identity.seed, ch, pf) : null;
 }
 /** The Roster's and the planner's compact style: the style, with the size only for a giant. */
 function styleShort(id: string): string {
@@ -12778,7 +12784,7 @@ function bookingIntro(d: CardsDecision, cards: WeekCards, a: string, b: string, 
       const profile = profileOf(id);
       return { id, name: nameOf(id), short: billing(id),
         starPower: r.starPower, careerMatches: r.careerMatches,
-        background: profile ? (onBill ? profile.billedFrom : `${profile.billedFrom} · ${styleShort(id)}`) : '' };
+        background: [profile?.billedFrom, profile && !onBill && styleShort(id), backgroundOf(id, profile)?.hook].filter(Boolean).join(' · ') };
     };
     const left = person(a), right = person(b);
     if (!left || !right) return null;
@@ -14821,6 +14827,14 @@ function wrestlerFile(id: string): HTMLElement {
   const r = deskRoster()?.entries.find((x) => x.id === id) ?? lastOwnerView?.roster.find((x) => x.id === id) ?? lastOwnerView?.pool.find((x) => x.id === id);
   const feud = g.world.relationships.find((x) => x.program && (x.a === id || x.b === id));
   const ledger = ledgerOf(id), SHOWN = 4;
+  const background = backgroundOf(id, pf);
+  const rival = feud ? nameOf(feud.a === id ? feud.b : feud.a) : undefined;
+  const { assessment, distinction, history } = careerFile({ id, name, level: level(), classic: classic(),
+    reports: g.reports, title: titleOf(g.world), rival, careerMatches: g.world.wrestlers[id]?.careerMatches });
+  const milestones = (entries: typeof history) => h('ol', { class: 'tf-history' }, entries.map(x =>
+    h('li', {}, h('b', {}, x.date), h('span', {}, x.text))));
+  // D203. A known signature belongs in the program. It has no grades or controls.
+  const move = g.world.promotion?.roster.includes(id) ? signatureMoveId(g.world, id) : null;
   const field = (label: string, value: Child, fid?: string) => h('div', { class: 'tf-field' }, h('dt', {}, label), h('dd', fid ? { id: fid } : {}, value));
   const sec = (sid: string, title: string, ...body: Child[]) => h('section', { class: 'tf-sec', id: sid, 'aria-labelledby': `${sid}-h` }, h('h4', { class: 'tf-h', id: `${sid}-h` }, title), ...body);
   const att = attractionOf(id);
@@ -14844,6 +14858,18 @@ function wrestlerFile(id: string): HTMLElement {
           field('Billed from', pf.billedFrom, 'card-from'), field('Height', heightText(pf.heightIn), 'card-height'), field('Weight', `${pf.weightLb} lb`, 'card-weight')) : null,
         ((dl) => (dl && contractDue(dl.endsWeek, g.world.week + 1, g.world.wrestlers[id]?.status) ? h('p', { class: 'tf-note', id: 'card-contract' }, mark('contract', { week: wkNo(dl.endsWeek) })) : null))(r && 'deal' in r ? (r as OwnerRosterEntry).deal : undefined),
         att ? h('p', { class: 'tf-att', id: 'card-attraction' }, `${Cap(att.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `${he.his} tour is over (weeks ${att.from}–${att.to})` : attractionDates(att, Math.max(g.world.week + 1, att.from))}`) : null)),
+    background ? sec('card-biography', 'Personal biography', h('p', { class: 'tf-bio' }, background.story)) : null,
+    pf ? sec('card-program', 'From the program',
+      h('p', { class: 'tf-blurb' }, programCopy(pf.blurb)),
+      distinction ? h('b', {}, distinction) : null,
+      move ? h('div', { id: 'card-move' }, h('span', { class: 'tf-h' }, 'Signature move'), ' ',
+        h('b', { id: 'card-move-name' }, Cap(moveName(move)))) : null) : null,
+    sec('card-assessment', "The booker's assessment", h('p', {}, h('b', {}, Cap(bookerName())), ` says, “${assessment}”`)),
+    sec('card-history', 'Career history', history.length ? [
+      milestones(history.slice(0, SHOWN)),
+      history.length > SHOWN ? h('details', { class: 'tf-all' },
+        h('summary', {}, `Earlier milestones (${history.length - SHOWN})`), milestones(history.slice(SHOWN))) : null,
+    ] : h('p', { class: 'tf-note' }, 'No career milestones on file yet.')),
     r ? sec('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
       field('Legal name', r.legalName ?? name, 'card-legal'), field('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
       field('Alignment', r.alignment ? Cap(r.alignment) : 'Unsigned', 'card-alignment'), field('Record', r.record ? Cap(r.record === 'doubts' ? 'mixed' : r.record) : '—', 'card-record'),
@@ -14859,13 +14885,10 @@ function wrestlerFile(id: string): HTMLElement {
       drawsT ? h('p', { class: 'tf-note', id: 'file-draws' }, drawsT) : null,
       potT ? h('details', { class: 'tf-all', id: 'card-potential' },
         h('summary', { id: 'file-potential' }, potT.line), h('p', { class: 'tf-note', id: 'file-progress' }, potT.detail)) : null) : null,
-    // His signature move, as information (D203: the move rules are parked).
-    ((m) => (m ? sec('card-move', 'Signature move', h('p', { class: 'tf-move', id: 'card-move-name' }, Cap(moveName(m)))) : null))(g.world.promotion?.roster.includes(id) ? signatureMoveId(g.world, id) : null),
     sec('card-feud', 'Current program', feud
-      ? h('div', { class: 'tf-program' }, h('p', {}, h('b', {}, nameOf(feud.a === id ? feud.b : feud.a)), ` · ${counted(feud.program!.weeks, 'week', 'weeks')} completed`),
+      ? h('div', { class: 'tf-program' }, h('p', {}, h('b', {}, rival), ` · ${counted(feud.program!.weeks, 'week', 'weeks')} completed`),
         h('button', { class: 'tf-btn', id: 'card-view-feud', onclick: () => { view = 'feuds'; dialogFor = null; feudOpen = pairKey(feud.a, feud.b); focusAfter = `feud-toggle-${feud.a}-${feud.b}`; render(); } }, 'View feud'))
       : h('p', { class: 'tf-note' }, 'No running feud.')),
-    pf ? sec('card-program', 'From the program', h('p', { class: 'tf-blurb' }, programCopy(pf.blurb))) : null,
     ((x) => (x ? sec('card-cards', 'Picture cards', x) : null))(cardPrintings(id)),
     sec('card-results', 'Recent results',
       ledger.length ? [
