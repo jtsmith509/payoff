@@ -40,7 +40,9 @@ export const plans = {
   rounding: 50,
   original: 28,
   counter: 28,
+  plain: 28,
   permission: 28,
+  honor: 28,
   return: 28,
   repeat: 28,
   unknown: 28,
@@ -157,6 +159,7 @@ function owner(lane: Lane, w: World, d: OwnerDecisions): OwnerDecisions {
     }
     if ((lane === 'counter' || lane === 'original') && week >= 25 && week <= 27)
       return { ...d, ticketPrice: cents(225) };
+    if (lane === 'plain') return d;
     if (week === 27 || (lane === 'repeat' && week === 26)) {
       const local =
         lane === 'unknown'
@@ -221,6 +224,17 @@ export function play(lane: Lane, step: typeof stepWeek = stepWeek) {
           bad({ visitor: { id: 'C0032', towns: [{ week: 25, townIndex: 1 }] } });
         if (lane === 'release' && week === 1) bad({ hire: 'C0011' });
         answers = { ...answers, owner: reply };
+      }
+      if (d.kind === 'cards' && week === 27 && lane === 'honor') {
+        const ask = answers.owner!.visitor!,
+          big = d.proposal.big!,
+          local = ask.loss!.local;
+        const matches = big.matches.map((m) =>
+          m.wrestlers.includes(ask.id)
+            ? { ...m, wrestlers: [local, ask.id] as const, plannedWinner: local, finish: 'clean' as const }
+            : m,
+        );
+        answers = { ...answers, cards: { ...d.proposal, big: { ...big, matches } } };
       }
       if (d.kind === 'cards' && week === 27 && (lane === 'return' || lane === 'repeat')) {
         const ask = answers.owner!.visitor!,
