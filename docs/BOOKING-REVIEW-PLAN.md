@@ -14,8 +14,8 @@ All four assignments started from [Version 251 on main](https://github.com/jtsmi
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 · save status and retry | In progress on `review/36-save-safety`. Show the last confirmed save separately from unsaved booking changes. Retry the current position once, preserve later changes from another tab and keep unknown times honest. Coordinate with 02. |
-| B · Design | 35 and 40 · Books on tablets | In progress on `review/40-design-guide`. Fit all five Circuit forecasts at 768 px. Verify 44 × 44 px hits on the four Books jump links, including rotated tablets, keyboard navigation and both themes. Preserve the printed ledger. |
+| A · Saves | 36 · save status and retry | Reproduced on the repaired writer. Check 4 showed the existing warning but offered no retry or confirmation time. Five new storage cases failed before implementation. A is integrating the status helper, safe retry and a way to retain the draft when another tab has saved. |
+| B · Design | 35 and 40 · Books on tablets | Reproduced with the pinned browser. Three of five forecasts were cut off at 768 px in both themes. Four jump links were 25 px tall, some ledger links just 18 px. B is extending check 294 and the Books layout. |
 | C · Regression | 00 and 01, already released | Ten targeted browser assertions passed across 110, 320 and 378–381. All 396 focused unit cases passed across reruns with the pinned Node version. Fourteen earlier fixtures checked. One customised import failed the archived name check in 00. The original stayed intact. |
 | D · Verdicts | 31, using 05's facts | Verdict matrix and eight new cases ready locally. All 47 focused tests passed. Get the dated bout key, saved target, actuals and exact cents from 05. Check Hard and the final screen during integration. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
@@ -25,7 +25,7 @@ All four assignments started from [Version 251 on main](https://github.com/jtsmi
 
 **First two repairs.** A’s `7bf203a0` is isolated as `23f28b95` on the combined branch. All 16 new retry tests passed. B’s `bf110447` is isolated as `3cf70cb1`. Check 260 went from 28 failures in 36 combinations to zero, including a separate 320 px trial at 150% text.
 
-**Release tests · 3cf70cb1.** Running `pnpm check` and `pnpm test:web` on the same local revision with Node 22.23.5, pnpm 10.28.0 and Playwright’s pinned Chromium. No release or deployment.
+**Release tests · 3cf70cb1.** Type checking passed. The first campaign completed and an edited card survived refresh. Running `pnpm check` and `pnpm test:web` on the same local revision with Node 22.23.5, pnpm 10.28.0 and Playwright’s pinned Chromium. No release or deployment.
 
 **Combined checks.** The web build, scoped lint and all 157 tests across nine focused suites passed on Node 22.23.5. Chromium preserved the draft, last save and backup when a mid-booking write was denied. A subsequent edit survived reload. With Chromium filled to its native quota, the autosave advanced to week index 43 and rolling copies went from three to two. Named saves, export, import and resuming an old backup passed. Checks 4, 37, 125, 260, 261, 312 and 379, plus the full-storage portion of 40, covered the save and display changes, including both themes, changed finishes, 44 × 44 px targets, keyboard focus and zoom. A conflict check against Goals `743897e` found no textual conflicts. The two branches have not been tested together.
 
