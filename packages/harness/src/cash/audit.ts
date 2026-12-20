@@ -256,13 +256,16 @@ export function verify(x: Trial) {
       'night close',
     );
   }
+  const payroll: Trace['payroll'] = [];
   let guarantees = 0;
   for (const id of [...world.promotion!.roster].sort()) {
     const { status, deal } = world.wrestlers[id]!;
     if (status === 'away' || status === 'suspended' || !deal) continue;
+    payroll.push({ id, status, deal });
     guarantees += deal.guarantee;
     post('guarantee', -deal.guarantee, { deal, status }, id);
   }
+  equal(t.payroll, payroll, 'payroll producer');
   const salaries = staffSalaries(c);
   post('staff_booker', -salaries.booker, { weekly: c.STAFF_BOOKER_WEEKLY }, staff.booker.id);
   post('staff_announcer', -salaries.announcer, { weekly: c.STAFF_ANNOUNCER_WEEKLY }, staff.announcer.id);

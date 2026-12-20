@@ -73,9 +73,10 @@ export type Trace = {
   discharges: Discharge[];
   movements: Movement[];
   nights: Night[];
+  payroll: { id: string; status: string; deal: NonNullable<World['wrestlers'][string]['deal']> }[];
 };
 export class Probe {
-  readonly trace: Trace = { actions: [], admissions: [], discharges: [], movements: [], nights: [] };
+  readonly trace: Trace = { actions: [], admissions: [], discharges: [], movements: [], nights: [], payroll: [] };
   private tokens = new WeakMap<object, Charge>();
   private active?: Action;
   private inputs?: Record<string, unknown>;
@@ -99,12 +100,12 @@ export class Probe {
       outcome: '',
     };
   }
-  refusal(s: Refusal, response: string, pay: number[], average: number) {
+  refusal(s: Refusal, response: string, pay: number[]) {
     const key = 'refusal:' + s.matchId + ':' + s.wrestlerId;
     equal(this.answers.refusals?.[key], response, 'response');
     this.start(key, s.matchId, response, null, s.payoffCost);
     this.source = { town: null, party: s.wrestlerId };
-    this.inputs = { rule: 'payoffCost', pay, average, opponent: s.opponentId, cardKind: s.cardKind, finish: s.finish };
+    this.inputs = { rule: 'payoffCost', pay, opponent: s.opponentId, cardKind: s.cardKind, finish: s.finish };
   }
   recovery(i: Recovery, plan: unknown, p: PendingRecovery, terms: Record<string, unknown>) {
     const key = 'recovery:' + i.id + ':' + i.phase;
@@ -194,7 +195,7 @@ export function attachTaps(source: string) {
   }
   after(
     'const response = hooks.refusalResponse({ constants: c, view: ownerViewNow, situation });',
-    '__wh?.refusal(situation,response,recentBooks.map(b=>b.pay[loser]??0),trailingPay(loser));',
+    '__wh?.refusal(situation,response,recentBooks.map(b=>b.pay[loser]??0));',
   );
   after(
     'const illegal = checkRecoveryPlan(incident.legal, plan);',
@@ -208,9 +209,15 @@ export function attachTaps(source: string) {
       due +
       '];const entry={townId:town.id,day:null,cost:cents(makeItRightCost(rentBase,trip,prod))};__wh?.enqueue(entry,{rent:rentBase,travel:trip,production:prod});makeItRightCosts.push(entry);',
   );
+  replace('cost = payoffCost(trailingPay(loser));', 'const average=trailingPay(loser);cost=payoffCost(average);');
+  const guarantee = "post('guarantee', cents(-w(id).deal!.guarantee), null, null, id);";
+  replace(
+    guarantee,
+    '{__wh?.trace.payroll.push({id,status:w(id).status,deal:structuredClone(w(id).deal)});' + guarantee + '}',
+  );
   replace(
     'refusalPayoffs.push({ id: loser, cost: cents(cost) });',
-    'const entry={id:loser,cost:cents(cost)};__wh?.enqueue(entry);refusalPayoffs.push(entry);',
+    'const entry={id:loser,cost:cents(cost)};__wh?.enqueue(entry,{average});refusalPayoffs.push(entry);',
   );
   after('participants: [...participants].sort(byId), payload });', '__wh?.emitted(events.at(-1));');
   after(

@@ -59,3 +59,13 @@ it('distinguishes a quote, successful and failed payments, a paid remedy and fre
 it('refuses missing or ambiguous producer sites', () => {
   expect(() => attachTaps('')).toThrow(/anchor/);
 });
+it('retains the live guarantee terms and status at the payroll call site', () => {
+  for (const t of all) {
+    const pay = t.trace.payroll;
+    expect(pay.map((x) => [x.id, -x.deal.guarantee])).toEqual(
+      t.result.ledger.filter((l) => l.account === 'guarantee').map((l) => [l.party, l.amount]),
+    );
+    expect(pay.every((x) => x.deal.key && x.status !== 'away' && x.status !== 'suspended')).toBe(true);
+  }
+  expect(all[1]!.trace.payroll.find((x) => x.id === 'C0034')).toBeUndefined();
+});
