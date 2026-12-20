@@ -24182,7 +24182,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 840 });
       await page.emulateMedia({ colorScheme: width === 390 ? 'light' : 'dark' });
-      const fits = await page.$eval('#guide-finish', d => d.scrollWidth <= d.clientWidth && d.querySelector('summary').offsetHeight >= 44 && document.documentElement.scrollWidth <= innerWidth);
+      const fits = await page.$eval('#guide-finish', d => d.scrollWidth <= d.clientWidth && d.querySelector('summary').offsetHeight >= 44 && document.documentElement.scrollWidth <= window.innerWidth);
       check(fits, 'The open explanation fits with a full tap target at ' + width + 'px');
     }
     await r.click('#call-lock');
