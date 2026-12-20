@@ -23572,6 +23572,34 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     'An export imports under its original label and the old backup resumes the same career in Port Quinlan');
     await ctx.close();
   }
+  // An earlier contract and the bout it names keep the same wrestler, even when the name includes the old town.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const ring = 'Harbor City Jack';
+    const old = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8').replaceAll('The Weasel', ring);
+    const backup = JSON.stringify({ id: 'backup-ring', kind: 'backup', name: 'Backup', savedAt: Date.now() }) + '\n' + old;
+    await page.evaluate(data => localStorage.setItem('payoff-save-backup-ring', data), backup);
+    await page.click('#load-game');
+    await page.click('#pick-backup-ring');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-backup-ring')]);
+    const exported = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    await page.setInputFiles('#import-file', { name: 'Jack.json', mimeType: 'application/json', buffer: require('buffer').Buffer.from(old) });
+    await page.waitForSelector('#load-notice');
+    const id = await pickSave(page, /Jack/);
+    await page.click('#load-' + id);
+    await page.waitForSelector('#to-menu');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#to-menu');
+    const intact = await page.evaluate(() => localStorage.getItem('payoff-save-backup-ring')) === backup;
+    check(intact && !errors.length && [exported, await saved(page)].every(g => {
+      const report = g.reports[1], mail = report.items[0], subject = ring + "'s contract";
+      return report.nights[0].town === 'Port Quinlan' && report.nights[0].matches[1].a === ring && g.world.wrestlers.C0004.ringName === ring
+        && mail.paper.office === 'Port Quinlan Wrestling' && mail.paper.subject === subject && mail.paper.re === subject
+        && mail.headline === 'Re: ' + subject && mail.body.startsWith(subject) && mail.paper.paragraphs[0].startsWith(subject);
+    }), 'An old contract keeps the wrestler’s ring name on export, import and reload, leaving the backup intact');
+    await ctx.close();
+  }
 
   // 380. The public cover fits on a phone. Starting over protects the story and Continue resumes it directly.
   {
