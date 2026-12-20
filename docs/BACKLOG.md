@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Review 00 has an approved name. Next up is the title screen in Review 01. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00 and 01 have decisions recorded. Next up is the first booking decision in Review 02. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -955,11 +955,27 @@ Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan
 
 ### Review 01. Improve the title screen and communicate the game's premise
 
-**Status:** Raised. See 92, 99, 113 and I339.
+**Status:** Accepted. Keep **PAYOFF** as the displayed title. Payoff Wrestling remains the full game name. Implementation is pending. See Reviews 00 and 02, items 92, 99 and 113, and I339 and I369.
 
-Keep the arena painting and period lettering. Establish 1952, the player's job and the five-town circuit in a short introduction. Give the demo a descriptive action such as “Play Road to December” and communicate its 12-week length and account-free start. Keep Load Game and New Game easy to find.
+Keep the arena painting, period lettering and existing layout. On the public demo's first visit, put the premise beside the primary action so players can read it without hovering. Use the approved Port Quinlan setting from Review 00. Keep the cover to one screen with no extra menu or introductory step.
 
-**Open:** Check whether a first-time visitor can describe the job and start the intended campaign from one screen, including on a phone.
+**Recommended first-visit copy**
+
+> OFFICIAL PROGRAM • 1952
+>
+> **PAYOFF**
+>
+> You've taken over Port Quinlan Wrestling. Five towns depend on you to bring them a show every week.
+>
+> You have twelve weeks to build a rivalry, sell out Memorial Hall and settle the score at the Lamplight Classic.
+>
+> **Play Road to December**
+>
+> Free browser demo · No account required
+
+Replace “Play Demo” with “Play Road to December” and keep its existing one-click start on Easy. Keep the optional first-week guide beside the start action. Leave Load Game, New Game and Settings easy to reach. Show the introduction only in the public demo when there is no game to continue. Preserve Continue and the save details for returning players. Leave the beta title screen unchanged.
+
+**Open:** Check that a first-time visitor can identify the job, five-town circuit, 12-week deadline and December goal, then start with the guide on or off. Test desktop and 320, 390 and 430 px phone widths. Keep the copy legible and controls reachable without scrolling, clipping or overlap. Verify that a returning player can resume directly and that the beta retains its existing menu.
 
 ### Review 02. Make the first meaningful decision a wrestling decision
 
