@@ -128,7 +128,7 @@ export interface ScenarioState {
   /** Three Saturdays (D192): the visiting star and the local champion at the takeover, by id (the prospect is `prospect`). */
   readonly visitor?: string;
   readonly champion?: string;
-  /** Three Saturdays: what one full Harbor City Saturday nets at the takeover's price, without him (the money ending's line). */
+  /** Three Saturdays: what one full Port Quinlan Saturday nets at the takeover's price, without him (the money ending's line). */
   readonly without?: Cents;
   /** Three Saturdays: the roster's Star Power at the takeover (the star ending measures the headliner's gain from it). */
   readonly takeoverStarPower?: Readonly<Record<string, number>>;
@@ -374,7 +374,7 @@ export const FIRST_CHAMPION = {
   defenseWeek: 25,
   endWeek: 25,
   /** The first defense's bar (D168 step 4): a title match rated this or better, official. The harness (`sim champion`) found
-   *  Harbor City's hall sold out on nearly every defense night, so the house isn't judged; the finale shows it. */
+   *  Port Quinlan's hall sold out on nearly every defense night, so the house isn't judged; the finale shows it. */
   defenseStars: 3,
   /** The bar under the move rules (D196, I276): a feud ended on a known finish rates higher, so the defense needs 3.25★. */
   withMoves: { defenseStars: 3.25 },
@@ -417,7 +417,7 @@ export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { 
 }
 
 /**
- * "Wrestling on Channel 6" (D166, docs/TV-PLAN.md): three quarters on Harbor City's circuit from a fresh territory. The
+ * "Wrestling on Channel 6" (D166, docs/TV-PLAN.md): three quarters on Port Quinlan's circuit from a fresh territory. The
  * first runs on live gates; Channel 6 offers a pilot late in it (`offerWeek`), broadcasts weekly from `pilotWeek`, writes
  * at `reviewWeek` and renews or passes at the end of `decideWeek`; renewed, it broadcasts to the end. The scenario ends
  * with the September big show (`endWeek`). The station's dates are the scenario's; the deal's rules are the engine's.
@@ -440,7 +440,7 @@ export const CHANNEL_SIX = {
   /**
    * Under the admission rules too (D199, `sim tv --admission on|off`): the office prices September's Saturday apart from
    * the road, so the booker's runs gross more there; $9,000 set the booker's verdict back to its old rate (42%). Under
-   * 0.55.0 the office prices Harbor City's Saturday from its own last two there, and at $9,000 the booker wins 63%; the
+   * 0.55.0 the office prices Port Quinlan's Saturday from its own last two there, and at $9,000 the booker wins 63%; the
    * gate comes in sellouts ($9,000 at $2.25, $10,000 at $2.50), so any bar over $9,000 gives 30% (builds 40%, tease 52%,
    * gives 15%). $9,500 is the nearest the gate allows, and leaves a $2.50 house 200 seats to spare (I293).
    */
@@ -578,7 +578,7 @@ export function judgeFirstChampion(scenario: ScenarioState, world: World, lastWe
 }
 
 /**
- * "The Vacant Belt" (D177, docs/STYLE-PLAN.md step 5b, BACKLOG 37's hand-built scenario): Harbor City in spring. The
+ * "The Vacant Belt" (D177, docs/STYLE-PLAN.md step 5b, BACKLOG 37's hand-built scenario): Port Quinlan in spring. The
  * territory has had a belt since its first Saturday, and the AI has run it; at the end of March its champion jumps to
  * another office and the title is vacant. The office cut the Saturday price each month to fill the hall, and what the
  * gate took is its own story, told from the books (I245). The player takes over in week 14 with a reliable veteran, a prospect worth
@@ -783,13 +783,13 @@ export function judgeVacantBelt(scenario: ScenarioState, world: World, lastWeekE
 
 /**
  * "Three Saturdays" (D192, docs/THREE-SATURDAYS-PLAN.md): a nationally known wrestler's tour has a gap, and his manager
- * offers Harbor City three Saturdays in a row. The player takes over in early summer (week 23) with the territory's
- * veteran champion and a face prospect, chooses where the three dates run (Harbor City unless moved; June's big show is
+ * offers Port Quinlan three Saturdays in a row. The player takes over in early summer (week 23) with the territory's
+ * veteran champion and a face prospect, chooses where the three dates run (Port Quinlan unless moved; June's big show is
  * the first of them, moved to its town), and runs one more Saturday after he leaves (week 28). His terms are a guarantee
  * plus a share of each date's gate above a line, or the manager's one counteroffer.
  *
  * Judged once the final Saturday has run; each ending met is named, and the run is won if at least one is:
- * - money: his dates' net to the office after his cut beats three full Harbor City Saturdays at the takeover's price,
+ * - money: his dates' net to the office after his cut beats three full Port Quinlan Saturdays at the takeover's price,
  *   without him, by `money` or more;
  * - a local star: a local in the final Saturday's main event who faced him on one of his dates has gained `starGain`
  *   Star Power or more since the takeover, before a house of `starHouse`;
@@ -807,7 +807,7 @@ export const THREE_SATURDAYS = {
   townIndex: 1,
   /**
    * The telegram's terms and the manager's counteroffer (`sim saturdays`): a share of each date's gate above a full
-   * Harbor City house at the old price, so his cut grows only with what a raised price brings in; the counter trades
+   * Port Quinlan house at the old price, so his cut grows only with what a raised price brings in; the counter trades
    * the guarantee for a larger share.
    */
   deal: { guarantee: cents(100_000), share: 0.15, over: cents(700_000) } as AttractionDeal,
@@ -889,7 +889,7 @@ export function authorVisitor(world: World): { world: World; id: string } {
   };
 }
 
-/** His dates and the final Saturday, all in Harbor City until the player moves them (D192). */
+/** His dates and the final Saturday, all in Port Quinlan until the player moves them (D192). */
 export const threeSaturdaysCalendar = (): readonly AddedSaturday[] =>
   Object.freeze([...THREE_SATURDAYS.dates, THREE_SATURDAYS.endWeek].map((week) => Object.freeze({ week, townIndex: 0 })));
 
@@ -941,7 +941,7 @@ export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: {
   };
 }
 
-/** What one full Harbor City Saturday nets at the current price, before production and travel: the gate and
+/** What one full Port Quinlan Saturday nets at the current price, before production and travel: the gate and
  * concessions less the payoffs and the rent (D192's line for the money ending). */
 function fullSaturday(world: World, c: Constants): Cents {
   const promo = world.promotion!;
@@ -1011,7 +1011,7 @@ export function judgeThreeSaturdays(scenario: ScenarioState, world: World, lastW
  * the ticket price when the letters came, so the floor asks for a raised price the hall still fills, and a broadcast
  * that gave away what the hall was selling lowers the price it will bear:
  * - money: the office's net over the run, with the deal's guaranteed weeks after it, is `money` or more;
- * - a face across the towns: one wrestler known (`faceRecognition` or more) in `faceTowns` towns besides Harbor City;
+ * - a face across the towns: one wrestler known (`faceRecognition` or more) in `faceTowns` towns besides Port Quinlan;
  * - a new market: the new market's Saturday drew `marketHouse` or more.
  */
 export const TV_BIDS = {

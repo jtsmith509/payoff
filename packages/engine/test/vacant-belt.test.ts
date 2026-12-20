@@ -1,5 +1,5 @@
 /**
- * The Vacant Belt (D177): Harbor City in spring, its champion gone to another office and the belt vacant; eight weeks
+ * The Vacant Belt (D177): Port Quinlan in spring, its champion gone to another office and the belt vacant; eight weeks
  * with a reliable veteran and a prospect worth building, judged on May's Saturday's gate and the new champion's Star
  * Power.
  */

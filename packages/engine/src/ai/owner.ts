@@ -182,7 +182,7 @@ export const SATURDAY_THIN = 0.85;
  * that town last paid: a step up after two sellouts both at that price (two sellouts at different prices say less), a
  * step down when the last was under 85% full, otherwise held. A town with no Saturday on record says nothing either
  * way, so the setting is kept as it stands (the review: thin evidence doesn't erase it); the town's own record then
- * prices its next Saturday, and the next Saturday in Harbor City starts again from Harbor City's own. A result equal
+ * prices its next Saturday, and the next Saturday in Port Quinlan starts again from Port Quinlan's own. A result equal
  * to the road's leaves Saturday following the road (undefined). A price the owner chose (or the road's, chosen) is
  * the owner's: the office leaves it as it is (the 0.54.0 review's committed price before the Classic).
  */

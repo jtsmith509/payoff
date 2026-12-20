@@ -62,16 +62,16 @@ describe("the week's results", () => {
 
 describe('the sold-out takeaway remembers the visits before (Version 225)', () => {
   it('a first sell-out says what it means', () => {
-    expect(soldTake({ towns: ['Harbor City'], price: '$2.00', runs: 1, was: null })).toEqual({
-      text: 'Harbor City sold out at $2.00.', repeat: false });
+    expect(soldTake({ towns: ['Port Quinlan'], price: '$2.00', runs: 1, was: null })).toEqual({
+      text: 'Port Quinlan sold out at $2.00.', repeat: false });
   });
   it('a sell-out at the same price as the visit before says again and how long, and is a repeat', () => {
-    expect(soldTake({ towns: ['Harbor City'], price: '$2.00', runs: 3, was: null })).toEqual({
-      text: 'Harbor City · Third straight sellout', repeat: true });
-    expect(soldTake({ towns: ['Harbor City', 'Millbrook'], price: '$2.00', runs: 2, was: null }).text).toMatch(/^$/);
-    expect(soldTake({ towns: ['Harbor City'], price: '$2.00', runs: 14, was: null }).text).toMatch(/14th straight sellout/);
-    expect(soldTake({ towns: ['Harbor City'], price: '$2.00', runs: 22, was: null }).text).toMatch(/22nd straight sellout/);
-    expect(soldTake({ towns: ['Harbor City'], price: '$2.00', runs: 31, was: null }).text).toMatch(/31st straight sellout/);
+    expect(soldTake({ towns: ['Port Quinlan'], price: '$2.00', runs: 3, was: null })).toEqual({
+      text: 'Port Quinlan · Third straight sellout', repeat: true });
+    expect(soldTake({ towns: ['Port Quinlan', 'Millbrook'], price: '$2.00', runs: 2, was: null }).text).toMatch(/^$/);
+    expect(soldTake({ towns: ['Port Quinlan'], price: '$2.00', runs: 14, was: null }).text).toMatch(/14th straight sellout/);
+    expect(soldTake({ towns: ['Port Quinlan'], price: '$2.00', runs: 22, was: null }).text).toMatch(/22nd straight sellout/);
+    expect(soldTake({ towns: ['Port Quinlan'], price: '$2.00', runs: 31, was: null }).text).toMatch(/31st straight sellout/);
   });
   it('several towns share a streak only when each has it (Version 225 review: Millbrook\'s first sell-out read as again)', () => {
     expect(soldCommon([{ runs: 2, was: null }, { runs: 1, was: null }])).toEqual({ runs: 1, was: null });
@@ -81,14 +81,14 @@ describe('the sold-out takeaway remembers the visits before (Version 225)', () =
     expect(soldCommon([{ runs: 2, was: 200 }, { runs: 2, was: null }])).toEqual('mixed');
   });
   it('towns with different runs stay in the table', () => {
-    expect(soldTake({ towns: ['Harbor City', 'Millbrook'], price: '$2.00', runs: 'mixed', was: null })).toEqual({
+    expect(soldTake({ towns: ['Port Quinlan', 'Millbrook'], price: '$2.00', runs: 'mixed', was: null })).toEqual({
       text: '', repeat: true });
   });
   it('names a price cut in the right direction', () => {
-    expect(soldTake({ towns: ['Harbor City'], price: '$2.00', runs: 2, was: '$2.25' }).text).toBe('Harbor City · Another sellout at $2.00, down from $2.25.');
+    expect(soldTake({ towns: ['Port Quinlan'], price: '$2.00', runs: 2, was: '$2.25' }).text).toBe('Port Quinlan · Another sellout at $2.00, down from $2.25.');
   });
   it('a sell-out after a price change is news, not a repeat', () => {
-    expect(soldTake({ towns: ['Harbor City'], price: '$2.25', runs: 2, was: '$2.00' })).toEqual({
-      text: 'Harbor City · Another sellout at $2.25, up from $2.00.', repeat: false });
+    expect(soldTake({ towns: ['Port Quinlan'], price: '$2.25', runs: 2, was: '$2.00' })).toEqual({
+      text: 'Port Quinlan · Another sellout at $2.25, up from $2.00.', repeat: false });
   });
 });

@@ -1,5 +1,5 @@
 /**
- * `sim road` (I276): Road to December as a new game starts it (`--moves on|off`: Harbor City's style, the premise, town
+ * `sim road` (I276): Road to December as a new game starts it (`--moves on|off`: Port Quinlan's style, the premise, town
  * and style-fit rules, with or without the move rules), its December played by the office (every proposal as made) to
  * the Classic, and judged as the page judges it. Read: the Classic's best blowoff (official stars), its house share,
  * the cash against week 40's, and how often the run wins over a grid of the two bars.

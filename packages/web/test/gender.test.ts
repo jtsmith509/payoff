@@ -48,7 +48,7 @@ describe('where a wrestler is described', () => {
   });
 
   it('the booker\'s memos and the dressing room, in a mixed world only', () => {
-    const base: Directory = { townName: (id) => id, officeOf: () => undefined, office: { name: 'Harbor City Wrestling', town: 'Harbor City', building: 'the Armory' }, taken: new Set() };
+    const base: Directory = { townName: (id) => id, officeOf: () => undefined, office: { name: 'Port Quinlan Wrestling', town: 'Port Quinlan', building: 'the Armory' }, taken: new Set() };
     const renderItem = (it: Parameters<typeof renderPaper>[0], d: Directory) => paperText(renderPaper(it, d));
     const mixed: Directory = { ...base, divisionOf: (id) => divisionOf(characters[id]) };
     const item = (o: Partial<InboxItem>): InboxItem => ({

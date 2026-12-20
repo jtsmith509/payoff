@@ -3,7 +3,7 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import type { Constants } from '@payoff/constants';
-import { beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
+import { HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -243,7 +243,7 @@ export const directory = (w: World): Directory => {
   const d: Directory = {
     townName: (id) => townIn(w, id), officeOf: (id) => w.contacts.find((x) => x.id === id)?.office,
     ...(w.divisions ? { divisionOf: (id: string) => divisionOf(w.characters[id]) } : {}),
-    office: { name: w.promotion?.name ?? 'Harbor City Wrestling', town: home?.name ?? '', building: home ? venueOf(home.id, home.name).name : '' },
+    office: { name: w.promotion?.name ?? HOME_PROMOTION, town: home?.name ?? '', building: home ? venueOf(home.id, home.name).name : '' },
     buildingOf: (id) => venueOf(id, townIn(w, id)).name,
     taken,
     gameTowns: new Set([...w.towns.map((t) => t.name), ...(w.market ? [w.market.name] : [])]),
@@ -500,7 +500,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
  */
 export function premisesOf(before: World, events: readonly SimEvent[], after: World): { lines: PremiseLine[]; clips: WeekReport['items'] } {
   const lines: PremiseLine[] = [], clips: WeekReport['items'] = [];
-  const masthead = paperName(after.towns[0]?.name ?? 'Harbor City');
+  const masthead = paperName(after.towns[0]?.name ?? HOME_TOWN);
   for (const e of events) {
     if (e.type !== 'heat' || typeof e.payload.premise !== 'string' || !(PREMISE_KINDS as readonly unknown[]).includes(e.payload.premise) || e.participants.length !== 2) continue;
     const [a, b] = [e.participants[0]!, e.participants[1]!], k = pairKey(a, b);

@@ -18,7 +18,7 @@ describe('paths into a draft', () => {
 });
 
 describe('switching plans', () => {
-  // Millbrook moves weeks 26 and 28; the local star moves 26 (the hedge) and keeps 28 in Harbor City.
+  // Millbrook moves weeks 26 and 28; the local star moves 26 (the hedge) and keeps 28 in Port Quinlan.
   const town = { 'visitor.towns.26': 1, 'visitor.towns.28': 1 };
   const star = { 'visitor.towns.26': 1, sat: 350, satOffice: undefined };
 

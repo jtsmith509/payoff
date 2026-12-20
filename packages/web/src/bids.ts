@@ -127,7 +127,7 @@ export function marketReachText(reach: Readonly<Record<string, number>>, market:
   return r > 0 ? `${market.name}, ${reachWord(r)}: its Saturday can be booked ${signed ? 'now' : 'once you sign'}` : `${market.name} not reached: no Saturday there on this deal`;
 }
 
-/** The towns an offer reaches in a line, strongest first: "Harbor City strong, Millbrook fair, Fairview weak". */
+/** The towns an offer reaches in a line, strongest first: "Port Quinlan strong, Millbrook fair, Fairview weak". */
 export function reachText(reach: Readonly<Record<string, number>>, towns: ReadonlyArray<{ id: string; name: string }>): string {
   return towns.filter((t) => (reach[t.id] ?? 0) > 0).sort((a, b) => (reach[b.id] ?? 0) - (reach[a.id] ?? 0)).map((t) => `${t.name} ${reachWord(reach[t.id]!)}`).join(', ') || 'none of the towns';
 }

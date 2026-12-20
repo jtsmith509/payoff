@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameKey, groupSaves, playedWhen, type LoadEntry } from '../src/load-list';
 
-const e = (id: string, kind: LoadEntry['kind'], savedAt: number | null, game: string | null, gameName = 'Road to December · HCW'): LoadEntry => ({ id, kind, savedAt, game, gameName });
+const e = (id: string, kind: LoadEntry['kind'], savedAt: number | null, game: string | null, gameName = 'Road to December · PQW'): LoadEntry => ({ id, kind, savedAt, game, gameName });
 
 describe('gameKey', () => {
   it('is the run record\'s ID', () => {
@@ -21,16 +21,16 @@ describe('groupSaves', () => {
   it('puts the autosave first, then this game\'s other saves newest first, then each other game', () => {
     const groups = groupSaves([
       e('auto', 'auto', null, 'A'),
-      e('slot-1', 'slot', 100, 'B', 'The First Champion · HCW'),
+      e('slot-1', 'slot', 100, 'B', 'The First Champion · PQW'),
       e('backup-1', 'backup', 300, 'A'),
       e('slot-2', 'slot', 200, 'A'),
-      e('slot-3', 'slot', 400, 'C', 'Channel 6 · HCW'),
+      e('slot-3', 'slot', 400, 'C', 'Channel 6 · PQW'),
     ]);
     expect(groups.map((g) => [g.kind, g.title, g.ids])).toEqual([
       ['current', 'Current game', ['auto']],
       ['earlier', 'Earlier saves of this game', ['backup-1', 'slot-2']],
-      ['other', 'Channel 6 · HCW', ['slot-3']],
-      ['other', 'The First Champion · HCW', ['slot-1']],
+      ['other', 'Channel 6 · PQW', ['slot-3']],
+      ['other', 'The First Champion · PQW', ['slot-1']],
     ]);
   });
   it('leaves out an empty group', () => {

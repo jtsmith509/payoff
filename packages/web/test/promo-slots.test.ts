@@ -43,7 +43,7 @@ beforeEach(async () => {
   S = await import('../src/slots');
 });
 
-const meta = (id: string, o: Partial<import('../src/slots').PromoMeta> = {}) => ({ id, name: 'Harbor City Wrestling', year: 1952, week: 3, savedAt: 1000, scenarioId: 'promotion-1952', ...o });
+const meta = (id: string, o: Partial<import('../src/slots').PromoMeta> = {}) => ({ id, name: 'Port Quinlan Wrestling', year: 1952, week: 3, savedAt: 1000, scenarioId: 'promotion-1952', ...o });
 const sandboxSave = (id = 'sandbox-year') => JSON.stringify({ v: 2, engine: '0.67.0', scenario: { id }, world: { week: 12, promotion: { name: 'Lakeside Wrestling' } }, reports: [] });
 
 describe('a promotion\'s own key', () => {
@@ -128,8 +128,8 @@ describe('last game and return point', () => {
     expect(S.lastKey()).toBe(S.PROMO_PREFIX + 'p-a');
   });
   it('the return point round-trips, and a damaged one reads as none', () => {
-    S.setReturn({ id: 'p-a', name: 'Harbor City Wrestling', week: 12 });
-    expect(S.readReturn()).toEqual({ id: 'p-a', name: 'Harbor City Wrestling', week: 12 });
+    S.setReturn({ id: 'p-a', name: 'Port Quinlan Wrestling', week: 12 });
+    expect(S.readReturn()).toEqual({ id: 'p-a', name: 'Port Quinlan Wrestling', week: 12 });
     S.clearReturn();
     expect(S.readReturn()).toBeNull();
     st.setItem(S.RETURN_KEY, '{"id":3}');

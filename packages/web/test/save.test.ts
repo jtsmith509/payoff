@@ -9,7 +9,7 @@ import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, dro
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
 const { world, scenario } = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: id.constantsHash }, C);
-const report = { week: 40, label: 'Year 1 · Oct, week 1', nights: [{ day: 'Mon', town: 'Harbor City', kind: 'loop', attendance: 3000, capacity: 4000, gate: 450_000, matches: [{ slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 20, blowoff: false, critic: 3, official: 3, broken: false }] }], cancelled: [], cashBefore: 1, cashAfter: 2, budget: null, folded: false, items: [], feudsEnded: [] };
+const report = { week: 40, label: 'Year 1 · Oct, week 1', nights: [{ day: 'Mon', town: 'Port Quinlan', kind: 'loop', attendance: 3000, capacity: 4000, gate: 450_000, matches: [{ slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 20, blowoff: false, critic: 3, official: 3, broken: false }] }], cancelled: [], cashBefore: 1, cashAfter: 2, budget: null, folded: false, items: [], feudsEnded: [] };
 /** A whole unsaved edit of the cards. */
 const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestlers: ['a', 'b'], plannedWinner: 'a', finish: 'clean', minutes: null }] } };
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
@@ -114,7 +114,7 @@ describe('checking a save', () => {
     expect(checkSave(lifted('some'), id)).toMatch(/closing promo/);
   });
   it('takes a report item\'s paper only when it is a whole paper (Parking lot 73)', () => {
-    const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'HCW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
+    const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'PQW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
     const withItem = (it: unknown) => { const r = whole(); r.reports[0].items = [it]; return r; };
     expect(typeof checkSave(withItem({ masthead: 'M', headline: 'H', body: 'B' }), id)).toBe('object');
     expect(typeof checkSave(withItem({ masthead: 'M', headline: 'H', body: 'B', paper: memo }), id)).toBe('object');
@@ -321,7 +321,7 @@ describe('save info for Load Game (D132 K1)', () => {
   it('describes a loadable save: promotion, scenario, difficulty, week', () => {
     const r = whole(); r.difficulty = 'hard'; r.log = [{ week: 40, answers: {} }];
     const i = saveInfo(r, id, woy);
-    expect(i).toMatchObject({ status: 'ok', promotion: 'Harbor City Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', year: 1, week: 40 });
+    expect(i).toMatchObject({ status: 'ok', promotion: 'Port Quinlan Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', year: 1, week: 40 });
     expect((checkSave(r, id) as { log?: unknown }).log).toHaveLength(1);
   });
   it('says where a save past the Office resumes: the card, its locks and the bout being edited (save test, 0.46.0)', () => {

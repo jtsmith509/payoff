@@ -171,7 +171,7 @@ describe('the town after the show (Ringside B08)', () => {
 
   it('separates the cost of the decisions from the whole week, by town even on a shared loop', () => {
     const [mon, tue] = paper(loop).nights;
-    expect(mon).toMatchObject({ town: 'Harbor City', buzz: { trend: 'down', finishes: false } });
+    expect(mon).toMatchObject({ town: 'Port Quinlan', buzz: { trend: 'down', finishes: false } });
     expect(tue).toMatchObject({ town: 'Millbrook', buzz: { trend: 'up', finishes: true } });
     expect(weekReport(start, loop, 'rebuild', easy).nights.every(n => !n.buzz)).toBe(true);
   });
@@ -389,7 +389,7 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
   });
 
   it('turns away a damaged broadcast', () => {
-    expect(tvOk({ station: 'Channel 6', episode: { day: 'Mon', town: 'Harbor City', pickedBy: 'owner', audience: 'x', production: 1, rights: 1, bout: null, interview: null } })).toBe(false);
+    expect(tvOk({ station: 'Channel 6', episode: { day: 'Mon', town: 'Port Quinlan', pickedBy: 'owner', audience: 'x', production: 1, rights: 1, bout: null, interview: null } })).toBe(false);
     expect(tvOk({ station: 'Channel 6', review: { kind: 'renewal', score: 20.48, bar: 20.5, ok: false, episodes: 13, early: 18, late: 20.48 } })).toBe(true);
   });
 });

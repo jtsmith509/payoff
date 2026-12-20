@@ -11,7 +11,7 @@ import { planShow, type ShowInput } from '../src/show-plan';
 // Road to December, Easy, Territory 2. Only the main was recorded before the bell.
 // Keep both constructed drafts alongside the observed result, opener first.
 const card = {
-  week: 43, date: '1952-10-25', town: 'Harbor City', hall: 'Memorial Hall', paid: 4000, price: 225,
+  week: 43, date: '1952-10-25', town: 'Port Quinlan', hall: 'Memorial Hall', paid: 4000, price: 225,
   results: [
     ['Rocky Oakes', 'Professor Kruger', 'clean', 11, 2],
     ['Phantom Terror', 'Flash Earl Radford', 'dirty', 16, 2.25],
@@ -27,7 +27,7 @@ const matching: MatchBooking[] = actual.map(({ winner, loser, finish, minutes },
 const surprise: MatchBooking[] = matching.map((m, i) => i === 3 ? { ...m, finish: 'clean' } : m);
 const scan = (...fs: string[]) => finishReview(fs.map((finish) => ({ finish, minutes: 10 })));
 
-describe('Harbor City, Oct. 25', () => {
+describe('Port Quinlan, Oct. 25', () => {
   it('reads each DQ by the sides in that bout, independent of the two drafts and the streak', () => {
     const night: ShowInput['night'] = {
       day: 'Sat', kind: 'big', town: card.town, attendance: card.paid, capacity: 4000, gate: card.paid * card.price,
@@ -50,7 +50,7 @@ describe('Harbor City, Oct. 25', () => {
     expect(card.price * card.paid).toBe(900000);
   });
   it('the fourth changes in the ring without changing the warning, lock or public proof', () => {
-    const source = { week: 43, town: card.town, townId: 'T-A', price: 225, capacity: 4000, kind: 'big' as const, promotion: 'Harbor City Wrestling', short: 'HCW', name: String, title: () => undefined, attraction: () => false };
+    const source = { week: 43, town: card.town, townId: 'T-A', price: 225, capacity: 4000, kind: 'big' as const, promotion: 'Port Quinlan Wrestling', short: 'PQW', name: String, title: () => undefined, attraction: () => false };
     const proof = billOf(surprise, source);
     expect(proof).toMatchObject({ date: card.date, venue: { name: `${card.town} ${card.hall}` } });
     expect(finishReview(surprise).flag?.kind).toBe('mixed');

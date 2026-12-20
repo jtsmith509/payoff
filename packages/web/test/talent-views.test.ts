@@ -11,7 +11,7 @@ describe('Talent copy', () => {
   });
   it('cuts only the repeated style line from the microphone profile and keeps the supplied pronouns', () => {
     const p = pronouns('women');
-    const lead = `When ${p.he} picks up the microphone in Harbor City, the beer line stops moving.`;
+    const lead = `When ${p.he} picks up the microphone in Port Quinlan, the beer line stops moving.`;
     const style = `${p.He} is quick on ${p.his} feet and quicker off the top rope.`;
     expect(programCopy([lead, style])).toBe(lead);
     expect(programCopy([lead, 'Another line.'])).toBe(lead + ' Another line.');

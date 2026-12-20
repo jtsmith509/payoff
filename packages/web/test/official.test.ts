@@ -49,7 +49,7 @@ it('keeps the belt with the champion on a challenger DQ win and preserves vacanc
 it('the crew and incident survive a packed archive while an old night stays uncredited', () => {
   const m = ringside(dq, undefined, String, false);
   const rep: WeekReport = { week: 43, label: 'Oct. 25', cashBefore: 1, cashAfter: 2, folded: false, budget: null, cancelled: [], items: [], feudsEnded: [],
-    nights: [{ day: 'Sat', town: 'Harbor City', townId: 'T-A', kind: 'big', attendance: 4000, capacity: 4000, gate: 900000, crew: 1, matches: [m] }] };
+    nights: [{ day: 'Sat', town: 'Port Quinlan', townId: 'T-A', kind: 'big', attendance: 4000, capacity: 4000, gate: 900000, crew: 1, matches: [m] }] };
   const night = unpackWeek(JSON.parse(JSON.stringify(packWeek(archiveWeek(rep))))).nights[0]!;
   expect(crewLine(night.crew)).toMatch(/Lou Mercer.*Ed Keene.*Ruth Bell/);
   expect(crewLine(undefined)).toBeNull();

@@ -5,7 +5,7 @@ const subject = (id: string, name = `Name ${id}`): CardSubject => ({
   id, name, line: 'Technician', from: 'Pittsburgh, Pennsylvania', height: '6 ft 1 in', weight: '228 lb',
   pitch: ['A first sentence.', 'A second sentence.', 'A third that never prints.'], portrait: { alignment: 'face', masked: false, age: 29 },
 });
-const night = (week: number): CardNight => ({ week, series: 1, date: '1952-04-26', venue: 'Harbor City Armory', town: 'Harbor City' });
+const night = (week: number): CardNight => ({ week, series: 1, date: '1952-04-26', venue: 'Port Quinlan Armory', town: 'Port Quinlan' });
 
 describe('picture cards (D194)', () => {
   it('opens with six, the bill first in billing order, topped up from the others, no one twice', () => {
@@ -22,11 +22,11 @@ describe('picture cards (D194)', () => {
   it('issues a champion\'s card once a reign, numbered on, and keeps the earlier printing as issued', () => {
     const first = openingSeries([], night(17), [subject('a', 'Sam Calder')], []);
     const renamed = { ...subject('a', '"Steady" Sam Calder'), portrait: { alignment: 'heel' as const, masked: false, age: 30 } };
-    const champ = championCard(first, night(21), renamed, 21, 'Harbor City Heavyweight Championship')!;
-    expect(champ).toMatchObject({ no: nextNumber(first), kind: 'champion', reign: 21, name: '"Steady" Sam Calder', line: 'Harbor City Heavyweight Championship' });
+    const champ = championCard(first, night(21), renamed, 21, 'Port Quinlan Heavyweight Championship')!;
+    expect(champ).toMatchObject({ no: nextNumber(first), kind: 'champion', reign: 21, name: '"Steady" Sam Calder', line: 'Port Quinlan Heavyweight Championship' });
     const all = [...first, champ];
-    expect(championCard(all, night(25), renamed, 21, 'Harbor City Heavyweight Championship')).toBeNull();
-    expect(championCard(all, night(30), renamed, 29, 'Harbor City Heavyweight Championship')?.no).toBe(3);
+    expect(championCard(all, night(25), renamed, 21, 'Port Quinlan Heavyweight Championship')).toBeNull();
+    expect(championCard(all, night(30), renamed, 29, 'Port Quinlan Heavyweight Championship')?.no).toBe(3);
     // the opening card wasn't reprinted: its name and portrait are the week-17 ones
     expect(first[0]).toMatchObject({ name: 'Sam Calder', week: 17, portrait: { alignment: 'face', age: 29 } });
   });
@@ -45,9 +45,9 @@ describe('picture cards (D194)', () => {
     expect(svg).toContain('viewBox="0 0 128 176"');
     expect(svg).toContain('JOE &quot;THE &lt;HAMMER&gt;&quot;');
     expect(svg).toContain('>1</text>');
-    const ch = championCard([c!], night(21), subject('a'), 21, 'Harbor City Heavyweight Championship')!;
+    const ch = championCard([c!], night(21), subject('a'), 21, 'Port Quinlan Heavyweight Championship')!;
     expect(cardFrontSvg(ch, '<g/>', 'x')).toContain('>CHAMPION<');
-    expect(sponsorLine(7, 'Harbor City')).toMatch(/^Compliments of .+, Harbor City$/);
+    expect(sponsorLine(7, 'Port Quinlan')).toMatch(/^Compliments of .+, Port Quinlan$/);
   });
 
   it('gives a visiting star one guest card, and the local who faced him his next card with the summer in its pitch', () => {

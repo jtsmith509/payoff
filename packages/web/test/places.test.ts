@@ -1,6 +1,6 @@
 /**
  * The world cards' words and pictures (D161 second slice): the five buildings keyed to the circuit's stable town IDs, a
- * plain card for any other town, Harbor City Wrestling's history against a sandbox's new company, and each building's
+ * plain card for any other town, Port Quinlan Wrestling's history against a sandbox's new company, and each building's
  * pixel front, the same every time.
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { fakeSource } from './scene-fixture';
 
 describe('the circuit\'s buildings', () => {
   it('names a town once and keeps the directions at Fairview', () => {
-    expect(townPrefix('Harbor City', 'Harbor City Memorial Hall')).toBe('');
+    expect(townPrefix('Port Quinlan', 'Port Quinlan Memorial Hall')).toBe('');
     expect(townPrefix('Port Adair', 'Memorial Hall')).toBe('Port Adair · ');
     expect(BUILDINGS['T-A']?.stop).toBe('');
     expect(BUILDINGS['T-C']?.stop).toBe('Out on Route 9, past the fairgrounds.');
@@ -44,13 +44,13 @@ describe('the circuit\'s buildings', () => {
 });
 
 describe('the promotion\'s card', () => {
-  it('keeps Harbor City Wrestling\'s 1946 history wherever a scenario inherits it', () => {
+  it('keeps Port Quinlan Wrestling\'s 1946 history wherever a scenario inherits it', () => {
     const c = companyOf(HARBOR_CITY_PROFILE, null);
     expect(c).toMatchObject({ founded: 1946, newCompany: false, history: HARBOR_CITY_PROFILE.history });
     expect(c.knownFor[0]).toBe(`${HARBOR_CITY_PROFILE.bookingIdentity}.`);
   });
   it('makes a from-scratch sandbox a company opened that run: founded that year, with no past', () => {
-    const c = companyOf(HARBOR_CITY_PROFILE, { year: 1952, name: 'Harbor City Wrestling' });
+    const c = companyOf(HARBOR_CITY_PROFILE, { year: 1952, name: 'Port Quinlan Wrestling' });
     expect(c).toMatchObject({ founded: 1952, newCompany: true });
     expect(c.history).toContain('opened in 1952');
     expect(c.history).not.toContain('1946');

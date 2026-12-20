@@ -1171,8 +1171,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // D128 H1: the takeover introduces the promotion; the top bar carries its crest and name.
     const intro = await page.textContent('#intro');
     const head = await page.textContent('header.topbar .tb-brand');
-    check(/You've taken over Harbor City Wrestling/.test(intro) && /since 1946/.test(intro) && /Lamplight Classic/.test(intro) && /HCW/.test(head) && /Harbor City Wrestling/.test(head),
-      `the takeover introduces Harbor City Wrestling and the Lamplight Classic; the masthead shows HCW (${head.trim()})`);
+    check(/You've taken over Port Quinlan Wrestling/.test(intro) && /since 1946/.test(intro) && /Lamplight Classic/.test(intro) && /PQW/.test(head) && /Port Quinlan Wrestling/.test(head),
+      `the takeover introduces Port Quinlan Wrestling and the Lamplight Classic; the masthead shows PQW (${head.trim()})`);
     await page.click('#intro-close');
     check(!(await page.$('#intro')), 'the introduction can be dismissed');
     // D128 H2: the Office keeps a one-line talent summary; signing and releasing happen on the Talent screen.
@@ -1394,7 +1394,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await playTo(page, 47);
     // D134: the Feuds view lays a feud out to the Classic: its weeks dated, the blowoff at the Classic. Under D209 it's
     // Start a feud: the ending is a dated show, and the started feud's row lists its weeks to the payoff at the Classic.
-    // Retired (D209): the open week's night (Saturday in Harbor City) beside the territory map went with the planner's
+    // Retired (D209): the open week's night (Saturday in Port Quinlan) beside the territory map went with the planner's
     // week detail.
     await page.click('#tab-feuds');
     await page.click('#feud-start');
@@ -1420,7 +1420,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     await toWeek(page);
     const strip = await page.textContent('#classic-strip');
-    check(/Harbor City Lamplight Classic · week 51/.test(strip) && toggles.length > 0 && calls.every((x) => /The booker's call: /.test(x) && !/No read yet/.test(x)),
+    check(/Port Quinlan Lamplight Classic · week 51/.test(strip) && toggles.length > 0 && calls.every((x) => /The booker's call: /.test(x) && !/No read yet/.test(x)),
       `week 47: This week leads with the Lamplight Classic's candidates, and each feud's row opens on the booker's call (${strip.slice(0, 160)}; ${toggles.length} feuds)`);
     await ctx.close();
   }
@@ -1676,7 +1676,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.raw.click('[data-week-button]');
     await page.waitForSelector('#run-booker, #approve-run');
     const resumedFocus = await page.evaluate(() => document.activeElement?.id);
-    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Harbor City Wrestling · Road to December · Normal · Week 40, 1952 · (At the Office|Office done|Cards approved|Calling the main event) · Territory 2$/.test(cont.detail) && (['desk-title', 'bout-title', 'call-title', 'call-lock'].includes(resumedFocus) || /^(winner|finish|minutes)-/.test(resumedFocus ?? '')),
+    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Port Quinlan Wrestling · Road to December · Normal · Week 40, 1952 · (At the Office|Office done|Cards approved|Calling the main event) · Territory 2$/.test(cont.detail) && (['desk-title', 'bout-title', 'call-title', 'call-lock'].includes(resumedFocus) || /^(winner|finish|minutes)-/.test(resumedFocus ?? '')),
       `${scheme}: Continue leads with the scenario, territory and week, and resumes the cards with focus on the heading or the call's next pick (${JSON.stringify(cont)}, ${resumedFocus})`);
     await page.click('#to-menu');
     await page.click('#new-game');
@@ -2174,7 +2174,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#recap');
     const att = await page.textContent('#price-assumptions');
     const towns = Object.keys((await saved(page)).forecast?.value?.towns ?? {});
-    check(rep.forecast?.price === chosen && rep.nights.find((n) => n.kind === 'loop').matches.length > 0 && !towns.includes('Harbor City') && towns.length === 4 && /Saturday aside/.test(att),
+    check(rep.forecast?.price === chosen && rep.nights.find((n) => n.kind === 'loop').matches.length > 0 && !towns.includes('Port Quinlan') && towns.length === 4 && /Saturday aside/.test(att),
       `the review keeps the forecast for the price actually charged; a big-show week forecasts only the scheduled loop towns (${rep.forecast?.price} vs ${chosen}; ${towns.join(', ')})`);
     await ctx.close();
   }
@@ -2455,7 +2455,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#confirm-owner');
       await page.waitForSelector('#loop-card', { timeout: 60000 });
       const banner = !!(await page.$('#loop-card .event-banner'));
-      const base = /Harbor City Lamplight Classic · week 51/.test(strip) && calls.length > 0 && calls.every((c) => /^The booker's call: \S/.test(c) && !/No read yet/.test(c)) && !banner && errors.length === 0;
+      const base = /Port Quinlan Lamplight Classic · week 51/.test(strip) && calls.length > 0 && calls.every((c) => /^The booker's call: \S/.test(c) && !/No read yet/.test(c)) && !banner && errors.length === 0;
       if (lvl === 'hard') check(base && calls.every((c) => !/heat about \d/.test(c)) && !/heat \d/.test(strip), `Hard: the Classic strip and each feud's booker's call, without projected heat (${calls[0]?.slice(0, 100)})`);
       else check(base && calls.some((c) => /heat about \d/.test(c)) && calls.some((c) => /Save it for the Lamplight Classic|Blow it off at|Past its peak/.test(c)), `the Classic strip on This week and each feud's call in its row plan to the Lamplight Classic; the loop card has no banner (${strip.replace(/\s+/g, ' ').slice(0, 90)} | ${calls[0]?.slice(0, 100)})`);
       await ctx.close();
@@ -2727,7 +2727,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     const h44 = await page.textContent('#week-headline');
     check(/(took the whole series|went home without a win|could settle it|drew [\d,]+ on Monday)/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
-      && /^Saturday in Harbor City: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
+      && /^Saturday in Port Quinlan: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
       `ordinary weeks read as one headline (${h41.trim()}); the recap stands above last week's line; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
   }
@@ -2794,7 +2794,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && deluxe.paper === 'rgb(88, 42, 51)' && deluxe.faces === 0 && deluxeHand && /Lamplight Classic poster/.test(poster),
       `the Classic's Show File opens on its deluxe bill: the card from the same bill in the Classic's livery, its date and hall, the skyline at the foot; the Handbill beside it (${JSON.stringify(deluxe)})`);
     const posterDate = await page.$eval('#week-choice .event-poster svg', (svg) => [...svg.querySelectorAll('.poster-title')].map((t) => t.textContent).join(' | '));
-    check(/SATURDAY, DECEMBER \d+ · HARBOR CITY MEMORIAL HALL/.test(posterDate), `the desk's Classic poster prints the bill's civil date and hall (${posterDate})`);
+    check(/SATURDAY, DECEMBER \d+ · PORT QUINLAN MEMORIAL HALL/.test(posterDate), `the desk's Classic poster prints the bill's civil date and hall (${posterDate})`);
     await runCards(page);
     for (let k = 0; k < 10 && !(await page.$('#replay')); k++) {
       await page.waitForTimeout(300);
@@ -2817,7 +2817,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const row = await page.textContent('#slot-auto');
     check(endWidth <= 390 && offersSave && kept && /Week 51/.test(row) && /finished/.test(row),
       `the finale fits 390 px (${endWidth}), offers Save As, and Main menu keeps the finished campaign, listed at week 51 (${row.replace(/\s+/g, ' ').trim().slice(0, 100)})`);
-    check(/Saturday night in Harbor City/i.test(bill) && / vs /.test(bill) && /Lamplight Classic poster: .+ vs .+/.test(poster) && banners === 0 && /Result: /.test(result) && errors.length === 0,
+    check(/Saturday night in Port Quinlan/i.test(bill) && / vs /.test(bill) && /Lamplight Classic poster: .+ vs .+/.test(poster) && banners === 0 && /Result: /.test(result) && errors.length === 0,
       `a Saturday's bill names its main event; the Lamplight Classic's poster heads its week and carries the result (${result.slice(0, 90)})`);
     await ctx.close();
   }
@@ -2855,7 +2855,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#load-notice');
     const imported = await page.textContent('#load-notice');
     const count2 = (await page.$$('#slot-list .save-row')).length;
-    check(/Saved as “My Hard run”/.test(notice) && /Week 41, 1952/.test(named) && /Harbor City Wrestling/.test(named) && /Road to December/.test(named) && /Difficulty\s*Hard/.test(named) && backup && /Imported/.test(imported) && count2 === rows.length + 1 && errors.length === 0,
+    check(/Saved as “My Hard run”/.test(notice) && /Week 41, 1952/.test(named) && /Port Quinlan Wrestling/.test(named) && /Road to December/.test(named) && /Difficulty\s*Hard/.test(named) && backup && /Imported/.test(imported) && count2 === rows.length + 1 && errors.length === 0,
       `Save As keeps a named slot listed with promotion, scenario, difficulty and week; a backup is kept; export and import round-trip (${named.slice(0, 90)})`);
     // an older version's save, with its decisions: rebuilt by replaying them
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
@@ -3596,7 +3596,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#confirm-owner');
     await page.waitForSelector('#week-choice, #run-booker');
     const need = await page.textContent('#headliner-need');
-    check(/Your headliner for Harbor City Lamplight Classic/.test(status) && /Week 43 · /.test(status) && /Lamplight Classic · the payoff · /.test(status) && /Next: /.test(status) && /Headline Harbor City Lamplight Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together|Start it in Week \d+ · [A-Z][a-z]+\.? \d+.*most heat)/.test(need) && errors.length === 0,
+    check(/Your headliner for Port Quinlan Lamplight Classic/.test(status) && /Week 43 · /.test(status) && /Lamplight Classic · the payoff · /.test(status) && /Next: /.test(status) && /Headline Port Quinlan Lamplight Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together|Start it in Week \d+ · [A-Z][a-z]+\.? \d+.*most heat)/.test(need) && errors.length === 0,
       `the headliner is tracked to the Classic, with each big show and its next need (${need.trim().slice(0, 90)})`);
     await ctx.close();
   }
@@ -4199,7 +4199,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The Feuds tab is the table (D209): on week 1 it has no rows.
     const noFeuds = (await viewText(page, 'feuds')).replace(/\s+/g, ' ');
     await toWeek(page);
-    check(/Promotion Mode/.test(setupText) && /How it's scored/.test(setupText) && /You've opened Harbor City Wrestling/.test(intro) && /drafted 14 wrestlers\. Your first big show is Saturday, January \d+, in Harbor City\./.test(intro) && /opening ticket price/.test(intro) && !/Booking philosophy/.test(intro)
+    check(/Promotion Mode/.test(setupText) && /How it's scored/.test(setupText) && /You've opened Port Quinlan Wrestling/.test(intro) && /drafted 14 wrestlers\. Your first big show is Saturday, January \d+, in Port Quinlan\./.test(intro) && /opening ticket price/.test(intro) && !/Booking philosophy/.test(intro)
       && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(ticker) && /1952 so far/.test(yearSoFar) && /No feuds running\./.test(noFeuds) && !/0 of 0/.test(noFeuds) && errors.length === 0,
       `the sandbox opens on week 1 with Booker's picks, no feuds, and the booker's short note with the first big show's date (${intro.replace(/\s+/g, ' ').trim().slice(30, 150)})`);
     // Play ahead stops at the first big show; then plays through the year's end, to its review
@@ -5686,7 +5686,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await b.ctx.close();
   }
 
-  // 72. Harbor City on a Saturday night (D152): before the show the home arena stands beside the bill, with both faces
+  // 72. Port Quinlan on a Saturday night (D152): before the show the home arena stands beside the bill, with both faces
   // on the bill once the main event is set; after it, the arena shows the crowd against its own seats (a sellout at the
   // cheapest ticket hangs SOLD OUT), the paper photographs the featured bout with a dated caption, and reduced motion
   // gets the still.
@@ -5717,7 +5717,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const again = await page.$eval('#night-scene .venue-pic', (e) => e.classList.contains('pv-anim'));
     check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /^Inside the .+ arena on the night.*4,000 of 4,000/.test(night.label)
       && night.inside && night.shares.length === 3 && night.shares.every((x) => Number(x) === 1) && night.anim && night.ring === 'ai-in' && Number.isInteger(night.scale) && still === 'none' && !again && /(Oct\.|October) 25, 1952\./.test(photo) && errors.length === 0,
-      `a Harbor City Saturday: the arena before the show beside a bill with both faces, then inside it a sold-out house, every seat filled and a row standing at the rail, against the hall's seats; a dated photo; a still for reduced motion, and a still after a reload (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still, again })})`);
+      `a Port Quinlan Saturday: the arena before the show beside a bill with both faces, then inside it a sold-out house, every seat filled and a row standing at the rail, against the hall's seats; a dated photo; a still for reduced motion, and a still after a reload (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still, again })})`);
     await ctx.close();
   }
   // 73. New Game (D154): each scenario shows one scene and its title, in the selected row on phones; the premise is up
@@ -6324,8 +6324,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#tab-roster');
     const again = await card(`#roster-board button.name[data-wrestler="${sc.specialist}"]`);
     check(heads.includes('Style') && styles.length > 8 && styles.every((x) => /^(Technical|Brawler|Power|Aerial|All-rounder)( · Giant)?$/.test(x))
-      && talker.label === 'HCW · Talent File' && /^(Technical|Brawler|Power|Aerial|All-rounder) · (Giant|Heavyweight|Light Heavyweight)Talker$/.test(talker.style) && talker.role === 'Talker'
-      && /^[A-Z][^·]+ · \d′\d+″ · \d{3} lb$/.test(talker.billing) && /Harbor City/.test(talker.program) && talker.file
+      && talker.label === 'PQW · Talent File' && /^(Technical|Brawler|Power|Aerial|All-rounder) · (Giant|Heavyweight|Light Heavyweight)Talker$/.test(talker.style) && talker.role === 'Talker'
+      && /^[A-Z][^·]+ · \d′\d+″ · \d{3} lb$/.test(talker.billing) && /Port Quinlan/.test(talker.program) && talker.file
       && spectre && /^Parts Unknown · /.test(spectre.billing) && spectre.role === null && JSON.stringify(again) === JSON.stringify(talker) && errors.length === 0,
       `the Roster's names open the wrestler card: style, billing and the program, then the office's file; the same after a reload (${JSON.stringify({ talker, spectre: spectre && spectre.billing })})`);
     // Start a feud: a pair picked, its first name opens the card, and closing it goes back to that name with the pair still picked
@@ -6614,7 +6614,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForFunction(() => !document.querySelector('#file-dialog[open]'));
     await page.waitForTimeout(50);
     const back = await page.evaluate(() => ({ id: document.activeElement?.dataset?.wrestler ?? null, search: document.querySelector('#roster-board-search')?.value ?? null }));
-    check(file.focus === 'dialog-title' && file.tab === 'HCW · Talent File' && file.name === name && file.fields.join('|') === 'Billed from|Height|Weight'
+    check(file.focus === 'dialog-title' && file.tab === 'PQW · Talent File' && file.name === name && file.fields.join('|') === 'Billed from|Height|Weight'
       && file.record.slice(0, 5).join('|') === 'Legal name|Age|Alignment|Record|Star Power' && /^\d+$/.test(file.power) && file.scout.map((x) => x[0]).slice(0, 3).join('|') === 'Ring|Talk|Look' && !file.scout.some(([k]) => k === 'Star Power')
       && file.scout.every(([, v]) => /^([A-F][+−-]?( to [A-F][+−-]?)?|\d+)$/.test(v)) && file.loop && file.loop.nights >= 2 && new RegExp(`${file.loop.nights} nights`).test(file.loop.text) && file.loopsSayBig === 0
       && back.id === id && back.search === name.slice(0, 5).toLowerCase() && errors.length === 0,
@@ -6696,8 +6696,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForFunction(() => !document.querySelector('#file-dialog[open]'));
     await page.waitForTimeout(50);
     const back = await page.evaluate(() => document.activeElement?.id);
-    check(/Nov\. 17–22, 1952/.test(mast) && proof.focus === 'dialog-title' && proof.tab === 'HCW · Show File' && /^Saturday night · Nov\. 22, 1952$/.test(proof.head) && /Proof/.test(proof.status)
-      && proof.word === 'Wrestling' && /^Saturday night · November 22$/.test(proof.when) && /Harbor City Memorial Hall/.test(proof.where) && /vs/.test(proof.main) && proof.semi && proof.pressed === 'true'
+    check(/Nov\. 17–22, 1952/.test(mast) && proof.focus === 'dialog-title' && proof.tab === 'PQW · Show File' && /^Saturday night · Nov\. 22, 1952$/.test(proof.head) && /Proof/.test(proof.status)
+      && proof.word === 'Wrestling' && /^Saturday night · November 22$/.test(proof.when) && /Port Quinlan Memorial Hall/.test(proof.where) && /vs/.test(proof.main) && proof.semi && proof.pressed === 'true'
       && /Admission \$\d+\.\d\d · Doors open 7:30 · First bout 8:30 P\.M\./.test(proof.foot) && /Card subject to change/.test(proof.foot)
       && hand.items.length >= 4 && /^Main event/.test(hand.items[0]) && /^Opener/.test(hand.items.at(-1)) && !hand.poster && hand.focus === 'sf-handbill-tab' && back === 'view-bill' && errors.length === 0,
       `the desk's bill opens the Show File: a proof of the wall poster and the same card as a handbill; Escape goes back to the bill (${JSON.stringify({ mast, proof, hand: hand.items.length, back })})`);
@@ -7305,7 +7305,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && ring.kind === 'belt' && ring.label === 'A first champion' && ring.head.startsWith(`${champ}, `) && lineageNight
       && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text === `✓The first champion: ${champ}, crowned Week 21 · Sat. May 24` && !crowned.goals[1].done && crowned.goals[1].text.includes('3 official stars') && crowned.dates.endsWith(`${champ} defending`)
       && /Week 25 · Defend · Sat\. June 21.*3 official stars needed/.test(crowned.tile) && !/Crown the first/.test(crowned.tile)
-      && /^(You won .+ became Harbor City’s first champion\.|You lost (The defense earned [\d.]+ stars?\. You needed [\d.]+|No title defense in June|The office broke even|The office lost \$[\d,.]+)\.)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
+      && /^(You won .+ became Port Quinlan’s first champion\.|You lost (The defense earned [\d.]+ stars?\. You needed [\d.]+|No title defense in June|The office broke even|The office lost \$[\d,.]+)\.)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
       `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, crowned, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
   }
   // 101. Wrestling on Channel 6 (D166, D172): New Game offers it; it opens in January with the station's dates in the
@@ -7471,7 +7471,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(/Channel 6 is watching/.test(start.intro) && start.goals.length === 3 && /Earn renewal with a 20\.50 average over the last six broadcasts, Weeks 21–26/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /To the station's offer/.test(start.mast)
       && /letter is in the Inbox/.test(stop1) && /we would carry one bout and one interview each week/.test(letter) && /pilot starts in week 14/.test(station)
       && /carries its first broadcast this week/.test(stop2) && prio === 'tv'
-      && desk.title === 'Channel 6\'s broadcast' && /Live Mon\. March 31 from Harbor City · One bout and one interview/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
+      && desk.title === 'Channel 6\'s broadcast' && /Live Mon\. March 31 from Port Quinlan · One bout and one interview/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
       && desk.phase === 'Trial broadcast 1 · Ratings count from Week 21.' && desk.renewal === 1 && desk.stakesOpen === true && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
       && desk.options.every((o) => /^Audience about [\d.]+(–[\d.]+)?$/.test(o.out)) && desk.options.every((o) => ['Settles a pairing', 'Keeps the rematch open', 'Interview only'].includes(o.title)) && new Set(desk.options.map((o) => o.id)).size === 3
       && desk.options[2].title === 'Interview only' && /^Keeps every finish off TV · \$200 net pilot cost/.test(desk.options[2].helps)
@@ -7516,7 +7516,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const books = await page.evaluate(() => ({ week: document.querySelector('#ledger-week')?.textContent ?? '', said: document.querySelector('#books-visits-said')?.textContent ?? '',
       header: document.querySelector('header.topbar')?.textContent?.slice(0, 120) ?? '' }));
     // Then week 48, the week after a big Saturday's blowoffs, for a feud that just ended. Under the style rules (I240)
-    // Harbor City is Feud-first and keeps week 43's hot feuds going, so none ended there; week 47's Saturday blows
+    // Port Quinlan is Feud-first and keeps week 43's hot feuds going, so none ended there; week 47's Saturday blows
     // three off (I241).
     await page.click('#tab-home');
     for (let k = 0; k < 6 && Number(await page.textContent('#mast-week')) < 48; k++) {
@@ -7572,7 +7572,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && tabs.length === 2 && tabs.every(ink) && errors.length === 0,
       `the Books are dated by their last closed week and lead the circuit with one observation; the Feuds table shows a feud blown off last week under Ended, and Start a feud lists that pair as cooling down, not new; the Show File's selected tab is dark ink on cream in both themes (${JSON.stringify({ books, feuds, tabs })})`);
   }
-  // 103. The sandbox's station (D174): a new sandbox run hears from Channel 6 once Harbor City draws. Play ahead stops
+  // 103. The sandbox's station (D174): a new sandbox run hears from Channel 6 once Port Quinlan draws. Play ahead stops
   // when its letter is in and won't answer for the owner, though the stop offers Accept, Decline or the Office (the
   // channel-6 review); the Office dates the pilot; the Office asks Accept or Decline (no answer is a no) and the
   // commit line says which. Accepted, Play ahead stops before the first episode; that week the Office can take the show
@@ -7719,7 +7719,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const reportSheet = await page.textContent('#dialog-title');
     await page.click('#dialog-close');
     const DAYS = ['Mondays and big Saturdays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays'];
-    check(/HCW · Letterhead/.test(promo.tab) && promo.founded === '1946' && /Long-running grudges/.test(promo.known) && /Lamplight Classic/.test(promo.history) && / vs /.test(promo.best)
+    check(/PQW · Letterhead/.test(promo.tab) && promo.founded === '1946' && /Long-running grudges/.test(promo.known) && /Lamplight Classic/.test(promo.history) && / vs /.test(promo.best)
       && route.length === 5 && route.every(([d, n, s], k) => d === DAYS[k] && n.split(towns[k][1]).length === 2 && s === `${towns[k][2].toLocaleString('en-US')} seats`)
       && sheets.every((x, k) => x.cap === towns[k][2] && x.art && /: (Loop card|Big show|.*Classic)/.test(x.next) && x.shows > 0 && /Booking Sheet/.test(x.tab)) && crestBack === 'mast-crest'
       && !!fromReport && reportSheet === fromReport && errors.length === 0,
@@ -8118,7 +8118,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
   }
 
-  // 112. The booking philosophy on the page (D158, the style plan's step 3), the game's rules since step 5: New Game says Harbor City
+  // 112. The booking philosophy on the page (D158, the style plan's step 3), the game's rules since step 5: New Game says Port Quinlan
   // books Feud-first and offers the sandbox its two choices; the takeover, the masthead and the week's desk say it, the
   // booker's call names what his style changed with the draw against his usual card on Easy, the save's log never keeps
   // his line, and Saturday's paper carries the promotion's slogan. Under ?legacy none of it is there.
@@ -8177,7 +8177,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the booking philosophy: New Game and the masthead (not the takeover), the booker's call on Easy, no line in the log, the poster's slogan; none of it under ?legacy (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
   }
 
-  // 113. A crowd's taste (D158, the style plan's step 4), the game's rules since step 5: a new run brings the circuit's crowds (Harbor City
+  // 113. A crowd's taste (D158, the style plan's step 4), the game's rules since step 5: a new run brings the circuit's crowds (Port Quinlan
   // mark-leaning, Millbrook smart); the takeover names them; on Easy the desk gives the cost of this week's screwy
   // finishes against an ordinary town and the venue card the grade; on Hard the booker's words. Under ?legacy, no grade.
   {
@@ -8243,11 +8243,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // cash in each pair of runs: (1) Ring-first books a different main event from Feud-first, and the booker's line names
   // the better-working pair he put on top; (2) Develop prospects keeps a signed newcomer and gives him an undercard bout
   // against a veteran, and the card runs, where Mixed's office lets him go; (3) the same finishes cost Millbrook's smart
-  // crowd more than an ordinary town, and Harbor City's less, on Easy's desk and the venue cards.
+  // crowd more than an ordinary town, and Port Quinlan's less, on Easy's desk and the venue cards.
   {
     // Territory 4 on Easy, the draft and the booking style as each pair of runs chose them, recorded at the week-1 Office by the
     // build before Promotion Mode (fixtures/sandbox-s4-easy-<feature>-<roster>-0.68.0.json; the roster pair's five $1,000 hands
-    // and first newcomer are in its draft): the sandbox's Monday town is Harbor City's venue card, which a promotion's Tuesday
+    // and first newcomer are in its draft): the sandbox's Monday town is Port Quinlan's venue card, which a promotion's Tuesday
     // week 1 has no stop at.
     const sandbox = async (feature, roster) => {
       const t = await fresh(browser);
@@ -8344,10 +8344,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
       && ring.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart 50: an ordinary crowd'
       && [ring, feud, dev, mix].every((r) => r.errors.length === 0),
-      `the acceptance test: Ring-first and Feud-first book different main events and the booker names his pair; Develop keeps and books a newcomer against a veteran where Mixed lets him go; the same finishes cost Millbrook more and Harbor City less than an ordinary town (${JSON.stringify({ ring, feud, dev, mix })})`);
+      `the acceptance test: Ring-first and Feud-first book different main events and the booker names his pair; Develop keeps and books a newcomer against a veteran where Mixed lets him go; the same finishes cost Millbrook more and Port Quinlan less than an ordinary town (${JSON.stringify({ ring, feud, dev, mix })})`);
   }
 
-  // 115. The Vacant Belt (D177, the style plan's step 5b): New Game starts it on Harbor City's own philosophy (Feud-first,
+  // 115. The Vacant Belt (D177, the style plan's step 5b): New Game starts it on Port Quinlan's own philosophy (Feud-first,
   // Mixed), which the player can change, and the sandbox goes back to Balanced. The takeover says who left with the
   // belt and for which office, the three Saturdays' prices and gates as the office cut them, and the veteran and the
   // prospect; the goals and the masthead count to April's Saturday. This week's belt panel (on the Feuds tab before
@@ -8450,7 +8450,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Star Power 500 or more: /.test(end.goals[2])
       && /^May's Saturday\$[\d,]+(?:\.\d\d)?[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Star Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
       && errors.length === 0,
-      `the Vacant Belt: New Game on Harbor City's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, ring, holder, end, errors })})`);
+      `the Vacant Belt: New Game on Port Quinlan's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, ring, holder, end, errors })})`);
   }
   // 116. Feud premises on the page (D178, the leverage plan's slice 1b), in a sandbox (territory 3) on Normal. At the
   // Cards, Premises this week lists the booker's picks. Start a feud (D209) offers a pair's three premises with their fits;
@@ -9088,7 +9088,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // The booking slip (TEXT-PLAN §2): the live issue's action and deadline, one click to his terms.
     await page.click('#sat-slip-go');
     const slipFocus = await page.evaluate(() => document.activeElement?.id ?? '');
-    const termsPrice = /A full Harbor City house at (\$\d\.\d\d) pays the star \$[\d,]+\./.exec(start.visitor)?.[1];
+    const termsPrice = /A full Port Quinlan house at (\$\d\.\d\d) pays the star \$[\d,]+\./.exec(start.visitor)?.[1];
     await page.selectOption('#visitor-town-27', '1');
     await page.selectOption('#visitor-town-28', '1');
     await page.check('#visitor-counter');
@@ -9101,7 +9101,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#visitor-panel');
     const panel = await page.textContent('#visitor-panel');
     check(/Three Saturdays/.test(ng.title) && ng.victory.length === 3 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date plus 15% of each gate above \$7,000\. The manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
-      && /^The money: After the visitor’s cut, beat three full Harbor City houses at the original price by at least \$4,500\. Three full houses at \$1\.75 net \$10,535\.67\.$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
+      && /^The money: After the visitor’s cut, beat three full Port Quinlan houses at the original price by at least \$4,500\. Three full houses at \$1\.75 net \$10,535\.67\.$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
       && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from the star\. Whoever shares/.test(start.booker) && seeTerms === 'visitor-counter'
       && start.goals.length === 3 && /To the first date/.test(start.mast) && start.counter && start.dates === 4
       && /· Sat\. June 21/.test(start.slip) && start.slipGo === 'Review terms' && start.slipNote === 'Counter closes Sat. June 21' && start.prioKind !== 'visitor' && slipFocus === 'visitor-counter'
@@ -9476,14 +9476,14 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const narrow = await page.evaluate(() => ({ page: document.scrollingElement.scrollWidth, report: Math.round(document.querySelector('#end-accountant')?.getBoundingClientRect().right ?? 9999),
         amounts: [...document.querySelectorAll('#end-accountant td.num')].every((td) => td.getClientRects().length === 1) }));
       check(/Keystone/.test(commit) && /took the Keystone Television Network's offer/.test(w40.lines) && gone
-        && w41.desk && /^The Keystone Television Network · Filmed Mon\. Oct\. 6 in Harbor City for Saturday 7:00–8:00 p\.m\. · Two bouts and one interview/.test(w41.desk.lead) && /Broadcast 1 of the network deal/.test(w41.desk.phase) && w41.desk.second >= 2 && w41.desk.secondOn !== null
+        && w41.desk && /^The Keystone Television Network · Filmed Mon\. Oct\. 6 in Port Quinlan for Saturday 7:00–8:00 p\.m\. · Two bouts and one interview/.test(w41.desk.lead) && /Broadcast 1 of the network deal/.test(w41.desk.phase) && w41.desk.second >= 2 && w41.desk.secondOn !== null
         && /Keystone/.test(panel.status) && /\$[\d,]+/.test(panel.classic) && panel.given.length > 0 && panel.face.length > 0
-        && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
+        && /^7:00Wrestling.* from Port Quinlan: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
         && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 2 && /^aired$/i.test(tvRows[0]) && tvRows.slice(1).every((r) => (r.match(/ vs /g) ?? []).length === 2)
         && narrow.page <= 390 && narrow.report <= 390 && narrow.amounts
-        && /^You won (The deal netted \$[\d,.]+ including guarantees|.+ caught on in \d+ towns outside Harbor City|Port Adair drew [\d,]+)\.$/.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
+        && /^You won (The deal netted \$[\d,.]+ including guarantees|.+ caught on in \d+ towns outside Port Quinlan|Port Adair drew [\d,]+)\.$/.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line and both of each hour's bouts; the finale with the accountant's report (fitting a phone) and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, tvRows, end, narrow, errors })})`);
       await ctx.close();
     }
@@ -9873,10 +9873,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
 
   // 138. A genuine 0.54.0 save with Saturday's own price committed before the Classic (the 0.54.0 review): Television Bids
-  // on territory 2, the network with Port Adair in week 44 at its own $1.75 (the road $2.00), Harbor City's week-47 Saturday
+  // on territory 2, the network with Port Adair in week 44 at its own $1.75 (the road $2.00), Port Quinlan's week-47 Saturday
   // back at the road's ("Same as the road" in week 45), and $2.50 set for the Classic in week 50 (the road $2.25), recorded
   // from the 0.54.0 page (packages/web/test/fixtures/tv-bids-0.54.0-classic.json). The price is the owner's (an older
-  // world's), so the office leaves it: the Office shows both prices and what the office would charge on Harbor City's
+  // world's), so the office leaves it: the Office shows both prices and what the office would charge on Port Quinlan's
   // record, and the Classic charges $2.50 and the loop the road's: Port Adair and the Classic each at their own price.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -9896,7 +9896,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const port = pricesOf(s, 44), hc = pricesOf(s, 47), classic = pricesOf(s, 51);
     await ctx.close();
     check(office.week === '51' && office.satRow && office.sat === '250' && office.road === '225' && office.note.startsWith('Saturday admission $2.50 · road $2.25')
-      && /^Sat\. .+ · Harbor City/.test(office.line) && office.this === 'true' && office.office === "The office would charge $2.00 on its record there. Yours stands until you choose the office's price."
+      && /^Sat\. .+ · Port Quinlan/.test(office.line) && office.this === 'true' && office.office === "The office would charge $2.00 on its record there. Yours stands until you choose the office's price."
       && (receipt === null || receipt === '' || receipt.includes('Saturday admission $2.50 · road $2.25'))
       && port.big.length === 1 && port.big[0].town === 'T-M' && port.big[0].price === 175 && port.loop.join() === '200'
       && hc.big.length === 1 && hc.big[0].price === 200 && hc.loop.join() === '200'
@@ -14611,7 +14611,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.keyboard.press('Escape');
     await page.waitForSelector('#continue-menu', { state: 'detached' });
     const cardBack = await page.evaluate(() => document.activeElement?.id);
-    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Harbor City Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December, on Normal/.test(card.desc)
+    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Port Quinlan Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December, on Normal/.test(card.desc)
       || card.resume.trim() !== 'Resume' || !card.other || cardBack !== 'continue') bad.push({ card, cardBack });
     // Settings (BACKLOG 94): its own screen; the fine print sits under About, Credits and Feedback; Motion toggles in place.
     await titleInfo(page);
@@ -15434,7 +15434,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(phone.sw <= phone.cw && back.focus === 'title-info' && !back.settings && !back.dialog && errors.length === 0, `Back returns to the title's Settings link; no sideways scroll at 390 px (${JSON.stringify({ phone, back })})`);
     await ctx.close();
   }
-  // 249. Continue resumes at once (BACKLOG 94 pass 1): the title names the game under Continue ("Harbor City Wrestling ·
+  // 249. Continue resumes at once (BACKLOG 94 pass 1): the title names the game under Continue ("Port Quinlan Wrestling ·
   // Week N, 1952"), one click on Continue reaches Home with no card ever opened, and only a save that must be rebuilt on
   // this version opens the card, with its rebuild note. Only the save line uses a middle dot.
   {
@@ -15460,7 +15460,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const rebuild = card && await page.isVisible('#continue-rebuild');
     const cardDots = card ? await page.$eval('#continue-menu-detail', (e) => [...e.querySelectorAll('p')].map((p) => p.textContent).filter((t) => t.includes(' · '))) : ['no card'];
     await ctx.close();
-    check(/^Harbor City Wrestling · Week \d+, 1952$/.test(what) && together && dots.length === 0 && popup === null && home && !cardSeen && card && rebuild && cardDots.length === 1 && cardDots[0] === what && errors.length === 0,
+    check(/^Port Quinlan Wrestling · Week \d+, 1952$/.test(what) && together && dots.length === 0 && popup === null && home && !cardSeen && card && rebuild && cardDots.length === 1 && cardDots[0] === what && errors.length === 0,
       `Continue resumes at once with the game named under the button, and only a save to rebuild opens its card (${JSON.stringify({ what, together, dots, popup, home, cardSeen, card, rebuild, cardDots, errors })})`);
   }
   // 250. Save As as a save screen (BACKLOG 94 pass 1): a small poster of the game, New save, and this career's saves to save
@@ -15522,7 +15522,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForTimeout(150);
     const sideways = await page.evaluate(() => document.scrollingElement.scrollWidth > window.innerWidth || [...document.querySelectorAll('#file-dialog *')].some((e) => e.getBoundingClientRect().right > window.innerWidth + 1));
     await ctx.close();
-    check(/Harbor City Wrestling/.test(first.poster) && !first.career && !first.contents && first.exportLink
+    check(/Port Quinlan Wrestling/.test(first.poster) && !first.career && !first.contents && first.exportLink
       && listed.length === 2 && /^Two/.test(listed[0]) && /^One/.test(listed[1]) && /Replace “One” with this week\?/.test(ask.text) && kept === 3
       && after.length === 3 && oneAfter.meta.name === 'One' && oneAfter.meta.savedAt > one.meta.savedAt && /Saved over “One”/.test(notice)
       && full.same && full.noRoom && contents && !sideways && errors.length === 0,
@@ -16330,7 +16330,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForTimeout(100);
     const narrow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
     await ctx.close();
-    check(/Harbor City Wrestling|Wrestling|Athletic|Club/.test(desk.mast) && /Office of the Promoter/.test(desk.mast) && desk.empty.trim() === 'No mail yet.' && desk.art
+    check(/Port Quinlan Wrestling|Wrestling|Athletic|Club/.test(desk.mast) && /Office of the Promoter/.test(desk.mast) && desk.empty.trim() === 'No mail yet.' && desk.art
       && !/arrive here as the weeks run/.test(desk.text) && narrow.sw <= narrow.iw && errors.length === 0,
       `the Inbox as a desk: the masthead, an empty tray, "No mail yet.", no overflow at 360px (${JSON.stringify({ desk: { ...desk, text: desk.text.slice(0, 200) }, narrow, errors })})`);
   }
@@ -17517,7 +17517,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `at ${viewport.width} x ${viewport.height} the falls slip stands beside the full 720 px picture, clear of it, all in view (${JSON.stringify({ box, errors })})`);
   }
   // 275. The week's review remembers (Version 225, BACKLOG 95: the weekly reports repeated the same lines). A genuine
-  // 0.53.0 Television Bids save played eight weeks as the office books them: Harbor City sells out most weeks at one
+  // 0.53.0 Television Bids save played eight weeks as the office books them: Port Quinlan sells out most weeks at one
   // price. A returning sellout stays on the nightly row, with a fresh line for a streak or price change.
   // No repeated advice. The broadcast line keeps its audience and the reason after it together (the colon sat apart).
   {
@@ -18673,7 +18673,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // opening week, the belt makes the Office an edit: Play ahead offers to keep it, doesn't stop again for the announcement,
   // and the week's line names the belt chosen. On the tester's path, the belt renamed in the announcing week is kept by Delegate.
   {
-    const harbor = (page) => page.evaluate(() => [...document.querySelectorAll('#commission-name option')].find((o) => o.value.startsWith('Harbor City'))?.value ?? null);
+    const harbor = (page) => page.evaluate(() => [...document.querySelectorAll('#commission-name option')].find((o) => o.value.startsWith('Port Quinlan'))?.value ?? null);
     const out = {};
     {
       const { ctx, page, errors } = await fresh(browser);
@@ -18725,7 +18725,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       out.two.errors = errors;
       await ctx.close();
     }
-    const belt = 'Harbor City Heavyweight Championship';
+    const belt = 'Port Quinlan Heavyweight Championship';
     check(out.one.name === belt && out.one.keep && !out.one.go && !/the championship is announced this week/.test(out.one.stop ?? '') && (out.one.stop ?? '').includes(`announced the ${belt}`) && out.one.form === false
       && /the championship is announced this week/.test(out.two.stop) && out.two.name === belt && out.two.keep && (out.two.lines ?? '').includes(`announced the ${belt}`)
       && out.one.errors.length === 0 && out.two.errors.length === 0,
@@ -18913,7 +18913,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const sandboxId = moved.keys[0];
     const sandboxRaw = await page.evaluate((k) => localStorage.getItem(k), sandboxId);
     const sandboxSave = JSON.parse(nodeUnpack(sandboxRaw.slice(sandboxRaw.indexOf('\n') + 1)));
-    check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Harbor City Wrestling · 1952 · Week 1'
+    check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Port Quinlan Wrestling · 1952 · Week 1'
       && /Heavyweight Championship/.test(vacant) && /Vacant/.test(vacant) && sandboxSave.scenario.id === 'sandbox-year' && !sandboxSave.promo && errors.length === 0,
       `a sandbox autosave moves beside the promotions, is listed there, and Continue plays it on its own rules with its belt vacant (${JSON.stringify({ moved: { story: moved.story === null, keys: moved.keys.length, last: moved.last === sandboxId }, listed, vacant: vacant.replace(/\s+/g, ' ').slice(0, 80), errors })})`);
     // 1b. The sandbox loaded from its backup (the final fix wave, F9) plays on under its own promotion key: the story's key
@@ -18971,7 +18971,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const resumed = (await saved(page)).promo.id;
-    check(both.head === 'Promotions' && both.ids.length === 3 && both.ids.includes(`promo-${idA}`) && both.ids.includes(`promo-${idB}`) && /Harbor City Wrestling · 1952 · Week 1/.test(both.text) && /begun [A-Z][a-z]{2} \d/.test(both.text) && /Begun/.test(pickedBegun)
+    check(both.head === 'Promotions' && both.ids.length === 3 && both.ids.includes(`promo-${idA}`) && both.ids.includes(`promo-${idB}`) && /Port Quinlan Wrestling · 1952 · Week 1/.test(both.text) && /begun [A-Z][a-z]{2} \d/.test(both.text) && /Begun/.test(pickedBegun)
       && nowA === idA && resumed === idA && idA !== idB && errors.length === 0,
       `Load Game lists each promotion with when it was begun, loading one makes it the last played, and Continue opens it after a reload (${JSON.stringify({ ids: both.ids.length, nowA: nowA === idA, resumed: resumed === idA, errors })})`);
     // 4. A second tab on the same promotion: the tab left behind gets the other-tab refusal, and the newer week stands.
@@ -19041,7 +19041,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const win1 = rec1?.wins?.['first-champion'];
     const save1 = await saved(page);
     const actions1 = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
-    check(/^You won .+ became Harbor City’s first champion\.$/.test(wonHead) && /^Championships earned for new promotions\. The Vacant Belt is now playable\. Normal · [A-Z][a-z]{2}\.? \d+, \d{4}$/.test(wonBand ?? '') && Object.keys(rec1?.wins ?? {}).join() === 'first-champion'
+    check(/^You won .+ became Port Quinlan’s first champion\.$/.test(wonHead) && /^Championships earned for new promotions\. The Vacant Belt is now playable\. Normal · [A-Z][a-z]{2}\.? \d+, \d{4}$/.test(wonBand ?? '') && Object.keys(rec1?.wins ?? {}).join() === 'first-champion'
       && win1.difficulty === 'standard' && typeof win1.at === 'number' && save1.award === 'granted' && save1.stamp?.release === 'pm1' && actions1.join() === 'band-new-promotion,band-vacant' && errors.length === 0,
       `a won First Champion earns championships: the band, one win in payoff-wins, the save granted (${JSON.stringify({ wonHead, wonBand, win1, award: save1.award, actions1, errors })})`);
     // 2. Reload on the finale: still one win, the same date, the same band.
@@ -19176,7 +19176,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const filed = await letter();
     // The week's card proposal is written on any save (the draft); the letter changes none of the world, the answers or the Office's own draft.
     const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
-    check(!wk1.letter && week2.buttons.join('|') === 'belt-play:Play The First Champion · 12 weeks|belt-carry:Carry on' && /A belt for Harbor City\?/.test(week2.text ?? '')
+    check(!wk1.letter && week2.buttons.join('|') === 'belt-play:Play The First Champion · 12 weeks|belt-carry:Carry on' && /A belt for Port Quinlan\?/.test(week2.text ?? '')
       && /Stan has sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.invited && !week2.waiting
       && after.promo.letter === 'filed' && before.promo.letter === 'seen' && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && filed.invited && errors.length === 0,
       `Week 1 has no belt letter; Week 2's Inbox holds it with both buttons, and Carry on files it at no cost (${JSON.stringify({ wk1, week2, filed, same: strip(before) === strip(after), errors })})`);
@@ -19249,7 +19249,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#detour-confirm');
     const confirmText = (await page.textContent('#detour-confirm')).trim();
     const retMid = JSON.parse((await ret()) ?? 'null');
-    check(halfLocked === 2 && !!handKind && handIn(half) && confirmText === CONFIRM && retMid?.name === 'Harbor City Wrestling' && retMid.week === 2 && retMid.id === half.promo.id && errors.length === 0,
+    check(halfLocked === 2 && !!handKind && handIn(half) && confirmText === CONFIRM && retMid?.name === 'Port Quinlan Wrestling' && retMid.week === 2 && retMid.id === half.promo.id && errors.length === 0,
       `Play The First Champion saves the promotion and says so in the exact confirm line, and writes the return point (${JSON.stringify({ handFinish, halfLocked, confirmText, retMid })})`);
     // 4. Reload mid-detour: Continue offers the promotion, and it opens at Week 2 with the return point used up.
     await page.reload();
@@ -19259,7 +19259,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await continueRun(page);
     await page.raw.waitForSelector('#mast-week', { timeout: 60000 });
     const back4 = await saved(page);
-    check(/Harbor City Wrestling/.test(what) && retReload !== null && back4.promo.id === half.promo.id && back4.world.week === half.world.week && JSON.stringify(back4.build) === JSON.stringify(half.build) && (await ret()) === null && errors.length === 0,
+    check(/Port Quinlan Wrestling/.test(what) && retReload !== null && back4.promo.id === half.promo.id && back4.world.week === half.world.week && JSON.stringify(back4.build) === JSON.stringify(half.build) && (await ret()) === null && errors.length === 0,
       `a reload between the detour's save and the story's start leaves Continue on the promotion, which opens as it was (${JSON.stringify({ what, same: JSON.stringify(back4.build) === JSON.stringify(half.build), retAfter: await ret() })})`);
     // 5. The story from New Game on the losing territory: the detour's question first, then the story, with the way back in its header.
     await page.click('#to-menu');
@@ -19273,8 +19273,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await championPlay1(page);
     const header = (await page.textContent('#back-to-promotion')).trim();
     const storyKey = await page.evaluate(() => ({ last: localStorage.getItem('payoff-last'), story: JSON.parse(localStorage.getItem('payoff-road-to-december')).scenario.id }));
-    check(confirm2 === CONFIRM && header === 'Back to Harbor City Wrestling · Week 2' && storyKey.story === 'first-champion' && storyKey.last === 'payoff-road-to-december' && errors.length === 0,
-      `the storyline chosen from New Game asks first, then starts in its own autosave with Back to Harbor City Wrestling · Week 2 in its header (${JSON.stringify({ confirm2, header, storyKey })})`);
+    check(confirm2 === CONFIRM && header === 'Back to Port Quinlan Wrestling · Week 2' && storyKey.story === 'first-champion' && storyKey.last === 'payoff-road-to-december' && errors.length === 0,
+      `the storyline chosen from New Game asks first, then starts in its own autosave with Back to Port Quinlan Wrestling · Week 2 in its header (${JSON.stringify({ confirm2, header, storyKey })})`);
     await championFinish(page);
     const lostBand = await page.evaluate(() => [...document.querySelectorAll('#award-band p')].map((p) => p.textContent).join(' '));
     const lostActions = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
@@ -19291,9 +19291,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const wonBand = await page.evaluate(() => [...document.querySelectorAll('#award-band p')].map((p) => p.textContent).join(' '));
     const wonActions = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
     const winsWon = await wins();
-    check(/^Championships still need a win\./.test(lostBand) && lostActions.join() === 'band-retry,band-return' && !winsLost?.wins?.['first-champion'] && header2?.trim() === 'Back to Harbor City Wrestling · Week 2'
+    check(/^Championships still need a win\./.test(lostBand) && lostActions.join() === 'band-retry,band-return' && !winsLost?.wins?.['first-champion'] && header2?.trim() === 'Back to Port Quinlan Wrestling · Week 2'
       && /^Championships earned for new promotions\./.test(wonBand) && wonActions.join() === 'band-return,band-new-promotion,band-vacant' && Object.keys(winsWon?.wins ?? {}).join() === 'first-champion' && errors.length === 0,
-      `the story is lost, then won on Try again: one first-champion win, and Return to Harbor City Wrestling is offered on both bands (${JSON.stringify({ lostBand, lostActions, wonBand, wonActions, wins: Object.keys(winsWon?.wins ?? {}) })})`);
+      `the story is lost, then won on Try again: one first-champion win, and Return to Port Quinlan Wrestling is offered on both bands (${JSON.stringify({ lostBand, lostActions, wonBand, wonActions, wins: Object.keys(winsWon?.wins ?? {}) })})`);
     // 6. Return: the same week, half-card, cash and answers; the letter reads earned.
     await page.click('#band-return');
     await page.raw.waitForSelector('#mast-week', { timeout: 60000 });
@@ -19377,7 +19377,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const viaTitle = await road.page.evaluate(() => ({ week: document.getElementById('mast-week')?.textContent, ret: localStorage.getItem('payoff-return'), leave: !!document.getElementById('finale-unsaved') || /Leave without saving/i.test(document.body.innerText) }));
     await road.ctx.close();
     check(/Road to December is in progress at Week \d+\./.test(asked) && stillRoad === roadText && kept.story === 'first-champion' && kept.slots.length === 1 && kept.slots[0].head.name === 'Road, put aside' && kept.slots[0].scenario === 'road-to-december'
-      && titleBack?.trim() === 'Back to Harbor City Wrestling · Week 2' && viaTitle.week === '2' && viaTitle.ret === null && !viaTitle.leave && road.errors.length === 0,
+      && titleBack?.trim() === 'Back to Port Quinlan Wrestling · Week 2' && viaTitle.week === '2' && viaTitle.ret === null && !viaTitle.leave && road.errors.length === 0,
       `a storyline in progress is asked about, kept under the player's name by Save it as…, and only then replaced; the title's way back, pressed after a reload, opens Week 2 and is used up (${JSON.stringify({ asked, same: stillRoad === roadText, kept, titleBack, viaTitle })})`);
     const res = await fresh(browser);
     await newRun(res.page);
@@ -19522,7 +19522,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const stop2 = (await page.textContent('#recap')).replace(/\s+/g, ' ');
     const g9 = await saved(page);
     await ctx.close();
-    check(unchecked === false && putOff.prio !== 'commission' && /Put off for now/.test(putOff.note) && !wk2.world.promotion?.title && wk2.promo.proposal === 'later' && /A belt for Harbor City\?/.test(letter.text ?? '') && !letter.belt
+    check(unchecked === false && putOff.prio !== 'commission' && /Put off for now/.test(putOff.note) && !wk2.world.promotion?.title && wk2.promo.proposal === 'later' && /A belt for Port Quinlan\?/.test(letter.text ?? '') && !letter.belt
       && g4.world.week === 3 && !/proposal|Stan proposes/.test(stop) && wk4.panel && wk4.on === false && /again/.test(wk4.note) && wk4.prio !== 'commission' && !g4.world.promotion?.title
       && g9.world.week > 8 && !/Stan proposes|proposal is back/.test(stop2) && errors.length === 0,
       `Not yet at Week 2 makes no belt and Week 2 stops reading as due; Play ahead never stops for the put-off proposal, Week 4's Office still shows its quiet panel, and the letter is filed (${JSON.stringify({ unchecked, putOff, letter, stop, wk4, week: g4.world.week, stop2: stop2.slice(-160), week9: g9.world.week, errors })})`);
@@ -19590,7 +19590,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#load-game');
     await page.setInputFiles('#import-file', fixPath);
     await page.waitForSelector('#load-notice', { timeout: 120000 });
-    const slot = await pickSave(page, /promo-w415|Harbor City/);
+    const slot = await pickSave(page, /promo-w415|Port Quinlan/);
     await page.click(`#load-${slot}`);
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -19613,7 +19613,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const g1 = await saved(page);
     const wins1 = await R.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('payoff-wins')).wins).sort().join());
     check(wk416 === 416 && /^Review 1959/.test(next) && review.title === '1959 in review' && review.next === 'On to the close ▶' && !review.ahead
-      && fin.title === 'Harbor City Wrestling' && fin.date === 'January 1, 1960' && fin.years.length === 8 && fin.years[0].startsWith('1952 · ') && fin.years[7].startsWith('1959 · ')
+      && fin.title === 'Port Quinlan Wrestling' && fin.date === 'January 1, 1960' && fin.years.length === 8 && fin.years[0].startsWith('1952 · ') && fin.years[7].startsWith('1959 · ')
       && fin.years.every((y) => / · cash [−$]/.test(y) && / · the Classic: / .test(y) && / · champion /.test(y)) && fin.earned.length === 1 && /^The First Champion · won /.test(fin.earned[0])
       && fin.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && !fin.review && !fin.ahead && !/Week 417|Play ahead/.test(fin.text)
       && g1.world.week === 416 && g1.lastReviewedYear === 8 && g1.verdict?.finished === true && !g1.award && wins1 === 'first-champion,road' && errors.length === 0,
@@ -20734,7 +20734,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     champ.verdict = { finished: true, won: true, goals: [goal('crowned', true), goal('defense', true, '3.5★, 4,000 of 4,000'), goal('cash', true)] };
     champ.world.promotion.cash = champ.scenario.startCash + 1;
     const won = await read(champ);
-    if (won.heading !== 'You won ' + first + ' became Harbor City’s first champion.' || !won.photo.includes(holder + ' holds it now.') ||
+    if (won.heading !== 'You won ' + first + ' became Port Quinlan’s first champion.' || !won.photo.includes(holder + ' holds it now.') ||
         !won.goals.includes('+$0.01') || !await page.raw.$('#end-champion svg')) bad.push(won);
     for (const width of [320, 390, 430]) for (const colorScheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme });
@@ -20828,7 +20828,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const early = await page.textContent('#mast-champ');
     // On a draw or DQ the belt still has its advertised night, but no reign.
     g.world.week = 21;
-    g.world.promotion.title = { name: 'Harbor City Championship', holder: null, lineage: [], prestige: 0, crowning: 21 };
+    g.world.promotion.title = { name: 'Port Quinlan Championship', holder: null, lineage: [], prestige: 0, crowning: 21 };
     await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
     await page.reload();
     await page.raw.click('#continue');
@@ -21050,7 +21050,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.click('#dialog-close');
       await page.click('#tab-circuit');
       const circuit = await page.textContent('#circuit-card');
-      if (!circuit.includes('Harbor City Memorial Hall · Mondays and big Saturdays') || !circuit.includes('Out on Route 9, past the fairgrounds.')
+      if (!circuit.includes('Port Quinlan Memorial Hall · Mondays and big Saturdays') || !circuit.includes('Out on Route 9, past the fairgrounds.')
         || /big building|open a building/.test(circuit) || !rep.nights.every(n => circuit.includes('last: ' + n.attendance.toLocaleString('en-US') + ','))) bad.push([width, circuit]);
       await fit('circuit');
       await page.click('#tab-books');
@@ -21187,7 +21187,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     r.feudsEnded = [{ a: 'Hale', b: 'Boyle', how: 'apart' }];
     r.nights.forEach((n, k) => {
       n.attendance = [4000, 1308, 800, 398, 142][k]; n.capacity = [4000, 2400, 1600, 1200, 600][k]; n.gate = 225 * n.attendance;
-      n.town = ['Harbor City', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'][k];
+      n.town = ['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'][k];
       const m = n.matches.at(-1); delete m.stip; delete m.falls; delete m.firstFall;
       Object.assign(n.matches.at(-1), { a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', winnerId: 'L', ids: ['L', 'R'], finish: 'dq', broken: false, critic: 2.5 });
     });
@@ -21249,10 +21249,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(substitute === 'Lefty Logan vs Sam Hale' && tied.banner === 'Wrestling on the loop' && injury.banner === 'Sam Hale injured in the ring' && !injury.lead.includes(injury.banner),
       `a replacement opens the right bout, tied results have no leader and an injury gets the headline once (${JSON.stringify({ substitute, tie: tied.banner, injury: injury.banner })})`);
     check(facts.banner.toUpperCase() === 'ROURKE DISQUALIFIED FIVE NIGHTS RUNNING'
-      && facts.lead === 'Lefty Logan took the whole series. All 4,000 seats were full in Harbor City, but only 142 fans came out in Lone Pine.'
+      && facts.lead === 'Lefty Logan took the whole series. All 4,000 seats were full in Port Quinlan, but only 142 fans came out in Lone Pine.'
       && facts.strip === '6,648 paid · $14,958 gate · +$616 net' && facts.rows.includes('Critic · 2.5 stars on average')
       && facts.feuds.includes('Feuds ended') && facts.feuds.includes('Hale and Boyle stopped working together.')
-      && facts.cards.length === 5 && facts.cards[0] === 'Open Monday’s card in Harbor City' && night && focus && credit.includes('Stan’s pick') && !credit.includes('You approved')
+      && facts.cards.length === 5 && facts.cards[0] === 'Open Monday’s card in Port Quinlan' && night && focus && credit.includes('Stan’s pick') && !credit.includes('You approved')
       && !facts.old && !/five nights running|whole series/i.test(sub.banner + sub.lead) && !problems.length && !errors.length,
       `the Courier gives the real series, money and critic once, links every night and bout, and drops the streak for a substitute (${JSON.stringify({ facts, problems, night, focus, credit: credit.slice(0, 140), sub: sub.banner, errors })})`);
     await ctx.close();
@@ -21334,7 +21334,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#load-game');
     await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures', 'promo-w415.json'));
     await page.waitForSelector('#load-notice', { timeout: 120000 });
-    const slot = await pickSave(page, /promo-w415|Harbor City/);
+    const slot = await pickSave(page, /promo-w415|Port Quinlan/);
     await page.click(`#load-${slot}`);
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -21419,7 +21419,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     };
     const normal = await run('standard'), hard = await run('hard');
     check(!normal.earlier && normal.current.length === 4 && !normal.current.includes('Fairview')
-      && normal.shown.length === 4 && normal.shown.some(s => s.includes('Millbrook')) && normal.shown.some(s => s.includes('Harbor City'))
+      && normal.shown.length === 4 && normal.shown.some(s => s.includes('Millbrook')) && normal.shown.some(s => s.includes('Port Quinlan'))
       && !hard.earlier && !hard.current.length && !hard.shown.length && !errors.length,
       `Normal reads a town from its fourth completed night and Hard leaves it to Stan (${JSON.stringify({ normal, hard, errors })})`);
     await ctx.close();
@@ -21796,7 +21796,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     delete r.nights[1].matches[0].ids;
     delete r.nights[3].matches[1].weekly;
     delete r.nights[3].matches[1].id;
-    r.cancelled = ['Mon · Harbor City'];
+    r.cancelled = ['Mon · Port Quinlan'];
     await reload();
     const changed = await text();
     if (!/Rourke.*DQ/.test(changed[1]) || changed.some(t => /Heat this week|four times/.test(t))
@@ -22829,7 +22829,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     // Give the first Saturday an existing vacant belt, without the compulsory crowning.
     const g = await saved(page);
     g.world.week = 3;
-    g.world.promotion.title = { name: 'Harbor City Championship', holder: null, lineage: [], prestige: 0 };
+    g.world.promotion.title = { name: 'Port Quinlan Championship', holder: null, lineage: [], prestige: 0 };
     await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
     await page.reload();
     await continueRun(page);
@@ -23275,6 +23275,75 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       'The booker’s card leaves the broadcast to the player on Channel 6 (' + JSON.stringify(wb) + ')');
     await ctx.close();
   }
+  // 378. The home promotion on the same five stops, from the takeover to the venue's booking sheet.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.raw.waitForSelector('#intro', { timeout: 60000 });
+    const intro = await page.textContent('#intro');
+    await page.click('#intro-close');
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promotion-card');
+    const company = await page.innerText('#promotion-card');
+    await page.click('#promo-circuit');
+    await page.waitForSelector('#circuit-card');
+    const route = await page.innerText('#circuit-card');
+    await page.click('#circuit-T-A-venue');
+    await page.waitForSelector('#venue-card');
+    const issues = [];
+    for (const width of [320, 390, 430, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme });
+        if (!await page.$eval('#venue-card', el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth
+          && /Port Quinlan Memorial Hall/i.test(el.innerText) && !/Harbor City|Harbor Circuit|\bHCW\b/i.test(el.innerText))) issues.push([width, colorScheme]);
+      }
+    }
+    check(!issues.length && !errors.length && /Port Quinlan Wrestling/.test(intro) && /Tidewater Circuit/.test(intro)
+      && /PQW/.test(company) && /Port Quinlan Lamplight Classic/i.test(company)
+      && /Tidewater Circuit/i.test(route) && /Port Quinlan Memorial Hall/i.test(route) && /Millbrook Armory/i.test(route),
+    'Port Quinlan Wrestling welcomes the player to the Tidewater Circuit and Memorial Hall fits at every width (' + JSON.stringify(issues) + ')');
+    await ctx.close();
+  }
+
+  // 379. Export an old named slot directly, before ever resuming it. A backup keeps its original bytes.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const old = fs.readFileSync(path.join(__dirname, 'fixtures', 'promo-w415.json'), 'utf8');
+    const label = 'My Harbor City season';
+    await page.evaluate(([data, name]) => {
+      for (const kind of ['slot', 'backup']) {
+        const id = kind + '-prior';
+        localStorage.setItem('payoff-save-' + id, JSON.stringify({ id, kind, name, savedAt: Date.now() }) + '\n' + data);
+      }
+    }, [old, label]);
+    await page.click('#load-game');
+    await page.click('#pick-slot-prior');
+    const poster = await page.textContent('#save-poster');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-slot-prior')]);
+    const file = await dl.path(), out = JSON.parse(fs.readFileSync(file, 'utf8')), prior = JSON.parse(old);
+    const { name, ...career } = out;
+    const original = await page.evaluate(() => localStorage.getItem('payoff-save-backup-prior'));
+    check(name === label && original.endsWith(old) && /Port Quinlan Wrestling/.test(poster) && /PQW/.test(poster)
+      && !/Harbor City|Harbor Circuit|\bHCW\b/i.test(JSON.stringify(career))
+      && career.world.promotion.cash === prior.world.promotion.cash && career.world.week === prior.world.week
+      && JSON.stringify(career.world.promotion.roster) === JSON.stringify(prior.world.promotion.roster)
+      && career.bills[0].venue.name === 'Port Quinlan Memorial Hall' && career.reports.length === prior.reports.length && !errors.length,
+    'Direct export updates the old bills, paper and archived nights, keeping the player’s save label, roster, balance and original backup');
+    await page.setInputFiles('#import-file', file);
+    await page.waitForSelector('#load-notice', { timeout: 120000 });
+    const imported = await page.textContent('#load-notice');
+    await page.click('#pick-backup-prior');
+    await page.click('#load-backup-prior');
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const restored = await saved(page);
+    check(imported.includes(label) && restored.world.promotion.name === 'Port Quinlan Wrestling'
+      && restored.bills[0].short === 'PQW' && restored.world.week === prior.world.week && restored.world.promotion.cash === prior.world.promotion.cash
+      && restored.reviews.length === prior.reviews.length && !errors.length,
+    'An export imports under its original label and the old backup resumes the same career in Port Quinlan');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

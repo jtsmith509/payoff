@@ -42,7 +42,7 @@ export const C = validateConstants({
 export const PINNED = loadPinnedConstants();
 
 export const TOWNS: readonly TownInput[] = [
-  { id: 'T-A', name: 'Harbor City', population: 400_000, capacity: 4_000 },
+  { id: 'T-A', name: 'Port Quinlan', population: 400_000, capacity: 4_000 },
   { id: 'T-B', name: 'Millbrook', population: 150_000, capacity: 2_500 },
   { id: 'T-C', name: 'Fairview', population: 90_000, capacity: 1_800 },
   { id: 'T-D', name: 'Cedar Falls', population: 50_000, capacity: 1_200 },
@@ -92,7 +92,7 @@ export const CHARACTERS: readonly Character[] = [
 
 export const PROMOTION: Omit<Promotion, 'prestige' | 'rosterPrecedent' | 'eventBudget' | 'lastTentpole'> = {
   id: 'P1',
-  name: 'Harbor City Wrestling',
+  name: 'Port Quinlan Wrestling',
   staff: {
     owner: { id: 'S-OWN', archetype: 'showman', yearsInBusiness: 10, grades: { talentEvaluation: 50, negotiation: 50, promotion: 50, financialMgmt: 50, lockerRoomLeadership: 50 } },
     booker: { id: 'S-BKR', yearsInBusiness: 10, grades: { matchMaking: 50, longTermPlanning: 50, talentEvaluation: 50, crowdReading: 50, lockerRoomMgmt: 50 } },

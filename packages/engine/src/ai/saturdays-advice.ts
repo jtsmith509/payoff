@@ -4,10 +4,10 @@
  *
  * Pure, and honest: it reads only `SaturdaysFigures`, the figures the page shows the owner (his terms and dates, each
  * local's first match with him, the manager's terms, the booker's forecast for the prospect against him, the office's
- * Saturday house at a price from Harbor City's own Saturdays, his dates' net from the books against the line). The page
+ * Saturday house at a price from Port Quinlan's own Saturdays, his dates' net from the books against the line). The page
  * shows what it says, and `sim saturdays`' advice policies follow it.
  *
- * - **Money**: his three dates at the cash-in price in Harbor City, no counteroffer, the booker's cards.
+ * - **Money**: his three dates at the cash-in price in Port Quinlan, no counteroffer, the booker's cards.
  * - **A local star**: the prospect against him on every date (he wins dirty, then the prospect by disqualification), the
  *   loss asked for at his last date, and the prospect over the best man left on the Saturday after, clean. His later
  *   dates at the money plan's price, the first only when the forecast house there clears the manager's. His second date
@@ -68,7 +68,7 @@ export interface SaturdaysFigures {
   readonly manager: ManagerBars;
   /** The booker's forecast for the prospect's first meeting with him (stars, the centre), null once they've met. */
   readonly firstStars: number | null;
-  /** The office's Saturday house in Harbor City at the cash-in price with him on the bill (its centre), from its own Saturdays and his lift; null without any. */
+  /** The office's Saturday house in Port Quinlan at the cash-in price with him on the bill (its centre), from its own Saturdays and his lift; null without any. */
   readonly cashHouse: number | null;
   /** Saturday's price at the takeover (cents): the money and star plans' price on the Saturday after his dates. */
   readonly takeoverPrice: number;
@@ -107,7 +107,7 @@ export function saturdaysFiguresOf(world: World, c: Constants, scenario: Scenari
   // His lift on the advertised bill: demand goes as appeal^0.8 (D164 step 5).
   const draw = (1 + (a.appeal ?? ATTRACTION_APPEAL)) ** 0.8;
   const cash = saturdayForecast(houses, SATURDAYS_ADVICE.cashPrice, home.capacity, c, p.staff.owner.grades.financialMgmt, draw);
-  // An older save has no takeover price: Harbor City's last Saturday before the takeover, else the ticket price.
+  // An older save has no takeover price: Port Quinlan's last Saturday before the takeover, else the ticket price.
   const ran = visitorDates(world, v);
   const takeoverPrice = scenario.takeoverPrice ?? [...houses].reverse().find((h) => h.week < scenario.startWeek)?.price ?? p.saturdayPrice ?? p.ticketPrice;
   return {

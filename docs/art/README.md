@@ -2,7 +2,7 @@
 
 **Approved by the owner on December 18, 2026 · D237 · Backlog 101**
 
-Paint Harbor City Wrestling as a **1952 American sports magazine with the expression and movement of hand-painted
+Paint Port Quinlan Wrestling as a **1952 American sports magazine with the expression and movement of hand-painted
 animation**. The people should look as though they could work this circuit. You should be able to see the brush.
 
 Use all four paintings below for every new piece and revision, from a portrait or ticket to a moving sequence.

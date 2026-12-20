@@ -1,6 +1,6 @@
 # PAYOFF • The Regulars
 
-**An art and sound study for Harbor City.** Open the included HTML file in a modern browser. Everything except the external archive links is embedded. This is a demonstration with fictional match data. It never opens or modifies a save.
+**An art and sound study for Port Quinlan.** Open the included HTML file in a modern browser. Everything except the external archive links is embedded. This is a demonstration with fictional match data. It never opens or modifies a save.
 
 ## Direction for Claude
 

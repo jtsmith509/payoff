@@ -15,7 +15,7 @@ export function rosterTotals(rows: ReadonlyArray<{ r: { alignment?: string | nul
 
 /** Radford's program line stands alone. Other combinations from the catalog keep their own second line. */
 export function programCopy(lines: readonly string[]): string {
-  if (lines[0]?.endsWith('picks up the microphone in Harbor City, the beer line stops moving.')
+  if (lines[0]?.endsWith('picks up the microphone in Port Quinlan, the beer line stops moving.')
       && lines[1]?.endsWith('feet and quicker off the top rope.')) return lines[0];
   return lines.join(' ');
 }

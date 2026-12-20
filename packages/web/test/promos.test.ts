@@ -128,7 +128,7 @@ describe('the promo ends on the page (D218)', () => {
     segmentId: 's', cardId: 'c', wrestlerId: 'c', targetId: 'd', focus: 'match', tone: 'heat', at: 'after', anchorId: 'm3', placed: true, ran: true, nights: 3,
     starPower: 0.4, targetStarPower: 0, feud: 'built', face: 0, heel: 0.3, ...x,
   });
-  const towns: Record<string, string> = { t1: 'Millbrook', t2: 'Eastport', t3: 'Harbor City' };
+  const towns: Record<string, string> = { t1: 'Millbrook', t2: 'Eastport', t3: 'Port Quinlan' };
   const townOf = (id: string) => towns[id] ?? id;
   it('the editor\'s line: Normal the numbers, Easy the range, Hard the words', () => {
     const o = { opener: { low: 0.031, mid: 0.062, high: 0.094 }, closer: 0.02, towns: ['Millbrook'] };
@@ -139,7 +139,7 @@ describe('the promo ends on the page (D218)', () => {
     expect(spotLine('closes', 'easy', o)).toBe('Closes the show: next crowd in Millbrook +0% to +2%');
     expect(spotLine('closes', 'hard', o)).toBe('Closes the show: sends the crowd home wanting the next show');
     // The loop's closer lifts every town the card plays.
-    expect(spotLine('closes', 'standard', { ...o, towns: ['Millbrook', 'Eastport', 'Harbor City'] })).toBe('Closes the show: next crowd in Millbrook, Eastport and Harbor City +2%');
+    expect(spotLine('closes', 'standard', { ...o, towns: ['Millbrook', 'Eastport', 'Port Quinlan'] })).toBe('Closes the show: next crowd in Millbrook, Eastport and Port Quinlan +2%');
     // No forecast for the first bout: the words.
     expect(spotLine('opens', 'standard', { ...o, opener: null })).toBe('Opens the show: warms the house for the first bout');
     // At an end but not counting there (D211's rule: the speaker, or before a bout his target, is in it): what it needs.

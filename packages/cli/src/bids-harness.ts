@@ -1,6 +1,6 @@
 /**
  * `sim bids` (D197, docs/TV-BIDS-PLAN.md step 2): the Television Bids' fees, teaching, the new market's demand and the
- * endings' bars. Each seed starts the scenario as a new game does (economy 1, Harbor City's style, the premise, town,
+ * endings' bars. Each seed starts the scenario as a new game does (economy 1, Port Quinlan's style, the premise, town,
  * style-fit and move rules, Presence) once, then plays weeks 40–51 under each policy, the office booking every card:
  *
  * - `local`: stays with Channel 6, the booker picking each broadcast.
@@ -79,7 +79,7 @@ export interface BidsRun {
   classicPrice: number; classicGate: number; classicOverLine: number;
   /** The deal's episodes from week 40 that aired the Classic's main-event pairing, and those that settled it on the air. */
   classicAired: number; classicSettled: number;
-  /** The best-known wrestler away from home: his recognition in his TV_BIDS.faceTowns-th best town besides Harbor City. */
+  /** The best-known wrestler away from home: his recognition in his TV_BIDS.faceTowns-th best town besides Port Quinlan. */
   face: number;
   /** Whether the face is the policy's prospect. */
   faceIsProspect: boolean;
@@ -318,7 +318,7 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
     '', `## Money: net with guaranteed weeks at or above the bar, with the floor`, '',
     `| Policy | ${MONEY_BARS.map(dollars).join(' | ')} |`, `|---|${MONEY_BARS.map(() => '---:').join('|')}|`,
     ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${MONEY_BARS.map((b) => pct(rs.filter((r) => r.floor && r.net >= b).length, rs.length)).join(' | ')} |`; }),
-    '', `## A face: recognition in ${x.faceTowns} towns besides Harbor City at or above the bar, with the floor`, '',
+    '', `## A face: recognition in ${x.faceTowns} towns besides Port Quinlan at or above the bar, with the floor`, '',
     `| Policy | ${FACE_BARS.join(' | ')} |`, `|---|${FACE_BARS.map(() => '---:').join('|')}|`,
     ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${FACE_BARS.map((b) => pct(rs.filter((r) => r.floor && r.face >= b).length, rs.length)).join(' | ')} |`; }),
     '', '## The new market: its Saturday at or above the bar, with the floor', '',

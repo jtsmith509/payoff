@@ -139,7 +139,7 @@ describe('the earned date is the player\'s own day (the final fix wave, F6)', ()
       const w = win({ at, difficulty: 'standard' });
       expect(featureRows(rec(w), (d) => d)[1]!.note).toBe('earned Dec. 17, 2026, standard');
       expect(verdictBand({ won: true, first: w, earnedNow: false, storyLabel: 'The First Champion' }).lines).toEqual(['Already earned · Dec. 17, 2026']);
-      expect(closeLines({ name: 'Harbor City Wrestling', reviews: [], winsSince: [w] } as unknown as Parameters<typeof closeLines>[0]).earned[0]).toContain('won Dec. 17, 2026');
+      expect(closeLines({ name: 'Port Quinlan Wrestling', reviews: [], winsSince: [w] } as unknown as Parameters<typeof closeLines>[0]).earned[0]).toContain('won Dec. 17, 2026');
     } finally {
       if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
     }
