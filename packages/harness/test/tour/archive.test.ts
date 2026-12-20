@@ -76,3 +76,15 @@ it('does not start a write with an incomplete source or lossy input', async () =
   await expect(archive(work, lost)).rejects.toThrow(/codec/);
   expect(readdirSync(work)).toEqual(before);
 });
+it('publishes a comparison of the five restored trials without combining their histories', async () => {
+  const { report } = await import('../../src/tour/report');
+  const evidence = modes.map((m) => report(runs[m]));
+  expect(evidence.map((r) => r.controlled)).toEqual([false, true, true, true, true]);
+  expect(evidence[0]!.nights.map((n) => n.matches)).toEqual([5, 4, 4, 4, 4]);
+  expect(evidence[0]!.names['C0006']).toBe('Pyotr Zaitsev');
+  expect(evidence[0]!.names['C0015']).toBe('Stan Fenton');
+  expect(evidence[0]!.totals.valuations).toBe(0);
+  expect(evidence[2]!.totals.valuations).toBe(3);
+  expect(evidence[1]!.totals.rejected).toBe(1);
+  expect(evidence.every((r) => r.streams === 12 && r.opening + r.net === r.closing)).toBe(true);
+});
