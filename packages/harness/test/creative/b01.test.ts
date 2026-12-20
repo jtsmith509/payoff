@@ -2,7 +2,10 @@ import { beforeAll, expect, it } from 'vitest';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { archive, pack } from '../../src/creative/archive';
+import { history } from '../../src/creative/history';
+import { openNative } from '../../src/history-trial/native';
+import { plannedFault } from '../../src/creative/challenges';
+import { archive, pack, read } from '../../src/creative/archive';
 import { observer, type Observed } from '../../src/creative/observe';
 
 let run: Awaited<ReturnType<typeof observer>>;
@@ -93,3 +96,35 @@ it('B01 accepts real newly selected and carried winners, changed finishes and a 
     winnerId: null,
   });
 }, 30000);
+
+it('also refuses an inconsistent booking in a direct historical reconstruction', () => {
+  const { group, trace } = fixture();
+  trace.m = { ...trace.m, plannedWinner: 'C0004' };
+  expect(() => history(group)).toThrow(/B01 feud\/17\/E1129/);
+});
+
+it('B01 rolls back three re-inventoried contradictions at a nonempty head before a clean retry', async () => {
+  const { sourceFailures, restored } = await archive(mkdtempSync(join(tmpdir(), 'payoff-b01-rollback-')), [
+    run('routine'),
+    original,
+  ]);
+  expect(sourceFailures.map((x) => [x.fault, x.head, x.reopened])).toEqual([
+    ['trace', 1, 1],
+    ['event', 1, 1],
+    ['both', 1, 1],
+  ]);
+  expect(restored[1]).toStrictEqual(original);
+}, 30000);
+
+it('B01 rejects a detached, internally consistent file assembled without the source gate', async () => {
+  const r = plannedFault(pack([original])[0]!, 'both');
+  const locator = join(mkdtempSync(join(tmpdir(), 'payoff-b01-forged-')), 'scratch.sqlite');
+  const db = await openNative({ layout: 'detail', interval: 1, locator });
+  try {
+    await db.commit(r);
+    expect((await db.inspect(1, [r])).head).toBe(1);
+  } finally {
+    await db.close();
+  }
+  await expect(read(locator, ['feud'])).rejects.toThrow('B01 feud/17/E1129 trace.plannedWinner');
+});

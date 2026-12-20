@@ -13,7 +13,7 @@ import type { TrialRequest } from '../history-trial/protocol';
 // An independent ordinary session. The lane selects a pinned opening and script.
 // No candidate world, input, event, trace, digest or stored row enters this run.
 type Resolution = { day: NightPlan['day']; card: NightPlan['card']; town: string; match: MatchBooking };
-function booked(m: MatchBooking) {
+export function booked(m: MatchBooking) {
   return {
     winner: m.plannedWinner,
     finish: m.finish,

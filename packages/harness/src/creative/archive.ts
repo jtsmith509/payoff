@@ -8,7 +8,7 @@ import { hash } from '../completeness/contract';
 import { check, same, plans, play, type Lane } from './scenarios';
 import { pins, type Observed } from './observe';
 import { history } from './history';
-import { challenges } from './challenges';
+import { challenges, plannedFault } from './challenges';
 import { qualify, checkPacket, type SourceWeek } from './source';
 
 const config = { layout: 'detail', interval: 1 } as const;
@@ -148,6 +148,7 @@ export async function read(path: string, lanes: Lane[]) {
 export async function archive(dir: string, groups: Observed[][]) {
   const { requests, sources } = prepare(groups);
   const failures: { address: string; path: string; title: string; reason: string }[] = [];
+  const sourceFailures: { fault: string; reason: string; head: number; reopened: number; rows: number }[] = [];
   const locator = join(dir, 'study.sqlite');
   let inspect = () => {};
   const open = (existing: boolean) =>
@@ -160,6 +161,15 @@ export async function archive(dir: string, groups: Observed[][]) {
       },
     });
   let db = await open(false);
+  // The real write and the staged B01 probes use the same precommit gate.
+  async function checkedCommit(candidate: TrialRequest, ref: SourceWeek) {
+    inspect = () => checkPacket(ref, candidate);
+    try {
+      return await db.commit(candidate);
+    } finally {
+      inspect = () => {};
+    }
+  }
   const checkAfterFailure = async () => {
     const before = await db.resume();
     await db.close();
@@ -201,11 +211,37 @@ export async function archive(dir: string, groups: Observed[][]) {
         await db.inspect(r.prior, requests);
         writeFileSync(join(dir, 'pending.sqlite'), await db.exportSnapshot(), { flag: 'wx', mode: 0o600 });
       }
-      inspect = () => checkPacket(sources[r.prior]!, r);
-      const receipt = await db.commit(r);
-      inspect = () => {};
+      const ref = sources[r.prior]!;
+      if (ref.key === 'feud/17') {
+        const before = await db.resume();
+        const rows = requests.slice(0, r.prior).reduce((n, v) => n + v.items.length, 0);
+        for (const fault of ['trace', 'event', 'both'] as const) {
+          const reason = 'Creative · B01 feud/17/E1129 ' + (fault === 'event' ? 'event.booked' : 'trace.plannedWinner');
+          try {
+            await checkedCommit(plannedFault(r, fault), ref);
+            throw Error('B01 committed ' + fault);
+          } catch (e) {
+            if (!(e instanceof Error) || e.message !== reason) throw e;
+          }
+          await checkAfterFailure();
+          same(await db.resume(), before, 'B01 changed head or draft');
+          const prior = await db.inspect(r.prior, requests);
+          same([prior.receipts.length, prior.inventory.length], [r.prior, rows], 'B01 partial write');
+          const checkFile = new DatabaseSync(locator, { readOnly: true });
+          try {
+            const counts = ['ops', 'points', 'evidence'].map(
+              (t) => checkFile.prepare('SELECT count(*) AS n FROM ' + t).get()!.n,
+            );
+            same(counts, [r.prior, r.prior, rows], 'B01 residual rows');
+          } finally {
+            checkFile.close();
+          }
+          sourceFailures.push({ fault, reason, head: before.head, reopened: prior.head, rows });
+        }
+      }
+      const receipt = await checkedCommit(r, ref);
       same(receipt, { head: r.generation, id: r.id }, 'receipt');
-      if (r.state.key === 'crown/21' || r === requests.at(-1)) {
+      if (r.state.key === 'crown/21' || ref.key === 'feud/17' || r === requests.at(-1)) {
         await db.close();
         db = await open(true);
         same(await db.commit(r), receipt, 'duplicate retry');
@@ -227,7 +263,7 @@ export async function archive(dir: string, groups: Observed[][]) {
     groups.map((g) => g[0]!.lane),
   );
   same(restored, groups, 'restored controls');
-  return { failures, rows: requests.reduce((n, r) => n + r.items.length, 0), restored, sources };
+  return { failures, rows: requests.reduce((n, r) => n + r.items.length, 0), restored, sources, sourceFailures };
 }
 
 // Replay the scheduled contest and remaining weeks from the detached week 20 snapshot.

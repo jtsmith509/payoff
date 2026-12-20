@@ -14,6 +14,7 @@ import {
   RngStream,
   type SignatureMove,
 } from '@payoff/engine';
+import { booked } from './source';
 import { check, same } from './scenarios';
 import type { Observed } from './observe';
 
@@ -41,6 +42,7 @@ export function performances(f: Observed) {
       [event.day, event.townId, p.matchId, event.participants, b.m.wrestlers, occurrence],
       'occurrence',
     );
+    same(p.booked, booked(b.m), 'B01 ' + lane + '/' + week + '/' + event.id + ' trace vs event');
     same(b.featured, p.position === 'main' || p.position === 'semi' || p.cardKind !== 'loop', 'featured');
     for (const side of b.sides) {
       const x = world.wrestlers[side.id]!;

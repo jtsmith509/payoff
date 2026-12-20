@@ -1,3 +1,6 @@
+import { hash } from '../completeness/contract';
+import type { Trace } from './observe';
+import type { TickResult } from '@payoff/engine';
 import type { TrialRequest } from '../history-trial/protocol';
 import { check } from './scenarios';
 // Alter one field or reference in a fresh submission. All other rows,
@@ -73,4 +76,23 @@ export function* challenges(r: TrialRequest) {
     }
     yield { copy, address: row.key, path, title };
   }
+}
+
+// Recompute every family digest. A storage integrity check alone should
+// succeed, even when both versions of the plan agree on the wrong person.
+export function plannedFault(r: TrialRequest, fault: 'trace' | 'event' | 'both') {
+  check(r.state.key === 'feud/17', 'B01 fault scenario');
+  const copy: TrialRequest = JSON.parse(JSON.stringify(r));
+  const trace = copy.items.find((i) => i.kind === 'trace')!.value as Trace;
+  const m = trace.matches.find((b) => b.event === 'E1129')!;
+  const result = copy.items.find((i) => i.kind === 'result')!.value as TickResult;
+  const booked = result.events.find((e) => e.id === 'E1129')!.payload.booked as { winner: string };
+  check(m.m.id === 'C17-L-4' && m.m.plannedWinner === 'C0011' && booked.winner === 'C0011', 'B01 fault precondition');
+  if (fault !== 'event') m.m = { ...m.m, plannedWinner: 'C0004' };
+  if (fault !== 'trace') booked.winner = 'C0004';
+  for (const group of copy.state.inventory as { kind: string; digest: string }[]) {
+    const members = copy.items.filter((i) => i.kind === group.kind);
+    group.digest = hash([copy.state.key, group.kind, members]);
+  }
+  return copy;
 }
