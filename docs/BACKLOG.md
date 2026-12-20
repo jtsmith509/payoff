@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–12 have decisions recorded. Next up is Review 13 on the consequences of backstage incidents. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–13 have decisions recorded. Next up is Review 14 on individual wrestler development. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1155,11 +1155,19 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 13. Expand the consequences of backstage incidents
 
-**Status:** Raised. See 84. Coordinate with Review 12.
+**Status:** Accepted. Resolve most incidents quickly. Let serious or poorly handled incidents develop over several weeks when circumstances warrant it. Stan can handle routine matters. Implementation is pending. See 7 and 84. Coordinate with Reviews 09, 11 and 12.
 
-Let disputes, personal problems and the promoter's responses carry into later weeks. Offer reasonable responses with different effects on availability, loyalty or working relationships. Record consequential incidents in the relevant private history and allow unresolved cases to generate follow-ups.
+1. **Ground incidents in the territory.** Draw on the schedule, fatigue, pay, commitments, personality, relationships and previous conduct. Examples include lateness, a missed date, a dressing-room fight, a disputed payoff, an unsafe match, a creative dispute, a rival promoter's approach or a public breach of kayfabe. Allow occasional 1952 travel problems and personal emergencies. A missed train and a deliberate no-show call for different responses.
+2. **Establish what the office knows.** Build on the existing reports, investigations and decisions after a double-cross. Date each account, identify the source and distinguish an allegation from a finding. Let the promoter hear both sides or ask Stan to investigate where appropriate. An uncertain report can justify a precaution without establishing guilt.
+3. **Give the promoter relevant choices.** Depending on the evidence, offer a private conversation, help or time off, a warning, mediation, temporary separation, suspension, dismissal or no action. Explain known effects on availability, upcoming bookings, pay and existing promises. Preserve the rules for a broken finish and avoid reopening a settled booking objection as a second disciplinary decision.
+4. **Follow the decision through.** Carry the chosen response into subsequent events. After a disputed rough match, separation may leave a rematch to reschedule. Mediation might let both wrestlers agree to work together, with their next outing testing that agreement. Bring the matter back only for new evidence, a due commitment, changed circumstances or a meaningful decision. Close resolved cases and stop reminders. Apply consequences once.
+5. **Remember how the promoter treats people.** Let wrestlers who know what happened form individual opinions about fairness, consistency, favouritism, leniency and discipline. Repeated choices can influence loyalty, cooperation, recruiting and locker-room stability. A veteran and a newcomer may read the same decision differently. Use the ties from Review 12 and avoid a second penalty for the same conduct.
+6. **Keep a private history.** Link the Office and affected wrestlers' files to one record with date, location, participants, accounts, findings, response, outstanding consequences and eventual resolution. Keep confidential details out of the Courier and public profiles. Public coverage can report a visible change to the bill without revealing the private reason.
+7. **Limit interruptions.** Summarise routine matters and Stan's actions in his weekly report. Stop for consequential choices, including during Play Ahead. Keep outstanding decisions available in the Office without repeating the same request each week.
 
-**Open:** Compare two responses to the same incident. Ensure follow-ups respect the chosen response, survive a save and stop after resolution. Keep confidential details out of the Courier.
+**Difficulty.** Easy explains likely consequences and suggests responses. Normal uses witness accounts, Stan's assessment and identifiable risks. Hard allows incomplete or conflicting reports and offers less guidance. Keep confirmed facts, deadlines and the promoter's own decisions available throughout.
+
+**Open:** Compare mediation and separation after the same incident. Verify different next steps, booking availability and reactions from each wrestler. Test a routine delay, a serious repeat offence, conflicting evidence, a departed participant, delegation, Play Ahead and a reload during an investigation. Check that resolved cases stay closed, earlier decisions persist, consequences apply once and confidential information stays private.
 
 ### Review 14. Make individual wrestler development more visible
 
