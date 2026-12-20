@@ -10931,7 +10931,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         hand: hand?.textContent ?? '', size: parseFloat(hand ? window.getComputedStyle(hand).fontSize : '0'), font: hand ? window.getComputedStyle(hand).fontFamily : '', focused: document.activeElement?.id ?? '' } : null;
     });
     await ctx.close();
-    check(!empty.earlier && /No mail yet\.|Needs your answer/.test(empty.text)
+    check(!empty.earlier && /No other mail\.|Needs your answer/.test(empty.text)
       && old.rows === 1 && old.arts.length === 1 && /^ARTICLE\.paper\.paper-memo\.item\.office_memo$/.test(old.arts[0]) && /Baron Ernst von Kranzler's deal runs out in week 45/.test(old.memo) && /Tex Marsh/.test(old.memo)
       && slip && slip.open && slip.kind && slip.boxes.join() === 'Telephoned+,Please call+,Called to see you,Will call again' && /reliable hand/.test(slip.hand) && slip.size >= 22 && /Reenie Beanie/.test(slip.font)
       && errors.length === 0,
@@ -16313,7 +16313,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       `the title as an arena: the painting edge to edge on its own dark from 880px, the menu on top, no scroll; paper narrower and off the title (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
   }
   // 252. The Inbox as a desk (audit pass 2): a new year's Inbox at 1440×900, before any mail, is the promoter's desk:
-  // the promotion's masthead and an empty tray reading "No mail yet.", with no sentence about what will arrive; at
+  // the promotion's masthead and an empty tray reading "No other mail.", with no sentence about what will arrive; at
   // 360px it doesn't scroll sideways.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -16332,9 +16332,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForTimeout(100);
     const narrow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
     await ctx.close();
-    check(/Port Quinlan Wrestling|Wrestling|Athletic|Club/.test(desk.mast) && /Office of the Promoter/.test(desk.mast) && desk.empty.trim() === 'No mail yet.' && desk.art
+    check(/Port Quinlan Wrestling|Wrestling|Athletic|Club/.test(desk.mast) && /Office of the Promoter/.test(desk.mast) && desk.empty.trim() === 'No other mail.' && desk.art
       && !/arrive here as the weeks run/.test(desk.text) && narrow.sw <= narrow.iw && errors.length === 0,
-      `the Inbox as a desk: the masthead, an empty tray, "No mail yet.", no overflow at 360px (${JSON.stringify({ desk: { ...desk, text: desk.text.slice(0, 200) }, narrow, errors })})`);
+      `the Inbox as a desk: the masthead, an empty tray, "No other mail.", no overflow at 360px (${JSON.stringify({ desk: { ...desk, text: desk.text.slice(0, 200) }, narrow, errors })})`);
   }
   // 253. Replies on the letters (audit pass 2): at the first renewal the week button opens the Inbox with the booker's
   // memo first under "Needs your answer" and its reply slip holding the renewal's own buttons; renewed, the memo goes
@@ -23987,6 +23987,135 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       'The Office identifies the lost matchup and waits for another call ' + JSON.stringify({ state, errors }));
     await ctx.close();
     demoSite = false;
+  }
+  // 394. A private report leaves the public opening call in the player's hands.
+  {
+    demoSite = true;
+    for (const guide of [false, true]) {
+      const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+      const r = page.raw, bad = [];
+      if (guide) await page.check('#guide-on');
+      await r.click('#play-demo');
+      await r.waitForSelector('#call #step-winner');
+      const ready = !!await r.$('#report-home') && !await r.$('#booker-paper[open]') && !!await r.$('#call-lock:disabled');
+      check(ready, 'A fresh demo offers the report without delaying the first finish, guide ' + guide);
+      if (ready) {
+        await r.click('#finish-draw');
+        const before = await saved(page);
+        await r.click('#report-home');
+        await r.waitForSelector('#booker-paper[open]');
+        const text = await page.textContent('#booker-paper article');
+        for (const width of [320, 390, 430, 1200]) for (const colorScheme of ['dark', 'light']) {
+          await page.setViewportSize({ width, height: 740 });
+          await page.emulateMedia({ colorScheme });
+          await page.waitForTimeout(100);
+          const fits = await page.$eval('#booker-paper', d => d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth
+            && [...d.querySelectorAll('button,select')].every(b => !b.offsetHeight || (b.offsetHeight >= 44 && b.offsetWidth >= 44)));
+          if (!fits) bad.push([width, colorScheme]);
+        }
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => document.activeElement.id === 'report-home');
+        await r.click('#report-dismiss');
+        await page.reload();
+        await continueRun(page);
+        await r.waitForSelector('#finish-draw[aria-pressed=true]');
+        const now = await saved(page);
+        check(!bad.length && /Stan Colter/.test(text) && /September 29, 1952/.test(text) && /Classic/.test(text) && /Logan|Rourke/.test(text)
+          && !await r.$('#report-dismiss') && now.bookerMail.length === 1 && before.bookerMail[0].notes.length >= 3 && !now.log.length && !errors.length,
+          'The dated report fits, returns focus and keeps the unfinished draw after Dismiss and Continue ' + JSON.stringify({ bad, errors }));
+      }
+      await ctx.close();
+    }
+    demoSite = false;
+  }
+  // 395. Play Ahead files both intervening months, and the original private letter stays on file.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const before = (await saved(page)).bookerMail;
+    if (before?.length) {
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', os => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 90000 });
+      await page.reload();
+      await continueRun(page);
+      await page.click('#tab-inbox');
+      await page.raw.click('#report-archive');
+      await page.selectOption('#report-date', '0');
+      const weeks = (await saved(page)).bookerMail.filter(r => !r.alert).map(r => r.week);
+      const past = await page.textContent('#booker-paper article');
+      check(weeks.join() === '40,44,48' && past.includes(before[0].notes[0].text) && !await page.raw.$('#booker-paper article button:enabled')
+        && !errors.length, 'Play Ahead files each month once and keeps the September letter without expired actions ' + JSON.stringify({ weeks, errors }));
+    } else check(false, 'Takeover files a permanent private letter for later months');
+    await ctx.close();
+  }
+  // 396. A lost headliner gets one urgent note. Replacing the plan retires the action.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page);
+    const who = g.world.promotion.roster.slice(0, 2);
+    g.plans = [{ id: 'autumn', kind: 'end', who, until: 51, made: 40, headliner: true }];
+    g.world.wrestlers[who[0]].status = 'retired';
+    g.world.promotion.roster = g.world.promotion.roster.filter(x => x !== who[0]);
+    const reload = async data => {
+      await page.evaluate(s => localStorage.setItem('payoff-road-to-december', JSON.stringify(s)), data);
+      await page.reload(); await continueRun(page);
+      await page.raw.waitForSelector('#home');
+    };
+    await reload(g);
+    const lost = await page.raw.$('#report-home.urgent');
+    if (lost) {
+      await page.raw.click('#report-home');
+      const current = await page.textContent('#booker-paper article');
+      await page.keyboard.press('Escape');
+      await reload(await saved(page));
+      const once = await saved(page);
+      once.plans = [];
+      await reload(once);
+      await page.click('#tab-inbox');
+      await page.raw.click('#report-archive');
+      await page.selectOption('#report-date', String(once.bookerMail.findIndex(r => r.alert)));
+      check(once.bookerMail.filter(r => r.alert).length === 1 && /Classic/.test(current)
+        && !await page.raw.$('#booker-paper article button:enabled') && !errors.length, 'One warning survives reload and stays readable after the plan changes ' + errors);
+    } else check(false, 'A lost headliner brings a private warning to Home');
+    await ctx.close();
+  }
+  // 397. Staff can name the draw before the first scouting report. A released pick has no live file link.
+  {
+    for (const [story, level] of [['channel-6','hard'], ['road-to-december','standard']]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-' + story);
+      await page.click('label[for="difficulty-' + level + '"]');
+      await page.click('#start-scenario, #start-promotion');
+      const r = page.raw;
+      await r.waitForSelector('#report-home');
+      const g = await saved(page), letter = g.bookerMail[0], id = letter.draw;
+      const words = letter.notes.map(n => n.text).join(' ');
+      const fit = level === 'hard' ? !/★|centre|I’d|forecast|Star Power/.test(words) : /★/.test(words) && !/I’d|centre/.test(words);
+      let filed = false;
+      if (id) {
+        await r.click('#report-home');
+        await r.click('#booker-paper button:has-text("Open Talent File")');
+        await r.waitForSelector('#file-dialog');
+        await page.keyboard.press('Escape');
+        const old = letter.notes.find(n => n.to === 'file').text;
+        g.world.wrestlers[id].status = 'released';
+        g.world.promotion.roster = g.world.promotion.roster.filter(x => x !== id);
+        await page.evaluate(s => localStorage.setItem('payoff-road-to-december', JSON.stringify(s)), g);
+        await page.reload();
+        await continueRun(page);
+        await r.click('#report-home');
+        filed = (await page.textContent('#booker-paper article')).includes(old) && !await r.$('#booker-paper button:has-text("Open Talent File")');
+      }
+      check(fit && filed && !errors.length, 'The ' + level + ' report keeps the original draw and only current links, within the office’s knowledge ' + JSON.stringify({ fit, filed, errors }));
+      await ctx.close();
+    }
   }
   await browser.close();
   server.close();

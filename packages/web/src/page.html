@@ -3495,6 +3495,19 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   .demo-sheet li { grid-template-columns: minmax(0, 1fr); }
   .demo-deal, .demo-sheet li { padding: 10px; }
 }
+/* The private report stays available without taking over the opening call. */
+.report-entry { display: flex; gap: 12px; align-items: center; font-size: 14px; }
+.report-entry button, #booker-paper button, #report-date { min-width: 44px; min-height: 44px; }
+.report-entry .urgent { color: var(--bad); }
+#booker-paper { width: min(686px, calc(100vw - 16px)); padding: 0 12px 12px; grid-template-columns: minmax(0,1fr); gap: 0; overscroll-behavior: contain; }
+#booker-paper .report-bar { display: flex; gap: 8px; justify-content: space-between; position: sticky; top: 0; padding: 10px 0; background: var(--surface); z-index: 1; }
+#report-date { flex: 1; width: 0; }
+#booker-paper .paper { padding: clamp(16px, 4vw, 32px); }
+#booker-paper section { margin-top: 14px; }
+#booker-paper section p { margin: 0; }
+#booker-paper .link { color: #1c3e6e; text-decoration-color: currentColor; }
+#booker-paper .link:focus-visible { outline: 3px solid #1c3e6e; }
+#booker-paper .signature { overflow-wrap: anywhere; }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

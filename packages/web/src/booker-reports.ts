@@ -46,7 +46,7 @@ export function issueReport(b: Brief): Issue {
   if (star && (takeover || b.newDraw)) {
     const lead = star.name + (takeover ? '' : ' now') + (b.level === 'hard' ? ' heads the active list.' : ' leads the available wrestlers at ' + star.power + ' Star Power.');
     notes.push({ title: 'The draw', to: 'file', who: [star.id], text: prose(lead, say(
-      'I’d put that name on the big bill. Use it every night and the match won’t seem so special.',
+      'I’d put that name on the big bill. Too many rematches could wear it out.',
       'There’s a draw for Saturday, if the road crowds don’t see too much of the same match.', 'The name still carries weight.')) });
   }
   if (pair && (takeover || b.newFeud)) {
@@ -72,10 +72,12 @@ export function issueReport(b: Brief): Issue {
   }
   if (show && show.week !== classic?.week) {
     notes.push({ title: show.town + ' · ' + date(show.week), to: 'card', until: show.week,
-      text: say('I’d hold our best match for ' + show.town + '. That leaves us a thinner bill on the road.',
-        'A proven bill is safer. A new opponent might sell a second date.', 'That’s our next big gate.') });
+      text: say(star ? 'I’d save a fresh opponent for ' + star.name + '. We can sell a return bout on the road.'
+        : 'I’d hold our best match for Saturday. That leaves us a thinner bill on the road.',
+        'A familiar pair can sell tickets. A fresh match leaves room for a return.', 'That’s our next big gate.'),
+      ...(star && b.level === 'easy' ? { who: [star.id] } : {}) });
   }
-  if (classic && (takeover || show)) {
+  if (classic && (takeover || show?.week === classic.week)) {
     notes.push({ title: (classic.name ?? 'Lamplight Classic') + ' · ' + date(classic.week), to: 'goals', until: classic.week,
       text: prose('We need ' + classic.needed.toLocaleString('en-US') + ' paid and a feud payoff worth ' + classic.target + ' official stars.',
         'Cash against the opening balance · ' + classic.margin + '.',
@@ -88,13 +90,15 @@ export function issueReport(b: Brief): Issue {
 }
 
 /** A week away does not cost a future booking. A departure, or missing the date itself, does. */
-export function planThreat(plan: Plan, week: number, out: (id: string) => { reason: string; gone: boolean } | undefined): Threat | null {
-  if (!plan.headliner || plan.result || plan.until < week) return null;
+export function planThreat(plan: Plan, week: number, out: (id: string) => { reason: string; gone: boolean; returns?: number } | undefined, openKey?: string): Threat | null {
+  if (!plan.headliner || plan.result?.met || plan.until < week) return null;
   for (const id of plan.who) {
     const why = out(id);
-    if (why && (why.gone || week === plan.until)) {
-      return { key: JSON.stringify([plan.id, plan.until, plan.who, id]), who: plan.who, until: plan.until, reason: why.reason };
-    }
+    if (!why || (!why.gone && (why.returns ?? week + 1) <= plan.until)) continue;
+    const key = JSON.stringify([plan.id, plan.made, plan.until, plan.who, id]);
+    // Losing the wrestler can settle the plan before the next morning's post. Don't revive a previous loss.
+    if (plan.result && (key !== openKey && (plan.result.week !== week - 1 || !why.gone))) continue;
+    return { key, who: plan.who, until: plan.until, reason: why.reason };
   }
   return null;
 }
@@ -104,9 +108,10 @@ export function watchPlans(mail: Issue[], head: Letterhead & { level: Difficulty
   for (const t of threats) {
     if (next.some(r => r.alert === t.key && (!r.closed || r.week === head.week))) continue;
     next.push({ ...bill(head), alert: t.key, notes: [{ title: 'The Classic · ' + date(t.until), to: 'plans', until: t.until,
-      text: t.reason + ' That puts our main event in doubt.' + (head.level === 'easy'
-        ? ' I’d pick a new pair now. We’ll have less time to build the feud if we wait.'
-        : head.level === 'standard' ? ' A new pair could carry the bill, but there’s less time to build a feud.' : '') }] });
+      text: t.reason + ' That puts our main event in doubt.' + (head.level === 'hard' ? ''
+        : t.until === head.week ? (head.level === 'easy' ? ' I’d change the bill before we open the doors.' : 'The bill goes up today.')
+        : head.level === 'easy' ? ' I’d pick a new pair now. We’ll have less time to build the feud if we wait.'
+        : ' A new pair could carry the bill, but there’s less time to build a feud.') }] });
   }
   return next;
 }

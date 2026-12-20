@@ -74,3 +74,13 @@ it('distinguishes a temporary absence from losing the bill and only calls out a 
   expect(issueReport(month).notes.find(n => n.to === 'file')?.text).toMatch(/now/);
   expect(issueReport({ ...month, newDraw: false }).notes.some(n => n.to === 'file')).toBe(false);
 });
+
+it('warns while a replacement is possible when a departure settled the plan in the week just played', () => {
+  const failed = { id: 'sat', kind: 'end' as const, made: 40, who: ['a','b'], until: 51, headliner: true,
+    result: { week: 41, met: false, why: 'Kit left the roster.' } };
+  const gone = () => ({ reason: 'Kit left the roster.', gone: true });
+  expect(planThreat(failed, 42, gone)).toBeTruthy();
+  expect(planThreat(failed, 42, () => undefined)).toBeNull();
+  expect(planThreat(failed, 43, gone)).toBeNull();
+  expect(planThreat({ ...failed, until: 41 }, 42, gone)).toBeNull();
+});
