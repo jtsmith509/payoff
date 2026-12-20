@@ -939,19 +939,19 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Start with Review 00 before settling the title screen copy in Review 01. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Review 00 has an approved name. Next up is the title screen in Review 01. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
 ### Review 00. Replace Harbor City and Harbor City Wrestling
 
-**Status:** Name overlap confirmed. The owner wants a replacement. The new name is open. Coordinate with Reviews 01, 23, 24, 32, 37, 39 and 40.
+**Status:** Accepted. The owner approved **Port Quinlan** as the home city and **Port Quinlan Wrestling (PQW)** as the promotion. Implementation is pending. Coordinate with Reviews 01, 23, 24, 32, 37, 39 and 40.
 
-Choose a distinctive fictional home city that fits the waterfront setting in 1952. Before approval, check the proposed city, full promotion name and initials against existing wrestling games and promotions. Read the name in a newspaper masthead, a venue billing and a ring announcement. Keep Payoff Wrestling as the game's title.
+Replace the default city “Harbor City” with “Port Quinlan”, the promotion “Harbor City Wrestling” with “Port Quinlan Wrestling” and the abbreviation “HCW” with “PQW”. Keep **Payoff Wrestling** as the game's title. Retain the 1952 waterfront setting. Use the approved names when working from later review items that still refer to the old setting.
 
-Once approved, update the default city, promotion, initials, Memorial Hall, Courier, championship and event names, scenario text, posters and public copy. Check whether the Harbor Circuit name and lettering in artwork also need changes. Keep internal identifiers stable and preserve player-created names. Use the approved replacement wherever later review items refer to the old setting.
+Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Consider the Harbor Circuit name separately. Preserve internal identifiers, unrelated geographic references and player-created names.
 
-**Open:** Approve the new city and promotion name together. Test a fresh campaign and a save from before the rename. Check the title screen, card, newspaper, results, history and exported saves for mixed names. Confirm that loading a save preserves the roster, bookings, records and finances.
+**Open:** Implement and verify the rename. Test a fresh campaign and a save from before the change. Check the title screen, card, newspaper, results, history and exported saves for mixed default names. Confirm that loading an older save preserves the roster, bookings, records, finances and custom names.
 
 ### Review 01. Improve the title screen and communicate the game's premise
 
