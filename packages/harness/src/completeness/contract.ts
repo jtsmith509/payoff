@@ -93,13 +93,9 @@ export function admit(expected: Pack, p: Pack, declared: Index[], scope = famili
   const found = new Set<string>();
   for (const [i, a] of expected.rows.entries()) {
     const b = p.rows[i];
-    check(b, 'missing ' + a.address);
-    check(!found.has(b.address), 'duplicate ' + b.address);
-    found.add(b.address);
-    check(b.release === null, 'private release ' + b.address);
-    check(b.n === a.n && b.pos === a.pos && b.address === a.address, 'order or missing ' + a.address);
-    check(b.kind === a.kind && b.type === a.type && scope.includes(b.kind), 'source type ' + a.address);
-    if (a.body !== b.body) throw Error('WH01 · ' + difference(JSON.parse(a.body), JSON.parse(b.body), a.address));
+    compareRow(a, b, scope);
+    check(!found.has(b!.address), 'duplicate ' + a.address);
+    found.add(a.address);
   }
   same(p.rows.length, expected.rows.length, 'unexpected evidence');
   same(declared, manifest(expected, scope), 'producer inventory');
@@ -111,4 +107,48 @@ export function packSet(list: Pack[]) {
     'incomplete study set',
   );
   return list.map((p) => seal(p));
+}
+
+function compareRow(a: Row, b: Row | undefined, scope: string[]) {
+  check(b, 'missing ' + a.address);
+  check(b.release === null, 'private release ' + b.address);
+  check(b.n === a.n && b.pos === a.pos && b.address === a.address, 'order or missing ' + a.address);
+  check(b.kind === a.kind && b.type === a.type && scope.includes(b.kind), 'source type ' + a.address);
+  if (a.body !== b.body) throw Error('WH01 · ' + difference(JSON.parse(a.body), JSON.parse(b.body), a.address));
+}
+// A fast, isolated test of the same comparison used at admission. Remove a
+// record, or a single immediate property, while leaving every other slot intact.
+export function sweep(p: Pack) {
+  let omitted = 0,
+    fields = 0,
+    skipped = 0;
+  const scope = families(p.key);
+  for (const row of p.rows) {
+    const remove = (b: Row | undefined, suffix: string) => {
+      try {
+        compareRow(row, b, scope);
+      } catch (e) {
+        check(
+          e instanceof Error && e.message.includes(row.address + suffix),
+          'wrong omission diagnosis ' + row.address + suffix,
+        );
+        return;
+      }
+      throw Error('escaped omission ' + row.address + suffix);
+    };
+    remove(undefined, '');
+    omitted++;
+    const value = JSON.parse(row.body);
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Buffer.byteLength(row.body) > 16384) {
+      skipped++;
+      continue;
+    }
+    for (const k of Object.keys(value)) {
+      const smaller = { ...value };
+      delete smaller[k];
+      remove({ ...row, body: JSON.stringify(smaller) }, '.' + k + ' absent');
+      fields++;
+    }
+  }
+  return { key: p.key, omitted, fields, skipped };
 }
