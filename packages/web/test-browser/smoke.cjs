@@ -24325,6 +24325,22 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       'The opening report and the three following months survive a quarter of Promotion Mode and Continue');
     await ctx.close();
   }
+  // 403. The single-file game carries every font's own notice and the full shared terms.
+  {
+    const { ctx, page } = await fresh(browser);
+    const text = await page.textContent('#font-licences');
+    const fonts = ['big-shoulders-display', 'public-sans', 'ibm-plex-mono', 'cutive-mono', 'courier-prime',
+      'jost', 'old-standard-tt', 'oswald', 'mrs-saint-delafield', 'reenie-beanie'];
+    const complete = fonts.every(pkg => {
+      const file = fs.readFileSync(path.join(__dirname, '../node_modules/@fontsource', pkg, 'LICENSE'), 'utf8').trim();
+      const at = file.indexOf('SIL OPEN FONT LICENSE');
+      return at > 0 && text.includes(file.slice(0, at).split('-----')[0].trim()) && text.includes(file.slice(at));
+    });
+    check(complete && (text.match(/SIL OPEN FONT LICENSE/g) ?? []).length === 1
+      && fs.statSync(path.join(__dirname, '../dist/payoff.html')).size <= 6 * 1024 * 1024,
+      'The offline page fits 6 MiB with all ten copyright notices and one full copy of the common font terms');
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

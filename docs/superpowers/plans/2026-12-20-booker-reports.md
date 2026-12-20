@@ -16,4 +16,8 @@ See the [approved design](../specs/2026-12-20-booker-reports-design.md) for BACK
 
 ## 3. Release
 
-- [ ] Run pnpm check and pnpm test:web on the integrated branch. Keep October 25 checks 313, 316 and 341. Check the 6 MiB page limit. Record I388 and update 117 in docs/DECISIONS.md and docs/BACKLOG.md. Recheck main for parallel releases before the no-ff merge. Push main and confirm both Workers builds and the public hash.
+- [ ] Run pnpm check and pnpm test:web on the integrated branch. Keep October 25 checks 313, 316 and 341. Check the 6 MiB page limit. Record I389 and update 117 in docs/DECISIONS.md and docs/BACKLOG.md. Recheck main for parallel releases before the no-ff merge. Push main and confirm both Workers builds and the public hash.
+
+## Integration with Version 255
+
+Wrestler biographies shipped first in Version 255 (I388). Keep their 394–397 and give the report checks 398–402. Release the reports as Version 256. Combining both changes put the single-file page over budget. Keep each typeface’s notice with one full copy of each distinct set of license terms. Count the actual UTF-8 bytes. Cover the offline page with font-licences.test.ts and browser check 403.
