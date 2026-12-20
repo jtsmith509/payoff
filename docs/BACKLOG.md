@@ -937,9 +937,9 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 ## 117. Booking review
 
-**Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
+**Status:** Raised 2026-12-20. Forty-two items for individual review, including Review 35A. No implementation has been assigned.
 
-**Open:** Reviews 00–34 have decisions recorded. Next up is Review 35 on mobile usability throughout the game. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–34 and 35A have decisions recorded. Next up is Review 35 on mobile usability throughout the game. Keep the original numbers 00–40 and the additional 35A even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1540,6 +1540,21 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 Test at 320, 360, 390 and 430 pixels. Walk through creation, booking, Office decisions, simulation, financial tables, profiles, saving, loading and campaign completion. Review dialogs, scrolling, tap targets, navigation, keyboard focus and legibility. Record the screen, width and reproduction steps for each remaining problem.
 
 **Open:** Prioritize controls that prevent play. Confirm the primary action remains reachable, controls meet the project's touch-target guidance and closing a panel returns the player to the original position.
+
+### Review 35A. Platform architecture and distribution strategy
+
+**Status:** Accepted. Keep one game across desktop, tablet and phone. Continue browser development and plan a desktop release through Steam. Investigate an installable web app and reserve dedicated mobile apps for a later decision. This extends [backlog item 5's web and Steam plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#L62-L86). The browser demo is live. Further implementation is pending. Coordinate interface testing with Review 35 and save portability and recovery with Review 36.
+
+1. **Maintain a shared game.** Use one TypeScript engine, set of simulation rules, game data model and versioned save format. Keep device storage, file access, installation, updates and storefront services outside the engine. A given save and the same decisions on equivalent builds should yield the same wrestling results, financial settlements and career progress on every supported device.
+2. **Adapt the interface to the available space and controls.** Let desktop players use multiple panels, detailed tables, side-by-side comparisons and mouse and keyboard shortcuts. Give tablets a two-panel view where space permits, touch controls, readable ledgers, portrait and landscape layouts and external keyboard support. Use a single column, expandable statistics, persistent primary actions and one-handed booking on phones. Preserve the player's selections when resizing or rotating. Keep the same gameplay options available within each edition.
+3. **Keep the browser as the starting point.** Maintain the public demo and browser playtests. Investigate a Progressive Web App (PWA) for home-screen installation, standalone launch, local saves, faster repeat visits and offline play after initial setup. Test which browsers support each feature, what happens if caching or an update is interrupted and whether existing browser saves are available after installation. Explain any transfer needed. Keep ordinary browser play available.
+4. **Plan desktop distribution through Steam.** Prioritise a Windows build using the shared game, then evaluate macOS packaging, signing and testing. Start the desktop investigation with Electron as proposed in item 5. Plan for offline play, accessible local save files, backups and updates. Keep Steam Cloud, achievements and other Steam services optional. Evaluate Workshop support, a downloadable demo and Steam Deck compatibility separately as the desktop release matures.
+5. **Revisit dedicated mobile apps after playtesting.** Assess repeat use, player demand, the commercial model, long-term save reliability and what an app would add beyond the browser. Consider a universal Apple app with distinct iPhone and iPad layouts and assess Android demand separately. Leave native releases and launch dates open.
+6. **Make careers portable.** Start with validated manual export and import between compatible builds. Preserve the run, scenario, difficulty, current week, unfinished booking, finances and historical records. Identify incompatible versions or unavailable content before replacing anything and protect the last good save. Consider automatic cross-platform synchronisation later, with explicit handling of conflicting copies. Steam Cloud alone does not transfer a career to the browser or a mobile app.
+
+**Delivery order.** Keep the browser game playable throughout. Prioritise the three layouts and portable saves. Evaluate installable web play, then the Windows Steam build. Use the results to decide which additional releases justify ongoing support.
+
+**Open:** Move an unfinished booking from a Windows browser to an iPad, continue on a phone and return to desktop. Verify the same selections, history and balances, then play the same week on matching builds and compare the results. Repeat with a long career, an older save and an interrupted transfer. For each proposed installation, test a cold launch offline after setup, an update with a save in progress and recovery after a failed update. Record actual device and browser coverage before promising support.
 
 ### Review 36. Improve save and recovery visibility
 
