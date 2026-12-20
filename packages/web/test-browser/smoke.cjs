@@ -439,7 +439,14 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
     window.__finishAt = null;
     const draw = window.CanvasRenderingContext2D.prototype.drawImage;
     window.CanvasRenderingContext2D.prototype.drawImage = function (img, ...a) {
-      try { if (window.__finishAt === null && this.canvas && this.canvas.id === 'ms-canvas' && /\/finishes\/(belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(img.src || '')) window.__finishAt = window.performance.now(); } catch { /* none */ }
+      // Stepping to a decision can paint only the last drawing in the new strip. Neither the
+      // house nor the first two positions of a working hold count as seeing a decision.
+      if (window.__finishAt === null && this.canvas?.id === 'ms-canvas') {
+        const src = img.src ?? '';
+        const painted = /\/finishes\/(belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(src);
+        const last = /\/finishes\/pose-(condor|victory|armbar)-body\./.test(src) && a[1] === 864;
+        if (painted || last) window.__finishAt = window.performance.now();
+      }
       return draw.call(this, img, ...a);
     };
   });
