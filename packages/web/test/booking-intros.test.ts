@@ -19,6 +19,12 @@ describe('meeting the wrestlers in a booking', () => {
     expect(visit({ seen, pair: [a, c] })?.lines.map(x => x.id)).toEqual(['c']);
     expect(visit()).toEqual(first);
   });
+  it('keeps the record without repeating Star Power already shown beside each portrait', () => {
+    const intro = visit({ powerOnBill: true })!;
+    expect(intro.lines[0]!.text).toContain('24 bouts');
+    expect(intro.lines.every(line => !line.text.includes('Star Power'))).toBe(true);
+    expect(intro.marks).toEqual(visit()!.marks);
+  });
   it('contrasts an untested newcomer with a veteran and respects a reigning champion', () => {
     expect(visit()?.stan).toMatch(/veteran/);
     expect(visit({ title: { holder: 'a', lineage: [{ won: 9, holder: 'a' }] } })?.stan).toMatch(/champion/);

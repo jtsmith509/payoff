@@ -20551,6 +20551,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (await page.isChecked('#guide-on')) bad.push('another game opted in');
       await page.click('#back-to-title');
       await continueRun(page);
+      await page.raw.waitForSelector('#call');
+      await lesson('Choose a winner.', 'step-winner');
+      await page.raw.click('#change-office');
       await page.waitForSelector('#price', { timeout: 60000 });
       await lesson('Keep the price or change it.', 'price');
       await fits('#guide-skip');
@@ -20597,6 +20600,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await lesson('Fix the card', 'week-card');
       await page.fill(field, before);
       await lesson('Card ready · ' + await page.textContent('#week-label'), 'approve-run');
+      await page.raw.click('#approve-run');
+      await page.raw.waitForSelector('#demo-review');
       await page.raw.click('#approve-run');
       await page.raw.waitForSelector('#guide-done', { timeout: 60000 });
       await fits('#guide-done');
@@ -23422,7 +23427,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const backup = await pickSave(page, /[Bb]ackup/);
     await page.click('#load-' + backup);
     await page.waitForSelector('#to-menu');
-    check(kept && resumed === 1 && run.world.identity.seed === 2 && run.difficulty === 'easy' && backup
+    check(kept && resumed === 1 && run.demoOpening === 40 && run.world.identity.seed === 2 && run.difficulty === 'easy' && backup
       && (await saved(page)).world.identity.seed === 1 && !errors.length,
       'Cancel returns to Play Road to December, Continue resumes the story and a confirmed restart keeps a playable backup');
     await ctx.close();
@@ -23733,11 +23738,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const meetings = [];
     for (const guide of [false, true]) {
       if (guide) await page.check('#guide-on');
-      await page.click('#play-demo');
-      if (guide) await page.click('#confirm-replace');
-      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-      await page.click('#confirm-owner');
-      await page.waitForSelector('#call #step-winner');
+      await r.click('#play-demo');
+      if (guide) await r.click('#confirm-replace');
+      await r.waitForSelector('#call #step-winner', { timeout: 60000 });
       const ids = await page.$$eval('#call [data-introduce]', rows => rows.map(x => x.dataset.introduce));
       const actual = await page.$$eval('#call [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
       if (ids.length === 2 && ids.join() === actual.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
@@ -23762,7 +23765,230 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     demoSite = false;
   }
-  // 389. The introduction and file share a life story. Playing the bout changes the office's view and dated record.
+  // 389. The public button puts the actual call on screen, before any Office work or tutorial.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser);
+    await page.raw.click('#play-demo');
+    await page.raw.waitForSelector('#mast-week', { state: 'attached', timeout: 60000 });
+    const opening = await page.evaluate(() => ({
+      faces: document.querySelectorAll('#call .name[data-wrestler]').length,
+      intro: document.querySelector('#demo-intro')?.textContent,
+      prior: document.querySelector('#call-history')?.textContent,
+      clear: !document.querySelector('#price, #guide-coach, #step-winner [aria-pressed=true], #step-finish [aria-pressed=true]'),
+      buttons: ['#call-lock:disabled', '#call-change', '#call-book-all', '#change-office'].every(s => document.querySelector(s)),
+    }));
+    check(opening.clear && opening.faces === 2 && /Logan.*dirty/.test(opening.prior) && opening.buttons && /Port Quinlan Wrestling.*Stan Colter.*main event/.test(opening.intro)
+      && !errors.length, 'The opening introduces the pairing and offers a free call, change, full booking and Office ' + JSON.stringify({ opening, errors }));
+    const powers = () => page.evaluate(() => [...document.querySelectorAll('#call .demo-pair, #call #booking-intro')]
+      .reduce((n, el) => n + (el.innerText.match(/Star power/gi) || []).length, 0));
+    const first = await powers();
+    await page.raw.click('#booking-intro button');
+    check(first === 2 && await powers() === 2 && await page.evaluate(() => !!document.activeElement.closest('#step-winner')),
+      'The opening shows Star Power once for each wrestler and keeps it after Skip (' + first + ')');
+    await page.raw.click('#finish-draw');
+    await page.raw.click('#goals-open');
+    await page.raw.waitForSelector('#campaign-goals[open] #road-goals');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement.id === 'goals-open');
+    check(!!await page.raw.$('#finish-draw[aria-pressed=true]') && !errors.length,
+      'Closing Goals returns to the opening draw with the decision intact');
+    await ctx.close();
+    demoSite = false;
+  }
+  // 390. One call and one review. The guide, saves and public route can't alter the approved week.
+  {
+    demoSite = true;
+    const play = async (route) => {
+      const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+      const raw = page.raw;
+      if (route === 'new') {
+        await raw.click('#new-game');
+        await raw.click('#scenario-road-to-december');
+        await raw.click('label[for="difficulty-easy"]');
+        await raw.click('#advanced summary');
+        await page.fill('#seed', '2');
+        await raw.click('#start-scenario');
+        await page.waitForSelector('#price', { timeout: 60000 });
+        check(!await raw.$('#call') && !(await saved(page)).demoOpening, 'Road via New Game still begins with the Office');
+        await page.click('#price-up');
+        await page.click('#confirm-owner');
+        await page.waitForSelector('#call');
+      } else {
+        if (route === 'guide') await page.check('#guide-on');
+        await raw.click('#play-demo');
+        await raw.waitForSelector('#call', { timeout: 60000 });
+        check(!!await raw.$('#guide-coach') === (route === 'guide'), 'Coaching follows the cover choice on ' + route);
+      }
+      await raw.click('#step-winner .step-opt');
+      await raw.click('#finish-dirty');
+      if (route === 'guide') {
+        check(/Step 2 of 4/.test(await page.textContent('#guide-coach')), 'The second lesson follows the finish before the review');
+        await page.reload();
+        await continueRun(page);
+        await raw.waitForSelector('#finish-dirty[aria-pressed=true]');
+      }
+      await raw.click('#call-lock');
+      await raw.waitForSelector('#approve-run');
+      if (route !== 'new') {
+        const ready = await raw.$('#demo-review');
+        check(ready && await page.locator('#demo-review li').count() === 6 && /December budget/.test(await page.textContent('#demo-review'))
+          && /Run the week/.test(await page.textContent('#week-label')), 'The review shows all six bouts, December money and one approval');
+        if (!ready) { await ctx.close(); return null; }
+        const before = await saved(page);
+        await raw.click('#change-office');
+        await raw.click('#price-up');
+        await page.reload();
+        await continueRun(page);
+        await raw.waitForSelector('#price');
+        check(await page.getAttribute('#price', 'aria-valuenow') === '250', 'The Office keeps the changed price over a reload');
+        await raw.click('#confirm-owner');
+        await raw.waitForSelector('#demo-review');
+        await page.reload();
+        await continueRun(page);
+        await raw.waitForSelector('#demo-review');
+        const after = await saved(page);
+        check(!after.log.length && after.world.week === 39 && before.world.promotion.cash === after.world.promotion.cash
+          && after.answers.owner.ticketPrice === 250 && after.draft.value.loop.matches.at(-1).finish === 'dirty'
+          && after.called && !errors.length, 'Review and Office reloads preserve the call, with no money spent ' + errors);
+      }
+      await raw.click('#approve-run');
+      await raw.waitForSelector('#results-screen', { timeout: 60000 });
+      const done = await saved(page);
+      const lead = await page.locator('#courier-call').textContent();
+      if (route !== 'new') check(/dirty/.test(lead) && /[Hh]eat/.test(lead) && /Star power/.test(lead)
+        && ['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'].every(t => lead.includes(t)),
+        'The Courier follows the call, wrestlers, feud and paid houses on ' + route + ' ' + lead);
+      await raw.click('#results-continue');
+      check(!await raw.$('#demo-review, #demo-intro, #guide-coach') && !done.demoOpening && done.log.length === 1
+        && done.world.week === 40 && !errors.length, 'One approval runs once and returns to ordinary management on ' + route + ' ' + errors);
+      await ctx.close();
+      return { log: done.log, cash: done.world.promotion.cash, world: done.world };
+    };
+    const plain = await play('direct');
+    if (plain) {
+      const guided = await play('guide'), traditional = await play('new');
+      const same = require('node:util').isDeepStrictEqual;
+      check(same(plain, guided) && same(plain, traditional) && plain.log[0].answers.owner.eventBudget.production === 55800
+        && plain.log[0].answers.owner.eventBudget.promotion === 83700 && Number.isFinite(plain.cash),
+        'One budget, identical decisions, world and cash on Easy territory 2 through both demo openings and New Game');
+    }
+    demoSite = false;
+  }
+  // 391. A draw needs no winner. Keep it through the Office, a wrestler file and Load Game.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    const raw = page.raw, bad = [];
+    const fits = async selector => {
+      for (const colorScheme of ['dark', 'light']) for (const width of [320, 390, 430]) {
+        await page.emulateMedia({ colorScheme });
+        await page.setViewportSize({ width, height: 740 });
+        await page.waitForTimeout(80);
+        const small = await page.evaluate(s => [...document.querySelectorAll(s)].filter(b => {
+          const r = b.getBoundingClientRect();
+          return r.height && (r.left < 0 || r.right > window.innerWidth || r.height < 44 || r.width < 44);
+        }).map(b => b.id || b.className).concat(document.documentElement.scrollWidth > window.innerWidth ? ['overflow'] : []), selector);
+        if (small.length) bad.push([width, colorScheme, small]);
+      }
+    };
+    await raw.click('#play-demo');
+    await raw.waitForSelector('#call-lock');
+    await fits('#call button.name, #step-winner button, #step-finish button, #call-change, #change-office, #call-lock, #call-book-all');
+    await raw.click('#call .name');
+    await raw.waitForSelector('#file-dialog');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement.matches('#call .name'));
+    await raw.click('#finish-draw');
+    await raw.click('#change-office');
+    await page.fill('#prod', '650');
+    await page.reload();
+    await raw.click('#load-game');
+    await raw.click('#load-auto');
+    await raw.waitForSelector('#price');
+    await raw.click('#confirm-owner');
+    await raw.waitForSelector('#call');
+    const held = await page.getAttribute('#finish-draw', 'aria-pressed') === 'true' && await page.isEnabled('#call-lock');
+    if (held) {
+      await raw.click('#call-lock');
+      await raw.waitForSelector('#demo-review');
+      await fits('#demo-edit, #change-office, #approve-run');
+      const text = await page.textContent('#demo-review');
+      check(/draw/.test(text) && text.includes('$650') && !(await saved(page)).log.length, 'The changed budget and draw wait together for approval');
+      await raw.click('#demo-edit');
+      await raw.waitForSelector('#loop-card');
+      await raw.click('#approve-run');
+      await raw.waitForSelector('#demo-review');
+    }
+    check(held && !bad.length && !errors.length, 'A phone can open a file, make a draw and edit before running ' + JSON.stringify({ held, bad, errors }));
+    await ctx.close();
+    demoSite = false;
+  }
+  // 392. Change matchup goes straight to the alternatives. Stan can fill around a locked new main event.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser);
+    const raw = page.raw;
+    await raw.click('#play-demo');
+    await raw.waitForSelector('#call-change');
+    const original = (await saved(page)).build.loop.slots[0].wrestlers;
+    await raw.click('#call-change');
+    const pick = await page.evaluate(pair => [...document.querySelectorAll('#matchups button[id^="match-"]')]
+      .find(b => !pair.every(id => b.id.includes(id)))?.id, original);
+    check(pick, 'Change matchup offers other opponents immediately');
+    if (pick) {
+      await raw.click('#' + pick);
+      await raw.click('#step-winner .step-opt');
+      await raw.click('#finish-clean');
+      await page.fill('#bout-minutes', '15');
+      await callFeud(page);
+      await raw.click('#lock-bout');
+      await page.reload();
+      await continueRun(page);
+      await raw.waitForSelector('#complete-card');
+      await raw.click('#complete-card');
+      await raw.waitForSelector('#demo-review');
+      const { draft, log } = await saved(page);
+      const m = draft.value.loop.matches.at(-1);
+      check(!log.length && m.wrestlers.every(id => pick.includes(id)) && m.finish === 'clean' && !errors.length,
+        'An edited main event survives Continue and Stan filling the undercard');
+    }
+    await ctx.close();
+    demoSite = false;
+  }
+  // 393. Releasing a headliner makes the call impossible. Stan must ask for a new decision.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser);
+    const raw = page.raw;
+    await raw.click('#play-demo');
+    await raw.waitForSelector('#call');
+    const id = (await saved(page)).build.loop.slots[0].wrestlers[0];
+    const name = await page.locator('#call .name').first().textContent();
+    await raw.click('#step-winner .step-opt');
+    await raw.click('#finish-clean');
+    await raw.click('#call-lock');
+    await raw.click('#demo-edit');
+    const opener = (await saved(page)).draft.value.loop.matches[0].id;
+    await page.fill('#loop-' + opener + '-minutes', '6');
+    await raw.click('#approve-run');
+    await raw.click('#change-office');
+    await raw.click('#open-talent');
+    await raw.click('#talent-tab-roster');
+    await talentRow(page, id);
+    await raw.click('#release-' + id);
+    await applyRoster(page);
+    await raw.click('#confirm-owner');
+    const state = await page.evaluate(() => ({
+      reason: document.querySelector('#call-note, #cards-notice')?.textContent,
+      blocked: !!document.querySelector('#call-lock:disabled, #lock-bout:disabled') && !document.querySelector('#approve-run'),
+    }));
+    check(state.blocked && state.reason?.includes(name) && !(await saved(page)).log.length && !errors.length,
+      'The Office identifies the lost matchup and waits for another call ' + JSON.stringify({ state, errors }));
+    await ctx.close();
+    demoSite = false;
+  }
+  // 394. The introduction and file share a life story. Playing the bout changes the office's view and dated record.
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = page.raw;
@@ -23812,7 +24038,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && !errors.length, 'The Midnight Condor gets a full biography without private details in the program (' + errors + ')');
     await ctx.close();
   }
-  // 390. Start from the old sandbox save and crown the first champion. Only the next booking carries the news.
+  // 395. Start from the old sandbox save and crown the first champion. Only the next booking carries the news.
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = page.raw;
@@ -23865,7 +24091,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.keyboard.press('Escape');
     await ctx.close();
   }
-  // 391. A generated free agent keeps the same life through a real hiring, a release and reload.
+  // 396. A generated free agent keeps the same life through a real hiring, a release and reload.
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = page.raw;
@@ -23907,7 +24133,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && !errors.length, 'Both the signing and release remain on file after reloading (' + errors + ')');
     await ctx.close();
   }
-  // 392. Generated wrestlers in a mixed promotion start with equally detailed, individual lives.
+  // 397. Generated wrestlers in a mixed promotion start with equally detailed, individual lives.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
