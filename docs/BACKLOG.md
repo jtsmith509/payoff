@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** All 42 decisions recorded. Reviews 00, 01, 05 and 03 shipped in Versions 250 through 253 respectively. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
-**Open:** A–D returned their Round 3 work. The coordinator is checking `009fade1a` together and running both full release suites on the corrected Round 2 build `dfac4573f`. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+**Open:** The four assignments passed their combined checks on `009fade1a`. Retest against the separately released Version 254 opening. Finish both full release suites for Round 2 on `dfac4573f`. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -983,7 +983,7 @@ With no story save at risk, one click starts a fresh demo on Easy. If starting w
 
 ### Review 02. Make the first meaningful decision a wrestling decision
 
-**Status:** Accepted for every fresh start through the public “Play Road to December” button, including repeat plays. Opening design is assigned separately. Coordinate interrupted booking with A before integration. See 103 and I369. Coordinate with Reviews 01, 03 and 06.
+**Status:** Shipped separately in [Version 254](https://github.com/jtsmith509/payoff/commit/a48ff4b7b96e4c894b2049b3017f65d427407ee3) (I387). Every fresh start through “Play Road to December” opens on the main-event call, including repeat plays. Preserve the live choice, the editable Office draft and one weekly approval. Check interrupted booking with A. See 103 and I369. Coordinate with Reviews 01, 03 and 06.
 
 The first-week guide controls the amount of coaching only. Both guide settings use the same opening sequence. Keep the traditional Office-first sequence for New Game, including Road to December selected there. Continue and Load Game resume at the saved step. Preserve the existing beta flow.
 
@@ -1068,7 +1068,7 @@ Keep the guide optional. Put each short lesson beside the decision it explains, 
 
 ### Review 07. Expand individual wrestler biographies
 
-**Status:** Accepted. Use individually written backgrounds for established characters, generate consistent backgrounds for new wrestlers and let individual stories emerge from play. A separate [biography branch](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) is prepared for Version 254. Check main before editing Talent Files. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
+**Status:** Accepted. Use individually written backgrounds for established characters, generate consistent backgrounds for new wrestlers and let individual stories emerge from play. A separate [biography branch](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) was prepared before Review 02 shipped in Version 254. Reconcile the introduction text and checks 389–393 with current main before editing Talent Files. The isolated compatibility build is recorded in the assignment register. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
 
 Give each wrestler a full profile with four sections. Use the same material for the brief booking introductions and significant updates in Review 03.
 

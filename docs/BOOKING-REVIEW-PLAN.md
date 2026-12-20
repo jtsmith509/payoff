@@ -8,7 +8,7 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
-**Current work · 20 December 2026.** A–D returned their Round 3 changes. The coordinator combined them locally and is testing the result separately from both Round 2 builds. No change from these assignments has shipped.
+**Current work · 20 December 2026.** All four Round 3 assignments are combined locally. Their first joint checks passed. Version 254 shipped separately with the public opening. The coordinator is checking compatibility with it while the two Round 2 builds complete their full suites. No Round 2 or Round 3 game change has shipped.
 
 All four original assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
@@ -18,16 +18,18 @@ All four original assignments started from [Version 251 on main](https://github.
 | B · Design | 35 · booking controls | `round3/35-booking-touch` · Returned at `62dbdd8cf` and `ab35bb87c`. Checks 209, 260 and 312 passed. All 14 headliner return trials kept the edited finish. Check 125 is covered by the coordinator’s correction. |
 | C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · Returned at `1b6ceaa1a`. All 175 focused tests and four browser assertions passed. The original 14 fixtures stayed intact. |
 | D · Verdicts | 31 · campaign results | `round3/31-verdicts` · Returned at `3a2e11b8e` with 51 focused tests and browser checks 1, 15, 101 and 322 passing. Six campaigns fit both themes at four widths. |
-| Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
+| Opening | 02 · released separately | [Version 254](https://github.com/jtsmith509/payoff/commit/a48ff4b7b96e4c894b2049b3017f65d427407ee3) includes checks 389–393. Keep the first call, interrupted draft, guide, and single week approval in sync with saves. |
 | Introductions | 03 · released separately | [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) includes checks 385–388. Preserve the optional career record when an edit is retried. Use the program profile for 07. |
-| Biographies | 07 · separate assignment | [Review 07](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) uses checks 389–392. Recheck overlaps in saves, the booking sheet and Talent Files. |
+| Biographies | 07 · separate assignment | [Review 07](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) predates Version 254. Its 389–392 overlap the released opening. Reconcile the booking introduction, test numbering, and release records with current main. |
 | Goals | 05 · released separately | [Version 252](https://github.com/jtsmith509/payoff/commit/b32b3689e23ed027f2445a0ad5877932f6bdd96c) includes checks 382–384. Reuse [campaign-goals.ts](https://github.com/jtsmith509/payoff/blob/b32b3689e23ed027f2445a0ad5877932f6bdd96c/packages/web/src/campaign-goals.ts) for 04 and 31. Retain the phone dock and the ability to return to the same edit. |
 
 **Round 2 release tests · fb691218e.** Unmodified browser check 125 failed on `fb691218e` at 451.58 px, 1.58 px past the limit. Putting the save state beside the date on wide screens restored 437.84 px. The unchanged check passed on `dfac4573f`. The full `pnpm test:web` and `VITEST_MAX_WORKERS=1 pnpm check` sequence is running for each revision in a separate checkout. Retain the original results for comparison.
 
-**Round 3 integration.** `review/117-round-3` at `009fade1a` combines recovery, booking controls, the headliner return, custom names and verdicts with the desktop correction. The web build, typecheck, focused lint, 15 unit suites and 25 numbered browser checks are in progress. Biography checks 389–392 and recovery check 393 append in the same place. Preserve both sets during integration.
+**Round 3 integration.** `009fade1a` on the Version 253 base passed the web build, web typecheck, focused lint, 229 tests across 15 suites and all 103 assertions from 25 browser checks. The four patches plus the header correction produced the same tree as the combined branch. Both hosting builds for Version 254 succeeded and the public site reported `a48ff4b`. The local integration branch `review/117-round-3` now includes that opening at `b80da5144`. Checks 389–393 are intact. Recovery moved to 394. Targeted tests are running.
 
 **Round 2 handoffs.** A added status, retry and backup cleanup on `review/36-save-safety` at `91899a1a7`, with 123 focused unit tests passing. B fixed Books on `review/40-design-guide` at `4c3a579f`. All 40 links passed in 22 cases. See the compatibility and release results below.
+
+**Separate biography check.** Combining the Version 253 Round 3 work with Review 07 on `2ad7d4ea0` exceeded the 6 MiB page limit by 630 bytes. An isolated packaging change on `2b41c1716` keeps all ten family notices and declarations and prints matching licence terms once. It keeps both third-party licences and fits in 6,254,902 bytes. Check the hosted page and Talent File flow separately. The main Round 2 and 3 builds keep the original packaging.
 
 **First assignments returned.** A delivered an isolated helper with 12 new cases and 104 focused tests passing. B delivered a design proposal and audit of five screens in both themes at nine sizes. C checked the released build and D supplied a verdict specification and tests. A and C supplied separate probes for the blocked save retry and the custom-name import defect on Version 251. No screen, save writer or scoring change has shipped from these assignments.
 
@@ -66,7 +68,7 @@ A run with two workers alongside Chromium timed out in naming, economy and ratin
 
 ## First assignments
 
-A–D started on separate local branches. Use these briefs alongside the register to continue the existing work. Confirm a handoff in the register before extending a task. E and F are available for a later decision.
+The briefs below record the first assignments. Use the register for current branches, results and open work. Confirm a handoff in the register before extending a task. E and F are available for a later decision.
 
 > Read AGENTS.md on current main, then open the [review decisions](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#117-booking-review) and [this coordination plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BOOKING-REVIEW-PLAN.md). Verify the current branch, commits, open work and approved specs for your area. For a new assignment, start from current main in a separate checkout. For an existing assignment, keep its branch and check for newer changes before integration. The documentation branch is a reference. Reuse existing work and follow the repository's spec, approval and test process. Start with the limited assignment below. Coordinate shared edits before extending it. Apply Reviews 40 and 35 to every visible change. Compare type, layout and colour against a specific period reference. Show what you replaced or deliberately kept and why, with before and after views at playing size on phone and desktop. Return the branch, base revision, files touched, evidence, remaining blockers and exact handoff to the next owner. Leave integration and deployment to the release owner.
 
@@ -185,8 +187,8 @@ The first twelve protect careers and make the first week playable. Next, record 
 
 | As soon as this is ready | Work that can proceed together | Bring it together here |
 |---|---|---|
-| Versions 250–253 on main | Opening can use the released profiles and introductions from 03. A checks 36. B audits the existing game. C verifies the released work. D tests 31 against current records. | Reconcile draft recovery with 02 before changing the shared writer. The 05 owner supplies objective facts to 31. |
-| 01 entry, 03 pairing and 36 draft protection | Opening connects 02. Advice checks duplicate reports. History and Books agree what to retain before old results expire. | Connect 06 after 02 and 05. Run the first playable checkpoint. Add 04 without delaying the first call. |
+| Versions 250–254 on main | Keep the opening and introductions together when checking saves. A checks 36. B audits the existing game. C verifies the released work. D tests 31 against current records. | Reconcile draft recovery with 02 before changing the shared writer. The 05 owner supplies objective facts to 31. |
+| 01 entry, 03 pairing and 36 draft protection | Retest the released opening through the first approval. Advice checks duplicate reports. History and Books agree what to retain before old results expire. | Connect 06 after 02 and 05. Run the first playable checkpoint. Add 04 without delaying the first call. |
 | Stable dates, bout IDs, old-save defaults and one agreed weekly write | History prepares 14 and 15. Circuit prepares 23 and 24. Books checks 30. Press tests public and private facts for 32. | Add each record through the same writer. Prove one tour survives compaction and replay. Then connect 34, 25 and 29 to the evidence they need. |
 | Proven bout links and town files | Booking prepares 19 and 16. Talent can expand 07. Circuit can calculate 27. Press can lay out 37. Show can stage 22 once 16 is clear. | Share the original bill, revised bill and actual result. Connect 17 before 18. Connect 33 once the annual records reconcile. |
 | Reliable portable saves and stable public names | Prepare 39's copy and route checks against the actual cover. Test 38 with two independent starts. Audit candidate packaging under 35A. | Keep public indexing, rankings, cloud accounts and store releases separate owner decisions. Verify saves on both public hosts before any routing change. |
