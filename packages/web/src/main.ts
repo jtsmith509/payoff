@@ -4648,7 +4648,7 @@ const atCardsStep = (): boolean => step?.kind === 'decision' && step.decision.ki
 /** The panel's state gone, with nothing rendered: an answer, a tab, or the builder took its place. */
 function dropPanel(): void { panel = null; panelOpener = null; panelCall = null; }
 /**
- * Open a panel over Home (spec §3): `opener` is where focus goes back when it closes without an answer, `call` the call
+ * Open a panel (spec §3): `opener` is where focus goes back when it closes without an answer, `call` the call
  * it answers (it closes once that call is gone). The builder never goes in a panel (A2): at the cards step a request
  * for the step's desk goes to the Card tab; at the run, the Ready desk is Home's.
  */
@@ -4660,7 +4660,9 @@ function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus 
   if (k === 'step' && step?.kind === 'done') { dropPanel(); view = 'home'; dialogFor = null; focusDesk = true; render(); return; }
   panel = k; panelOpener = opener; panelSerial++; panelWeek = game?.world.week ?? -1;
   panelCall = call ? { key: call.key, stamp: call.stamp, title: call.title } : null;
-  view = 'home';
+  // Keep the Card's headliner link and the bout being edited behind the shortlist.
+  const fromCard = view === 'card' && k === 'headliner' && opener === 'plan-december';
+  if (!fromCard) view = 'home';
   dialogFor = null;
   focusAfter = focus;
   render();
@@ -4670,12 +4672,13 @@ function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus 
  * headliner's panel, the belt's and the station's in the goals' (the date tile's own choice, `hubModel`).
  */
 const SECTION_PANEL: Record<'headliner' | 'champion' | 'station', PanelKey> = { headliner: 'headliner', champion: 'goals', station: 'goals' };
-/** A link to one of those sections (an Office priority): its panel over Home, the focus on the section; closed, back to `opener`. */
+/** A link to one of those sections (an Office priority): focus on the section, then back to `opener` on close. */
 function toSection(id: keyof typeof SECTION_PANEL, opener: string): void { openPanel(SECTION_PANEL[id], opener, null, id); }
 /** ✕ or Escape: the panel closes without an answer, and focus goes back to the call that opened it (spec §3, §9). */
 function closePanel(): void {
   if (!panel) return;
-  const back = panelOpener;
+  // Once the pair is chosen the Card no longer offers Choose a headliner.
+  const back = view === 'card' && panelOpener === 'plan-december' && headlinerPlan() ? 'desk-title' : panelOpener;
   dropPanel();
   focusAfter = back;
   render();

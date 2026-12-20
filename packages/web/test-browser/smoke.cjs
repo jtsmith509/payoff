@@ -14501,6 +14501,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const there = !!(await page.raw.$(sel));
         if (there) { await page.raw.click(sel); await page.waitForTimeout(400); }
         r[where] = { there, ...(await landed(page)) };
+        if (where === 'panel') r.fromHome = !!(await page.raw.$('#tab-home[aria-pressed="true"]'));
       }
       return r;
     });
@@ -14514,7 +14515,31 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       for (const st of ['finish', 'stip', 'minutes']) if (await page.raw.$(`#view-card #step-${st} .step-opt:has(.booker-call)`) && !(await page.raw.$(`#view-card #step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#view-card #step-${st} .step-opt:has(.booker-call)`);
       await page.raw.click('#view-card #call-lock');
       await page.waitForTimeout(400);
-      return { called: !!(await saved(page)).called, ...(await home(page)) };
+      const locked = { called: !!(await saved(page)).called, ...(await home(page)) };
+      // Keep the edited row. Dismissing the shortlist returns to its link. Choosing a pair retires that link.
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await page.raw.click('#tab-card');
+      const row = page.locator('#loop-card .bout.main .bout-row');
+      await row.click();
+      const finish = page.locator('#loop-card .bout.main select[id$="-finish"]');
+      const changed = await finish.inputValue() === 'dirty' ? 'clean' : 'dirty';
+      await finish.selectOption(changed);
+      const returns = [];
+      for (const key of ['Escape', 'Close', 'Choose']) {
+        await page.raw.click('#view-card #plan-december');
+        await page.raw.waitForSelector('dialog.panel[open] #headliner');
+        if (key === 'Choose') {
+          await page.raw.click('dialog.panel[open] #headliner-list button[id^="headline-"]');
+          await page.raw.waitForSelector('dialog.panel[open] #headliner-change');
+        }
+        if (key === 'Escape') await page.keyboard.press(key); else await page.raw.click('#panel-close');
+        await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached' });
+        const focus = await page.evaluate(() => document.activeElement?.id);
+        const kept = await finish.isVisible() && await finish.inputValue() === changed;
+        returns.push({ key, focus, kept });
+        if (!kept) break;
+      }
+      return { ...locked, returns };
     });
     await part('build', async (page) => {
       await R0(page);
@@ -14530,7 +14555,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     const { link: l, lock: k, build: b } = out;
     const lands = (x) => !!x?.there && x.panel === 'headliner' && x.inPanel && x.inHeadliner && x.focus === 'headliner' && x.headliners === 1;
-    const ok1 = lands(l?.panel) && lands(l?.card);
+    const ok1 = lands(l?.panel) && lands(l?.card) && l.fromHome;
+    check(k?.returns?.length === 3 && k.returns.every((r) => r.focus === (r.key === 'Choose' ? 'desk-title' : 'plan-december') && r.kept),
+      `Closing Choose a headliner returns to its Card link or, after choosing, the Card heading with the edited finish still open (${JSON.stringify(k?.returns ?? k)})`);
     const homed = (x, line) => !!x && x.tab && !x.card && !x.panel && line.test(x.commit) && !!x.wb && x.focus === x.wb.id;
     const ok2 = !!k?.called && homed(k, /You called the main event/) && /^(Run week|Approve & run) ▶$/.test(k.wb.label);
     const ok3 = homed(b, /bouts set/);
