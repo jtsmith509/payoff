@@ -1598,7 +1598,7 @@ function save(keep: ReadonlySet<string> = new Set()): boolean {
   const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}), ...(b.choose ? { choose: true } : {}), ...(b.resized ? { resized: true } : {}), ...(b.suggested?.length ? { suggested: b.suggested } : {}), ...(b.call ? { call: true as const } : {}) });
   game.build = live ? { week: builds.week, tab: cardTab, ...(builds.started ? { started: true } : {}), ...(builds.keep?.length ? { keep: [...builds.keep] } : {}), ...(builds.promos ? { promos: structuredClone(builds.promos) } : {}), ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
   if (!game.build) delete game.build;
-  if (game.world.economy?.version === 2 && heldCards?.week === game.world.week + 1 && !game.answers.owner) {
+  if ((game.demoOpening || game.world.economy?.version === 2) && heldCards?.week === game.world.week + 1 && !game.answers.owner) {
     const { loop, big, ...rest } = heldCards;
     game.heldCards = { ...rest, ...(loop ? { loop: kept(loop) } : {}), ...(big ? { big: kept(big) } : {}) };
   } else delete game.heldCards;
@@ -1919,6 +1919,10 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     // A build in progress waits there behind the big panel's Continue, which goes back to its bout (buildFocus).
     focusAfter = lastPaperDue() ? 'results-title' : dueReview() ? 'desk-title' : 'home-title';
     view = 'home';
+    if (game.demoOpening) {
+      if (step?.kind === 'decision' && step.decision.kind === 'owner') { view = 'office'; focusAfter = 'desk-title'; }
+      else if (builds.loop && !builds.loop.call) { view = 'card'; focusAfter = 'bout-title'; }
+    }
     dropPanel();
     render();
   } catch (e) {
@@ -2021,6 +2025,8 @@ const NO_ROOM = 'There isn\'t room in this browser for a new promotion.';
 /** New Game's room message is showing. */
 let roomShort = false;
 function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: () => void): void {
+  // Both the direct button and its replacement confirmation start on the public cover.
+  const fromCover = SITE_MODE === 'demo' && screen === 'title' && setup.scenarioId === ROAD.id;
   // The sequel gate (Promotion Mode §7.4): a run is started only where it's open; a save in progress loads as it was.
   const gate = storyGate(winsNow(), setup.scenarioId);
   if (gate) { chooseScenario(PROMOTION); startGate = gate; screen = 'setup'; focusAfter = 'setup-title'; render(); return; }
@@ -2063,6 +2069,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       if (drafting) dropDraft();
       drafting = null;
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      if (fromCover) game.demoOpening = scenario.startWeek;
       // The record book's facts (D162): a new run, and the opening roster's Star Power at the takeover or the draft's end.
       game.run = runRecordOf(game, 'new');
       // The launch stamp (Promotion Mode): every new run but a test position carries it; only a stamped First Champion win earns.
@@ -2085,7 +2092,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       introDismissed = false;
       introNoteOpen = false;
       focusDesk = false;
-      focusAfter = 'intro';
+      focusAfter = fromCover ? 'home-title' : 'intro';
     } catch (e) {
       game = null;
       if (testId === null) useKey(prevKey);
@@ -2127,14 +2134,16 @@ function settleOffice(): void {
   const g = game!;
   if (step?.kind !== 'decision' || step.decision.kind !== 'owner' || g.answers.owner) return;
   const d = step.decision;
-  if (officeOwedNow(d)) return;
+  // On the demo cover's first visit Stan prepares the same editable, rounded proposal as Review cards.
+  // Changing it still waits for confirmation, including after a reload.
+  if (g.demoOpening ? g.officeOpen === g.demoOpening : officeOwedNow(d)) return;
   const owner = ownerDecisionOf(d, weekOfficeDraft(d));
   const next = stepScripted(g.world, { ...g.answers, owner });
   if (next.kind === 'invalid') return;
   lastOwnerView = d.view;
   for (const r of [...d.view.roster, ...d.view.pool]) if (r.name) viewNames.set(r.id, r.name);
   g.answers = { ...g.answers, owner };
-  g.officeAuto = g.world.week + 1;
+  if (!g.demoOpening) g.officeAuto = g.world.week + 1;
   step = next;
 }
 
@@ -2684,6 +2693,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1), with the plan the
   // owner chose that week (the 0.58.0 review), so a rebuild restores it.
   g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g), ...(pick ? { pick: { plan: pick.plan, ...(pick.set ? { set: true as const } : {}) } } : {}) }];
+  delete g.demoOpening;
   // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
   // Its result is the first week's: a later week played (Play ahead, the Office's Delegate) ends the guide (the 0.64.0
   // playtest: it lingered to the Classic unless dismissed).
@@ -4197,9 +4207,25 @@ function homeCommit(): HTMLElement | null {
  * The home screen is the frame's own (`Home`): its parts that today's pages build are made here, with the page, into
  * `frameHome`, and the page itself is empty. What a panel hosts stands aside while it's open, so no id is on the page twice.
  */
+function openingPair(d: CardsDecision, [a, b]: readonly [string, string]): HTMLElement {
+  const bill = (id: string) => {
+    const r = d.view.roster.find(x => x.id === id)!;
+    return h('div', { class: 'demo-fighter' }, face(id, 72),
+      h('div', {}, who(id), h('p', {}, Cap(r.alignment), ' · ', styleShort(id)),
+        h('p', { class: 'note num' }, 'Star power ', Math.round(r.starPower))));
+  };
+  const pair = d.view.pairs.get(pairKeyOf(a, b)), met = pair?.recent?.at(-1);
+  const history = pair?.program ? `Feud running ${pair.program.weeks} weeks · Heat ${pair.estHeat.toFixed(2)}`
+    : met ? `Last met ${spanOf(met.week)} · No feud` : 'First meeting';
+  return h('div', {}, h('div', { class: 'demo-pair' }, bill(a), h('em', {}, 'vs'), bill(b)), h('p', { class: 'note' }, history));
+}
+
 function playScreen(): HTMLElement[] {
   const last = game!.reports.at(-1);
   frameHome = null;
+  if (view === 'home' && game!.demoOpening && step?.kind === 'decision' && step.decision.kind === 'cards' && builds.loop?.call) {
+    return [h('main', { id: 'home', class: 'demo-week' }, desk('call'))];
+  }
   if (view === 'home' && !(last && resultsDueNow()) && !dueReview()) { frameHome = homeProps(); return []; }
   return [view !== 'home' ? viewPanel(view)
     // The week's results screen (D140) comes before the next week's desk, and before the year's review.
@@ -4542,7 +4568,7 @@ function toStepDesk(): void {
 function landOn(to: 'desk' | 'office'): void {
   const s = step;
   if (atCardsStep()) { view = 'card'; return; }
-  if (to === 'office' && s?.kind === 'decision' && s.decision.kind === 'owner') { view = 'office'; return; }
+  if ((game?.demoOpening || to === 'office') && s?.kind === 'decision' && s.decision.kind === 'owner') { view = 'office'; return; }
   if (!s || s.kind === 'done') return;
   const lk = letterStepKey();
   if (lk) { view = 'inbox'; inboxOpen = lk; focusDesk = false; focusAfter = `inbox-${domId(lk)}`; return; }
@@ -4672,6 +4698,7 @@ function runNext(a: NextAction): void {
   if (a.panel === 'plans') { openPanel('plans', a.id, null, planAsk ? 'plan-ask' : 'panel-title'); return; }
   if (a.panel === 'call') {
     const c = calls.find((x) => x.kind === 'call') ?? null;
+    if (game?.demoOpening) { goHome(); return; }
     if (view === 'card') { toCard(); return; }
     // The call's next pick, or Lock once the picks are made (spec §6: the one primary does the step).
     openPanel('call', c ? callButtonId(c) : a.id, c, 'call-title');
@@ -4818,7 +4845,8 @@ function saturdayOrder(): HTMLElement {
 /** The frame around the page (hub T4): the view models, today's top-bar elements, the week button, Home's calls and the panel. */
 function frameProps(): FrameProps {
   const wf = weekFacts(), calls = callsFor(wf);
-  const week = weekAction(wf, calls);
+  const week = game!.demoOpening && wf.call === 'open' && wf.step === 'cards' && (view === 'home' || view === 'card')
+    ? null : weekAction(wf, calls);
   const fm = frameModel(frameFacts(wf, calls));
   // A finished run's finale stands alone: no tabs, the menu still there.
   const finale = screen === 'end' && !lastPaperDue() && !reviewFirst() && !browsingClose();
@@ -4831,7 +4859,7 @@ function frameProps(): FrameProps {
     onWeek: () => { if (week) runNext(week); },
     onTab: (v) => openFile(v),
     banners: finale ? [] : banners(),
-    steps: deskOnScreen() ? weekSteps() : null,
+    steps: !game!.demoOpening && deskOnScreen() ? weekSteps() : null,
     guard: guardBar,
     calls: home ? calls : null,
     home: home ? frameHome : null,
@@ -9464,12 +9492,20 @@ function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
   const bar = deskBar as BarSpec | null;
   deskBar = null;
   // The hand-off choices sit in the bar's Delegate… beside the one primary action (D180).
-  const menu = s.kind === 'decision' ? delegateMenu(`${game!.world.week}:${s.decision.key}`) : null;
+  const menu = s.kind === 'decision' && !game!.demoOpening ? delegateMenu(`${game!.world.week}:${s.decision.key}`) : null;
   if (bar && menu) {
     // Just before the screen's main action (the primary, or the Office's Review cards, a secondary since it commits
     // nothing), so the two read together; at the end when the bar has none.
     const k = bar.actions.findIndex((x) => x instanceof HTMLElement && (x.classList.contains('primary') || x.dataset.main === 'true'));
     bar.actions = k < 0 ? [...bar.actions, menu] : [...bar.actions.slice(0, k), menu, ...bar.actions.slice(k)];
+  }
+  if (game!.demoOpening && builds.loop?.call && atCards) {
+    return h('section', { class: 'panel desk', 'aria-labelledby': 'home-title' },
+      h('header', { id: 'demo-intro' },
+        h('p', { class: 'label' }, w.promotion!.name, ' · ', spanOf(w.week + 1)),
+        h('h2', { id: 'home-title', tabindex: -1 }, 'Five towns, one main event'),
+        h('p', {}, h('b', {}, bookerName()), ' · “I’ve put the card together, boss. How do you want the main event to finish?”')),
+      body, bar ? actionBar(bar) : null);
   }
   // The plans strip stands aside while the plans' own panel is up (no id twice, A3).
   return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, atCards ? showLine() : officeFold(), cardCoach(), panel === 'plans' ? null : plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
@@ -11606,7 +11642,7 @@ function changeOffice(): void {
   if (d.kind === 'cards') {
     const draft = game.draft?.key === d.key && game.draft.week === wk ? game.draft.value as WeekCards : undefined;
     const b = builds.week === wk ? builds : { week: wk };
-    const promos = game.world.economy?.version === 2 ? b.promos : undefined;
+    const promos = game.demoOpening || game.world.economy?.version === 2 ? b.promos : undefined;
     if (promos) delete builds.promos;
     heldCards = { week: wk, proposal: d.proposal, finishEdit: game.draft?.finishEdit, ...(promos ? { promos } : {}),
       ...(b.loop ? { loop: b.loop } : {}), ...(b.big ? { big: b.big } : {}),
@@ -11628,14 +11664,14 @@ function restoreHeld(d: CardsDecision): string {
   if (c?.week === game!.world.week + 1) {
     const was = held.draft?.[c.which]?.matches.at(-1), now = game!.draft?.key === d.key ? (game!.draft.value as WeekCards)[c.which]?.matches.at(-1) : undefined;
     if (!was || !now || bookingSig(was) !== bookingSig(now)) delete game!.called;
-    else if (game!.world.economy?.version === 2) c.id = now.id;
+    else if (game!.demoOpening || game!.world.economy?.version === 2) c.id = now.id;
   }
   return line;
 }
 function restoreHeldCards(d: CardsDecision): string {
   const held = heldCards!;
   heldCards = null;
-  const rosterChanges = game!.world.economy?.version === 2;
+  const rosterChanges = !!game!.demoOpening || game!.world.economy?.version === 2;
   if (rosterChanges && !d.proposal.loop.matches.length && !d.proposal.big?.matches.length) {
     // No show can take a promo or a partial booking. An invisible editor must never hold up review.
     builds = { week: held.week };
@@ -13860,7 +13896,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           ((to) => (to ? [' ', h('button', { type: 'button', class: 'link', id: 'call-goto', onclick: () => { focusAfter = to; render(); } }, 'Go to it')] : null))(nextTo(lockWhy)))),
         actions: [
           h('button', { id: 'call-book-all', onclick: () => startBuild(which) }, ic('edit', 14), 'Book every bout myself'),
-          h('button', { class: 'primary', id: 'call-lock', disabled: why !== null, 'aria-describedby': 'call-status', onclick: callLock }, ic('lock', 14), callButton(!!latest().big, size - 1)),
+          h('button', { class: 'primary', id: 'call-lock', disabled: why !== null, 'aria-describedby': 'call-status', onclick: callLock }, ic('lock', 14), game!.demoOpening ? 'Review the week' : callButton(!!latest().big, size - 1)),
         ],
       };
       return h('section', { class: 'stack call', id: 'call', 'aria-labelledby': 'call-title' },
@@ -13869,7 +13905,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('header', { class: 'call-head' },
           show ? h('p', { class: 'call-show bill', id: 'call-show' }, show) : null,
           h('h3', { id: 'call-title', tabindex: -1 }, 'Call the main event'),
-          h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(pair[0], 60), who(pair[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(pair[1]), face(pair[1], 60))),
+          game!.demoOpening ? openingPair(d, pair) : h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(pair[0], 60), who(pair[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(pair[1]), face(pair[1], 60))),
           h('p', { class: 'note num', id: 'call-format' }, format),
           blowoff),
         ...steps,
@@ -13880,7 +13916,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           cr.figs.length ? detailsBox('crowd-details', 'Crowd forecast', cr.figs) : null) : null))(cardCrowds(which, changed ? mainNow : undefined)),
         idea ? h('p', { class: 'note booker-why', id: 'call-why' }, h('b', {}, `${jobTitle(idea.job, name(idea.winner))}: `), ideaReason(idea.why, idea.finish, name, pro, level() as IdeaLevel)) : null,
         est.length ? h('p', { class: 'note num', id: 'call-estimate' }, est.join(' · ')) : null,
-        h('button', { class: 'link', id: 'call-change', onclick: () => changePairing(which) }, 'Different pairing or format'));
+        game!.demoOpening ? h('div', { class: 'row' },
+          h('button', { class: 'link tap44', id: 'call-change', onclick: () => changePairing(which) }, 'Change matchup'),
+          h('button', { class: 'link tap44', id: 'change-office', onclick: reopenOffice }, 'Open the Office'))
+          : h('button', { class: 'link', id: 'call-change', onclick: () => changePairing(which) }, 'Different pairing or format'));
     };
     if (b.call) return callView();
     // The bar (D146): Suggest this bout, Booker finishes card, and Lock & next, always in that order and place.

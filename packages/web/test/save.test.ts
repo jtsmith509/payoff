@@ -15,6 +15,25 @@ const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestle
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
 
 describe('checking a save', () => {
+  it('resumes a demo call held in the Office only for the opening week of Road', () => {
+    const r = whole(), week = r.answersWeek;
+    r.reports = [];
+    r.demoOpening = week;
+    r.officeOpen = week;
+    r.heldCards = {
+      week, proposal: cardsVal,
+      loop: { call: true, slots: [{ wrestlers: ['a', 'b'], plannedWinner: 'b', finish: 'dirty', minutes: 16 }], active: 0, pick: 'feuds' },
+    };
+    expect(checkSave(r, id)).toMatchObject({ demoOpening: week, heldCards: r.heldCards });
+    for (const change of [{ demoOpening: undefined }, { demoOpening: week - 1 }, { reports: [report] },
+      { answersWeek: week - 1 }, { scenario: { ...r.scenario, startWeek: week - 1 } }]) {
+      const loaded = checkSave({ ...r, ...change }, id);
+      expect(loaded).toBeTypeOf('object');
+      expect(loaded).not.toHaveProperty('demoOpening');
+      expect(loaded).not.toHaveProperty('heldCards');
+    }
+    expect(checkSave({ ...r, officeOpen: undefined }, id)).not.toHaveProperty('heldCards');
+  });
   it('keeps pre-points careers on their own economy and rejects the old fingerprint on new deals', () => {
     const r = whole();
     r.engine = '0.68.0';
