@@ -8,7 +8,7 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
-**Current work · 20 December 2026.** The first changes from A–D are combined locally. A and D are checking neighbouring paths. B is addressing the return from Choose a headliner. The coordinator reproduced a desktop regression on Round 2 and is testing a correction separately. Nothing from these assignments has shipped.
+**Current work · 20 December 2026.** The original Round 2 build and a six-line desktop header correction are under separate full release checks. The Round 3 build already includes both the correction and the first four handoffs. B is finishing the return to the card. These builds are local.
 
 All four original assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
@@ -17,15 +17,15 @@ All four original assignments started from [Version 251 on main](https://github.
 | A · Saves | 36 · recovery | `round3/36-recovery` · Returned at `8ad3f7efe`. All 160 focused tests passed. Both careers advanced independently. Named saves and backups reopened the correct copy. |
 | B · Design | 35 · booking controls | `round3/35-booking-touch` · Booking controls returned at `62dbdd8cf`. Check 312 passed. A separate check 125 failure also occurs on the Round 2 base. B is testing the return to the card. |
 | C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · Returned at `1b6ceaa1a`. All 175 focused tests and four browser assertions passed. The original 14 fixtures stayed intact. |
-| D · Verdicts | 31 · campaign results | `round3/31-verdicts` · Returned at `3a2e11b8e` with 51 focused tests and check 322 passing. D is checking the full story paths. |
+| D · Verdicts | 31 · campaign results | `round3/31-verdicts` · Returned at `3a2e11b8e` with 51 focused tests and browser checks 1, 15, 101 and 322 passing. Six campaigns fit both themes at four widths. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
 | Introductions | 03 · released separately | [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) includes checks 385–388. Preserve the optional career record when an edit is retried. Use the program profile for 07. |
 | Biographies | 07 · separate assignment | [Review 07](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) uses checks 389–392. Recheck overlaps in saves, the booking sheet and Talent Files. |
 | Goals | 05 · released separately | [Version 252](https://github.com/jtsmith509/payoff/commit/b32b3689e23ed027f2445a0ad5877932f6bdd96c) includes checks 382–384. Reuse [campaign-goals.ts](https://github.com/jtsmith509/payoff/blob/b32b3689e23ed027f2445a0ad5877932f6bdd96c/packages/web/src/campaign-goals.ts) for 04 and 31. Retain the phone dock and the ability to return to the same edit. |
 
-**Round 2 release tests · fb691218e.** Full `pnpm test:web` is running on `fb691218e` ahead of `VITEST_MAX_WORKERS=1 pnpm check`. A separate run of the unmodified check 125 failed on that exact build. The first main-event row starts at 451.58 px at 1280 × 720. It must stay above the 450 px cutoff. The earlier build measured 437.84 px. Keep the original test and its cutoff intact.
+**Round 2 release tests · fb691218e.** Unmodified browser check 125 failed on `fb691218e` at 451.58 px, 1.58 px past the limit. Putting the save state beside the date on wide screens restored 437.84 px. The unchanged check passed on `dfac4573f`. The full `pnpm test:web` and `VITEST_MAX_WORKERS=1 pnpm check` sequence is running for each revision in a separate checkout. Retain the original results for comparison.
 
-**Round 3 integration.** The first four handoffs combined locally at `20336aa08` on `review/117-round-3`. The new recovery check 393 and the separate biography checks 389–392 append in the same place. Keep both sets when reconciling that work. Include the Round 2 header correction before validating Round 3.
+**Round 3 integration.** Combined the header correction with all four first handoffs at `c249fb5ae`. Recheck the headliner return and run the combined browser and unit cases once B returns. Biography checks 389–392 and recovery check 393 append in the same place in the browser suite. Keep both sets when combining the branches.
 
 **Round 2 handoffs.** A added status, retry and backup cleanup on `review/36-save-safety` at `91899a1a7`, with 123 focused unit tests passing. B fixed Books on `review/40-design-guide` at `4c3a579f`. All 40 links passed in 22 cases. See the compatibility and release results below.
 
