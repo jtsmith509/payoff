@@ -8064,9 +8064,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await o.ctx.close();
   }
 
-  // 110. The public demo (D176 B4): its title leads with Play Demo (Road to December on Easy) and has no playtests; the
-  // page never calls the beta's API; feedback is the email link; Play Demo starts the run in the standard territory on
-  // Easy, and the title then offers Continue in its place.
+  // 110. The public demo explains Road to December without a hover. Continue joins it after starting a story.
+  // Feedback remains an email link and the page never calls the beta's API.
   {
     demoSite = true;
     const { ctx, page, errors } = await fresh(browser);
@@ -8076,7 +8075,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#play-demo');
     const title = await page.evaluate(() => ({
       kicker: document.querySelector('.kicker')?.textContent ?? '', primary: document.querySelector('#play-demo')?.classList.contains('primary') ?? false,
-      detail: document.querySelector('#play-demo')?.title ?? '', newPrimary: document.querySelector('#new-game')?.classList.contains('primary') ?? null,
+      action: document.querySelector('#play-demo')?.innerText.trim(), premise: document.querySelector('.demo-intro')?.innerText,
+      free: document.querySelector('.menu').innerText.includes('Free browser demo · No account required'), newPrimary: document.querySelector('#new-game')?.classList.contains('primary') ?? null,
       playtests: !!document.querySelector('#playtests'),
     }));
     await titleInfo(page, 'feedback');
@@ -8086,13 +8086,15 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await settingsBack(page);
     await page.click('#play-demo');
     await page.waitForSelector('#to-menu', { timeout: 60000 });
-    const run = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december') ?? 'null'); return { week: document.querySelector('#mast-week')?.textContent ?? '', difficulty: g?.difficulty ?? null, scenario: g?.scenario?.id ?? null, seed: g?.world?.identity?.seed ?? null }; });
+    const run = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december') ?? 'null'); return { week: document.querySelector('#mast-week')?.textContent ?? '', difficulty: g?.difficulty ?? null, scenario: g?.scenario?.id ?? null, seed: g?.world?.identity?.seed ?? null, promotion: g?.world?.promotion?.name }; });
     await page.click('#to-menu');
     await page.waitForSelector('#new-game');
-    const after = await page.evaluate(() => ({ cont: !!document.querySelector('#continue'), demo: !!document.querySelector('#play-demo') }));
-    check(/Demo/.test(title.kicker) && title.primary && /Road to December on Easy/.test(title.detail) && title.newPrimary === false && !title.playtests && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20demo%20feedback$/.test(title.mail) && /collects nothing/.test(title.privacy)
-      && run.week === '40' && run.difficulty === 'easy' && run.scenario === 'road-to-december' && run.seed === 2 && after.cont && !after.demo && api.length === 0 && errors.length === 0,
-      `The demo: Play Demo starts Road to December on Easy, no playtests, no API calls (${JSON.stringify({ title, run, after, api, errors })})`);
+    const after = await page.evaluate(() => ({ cont: !!document.querySelector('#continue.primary'), demo: !!document.querySelector('#play-demo:not(.primary)'), intro: !!document.querySelector('.demo-intro') }));
+    check(title.kicker === 'Official program • 1952' && title.primary && title.action === 'Play Road to December' && title.free
+      && title.premise?.includes("You've taken over " + run.promotion) && /Five towns.*twelve weeks.*rivalry.*sell out Memorial Hall.*Lamplight Classic/s.test(title.premise)
+      && title.newPrimary === false && !title.playtests && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20demo%20feedback$/.test(title.mail) && /collects nothing/.test(title.privacy)
+      && run.week === '40' && run.difficulty === 'easy' && run.scenario === 'road-to-december' && run.seed === 2 && after.cont && after.demo && !after.intro && api.length === 0 && errors.length === 0,
+      `The cover names the promotion and goal, starts Road to December on Easy and keeps it beside Continue, without playtests or API calls (${JSON.stringify({ title, run, after, api, errors })})`);
     demoSite = false;
     await ctx.close();
   }
@@ -23274,6 +23276,103 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && (await saved(page)).reports.length === reports && !errors.length,
       'The booker’s card leaves the broadcast to the player on Channel 6 (' + JSON.stringify(wb) + ')');
     await ctx.close();
+  }
+
+  // 378. The public cover fits on a phone. Starting over protects the story and Continue resumes it directly.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true, newcomer: true });
+    const bad = [];
+    const cover = async (continuing) => {
+      for (const colorScheme of ['light', 'dark']) for (const [width, height] of [[320, 568], [390, 844], [430, 932], [768, 1024], [880, 700], [1280, 720]]) {
+        await page.emulateMedia({ colorScheme });
+        await page.setViewportSize({ width, height });
+        const fits = await page.evaluate(async resume => {
+          await document.fonts.ready;
+          const visible = (sel) => {
+            const el = document.querySelector(sel);
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight
+              && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+          };
+          return !scrollY && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight
+            && !!document.querySelector('.demo-intro') === !resume && (!resume || visible('#continue'))
+            && ['#play-demo', '.guide-setting', '#load-game', '#new-game', '#title-info'].every(visible);
+        }, continuing);
+        if (!fits) bad.push([continuing, colorScheme, width]);
+      }
+    };
+    await cover(false);
+    await newRun(page, 1);
+    await page.waitForSelector('#to-menu');
+    await page.reload();
+    await cover(true);
+    check(!bad.length, 'The entire demo menu fits before and after a save in both palettes ' + JSON.stringify(bad));
+    await page.setViewportSize({ width: 320, height: 568 });
+    const story = () => page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    const before = await story();
+    await page.click('#play-demo');
+    await page.click('#cancel-replace');
+    const kept = await story() === before && await page.evaluate(() => document.activeElement.id === 'play-demo');
+    await page.click('#continue');
+    await page.waitForSelector('#to-menu');
+    const resumed = (await saved(page)).world.identity.seed;
+    await page.click('#to-menu');
+    await page.click('#play-demo');
+    await page.click('#confirm-replace');
+    await page.waitForSelector('#to-menu');
+    const run = await saved(page);
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    const backup = await pickSave(page, /Backup/);
+    if (backup) await page.click('#load-' + backup);
+    await page.waitForSelector('#to-menu');
+    check(kept && resumed === 1 && run.world.identity.seed === 2 && run.difficulty === 'easy' && backup
+      && (await saved(page)).world.identity.seed === 1 && !errors.length,
+      'Cancel returns to Play Road to December, Continue resumes the story and a confirmed restart keeps a playable backup');
+    await ctx.close();
+    demoSite = false;
+  }
+
+  // 379. A promotion and unfinished roster coexist with the demo. Only the separate story needs confirmation.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await scratchRun(page);
+    const key = 'payoff-promo-' + (await saved(page)).promo.id;
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-start');
+    await page.reload();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const stored = () => page.evaluate(k => [localStorage.getItem(k), localStorage.getItem('payoff-roster-draft')], key);
+    const before = await stored();
+    const ready = await page.evaluate(() => ['#continue', '#play-demo', '#resume-draft'].every(sel => {
+      const r = document.querySelector(sel)?.getBoundingClientRect();
+      return r && r.top >= 0 && r.bottom <= innerHeight && r.height >= 44;
+    }));
+    await page.click('#play-demo');
+    await page.waitForSelector('#to-menu');
+    const after = await stored();
+    const started = (await saved(page)).scenario.id === 'road-to-december';
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    const promo = await pickSave(page, /Promotion Mode/);
+    if (promo) await page.click('#load-' + promo);
+    await page.waitForSelector('#to-menu');
+    await page.click('#to-menu');
+    await page.click('#play-demo');
+    await page.waitForSelector('#replace-dialog');
+    await page.keyboard.press('Escape');
+    const focus = await page.evaluate(() => document.activeElement.id);
+    await page.click('#resume-draft');
+    await page.waitForSelector('#draft-start');
+    check(ready && before.every((value, i) => value && after[i] === value) && started && promo && focus === 'play-demo' && !errors.length,
+      'Play starts beside a promotion and a draft, protects a story even when Continue points to a promotion, and leaves the draft playable');
+    await ctx.close();
+    demoSite = false;
   }
   await browser.close();
   server.close();
