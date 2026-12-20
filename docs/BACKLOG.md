@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–07 have decisions recorded. Next up is personal ambitions in Review 08. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–08 have decisions recorded. Next up is promoter promises in Review 09. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1079,11 +1079,18 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 08. Give wrestlers personal ambitions
 
-**Status:** Raised. Coordinate with Reviews 09 and 10.
+**Status:** Accepted. Stan gradually interprets what a wrestler wants, wrestlers can speak for themselves and difficulty controls the extra guidance available to the player. Implementation is pending. Coordinate with Reviews 07, 09, 10 and 11.
 
-Model goals such as becoming a top draw, pursuing a title, improving pay, working a particular opponent, receiving main events or travelling less. Tie priorities to personality, experience, age and standing. Show ambitions the promoter knows and how recent decisions helped or frustrated them.
+1. **Give each wrestler a primary ambition.** Choose a goal that fits the wrestler's personality, age, experience, standing and opportunities. Examples include regular bookings, moving out of the preliminaries, headlining a Saturday in Port Quinlan, challenging for a title, beating a particular opponent, becoming a top draw, earning better pay, establishing a tag team, travelling less or making one last title run. Offer only goals the current game and promotion can support.
+2. **Let careers change priorities.** Define what counts as progress and what fulfils each goal. Use actual appearances, results and agreed pay changes. For a wrestler who wants to headline a Saturday in Port Quinlan, a road main event can build standing. The ambition is fulfilled when the wrestler actually headlines a Saturday in Port Quinlan. Close a fulfilled goal and stop its reminders and demands. Reconsider ambitions after meaningful changes such as a breakthrough, injury, championship reign or approaching retirement. Avoid random weekly changes.
+3. **Let the player learn what matters.** Build on Stan's private assessment in Review 07. He might notice that a wrestler keeps asking about Saturday's main event. Identify that as Stan's impression until the wrestler confirms or corrects it. Let wrestlers raise important wishes directly. Show the last relevant decision and how it helped or frustrated a known goal. Keep private ambitions and hidden traits out of the program, press and public reports.
+4. **Connect ambitions to existing decisions.** Use progress and sustained frustration to inform loyalty, negotiations, requests for opportunities, willingness to accept a finish, interest in other promotions and retirement decisions where supported. Account for existing pay, inactivity and refusal effects so the same incident is counted once. An unmet wish carries less weight than a broken promise. Only an explicit agreement creates a commitment under Review 09.
 
-**Open:** Decide how the player learns a goal and when it changes. Check that a fulfilled ambition stops generating demands and that private motives stay out of public reports.
+**Difficulty.** Easy shows the current ambition, progress and suggested actions. Normal uses Stan's developing assessment, observable behaviour and direct conversations. Hard offers fewer hints and leaves interpretation to the player. Keep a wrestler's own words clear on every difficulty. Changing difficulty affects guidance only.
+
+**Future Create a Wrestler.** If introduced, allow a player to supply a starting ambition. Let subsequent priorities develop through play without rewriting the permanent biography. Leave the editor for a separate decision.
+
+**Open:** Test a wrestler seeking a Saturday main event. Compare a road headliner, an advertised appearance lost to substitution and an actual Saturday main event. Confirm that the last one fulfils the goal once even in defeat. Check Stan's initial impression against a different direct request, a changed career priority, all three difficulties, Play Ahead and a reload. Verify that fulfilling the ambition stops its demands, a private request stays private and an unanswered wish never registers as a broken promise.
 
 ### Review 09. Introduce promises made by the promoter
 
