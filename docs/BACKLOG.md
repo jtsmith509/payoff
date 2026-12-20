@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–05 have decisions recorded. Next up is the first-week guide in Review 06. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–06 have decisions recorded. Next up is wrestler biographies in Review 07. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1045,11 +1045,20 @@ Use the same evidence and difficulty rules for Stan's reports in Review 04. Keep
 
 ### Review 06. Explain the consequences of the first week's decisions
 
-**Status:** Raised. See I365 and I369.
+**Status:** Accepted. End the structured guide after the first week's results. Then offer optional, one-time explanations when the player first encounters an unfamiliar situation. Implementation is pending. See I365 and I369. Coordinate with Reviews 02–05.
 
-Extend the optional guide with concise explanations of how a finish affects Star Power, feud heat, audience reaction and the next booking. Preserve the original forecast and compare it with the result after the show. Let the player dismiss the explanation and revisit the guide through Settings.
+Keep the guide optional. Put each short lesson beside the decision it explains, with extra detail available on request. In the public demo follow the booking-first order in Review 02. In New Game follow the existing order of play. Turning coaching on or off must leave the booking choices, simulation and outcomes unchanged.
 
-**Open:** Try a clean win and a draw for the same pairing. Explain why they can receive the same critic rating yet leave different rematch prospects. Respect the selected difficulty and the guide preference.
+1. **Call the main event.** Explain the selected finish's tradeoff for Star Power, feud heat, crowd reaction and a potential rematch. Use Stan's voice for judgment. Compare a clean win that can build a wrestler with a draw that can preserve demand for a return.
+2. **Review the Office.** Connect ticket price to attendance, gate, concessions, payroll and net income. Show the effect of committing money to December when that decision applies. Use the current card and the player's actual proposals.
+3. **Complete the card.** Explain how the undercard can develop talent and protect attractions. Show what Stan will fill in if the player delegates and which decisions the player keeps.
+4. **Read the results.** Recall the player's final call and the forecast available at approval. Compare the expected and actual outcomes where the difficulty permits. Explain what changed, which causes the records support, and what that means for the next booking and campaign goals. Keep the experience meaningful when the player delegates or the finish changes during the show.
+
+**After week one.** Offer a short, dismissible explanation at the first relevant injury, contract dispute, refusal to accept a finish, championship opportunity, major event and feud conclusion. Place it alongside the actual situation. Acknowledged or dismissed tips should stay dismissed after a reload. Keep all lessons available through Settings and allow players to disable further tips. Avoid forced interruptions, including during Play Ahead.
+
+**Difficulty.** Easy gives numerical examples, detailed explanations and recommendations. Normal explains tradeoffs with estimates and ranges. Hard explains rules and confirmed outcomes while leaving strategy to the player. Preserve the information limits in Reviews 04 and 05, including when revisiting a lesson.
+
+**Open:** Compare a clean win with a time-limit draw for the same pairing. Both can earn the same critic rating while leaving different rematch prospects. Test guide on and off, changed calls, delegation, each difficulty and both opening sequences. Check that the structured guide ends after week one, each later tip appears only when relevant, and dismissal, review and disabling work across saves and reloads.
 
 ### Review 07. Expand individual wrestler biographies
 
