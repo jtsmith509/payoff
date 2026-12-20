@@ -3,6 +3,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
 import { paperName } from '@payoff/media';
 import { checkSave, saveInfo, saveText } from '../src/save';
+import { homeNames } from '../src/port-quinlan';
 import { venueOf } from '../src/bill';
 
 const C = loadPinnedConstants();
@@ -42,6 +43,28 @@ describe('Port Quinlan on the Tidewater Circuit', () => {
     expect(saveText(g)).not.toMatch(/Harbor City|HCW|Harbor Circuit/);
     expect(checkSave(JSON.parse(saveText(g)), id)).toEqual(g);
     expect(JSON.stringify(raw)).toBe(before);
+  });
+
+  it('keeps the crowd forecast keyed to the home town and the selected belt on the books', () => {
+    const crowd = { low: 600, mid: 750, high: 900, floorOnly: false };
+    const raw = { ...old(), forecast: { week: world.week + 1, value: { towns: { 'Harbor City': crowd } } },
+      answers: { owner: { commission: { name: 'HCW Heavyweight Championship', crowning: 43 } } } };
+    const g = checkSave(raw, id);
+    if (typeof g === 'string') throw new Error(g);
+    expect(g.forecast?.value.towns).toEqual({ 'Port Quinlan': crowd });
+    expect(g.answers.owner?.commission).toEqual({ name: 'PQW Heavyweight Championship', crowning: 43 });
+  });
+
+  it('keeps player billing on old posters while updating champion cards and printed reports', () => {
+    const bill = { promotion: 'Harbor City Athletic Club', short: 'WHCW', event: 'Harbor City Open', bouts: [{ a: 'Harbor City Jack', b: 'The Hawk' }] };
+    const card = { name: 'Harbor City Jack', from: 'Harbor City', line: 'Harbor City Heavyweight Championship' };
+    const report = { items: [{ paper: { story: ['Harbor City sold out.'] } }] };
+    const raw = { ...old(), bills: [bill], cards: [card], reports: [report] };
+    const save = homeNames(raw);
+    expect(save.bills).toEqual([bill]);
+    expect(save.cards).toEqual([{ ...card, line: 'Port Quinlan Heavyweight Championship' }]);
+    expect(save.reports).toEqual([{ items: [{ paper: { story: ['Port Quinlan sold out.'] } }] }]);
+    expect(homeNames(save)).toBe(save);
   });
 
   it('leaves custom names and unrelated places alone, even when they include the old words', () => {

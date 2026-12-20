@@ -4,6 +4,7 @@
  * turned away with a reason instead of breaking the page. Pure: no DOM or storage, tested directly.
  */
 import { constantsHash, sha256Hex } from '@payoff/constants';
+import { homeNames, promotionName } from './port-quinlan';
 import { isPaper } from '@payoff/media';
 import { readRosterHistory, type RosterHistory } from './roster-history';
 import { yearName } from './civil';
@@ -425,10 +426,11 @@ function matchingRules(hash: unknown, economy: unknown, id: SaveIdentity): boole
     (economy === undefined || (isObj(economy) && economy.version === 1)));
 }
 
-export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
+export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
   try {
-    if (!isObj(raw)) throw new Error('it is not a saved game');
-    if (raw.v !== 2 || !sameEngine(raw.engine, id)) throw new Error('it was made by an older version of the game');
+    if (!isObj(input)) throw new Error('it is not a saved game');
+    if (input.v !== 2 || !sameEngine(input.engine, id)) throw new Error('it was made by an older version of the game');
+    const raw = homeNames(input);
     const w = raw.world;
     if (!isObj(w) || !isObj(w.identity) || !isArr(w.towns) || !isNum(w.week) || !isObj(w.wrestlers) || !isArr(w.inbox)) throw new Error('the saved territory is incomplete');
     if (!matchingRules(w.identity.constantsHash, w.economy, id) || w.identity.rulesetVersion !== id.rulesetVersion) throw new Error('it was made with different rules');
@@ -634,7 +636,7 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
     ...(careerEnd && reviewPending ? { reviewYear: review.year } : {}),
     ...(closed && lastWeek !== null ? { closeDate: closeDate(folded ? Math.max(1, lastWeek) : undefined) } : {}),
     stage, name: isStr(r.name) && r.name.trim() ? r.name.trim().slice(0, 60) : null,
-    promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,
+    promotion: promo && isStr(promo.name) ? promotionName(promo.name) : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,
     difficulty, year, week, engine: isStr(r.engine) ? r.engine : null, finished, paperDue,
   };
   // Anything without a save's shape isn't one, whatever its version says (Codex, I141).

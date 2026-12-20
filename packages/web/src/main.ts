@@ -105,6 +105,7 @@ import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, po
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
+import { homeNames } from './port-quinlan';
 import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airedBouts, airNote, airSlot, LOCAL_SLOT_LABEL, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -1676,7 +1677,7 @@ function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
   const s = checkSave(parsed, SAVE_ID);
   if (typeof s !== 'string') return withRecords(s);
   if (status.status !== 'rebuild') return s;
-  const r = rebuildSave(parsed as Record<string, unknown>);
+  const r = rebuildSave(homeNames(parsed as Record<string, unknown>));
   return typeof r === 'string' ? r : withRecords(r);
 }
 /**
@@ -3330,8 +3331,13 @@ function deleteRow(id: string): void {
 }
 /** A save's text with the name it's exported under, so an import comes back under the same name (D133). */
 function withName(text: string, name: string | null): string {
-  if (!name) return text;
-  try { return JSON.stringify({ ...(JSON.parse(text) as object), name }); } catch { return text; }
+  try {
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    // A direct download can precede the first load. Recovery exports keep the original bytes.
+    const save = homeNames(raw);
+    if (save !== raw && !['ok', 'rebuild'].includes(infoOf(raw).status)) return text;
+    return name ? JSON.stringify({ ...save, name }) : save === raw ? text : JSON.stringify(save);
+  } catch { return text; }
 }
 /** A parsed save without its launch stamp and award, so nothing in it can earn. */
 function unearned(parsed: unknown): unknown {
@@ -3613,7 +3619,7 @@ function noRoomPanel(): HTMLElement {
   return h('div', { class: 'stack', id: 'no-room', role: 'alert', tabindex: -1 },
     h('p', { class: 'error' }, NO_ROOM),
     h('div', { class: 'row' },
-      text && info ? h('button', { id: 'room-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, text, fileName(info!), (m) => { const el = document.getElementById('room-status'); if (el) el.textContent = m; }) }, 'Export your current game') : null,
+      text && info ? h('button', { id: 'room-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(text, null), fileName(info!), (m) => { const el = document.getElementById('room-status'); if (el) el.textContent = m; }) }, 'Export your current game') : null,
       h('button', { id: 'room-load', onclick: () => { roomShort = false; dialogFor = null; detourAsk = null; goLoad(); } }, 'Load Game')),
     h('p', { class: 'note', id: 'room-status', role: 'status' }, 'Nothing has been deleted. Export your game, or delete a save you no longer need from Load Game.'));
 }
