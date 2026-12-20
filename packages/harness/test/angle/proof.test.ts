@@ -30,3 +30,10 @@ it('rejects lost equal-cost bindings, a stale queue and an omitted negative', ()
   r[1]!.trace.checks.shift();
   expect(() => qualify(r)).toThrow('story/22/checks');
 });
+
+it('retains the sampled broken finish and separates an outside call from the subsequent finding', () => {
+  const [incident, , finding] = source('wait');
+  expect(incident!.trace.crosses[0]).toMatchObject({ doubleCross: true, p: 0.31191017786423175 });
+  expect(incident!.trace.reports[0]).toMatchObject({ type: 'contact_call' });
+  expect(finding!.trace.reports[0]).toMatchObject({ type: 'booker_finding', v: null });
+});

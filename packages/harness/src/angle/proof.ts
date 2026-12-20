@@ -1,4 +1,8 @@
 import {
+  contactAccount,
+  bookerFinding,
+  tieOf,
+  rollDoubleCross,
   stepWeek,
   DEFAULT_HOOKS,
   RngStream,
@@ -20,6 +24,86 @@ import {
 import { plans, rules, check, same, play, type Frame, type Path } from './scenarios';
 import type { Trace, Observed } from './observe';
 
+// In these windows the finish rolls and reports are the final uses of
+// their respective streams. Fail on a shifted suffix or an unexpected cause.
+function suffix(f: Frame, kind: 'info' | 'refusal', words: number) {
+  const start = f.before.rng[kind],
+    end = f.result.world.rng[kind];
+  const scan = new RngStream(start);
+  while (scan.snapshot().some((x, i) => x !== end[i])) {
+    check(scan.draws < 100000, 'unrecognized stream');
+    scan.nextUint32();
+  }
+  check(scan.draws >= words, 'short stream');
+  const replay = new RngStream(start);
+  while (replay.draws < scan.draws - words) replay.nextUint32();
+  return replay;
+}
+function samples(f: Frame, t: Trace) {
+  const {
+      before,
+      path,
+      result: { events, world },
+    } = f,
+    c = rules(path);
+  const crosses = events.filter((e) => e.type === 'double_cross_decision'),
+    rng = suffix(f, 'refusal', crosses.length * 6);
+  for (const e of crosses) {
+    const r = t.checks.find((q) => q.worker === e.payload.wrestlerId && q.match === e.payload.matchId && q.refused)!;
+    const { doBusiness, ego, stakes } = r.input,
+      input = { doBusiness, ego, stakes };
+    const expected = rollDoubleCross(input, c, new RngStream(rng.snapshot()));
+    same([expected.p, expected.doubleCross], [e.payload.p, e.payload.doubleCross], 'called bluff');
+    t.crosses.push({ input, z: rng.normal(), u: rng.nextFloat(), p: expected.p, doubleCross: expected.doubleCross });
+  }
+  const eventsInfo = events.filter((e) => e.type === 'contact_call' || e.type === 'booker_finding');
+  const info = suffix(
+    f,
+    'info',
+    eventsInfo.reduce((n, e) => n + (e.type === 'contact_call' ? 4 : 2), 0),
+  );
+  for (const e of eventsInfo) {
+    const incident = String(e.payload.incident),
+      worker = String(e.payload.about),
+      fork = new RngStream(info.snapshot()),
+      u = info.nextFloat();
+    if (e.type === 'contact_call') {
+      const tie = tieOf(world.contacts, worker)!;
+      const disposition = world.pendingRecoveries.find((p) => p.incident === incident)!.disposition[worker]!;
+      const r = contactAccount({ disposition, honesty: tie.contact.honesty, stake: tie.stake }, c, fork);
+      t.reports.push({
+        type: e.type,
+        incident,
+        worker,
+        source: tie.contact.id,
+        u,
+        v: info.nextFloat(),
+        account: r.account,
+        correct: r.honest,
+      });
+    } else {
+      const booker = before.promotion!.staff.booker;
+      const disposition = before.pendingRecoveries.find((p) => p.incident === incident)!.disposition[worker]!;
+      const r = bookerFinding({ disposition, lockerRoomMgmt: booker.grades.lockerRoomMgmt }, c, fork);
+      t.reports.push({
+        type: 'booker_finding',
+        incident,
+        worker,
+        source: booker.id,
+        u,
+        v: null,
+        account: r.account,
+        correct: r.correct,
+      });
+    }
+    const q = t.reports.at(-1)!;
+    same(
+      [q.source, q.account, q.correct],
+      [e.payload.contactId ?? e.payload.bookerId, e.payload.account, e.payload.honest ?? e.payload.correct],
+      'report origin',
+    );
+  }
+}
 function account(f: Frame, t: Trace) {
   const {
       before,
@@ -101,7 +185,17 @@ export function source(path: Path): Observed[] {
   const traces: Trace[] = [];
   const frames = play(path, (w, c, a) => {
     const pair = plans[path].pair,
-      t: Trace = { pair, applied: [], assignments: [], charges: [], checks: [], bouts: [], growth: [] };
+      t: Trace = {
+        pair,
+        crosses: [],
+        reports: [],
+        applied: [],
+        assignments: [],
+        charges: [],
+        checks: [],
+        bouts: [],
+        growth: [],
+      };
     const result = stepWeek(w, c, a, {
       ...DEFAULT_HOOKS,
       refusalCheck(ctx) {
@@ -164,6 +258,7 @@ export function source(path: Path): Observed[] {
   });
   return frames.map((f, i) => {
     const trace = traces[i]!;
+    samples(f, trace);
     account(f, trace);
     return { ...f, trace };
   });

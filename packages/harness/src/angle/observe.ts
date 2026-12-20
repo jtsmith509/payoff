@@ -2,9 +2,10 @@ import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { stepWeek, BuildupInput, RefusalInput } from '@payoff/engine';
+import type { stepWeek, DoubleCrossInput, BuildupInput, RefusalInput } from '@payoff/engine';
 import { plans, play, same, check, type Path, type Frame } from './scenarios';
 export const pins = {
+  'info/contacts.ts': '13ba7d0edc92d8fd8b4f2af17fa818a77735312fddd16d723a3f28f430517e9e',
   'sim/refusal.ts': '3ae2d6e9d97b1c83d1d30df363f345089e7fc9c335c66b22c73c0314977285ec',
   'match/resolve.ts': '1abb721b0866794927c3925d9028cc2fe94ccf45552862dfa5c0b4ce9c63fada',
   'match/quality.ts': '4379d498265c047ca20d41f61f98e98da9ed17ee130f716c3d086305344deea9',
@@ -26,6 +27,17 @@ export const pins = {
 
 export type Trace = {
   pair: string;
+  crosses: { input: DoubleCrossInput; z: number; u: number; p: number; doubleCross: boolean }[];
+  reports: {
+    type: 'contact_call' | 'booker_finding';
+    incident: string;
+    worker: string;
+    source: string;
+    u: number;
+    v: number | null;
+    account: string;
+    correct: boolean;
+  }[];
   applied: { incident: string; worker: string; victim: string; pair: string; personal: number; roster: number }[];
   assignments: { pair: string; prior: number | null; set: number | null }[];
   charges: { incident: string; town: string; crew: number; seq: number; amount: number }[];
@@ -62,7 +74,19 @@ function inject(file: string, src: string) {
   };
   const after = (at: string, extra: string) => swap(at, at + '\n' + extra);
 
+  if (file === 'info/contacts.ts') {
+    swap(
+      'const correct = rng.nextFloat() < 0.5 + 0.5 * input.lockerRoomMgmt / 100;',
+      '__sample={u:rng.nextFloat(),v:null};const correct=__sample.u<0.5+0.5*input.lockerRoomMgmt/100;',
+    );
+    after('const u = rng.nextFloat(), v = rng.nextFloat();', '__sample={u,v};');
+  }
   if (file === 'sim/refusal.ts') {
+    swap(
+      'const p = logistic(doubleCrossLogit(i, c) + 0.8 * rng.normal());\n  return { doubleCross: rng.nextFloat() < p, p };',
+      'const z=rng.normal(),p=logistic(doubleCrossLogit(i,c)+0.8*z),u=rng.nextFloat();__rec.crosses.push({input:i,z,u,p,doubleCross:u<p});return {doubleCross:u<p,p};',
+    );
+
     // Consume exactly the native samples even on negative tests.
     swap(
       'const p = logistic(refusalLogit(i, c) + 0.5 * rng.normal());\n  return { refused: rng.nextFloat() < p, p };',
@@ -91,6 +115,14 @@ function inject(file: string, src: string) {
     );
   }
   if (file !== 'sim/tick.ts') return src;
+  after(
+    'const a = contactAccount({ disposition: p.disposition[o]!, honesty: tie.contact.honesty, stake: tie.stake }, c, rng.info);',
+    '__rec.reports.push({type:"contact_call",incident:p.incident,worker:o,source:tie.contact.id,...__sample,account:a.account,correct:a.honest});',
+  );
+  after(
+    'const f = bookerFinding({ disposition: p.disposition[o]!, lockerRoomMgmt: promo0.staff.booker.grades.lockerRoomMgmt }, c, rng.info);',
+    '__rec.reports.push({type:"booker_finding",incident:p.incident,worker:o,source:bookerId,...__sample,account:f.account,correct:f.correct});',
+  );
   after(
     'pendingAngles.push(pairKey(o, victim));',
     '__rec.applied.push({incident:p.incident,worker:o,victim,pair:pairKey(o,victim),personal:x.refusalPrecedent,roster:rosterPrecedent});',
@@ -141,7 +173,7 @@ async function isolated() {
     write: false,
     bundle: true,
     logLevel: 'silent',
-    banner: { js: 'let __rec,__hype,__focus;export function attach(t){__rec=t;__focus=false;__hype=null}' },
+    banner: { js: 'let __sample,__rec,__hype,__focus;export function attach(t){__rec=t;__focus=false;__hype=null}' },
     plugins: [
       {
         name: 'angle-study',
@@ -173,6 +205,8 @@ export async function observer() {
     const parallel = play(path, (...args) => {
       const trace: Trace = {
         pair: plans[path].pair,
+        crosses: [],
+        reports: [],
         applied: [],
         assignments: [],
         charges: [],
