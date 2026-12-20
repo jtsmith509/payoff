@@ -1258,9 +1258,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 101. Art direction for the whole game (raised 2026-12-18)
 
-**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. See 76, 90, 93 and 110–113.
+**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The first three match-show comparisons await the owner's review in Version 248 (I381). See 76, 90, 93 and 110–113.
 
-**Open:** Compare the existing pictures with the approved paintings at playing size. Decide what to keep, adjust or redraw. Review the first in-game examples with the owner, including motion where it applies, before making sets.
+**Open:** Review the strike, submission and raised hand at playing size, still and moving, before shipping or making sets. Compare the remaining pictures with D237 as each part of the game comes up.
 
 ## 102. Close a file from anywhere in it (raised 2026-12-18)
 
@@ -1312,9 +1312,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** the owner approved the two Stroud–Slade studies under 101. In the game the striker still looks at the camera. The portrait's shading, expression and angle make the head look pasted onto the moving body. See D213, D237 and 93.
+**Status:** three scenes ready for owner review on the Version 248 branch (I381). The forearm strike, arm lock and raised wrist each have three drawings. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
 
-**Open:** Try illustrated faces drawn for each pose, with the gaze, expression, light and neck following the action. Preserve each wrestler's likeness, mask and build. Review a strike, a hold and a celebration in motion under 101 before committing to a whole library.
+**Open:** Await the owner's approval of the comparisons before release. Only the [listed portraits and builds](../packages/web/art/poses/README.md) have these drawings. Plan the other views and pairings after review. Keep a wrestler's own likeness throughout.
 
 ## 111. A Circuit worth revisiting (raised 2026-12-18)
 
