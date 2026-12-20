@@ -1361,3 +1361,19 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 **Open:** None for the seven fixes or card approval. See 114 for raises, 108–109 for roster rules and 101 for art. The delivery budget remains separate.
 
 **Checks:** `save.test.ts`, `career-close.test.ts`, `show-sound.test.ts`, `show-play.test.ts`, `hub-next.test.ts`, `draft-controls.test.ts` and browser checks 299, 306, 322, 335, 338, 345–349 and 373–377. Keep both October 25 cards under 100.
+
+## 117. Booking review
+
+**Status:** Review 00 shipped in Version 250 (I383). Keep the review numbers when referring to individual items.
+
+**Open:** Reviews 01–40 remain on the [booking review branch](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#117-booking-review). Use the names below for later work, including Reviews 01, 23, 24, 32, 37, 39 and 40.
+
+### Review 00. Replace Harbor City and Harbor City Wrestling
+
+**Status:** Shipped in Version 250 (I383). The owner chose **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Keep Payoff Wrestling as the title and the 1952 waterfront setting. See the [design](superpowers/specs/2026-12-20-port-quinlan-design.md).
+
+Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lamplight Classic. Earlier saves use the new house names throughout the career. Keep the four other stops, player names, save labels and internal identifiers.
+
+**Open:** None for the rename. The illustrated Millbrook Armory sheet remains under 111.
+
+**Checks:** `port-quinlan.test.ts`, `identity.test.ts` and browser checks 378–379 cover both a new game and the earlier names, including direct export, import and backup recovery. Keep the two October 25 cards under 100.

@@ -12,18 +12,18 @@ Work on port-quinlan-250 from ec0d52e. Track tasks with checkboxes.
 
 ### Task 1. Reproduce the old identity
 
-- [ ] Capture Version 249 games before rebuilding. Check the actual save structure, the print and media paths, and the artwork against D237.
-- [ ] Add failing tests in packages/web/test and numbered checks from 378 in packages/web/test-browser/smoke.cjs. Cover new games, older defaults, custom names, history, direct export and reload.
+- [x] Capture Version 249 games before rebuilding. Check the actual save structure, the print and media paths, and the artwork against D237.
+- [x] Add failing tests in packages/web/test and numbered checks from 378 in packages/web/test-browser/smoke.cjs. Cover new games, older defaults, custom names, history, direct export and reload.
 
 ### Task 2. Rename and preserve
 
-- [ ] Update packages/engine/src/gen, TV offers, media, the page and print sources. Preserve stable identifiers and unrelated names. Migrate assertions on the old defaults.
-- [ ] Update the save reader, list and export paths. Exercise archived reports, named slots, backups, imports and unchanged game facts.
-- [ ] Run focused tests, both October 25 variants and check phone widths, desktop, both palettes and the built page.
+- [x] Update packages/engine/src/gen, TV offers, media, the page and print sources. Preserve stable identifiers and unrelated names. Migrate assertions on the old defaults.
+- [x] Update the save reader, list and export paths. Exercise archived reports, named slots, backups, imports and unchanged game facts.
+- [x] Run focused tests, both October 25 variants and check phone widths, desktop, both palettes and the built page.
 
 ### Task 3. Verify and release
 
-- [ ] Record I383 and Review 00. Leave other reviews on the active booking-review branch. Review the diff and commit named files.
+- [x] Record I383 and Review 00. Leave other reviews on the active booking-review branch. Review the diff and commit named files.
 - [ ] Run pnpm check and the full pnpm test:web. Keep dist unchanged during browser runs.
 
 ## Release
