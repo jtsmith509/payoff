@@ -23136,9 +23136,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           const row = el.closest('tr').getBoundingClientRect(), box = el.getBoundingClientRect();
           const footer = document.querySelector('.draft-foot').getBoundingClientRect();
           const info = document.querySelector('#draft-status');
-          return !scrollY && row.top >= 0 && row.bottom <= footer.top && footer.bottom <= innerHeight + 1
+          return !window.scrollY && row.top >= 0 && row.bottom <= footer.top && footer.bottom <= window.innerHeight + 1
             && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el
-            && document.documentElement.scrollWidth <= innerWidth && info.querySelectorAll('dd').length === 5
+            && document.documentElement.scrollWidth <= window.innerWidth && info.querySelectorAll('dd').length === 5
             && /14 picked · 8 faces · 6 heels/.test(info.innerText) && /20.38 points left/.test(info.innerText)
             && info.innerText.includes('$3,087 a week') && info.innerText.includes('−$2,678');
         });
@@ -23158,7 +23158,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         await help.click();
         await page.click('#draft-clear');
         if (!await page.isDisabled('#draft-start') || !/needs at least 10/.test(await page.innerText('#draft-status'))
-          || !await page.locator('#draft-status .bad').last().evaluate(e => e.getBoundingClientRect().bottom <= innerHeight)) issues.push([width, 'no warning']);
+          || !await page.locator('#draft-status .bad').last().evaluate(e => e.getBoundingClientRect().bottom <= window.innerHeight)) issues.push([width, 'no warning']);
       }
       issues.push(...errors);
       await ctx.close();
