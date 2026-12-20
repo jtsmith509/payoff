@@ -1,0 +1,116 @@
+# PAYOFF integration plan
+
+**Approved by the owner · 20 December 2026.** This plan joins two streams of work: the booking review (backlog 117, Reviews 00–40 and 35A) and the V4.2 world-history database. Every chat working on PAYOFF follows it. Where it disagrees with an earlier handoff, this plan wins. Where it is silent, the [booking review plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BOOKING-REVIEW-PLAN.md) and the [V4.2 roadmap](https://github.com/jtsmith509/payoff/blob/study/angle-p2/docs/superpowers/plans/2026-12-20-world-history-roadmap.md) still apply.
+
+[Rules for every chat](#rules-for-every-chat) · [What is in flight](#what-is-in-flight) · [Track 1 · Releases](#track-1--releases) · [Track 2 · World history](#track-2--world-history) · [Gates between the tracks](#gates-between-the-tracks) · [Reservations](#reservations) · [Open items](#open-items)
+
+## The shape
+
+Two tracks run at once and meet at gates.
+
+- **Track 1** ships the booking reviews on today's save file, one release at a time, in the order below.
+- **Track 2** proves and builds the V4.2 world-history database. It records play alongside today's save before it replaces anything.
+- **The gates.** History reviews wait until the database is capturing play. Save reviews hand over to the database's exact saves once they qualify. Simulation reviews wait for the database's versioned rules.
+
+This is the order the V4.2 roadmap already sets out (P2 records play in parallel, P3 replaces the save writer, P4 reads history, P5 changes rules). It means no history feature is designed twice, and capture starts as early as it safely can. History a career plays before capture starts is recorded only as "unavailable".
+
+## Rules for every chat
+
+1. **Branches only.** Push your work to its own branch. Never push to `main`, merge, rebase someone else's branch or force-push. The release owner merges.
+2. **Take numbers from the release owner.** Version numbers, decision IDs (`I…`, `D…`) and browser check numbers come from the [reservation table](#reservations). Do not claim one yourself. If you need one, ask the owner through the coordinator.
+3. **One owner per shared file at a time.** See [Shared files](#shared-files). Work on examples, tests and new files in your own area freely.
+4. **Report in the standard form** when asked: assignment, branch, base and head, state, tests, shared files, claimed numbers, saved data, conflicts, owner decisions, next step.
+5. **Say what saved data you change.** Any new field in a save, career record or history needs its default for older saves in your report.
+6. **Start from current `main`.** Before asking for a merge, rebase your own branch onto the latest `main` and rerun your focused tests and browser checks.
+
+## What is in flight
+
+Checked against GitHub on 20 December 2026. `main` is Version 255 at `bc902dd`.
+
+| Work | Branch and head | State | Notes |
+|---|---|---|---|
+| Release candidate: Reviews 00, 06, 31, 35, 36 | `review/117-coaching-check` · `2708b9d` on `bc902dd` | Full test run pending | Contains all of Review 06, the Round 2 save-header fix and Round 3 A–D. Recovery moved to browser check 403. |
+| Review 04 · Stan's reports | `review/04-booker-reports` · `0e9ce16` on `bc902dd` | Browser suite running | Adds optional `bookerMail` to saves. Claimed checks 398–403, Version 256 and I389, all superseded below. |
+| Review 06 · first-week coaching | `review/06-first-week-coaching` · `4daf2f8` | Contained in the release candidate | Do not merge separately. |
+| Round 2 save header | `fix/117-save-header` · `dfac457` | Contained in the release candidate | Do not merge separately. |
+| Round 3 combined | `review/117-biographies-and-opening` · `6bada58` | Contained, except its font-packaging commit | Do not merge separately. |
+| Booking review records | `docs/booking-review-backlog` · `8918b3e` | Documents only | Folded into the release candidate (see Track 1). |
+| World history studies | `study/angle-p2` · `996b1fb` on Version 247 | Ready for review | Isolated study code in `packages/harness/` and the V2–V4.2 design documents. Touches no game file. |
+| Stroud vs. Slade art | `art/stroud-slade-match` · `47f344a` | In progress | 16 paintings in `design/stroud-slade/Frames`. No shared files, no numbers. |
+
+## Track 1 · Releases
+
+The coordinator chat is the **release owner**. It merges, numbers, publishes and keeps this plan and the reservation table current.
+
+### Version 256 · the release candidate
+
+`review/117-coaching-check` ships as Version 256, decision I389.
+
+1. Fold `docs/booking-review-backlog` into the branch. The coordinator owns both, and both edit `docs/BACKLOG.md`.
+2. Keep Review 06's font-packaging change in `packages/web/build.ts`. Drop the other two copies (`6bada58` on the Round 3 branch, `0e9ce16`'s packaging part on Review 04).
+3. **Gate.** `VITEST_MAX_WORKERS=1 pnpm check` and the full browser suite pass, the two slow original tests pass in isolation, and **both Cloudflare builds (`payoff` and `payoff-demo`) pass for the branch head.** Both builds failed for Review 06's head `4daf2f8` and for Review 04's head `0e9ce16`, while `main` builds. Find and record the cause before merging. The 6 MiB page limit is one suspect, unconfirmed.
+4. After it ships, close the branches it replaces: `review/06-first-week-coaching`, `fix/117-save-header` and `review/117-biographies-and-opening`.
+
+### Version 257 · Review 04
+
+`review/04-booker-reports` ships next, as Version 257, decision I390.
+
+1. Rebase onto Version 256.
+2. Renumber its browser checks from 398–403 to 404–409.
+3. Drop its own font-packaging change in favour of the one already in 256.
+4. Rerun the focused tests, the full browser suite and both Cloudflare builds.
+
+### After 257
+
+Continue the booking review's ranked list, ranks 1–12 first: save safety (36), the design review (40), phone and tablet play (35), Stan's reports and advice (04, 29) and the first week. One release at a time, numbered by the release owner.
+
+- **Review 35A (moving careers between devices)** adopts V4.2 Part 2, transfers and import, as its design. It does not write a separate one.
+- **Review 36 (save recovery)** keeps protecting today's save file. When V4.2 P3 qualifies, the database's exact saves take over the writer and map 36's recovery paths ([roadmap P3](https://github.com/jtsmith509/payoff/blob/study/angle-p2/docs/superpowers/plans/2026-12-20-world-history-roadmap.md#p3--exact-saving-migration-and-recovery)).
+- **Art** (`art/stroud-slade-match`) merges whenever it is finished. It needs a version number only when it is wired into the game.
+
+## Track 2 · World history
+
+The world-history chat leads this track. The design is the frozen [V4.2](https://github.com/jtsmith509/payoff/blob/study/angle-p2/docs/superpowers/specs/2026-12-20-world-history-v4-2-design.md). It closes every open decision from the V4.1 review.
+
+1. **Put the reference on `main`.** Copy the V4.2 brief, its three parts, the field guide, the roadmap and the storage trial plan to `main`, documents only, in their existing `docs/superpowers/` paths. Earlier editions stay on `study/angle-p2`. The release owner merges it like any other branch.
+2. **P0 and P1 continue in isolation.** This includes the opening-promo experiment. Study code stays in `packages/harness/` and touches no game file.
+3. **Move to current `main` before P2 touches game code.** Rebase or rebuild the study on the latest release and re-pin the reference version from 247. Record every change since 247 that affects a source (the Port Quinlan rename, introductions, biographies and career records, campaign Goals, the opening call, `demoOpening`, `introductions`, `recovery`, `bookerMail`).
+4. **P2 capture lands in a reserved window.** Capture edits `packages/engine/src/sim/tick.ts`, `play/session.ts` and `packages/web/src/main.ts`. The release owner reserves those files for it. It ships as its own release with no change in behaviour: identical results with recording on or off, and today's save stays the only writer.
+5. **P3 onward follow the roadmap,** each as a separate release decision.
+
+## Gates between the tracks
+
+| Booking reviews | Waits for | Why |
+|---|---|---|
+| 13 · 14, 15, 34, 30, 24, 23, 16, 19, 27, 32, 33 (development, feud files, record book, accounts, towns, Courier, year end) | P2 capture live and the P4 read rules | These features read history. Building them on today's save would mean designing every record twice. |
+| 36, 35A (saves and transfer) | Nothing now. They hand over at P3 | Today's save needs protecting until the exact saves qualify. |
+| 08, 09, 10, 11, 12, 13, 20, 21, 26, 28 (ambitions, promises, negotiations, objections, relationships, incidents, shows, prices, crowd memory) | P5 versioned rules | They change simulation results. Each must ship with its own capture and a rules version. Review 11 builds on P5's stable refusal draws. |
+| Everything else in ranks 1–12 and 17, 18, 22, 25, 29, 31, 37–40 | Nothing beyond their listed needs | They read facts the game already keeps. Where they add history, they record it through the same writer once P2 is live. |
+
+## Reservations
+
+The release owner edits this table. Everyone else reads it.
+
+| Item | Version | Decision | Browser checks |
+|---|---:|---|---|
+| Release candidate: 00, 06, 31, 35, 36 | 256 | I389 | 398–403 (06: 398–402, recovery: 403) |
+| Review 04 | 257 | I390 | 404–409 |
+| Next free | 258 | I391 | 410 |
+
+## Shared files
+
+| Area | Owner now |
+|---|---|
+| `packages/web/src/main.ts`, `page.html`, `ui/*`, `packages/web/test-browser/smoke.cjs` | Release owner, for 256 then 257. P2 capture gets a reserved window. |
+| `packages/web/src/save.ts`, `slots.ts`, migration and backups | Saves (Review 36) until V4.2 P3 takes over. |
+| `packages/web/build.ts` and page packaging | Release owner. |
+| `packages/engine/src/sim/*`, `play/session.ts`, `packages/engine/src/version.ts`, `packages/constants/constants.json` | World history, for P2 capture only. Rule changes wait for P5. |
+| `docs/DECISIONS.md`, `docs/BACKLOG.md`, `docs/BOOKING-REVIEW-PLAN.md`, this plan | Release owner. |
+| `packages/harness/*` studies | World history. |
+| `design/*` art | Art. |
+
+## Open items
+
+- **Cloudflare builds** fail for Reviews 04 and 06. The cause is unknown. The release owner records it before Version 256.
+- **The world-history study's base** is Version 247, eight releases behind. Step 3 of Track 2 must happen before any capture work in game code.
+- **Owner decisions.** None outstanding. V4.2 settled the database questions. Backlog 118 (salary) and 119 (match scripting) stay deferred.
