@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { observer } from '../../src/special/observe';
 it('separates the permission fee from the booking and actual result in three matched branches', async () => {
   const run = await observer();
-  const [plain, permitted, used] = ['plain', 'permission', 'honor'].map((k) => run(k)[4]!);
+  const [plain, permitted, used] = (['plain', 'permission', 'honor'] as const).map((k) => run(k)[4]!);
   for (const x of [permitted, used]) expect(x!.before).toStrictEqual(plain!.before);
   expect(plain!.answers.cards).toEqual(permitted!.answers.cards);
   expect([plain, permitted, used].map((x) => x!.trace.fees[0]!.bonus)).toEqual([0, 50000, 50000]);
