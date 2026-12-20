@@ -8,9 +8,9 @@ The owner accepted all 42 directions in backlog 117, numbered 00–40 plus 35A. 
 
 ## Assignment register
 
-**Current work · 20 December 2026.** The two original repairs passed both full release suites on `fix/117-save-retry-and-booking` at `3cf70cb1`. A and B completed their next assignments locally. The follow-up checkout, `review/117-save-status-and-books`, also includes the separately released Goals and wrestler introductions. Testing on that newer revision is targeted. Neither local branch has shipped. Reviews 35 and 36 remain open.
+**Current work · 20 December 2026.** The two original repairs passed both full release suites on `fix/117-save-retry-and-booking` at `3cf70cb1`. A and B completed their next assignments locally. The combined follow-ups passed focused checks on `review/117-save-status-and-books` at `fb691218e` with the released Goals and wrestler introductions. Neither local branch has shipped. Reviews 35 and 36 remain open.
 
-All four assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
+All four original assignments started from [Version 251 on main](https://github.com/jtsmith509/payoff/tree/27283e39f3ef70c523ba309eb71a8ae66a7946b6) on 20 December 2026. Branches in A–D are local working copies. One coordinator updates this register and [backlog 117](BACKLOG.md#117-booking-review). A local test or design can close an assignment while the feature remains open.
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
@@ -26,7 +26,7 @@ All four assignments started from [Version 251 on main](https://github.com/jtsmi
 
 **Follow-up build · 25c3acfa9.** The save helper, interrupted booking flow, Books repair and backup safeguard applied cleanly on top of the two original repairs. The separate web build and all 17 assertions in browser checks 4, 260, 294 and 312 passed with both follow-ups present. Keep the original release tests isolated. The Opening work is separate.
 
-**Introductions compatibility · fb691218e.** Both hosting builds for Version 253 succeeded and the public site reported f87e687. This separate release touches the same booking and save paths. The follow-up branch merged cleanly with it. Targeted save, booking, Books, Goals and introduction checks are running in the follow-up checkout.
+**Introductions compatibility · fb691218e.** Both hosting builds for Version 253 succeeded and the public site reported f87e687. The release merged cleanly into the local follow-up branch. Its web build, 135 tests across seven focused suites and all 44 browser assertions passed. Checks 4, 260, 294, 312 and 382–388 covered the save, booking, Books, Goals and introduction paths together. Different careers received fresh introductions. A rematch stayed quiet and five wins prompted one update. Full release checks still belong on the final integrated revision.
 
 **Goals compatibility · e00f5bd4d.** Both hosting builds for Version 252 succeeded and the public site reported b32b368. Version 252 merged cleanly into the local follow-up branch. All 21 assertions passed across checks 4, 260, 294, 312 and 382–384. Closing Goals returned to the unfinished draw at the same scroll position and focus. Every tab offered Goals. The sellout stayed provisional and the cash margin stayed exact. Both the combined patch and the two stages applied to Version 252 produced this same local tree. This build remains separate from the original release test branch.
 
@@ -42,7 +42,7 @@ A run with two workers alongside Chromium timed out in naming, economy and ratin
 
 **Reproducible verdict.** For 31, use Road to December, territory 2, opening 3. Take each proposal through the Office path and reload twice. Check 4,000 paid and a $33,045.34 gain. The decisive bout is `51.Sat.3` at 2.25, one star short of 3.25. `51.Sat.5` is a 3.75 headliner without a qualifying payoff. The weekly shortcut produces a different cash result on this build. Preserve the saved cents and the official grade from the qualifying bout.
 
-**Verification boundary.** The evidence above covers selected checks on Version 251 and local additions. Use Node 22.23.5 from `.nvmrc`. Five engine snapshots differed on Node 24 and passed on Node 22. The 10,000-name test passed on its own after timing out under concurrent load. Keep C’s custom-name probe isolated until that defect has a fix. A’s new unit tests and B’s expanded browser check now travel with the two repairs.
+**Verification boundary.** The full results apply to `3cf70cb1`. The follow-up and compatibility results apply to the individual revisions above. Use Node 22.23.5 from `.nvmrc`. Five engine snapshots differed on Node 24 and passed on Node 22. The 10,000-name test passed on its own after timing out under concurrent load. Keep C’s custom-name probe isolated until that defect has a fix. A’s new unit tests and B’s expanded browser check now travel with the two repairs.
 
 **Shared edits.** Opening needs to preserve the released Goals navigation. Take turns with the shared page, browser checks and release records. Recheck current main and the next free numbers at integration. A–D have no release reservation. E and F have no active assignment.
 
