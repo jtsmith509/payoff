@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–20 have decisions recorded. Next up is Review 21 on decisions during a show. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–21 have decisions recorded. Next up is Review 22 on major feud conclusions. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1280,11 +1280,19 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 21. Offer occasional decisions during a show
 
-**Status:** Raised. See 83, 84, 100 and I367.
+**Status:** Accepted. Offer optional interactive show management, beginning with major Saturday events. Consider the touring schedule later. Implementation is pending. See 83, 84, 100 and I367. Coordinate with Reviews 13, 15, 17, 18, 20 and 22. Beat-by-beat scripting remains deferred under 119.
 
-Explore an optional interactive mode for injuries, surprising crowd reactions, disappointing openings, late arrivals or a shortage of time. Give the promoter a choice to intervene, accept Stan's recommendation or delegate. Preserve uninterrupted Play Ahead and automatic booking.
+1. **Choose how to run the night.** Let players set a default and override it for a particular event. Simulate goes straight to results. Watch plays the existing presentation without additional decisions. Run the Show lets the promoter intervene voluntarily between bouts and respond to significant developments. Preserve the current pace of routine weeks, automatic booking and Play Ahead.
+2. **Pause while a choice can still matter.** Today's Saturday presentation plays back settled results. Extend the simulation's existing decision and answer system so an interactive show can stop before the affected bout is resolved. Reveal only what the promoter knows at that moment. Keep completed bouts, incurred costs and recorded attendance fixed. Handle an injury reported after a bout through its consequences for later bookings.
+3. **Offer realistic decisions.** Start with events the engine can establish, such as a wrestler sidelined earlier in the week. Show eligible replacements, the consequences of a substitution and Stan's recommendation. Introduce late arrivals, unexpected crowd support, a disappointing opening, overruns, equipment failures, curfews and other incidents as the simulation supports them. A recorded crowd response might justify a later interview or challenge. A sound cue alone cannot establish that reaction.
+4. **Edit the remaining card.** Allow legal changes to order, duration, participants, winners, finishes, match instructions, interviews and announcements before each affected segment begins. Preview the effects on time, finances, advertised attractions, title eligibility, contracts, promises and locked bookings. If 53 minutes remain on the bill with only 43 available, let the promoter trim upcoming bouts, cut an optional interview or accept Stan's revision. Offer paid overtime only where the venue permits it.
+5. **Keep interruptions proportionate.** Stan handles routine matters. Advisory updates leave the show running. For a significant development, offer intervention, Stan's recommendation or delegation. Pause for critical decisions that require the promoter's authority. A quiet show may need no interruption. Let the player hand the rest of the evening to Stan within his authority. Respect existing Play Ahead stop settings without introducing mandatory interactive pauses.
+6. **Preserve a private record.** Keep the original booking, what changed, Stan's advice, the promoter's answer and the actual outcome with any financial or creative consequences. Link the played event to the Territory Record Book. Limit public reports to information spectators or the press could know.
+7. **Resume safely.** Save each pending decision and its answer against the correct event and bout. Restore the same situation on reload. Keep earlier outcomes fixed and apply each payment, injury, title change and other consequence once. Accepting the same decision as Stan under identical conditions should produce the same outcome as delegation.
 
-**Open:** Define the moments when changes remain legal. Run the same starting state with an explicit choice and its delegated equivalent. Verify that resuming an interrupted show never repeats a decision or payment.
+**Difficulty.** Easy explains the alternatives and likely consequences in detail. Normal gives Stan's recommendation and identifiable risks. Hard shows observed circumstances and known restrictions with less predictive help. Keep legal choices and delegation available at every difficulty.
+
+**Open:** Compare Simulate, Watch and Run the Show on the same starting state with equivalent decisions. Test a quiet night, an injured headliner, a replacement who cannot inherit the original feud payoff, a time shortage and an attempt to alter a completed bout. Save immediately before and after a decision, reload and delegate the rest. Verify that no future result leaks, no choice or transaction repeats and automatic weeks remain uninterrupted by optional show decisions.
 
 ### Review 22. Give major feud conclusions a stronger presentation
 
