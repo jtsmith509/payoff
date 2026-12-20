@@ -1385,3 +1385,11 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 **Open:** None for the cover. The opening booking decision belongs to Review 02.
 
 **Checks:** Browser checks 110, 320 and 380–381 cover the introduction, both palettes, phone and desktop layouts, guide, story replacement, backup recovery, promotions and unfinished drafts.
+
+### Review 05. Make campaign victory conditions permanently accessible
+
+**Status:** Shipped in Version 252 (I385). The campaign countdown, phone dock and working panels open Goals without leaving the current decision. Keep the saved requirements and the official results visible on every difficulty. See the [design](superpowers/specs/2026-12-20-campaign-goals-design.md).
+
+**Open:** None for the Goals control. Use the same evidence for Stan's reports in Review 04 and the expanded verdict in Review 31.
+
+**Checks:** `campaign-goals.test.ts`, `story-goals.test.ts`, `season-head.test.ts` and browser checks 100, 190–191, 202, 298, 312, 321–322 and 382–384 cover the six stories, earlier saves, the three difficulty levels, mid-booking focus, milestones, margins and the final marks.
