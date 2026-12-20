@@ -117,8 +117,8 @@ function inject(file: string, src: string) {
       "if(__loss!=='commission')__rec.belt={after:title,event:events.at(-1).id}",
     );
     insert(
-      'title = vacateTitle(title, cal.week, why);',
-      "if(__loss!=='vacancy')__rec.vacancy={after:title,event:'E'+eventSeq}",
+      "emit('title_vacated', null, [holder], { titleId: titleIdOf(title), title: title.name, holder, reason: why, ...(characters[holder] ? { age: Math.floor(ageAt(characters[holder]!, cal.week)) } : {}) });",
+      "if(__loss!=='vacancy')__rec.vacancy={after:title,event:events.at(-1).id}",
     );
     insert(
       'const settled = settledShare(r);',
