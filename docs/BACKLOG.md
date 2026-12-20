@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–17 have decisions recorded. Next up is Review 18 on resolving booking conflicts. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–18 have decisions recorded. Next up is Review 19 on when repeated booking hurts interest. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1233,11 +1233,18 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 18. Make booking conflicts into creative opportunities
 
-**Status:** Raised. See 105 and I299. Coordinate with Review 17.
+**Status:** Accepted. Let Stan offer several legal alternatives with distinct consequences. The promoter can preview a change, ask for a revised plan, edit manually, restore the draft or proceed where permitted. Routine conflicts may be delegated. Implementation is pending. Build on 105, I299 and I373. Coordinate with Reviews 09, 11, 16, 17 and 19.
 
-When a booking threatens a future plan, identify the affected pairing, date and intended outcome. Show legal alternatives appropriate to that conflict, such as a different finish, substitution, postponement or inconclusive result. Explain the likely effect of each. Retain the choice to proceed where the rules permit it.
+1. **Explain the conflict before the booking locks.** Name the wrestlers, the proposed decision and the date and outcome at risk. Link the affected bout, feud, promise and calendar entry where relevant. Distinguish information, creative advice, a threatened plan, a commitment at risk and an invalid booking. Only a genuinely invalid booking blocks play until corrected. Keep intentional, legal departures from a plan available to the promoter.
+2. **Offer useful alternatives.** Check each option against the actual card, roster, calendar, title rules, contracts, availability, finances and remaining time. Consider another finish, a draw, a substitute, a postponement or a different path to the intended payoff. Keep the existing quick fixes when they work. If a challenger is injured, consider promoting an available contender, revisiting a rivalry with renewed demand or bringing in an affordable visitor. Suggest a tournament only when supported. Explain when no legal alternative preserves the original goal.
+3. **Compare before applying.** Preview the original and proposed winner, finish, champion, feud status, affected dates, costs, obligations and likely audience response. Separate definite rule effects from Stan's estimates. For example, if Logan is due to take Keller's title at the December 20 Classic, preview what winning it on October 25 would change. Where permitted, compare a draw or a Logan win by disqualification that leaves Keller champion. Check the feud ending separately from the belt and identify any risk that remains.
+4. **Give Stan a point of view.** Use his booking philosophy, ability, experience and knowledge of the territory to explain his preferred option. A conservative booker might protect an established draw. Another might give a prospect an unexpected opportunity. Let the player compare different strategies, request a revision within a chosen scope or supply a solution of their own.
+5. **Protect the player's work.** Apply only the selected changes. Preserve unrelated edits and locked bookings. Require approval to alter a lock or significant commitment and use Review 09 for renegotiation. Refresh all affected checks, show new or unresolved conflicts and allow undo before the show runs. Preserve the promoter's original intention and approved revisions in the private history from Review 17. Record actual results separately.
+6. **Keep routine decisions quick.** Group related warnings and let Stan handle routine matters within his delegated authority. Pause Play Ahead when the promoter must approve a change. Avoid repeatedly asking about the same accepted risk unless relevant terms change.
 
-**Open:** Reproduce an October finish that threatens a December plan. Check the alternative, restore and proceed paths. Each should preserve the player's other decisions and identify any remaining risk.
+**Difficulty.** Easy compares the alternatives with detailed forecasts and a recommendation. Normal gives Stan's preference, other options and estimated consequences. Hard shows known conflicts, restrictions and available choices with limited strategic advice. Keep confirmation and undo available throughout.
+
+**Open:** Reproduce a legal October title finish that jeopardises the December plan. Preview each alternative without changing the draft. Apply one, undo it and try proceeding with the original booking. Check that retaining the title alone cannot silently settle the feud or guarantee the December match. Test a genuine rules violation, an injured challenger, two protected opponents, a locked main event, a change that creates another conflict, delegation and a reload. Preserve unrelated bookings and verify each remaining warning against the revised card.
 
 ### Review 19. Explain when repeated booking hurts interest
 
