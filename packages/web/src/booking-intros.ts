@@ -8,6 +8,7 @@ type Bout = Pick<MatchLine, 'ids' | 'a' | 'b' | 'winnerId' | 'winner' | 'finish'
 type Result = { week: number; opponent: string; opponentId?: string; won: boolean; bout: Bout };
 export interface IntroContext {
   pair: readonly [Wrestler, Wrestler];
+  powerOnBill?: boolean;
   week: number;
   reports: readonly { week: number; nights: readonly { matches: readonly Bout[] }[] }[];
   premise?: Pick<ProgramPremise, 'kind' | 'favoured'>;
@@ -107,7 +108,7 @@ export function bookingBrief(ctx: IntroContext): BookingBrief | null {
     const champ = title?.holder === w.id;
     if (!before) {
       const text = [w.background, `${w.careerMatches.toLocaleString('en-US')} ${w.careerMatches === 1 ? 'bout' : 'bouts'}`,
-        champ ? 'Champion' : '', `Star Power ${power}`, recent ? `Last time out, ${lastResult(recent)}` : ''].filter(Boolean).join(' · ');
+        champ ? 'Champion' : '', ctx.powerOnBill ? '' : `Star Power ${power}`, recent ? `Last time out, ${lastResult(recent)}` : ''].filter(Boolean).join(' · ');
       lines.push({ id: w.id, first: true, text });
       mark(w);
       continue;
