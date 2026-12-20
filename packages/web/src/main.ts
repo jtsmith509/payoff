@@ -3,6 +3,7 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
+import { readIntroductions } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
 import { renewalRoom, sumPoints } from '@payoff/engine';
 import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
@@ -1859,6 +1860,8 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const filled = Object.keys(filledBouts).length || Object.keys(ownedBouts).length ? { filled: { week: thisWeek, bouts: filledBouts, ...(Object.keys(ownedBouts).length ? { owned: ownedBouts } : {}) } } : {};
     const turnsLog = Array.isArray(raw.turns) ? { turns: (raw.turns as unknown[]).filter(validTurn).slice(-12) as NonNullable<Save['turns']> } : {};
     const reveals = Array.isArray(raw.revealed) ? { revealed: (raw.revealed as unknown[]).filter((x): x is string => typeof x === 'string').slice(-REVEALS_KEPT) } : {};
+    const introductions = readIntroductions(raw.introductions, game.world);
+    if (introductions) game.introductions = introductions;
     const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, ...reveals, ...turnsLog, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...officeAuto, ...called, ...filled, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
     return out;
   } catch (e) {
