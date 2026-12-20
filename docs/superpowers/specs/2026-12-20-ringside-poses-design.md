@@ -1,6 +1,6 @@
 # Faces that belong in the action
 
-Approved design for Version 248, [BACKLOG 101 and 110](../../BACKLOG.md#110-faces-that-belong-in-the-action-raised-2026-12-18). See the [playtest](../plans/2026-12-18-playtest-releases.md), [art direction](../../art/README.md), D213, D223, D237, I323, I333 and I372. The artwork still needs the owner's approval before release or further batches.
+Approved design for Version 248, [BACKLOG 101 and 110](../../BACKLOG.md#110-faces-that-belong-in-the-action-raised-2026-12-18). See the [playtest](../plans/2026-12-18-playtest-releases.md), [art direction](../../art/README.md), D213, D223, D237, I323, I333 and I372. The owner approved the three scenes in stills and in motion on 2026-12-20. Further batches remain open under BACKLOG 110.
 
 ## Three scenes
 

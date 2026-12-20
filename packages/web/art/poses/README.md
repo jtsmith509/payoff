@@ -1,6 +1,6 @@
 # The first three scenes
 
-See the [four approved paintings](../../../../docs/art/README.md) before drawing or reviewing anything. This batch is awaiting owner review under BACKLOG 101 and 110. Compare at 200, 480 and 720 px across, in motion and on the held drawing.
+See the [four approved paintings](../../../../docs/art/README.md) before drawing or reviewing anything. The owner approved these scenes for Version 248 under BACKLOG 101 and 110. Compare at 200, 480 and 720 px across, in motion and on the held drawing.
 
 | Painting | Role A | Role B | Action |
 | --- | --- | --- | --- |

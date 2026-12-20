@@ -41,4 +41,8 @@ Follow AGENTS.md and D237. Keep the 720 × 432 canvas and 6 MiB page limit. Keep
 - [x] Record coverage and outstanding work in docs/BACKLOG.md and the pending release in docs/DECISIONS.md. Review the diff and commit named files.
 - [x] Run pnpm check and verify the complete browser suite. All 3,384 unit tests passed. The pnpm test:web run stopped after check 101. The remaining checks ran in four groups on the same build. All 749 browser assertions passed across the runs, including both October 25 cards.
 - [x] Deliver the three side-by-side comparisons, still and moving.
-- [ ] Await the owner's approval. Before merging, run pnpm test:web from start to finish in one pass. Follow AGENTS.md for the merge, push, both Workers Builds and public hash.
+- [x] The owner approved the three scenes on 2026-12-20.
+
+## Release
+
+Run pnpm test:web from start to finish in one pass before merging. Follow AGENTS.md for the merge, push, both Workers Builds and public hash.
