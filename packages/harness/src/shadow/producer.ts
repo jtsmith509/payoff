@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve, relative } from 'node:path';
 import type {
   CoopInput,
+  InboxItem,
   DoubleCrossInput,
   LedgerEntry,
   MatchBooking,
@@ -127,6 +128,7 @@ export type Sources = {
 // Each replay gets a scratch buffer. A partially played tick may raise a
 // decision after consuming draws. Only a completed tick can supply these rows.
 export class Attempt {
+  routes?: InboxItem[];
   readonly data: Partial<Sources> = {};
   nightSample?: number;
   beforeEffect?: RngStreamState;
@@ -185,6 +187,7 @@ const after = (needle: string, code: string): Edit => [needle, needle + '\n' + c
 const before = (needle: string, code: string): Edit => [needle, code + '\n' + needle];
 const edits: Record<string, Edit[]> = {
   'sim/tick.ts': [
+    before('const pendingNext: PendingRecovery[] =', '__s.routes=structuredClone(newItems);'),
     after(
       'const cal = calendarOf(world, world.week + 1);',
       `

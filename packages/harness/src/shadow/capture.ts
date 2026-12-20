@@ -1,6 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import { loadPinnedConstants } from '@payoff/constants';
-import { stepWeek, takeProposal, type Decision, type TickResult, type WeekAnswers } from '@payoff/engine';
+import {
+  stepWeek,
+  takeProposal,
+  type InboxItem,
+  type Decision,
+  type TickResult,
+  type WeekAnswers,
+} from '@payoff/engine';
 import { PROMOTION } from '../../../web/src/scenarios';
 import { settings } from '../history-trial/reference';
 import { Attempt, compileSession, TokenBook, type Session, type Sources } from './producer';
@@ -61,6 +68,7 @@ export type Action = {
 };
 export type RecordedWeek = TickResult & {
   week: number;
+  routes: InboxItem[];
   attempts: number;
   actions: Action[];
   answers: WeekAnswers;
@@ -144,8 +152,10 @@ function record(expected: ReturnType<typeof control>, session: Session) {
         close = r.world.promotion!.cash;
       equal(begin + r.ledger.reduce((sum, x) => sum + x.amount, 0), close, 'cash ' + week);
       const x = r.world.wrestlers.C0034;
+      requireEvidence(probe.routes, 'routing ' + week);
       weeks.push({
         ...r,
+        routes: probe.routes,
         week,
         actions,
         attempts: attempt,
