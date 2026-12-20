@@ -4,7 +4,7 @@
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
-import { renewalRoom, sumPoints } from '@payoff/engine';
+import { renewalRoom, STANDARD_LOOP, sumPoints } from '@payoff/engine';
 import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
 import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
@@ -2897,7 +2897,7 @@ function renderScreen(): void {
     document.getElementById(t)?.focus();
     return;
   }
-  if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
+  if ((screen === 'setup' || screen === 'title') && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   // The title's card or panel (D222), drawn afresh with the page: focus on its first action, or where a control inside it
   // asked, or (a redraw while it's open, as when the beta's sign-in answers) where it was.
   if (screen === 'title' && titleMenu) {
@@ -3088,30 +3088,35 @@ function titleScreen(): HTMLElement[] {
       : why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
         h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null,
   ].filter((x): x is HTMLElement => x !== null);
-  const beta = [SITE_MODE === 'demo' ? null : playtestsMenu(), repliesPanel()].filter((x): x is HTMLElement => x !== null);
-  return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
+  const demo = SITE_MODE === 'demo';
+  const beta = [demo ? null : playtestsMenu(), repliesPanel()].filter((x): x is HTMLElement => x !== null);
+  return [h('section', { class: demo ? 'title-screen demo-cover' : 'title-screen', 'aria-labelledby': 'title-word' },
     h('div', { class: sceneOf('title') ? 'title-hero painted' : 'title-hero' },
       raw(titleArtSvg(tallTitle() ? 'tall' : 'strip'), 'title-art-wrap'),
       h('div', { class: 'cover-col' },
         h('div', { class: 'cover' },
-          h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
+          h('p', { class: 'kicker' }, demo ? 'Official program • 1952' : 'Official program · Beta'),
           h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff')),
         h('nav', { class: 'menu', 'aria-label': 'Main menu' },
-          // The public demo (D176 B4): one action into a game, until there's one to continue.
-          SITE_MODE === 'demo' && !saved ? h('div', { class: 'menu-item lead' },
-            h('button', { class: 'primary', id: 'play-demo', title: `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`, onclick: playDemo }, ic('play', 16), 'Play Demo'), guideSetting()) : null,
           saved ? h('div', { class: 'menu-item lead' },
             // Continue resumes at once (BACKLOG 94); only a save to rebuild on this version opens its card first.
             h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-what', 'aria-haspopup': saved.info.status === 'rebuild' ? 'dialog' : null, onclick: () => { if (saved.info.status === 'rebuild') { titleMenu = 'continue'; render(); } else continueAuto(); } }, ic('play', 16), resumeAction(saved.info, 'Continue')),
             h('p', { class: 'note continue-what', id: 'continue-what' }, resumeDetail(saved.info))) : null,
+          demo ? h('div', { class: 'menu-item lead demo-start' },
+            !saved ? h('div', { class: 'demo-intro' },
+              h('p', {}, `You've taken over ${STANDARD_LOOP[0]!.name} Wrestling. Five towns depend on you to bring them a show every week.`),
+              h('p', {}, 'You have twelve weeks to build a rivalry, sell out Memorial Hall and settle the score at the Lamplight Classic.')) : null,
+            h('button', { class: saved ? 'secondary' : 'primary', id: 'play-demo', onclick: playDemo }, ic('play', 16), `Play ${ROAD.title}`),
+            !saved ? h('p', { class: 'demo-free' }, 'Free browser demo · No account required') : null,
+            guideSetting()) : null,
           // The promotion a detour left (Promotion Mode §5.4), while Continue resumes something else.
           ((rp) => (rp && autosaveKey() !== PROMO_PREFIX + rp.id ? h('div', { class: 'menu-item lead' }, h('button', { id: 'return-promotion', onclick: () => backToPromotion(rp) }, ic('back', 16), `Back to ${rp.name} · Week ${rp.week}`)) : null))(returnPoint()),
           // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
           draft ? h('div', { class: 'menu-item lead' },
-            h('button', { class: saved || SITE_MODE === 'demo' ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draftRoom(draft.left, draft.rules?.economy?.version === 2)} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
+            h('button', { class: saved || demo ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draftRoom(draft.left, draft.rules?.economy?.version === 2)} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
           // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
           h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: goLoad }, 'Load Game')),
-          h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || draft ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
+          h('div', { class: 'menu-item' }, h('button', { class: saved || demo || draft ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
           h('div', { class: 'menu-item title-more' }, h('button', { class: 'link', id: 'title-info', onclick: goSettings }, 'Settings'))))),
     rare.length ? h('div', { class: 'title-rare' }, rare) : null,
     // Beta testers' playtests and replies stay below the title.
@@ -3646,7 +3651,8 @@ function playDemo(): void {
   setup.scenarioId = ROAD.id;
   setup.difficulty = 'easy';
   setup.seedText = '';
-  begin(CHALLENGE_TERRITORY);
+  // Continue can point at a promotion while a separate story still needs protecting.
+  startScenario();
 }
 /** Start a territory: the draft for a scenario that drafts, else the game. `inherit` is a run's own rules (D160, D158). */
 function begin(seed: number, inherit?: RunRules): void {
@@ -3656,7 +3662,7 @@ function begin(seed: number, inherit?: RunRules): void {
 
 function replaceDialog(): HTMLElement {
   const saved = resumableSave(true, testId === null ? readStory : readAuto);
-  const keep = () => { confirmReplace = false; focusAfter = startId(); render(); };
+  const keep = () => { confirmReplace = false; focusAfter = screen === 'title' ? 'play-demo' : startId(); render(); };
   return h('dialog', { class: 'file-dialog replace', id: 'replace-dialog', 'aria-labelledby': 'replace-title', 'aria-describedby': 'replace-detail', oncancel: (e: Event) => { e.preventDefault(); keep(); } },
     h('h3', { id: 'replace-title' }, 'Replace your game in progress?'),
     h('p', { id: 'replace-detail' }, `Starting ${scenarioTitle(setup.scenarioId) ?? 'this scenario'} in territory ${chosenTerritory()} replaces your saved game${saved ? ` (${infoLine(saved.info)})` : ''}. It's kept as a backup in Load Game, where you can load or export it.`),

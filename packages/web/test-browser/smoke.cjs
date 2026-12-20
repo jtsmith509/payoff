@@ -20521,7 +20521,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     demoSite = true;
     const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
     const off = await page.evaluate(() => document.getElementById('guide-on')?.checked === false);
-    check(off, 'Play Demo offers the guide unchecked and starts with one press');
+    check(off, 'Play Road to December offers the guide unchecked and starts with one press');
     if (off) {
       const bad = [];
       const fits = async (sel) => {
@@ -23284,7 +23284,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true, newcomer: true });
     const bad = [];
     const cover = async (continuing) => {
-      for (const colorScheme of ['light', 'dark']) for (const [width, height] of [[320, 568], [390, 844], [430, 932], [768, 1024], [880, 700], [1280, 720]]) {
+      for (const colorScheme of ['light', 'dark']) for (const [width, height] of [[320, 568], [390, 844], [430, 932], [640, 360], [844, 390], [932, 430], [768, 1024], [880, 700], [1280, 720]]) {
         await page.emulateMedia({ colorScheme });
         await page.setViewportSize({ width, height });
         const fits = await page.evaluate(async resume => {
@@ -23293,10 +23293,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
             const el = document.querySelector(sel);
             if (!el) return false;
             const r = el.getBoundingClientRect();
-            return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight
+            return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight
               && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
           };
-          return !scrollY && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight
+          return !window.scrollY && document.documentElement.scrollWidth <= window.innerWidth && document.documentElement.scrollHeight <= window.innerHeight
             && !!document.querySelector('.demo-intro') === !resume && (!resume || visible('#continue'))
             && ['#play-demo', '.guide-setting', '#load-game', '#new-game', '#title-info'].every(visible);
         }, continuing);
@@ -23325,8 +23325,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const run = await saved(page);
     await page.click('#to-menu');
     await page.click('#load-game');
-    const backup = await pickSave(page, /Backup/);
-    if (backup) await page.click('#load-' + backup);
+    const backup = await pickSave(page, /[Bb]ackup/);
+    await page.click('#load-' + backup);
     await page.waitForSelector('#to-menu');
     check(kept && resumed === 1 && run.world.identity.seed === 2 && run.difficulty === 'easy' && backup
       && (await saved(page)).world.identity.seed === 1 && !errors.length,
@@ -23340,18 +23340,18 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     demoSite = true;
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
     await scratchRun(page);
-    const key = 'payoff-promo-' + (await saved(page)).promo.id;
+    const promo = 'promo-' + (await saved(page)).promo.id;
     await page.click('#to-menu');
     await page.click('#new-game');
     await page.click('#start-promotion');
     await page.waitForSelector('#draft-start');
     await page.reload();
     await page.setViewportSize({ width: 320, height: 568 });
-    const stored = () => page.evaluate(k => [localStorage.getItem(k), localStorage.getItem('payoff-roster-draft')], key);
+    const stored = () => page.evaluate(k => [localStorage.getItem(k), localStorage.getItem('payoff-roster-draft')], 'payoff-' + promo);
     const before = await stored();
     const ready = await page.evaluate(() => ['#continue', '#play-demo', '#resume-draft'].every(sel => {
       const r = document.querySelector(sel)?.getBoundingClientRect();
-      return r && r.top >= 0 && r.bottom <= innerHeight && r.height >= 44;
+      return r && r.top >= 0 && r.bottom <= window.innerHeight && r.height >= 44;
     }));
     await page.click('#play-demo');
     await page.waitForSelector('#to-menu');
@@ -23359,8 +23359,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const started = (await saved(page)).scenario.id === 'road-to-december';
     await page.click('#to-menu');
     await page.click('#load-game');
-    const promo = await pickSave(page, /Promotion Mode/);
-    if (promo) await page.click('#load-' + promo);
+    await page.click('#pick-' + promo);
+    await page.click('#load-' + promo);
     await page.waitForSelector('#to-menu');
     await page.click('#to-menu');
     await page.click('#play-demo');
@@ -23369,7 +23369,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const focus = await page.evaluate(() => document.activeElement.id);
     await page.click('#resume-draft');
     await page.waitForSelector('#draft-start');
-    check(ready && before.every((value, i) => value && after[i] === value) && started && promo && focus === 'play-demo' && !errors.length,
+    check(ready && before.every((value, i) => value && after[i] === value) && started && focus === 'play-demo' && !errors.length,
       'Play starts beside a promotion and a draft, protects a story even when Continue points to a promotion, and leaves the draft playable');
     await ctx.close();
     demoSite = false;
