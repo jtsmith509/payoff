@@ -313,7 +313,7 @@ export function verify(x: Trial) {
       postings: ledger.length,
       actions: t.actions.length,
       assessments: due.length,
-      debited: -due.reduce((n, q) => n + q.amount, 0),
+      debited: due.reduce((n, q) => n - q.amount, 0),
       shows: t.nights.length,
     },
   };
