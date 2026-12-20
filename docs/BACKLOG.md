@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–19 have decisions recorded. Next up is Review 20 on match psychology. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–20 have decisions recorded. Next up is Review 21 on decisions during a show. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1265,11 +1265,18 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 20. Expand match psychology options
 
-**Status:** Raised. See 14, 79, 91 and 100.
+**Status:** Accepted. Keep basic booking unchanged. Offer optional match objectives and broad instructions for the four existing phases. Stan fills in anything the promoter leaves open. Implementation is pending. See 14, 79, 91, 100, D165 and D207. Coordinate with Reviews 11, 14, 18 and 21. Defer beat-by-beat scripting to [item 119](BACKLOG.md#119-script-the-beats-of-an-individual-match).
 
-Consider optional instructions to make a younger wrestler competitive, protect a veteran in defeat, establish a dominant challenger, build sympathy or encourage a rematch. Connect each supported intention to the existing finish and performance rules. Keep simple winner selection and delegation available.
+1. **Choose what the bout should accomplish.** Add an optional Match Instructions section. Allow one primary objective, one compatible secondary objective and a named wrestler where relevant. Offer putting someone over, keeping the loser credible, establishing dominance, building sympathy or heel heat, encouraging a return, settling a feud, showcasing ability, introducing a newcomer, protecting an attraction or giving a prospect experience. Preserve quick winner and finish selection, accepting Stan's full recommendation and delegating the details of a chosen objective.
+2. **Separate the objective from the result.** Keller can beat Logan cleanly in twelve minutes either by dominating or by narrowly overcoming a credible challenger. Record the intended story separately from the winner, finish and time. Changing an instruction must never silently rewrite a locked result, a title condition or a promise.
+3. **Let the promoter expand individual phases.** For the opening, offer an even exchange, an aggressive start or a surprise advantage. For control, allow sustained pressure or a competitive struggle. For the comeback, allow a brief rally, repeated attempts or a strong recovery. For the finish, indicate a decisive victory, narrow escape, reversal or controversy consistent with the official result. Leave any phase to Stan. Keep instructions broad and avoid requiring individual moves.
+4. **Ground execution in the simulation.** Start with Stan's existing judgments about putting someone over, building a feud and settling it. Map objectives to actual finish, duration, falls, stamina, cooperation and Star Power rules. A straight-falls win can establish dominance at a cost to the match rating. A time-limit draw needs enough time and cannot settle the feud. Introduce additional effects progressively with separate balance tests. Give no automatic bonus for filling in instructions.
+5. **Allow imperfect execution.** Use relevant ability, storytelling, experience, role suitability, condition, personality, trust and cooperation where supported. Let Stan flag conflicting requests before confirmation, explain the tradeoff and offer a legal alternative under Review 18. A six-minute sweep gives the newcomer little chance to look competitive. Suggest a closer score or more time where possible. Keep a questionable creative choice available when legal.
+6. **Review what happened.** Compare the requested objective, planned finish, actual result and observed response in the post-show report. Let Stan explain what worked, what failed and what remains uncertain. Assess creative success separately from the match rating. Ground claims about a comeback, crowd sympathy or rematch prospects in recorded evidence. Account for refusals, substitutions and broken finishes. Keep private instructions out of public reports.
 
-**Open:** Decide which intentions the existing finishes already express. Test a compatible finish, contradictory instructions and a delegated match. Explain any tradeoff before confirmation.
+**Difficulty.** Easy recommends objectives and explains compatibility and likely effects. Normal gives Stan's judgment, warnings and qualitative expectations. Hard keeps instructions and known restrictions available with limited predictions.
+
+**Open:** Compare the same pairing, winner, finish and duration with different objectives. Test conflicting instructions, a compatible secondary objective, a delegated phase, a changed finish, a substitute and a reload. Verify that leaving instructions blank preserves normal booking and simulation results. Check each new effect separately for balance and ensure that the report reflects the actual performance even when it departs from the plan.
 
 ### Review 21. Offer occasional decisions during a show
 
@@ -1440,6 +1447,14 @@ Start with opening contracts. The current personal deals vary by wrestler, but t
 Review the full pay cycle from the opening roster and free-agent asks through nightly payouts, raises, renewals, underpayment and departures. Check how guarantees, gate points, roster limits and market changes affect the promoter's ability to hire and retain talent. Keep this work open independently of the negotiation changes in Review 10.
 
 **Open:** Compare opening payrolls and first-year outcomes across several territories and roster sizes. Look for meaningful bargains and expensive commitments, understandable differences in pay, sustainable finances and stable contract terms across reloads. Decide how to handle existing careers before changing any pay rules.
+
+## 119. Script the beats of an individual match
+
+**Status:** Deferred for a future design review. The owner wants an optional mode for scripting individual matches eventually. There is no target release. Review 20 can ship independently. See 83 and 117 / Reviews 20–21.
+
+Let the promoter eventually lay out an ordered sequence of moments within a single bout, such as an early advantage, a cutoff, a comeback, a near fall and the finish. Keep this optional alongside broad phase instructions and delegated matches. Leave the detailed editor and simulation changes for that later decision.
+
+**Open:** Decide the level of detail, which moments the wrestlers can improvise, how a script interacts with timing, cooperation and unexpected events, and how the show and results will reflect what actually happened.
 
 ## Shipped
 
