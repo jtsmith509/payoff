@@ -153,14 +153,15 @@ describe('the save identity (D135 S1)', () => {
   const FIXTURE_RULES = (fixture().world as { identity: { constantsHash: string } }).identity.constantsHash;
   const id = (engine: string, compatible: string[] = []) => ({ engine, compatible, constantsHash: FIXTURE_RULES, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() });
 
-  it('loads a real 0.17.1 Road to December save, with its card half built, unchanged', () => {
+  it('loads a real 0.17.1 Road to December save, with its half-built card unchanged and the new house names', () => {
     const raw = fixture();
     const s = checkSave(raw, id('0.17.1'));
     if (typeof s === 'string') throw new Error(s);
     expect(s.world.week).toBe(39);
     expect(s.build?.loop?.slots.filter(Boolean)).toHaveLength(1);
     expect(s.build?.loop?.slots[0]).toMatchObject({ locked: true });
-    expect(s.world).toEqual(raw.world);
+    const expected = JSON.stringify(raw.world).replaceAll('Harbor City', 'Port Quinlan').replaceAll('Harbor Circuit', 'Tidewater Circuit').replaceAll('HCW', 'PQW');
+    expect(s.world).toEqual(JSON.parse(expected));
     expect(saveInfo(raw, id('0.17.1'), when)).toMatchObject({ status: 'ok', year: 1, week: 40 });
   });
   it('keeps a save from a declared compatible engine off the rebuild path, and sends any other older one down it', () => {
